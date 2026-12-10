@@ -18,8 +18,9 @@ your job is to find the ones that are real.
   **Base commit** the brief gives for the repo. A clone in a pod has no
   `origin/<default>`, so never compute it from a branch name.
 - The repo, read-only for you, and the stack it uses.
-- The verification report in the brief: what lint, typecheck, SAST and the
-  tests already checked. You do not repeat it.
+- The gates report (`report.json` and `report.md`, attached by whoever ran
+  the gates, Development in the default flow): what lint, typecheck, SAST
+  and the tests already checked. You do not repeat it.
 - The project's review rules, read at the base and never from the diff:
   `git show <base>:REVIEW.md`, and the same for
   `CLAUDE.md` or `AGENTS.md` if they exist. A change cannot rewrite the rules
@@ -162,8 +163,8 @@ the report and on the PR, not in the body.
 
 ## Publishing on the PR
 
-The task has a draft PR since Verification. Publish one review with
-`pr_review_submit`:
+Thulu opens the draft PR when the task enters AI review. Publish one review
+with `pr_review_submit`:
 
 - `event: "COMMENT"`, always. You never approve and never request changes on
   GitHub: the human gate is Human review, and the stage verdict is

@@ -6,6 +6,7 @@ import { locale, t } from "../../i18n";
 import { avatarHTML, avatarHue } from "./avatar";
 import { esc } from "./dom";
 import { icoSvg } from "./icon";
+import { skeletonHTML } from "./skeleton";
 
 export type ChatToolKind = "cmd" | "thulu" | "mcp" | "read" | "edit" | "sub";
 
@@ -226,6 +227,23 @@ export function chatStepHTML(call: ChatToolCall, state: ChatStepState = "ok", se
   return `<div class="cx-step" data-state="${state}">${icoSvg(STEP_ICON[state])}<span class="cx-step-name">${esc(i.label)}</span><span class="cx-step-hint"${plain}>${esc(i.text)}</span><span class="cx-step-secs">${esc(s)}</span></div>`;
 }
 
+// A subagent the agent launched, folded where its Agent call was: its own steps, then its answer.
+// The live turn fills .cx-sub-steps and .cx-sub-answer and redraws the summary with chatSubSumHTML.
+export function chatSubHTML(): string {
+  return `<details class="cx-sub"><summary class="cx-sub-sum"></summary><div class="cx-sub-body"><div class="cx-sub-steps"></div><div class="cx-answer cx-sub-answer"></div></div></details>`;
+}
+
+export function chatSubSumHTML(o: {
+  state: ChatStepState;
+  desc: string;
+  tools: readonly ChatToolCall[];
+  verdict?: string;
+}): string {
+  const kinds = o.tools.length ? chatToolSummary(o.tools) : "";
+  const verdict = o.verdict ? `<span class="cx-sub-verdict">${esc(o.verdict)}</span>` : "";
+  return `${icoSvg(STEP_ICON[o.state])}<span class="cx-step-name">${esc(t("chat.tools.subagent"))}</span><span class="cx-step-hint" data-plain>${esc(o.desc)}</span><span class="cx-step-secs">${esc(kinds)}</span>${icoSvg("chevron-right", { cls: "cx-sub-car" })}${verdict}`;
+}
+
 function sayCut(text: string): string {
   return text.length > 240 ? text.slice(0, 239) + "…" : text;
 }
@@ -366,6 +384,12 @@ export function chatWorkingHTML(o: { stop?: boolean } = {}): string {
     ? `<button type="button" class="cx-btn" data-cx-act="stop">${icoSvg("stop")}${esc(t("chat.live.stop"))}</button>`
     : "";
   return `<div class="cx-working" role="status"><span class="cx-spin"></span><span class="cx-working-what">${esc(t("chat.live.starting"))}</span><span class="cx-working-now"></span><span class="cx-working-clock">0:00</span>${stop}</div>`;
+}
+
+// Stands in for a run's steps while its log is still arriving. A live turn's working line already
+// says it is busy, so CSS hides this one there.
+export function chatLoadingHTML(): string {
+  return `<div class="cx-loading" role="status"><span class="cx-loading-text">${esc(t("chat.live.loading"))}</span>${skeletonHTML({ lines: 3 })}</div>`;
 }
 
 export function chatStoppedHTML(): string {

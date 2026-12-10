@@ -66,10 +66,10 @@ export interface RunnerLocalTools {
   allowed_tools?: number;
 }
 
-// Whether the machine takes new runs, or waits for memory to free up (min_free_memory_mb in its
-// runner.json).
+// Whether the machine takes new runs, or waits for memory or disk to free up (min_free_memory_mb
+// and min_free_disk_mb in its runner.json). With paused_low_disk the two sizes are the disk's.
 export interface RunnerAdmission {
-  state: "accepting" | "paused_low_memory";
+  state: "accepting" | "paused_low_memory" | "paused_low_disk";
   available_mb?: number;
   min_free_mb?: number;
   since?: string;
@@ -91,14 +91,15 @@ function sizeText(mb: number): string {
   return `${Math.round((mb / 1024) * 10) / 10} GB`;
 }
 
-// admissionLines says, for an online runner's row, that it takes no runs while memory is short.
+// admissionLines says, for an online runner's row, that it takes no runs while memory or disk is
+// short.
 export function admissionLines(a: RunnerAdmission | undefined): string[] {
-  if (a?.state !== "paused_low_memory") return [];
+  if (a?.state !== "paused_low_memory" && a?.state !== "paused_low_disk") return [];
+  const sizes = { available: sizeText(a.available_mb ?? 0), needs: sizeText(a.min_free_mb ?? 0) };
   return [
-    t("lib.runners.row.paused_low_memory", {
-      available: sizeText(a.available_mb ?? 0),
-      needs: sizeText(a.min_free_mb ?? 0),
-    }),
+    a.state === "paused_low_disk"
+      ? t("lib.runners.row.paused_low_disk", sizes)
+      : t("lib.runners.row.paused_low_memory", sizes),
   ];
 }
 

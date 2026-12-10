@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/MisterDonnuts/thulu/internal/runner"
+
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	"github.com/MisterDonnuts/thulu/internal/auth"
 	"github.com/MisterDonnuts/thulu/internal/browserrun"
@@ -136,6 +138,10 @@ type Dispatcher struct {
 
 	// What runners read of the locked tests, by run instance, until the run's post-run takes it.
 	runnerTests runnerTestStash
+	runnerHeads runStash[[]runner.ProjectHead]
+
+	// onDone runs when a task enters a terminal stage from a non-terminal one.
+	onDone func(t *Task)
 }
 
 type CredentialGate func(ctx context.Context, t *Task) ([]credentials.Fault, error)
@@ -306,6 +312,7 @@ func (d *Dispatcher) HandleStageEntered(ctx context.Context, t *Task, prev Stage
 	}
 	d.room.drop(t.ID)
 	d.dropSlotWait(t.ID)
+	d.store.dropStaleReturnLane(ctx, t.ID, t.Stage)
 
 	stages := d.stagesFor(t)
 	info, _ := stages.Get(t.Stage)
@@ -313,6 +320,9 @@ func (d *Dispatcher) HandleStageEntered(ctx context.Context, t *Task, prev Stage
 
 	if info.Terminal && !prevInfo.Terminal {
 		d.notifyDependentsUnblocked(ctx, t.ID)
+		if d.onDone != nil {
+			d.onDone(t)
+		}
 		if d.deferFreeForLiveRun(ctx, t) {
 			return
 		}
@@ -543,6 +553,12 @@ func (d *Dispatcher) setStatus(ctx context.Context, taskID string, status RunSta
 	if d.onStatus != nil {
 		d.onStatus(updated, status)
 	}
+}
+
+// WithDoneHook registers fn for tasks that enter a terminal stage. fn must not block.
+func (d *Dispatcher) WithDoneHook(fn func(t *Task)) *Dispatcher {
+	d.onDone = fn
+	return d
 }
 
 func (d *Dispatcher) WithStatusHook(fn func(t *Task, status RunStatus)) *Dispatcher {

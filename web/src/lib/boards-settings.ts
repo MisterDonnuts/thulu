@@ -149,6 +149,11 @@ export function behaviorChips(st: Stage): string[] {
     out.push(t("settings.boards.chips.skip_unless", { values: st.skip_unless.join(", ") }));
   }
   if (st.no_skip) out.push(t("settings.boards.chips.no_skip"));
+  if (st.recheck) out.push(t("settings.boards.chips.recheck"));
+  if (st.brief_view === "core") out.push(t("settings.boards.chips.brief_core"));
+  if (st.return_max_lines) {
+    out.push(t("settings.boards.chips.return_lines", { count: st.return_max_lines }));
+  }
   const approvals = (st.required_approvals ?? []).length;
   if (approvals) out.push(t("settings.boards.chips.approvals", { count: approvals }));
   if (st.wip_group === "work") out.push(t("settings.boards.chips.wip_work"));

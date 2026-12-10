@@ -27,8 +27,8 @@ type addStageSkipRequest struct {
 	Reason string     `json:"reason"`
 }
 
-// POST /tasks/{id}/stage-skips: a person, or the refinement stage's agent while it runs, skips a
-// column of the task. Every other agent gets a 403 and nothing changes.
+// POST /tasks/{id}/stage-skips: a person, a delegated chat, or the refinement stage's agent while it
+// runs, skips a column of the task. Every other agent gets a 403 and nothing changes.
 func (s *Server) handleAddStageSkip(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.taskForCaller(w, r, r.PathValue("id"))
 	if !ok {

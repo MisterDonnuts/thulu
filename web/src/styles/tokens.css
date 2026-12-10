@@ -22,6 +22,7 @@
   --color-media-bg: #000;
   --color-paper: #fff;
   --color-on-media: #fff;
+  --color-scrim-media: rgba(0, 0, 0, 0.78);
 
   --color-text: #e8e8e7;
   --color-text-secondary: #b3b3b1;
@@ -120,6 +121,14 @@
   --viz-7: #b6c25f;
   --viz-8: #8f9bb3;
   --viz-grid: rgba(255, 255, 255, 0.04);
+  --syn-fg: #dcdcda;
+  --syn-comment: #77776f;
+  --syn-keyword: #c3adf3;
+  --syn-string: #8cc79b;
+  --syn-constant: #e0aa6c;
+  --syn-function: #93b9f7;
+  --syn-param: #c8c8c5;
+  --syn-punct: #9a9a96;
 }
 
 /* The data-theme="light" block and the prefers-color-scheme block must stay identical; scripts/theme.test.mjs fails if they drift. */
@@ -145,6 +154,7 @@
   --color-media-bg: #000;
   --color-paper: #fff;
   --color-on-media: #fff;
+  --color-scrim-media: rgba(0, 0, 0, 0.78);
 
   --color-text: #1d1d1c;
   --color-text-secondary: #464644;
@@ -241,6 +251,14 @@
   --viz-7: #7a861d;
   --viz-8: #66738f;
   --viz-grid: rgba(0, 0, 0, 0.07);
+  --syn-fg: #2b2b29;
+  --syn-comment: #8a8a84;
+  --syn-keyword: #7a4fc4;
+  --syn-string: #2f7a45;
+  --syn-constant: #a35d10;
+  --syn-function: #2457b3;
+  --syn-param: #4a4a47;
+  --syn-punct: #6b6b66;
 }
 
 @media (prefers-color-scheme: light) {
@@ -266,6 +284,7 @@
     --color-media-bg: #000;
     --color-paper: #fff;
     --color-on-media: #fff;
+    --color-scrim-media: rgba(0, 0, 0, 0.78);
 
     --color-text: #1d1d1c;
     --color-text-secondary: #464644;
@@ -362,6 +381,14 @@
     --viz-7: #7a861d;
     --viz-8: #66738f;
     --viz-grid: rgba(0, 0, 0, 0.07);
+    --syn-fg: #2b2b29;
+    --syn-comment: #8a8a84;
+    --syn-keyword: #7a4fc4;
+    --syn-string: #2f7a45;
+    --syn-constant: #a35d10;
+    --syn-function: #2457b3;
+    --syn-param: #4a4a47;
+    --syn-punct: #6b6b66;
   }
 }
 

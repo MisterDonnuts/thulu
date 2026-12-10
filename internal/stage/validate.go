@@ -109,6 +109,14 @@ func validateFlags(st types.StageInfo) error {
 	if err := validateEdgeFlags(st); err != nil {
 		return err
 	}
+	switch st.BriefView {
+	case "", types.BriefViewCore:
+	default:
+		return apperr.Invalid("stage.errors.brief_view_invalid", "id", st.ID, "view", st.BriefView, "core", types.BriefViewCore)
+	}
+	if st.ReturnMaxLines < 0 || st.ReturnMaxLines > maxReturnLines {
+		return apperr.Invalid("stage.errors.return_max_lines_invalid", "id", st.ID, "max", maxReturnLines)
+	}
 	if st.DefaultAgent != "" && !ValidAgentName(st.DefaultAgent) {
 		return apperr.Invalid("stage.errors.default_agent_invalid", "id", st.ID, "agent", st.DefaultAgent)
 	}
@@ -122,6 +130,9 @@ func ValidAgentName(s string) bool { return agentNameRe.MatchString(s) }
 
 const maxSkipUnless = 8
 
+// A fix past this many lines is not a quick round any more, whatever the board says.
+const maxReturnLines = 2000
+
 // No agent runs in the initial stage and the terminal one already frees everything, so these flags
 // would do nothing there.
 func validateEdgeFlags(st types.StageInfo) error {
@@ -134,6 +145,7 @@ func validateEdgeFlags(st types.StageInfo) error {
 	}{
 		{st.AgentVerdict, "agent_verdict"},
 		{st.LockTests, "lock_tests"},
+		{st.Recheck, "recheck"},
 		{len(st.SkipUnless) > 0, "skip_unless"},
 		{st.ReleaseResources, "release_resources"},
 		{st.PRDraft, "pr_draft"},

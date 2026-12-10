@@ -39,17 +39,12 @@
       "other": "{count} casos corren de nuevo con lo que le diste al agente."
     },
     "untitled": "Otra cosa",
-    "access": "Darle acceso al agente",
-    "test_by_hand": "Probar a mano",
-    "by_hand": "A mano",
     "review_video": "Ver el video",
     "fixed_rerun": "Ya lo arreglé (volver a correr)",
-    "skip": "Saltear…",
     "tried": {
       "one": "El agente probó {count} caso con lo que tenía",
       "other": "El agente probó {count} casos con lo que tenía"
     },
-    "tried_result": "El agente probó: {result}",
     "writes_all": "Probar escribe datos reales",
     "writes_some": {
       "one": "{count} caso escribe datos reales",
@@ -65,7 +60,7 @@
     "lead_secrets": "El agente vuelve a correr {cases} con estos valores. Se guardan en el entorno, nunca en la tarea.",
     "environment": "Guardarlos en",
     "environment_help": "Los secretos del entorno. El agente los lee por nombre.",
-    "no_environment": "Este proyecto no tiene un entorno donde puedas agregar secretos. Creá uno en Evidencia primero.",
+    "no_environment": "Este proyecto no tiene un entorno donde puedas agregar secretos. Creá uno en Pruebas primero.",
     "environments_loading": "Cargando los entornos…",
     "reason": "Nota para el agente",
     "writes_data": "Algunos de estos casos escriben datos reales donde corren.",
@@ -129,63 +124,101 @@
   "list": {
     "heading": "Casos",
     "empty": "Todavía no hay casos de prueba.",
-    "case": "Caso",
-    "title": "Título",
-    "covers": "Cubre",
-    "group": "{group} · {count}",
     "round_short": "R{n}",
-    "more": "+{count}",
-    "more_rounds": {
-      "one": "{count} ronda anterior no se muestra",
-      "other": "{count} rondas anteriores no se muestran"
-    },
-    "cell": "Ronda {round}: {verdicts}",
-    "cell_none": "Ronda {round}: sin correr",
-    "has_video": "Tiene video",
     "show_all": "Mostrar todos los casos",
-    "covering": "Cubren {key}"
-  },
-  "groups": {
-    "blocked": "Necesitan una persona",
-    "queued": "Corriendo de nuevo",
-    "fail": "Fallan",
-    "pass": "Pasan",
-    "waived": "Salteados",
-    "untested": "Sin correr"
-  },
-  "legend": {
-    "pass": "pasa",
-    "fail": "falla",
-    "blocked": "necesita una persona",
-    "none": "sin correr",
-    "mixed": "cambió dentro de la ronda",
-    "columns": {
-      "one": "Columnas: la última ronda en que corrió Testing. El historial completo está dentro de cada caso.",
-      "other": "Columnas: las últimas {count} rondas en que corrió Testing. El historial completo está dentro de cada caso."
+    "covering": "Cubren {key}",
+    "in_library": {
+      "one": "{count} en la biblioteca",
+      "other": "{count} en la biblioteca"
+    },
+    "more_passed": {
+      "one": "+ {count} caso que pasó más ({keys})",
+      "other": "+ {count} casos que pasaron más ({keys})"
     }
   },
+  "groups": {
+    "fail": "Fallaron",
+    "blocked": "Necesitan a una persona",
+    "queued": "Corriendo de nuevo",
+    "untested": "Sin probar",
+    "waived": "Salteados",
+    "pass": "Pasaron"
+  },
   "detail": {
-    "how": "Cómo probar",
     "saw": "Qué vio el agente",
+    "seen": "Qué se vio",
     "pass_if": "Pasa si",
     "no_steps": "Todavía no tiene pasos.",
-    "not_run": "Todavía no corrió.",
     "no_observed": "La corrida no dejó nota.",
     "full_note": "Nota completa",
-    "evidence": "Evidencia",
-    "evidence_of": "ronda {round}, {verdict}",
     "subtitles": "Pasos",
     "history": "Historial por ronda",
-    "all_runs": {
-      "one": "{count} corrida completa",
-      "other": "Las {count} corridas completas"
-    },
     "tried_simulated": "Lo probó con datos de reemplazo",
     "tried_partial": "Probó una parte",
-    "tried_none": "No lo pudo probar",
     "writes_data": "Escribe datos reales",
     "skipped_by": "Salteado por {who}",
     "no_reason": "Sin motivo."
+  },
+  "origin": {
+    "library": "En la biblioteca",
+    "proposed": "Propuesto para la biblioteca",
+    "expired": "Propuesta vencida",
+    "discarded": "No entró a la biblioteca"
+  },
+  "result": {
+    "pass": "Pasó",
+    "fail": "Falló en la rama",
+    "blocked": "Falta algo para probarlo",
+    "round": "ronda {n}",
+    "someone": "alguien",
+    "video": "Video de la corrida",
+    "checks": "Chequeos",
+    "seek": "Saltar a ese momento del video",
+    "seek_to": "Ver {at} del video: {check}",
+    "expected": "Esperaba",
+    "saw": "Vio",
+    "tried": "Lo que sí probó el agente: {result}",
+    "give_access": "Dar acceso",
+    "by_hand": "Probarlo a mano",
+    "skip": "Saltear con motivo",
+    "retest": "Volver a probar",
+    "not_tested": "Todavía no se probó.",
+    "queued": "Corre de nuevo en la próxima ronda."
+  },
+  "how": {
+    "title": "Cómo se prueba",
+    "steps": {
+      "one": "{count} paso",
+      "other": "{count} pasos"
+    },
+    "before": "Antes de empezar:"
+  },
+  "meta": {
+    "covers": "Cubre {keys}",
+    "covers_none": "No cubre un criterio de la tarea",
+    "priority": {
+      "low": "Prioridad baja",
+      "medium": "Prioridad media",
+      "high": "Prioridad alta",
+      "critical": "Prioridad crítica"
+    },
+    "rounds": "Rondas",
+    "round": "Ronda {n}: {verdict}"
+  },
+  "more": {
+    "button": "Más",
+    "label": "Más acciones para {key}",
+    "manual": "Cambiar el resultado a mano",
+    "edit": "Editar el caso",
+    "propose": "Proponer para la biblioteca",
+    "open_library": "Abrir en la biblioteca",
+    "runs": {
+      "one": "Ver la corrida y el detalle técnico",
+      "other": "Ver las {count} corridas y el detalle técnico"
+    },
+    "up": "Subir",
+    "down": "Bajar",
+    "delete": "Borrar de esta tarea"
   },
   "tab": {
     "plain": "Pruebas",
@@ -197,5 +230,14 @@
       "one": "Pruebas, {count} caso",
       "other": "Pruebas, {count} casos"
     }
+  },
+  "status": {
+    "pass": "Pasó",
+    "fail": "Falló",
+    "blocked": "Necesita a una persona",
+    "queued": "Corre de nuevo",
+    "waived": "Salteado",
+    "skipped": "No se corrió",
+    "pending": "Sin probar"
   }
 }

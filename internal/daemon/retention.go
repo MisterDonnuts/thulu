@@ -81,6 +81,8 @@ func (r *retention) run(ctx context.Context) {
 		return
 	}
 	r.apply(ctx, settings.RetentionRunLogsDaysKey, r.pruneRunFiles)
+	// The changes a runner sent are code, as sensitive as the run's log.
+	r.apply(ctx, settings.RetentionRunLogsDaysKey, r.pruneDiffSnapshots)
 	r.apply(ctx, settings.RetentionSessionsDaysKey, r.pruneSessions)
 	r.apply(ctx, settings.RetentionWebhookDeliveriesDaysKey, r.pruneWebhooks)
 	r.apply(ctx, settings.RetentionRunKeysDaysKey, r.pruneRunKeys)
@@ -260,6 +262,14 @@ func (r *retention) pruneRunKeys(ctx context.Context, cutoff time.Time) {
 	}
 	n, err := r.auth.PruneRunKeys(ctx, cutoff)
 	logPruned(i18n.Log("daemon.log.pruned_run_keys"), n, err)
+}
+
+func (r *retention) pruneDiffSnapshots(ctx context.Context, cutoff time.Time) {
+	if r.projects == nil {
+		return
+	}
+	n, err := r.projects.PruneDiffSnapshots(ctx, cutoff)
+	logPruned(i18n.Log("daemon.log.pruned_diff_snapshots"), n, err)
 }
 
 func (r *retention) pruneSandboxRows(ctx context.Context, cutoff time.Time) {

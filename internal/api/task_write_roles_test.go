@@ -48,6 +48,7 @@ var taskWriteRoles = map[string]auth.Role{
 	"POST /tasks/{id}/stage-skips/{stage}/remove":               auth.RoleDeveloper,
 	"POST /tasks/{id}/auditor-feedback":                         auth.RoleDeveloper,
 	"POST /tasks/{id}/stage-verdict":                            auth.RoleDeveloper,
+	"POST /tasks/{id}/verdict":                                  auth.RoleDeveloper,
 	"POST /tasks/{id}/locked-tests":                             auth.RoleDeveloper,
 	"PATCH /tasks/{id}/flags/{flagId}":                          auth.RoleDeveloper,
 	"DELETE /tasks/{id}/flags/{flagId}":                         auth.RoleDeveloper,

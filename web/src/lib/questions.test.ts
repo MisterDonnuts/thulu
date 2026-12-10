@@ -9,6 +9,7 @@ import {
   emptyDraft,
   isBlocking,
   questionHTML,
+  questionSig,
   questionStatusBadgeHTML,
   questionsByComment,
   recordedAnswer,
@@ -114,16 +115,14 @@ describe("answerProblem", () => {
     expect(answerProblem(base, d)).toEqual({ reason: "unanswered", index: 1 });
   });
 
-  it("asks a blocker for words, in Other or in the note", () => {
+  it("takes a blocker's own option as the whole answer", () => {
     const blocker: TaskQuestion = {
       ...base,
       kind: "blocker",
-      payload: { questions: [{ question: "Which token?", options: [{ label: "prod" }] }] },
+      payload: { questions: [{ question: "Access back?", options: [{ label: "Done" }] }] },
     };
-    const d = toggleOption(emptyDraft(blocker), 0, "prod", false);
-    expect(answerProblem(blocker, d)).toEqual({ reason: "blocker_text" });
-    expect(answerProblem(blocker, { ...d, note: "it is in the vault" })).toBeNull();
-    expect(answerProblem(blocker, { ...d, other: ["staging"] })).toBeNull();
+    expect(answerProblem(blocker, emptyDraft(blocker))).toEqual({ reason: "unanswered", index: 0 });
+    expect(answerProblem(blocker, toggleOption(emptyDraft(blocker), 0, "Done", false))).toBeNull();
   });
 });
 
@@ -191,12 +190,26 @@ describe("questionHTML", () => {
     expect(questionHTML(base, emptyDraft(base))).not.toContain("keeps working meanwhile");
   });
 
-  it("marks a blocker and asks for the note", () => {
+  it("marks a blocker without asking for words on top of its options", () => {
     const html = questionHTML({ ...base, kind: "blocker" }, emptyDraft(base));
     expect(html).toContain("q-blocker");
-    expect(html).toContain("(required)");
+    expect(html).not.toContain("(required)");
     expect(html).not.toContain("/credentials/");
     expect(questionHTML(base, emptyDraft(base))).not.toContain("/credentials/");
+  });
+
+  it("folds the note behind Add a note until it is opened or has text", () => {
+    const folded = questionHTML(base, emptyDraft(base));
+    expect(folded).toMatch(/data-q-note-add="[^"]*"(?! hidden)/);
+    expect(folded).toMatch(/<textarea class="q-note"[^>]* hidden>/);
+    for (const d of [
+      { ...emptyDraft(base), noteOpen: true },
+      { ...emptyDraft(base), note: "use the vault" },
+    ]) {
+      const open = questionHTML(base, d);
+      expect(open).toMatch(/data-q-note-add="[^"]*" hidden/);
+      expect(open).not.toMatch(/<textarea class="q-note"[^>]* hidden>/);
+    }
   });
 
   it("points a blocker that needs a credential to Credentials", () => {
@@ -255,6 +268,20 @@ describe("questionHTML", () => {
     );
     expect(html).toContain("use Redis");
     expect(html).toContain("keeps working meanwhile");
+  });
+
+  it("calls the default provisional once the task went on with it", () => {
+    const q = {
+      ...base,
+      blocking: false,
+      payload: { ...base.payload, default: "use Redis" },
+      provisional_default: "use Redis",
+    };
+    const html = questionHTML(q, emptyDraft(q));
+    expect(html).toContain("Provisional, until somebody answers:");
+    expect(html).not.toContain("If nobody answers:");
+    expect(html).toContain("data-q-submit");
+    expect(questionSig(q)).not.toBe(questionSig({ ...q, provisional_default: undefined }));
   });
 });
 

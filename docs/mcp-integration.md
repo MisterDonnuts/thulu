@@ -59,6 +59,15 @@ accepts a scope inside the list: `thulu-github@write+run_dispatch` is
 everything `write` grants plus `run_dispatch`. With no suffix, `thulu-github`
 defaults to `write` and `octopus-api` to `read`.
 
+`octopus-api` also takes two groups outside the read/write ladder, each as one
+word: `boards` (boards, columns, task types and automations) and `decisions`
+(approvals, questions, flags, threads, merge, approving criteria, waiving test
+cases). `octopus-api@write+boards+decisions` is everything `write` grants plus
+both groups, including tools added to them later; a group can also be granted
+tool by tool. No scope includes them. The Workshop's `thulu-manager` chat agent
+ships with that grant, and the agent page's MCP drawer has a "Whole group" box
+for each.
+
 ```
  daemon                               pod env (dispatcher / chat)
  ──────                               ───────────────────────────

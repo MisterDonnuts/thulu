@@ -1,0 +1,177 @@
+{
+  "outcome": {
+    "pass": "Passes",
+    "fail": "Fails",
+    "blocked": "Blocked",
+    "flaky": "Flaky",
+    "not_run": "Couldn't run",
+    "none": "No runs"
+  },
+  "outcome_past": {
+    "pass": "passed",
+    "fail": "failed",
+    "blocked": "blocked",
+    "flaky": "flaky",
+    "not_run": "couldn't run"
+  },
+  "legend": {
+    "ok": "all passed",
+    "bad": "something failed",
+    "warn": "blocked or flaky",
+    "none": "only waived"
+  },
+  "last_runs": "Latest runs",
+  "ticks": {
+    "title": "Latest results, newest on the right",
+    "aria": "Latest results, newest on the right: {list}"
+  },
+  "when": {
+    "today": "today {time}",
+    "yesterday": "yesterday {time}",
+    "day": "{day} {time}"
+  },
+  "schedule": {
+    "deploy": "After every deploy",
+    "manual": "By hand",
+    "daily": "Every day at {time}",
+    "weekdays": "Monday to Friday at {time}",
+    "on_days": "{days} at {time}",
+    "days": {
+      "sun": "Sundays",
+      "mon": "Mondays",
+      "tue": "Tuesdays",
+      "wed": "Wednesdays",
+      "thu": "Thursdays",
+      "fri": "Fridays",
+      "sat": "Saturdays"
+    },
+    "cron": "On the schedule {cron}",
+    "none": "No schedule",
+    "with_tz": "{when} ({tz})"
+  },
+  "cols_menu": {
+    "label": "Collections",
+    "summary": "{when}, on {where}",
+    "all_library": "Runs the whole library",
+    "all_in": "All already in",
+    "some_in": "{count} of {total} already in",
+    "new": {
+      "one": "New collection with this case",
+      "other": "New collection with these {count}"
+    },
+    "added_one": "Added {key} to {name}.",
+    "added": {
+      "one": "Added 1 case to {name}.",
+      "other": "Added {count} cases to {name}."
+    },
+    "removed_one": "Removed {key} from {name}.",
+    "removed": {
+      "one": "Removed 1 case from {name}.",
+      "other": "Removed {count} cases from {name}."
+    },
+    "prod_only": {
+      "one": "1 of them runs only on {where} because it isn't safe for production.",
+      "other": "{count} run only on {where} because they aren't safe for production."
+    },
+    "prod_skip": {
+      "one": "1 of them doesn't run on production because it isn't safe.",
+      "other": "{count} don't run on production because they aren't safe."
+    },
+    "prod_only_it": "It runs only on {where} because it isn't safe for production.",
+    "prod_skip_it": "It doesn't run on production because it isn't safe."
+  },
+  "undo": "Undo",
+  "load_error": "Couldn't load this",
+  "retry": "Try again",
+  "stale": "Couldn't refresh. What you see may be out of date.",
+  "error_generic": "Something went wrong. Try again.",
+  "since": {
+    "today": "today {time}",
+    "yesterday": "yesterday",
+    "day": "{day}"
+  },
+  "need": {
+    "missing": {
+      "account": "a test account is missing",
+      "third_party_account": "a third-party account is missing",
+      "device": "a device is missing",
+      "environment": "an environment is missing",
+      "judgment": "a person's judgment is missing",
+      "label": "missing: {label}"
+    },
+    "short": {
+      "account": "Account",
+      "third_party_account": "Third party",
+      "device": "Device",
+      "environment": "Environment",
+      "judgment": "Judgment",
+      "other": "Other"
+    }
+  },
+  "viewer": "Needs the developer role or higher.",
+  "person_only": "Only a signed-in person can do this.",
+  "cancel": "Cancel",
+  "run_now": "Run now",
+  "running": "Running…",
+  "selected": {
+    "one": "1 case picked",
+    "other": "{count} cases picked"
+  },
+  "selected_region": "Picked cases",
+  "env": {
+    "prod_short": "Prod"
+  },
+  "steps": {
+    "seconds": "{n} s",
+    "not_reached": "not reached",
+    "check_ok": "Passed:",
+    "check_bad": "Failed:",
+    "expected": "Expected",
+    "observed": "Saw",
+    "show_all": "Show all",
+    "show_less": "Show less",
+    "wait_cut": "{time} of waiting cut",
+    "shot": "Screenshot"
+  },
+  "player": {
+    "step": "Step {n}",
+    "play": "Play",
+    "pause": "Pause",
+    "note": "Video of this run"
+  },
+  "tech": {
+    "title": "Technical details",
+    "kind": {
+      "http": "HTTP",
+      "failed": "Network",
+      "pageerror": "JS error",
+      "console": "Console"
+    },
+    "errors": {
+      "one": "1 page error",
+      "other": "{count} page errors"
+    },
+    "no_errors": "no page errors",
+    "shots": {
+      "one": "1 screenshot",
+      "other": "{count} screenshots"
+    },
+    "report": "agent report",
+    "times": "×{count}",
+    "errors_title": "Page errors, grouped",
+    "times_title": "Timing",
+    "cut_at": "{time} of waiting cut in step {n}",
+    "cut_waits": "{lines}. Thulu cuts long waits out of the video; the real run took what it says above.",
+    "shot_n": "Screenshot {n}",
+    "shots_title": "Screenshots",
+    "report_title": "Agent report",
+    "take": "Download the take (JSON)"
+  },
+  "duration": {
+    "s": "{s} s",
+    "min": "{m} min",
+    "min_s": "{m} min {s} s"
+  },
+  "project_missing": "That project doesn't exist.",
+  "back_tests": "Back to Tests"
+}

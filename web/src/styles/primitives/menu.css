@@ -127,6 +127,40 @@
   font-weight: 500;
 }
 
+/* A membership item: a leading checkbox square (on, mixed or off) instead of the trailing check. */
+.menu-box {
+  --menu-box: 15px;
+  --menu-box-glyph: 11px;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--menu-box);
+  height: var(--menu-box);
+  margin-top: calc((1lh - var(--menu-box)) / 2);
+  border: 1.5px solid var(--color-border-control);
+  border-radius: var(--r-sm);
+  color: var(--color-text-on-accent);
+  transition:
+    background var(--dur-instant) var(--ease-out),
+    border-color var(--dur-instant) var(--ease-out);
+}
+.menu-box .ico {
+  width: var(--menu-box-glyph);
+  height: var(--menu-box-glyph);
+  stroke-width: 2.5px;
+}
+.menu-box-on,
+.menu-box-mixed {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.menu-item[aria-disabled="true"] .menu-box {
+  opacity: 0.5;
+}
+.menu-box ~ .menu-body {
+  font-weight: 400;
+}
+
 .menu-item-danger {
   color: var(--danger);
 }

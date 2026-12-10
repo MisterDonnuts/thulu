@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -201,6 +203,34 @@ func TestChatTurnThatTimesOutIsCanceled(t *testing.T) {
 	}
 }
 
+// A stopped turn on a machine that streams nothing (an older runner, or a turn nobody follows) still
+// hands back what the engine printed before the stop: the session it named reaches the next turn.
+func TestStoppedChatTurnOnAMachineKeepsWhatTheEnginePrinted(t *testing.T) {
+	c := startChatMachine(t, `printf '{"type":"system","subtype":"init","session_id":"sess-brief"}\n'
+touch "$OCTOPUS_ROOT/started"
+sleep 30
+`)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() {
+		started := filepath.Join(c.cfg.WorkDir, "chats", "chat-stop", "started")
+		for i := 0; i < 600; i++ {
+			if _, err := os.Stat(started); err == nil {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		cancel()
+	}()
+	out, err := c.l.RunTurn(ctx, c.turn("chat-stop", "", "hola"))
+	if err == nil {
+		t.Fatal("a stopped turn answered as if it ended")
+	}
+	if !strings.Contains(string(out.Stdout), `"session_id":"sess-brief"`) {
+		t.Errorf("stdout of the stopped turn = %q, want the engine's init line with its session", out.Stdout)
+	}
+}
+
 // Case 46: with the machine's only run slot taken by a stage run, a chat turn still goes through on
 // the chat pool.
 func TestChatTurnRunsWhileTheRunSlotsAreFull(t *testing.T) {
@@ -385,4 +415,103 @@ printf '{"type":"result","result":"read: %s","is_error":false}\n' "$code"
 	if wts := gitT(t, checkout, "worktree", "list", "--porcelain"); strings.Count(wts, "worktree ") != 1 {
 		t.Errorf("the turn's worktree stayed registered:\n%s", wts)
 	}
+}
+
+// liveTurnScript writes a note, waits for the test to see it, and only then answers.
+const liveTurnScript = `set -eu
+printf '{"type":"assistant","message":{"content":[{"type":"text","text":"Sigo grabando"}]}}\n'
+i=0
+while [ ! -e "$OCTOPUS_ROOT/go" ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i + 1)); done
+printf '{"type":"result","result":"listo","is_error":false,"session_id":"s1"}\n'
+`
+
+// syncBuffer is a turn's Stdout read while RunTurn writes it.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// A chat turn on a machine reaches the chat while it runs: the note the engine prints comes before
+// the turn ends, and the writer ends up with the whole stdout once, as the outputs hold it.
+func TestChatTurnOnAMachineStreamsItsLines(t *testing.T) {
+	c := startChatMachine(t, liveTurnScript)
+	turn := c.turn("chat-live", "", "hola")
+	live := &syncBuffer{}
+	turn.Stdout = live
+
+	type result struct {
+		out chatruntime.ExecOutput
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+		defer cancel()
+		out, err := c.l.RunTurn(ctx, turn)
+		done <- result{out, err}
+	}()
+
+	deadline := time.Now().Add(30 * time.Second)
+	for !strings.Contains(live.String(), "Sigo grabando") {
+		select {
+		case r := <-done:
+			t.Fatalf("the turn ended (%v) before its note reached the chat; live = %q", r.err, live.String())
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the note never came while the turn ran; live = %q", live.String())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if strings.Contains(live.String(), `"type":"result"`) {
+		t.Fatalf("the answer came before the script printed it: %q", live.String())
+	}
+	if err := os.WriteFile(filepath.Join(c.cfg.WorkDir, "chats", "chat-live", "go"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := <-done
+	if r.err != nil || r.out.ExitCode != 0 {
+		t.Fatalf("RunTurn = exit %d, %v; stderr %q", r.out.ExitCode, r.err, r.out.Stderr)
+	}
+	if live.String() != string(r.out.Stdout) {
+		t.Errorf("live stdout = %q, want the turn's whole stdout once, %q", live.String(), r.out.Stdout)
+	}
+}
+
+// A live chunk that does not start where the last one ended stops the live feed; finish writes the
+// rest from the outputs, and a chunk after finish is dropped.
+func TestTurnStreamWritesEveryByteOnceAndInOrder(t *testing.T) {
+	all := []byte("one\ntwo\nthree\n")
+	var got bytes.Buffer
+	s := &turnStream{w: &got}
+	s.write(0, all[:4])
+	s.write(8, all[8:]) // "two\n" got lost on the way
+	s.write(4, all[4:8])
+	s.finish(all)
+	s.write(int64(len(all)), []byte("late\n"))
+	if got.String() != string(all) {
+		t.Errorf("written %q, want %q", got.String(), all)
+	}
+
+	// Nothing came live: the runtime reads the outputs itself, so finish writes nothing.
+	var none bytes.Buffer
+	idle := &turnStream{w: &none}
+	idle.finish(all)
+	if none.Len() != 0 {
+		t.Errorf("finish with nothing live wrote %q", none.String())
+	}
+	var nilStream *turnStream
+	nilStream.finish(all)
 }

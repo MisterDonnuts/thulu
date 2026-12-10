@@ -3,6 +3,7 @@ package task
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -117,11 +118,13 @@ func TestNormalizeAnswers(t *testing.T) {
 	if _, err := normalizeAnswers(q, QuestionAnswers{Note: "do what you think"}); err != nil {
 		t.Errorf("note only: %v", err)
 	}
+	// The options a blocked agent offers are answers on their own: picking "Done, access restored"
+	// needs no words on top.
 	q.Kind = QuestionKindBlocker
 	if _, err := normalizeAnswers(q, QuestionAnswers{Answers: []QuestionAnswer{
 		{QuestionIndex: 0, Selected: []string{"A"}}, {QuestionIndex: 1, Selected: []string{"X"}},
-	}}); apperr.KindOf(err) != apperr.KindInvalid {
-		t.Errorf("blocker without text: err = %v, want Invalid", err)
+	}}); err != nil {
+		t.Errorf("blocker answered with its options: %v", err)
 	}
 }
 
@@ -536,9 +539,10 @@ func TestStageChangeCancelsTheQuestionsLeftBehind(t *testing.T) {
 	}
 }
 
-// The run that asked went on with its default; once the task leaves that stage the question
-// closes with the default and stops waiting in the inbox. A blocking one is still canceled.
-func TestLeavingTheStageAppliesTheDefaultOfNonBlockingQuestions(t *testing.T) {
+// The run that asked went on with its default. When the task leaves that stage the question stays
+// open: the default is provisional, a person can still answer, and the note under the question says
+// so once however many moves follow. A blocking one is still canceled.
+func TestLeavingTheStageKeepsNonBlockingQuestionsOpenWithAProvisionalDefault(t *testing.T) {
 	_, store, _ := newConvDispatcher(t)
 	ctx := t.Context()
 	tk := questionTask(t, store)
@@ -547,49 +551,132 @@ func TestLeavingTheStageAppliesTheDefaultOfNonBlockingQuestions(t *testing.T) {
 	soft := ask(t, store, tk, "ctr-1", in)
 	hard := ask(t, store, tk, "ctr-1", oneQuestion())
 
+	if full := mustGet(t, store, tk.ID); full.Questions[0].ProvisionalDefault != "" {
+		t.Errorf("a question of the current stage is provisional: %+v", full.Questions[0])
+	}
+
 	review := types.StageReview
 	if _, err := store.Update(ctx, tk.ID, Patch{Stage: &review}); err != nil {
 		t.Fatalf("move: %v", err)
 	}
-
 	got, _ := store.GetQuestion(ctx, tk.ID, soft.ID)
-	if got.Status != QuestionAnswered || got.AnsweredBy != "octopus" || got.Delivery != QuestionDeliveryDefault ||
-		got.Answers == nil || got.Answers.Note != in.Default || got.AnsweredAt == nil {
-		t.Errorf("non-blocking question = %+v (answers %+v), want answered by octopus with its default", got, got.Answers)
+	if got.Status != QuestionOpen || got.Delivery != "" || got.Answers != nil {
+		t.Errorf("non-blocking question = %+v, want still open and unanswered", got)
 	}
 	if blocking, _ := store.GetQuestion(ctx, tk.ID, hard.ID); blocking.Status != QuestionCanceled {
 		t.Errorf("blocking question is %s, want canceled", blocking.Status)
 	}
-	if pending, _ := store.ListPendingQuestions(ctx, testWS, false); len(pending) != 0 {
-		t.Errorf("pending = %+v, want none", pending)
-	}
-
-	events, err := store.ListEvents(ctx, tk.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defaulted := false
-	for _, e := range events {
-		var p struct {
-			Defaulted bool `json:"defaulted"`
-		}
-		if e.Kind == EventQuestionAnswered && e.RefID == soft.ID && json.Unmarshal(e.Payload, &p) == nil && p.Defaulted {
-			defaulted = true
-		}
-	}
-	if !defaulted {
-		t.Error("no question_answered event marked defaulted")
-	}
 
 	full := mustGet(t, store, tk.ID)
-	replied := false
-	for _, c := range full.Comments {
-		if c.ParentID == soft.CommentID && strings.Contains(c.Body, in.Default) {
-			replied = true
+	var provisional string
+	for _, q := range full.Questions {
+		if q.ID == soft.ID {
+			provisional = q.ProvisionalDefault
 		}
 	}
-	if !replied {
-		t.Error("no reply under the question saying the default stands")
+	if provisional != in.Default {
+		t.Errorf("task JSON provisional_default = %q, want the default", provisional)
+	}
+	raw, err := json.Marshal(full.Questions)
+	if err != nil || !strings.Contains(string(raw), `"provisional_default":"Postgres, since`) {
+		t.Errorf("question JSON %s carries no provisional_default", raw)
+	}
+	pending, _ := store.ListPendingQuestions(ctx, testWS, false)
+	if len(pending) != 1 || pending[0].ID != soft.ID || pending[0].ProvisionalDefault != in.Default {
+		t.Errorf("pending = %+v, want the open question with its provisional default", pending)
+	}
+
+	tested := types.StageTesting
+	if _, err := store.Update(ctx, tk.ID, Patch{Stage: &tested}); err != nil {
+		t.Fatalf("second move: %v", err)
+	}
+	notes := 0
+	for _, c := range mustGet(t, store, tk.ID).Comments {
+		if c.ParentID == soft.CommentID && c.Key == provisionalNoteKey {
+			notes++
+			if !strings.Contains(c.Body, in.Default) {
+				t.Errorf("the note %q does not name the default", c.Body)
+			}
+		}
+	}
+	if notes != 1 {
+		t.Errorf("provisional notes after two moves = %d, want 1", notes)
+	}
+}
+
+// An answer that comes after the task left the stage reaches the run working then, and says it
+// replaces the default the task went on with.
+func TestALateAnswerToAProvisionalQuestionReachesTheLiveRun(t *testing.T) {
+	d, store, l := newConvDispatcher(t)
+	ctx := t.Context()
+	tk := questionTask(t, store)
+	in := oneQuestion()
+	in.Blocking, in.Default = ptr(false), "Postgres"
+	q := ask(t, store, tk, "ctr-1", in)
+
+	review := types.StageReview
+	if _, err := store.Update(ctx, tk.ID, Patch{Stage: &review}); err != nil {
+		t.Fatalf("move: %v", err)
+	}
+	live := liveRun(t, store, l, tk.ID, "ctr-review")
+	d.steerable.Store("ctr-review", true)
+
+	got, err := d.AnswerQuestion(ctx, live, q.ID, QuestionAnswers{
+		Answers: []QuestionAnswer{{QuestionIndex: 0, Selected: []string{"SQLite"}}},
+	}, "ana@example.com")
+	if err != nil {
+		t.Fatalf("AnswerQuestion: %v", err)
+	}
+	if got.Status != QuestionAnswered || got.Delivery != QuestionDeliverySteered {
+		t.Errorf("question = %+v, want answered and steered", got)
+	}
+	msgs := l.steeredMessages()
+	if len(msgs) != 1 || !strings.Contains(msgs[0], "SQLite") || !strings.Contains(msgs[0], "went on with the default (Postgres)") {
+		t.Errorf("steered = %v, want the answer and that it replaces the default", msgs)
+	}
+	if got.ProvisionalDefault != "" {
+		t.Errorf("an answered question still reads provisional: %+v", got)
+	}
+}
+
+// A provisional question no longer waits on anybody: it must not use up the open-question cap of the
+// stages after.
+func TestProvisionalQuestionsLeaveTheOpenCap(t *testing.T) {
+	_, store, _ := newConvDispatcher(t)
+	ctx := t.Context()
+	tk := questionTask(t, store)
+	in := oneQuestion()
+	in.Blocking, in.Default = ptr(false), "Postgres"
+	for i := 0; i < MaxOpenQuestionsPerTask; i++ {
+		ask(t, store, tk, fmt.Sprintf("ctr-%d", i), in)
+	}
+	if _, err := store.AskQuestion(ctx, tk, AskTarget{RunID: "ctr-x", Agent: "developer", Stage: tk.Stage}, in); apperr.KindOf(err) != apperr.KindRateLimited {
+		t.Fatalf("ask past the cap: err = %v, want RateLimited", err)
+	}
+	review := types.StageReview
+	moved, err := store.Update(ctx, tk.ID, Patch{Stage: &review})
+	if err != nil {
+		t.Fatalf("move: %v", err)
+	}
+	if _, err := store.AskQuestion(ctx, moved, AskTarget{RunID: "ctr-review", Agent: "reviewer", Stage: review}, in); err != nil {
+		t.Errorf("the next stage cannot ask: %v", err)
+	}
+}
+
+// A move cancels the blocking questions and leaves the non-blocking ones open.
+func TestCancelBlockingQuestionsLeavesNonBlockingOpen(t *testing.T) {
+	d, store, _ := newConvDispatcher(t)
+	tk := questionTask(t, store)
+	in := oneQuestion()
+	in.Blocking, in.Default = ptr(false), "Postgres"
+	soft := ask(t, store, tk, "ctr-1", in)
+	hard := ask(t, store, tk, "ctr-1", oneQuestion())
+	canceled := d.CancelBlockingQuestions(t.Context(), tk.ID, "ana@example.com", "task.questions.reply.canceled_moved")
+	if len(canceled) != 1 || canceled[0].ID != hard.ID {
+		t.Fatalf("canceled = %+v, want only the blocking one", canceled)
+	}
+	if got, _ := store.GetQuestion(t.Context(), tk.ID, soft.ID); got.Status != QuestionOpen {
+		t.Errorf("non-blocking question is %s, want open", got.Status)
 	}
 }
 

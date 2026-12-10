@@ -15,9 +15,9 @@ func TestIntegration_ThuluFlowReadsInTheReadersLanguage(t *testing.T) {
 	t.Parallel()
 	_, h, token := newFlowServer(t)
 	applyThulu(t, h, token)
-	if w := patchJSONAuth(t, h, "/stages/verification?board=thulu", token,
+	if w := patchJSONAuth(t, h, "/stages/spec_review?board=thulu", token,
 		map[string]any{"label": "QA gate"}); w.Code != http.StatusOK {
-		t.Fatalf("rename verification = %d: %s", w.Code, w.Body.String())
+		t.Fatalf("rename spec_review = %d: %s", w.Code, w.Body.String())
 	}
 
 	es := map[string]string{"Authorization": "Bearer " + token, "Accept-Language": "es"}
@@ -27,7 +27,7 @@ func TestIntegration_ThuluFlowReadsInTheReadersLanguage(t *testing.T) {
 		labels[st.ID] = st.Label
 	}
 	want := map[types.Stage]string{
-		"in_progress": "Desarrollo", "review": "Revisión humana", "verification": "QA gate",
+		"in_progress": "Desarrollo", "review": "Revisión humana", "spec_review": "QA gate",
 	}
 	for id, label := range want {
 		if labels[id] != label {

@@ -13,6 +13,8 @@ function parseArgs(argv) {
   const out = {
     queue: path.join(process.env.OCTOPUS_ROOT || "/workspace", ".steer", "queue.jsonl"),
     graceMs: 1500,
+    spentMs: 30000,
+    idleMs: 15 * 60 * 1000,
     echoInitial: false,
     echoFile: "",
     cmd: [],
@@ -21,6 +23,8 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === "--queue") out.queue = argv[++i];
     else if (a === "--grace-ms") out.graceMs = parseInt(argv[++i], 10) || 0;
+    else if (a === "--spent-ms") out.spentMs = parseInt(argv[++i], 10) || 0;
+    else if (a === "--idle-ms") out.idleMs = parseInt(argv[++i], 10) || 0;
     else if (a === "--echo-initial") out.echoInitial = true;
     else if (a === "--echo-initial-file") out.echoFile = argv[++i];
     else if (a === "--") {
@@ -166,6 +170,58 @@ async function main() {
     }
   };
 
+  // claude does not exit while a command it started in the background is still alive: it waits
+  // for background shells whatever CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS says, and a dev server
+  // never ends. engine-pipe ends what the driver's stop leaves in the process group, and the run
+  // exits with the code claude would have given for its last result, so the work it finished
+  // counts as finished.
+  let stoppedBy = "";
+  let lastResultError = false;
+  const stopClaude = (reason) => {
+    if (stoppedBy) return;
+    stoppedBy = reason;
+    process.stderr.write(
+      JSON.stringify({ type: "octopus.steer", event: "stopped", reason, background: pendingBg }) +
+        "\n",
+    );
+    try {
+      child.kill("SIGTERM");
+    } catch {
+      /* the child is already gone */
+    }
+  };
+
+  // A session that ran out of turns cannot take another one. On 2026-12-06 an Evidence run hit its
+  // 160 turns with an ng serve still up and sat there for two hours. Past spentMs it is stopped.
+  let spent = null;
+  const stopSpent = () => {
+    if (spent) return;
+    spent = setTimeout(() => stopClaude("max_turns"), opts.graceMs + opts.spentMs);
+  };
+
+  // After an ordinary turn end claude may be waiting for a subagent, which reports back and lets
+  // the agent go on, or for a background shell, which may never end. The CLI lists what is still
+  // running in each background_tasks_changed event: while a subagent (or anything that is not a
+  // shell) is on it, the run is left alone. With only shells left, a run that writes nothing for
+  // idleMs is stopped. keep_alive does not count: claude writes one about every 30 s while it
+  // waits. A shell that ends wakes the agent for another turn, which writes; 15 minutes covers a
+  // subagent's longest single command (10 minutes) with margin.
+  let pendingBg = [];
+  let turnEnded = false;
+  let idle = null;
+  const cancelIdle = () => {
+    if (idle) {
+      clearTimeout(idle);
+      idle = null;
+    }
+  };
+  const armIdle = () => {
+    cancelIdle();
+    if (!turnEnded || inFlight > 0 || spent || opts.idleMs <= 0) return;
+    if (pendingBg.some((t) => t !== "local_bash")) return;
+    idle = setTimeout(() => stopClaude("idle_after_turn"), opts.idleMs);
+  };
+
   const maybeClose = () => {
     if (inFlight > 0 || !stdinOpen) return;
     cancelClose();
@@ -190,12 +246,22 @@ async function main() {
       // An interrupted turn still emits one result (error_during_execution). A message that lands
       // mid-turn is folded into that turn, so one result can answer several: queued_turn_count
       // says how many turns the CLI still owes. Counting one per message would never reach 0.
+      if (ev.type === "system" && ev.subtype === "background_tasks_changed") {
+        pendingBg = Array.isArray(ev.tasks) ? ev.tasks.map((t) => (t && t.task_type) || "") : [];
+      }
       if (ev.type === "result") {
         inFlight = Number.isInteger(ev.queued_turn_count)
           ? ev.queued_turn_count
           : Math.max(0, inFlight - 1);
+        lastResultError = ev.is_error === true;
+        if (ev.subtype === "error_max_turns" || ev.terminal_reason === "max_turns") {
+          inFlight = 0;
+          stopSpent();
+        }
+        turnEnded = inFlight === 0;
         maybeClose();
       }
+      if (ev.type !== "keep_alive" && turnEnded) armIdle();
     }
   });
 
@@ -237,7 +303,11 @@ async function main() {
       cancelClose();
       if (msg.interrupt) send(interruptLine(msg.id || String(Date.now())));
       process.stdout.write(echoLine(text, msg.author));
-      if (send(userMessage(text))) inFlight++;
+      if (send(userMessage(text))) {
+        inFlight++;
+        turnEnded = false;
+        cancelIdle();
+      }
     }
   };
   const poll = setInterval(drainQueue, 400);
@@ -261,7 +331,10 @@ async function main() {
   child.on("close", (code, signal) => {
     clearInterval(poll);
     cancelClose();
+    cancelIdle();
+    if (spent) clearTimeout(spent);
     sealQueue(opts.queue);
+    if (stoppedBy) process.exit(lastResultError ? 1 : 0);
     process.exit(code === null ? (signal ? 130 : 1) : code);
   });
   child.on("error", (err) => {

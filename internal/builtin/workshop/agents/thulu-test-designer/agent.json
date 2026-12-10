@@ -1,5 +1,5 @@
 {
-  "revision": 9,
+  "revision": 12,
   "tags": ["flow", "testing"],
   "descriptions": {
     "es": "Diseña las pruebas de una tarea del flujo Thulu antes de que exista el código: clasifica el cambio en feature, bug o refactor, escribe tests desde la spec que fallan por la assertion correcta (o caracterización en verde para un refactor), los casos TC-n y las tareas de usuario. Thulu bloquea los tests que deja para que Desarrollo no los toque."
@@ -15,7 +15,7 @@
     "skills_by_stage": {"test_design": ["test-design"]},
     "mcp_by_stage": {
       "test_design": [
-        "octopus-api@read+task_test_case_add+task_test_case_update+task_section_set+task_ask+task_add_comment+task_add_report+task_skip_remove",
+        "octopus-api@read+task_test_case_add+task_test_case_update+task_section_set+task_ask+task_add_comment+task_add_report+task_skip_remove+task_updates+verdict_submit",
         "thulu-sandbox"
       ]
     },

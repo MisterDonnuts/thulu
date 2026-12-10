@@ -103,7 +103,11 @@
     "release_resources": "Liberar los recursos de la tarea",
     "release_resources_desc": "Una tarea que entra a esta columna apaga su sandbox y borra su worktree. Ninguna columna posterior puede pushear.",
     "no_skip": "Las tareas no pueden saltear esta columna",
-    "no_skip_desc": "Ni el agente de refinamiento ni las personas pueden marcar esta columna como salteada para una tarea. Usalo para revisiones que siempre tienen que pasar."
+    "no_skip_desc": "Ni el agente de refinamiento ni las personas pueden marcar esta columna como salteada para una tarea. Usalo para revisiones que siempre tienen que pasar.",
+    "recheck": "Columna de control",
+    "recheck_desc": "Antes de que la tarea salga de las columnas de control, esta tiene que haber visto su código final. Si no lo vio, la tarea vuelve primero acá y después sigue.",
+    "brief_core": "Brief corto",
+    "brief_core_desc": "El agente recibe lo que cambió desde su última pasada, lo que dijeron las personas y un índice del resto."
   },
   "locks": {
     "initial_move": "Para cambiarlo, marcá otra columna como inicio.",
@@ -174,5 +178,10 @@
     "placeholder": "ui, api",
     "invalid": "\"{value}\" no es válido: usá minúsculas, dígitos y _ (hasta 32).",
     "too_many": "Como mucho {max} valores."
+  },
+  "return_lines": {
+    "label": "Límite de la vuelta rápida (líneas de producción)",
+    "help": "Cuando esta columna devuelve una tarea y pide que vuelva directo, un arreglo que cambia más líneas que esto fuera de los tests camina todo el flujo. Vacío usa 80.",
+    "invalid": "Usá un número entero de 1 a {max}, o dejalo vacío para 80."
   }
 }

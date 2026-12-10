@@ -37,7 +37,10 @@
     "turn_in_flight": "chatruntime: a turn is already running for this chat",
     "turn_script_exited": "chat-turn.sh exited {code}: {stderr}",
     "turn_stopped": "the chat turn was stopped: it ran past its time limit or nobody waits for it any more",
-    "turn_canceled": "you stopped the turn"
+    "turn_canceled": "you stopped the turn",
+    "live_not_running": "the chat's agent is not running: the live view opens when it works",
+    "live_key_lost": "the daemon restarted since the chat's agent started: the live view comes back with its next container",
+    "live_unsupported": "this install has no live view of the chat's browser ({reason})"
   },
   "log": {
     "async_turn": "[chat] async turn for {chat}",
@@ -87,14 +90,26 @@
     "auto_title": "chat {chat}: could not set the automatic title",
     "transcript_write": "could not write the turn transcript",
     "turn_parse_drain": "[chat] drain the turn's parser",
-    "turn_parse_feed": "[chat] feed the turn's parser"
+    "turn_parse_feed": "[chat] feed the turn's parser",
+    "recap_failed": "could not read the earlier messages of chat {chat} for a turn without a session"
   },
   "messages": {
     "agent_error": "**Agent error:** {error}",
     "empty_reply": "_(empty reply — check the agent logs)_",
-    "turn_canceled": "_You stopped the turn. What the agent already did stays in the steps._"
+    "turn_canceled": "You stopped the turn. What the agent already did stays in the steps."
   },
   "labels": {
     "thread_chat_title": "{title} · thread"
+  },
+  "recap": {
+    "heading": "Earlier in this chat",
+    "intro": "Your previous session ended before you could keep it (a stopped turn, for example), so you do not remember this conversation. This is what was said so far, oldest first. Carry on from it: do not start over or ask again for what it already says.",
+    "person": "Person",
+    "agent": "You",
+    "omitted": {
+      "one": "({count} earlier message left out)",
+      "other": "({count} earlier messages left out)"
+    },
+    "now": "The new message"
   }
 }

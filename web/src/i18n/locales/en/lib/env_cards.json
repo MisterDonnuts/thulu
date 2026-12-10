@@ -76,7 +76,7 @@
     "delete_aria": "Delete environment"
   },
   "testing": {
-    "title": "Evidence",
+    "title": "Tests",
     "no_url": "No address for tests",
     "logins": {
       "one": "{count} test login",
@@ -84,6 +84,6 @@
     },
     "no_logins": "No test logins",
     "manual": "Runs when someone starts it",
-    "edit": "Edit in Evidence"
+    "edit": "Edit in Tests"
   }
 }

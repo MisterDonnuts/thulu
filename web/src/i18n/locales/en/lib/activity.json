@@ -3,6 +3,7 @@
   "today": "Today",
   "yesterday": "Yesterday",
   "you": "You",
+  "you_in_sentence": "you",
   "an_agent": "An agent",
   "octopus": "Thulu",
   "someone": "Someone",
@@ -89,6 +90,7 @@
   },
   "thread": {
     "reply": "Reply",
+    "reply_resume": "Reply and resume",
     "resolve": "Resolve thread",
     "reopen": "Reopen",
     "send_to": "Send to {agent}",
@@ -114,7 +116,6 @@
     "send_to_never_ran": "This task has not run yet, so there is no session to hand the thread to. The first agent reads the thread in its brief.",
     "apply_note_label": "Instruction for {agent}",
     "apply_note_placeholder": "Instruction (optional): what to do with what was decided",
-    "apply_hint": "{agent} gets the whole thread and carries out what was concluded.",
     "see_activity": "See in Activity"
   },
   "filter": {
@@ -139,12 +140,6 @@
     "asked": "asked {when}",
     "no_answer": "No answer for this one",
     "options": "Options it offered"
-  },
-  "audience": {
-    "workspace": "Visible to the workspace.",
-    "replies_one": "{who} replies to it.",
-    "replies_many": "{who} reply to it.",
-    "notified": "{agent} reads it when its current turn ends."
   },
   "thread_event": {
     "thread": "the thread \"{title}\"",

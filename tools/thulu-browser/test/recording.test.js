@@ -34,7 +34,7 @@ const daemon = { requests: [], saved: [] };
 const recording = {
   recording: { id: "rec1", status: "open" },
   case: { key: "EV-3", title: "Login leads to the dashboard", description: "", steps: "1. Sign in", expected: "The dashboard greets me" },
-  environment: { name: "Staging", base_url: "https://staging.example.com", secret_names: ["QA_EMAIL", "QA_PASSWORD"] },
+  environment: { name: "staging", display_name: "Staging", base_url: "https://staging.example.com", secret_names: ["QA_EMAIL", "QA_PASSWORD"] },
 };
 
 function daemonHandler(req, res) {
@@ -48,6 +48,7 @@ function daemonHandler(req, res) {
     if (key === RUN_KEY && req.method === "GET" && req.url === "/evidence/recording/secrets/QA_PASSWORD") {
       return res.end(JSON.stringify({ name: "QA_PASSWORD", value: PASSWORD }));
     }
+    if (key === NEW_KEY) return newCaseDaemon(req, res, body);
     if (key !== REC_KEY) { res.statusCode = 404; return res.end(JSON.stringify({ error: "no open recording for this chat" })); }
     if (req.method === "GET" && req.url === "/evidence/recording") return res.end(JSON.stringify(recording));
     if (req.method === "GET" && req.url === "/evidence/recording/secrets/QA_PASSWORD") {
@@ -60,6 +61,40 @@ function daemonHandler(req, res) {
     res.statusCode = 404;
     res.end(JSON.stringify({ error: "not found" }));
   });
+}
+
+// A new-case recording: the PUT queues a replay that reads "running" for two polls, then "done".
+const NEW_KEY = "oct_new_case_chat";
+const newCase = { saved: [], polls: 0, outcome: "pass" };
+function newCaseRecording() {
+  const base = {
+    recording: { id: "rec2", status: "open" }, mode: "new", what: "Que el tema oscuro se guarde",
+    account: { label: "QA", secrets: ["QA_EMAIL", "QA_PASSWORD"] },
+    case: { key: "D-3fa91c02", title: "", description: "Que el tema oscuro se guarde", steps: "", expected: "" },
+    environment: { name: "staging", display_name: "Staging", base_url: "https://staging.example.com", secret_names: ["QA_EMAIL", "QA_PASSWORD", "ADMIN_TOKEN"] },
+    replay: null, proposal: null,
+  };
+  if (!newCase.saved.length) return base;
+  newCase.polls += 1;
+  if (newCase.polls < 3) return { ...base, replay: { batch_id: "b-new", status: "running", run: null, current: true } };
+  const passed = newCase.outcome === "pass";
+  return { ...base,
+    replay: { batch_id: "b-new", status: "done", current: true, run: { id: "r1", status: passed ? "pass" : "fail",
+      outcome: newCase.outcome, duration_ms: 38_200,
+      checks: [{ label: "Dice Tema oscuro", expected: "Tema oscuro", observed: passed ? "Tema oscuro" : "Tema claro", pass: passed }],
+      failures: [], writes: [{ method: "PATCH", path: "/preferences", count: 1 }] } },
+    proposal: passed ? { feature: { id: "", name: "Apariencia" }, safe_for_prod: false,
+      safe_reason: { code: "writes", args: { method: "PATCH", path: "/preferences", more: 0 } } } : null };
+}
+function newCaseDaemon(req, res, body) {
+  if (req.method === "GET" && req.url === "/evidence/recording") return res.end(JSON.stringify(newCaseRecording()));
+  if (req.method === "PUT" && req.url === "/evidence/recording/take") {
+    newCase.saved.push(JSON.parse(body));
+    newCase.polls = 0;
+    return res.end(JSON.stringify({ case: { key: "D-3fa91c02" }, batch: { id: "b-new", status: "queued" }, recording_id: "rec2" }));
+  }
+  res.statusCode = 404;
+  res.end("{}");
 }
 
 let api, mod;
@@ -170,6 +205,65 @@ describe("evidence_save_case", () => {
     } finally {
       app.close();
     }
+  });
+});
+
+describe("a new-case recording", () => {
+  before(() => { process.env.EVIDENCE_SAVE_POLL_MS = "20"; });
+  after(() => { delete process.env.EVIDENCE_SAVE_POLL_MS; delete process.env.EVIDENCE_SAVE_WAIT_MS; });
+
+  test("evidence_recording shows what to check, the account's names only and the take being filmed", async () => {
+    const fakeTake = { title: "Guardar el tema", entries: () => [
+      { index: 1, type: "step", label: "Abrir la app", dropped: false },
+      { index: 2, type: "step", label: "Abrir Ajustes por error", dropped: true },
+      { index: 3, type: "step", label: "Elegir Oscuro", dropped: false },
+      { index: 4, type: "check", label: "Dice Tema oscuro", dropped: false, pass: true },
+    ] };
+    const h = mod.evidenceHandlers({ requireSession: () => { throw new Error("no"); },
+      ownedSessions: () => [{ id: "s-1", take: fakeTake }, { id: "s-2", take: null }] });
+    newCase.saved.length = 0;
+    const out = textOf(await as(NEW_KEY, () => h.evidence_recording({})));
+    assert.match(out, /New library case D-3fa91c02/);
+    assert.match(out, /What the person wants to check:\nQue el tema oscuro se guarde/);
+    assert.match(out, /Test account QA: type only QA_EMAIL, QA_PASSWORD/);
+    assert.doesNotMatch(out, /ADMIN_TOKEN/, "only the account's secrets are named");
+    assert.match(out, /section New case/);
+    assert.match(out, /Take in progress in session s-1: "Guardar el tema", 3 steps filmed/);
+    assert.match(out, /  1\. Abrir la app\n  3\. Elegir Oscuro\n  4\. check: Dice Tema oscuro \(PASS\)/);
+    assert.doesNotMatch(out, /por error/, "a dropped step is not listed");
+  });
+
+  test("evidence_save_case sends the feature, waits for the replay and reports result, writes and proposal", async () => {
+    newCase.saved.length = 0;
+    newCase.outcome = "pass";
+    const out = textOf(await as(NEW_KEY, () => handlers().evidence_save_case({ take: take(measured), feature: "Apariencia" })));
+    assert.deepEqual(newCase.saved[0].feature_name, "Apariencia");
+    assert.match(out, /Kept as a draft, not in the library yet: Thulu is replaying it on Staging without you\./);
+    assert.match(out, /The person adds it to the library with "Save to the library"\./);
+    assert.doesNotMatch(out, /\bSaved\b/, "a new case is a draft until the person saves it");
+    assert.match(out, /Tell the person in two lines/);
+    assert.match(out, /Do not say you saved the case/);
+    assert.match(out, /The replay passed without you in 38 s\./);
+    assert.match(out, /HTTP writes in the replay: PATCH \/preferences\./);
+    assert.match(out, /Feature: Apariencia \(new, created when the person saves\)\./);
+    assert.match(out, /Production: proposed off, PATCH \/preferences changes data\./);
+    assert.ok(newCase.polls >= 3, "it polled until done");
+  });
+
+  test("a failed replay says which check failed; wait=false returns at once; a slow replay says so", async () => {
+    newCase.saved.length = 0;
+    newCase.outcome = "fail";
+    const failed = textOf(await as(NEW_KEY, () => handlers().evidence_save_case({ take: take(measured) })));
+    assert.match(failed, /The replay failed the check "Dice Tema oscuro" \(saw: Tema claro\)\./);
+    assert.equal(newCase.saved[0].feature_name, undefined, "no feature, no field");
+    newCase.saved.length = 0;
+    const quick = textOf(await as(NEW_KEY, () => handlers().evidence_save_case({ take: take(measured), wait: false })));
+    assert.doesNotMatch(quick, /replay passed|replay failed/);
+    newCase.saved.length = 0;
+    process.env.EVIDENCE_SAVE_WAIT_MS = "30";
+    const slow = textOf(await as(NEW_KEY, () => handlers().evidence_save_case({ take: take(measured) })));
+    assert.match(slow, /still running/);
+    delete process.env.EVIDENCE_SAVE_WAIT_MS;
   });
 });
 

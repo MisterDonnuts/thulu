@@ -1,0 +1,26 @@
+{
+  "envs_title": "Entornos",
+  "envs_aside": "Los mismos que la página del proyecto",
+  "accounts_title": "Cuentas de prueba",
+  "accounts_aside": "Viven en Credenciales",
+  "url_set": "URL cargada",
+  "prod_only_safe": "sólo casos seguros para producción",
+  "ready": "listo",
+  "no_url_line": "Sin URL: los agentes prueban en su propia copia",
+  "no_url": "falta URL",
+  "sandbox_line": "Levanta la rama con el script de inicio, para verificar en main",
+  "available": "disponible",
+  "unavailable": "no disponible",
+  "edit": "Editar",
+  "see": "Ver",
+  "new": "Nuevo entorno",
+  "no_envs": "Este proyecto todavía no tiene entornos.",
+  "third_party": "Cuenta de un tercero",
+  "enabled": "habilitada",
+  "asked": {
+    "one": "pedida 1 vez",
+    "other": "pedida {count} veces"
+  },
+  "new_account": "Nueva cuenta de prueba en Credenciales",
+  "no_accounts": "Ningún caso pidió una cuenta de prueba."
+}

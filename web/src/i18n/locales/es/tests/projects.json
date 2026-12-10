@@ -1,0 +1,39 @@
+{
+  "sub": "Proyectos con pruebas en tareas o en la biblioteca, primero los que necesitan atención.",
+  "passing": "{passed}/{total} pasan",
+  "no_library": "sin biblioteca",
+  "no_project_line": "Casos y colecciones que no son de ningún proyecto",
+  "stat": {
+    "library": "en biblioteca",
+    "ratio": "{part}/{whole}",
+    "with_video": "pasaron con video",
+    "blocked": "corridas bloqueadas",
+    "blocked_one": "corrida bloqueada",
+    "collections": "colecciones",
+    "collections_one": "colección"
+  },
+  "attn": {
+    "case_failing": "{key} falla en {env}",
+    "to_review": {
+      "one": "1 por revisar",
+      "other": "{count} por revisar"
+    },
+    "candidates": {
+      "one": "1 candidato por revisar",
+      "other": "{count} candidatos por revisar"
+    },
+    "flaky": {
+      "one": "1 inestable",
+      "other": "{count} inestables"
+    },
+    "closed_untested": {
+      "one": "1 tarea cerrada sin probar",
+      "other": "{count} tareas cerradas sin probar"
+    }
+  },
+  "empty": {
+    "title": "Todavía no hay pruebas",
+    "body": "Aparecen cuando una tarea tiene casos de prueba o alguien suma un caso a la biblioteca.",
+    "action": "Ver tableros"
+  }
+}

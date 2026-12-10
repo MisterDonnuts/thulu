@@ -14,7 +14,11 @@ import { closeBrowser, getBrowser } from "./lib/browser.js";
 import { accessibleElements, captureElementInfo, getElementAt, serializeDOM } from "./lib/dom.js";
 import { HOST_GATEWAY, callerHostLoopback, closeHostProxy, hostContextOptions } from "./lib/host-proxy.js";
 import { callerKey, keyFromRequest, uploadAttachment, withExtension } from "./lib/octopus.js";
-import { admitHandshake, admitMessage, grantedTools } from "./lib/session-auth.js";
+import { admitHandshake, admitLive, admitMessage, grantedTools, sameKey } from "./lib/session-auth.js";
+import { FrameGate, busFor, dropBus, notifyKey, watchKey } from "./lib/live-bus.js";
+import { installLiveRedaction, markSecretField } from "./lib/live-redact.js";
+import { requestsFor } from "./lib/requests.js";
+import { hubFor, runningScreencasts } from "./lib/screencast-hub.js";
 import { countByKind, describeFinding, findingsFor, groupFindings, ignorePatterns } from "./lib/page-findings.js";
 import { VITALS, describeAction, describeVitals, formatMetric, perfFor } from "./lib/perf.js";
 import { COLOR_SCHEMES, CPU_MAX, NETWORKS, describeProfile, emulation, throttleContext } from "./lib/throttle.js";
@@ -27,7 +31,7 @@ import {
   typedText,
 } from "./evidence/tools.js";
 
-const VERSION = "2.2.0";
+const VERSION = "2.3.0";
 const PORT = Number(process.env.PORT || 3000);
 // A per-run browser shares its agent's network namespace and binds 127.0.0.1 so only that agent
 // reaches it.
@@ -41,26 +45,59 @@ const SESSION_IDLE_MS = Number(process.env.SESSION_IDLE_MS || 10 * 60 * 1000);
 const AGENTS_ROOT = process.env.AGENTS_ROOT || "/agents-shared";
 const MAX_STEPS = 500;
 const METRICS_STEPS = 20;
+// The live view (GET /live): what a person watching the agent's browser gets.
+const LIVE_MAX_VIEWERS = Number(process.env.LIVE_MAX_VIEWERS || 4);
+const LIVE_MAX_FPS = Number(process.env.LIVE_MAX_FPS || 4);
+const LIVE_JPEG_QUALITY = Number(process.env.LIVE_JPEG_QUALITY || 60);
+const LIVE_MAX_WIDTH = Number(process.env.LIVE_MAX_WIDTH || 1024);
+// While someone watches, a session stays open this long after the agent's last tool call (a paused
+// recording), then the usual idle expiry runs.
+const LIVE_KEEPALIVE_MS = Number(process.env.LIVE_KEEPALIVE_MS || 20 * 60 * 1000);
+const LIVE_PING_MS = Number(process.env.LIVE_PING_MS || 15_000);
 
 const sessionKeys = new Map();
 
 const sessions = new Map();
 
-function touchSession(id) {
+// A session belongs to the key that opened it. On a shared server another key gets the same answer as
+// for a session that does not exist, so a key cannot probe or drive another key's browser.
+function ownsSession(s) {
+  return Boolean(s) && (!s.owner || sameKey(s.owner, callerKey.getStore() || ""));
+}
+
+function findOwnedSession(id) {
   const s = sessions.get(id);
-  if (s) s.lastActivity = Date.now();
+  return ownsSession(s) ? s : null;
+}
+
+function ownedSession(id) {
+  const s = findOwnedSession(id);
+  if (!s) throw new Error(t("errors.session_not_found", { id }));
+  s.lastActivity = Date.now();
+  s.lastToolAt = s.lastActivity;
   return s;
 }
 
-function requireSession(id) {
-  const s = touchSession(id);
-  if (!s) throw new Error(t("errors.session_not_found", { id }));
-  return s;
+/** The caller key's sessions, newest first. */
+function ownedSessions() {
+  return [...sessions.values()].filter(ownsSession).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+// A closed or expired session tells its live viewers, then forgets its bus.
+function sessionEnded(id, s) {
+  busFor(id).emit("session", { state: "closed", session_id: id });
+  notifyKey(s.owner, "closed", id);
+  dropBus(id);
 }
 
 setInterval(async () => {
   const now = Date.now();
   for (const [id, s] of sessions) {
+    // Watched and the agent acted recently: a paused recording stays open for the person watching.
+    if (s.viewers > 0 && now - s.lastToolAt < LIVE_KEEPALIVE_MS) {
+      s.lastActivity = now;
+      continue;
+    }
     if (now - s.lastActivity > SESSION_IDLE_MS) {
       await discardSessionTake(s);
       try { await s.context.close(); } catch {}
@@ -74,6 +111,7 @@ setInterval(async () => {
         } catch {}
       }
       sessions.delete(id);
+      sessionEnded(id, s);
       console.log(tLog("log.session_expired", { id }));
     }
   }
@@ -241,18 +279,31 @@ async function handleNewSession(args) {
   const findings = findingsFor(page);
   findings.ignore(ignore_errors);
   findings.protect(callerKey.getStore());
+  requestsFor(page);
   await perfFor(page).ready;
   const id = randomUUID();
+  const owner = callerKey.getStore() || "";
+  page.on("framenavigated", (frame) => {
+    if (frame !== page.mainFrame()) return;
+    page.title().catch(() => "").then((title) => busFor(id).emit("nav", { url: frame.url(), title }));
+  });
+  const now = Date.now();
   sessions.set(id, {
+    id,
+    owner,
     context,
     page,
-    lastActivity: Date.now(),
+    createdAt: now,
+    lastActivity: now,
+    lastToolAt: now,
+    viewers: 0,
     log: [],
     steps: [],
     meta: { instance_id, agent_type, viewport_width, viewport_height, videoDir, video_filename, task_id,
       emulation: profile, ignore_errors, blind: Boolean(blind) },
     journey: newJourney(),
   });
+  notifyKey(owner, "opened", id);
   const who = { id, agent: agent_type || "unknown", instance: instance_id || "unknown" };
   console.log(record_video ? tLog("log.session_created_recording", who) : tLog("log.session_created", who));
   return {
@@ -274,7 +325,12 @@ async function handleNewSession(args) {
 // Every action runs through here: it opens a step (findings that arrive from now until the next step
 // starts belong to it) and, when measured, times how long the page took to respond. `from: "end"`
 // starts the clock after fn returns, for typing, where the keystrokes themselves are not the wait.
-async function act(s, tool, fn, { measure = true, from = "start" } = {}) {
+async function act(s, tool, fn, { measure = true, from = "start", what = "", box } = {}) {
+  const bus = busFor(s.id);
+  const activity = { tool, what: String(what ?? ""), url: s.page.url() };
+  // The live view draws its own pointer outside a take (a take draws the cinema cursor in the page).
+  const where = box && !s.take && bus.subscribers ? await box().catch(() => null) : null;
+  bus.emit("activity", { ...activity, state: "start", ...(where ? { box: boxOf(where) } : {}), at: new Date().toISOString() });
   const step = { n: (s.steps.at(-1)?.n ?? 0) + 1, tool, start: Date.now() };
   s.steps.push(step);
   if (s.steps.length > MAX_STEPS) s.steps.splice(0, s.steps.length - MAX_STEPS);
@@ -290,12 +346,39 @@ async function act(s, tool, fn, { measure = true, from = "start" } = {}) {
     if (out?.what) step.what = out.what;
     step.findings = groupFindings(findingsFor(s.page).since(step.start), [{ step: step.n, start: step.start }]).findings;
     trackJourney(s.journey, step, { before, after: s.page.url(), back: tool === "browser_go_back" && out?.moved !== false });
+    bus.emit("activity", { ...activity, what: step.what ?? activity.what, url: s.page.url(), state: "done",
+      at: new Date().toISOString() });
+    liveViewport(s);
     return { out, step };
   } catch (err) {
     step.error = String(err?.message ?? err).split("\n")[0];
     trackJourney(s.journey, step, { before, after: s.page.url(), back: false });
+    bus.emit("activity", { ...activity, url: s.page.url(), state: "error", error: step.error, at: new Date().toISOString() });
     throw err;
   }
+}
+
+function boxOf(b) {
+  return { x: b.x, y: b.y, width: b.width, height: b.height };
+}
+
+// A take's viewport step resizes the page: viewers rescale their pointer.
+function liveViewport(s) {
+  const vp = s.page.viewportSize();
+  if (!vp) return;
+  if (s.liveViewport && s.liveViewport.width === vp.width && s.liveViewport.height === vp.height) return;
+  const first = !s.liveViewport;
+  s.liveViewport = vp;
+  if (!first) busFor(s.id).emit("viewport", { width: vp.width, height: vp.height });
+}
+
+// The element an index or a selector points at, for the live pointer.
+function targetBox(s, index, selector) {
+  return async () => {
+    if (index !== undefined) return (await getElementAt(s.page, index)).boundingBox();
+    if (selector) return s.page.locator(selector).first().boundingBox({ timeout: 1_000 });
+    return null;
+  };
 }
 
 // How a person got through the page, which a blind tester's run is judged on. The stage agent
@@ -367,7 +450,7 @@ function stepWindows(s) {
 
 async function handleCloseSession(args) {
   const { session_id } = args;
-  const s = sessions.get(session_id);
+  const s = findOwnedSession(session_id);
   if (!s) {
     return { content: [{ type: "text", text: t("text.session_gone", { id: session_id }) }] };
   }
@@ -376,6 +459,7 @@ async function handleCloseSession(args) {
   // Closing the context finalizes the .webm; it must happen before the video is read.
   try { await s.context.close(); } catch {}
   sessions.delete(session_id);
+  sessionEnded(session_id, s);
   console.log(tLog("log.session_closed", { id: session_id }));
 
   let videoLine = "";
@@ -435,7 +519,7 @@ async function recorded(s, tool, kind, args) {
 
 async function handleNavigate(args) {
   const { session_id, url, wait_until = "networkidle" } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   // A blind tester gets the start URL and finds the rest through the page, as a person would. A
   // first navigation that failed does not use it up.
   if (s.meta.blind && s.meta.navigated) throw new Error(t("errors.blind_navigate"));
@@ -447,7 +531,7 @@ async function handleNavigate(args) {
   const { step } = await act(s, "browser_navigate", async () => {
     await s.page.goto(url, { waitUntil: wait_until, timeout: DEFAULT_TIMEOUT_MS });
     return { what: url };
-  });
+  }, { what: url });
   s.meta.navigated = true;
   const title = await s.page.title();
   const finalUrl = s.page.url();
@@ -459,7 +543,7 @@ async function handleNavigate(args) {
 
 async function handleGetState(args) {
   const { session_id } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   if (s.meta.blind) return blindState(s);
   const elements = await serializeDOM(s.page);
   const url = s.page.url();
@@ -512,7 +596,7 @@ async function blindState(s) {
 
 async function handleGoBack(args) {
   const { session_id } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   if (s.take) throw new Error(t("errors.go_back_in_take"));
   const { out, step } = await act(s, "browser_go_back", async () => {
     const from = s.page.url();
@@ -533,14 +617,14 @@ async function handleGoBack(args) {
 
 async function handleGetTextSession(args) {
   const { session_id } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   const text = await s.page.evaluate(() => document.body?.innerText ?? "");
   return { content: [{ type: "text", text }] };
 }
 
 async function handleScreenshotSession(args) {
   const { session_id, filename, inline, full_page = false, task_id } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   const { instance_id, agent_type, viewport_width, viewport_height } = s.meta;
   const taskId = task_id || s.meta.task_id;
   const persisting = Boolean(instance_id && agent_type);
@@ -581,7 +665,7 @@ async function handleScreenshotSession(args) {
 
 async function handleClick(args) {
   const { session_id, index, selector } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   if (s.take) return recorded(s, "browser_click", "click", args);
   if (index === undefined && !selector) throw new Error(t("errors.index_or_selector"));
   let info = null;
@@ -594,7 +678,7 @@ async function handleClick(args) {
       await s.page.click(selector, { timeout: DEFAULT_TIMEOUT_MS });
     }
     return { what: elementWhat(info, selector) };
-  });
+  }, { what: selector || "", box: targetBox(s, index, selector) });
   s.log.push({ t: Date.now(), tool: "browser_click", args: { index, selector }, elementInfo: info, ...stepFields(step) });
   const newUrl = s.page.url();
   return {
@@ -614,25 +698,29 @@ function elementWhat(info, selector) {
 }
 
 async function handleType(input) {
-  const s = requireSession(input.session_id);
+  const s = ownedSession(input.session_id);
   const args = await typedText(input);
   const { index, selector, text, clear_first = true, secret } = args;
   if (s.take) return recorded(s, "browser_type", "type", args);
   if (index === undefined && !selector) throw new Error(t("errors.index_or_selector"));
   if (secret) findingsFor(s.page).protect(text);
+  if (secret) await installLiveRedaction(s.page);
   let info = null;
   const { step } = await act(s, "browser_type", async () => {
     if (index !== undefined) {
       info = await captureElementInfo(s.page, index);
       const el = await getElementAt(s.page, index);
+      // Marked before the first key: the live view, screenshots and videos blur the field.
+      if (secret) await markSecretField(el);
       if (clear_first) await el.fill("");
       await el.type(text);
     } else {
+      if (secret) await markSecretField(s.page.locator(selector).first());
       if (clear_first) await s.page.fill(selector, "");
       await s.page.type(selector, text);
     }
     return { what: elementWhat(info, selector) };
-  }, { from: "end" });
+  }, { from: "end", what: selector || "", box: targetBox(s, index, selector) });
   const shown = secret ? t("text.secret_value", { name: secret }) : `"${text}"`;
   s.log.push({ t: Date.now(), tool: "browser_type", args: { index, selector, text: secret ? undefined : text, secret, clear_first },
     elementInfo: info, ...stepFields(step) });
@@ -651,7 +739,7 @@ async function handleType(input) {
 
 async function handleSelect(args) {
   const { session_id, index, selector, value } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   if (s.take) return recorded(s, "browser_select", "select", args);
   if (index === undefined && !selector) throw new Error(t("errors.index_or_selector"));
   let info = null;
@@ -664,7 +752,7 @@ async function handleSelect(args) {
       await s.page.selectOption(selector, value);
     }
     return { what: elementWhat(info, selector) };
-  });
+  }, { what: selector || "", box: targetBox(s, index, selector) });
   s.log.push({ t: Date.now(), tool: "browser_select", args: { index, selector, value }, elementInfo: info, ...stepFields(step) });
   return {
     content: [
@@ -681,7 +769,7 @@ async function handleSelect(args) {
 
 async function handleScroll(args) {
   const { session_id, direction, amount = 500 } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   if (s.take) return recorded(s, "browser_scroll", "scroll", args);
   const scrollMap = {
     down: `window.scrollBy(0, ${amount})`,
@@ -694,7 +782,7 @@ async function handleScroll(args) {
   const { step } = await act(s, "browser_scroll", async () => {
     await s.page.evaluate(expr);
     return { what: direction };
-  });
+  }, { what: direction });
   s.log.push({ t: Date.now(), tool: "browser_scroll", args: { direction, amount }, ...stepFields(step) });
   return {
     content: [
@@ -710,7 +798,7 @@ async function handleScroll(args) {
 
 async function handleHover(args) {
   const { session_id, index, selector } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   if (s.take) return recorded(s, "browser_hover", "hover", args);
   if (index === undefined && !selector) throw new Error(t("errors.index_or_selector"));
   let info = null;
@@ -723,7 +811,7 @@ async function handleHover(args) {
       await s.page.hover(selector);
     }
     return { what: elementWhat(info, selector) };
-  });
+  }, { what: selector || "", box: targetBox(s, index, selector) });
   s.log.push({ t: Date.now(), tool: "browser_hover", args: { index, selector }, elementInfo: info, ...stepFields(step) });
   return {
     content: [
@@ -737,19 +825,19 @@ async function handleHover(args) {
 
 async function handlePressKey(args) {
   const { session_id, key } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   if (s.take) return recorded(s, "browser_press_key", "press", args);
   const { step } = await act(s, "browser_press_key", async () => {
     await s.page.keyboard.press(key);
     return { what: key };
-  });
+  }, { what: key });
   s.log.push({ t: Date.now(), tool: "browser_press_key", args: { key }, ...stepFields(step) });
   return { content: [{ type: "text", text: t("text.pressed", { key }) + stepLines(step) }] };
 }
 
 async function handleRunScript(args) {
   const { session_id, name, code, path: scriptPath, params = {} } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   refuseBlind(s, "browser_run_script");
 
   let scriptCode;
@@ -816,9 +904,9 @@ async function handleListScripts(args) {
   const { session_id, dir } = args;
   let scriptDir = dir;
 
-  if (session_id) refuseBlind(sessions.get(session_id), "browser_list_scripts");
+  if (session_id) refuseBlind(findOwnedSession(session_id), "browser_list_scripts");
   if (!scriptDir && session_id) {
-    const s = sessions.get(session_id);
+    const s = findOwnedSession(session_id);
     if (s?.meta?.agent_type) {
       scriptDir = path.join(AGENTS_ROOT, s.meta.agent_type, "scripts", "browser");
     }
@@ -862,7 +950,7 @@ async function handleListScripts(args) {
 
 async function handleGetSessionLog(args) {
   const { session_id } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   refuseBlind(s, "browser_get_session_log");
   return {
     content: [
@@ -885,7 +973,7 @@ function stepVitals(perf) {
 
 async function handleMetrics(args) {
   const { session_id, format = "text" } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   const viewport = { width: s.meta.viewport_width, height: s.meta.viewport_height };
   const page = await perfFor(s.page).snapshot();
   const { findings } = sessionFindings(s);
@@ -931,7 +1019,7 @@ async function handleMetrics(args) {
 
 async function handleFindings(args) {
   const { session_id } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   const { findings, dropped } = sessionFindings(s);
   if (!findings.length) return { content: [{ type: "text", text: t("text.findings_none") }] };
   const lines = [t("text.findings_header", { count: findings.reduce((n, f) => n + f.count, 0) })];
@@ -948,7 +1036,7 @@ async function handleFindings(args) {
 
 async function handleWait(args) {
   const { session_id, ms } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   if (s.take) return recorded(s, "browser_wait", "beat", args);
   const clamped = Math.min(Math.max(Number(ms) || 1000, 0), 10_000);
   await new Promise((r) => setTimeout(r, clamped));
@@ -958,7 +1046,7 @@ async function handleWait(args) {
 
 async function handleExportScript(args) {
   const { session_id, path: outputPath, description = "" } = args;
-  const s = requireSession(session_id);
+  const s = ownedSession(session_id);
   refuseBlind(s, "browser_export_script");
 
   const lines = [
@@ -1385,7 +1473,7 @@ const HANDLERS = {
   browser_metrics: handleMetrics,
   browser_findings: handleFindings,
   browser_export_script: handleExportScript,
-  ...evidenceHandlers({ requireSession }),
+  ...evidenceHandlers({ requireSession: ownedSession, ownedSessions }),
 };
 
 function buildServer({ allowedTools, listOnly = false } = {}) {
@@ -1448,7 +1536,8 @@ const sessionLocales = new Map();
 const sessionHostLoopback = new Set();
 
 app.get("/health", (_req, res) =>
-  res.json({ ok: true, sessions: sessions.size, version: VERSION })
+  res.json({ ok: true, sessions: sessions.size, version: VERSION, live: [...liveOpen.values()].reduce((n, c) => n + c, 0),
+    screencasts: runningScreencasts() })
 );
 
 app.get("/sse", async (req, res) => {
@@ -1500,6 +1589,181 @@ app.post("/messages", async (req, res) => {
       withLocale(sessionLocales.get(sessionId), () => transport.handlePostMessage(req, res)),
     ),
   );
+});
+
+// GET /live: a read-only stream of the key's own browser for the person watching the agent (the
+// daemon proxies it to the dashboard). Server-sent events: the session, the take's steps and checks,
+// tool activity and JPEG frames, at most LIVE_MAX_FPS a second.
+// No body parser: nothing here reads a body.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const liveOpen = new Map();
+
+class LiveStream {
+  #res;
+  #key;
+  #wanted;
+  #session = null;
+  #unbus = null;
+  #unhub = null;
+  #gate;
+  #blocked = false;
+  #closed = false;
+  #attaching = Promise.resolve();
+
+  constructor(res, key, wanted) {
+    this.#res = res;
+    this.#key = key;
+    this.#wanted = wanted;
+    this.#gate = new FrameGate(LIVE_MAX_FPS, (frame) => this.#frame(frame));
+  }
+
+  send(event, data) {
+    if (this.#closed) return true;
+    const body = typeof data === "string" ? data : JSON.stringify(data);
+    return this.#res.write(`event: ${event}\ndata: ${body}\n\n`); // i18n-ignore SSE protocol
+  }
+
+  // A slow viewer skips frames instead of piling them up in memory; events always go out.
+  #frame(frame) {
+    if (this.#blocked || this.#closed) return;
+    const ok = this.send("frame", Buffer.from(frame.data).toString("base64"));
+    if (!ok) {
+      this.#blocked = true;
+      this.#res.once("drain", () => { this.#blocked = false; });
+    }
+  }
+
+  #owned(id) {
+    const s = sessions.get(id);
+    return s && sameKey(s.owner, this.#key) ? s : null;
+  }
+
+  #newest() {
+    return [...sessions.values()].filter((s) => sameKey(s.owner, this.#key))
+      .sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
+  }
+
+  start() {
+    this.send("hello", { version: VERSION, max_fps: LIVE_MAX_FPS });
+    const first = (this.#wanted && this.#owned(this.#wanted)) || this.#newest();
+    if (first) this.attach(first);
+    else this.send("session", { state: "waiting" });
+  }
+
+  // Serialized: a session opened while another attach is in flight waits its turn.
+  attach(s) {
+    this.#attaching = this.#attaching.then(() => this.#attach(s)).catch(() => {});
+    return this.#attaching;
+  }
+
+  async #attach(s) {
+    if (this.#closed || this.#session === s) return;
+    await this.#detach();
+    if (!sessions.has(s.id)) return;
+    this.#session = s;
+    s.viewers += 1;
+    const bus = busFor(s.id);
+    this.#unbus = bus.subscribe((event, data) => this.#onBus(s, event, data));
+    await installLiveRedaction(s.page, s.take?.redactCss ?? []).catch(() => {});
+    const vp = s.page.viewportSize() || { width: s.meta.viewport_width, height: s.meta.viewport_height };
+    const title = await s.page.title().catch(() => "");
+    this.send("session", { state: "attached", session_id: s.id, viewport: vp, url: s.page.url(), title });
+    this.send("snapshot", { session_id: s.id, take: s.take?.snapshot() ?? null, activity: bus.last("activity") ?? null });
+    const hub = hubFor(s.page);
+    if (hub.latest) this.#frame(hub.latest);
+    try {
+      this.#unhub = await hub.subscribe({ quality: LIVE_JPEG_QUALITY, maxWidth: LIVE_MAX_WIDTH,
+        onFrame: (frame) => this.#gate.push(frame) });
+    } catch {
+      this.#unhub = null;
+    }
+    if (this.#closed || this.#session !== s) await this.#detachFrom(s);
+  }
+
+  #onBus(s, event, data) {
+    if (event === "session") return; // closures arrive through the key watcher
+    if (event === "take" && data?.state === "started") {
+      installLiveRedaction(s.page, s.take?.redactCss ?? []).catch(() => {});
+    }
+    this.send(event, data);
+  }
+
+  async #detachFrom(s) {
+    const unhub = this.#unhub;
+    this.#unhub = null;
+    this.#unbus?.();
+    this.#unbus = null;
+    this.#gate.stop();
+    if (s) s.viewers = Math.max(0, s.viewers - 1);
+    if (this.#session === s) this.#session = null;
+    await unhub?.().catch(() => {});
+  }
+
+  #detach() {
+    return this.#session ? this.#detachFrom(this.#session) : Promise.resolve();
+  }
+
+  onKey(change, id) {
+    if (this.#closed) return;
+    if (change === "opened") {
+      const s = this.#owned(id);
+      if (s) this.attach(s);
+      return;
+    }
+    if (change === "closed" && this.#session?.id === id) {
+      this.#attaching = this.#attaching.then(async () => {
+        if (this.#session?.id !== id) return;
+        const gone = this.#session;
+        await this.#detachFrom(gone);
+        this.send("session", { state: "closed", session_id: id });
+        const next = this.#newest();
+        if (next) await this.#attach(next);
+      }).catch(() => {});
+    }
+  }
+
+  async close() {
+    if (this.#closed) return;
+    this.#closed = true;
+    await this.#attaching;
+    await this.#detach();
+  }
+}
+
+app.get("/live", (req, res) => {
+  const key = keyFromRequest(req);
+  const admitted = admitLive({ key, requiredKey: REQUIRED_KEY, catalogOnly: CATALOG_ONLY,
+    open: liveOpen.get(key) ?? 0, maxViewers: LIVE_MAX_VIEWERS });
+  if (!admitted.ok) {
+    res.status(admitted.status).json({ error: admitted.error });
+    return;
+  }
+  liveOpen.set(key, (liveOpen.get(key) ?? 0) + 1);
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache, no-transform", // i18n-ignore SSE protocol
+    "X-Accel-Buffering": "no",
+    Connection: "keep-alive",
+  });
+  res.flushHeaders?.();
+  res.write(": connected\n\n"); // i18n-ignore SSE protocol
+  const wanted = String(req.query.session ?? "");
+  const stream = new LiveStream(res, key, UUID_RE.test(wanted) ? wanted : "");
+  const unwatch = watchKey(key, (change, id) => stream.onKey(change, id));
+  const ping = setInterval(() => res.write(": ping\n\n"), LIVE_PING_MS); // i18n-ignore SSE protocol
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    clearInterval(ping);
+    unwatch();
+    const left = (liveOpen.get(key) ?? 1) - 1;
+    if (left > 0) liveOpen.set(key, left);
+    else liveOpen.delete(key);
+    stream.close();
+  };
+  res.on("close", finish);
+  stream.start();
 });
 
 app.listen(PORT, LISTEN_HOST, () => {

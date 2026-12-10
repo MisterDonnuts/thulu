@@ -1,4 +1,7 @@
 {
+  "comments": {
+    "collection_failed_again": "{collection} volvió a fallar en {env}: {failed} de {total} casos.\n\n{cases}\n\nTanda {batch}."
+  },
   "errors": {
     "artifact_kind": "tipo de archivo desconocido: {kind}",
     "chat_unavailable": "esta instancia no tiene chats, así que ningún agente puede grabar",
@@ -16,25 +19,38 @@
     "no_agent": "ningún agente de este espacio de trabajo tiene la etapa de chat, que hace falta para grabar; sumala a uno en Agentes",
     "no_auth_store": "esta instancia no tiene keys",
     "project_not_found": "no existe el proyecto {id}",
+    "project_not_of_task": "el proyecto {id} no es de la tarea",
     "recording_chat_only": "sólo el agente de un chat de grabación puede usar esto",
     "run_branch_scope": "una corrida de agente arma un sandbox desde una rama sólo en el Sandbox de un proyecto en el que trabaja su tarea",
     "runner_create": "crear el runner de evidencia de la tanda {batch}",
     "runner_only": "sólo el runner de esta tanda puede usar esto",
     "runner_start": "arrancar el runner de evidencia de la tanda {batch}",
-    "schedule_invalid": "la programación no es una expresión cron o zona horaria válida",
     "secret_not_found": "el entorno no tiene un login de prueba llamado {name}",
     "task_not_found": "no existe la tarea {id}",
-    "unavailable": "esta instancia no tiene evidencia"
+    "unavailable": "esta instancia no tiene Pruebas"
+  },
+  "labels": {
+    "person_decide": "decidir qué entra a la biblioteca de pruebas",
+    "person_delete_collection": "borrar una colección",
+    "person_feature": "aceptar una funcionalidad o marcarla crítica",
+    "person_safe_for_prod": "marcar un caso como seguro para producción"
   },
   "log": {
+    "alert_failed": "abrir o actualizar la tarea de fallo de la tanda {batch}",
+    "candidates_failed": "proponer los casos de prueba de la tarea {task} para la biblioteca",
     "detach_failed": "conservar la evidencia del proyecto {project} antes de borrarlo",
     "drop_recording_chat_failed": "borrar el chat {chat} de una grabación que no arrancó",
     "recording_save_failed": "cerrar la grabación {recording}",
     "remove_failed": "borrar el archivo de evidencia {path}",
+    "resolve_candidates_failed": "marcar como agregados los candidatos del caso {case}",
     "sandbox_fetch_failed": "fetch de la rama {branch} del proyecto {project} para una tanda en Sandbox; se usa lo que tiene el clon",
     "sandbox_list_failed": "listar los sandboxes de evidencia",
     "sandbox_stop_failed": "borrar el sandbox de evidencia {owner}",
     "stop_failed": "borrar el runner de evidencia {runner}"
+  },
+  "reasons": {
+    "deadline": "la tanda superó su tiempo límite",
+    "runner_exit": "el ejecutor terminó con código {code}"
   },
   "recording": {
     "chat_title": "Grabar {key} · {title}",
@@ -45,11 +61,8 @@
     "secrets": "Logins de prueba disponibles, se escriben con browser_type(secret=\"NOMBRE\"): {names}.",
     "steps": "Pasos"
   },
-  "reasons": {
-    "runner_exit": "el ejecutor terminó con código {code}",
-    "deadline": "la tanda superó su tiempo límite"
-  },
-  "labels": {
-    "person_safe_for_prod": "marcar un caso como seguro para producción"
+  "tasks": {
+    "collection_failed_body": "{collection} falló en {env}: {failed} de {total} casos.\n\n{cases}\n\nTanda {batch}. Mientras esta tarea esté abierta, el próximo fallo de esta colección en {env} se anota acá.",
+    "collection_failed_title": "{collection} falla en {env}"
   }
 }

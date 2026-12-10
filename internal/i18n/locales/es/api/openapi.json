@@ -89,7 +89,9 @@
       "tried": "En una corrida bloqueada: none, simulated o partial",
       "tried_result": "Qué mostró el intento",
       "vtt_attachment_id": "Subtítulos o capítulos (.vtt) con el nombre del video; los vincula el daemon",
-      "writes_data": "Si el caso escribe datos reales"
+      "writes_data": "Si el caso escribe datos reales",
+      "heads": "El código sobre el que se registró la corrida: commit y árbol por id de proyecto; lo pone el daemon",
+      "current": "Si la corrida se registró sobre el código que la tarea tiene ahora (mismo árbol de git, así que un squash o un commit con otro mensaje la mantienen); falta cuando no se conoce alguno de los dos"
     },
     "webhook": {
       "secret": "Secreto de firma; se devuelve sólo al crearlo y al rotarlo",

@@ -1,0 +1,71 @@
+{
+  "search": "Search by title or key",
+  "search_label": "Search the library",
+  "new_case": "New case",
+  "no_env": "The project has no environment to run on yet.",
+  "critical": "critical",
+  "passing": "{passed} of {total} pass",
+  "no_cases": "no cases",
+  "no_feature": "No feature",
+  "feature_empty": "No cases test {name} yet.",
+  "no_match": "No case matches.",
+  "no_take": "not recorded",
+  "pick": "Pick {key}",
+  "pick_group": "Pick every case of {name}",
+  "history_label": "Last runs on {env}, newest on the right",
+  "run_tip": "{when}: {result}",
+  "env_mark": "{env}: {state}",
+  "env_state": {
+    "pass": "passes",
+    "fail": "fails",
+    "blocked": "blocked",
+    "flaky": "flaky",
+    "not_run": "could not run",
+    "none": "no runs",
+    "off": "does not run"
+  },
+  "run_started": {
+    "one": "Running 1 case on {env}.",
+    "other": "Running {count} cases on {env}."
+  },
+  "see_runs": "See runs",
+  "filter": {
+    "label": "Status",
+    "all": "All",
+    "failing": "Not passing",
+    "archived": "Archived"
+  },
+  "empty": {
+    "title": "The library is empty",
+    "body": "It fills with cases from merged tasks that a person approves, or with cases someone writes here.",
+    "review": {
+      "one": "Review 1 candidate",
+      "other": "Review {count} candidates"
+    }
+  },
+  "feature": {
+    "new": "New feature",
+    "new_title": "New feature",
+    "name": "Name",
+    "name_placeholder": "Sign-in",
+    "name_required": "Write a name.",
+    "create": "Create feature",
+    "created": "Created the feature {name}.",
+    "more": "More actions for {name}",
+    "rename": "Rename",
+    "rename_label": "Feature name",
+    "critical": "Mark as critical",
+    "uncritical": "Remove critical",
+    "delete": "Delete feature",
+    "delete_title": "Delete the feature {name}?",
+    "delete_message": {
+      "one": "Its case moves to No feature.",
+      "other": "Its {count} cases move to No feature."
+    },
+    "delete_confirm": "Delete feature",
+    "deleted": "Deleted the feature {name}.",
+    "proposed": "Proposed",
+    "approve": "Approve",
+    "delete_message_none": "It has no cases."
+  }
+}

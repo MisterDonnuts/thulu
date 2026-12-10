@@ -1,5 +1,5 @@
 {
-  "revision": 9,
+  "revision": 12,
   "tags": ["testing", "qa", "ux", "accessibility", "flow"],
   "descriptions": {
     "es": "Prueba la UI de una tarea en el preview de su rama como un equipo de QA, en cinco pasadas: funcional y exploratoria, visual, usuario a ciegas y heurísticas, tiempos contra main y accesibilidad. Bloquea por criterios fallidos, diferencias visuales no buscadas, regresiones de rendimiento y violaciones graves de accesibilidad; la usabilidad no bloquea y pide una revisión de UX. En chat graba casos de la biblioteca de Evidencia. Va en la etapa Agentic Testing del flujo thulu."
@@ -23,11 +23,11 @@
       "testing": [
         "thulu-browser@browser_new_session+browser_close_session+browser_navigate+browser_get_state+browser_get_text+browser_screenshot+browser_click+browser_type+browser_select+browser_scroll+browser_hover+browser_press_key+browser_wait+browser_go_back+browser_run_script+browser_get_session_log+browser_metrics+browser_findings+a11y_scan+evidence_start+evidence_shot+evidence_verify+evidence_note+evidence_finish+evidence_get_take+evidence_render+evidence_publish",
         "thulu-sandbox@preview_url+init_status+init_run+exec+attach_file",
-        "octopus-api@read+task_test_case_run+task_test_case_update+task_add_report+task_attach+task_add_comment+task_request_approval+task_create+task_ask+task_skip_remove"
+        "octopus-api@read+task_test_case_run+task_test_case_update+task_add_report+task_attach+task_add_comment+task_request_approval+task_create+task_ask+task_skip_remove+task_updates+verdict_submit"
       ],
       "chat": [
-        "thulu-browser@browser_new_session+browser_close_session+browser_navigate+browser_get_state+browser_get_text+browser_screenshot+browser_click+browser_type+browser_select+browser_scroll+browser_hover+browser_press_key+browser_wait+browser_go_back+browser_get_session_log+browser_metrics+browser_findings+a11y_scan+evidence_start+evidence_shot+evidence_verify+evidence_note+evidence_finish+evidence_get_take+evidence_render+evidence_recording+evidence_save_case",
-        "octopus-api@read+task_add_comment+task_attach"
+        "thulu-browser@browser_new_session+browser_close_session+browser_navigate+browser_get_state+browser_get_text+browser_screenshot+browser_click+browser_type+browser_select+browser_scroll+browser_hover+browser_press_key+browser_wait+browser_go_back+browser_get_session_log+browser_metrics+browser_findings+a11y_scan+evidence_start+evidence_shot+evidence_verify+evidence_note+evidence_finish+evidence_get_take+evidence_render+evidence_recording+evidence_save_case+evidence_drop_step",
+        "octopus-api@read+task_add_comment+task_attach+task_updates+verdict_submit"
       ]
     },
     "auditor": {

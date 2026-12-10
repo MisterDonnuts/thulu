@@ -7,11 +7,19 @@ description: |
   agent types (settings + prompt files); CRUD projects; and browse the
   catalog of skills, tools and stages. Scoped tool exposure: read | write
   (write ⊃ read). Wire it to an agent with `octopus-api@read` or
-  `octopus-api@write` in MCP_TOOLS.
+  `octopus-api@write` in MCP_TOOLS. Board administration and a person's
+  decisions are the `boards` and `decisions` groups, granted by name:
+  `octopus-api@write+boards+decisions`.
 type: mcp
 # A bare `octopus-api` grants default_scope; the dashboard picker reads it and each tool's `scope`.
 # `board` and `release` tools sit outside the read/write ladder and are granted only by name.
+# `boards` and `decisions` too, and a list may name the group to get all of its tools.
 default_scope: read
+# Groups a grant can name inside a tool list: `octopus-api@write+boards` = write + every tool whose
+# scope is `boards`. No scope implies them.
+groups:
+  boards: Administer boards, their columns, task types and automations.
+  decisions: Decide for a person on a task (approvals, questions, flags, threads, merge, criteria, waivers). The daemon refuses them to agent runs and holds a delegated chat's call until the person confirms it.
 tools:
   - name: task_list
     description: List every task on the board (id, title, stage, status, project_ids, branch_name, tags, timestamps).
@@ -41,7 +49,7 @@ tools:
     description: Carve a subtask off a parent task (one level deep). Shares the parent's sandbox and worktrees; own stage flow, assignments, tags and depends_on ordering.
     scope: write
   - name: task_update
-    description: Patch a task (only provided fields change). Changing stage triggers the dispatcher; pending approvals of the stage being left hold forward moves.
+    description: Patch a task (only provided fields change), including type_id, priority, archived and flow_flags. Changing stage triggers the dispatcher; pending approvals of the stage being left hold forward moves.
     scope: write
   - name: task_section_set
     description: Create or replace one structured section of the task body (goal, context, definition-of-done, test-cases, out-of-scope, risks, notes, or custom). Server-side rewrite — never clobbers sibling sections. New test cases go through task_test_case_add, not the test-cases section; acceptance criteria through task_criteria_set.
@@ -214,6 +222,60 @@ tools:
   - name: dashboard_propose
     description: Proposes a dashboard of custom metric panels. Inert until a human approves it.
     scope: write
+  - name: task_brief
+    description: The task as its agent gets it, in markdown (column, board, repos, description, discussion, approvals, cases, questions, earlier reports).
+    scope: read
+  - name: task_updates
+    description: What people said or decided on the task since the run started (comments, answers, defaults, decisions, skips, moves).
+    scope: read
+  - name: task_comments
+    description: The task's discussion grouped by thread, or one thread whole.
+    scope: read
+  - name: task_usage
+    description: What the task's runs cost (sessions, turns, tokens, USD, context, live) and their run_ids.
+    scope: read
+  - name: task_flags
+    description: The task's flags (flags.yaml approvals, mapping and dashboard proposals) with their status.
+    scope: read
+  - name: task_approvals
+    description: The task's approvals with status, stage, who decided and the note.
+    scope: read
+  - name: task_pull_requests
+    description: The task's pull requests per project with state, draft, mergeable, checks and review status.
+    scope: read
+  - name: inbox_list
+    description: What waits for a person across the workspace (open questions, pending approvals, stalled tasks).
+    scope: read
+  - name: task_transcript
+    description: One agent's conversation on the task in markdown, run after run; long ones keep the end.
+    scope: read
+  - name: run_logs
+    description: The last lines of a run's raw log, live or stored.
+    scope: read
+  - name: run_tool_events
+    description: The tool calls of a run in order, the latest ones.
+    scope: read
+  - name: run_breakdown
+    description: Where a run's tokens went, by tool, skill, MCP server and content.
+    scope: read
+  - name: task_queue_cancel
+    description: Take the task's run out of the sandbox queue before it starts.
+    scope: write
+  - name: verdict_submit
+    description: File the stage verdict for the current run; Thulu checks it and says what to fix.
+    scope: write
+  - name: task_fork
+    description: Copy a task into the same column with its comments, sections, criteria, cases and branch.
+    scope: write
+  - name: task_ensure_pr
+    description: Open the task's pull request on every project that lacks one (Force PR).
+    scope: write
+  - name: task_subtasks_order
+    description: Set the order of a task's subtasks.
+    scope: write
+  - name: task_section_delete
+    description: Remove one structured section from the task body; a delegated chat's call waits for the person's confirmation.
+    scope: write
   # No scope grants these: they reach tasks and boards outside this run's, so they must be named
   # (octopus-api@write+task_create_on_board).
   - name: boards_list
@@ -246,3 +308,99 @@ tools:
   - name: deploy_watch_delete
     description: Deletes a deploy watch of this run's task's projects and the automation Thulu generated for it.
     scope: release
+  # The boards group: granted by naming `boards` (octopus-api@write+boards) or each tool.
+  - name: board_get
+    description: One board whole, with every column and all its properties, and its task types.
+    scope: boards
+  - name: board_create
+    description: Create a board from columns, a clone of another board or the workspace catalog.
+    scope: boards
+  - name: board_update
+    description: Change a board's label, description, max_kick_backs or make it the default.
+    scope: boards
+  - name: board_delete
+    description: Delete a board, moving its tasks to another board with move_to.
+    scope: boards
+  - name: column_create
+    description: Add a column to a board, with any column property.
+    scope: boards
+  - name: column_update
+    description: Change properties of one column (label, color, auto_advance, approvals, PR flags, default_agent, …).
+    scope: boards
+  - name: columns_reorder
+    description: Put a board's columns in a new order.
+    scope: boards
+  - name: column_delete
+    description: Remove a column, moving its tasks to another column with move_to.
+    scope: boards
+  - name: board_types_get
+    description: The task types of a board with their skips, agents and task counts.
+    scope: boards
+  - name: board_types_set
+    description: Replace a board's task types; relocating stranded tasks needs move_to or move_to_stage.
+    scope: boards
+  - name: task_type_icons
+    description: The icon names a task type can use.
+    scope: boards
+  - name: automation_list
+    description: The workspace's automations and the events a trigger can listen to.
+    scope: boards
+  - name: automation_get
+    description: One automation with its recipe.
+    scope: boards
+  - name: automation_validate
+    description: Check a recipe without saving it, with the next runs of a schedule.
+    scope: boards
+  - name: automation_create
+    description: Save a new automation; enabled by default.
+    scope: boards
+  - name: automation_update
+    description: Replace an automation's recipe.
+    scope: boards
+  - name: automation_set_enabled
+    description: Suspend or resume an automation.
+    scope: boards
+  - name: automation_delete
+    description: Delete an automation.
+    scope: boards
+  - name: automation_run
+    description: Run an automation now, by hand; its steps run for real.
+    scope: boards
+  - name: automation_runs
+    description: An automation's recent runs with each step's result.
+    scope: boards
+  - name: automation_run_get
+    description: One automation run with each step's input, output and error.
+    scope: boards
+  - name: automation_run_cancel
+    description: Stop an automation run that is still going.
+    scope: boards
+  # The decisions group: granted by naming `decisions` (octopus-api@write+decisions) or each tool.
+  # The daemon refuses them to agent runs and holds a delegated chat's call for the person.
+  - name: task_approval_decide
+    description: Approve, request changes on or waive a pending approval of a task.
+    scope: decisions
+  - name: task_question_answer
+    description: Answer an open question an agent asked; its run resumes with the answer.
+    scope: decisions
+  - name: task_question_cancel
+    description: Cancel an open question without answering it.
+    scope: decisions
+  - name: task_flag_decide
+    description: Approve, reject or reopen a flag of a task.
+    scope: decisions
+  - name: task_thread_apply
+    description: Hand a comment thread to the task's agent to act on.
+    scope: decisions
+  - name: task_thread_resolve
+    description: Resolve or reopen a comment thread.
+    scope: decisions
+  - name: task_merge
+    description: Merge the task's branch into a branch of one of its projects.
+    scope: decisions
+  - name: task_criteria_approve
+    description: Approve the task's acceptance criteria, all or some.
+    scope: decisions
+  - name: task_test_cases_waive
+    description: Waive test cases of the task with a reason.
+    scope: decisions

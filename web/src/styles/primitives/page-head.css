@@ -120,6 +120,20 @@
   flex: none;
   color: var(--fg-4);
 }
+/* A wrapped trail never starts a line with the chevron. Each step after the first is pulled back
+   by its chevron and the gap after it, and the list's column gap gives that back; a step that
+   starts a line has its chevron outside the list, where the clip hides it. The padding keeps room
+   for a link's focus ring. A one-line trail (.crumbs-line) never wraps and keeps its own spacing. */
+.crumbs:not(.crumbs-line) .crumbs-list {
+  --crumb-sep: calc(var(--icon-sm) + var(--s-1));
+  column-gap: calc(var(--crumb-sep) + var(--s-1));
+  margin-inline: calc(var(--s-1) * -1);
+  padding-inline: var(--s-1);
+  overflow-x: clip;
+}
+.crumbs:not(.crumbs-line) .crumb + .crumb {
+  margin-inline-start: calc(var(--crumb-sep) * -1);
+}
 .crumb a:focus-visible {
   border-radius: var(--r-sm);
   outline: 2px solid var(--accent);
@@ -168,6 +182,9 @@
   .crumb-hide-narrow,
   .crumb-hide-narrow + .crumb > .crumb-sep {
     display: none;
+  }
+  .crumbs:not(.crumbs-line) .crumb-hide-narrow + .crumb {
+    margin-inline-start: 0;
   }
 }
 

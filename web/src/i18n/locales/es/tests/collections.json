@@ -1,0 +1,224 @@
+{
+  "intro": "La biblioteca guarda los casos; cada colección decide cuándo y dónde corren.",
+  "intro_none": "Acá quedan las colecciones que no son de ningún proyecto. Las nuevas se crean dentro de un proyecto.",
+  "new": "Nueva colección",
+  "new_name": "Nueva colección",
+  "copy_name": "{name} (copia)",
+  "copy_name_n": "{name} (copia {n})",
+  "duplicated": "Creaste {name}.",
+  "need_write": "Hace falta rol developer o más para cambiar colecciones.",
+  "empty": {
+    "title": "Todavía no hay colecciones",
+    "body": "Una colección decide cuándo y dónde corren los casos de la biblioteca. Creá una con Nueva colección."
+  },
+  "empty_none": {
+    "title": "No hay colecciones sin proyecto",
+    "body": "Las colecciones se crean dentro de un proyecto, que tiene los entornos donde corren."
+  },
+  "card": {
+    "unsaved": "Sin guardar",
+    "unsaved_new": "Nueva, sin guardar",
+    "cases": {
+      "one": "1 caso",
+      "other": "{count} casos"
+    },
+    "score": "{passed}/{total}",
+    "env_score": "{env} {score}",
+    "last_run": "Última corrida en {env}: {when}",
+    "no_runs": "sin corridas",
+    "empty": "vacía",
+    "square_tip": "{when}: {passed}/{total}",
+    "square_tip_keys": "{tip}. {keys}",
+    "failed_key": "{key} falló",
+    "blocked_key": "{key} bloqueado",
+    "squares_label": "Últimas 10 corridas, la más nueva a la derecha",
+    "running": "corriendo"
+  },
+  "name_label": "Nombre",
+  "name_required": "Poné un nombre.",
+  "name_taken": "Ya hay una colección llamada {name} en este proyecto. Elegí otro nombre.",
+  "when_heading": "Cuándo corre",
+  "when_hint": "tocá una opción para cambiarla",
+  "before": "Antes: {value}",
+  "sentence": {
+    "deploy": "Corre {when} en {where}. Si falla, {fail}.",
+    "schedule": "Corre {when}: {days} a las {time}, en {where}. Si falla, {fail}.",
+    "cron": "Corre {when}: {cron}, en {where}. Si falla, {fail}.",
+    "manual": "Corre {when}, cuando alguien toca Correr ahora, en {where}. Si falla, {fail}."
+  },
+  "when": {
+    "deploy": "después de cada deploy",
+    "schedule": "con un horario",
+    "manual": "sólo a mano"
+  },
+  "days": {
+    "daily": "todos los días",
+    "weekdays": "de lunes a viernes",
+    "mondays": "los lunes"
+  },
+  "fail": {
+    "task": "crea una tarea para investigar",
+    "warn": "sólo avisa en el Resumen"
+  },
+  "mode": {
+    "pick": "los casos que elijas",
+    "all": "toda la biblioteca"
+  },
+  "where": {
+    "none": "¿dónde?",
+    "no_envs": "El proyecto todavía no tiene entornos. Cargalos en Entornos y cuentas.",
+    "no_envs_none": "Sin proyecto no hay entornos donde correr.",
+    "prod_sub": "Producción: corren sólo los casos seguros"
+  },
+  "time": {
+    "other": "Otra hora…",
+    "other_label": "Hora, Enter para aplicarla"
+  },
+  "cron_keep": "Mantener {cron}",
+  "cron_days": "los {days}",
+  "cols_menu_no_project": "Sin proyecto no hay colecciones. Se crean dentro de un proyecto.",
+  "menu": {
+    "when": "Cuándo corre",
+    "days": "Días",
+    "time": "Hora",
+    "where": "Dónde corre",
+    "fail": "Si falla",
+    "mode": "Qué casos corre"
+  },
+  "next": {
+    "line": "Próxima: {when}.",
+    "if_saved": "Si guardás, próxima: {when}.",
+    "deploy": "con el próximo deploy",
+    "deploy_of": "con el próximo deploy de {repos}",
+    "today": "hoy a las {time}",
+    "tomorrow": "mañana a las {time}",
+    "weekday": "el {weekday} a las {time}",
+    "day": "el {day} a las {time}",
+    "no_env": "No corre hasta que elijas dónde."
+  },
+  "cases": {
+    "heading": "Casos",
+    "sentence_pick": "Corre {mode}.",
+    "sentence_all": "Corre {mode}, también los que se sumen después.",
+    "add": "Agregar casos",
+    "prod_note": "En {prod} corren sólo los casos seguros para producción: {safe} de {total}.",
+    "empty": "Todavía no tiene casos. Agregalos acá o desde la Biblioteca, eligiendo varios a la vez.",
+    "empty_library": "Vacía hasta que la biblioteca tenga casos. Se agregan acá o desde la Biblioteca.",
+    "no_feature": "Sin funcionalidad",
+    "new_badge": "nuevo",
+    "prod": "Prod",
+    "prod_title": "También corre en Producción",
+    "staging_only": "sólo {where}",
+    "staging_only_title": "No es seguro para producción: no corre ahí",
+    "prod_skip": "no corre",
+    "archived": "archivado, no corre",
+    "archived_title": "Está archivado: sigue en la colección pero no corre hasta que vuelva a la biblioteca.",
+    "remove": "Sacar",
+    "remove_aria": "Sacar {key} de {name}",
+    "put_back": "Volver a poner"
+  },
+  "picker": {
+    "label": "Agregar casos de la biblioteca",
+    "search": "Título, clave o funcionalidad",
+    "search_label": "Buscar casos",
+    "group_all": "Elegir todos de {name}",
+    "some_in": "{count} de {total} ya están",
+    "cases": {
+      "one": "1 caso",
+      "other": "{count} casos"
+    },
+    "already": "ya está",
+    "unsafe_title": "No es seguro para producción",
+    "no_match": "Ningún caso coincide.",
+    "library_empty": "La biblioteca todavía no tiene casos.",
+    "chosen": {
+      "one": "1 caso elegido",
+      "other": "{count} casos elegidos"
+    },
+    "choose": "Elegí uno o varios casos",
+    "add": "Agregar casos",
+    "add_n": {
+      "one": "Agregar 1 caso",
+      "other": "Agregar {count} casos"
+    }
+  },
+  "draft": {
+    "changed": {
+      "one": "Cambiaste 1 cosa. Sigue corriendo como antes hasta que guardes.",
+      "other": "Cambiaste {count} cosas. Sigue corriendo como antes hasta que guardes."
+    },
+    "changed_idle": {
+      "one": "Cambiaste 1 cosa. Todavía no corre; guardá para que quede.",
+      "other": "Cambiaste {count} cosas. Todavía no corre; guardá para que queden."
+    },
+    "label": {
+      "name": "Nombre:",
+      "when": "Cuándo:",
+      "where": "Dónde:",
+      "fail": "Si falla:",
+      "schedule": "Horario:",
+      "days": "Días:",
+      "time": "Hora:",
+      "cases": "Casos:"
+    },
+    "before_sr": "antes:",
+    "after_sr": "ahora:",
+    "preset": "{days} a las {time}",
+    "mode_counts": "(de {from} a {to} casos)",
+    "mode_counts_same": {
+      "one": "(el mismo caso)",
+      "other": "(los mismos {count} casos)"
+    },
+    "added": {
+      "one": "agregaste 1 ({keys})",
+      "other": "agregaste {count} ({keys})"
+    },
+    "removed": {
+      "one": "sacaste 1 ({keys})",
+      "other": "sacaste {count} ({keys})"
+    },
+    "keys_more": "{keys} y {count} más",
+    "new_title": "Colección nueva, todavía no existe",
+    "new_body": {
+      "one": "{when}, con 1 caso.",
+      "other": "{when}, con {count} casos."
+    },
+    "new_body_no_env": {
+      "one": "No va a correr hasta que elijas dónde. Tiene 1 caso.",
+      "other": "No va a correr hasta que elijas dónde. Tiene {count} casos."
+    },
+    "will": {
+      "deploy": "Va a correr después de cada deploy en {where}",
+      "schedule": "Va a correr {days} a las {time} en {where}",
+      "cron": "Va a correr con el horario {cron} en {where}",
+      "manual": "Va a correr sólo cuando alguien toque Correr ahora, en {where}"
+    },
+    "conflict": "Alguien cambió esta colección mientras editabas. Revisá los cambios y guardá de nuevo.",
+    "discard": "Descartar",
+    "save": "Guardar cambios",
+    "create": "Crear colección",
+    "saving": "Guardando…",
+    "saved": "Cambios guardados"
+  },
+  "run": {
+    "no_cases": "La colección no tiene casos",
+    "started": "Corriendo {name} en {where}.",
+    "see_runs": "Ver corridas",
+    "skipped": "No corrió en {where}: {error}",
+    "no_env": "Elegí dónde corre"
+  },
+  "more": {
+    "label": "Más",
+    "menu_label": "Más acciones",
+    "rename": "Renombrar",
+    "duplicate": "Duplicar",
+    "delete": "Borrar la colección"
+  },
+  "delete": {
+    "title": "¿Borrar la colección {name}?",
+    "message": "Sus corridas quedan en Corridas.",
+    "confirm": "Borrar colección",
+    "deleting": "Borrando…",
+    "deleted": "Borraste la colección {name}."
+  }
+}

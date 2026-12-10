@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   answersMentions,
   applyTarget,
-  audienceLine,
   authorLabel,
   viewerFor,
   buildStream,
@@ -314,6 +313,24 @@ describe("words", () => {
     expect(authorLabel({ author: "", source: "system" })).toBe("Thulu");
   });
 
+  it("reads an API key by its name, never as the viewer", () => {
+    expect(authorLabel({ author: "key:flow-v2 setup (claude)", source: "user" })).toBe(
+      "flow-v2 setup (claude)",
+    );
+    expect(
+      authorLabel({ author: "key:ana@example.com", source: "user" }, { email: "ana@example.com" }),
+    ).toBe("ana@example.com");
+    expect(authorLabel({ author: "key:", source: "user" })).toBe("Someone");
+  });
+
+  it("writes the viewer in lower case inside a sentence", () => {
+    const ana = { email: "ana@example.com" };
+    expect(authorLabel({ author: "ana@example.com", source: "user" }, ana)).toBe("You");
+    expect(
+      authorLabel({ author: "ana@example.com", source: "user" }, ana, { inSentence: true }),
+    ).toBe("you");
+  });
+
   it("reads the dev-mode operator's comments as the viewer's", () => {
     const dev = viewerFor(null, true);
     expect(authorLabel({ author: "user", source: "user" }, dev)).toBe("You");
@@ -338,20 +355,6 @@ describe("words", () => {
 
   it("finds mentions among known handles", () => {
     expect(mentionsIn("hey @Coder and @nobody, @coder again", ["coder", "qa"])).toEqual(["coder"]);
-  });
-
-  it("says who reads a comment", () => {
-    const handles = ["coder", "qa"];
-    expect(audienceLine({ text: "hi", handles })).toBe("Visible to the workspace.");
-    expect(audienceLine({ text: "hi", handles, hint: "Use the menu." })).toBe("Use the menu.");
-    expect(audienceLine({ text: "@qa hi", handles, hint: "Use the menu." })).toContain(
-      "@qa replies to it",
-    );
-    expect(audienceLine({ text: "@qa check", handles })).toContain("@qa replies to it");
-    expect(audienceLine({ text: "ok", handles, fallback: "coder" })).toContain("@coder replies");
-    expect(audienceLine({ text: "ok", handles, notify: { agent: "coder", on: true } })).toContain(
-      "coder",
-    );
   });
 });
 
@@ -421,6 +424,32 @@ describe("activity markup", () => {
     const html = runCardHTML(run, ctx, "boom");
     expect(html).toContain("Exit code 3. boom");
     expect(html).not.toContain("data-run-stop");
+  });
+
+  it("leaves Send to out when the thread needs no second step", () => {
+    const html = threadActionsHTML({
+      id: "t",
+      replies: 2,
+      resolved: false,
+      agent: "coder",
+      canSubtask: true,
+      offerSend: false,
+    });
+    expect(html).not.toContain("data-thread-apply");
+    expect(html).toContain("data-thread-reply");
+  });
+
+  it("leaves Reply out when the thread keeps its box open", () => {
+    const html = threadActionsHTML({
+      id: "t",
+      replies: 1,
+      resolved: false,
+      agent: "coder",
+      canSubtask: true,
+      offerReply: false,
+    });
+    expect(html).not.toContain("data-thread-reply");
+    expect(html).toContain("data-thread-resolve");
   });
 
   it("offers Send to only on an open thread with replies", () => {
@@ -874,7 +903,7 @@ describe("apply form", () => {
     );
     expect(html).toContain('data-thread-apply-cancel="r1"');
     expect(html).toMatch(/class="btn btn-primary btn-sm composer-submit"/);
-    expect(html).toMatch(/<span class="composer-audience">[^<]*coder[^<]*<\/span>/);
+    expect(html).not.toContain("composer-audience");
   });
 });
 

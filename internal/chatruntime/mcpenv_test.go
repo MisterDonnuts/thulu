@@ -29,32 +29,6 @@ const chatMCPTools = "thulu-browser,thulu-github,octopus-api@write"
 
 const chatAPIBase = "http://octopus:8585"
 
-func perRunBrowserConfig(t *testing.T) browserrun.Config {
-	t.Helper()
-	cfg, err := browserrun.ConfigFromEnv(func(k string) string {
-		if k == browserrun.EnvMode {
-			return string(browserrun.ModePerRun)
-		}
-		return ""
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return cfg
-}
-
-func credentialForwarder() *mcp.Forwarder {
-	fwd := mcp.NewForwarder()
-	fwd.SetMany(map[string]string{
-		"MCP_OCTOPUS_API_URL":  "http://octopus-api:3013/sse",
-		"MCP_THULU_GITHUB_URL": "http://thulu-github:3012/sse",
-		browserrun.URLEnv:      "http://thulu-browser:3000/sse",
-	})
-	fwd.SetForwardsCredential("octopus-api", true)
-	fwd.SetForwardsCredential("thulu-github", true)
-	return fwd
-}
-
 func chatLaunchEnv(t *testing.T, fwd *mcp.Forwarder, browser browserrun.Config) (*Manager, map[string]string) {
 	t.Helper()
 	return chatLaunchEnvIn(t, "", fwd, browser)

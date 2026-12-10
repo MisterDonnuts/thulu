@@ -508,8 +508,8 @@
   background: var(--av-bg, #9aa0aa);
 }
 
-/* The composer above the list and the reply box in a thread: a card with a bare field, a hint on
-   the left and the buttons on the right. */
+/* The composer above the list and the reply box in a thread: a card with a bare field and the
+   buttons on the right. */
 .task-drawer .composer.act-composer-main,
 .task-drawer .composer.reply-box {
   gap: 8px;
@@ -545,13 +545,14 @@
   flex-wrap: nowrap;
   gap: 8px;
 }
-.task-drawer .act-composer-main .composer-audience,
-.task-drawer .reply-box .composer-audience {
-  flex: 1 1 auto;
-  margin-right: auto;
-  color: var(--fg-4);
-  font-size: 12px;
-  line-height: 1.5;
+/* An open thread's box sits at its bottom: one field until it has focus or text, then the
+   buttons. The box Reply opens on a resolved thread keeps them, so Cancel stays clickable. */
+.task-drawer
+  .thread-composer:not(:focus-within):not(:has(.composer-cancel)):has(
+    .composer-input:placeholder-shown
+  )
+  .composer-foot {
+  display: none;
 }
 .task-drawer .act-composer-main .composer-actions,
 .task-drawer .reply-box .composer-actions {

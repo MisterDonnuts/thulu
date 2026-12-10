@@ -85,7 +85,7 @@ export const GO_TARGETS: Readonly<Record<string, string>> = {
   t: "/tasks/",
   p: "/projects/",
   i: "/inbox/",
-  e: "/evidence/",
+  e: "/tests/",
   a: "/agents/",
   s: "/settings/",
 };

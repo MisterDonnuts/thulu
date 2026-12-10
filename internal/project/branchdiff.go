@@ -76,7 +76,25 @@ func (s *Store) WorktreeBranchDiff(ctx context.Context, projectID, taskID string
 // parseNumstat reads `git diff --numstat -z --no-renames`: "<added>\t<deleted>\t<path>" per NUL,
 // with "-" for both counts on a binary file.
 func parseNumstat(raw string) []DiffFile {
-	var out []DiffFile
+	recs := parseNumstatRaw(raw)
+	if len(recs) == 0 {
+		return nil
+	}
+	out := make([]DiffFile, 0, len(recs))
+	for _, r := range recs {
+		out = append(out, r.DiffFile)
+	}
+	return out
+}
+
+// numstatRec is one numstat record with the binary bit parseNumstat drops.
+type numstatRec struct {
+	DiffFile
+	Binary bool
+}
+
+func parseNumstatRaw(raw string) []numstatRec {
+	var out []numstatRec
 	for _, rec := range strings.Split(raw, "\x00") {
 		added, rest, ok := strings.Cut(rec, "\t")
 		if !ok {
@@ -86,7 +104,10 @@ func parseNumstat(raw string) []DiffFile {
 		if !ok || path == "" {
 			continue
 		}
-		out = append(out, DiffFile{Path: path, Added: numstatCount(added), Deleted: numstatCount(deleted)})
+		out = append(out, numstatRec{
+			DiffFile: DiffFile{Path: path, Added: numstatCount(added), Deleted: numstatCount(deleted)},
+			Binary:   added == "-" && deleted == "-",
+		})
 	}
 	return out
 }

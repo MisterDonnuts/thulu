@@ -64,13 +64,13 @@ func TestAutoAdvancePassesOverASkippedStageWithoutEnteringIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The caller's copy predates the flags, as after a run whose flags.yaml just set them.
-	d.autoAdvanceStage(ctx, tk, tk.ID, "build", 0, "")
+	d.autoAdvanceStage(ctx, tk, tk.ID, "build", auditedRun{})
 	at, _ := store.Get(ctx, tk.ID)
 	if at.Stage != "verify" {
 		t.Fatalf("stage = %q, want verify", at.Stage)
 	}
 	// The QA approval holds it; deciding it lets ApprovalsSettled move on.
-	d.autoAdvanceStage(ctx, at, at.ID, "verify", 0, "")
+	d.autoAdvanceStage(ctx, at, at.ID, "verify", auditedRun{})
 	if _, err := d.DecideApproval(ctx, at, approvalKeyed(t, store, tk.ID, "qa").ID, ApprovalApproved, "ana@x", ""); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestAutoAdvanceWithoutFlowFlagsRunsEveryStage(t *testing.T) {
 	ctx := context.Background()
 	tk := createIn(t, store, "verify", "")
 	d.HandleStageEntered(ctx, tk, "build")
-	d.autoAdvanceStage(ctx, tk, tk.ID, "verify", 0, "")
+	d.autoAdvanceStage(ctx, tk, tk.ID, "verify", auditedRun{})
 	if _, err := d.DecideApproval(ctx, tk, approvalKeyed(t, store, tk.ID, "qa").ID, ApprovalWaived, "ana@x", ""); err != nil {
 		t.Fatalf("waive: %v", err)
 	}

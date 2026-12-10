@@ -566,7 +566,7 @@ func TestThuluFlowMatchesThePlan(t *testing.T) {
 		t.Fatal("the catalog has no thulu flow")
 	}
 	spec := f.Spec("es", nil, nil)
-	want := []types.Stage{"backlog", "refinement", "test_design", "in_progress", "verification",
+	want := []types.Stage{"backlog", "refinement", "spec_review", "test_design", "in_progress",
 		"ai_review", "testing", "readiness", "review", "release", "done"}
 	got := make([]types.Stage, len(spec.Stages))
 	byID := map[types.Stage]types.StageInfo{}
@@ -581,8 +581,8 @@ func TestThuluFlowMatchesThePlan(t *testing.T) {
 		t.Errorf("board = %+v", spec.Info)
 	}
 	agents := map[types.Stage]string{
-		"refinement": "thulu-refiner", "test_design": "thulu-test-designer", "in_progress": "thulu-developer",
-		"verification": "thulu-verifier", "ai_review": "thulu-reviewer", "testing": "thulu-agentic-tester",
+		"refinement": "thulu-refiner", "spec_review": "thulu-reviewer", "test_design": "thulu-test-designer",
+		"in_progress": "thulu-developer", "ai_review": "thulu-reviewer", "testing": "thulu-agentic-tester",
 		"readiness": "thulu-readiness",
 	}
 	for _, id := range want {
@@ -591,22 +591,24 @@ func TestThuluFlowMatchesThePlan(t *testing.T) {
 		}
 	}
 	checks := map[string]bool{
-		"backlog initial":                byID["backlog"].Initial,
-		"refinement auto+ingest":         byID["refinement"].AutoAdvance && byID["refinement"].IngestFlags,
-		"test_design auto+push+lock":     byID["test_design"].AutoAdvance && byID["test_design"].PushBranch && byID["test_design"].LockTests,
-		"in_progress verdict+push+work":  byID["in_progress"].AgentVerdict && byID["in_progress"].PushBranch && byID["in_progress"].WipGroup == types.WipGroupWork,
-		"verification verdict+draft":     byID["verification"].AgentVerdict && byID["verification"].PRDraft && byID["verification"].WipGroup == types.WipGroupWork,
-		"ai_review verdict+work":         byID["ai_review"].AgentVerdict && byID["ai_review"].AutoAdvance && byID["ai_review"].WipGroup == types.WipGroupWork,
-		"testing verdict, never skipped": byID["testing"].AgentVerdict && len(byID["testing"].SkipUnless) == 0 && byID["testing"].WipGroup == types.WipGroupWork,
-		"readiness verdict+auto+work":    byID["readiness"].AgentVerdict && byID["readiness"].AutoAdvance && byID["readiness"].WipGroup == types.WipGroupWork && !byID["readiness"].PushBranch,
-		"readiness label":                byID["readiness"].Label == "Production Readiness",
-		"review ready+kick back":         byID["review"].PRReady && byID["review"].OnChangesRequested == types.ChangesKickBack && byID["review"].ChangesKickBackTo == "in_progress",
-		"review counts as to review":     byID["review"].WipGroup == types.WipGroupReview,
-		"review not auto":                !byID["review"].AutoAdvance,
-		"release merge+release":          byID["release"].MergeTarget && byID["release"].ReleaseResources,
-		"release advances on a verdict":  byID["release"].AutoAdvance && byID["release"].AgentVerdict,
-		"done terminal":                  byID["done"].Terminal,
-		"labels in the locale":           byID["in_progress"].Label == "Desarrollo" && byID["test_design"].Label == "Diseño de pruebas",
+		"backlog initial":                    byID["backlog"].Initial,
+		"refinement auto+ingest":             byID["refinement"].AutoAdvance && byID["refinement"].IngestFlags,
+		"test_design auto+push+lock":         byID["test_design"].AutoAdvance && byID["test_design"].PushBranch && byID["test_design"].LockTests,
+		"in_progress verdict+push+work":      byID["in_progress"].AgentVerdict && byID["in_progress"].PushBranch && byID["in_progress"].WipGroup == types.WipGroupWork,
+		"spec_review verdict, never skipped": byID["spec_review"].AgentVerdict && byID["spec_review"].AutoAdvance && byID["spec_review"].NoSkip,
+		"ai_review verdict+draft+work":       byID["ai_review"].AgentVerdict && byID["ai_review"].PRDraft && byID["ai_review"].AutoAdvance && byID["ai_review"].WipGroup == types.WipGroupWork,
+		"control columns recheck":            byID["ai_review"].Recheck && byID["testing"].Recheck && byID["readiness"].Recheck && !byID["in_progress"].Recheck,
+		"agents get the core brief":          byID["refinement"].BriefView == types.BriefViewCore && byID["spec_review"].BriefView == types.BriefViewCore && byID["readiness"].BriefView == types.BriefViewCore && byID["review"].BriefView == "",
+		"testing verdict, never skipped":     byID["testing"].AgentVerdict && len(byID["testing"].SkipUnless) == 0 && byID["testing"].WipGroup == types.WipGroupWork,
+		"readiness verdict+auto+work":        byID["readiness"].AgentVerdict && byID["readiness"].AutoAdvance && byID["readiness"].WipGroup == types.WipGroupWork && !byID["readiness"].PushBranch,
+		"readiness label":                    byID["readiness"].Label == "Production Readiness",
+		"review ready+kick back":             byID["review"].PRReady && byID["review"].OnChangesRequested == types.ChangesKickBack && byID["review"].ChangesKickBackTo == "in_progress",
+		"review counts as to review":         byID["review"].WipGroup == types.WipGroupReview,
+		"review not auto":                    !byID["review"].AutoAdvance,
+		"release merge+release":              byID["release"].MergeTarget && byID["release"].ReleaseResources,
+		"release advances on a verdict":      byID["release"].AutoAdvance && byID["release"].AgentVerdict,
+		"done terminal":                      byID["done"].Terminal,
+		"labels in the locale":               byID["in_progress"].Label == "Desarrollo" && byID["test_design"].Label == "Diseño de pruebas",
 	}
 	for name, ok := range checks {
 		if !ok {
@@ -614,10 +616,15 @@ func TestThuluFlowMatchesThePlan(t *testing.T) {
 		}
 	}
 	approvals := map[types.Stage][]types.ApprovalRequirement{
-		"refinement": byID["refinement"].RequiredApprovals, "review": byID["review"].RequiredApprovals,
+		"spec_review": byID["spec_review"].RequiredApprovals, "review": byID["review"].RequiredApprovals,
 	}
-	if a := approvals["refinement"]; len(a) != 1 || a[0].Key != "definition_ready" || !slices.Equal(a[0].TaskTypes, []string{"feature"}) {
-		t.Errorf("refinement approvals = %+v", a)
+	// A person approves the spec once, after its review; a rewrite that follows their decision does not
+	// ask again.
+	if a := approvals["spec_review"]; len(a) != 1 || a[0].Key != "definition_ready" || !slices.Equal(a[0].TaskTypes, []string{"feature"}) || a[0].ResetOnChange {
+		t.Errorf("spec_review approvals = %+v", a)
+	}
+	if a := byID["refinement"].RequiredApprovals; len(a) != 0 {
+		t.Errorf("refinement approvals = %+v, want none", a)
 	}
 	if a := approvals["review"]; len(a) != 1 || a[0].Key != "merge" || len(a[0].TaskTypes) != 0 {
 		t.Errorf("review approvals = %+v", a)
@@ -629,7 +636,7 @@ func TestThuluFlowMatchesThePlan(t *testing.T) {
 		skips[tt.ID] = tt.Skips
 		typeAgents[tt.ID] = tt.Agents
 	}
-	if !slices.Equal(skips["chore"], []types.Stage{"test_design", "testing"}) || len(skips["feature"]) != 0 || len(skips["bug"]) != 0 {
+	if !slices.Equal(skips["chore"], []types.Stage{"spec_review", "test_design", "testing"}) || len(skips["feature"]) != 0 || len(skips["bug"]) != 0 {
 		t.Errorf("skips = %v", skips)
 	}
 	release := stagepkg.NewSnapshot(stagepkg.FilterStages(spec.Stages, skips["release"]))
@@ -643,9 +650,9 @@ func TestThuluFlowMatchesThePlan(t *testing.T) {
 		t.Errorf("default type = %q", def)
 	}
 
-	// Per-task skips: the reviews are marked never skipped, and what a task may skip is exactly the
+	// Per-task skips: the reviews (spec, AI, human) are marked never skipped, and what a task may skip is exactly the
 	// four work columns the refiner's prompt and spec-writing talk about.
-	if !byID["ai_review"].NoSkip || !byID["review"].NoSkip {
+	if !byID["spec_review"].NoSkip || !byID["ai_review"].NoSkip || !byID["review"].NoSkip {
 		t.Errorf("no_skip: ai_review %v, review %v; both must be never skipped", byID["ai_review"].NoSkip, byID["review"].NoSkip)
 	}
 	var skippable []types.Stage

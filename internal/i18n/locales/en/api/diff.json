@@ -1,0 +1,22 @@
+{
+  "errors": {
+    "unavailable": "the diff is not available: this daemon has no project store",
+    "project_not_in_task": "project {project} is not one of this task's projects",
+    "path_requires_project": "asking for one file needs the project it belongs to",
+    "path_not_in_range": "{path} does not change in this range",
+    "bad_query": "the diff takes stat=1 or path, not both, and a path of at most 4096 characters",
+    "from_not_found": "there is no approved decision {from} on this task to compare from",
+    "busy": "too many diffs are being read right now; try again in a few seconds",
+    "branch_missing": "Thulu does not have this task's branch in {project} yet.",
+    "no_default_commit": "{project} has no default branch to compare against.",
+    "code_on_runner": "The code of {project} lives only on a runner's machine, so the server has no copy to compare.",
+    "repo_missing": "The server's copy of {project} is not ready.",
+    "git_failed": "Git could not read the changes of {project}.",
+    "snapshots_off": "The changes of {project} are not shown here: the code lives on the runner's machine and this project has “Show changes in Thulu” off.",
+    "snapshot_pending": "The code of {project} lives on the runner's machine. The changes show up when the next run on the machine ends.",
+    "runner_outdated": "Update the runner on {runner}: that version does not send the changes of {project} to Thulu."
+  },
+  "log": {
+    "git_failed": "read the diff of task {task} in project {project}"
+  }
+}

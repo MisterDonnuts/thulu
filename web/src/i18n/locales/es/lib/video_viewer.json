@@ -1,0 +1,9 @@
+{
+  "expand": "Ampliar",
+  "expand_named": "Ampliar video: {name}",
+  "untitled": "Video",
+  "previous": "Video anterior (←)",
+  "next": "Video siguiente (→)",
+  "steps": "Pasos de la grabación",
+  "seek_to": "Ir a {at}: {step}"
+}

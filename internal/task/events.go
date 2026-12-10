@@ -122,9 +122,13 @@ const (
 	ViaChangesRequested = "changes_requested"
 	ViaVerdict          = "verdict"
 	ViaManual           = "manual"
-	ViaMerge            = "merge"
-	ViaAutomation       = "automation"
-	ViaReleaseBatch     = "release_batch"
+	// A return lane brought the task straight back (return_lane.go).
+	ViaReturnLane = "return_lane"
+	// The flow sent the task to a control column that had not seen its code (recheckTarget).
+	ViaRecheck      = "recheck"
+	ViaMerge        = "merge"
+	ViaAutomation   = "automation"
+	ViaReleaseBatch = "release_batch"
 	// The run of the stage ended and the board moved the task on by itself.
 	ViaAutoAdvance = "auto_advance"
 	// Someone took away the skip of a column the task had passed, so it went back there. Not a

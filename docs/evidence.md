@@ -8,7 +8,7 @@ and a pass/fail per check. Cases live on their own: no task is needed to
 write, record or run one. Task test cases (`docs/test-cases.md`) keep working
 and can be copied into the library.
 
-The screen is **Evidence** (`/evidence/`, es: "Evidencia"). The cross-task view of task test cases is its "From tasks" tab.
+The screen is **Tests** (`/tests/`, es: "Pruebas"); `/evidence/` and `/qa/` redirect there. The API routes, the `evidence` component and the MCP tools keep the old name.
 
 ## Who it is for
 
@@ -20,7 +20,13 @@ never need to read a take, a selector or a log to know whether the app works.
 
 | Concept | What it is |
 |---|---|
-| Case | What has to work: title, context, steps, expected result, priority, tags, optional project. Has a take once recorded. Key `EV-<n>`, unique per workspace. |
+| Case | What has to work: title, context, steps, expected result, priority, tags, optional project and feature. Has a take once recorded. Key `EV-<n>`, unique per workspace, for library and archived cases; a draft is `D-<n>` and a candidate's staging case `C-<n>` until it is saved. |
+| State | `library` (the cases that run), `draft` (being written, never runs from a filter), `candidate` (a task's test case waiting for a decision), `archived` (kept, runs only by id). |
+| Result | A case's latest outcome on one environment (`evidence_case_results`): `pass`, `fail`, `blocked` or `not_run`. The case's own status is the worst result across environments; a pass on production does not hide a failure on staging. |
+| Break | A pass followed by a fail of the same case on the same environment (Sandbox runs of task branches excluded). |
+| Feature | A named part of a project (Login, Checkout) that groups cases; `critical` features feed the coverage numbers. |
+| Collection | A named set of cases of one project (`pick`) or all of them (`all`), with where to run (environments), when (`manual`, `schedule`, `deploy`) and what to do on a failure (`warn` or open a `task`). Schedules and deploy runs live here. |
+| Candidate | A task's test case proposed for the library when the task merges or finishes, with a suggestion (add, merge into a library case, add one of a pair, discard, blocked) that a person decides. |
 | Take | The recorded browser script (thulu-browser take format, `tools/thulu-browser/evidence/schema.js`). Same-origin URLs are paths, so it runs against any environment. |
 | Environment | Where cases run: the testing side of a project environment, a project's Sandbox, or a site with no project (see Environments). |
 | Run | One case replayed on one environment: status, checks, failures, duration, video, captures, report. |
@@ -38,9 +44,11 @@ An Evidence environment is one of three kinds:
 | `standalone` | a site with no project in Thulu (a vendor's staging, a site without a repo) | its own | its own |
 
 Evidence keeps what only testing needs: extra allowed hosts (CDN, auth
-provider), test logins (sealed, write-only), a schedule, and for `project`
-rows "run after a deploy". Name, URL and the production flag of a `project`
-row live in the project environment; editing them in Evidence writes them
+provider) and test logins (sealed, write-only). When and on what a batch runs
+is a collection's job (see Collections): an environment create or update that
+sends `schedule`, `schedule_tz`, `schedule_project_id`, `schedule_tag` or
+`on_deploy` gets 400 `schedule_in_collections`. Name, URL and the production flag of a `project`
+row live in the project environment; editing them in Tests writes them
 there.
 
 Thulu creates the rows by itself: one `project` row for each project
@@ -62,16 +70,16 @@ on…" and "Record with agent" offer, and which cases the case list shows for
 an environment.
 
 Deleting a project environment on the project page keeps its Evidence row as
-a `standalone` environment: same id, runs, videos, test logins and schedule,
-its last URL and production flag, "run after a deploy" off, and as name its
+a `standalone` environment: same id, runs, videos and test logins,
+its last URL and production flag, and as name its
 display name (or name) followed by ` (<project>)`, with a counter if that is
 taken. Deleting a
 project does the same with each of its environments, deletes its Sandbox row
 with that row's runs and files, and leaves its cases without a project (they
 keep their runs). An admin can delete a standalone environment from Evidence,
 or link it to a project environment that has not run yet
-(`POST /evidence/environments/{id}/link`): the row keeps its id, runs, logins
-and schedule and becomes that project environment's.
+(`POST /evidence/environments/{id}/link`): the row keeps its id, runs and
+logins and becomes that project environment's.
 
 ### Sandbox
 
@@ -105,7 +113,7 @@ the UI disables what the caller cannot do and shows the reason.
 | run a batch (any environment, Sandbox included) | no | yes | yes |
 | create an environment (project or standalone), non-production | no | yes | yes |
 | create a production environment | no | no | yes |
-| edit the testing side (URL, display name, hosts, schedule, after-deploy) of a non-production environment | no | yes | yes |
+| edit the testing side (URL, display name, hosts) of a non-production environment | no | yes | yes |
 | same, production | no | no | yes |
 | replace test logins (values never readable), non-production | no | yes | yes |
 | same, production | no | no | yes |
@@ -148,14 +156,11 @@ the UI translates them as `evidence.can.<code>`):
 | name | text | standalone: unique per workspace among standalone rows, ≤ 60 chars; project: a copy of the project environment's name, read only if the row becomes standalone; sandbox: `sandbox` |
 | base_url | text | standalone: http(s) URL, no userinfo; project: a copy of the project environment's URL, read only if the row becomes standalone; sandbox: empty |
 | is_production | boolean | read for standalone rows; a project row reads the project environment's flag; a Sandbox is never production |
-| on_deploy | boolean | project rows: run after a GitHub deployment of this environment |
+| on_deploy | boolean | no longer read: migration 7 moved it into a `deploy` collection |
 | allowed_hosts | jsonb | extra hosts a replay may reach (CDN, auth provider) |
 | secrets_sealed | text | secretbox-sealed JSON `{name: value}`; never leaves the daemon except to a runner or recording browser of this workspace |
 | secret_names | jsonb | the names, for the UI |
-| schedule | text | 5-field cron (automation syntax) or `''`; not used on sandbox rows |
-| schedule_tz | text | IANA zone, default `UTC` |
-| schedule_project_id, schedule_tag | text | standalone rows: a scheduled batch runs only the cases of this project and/or with this tag; `''` runs them all |
-| last_scheduled_at | timestamptz null | |
+| schedule, schedule_tz, schedule_project_id, schedule_tag, last_scheduled_at | | no longer read or written: migration 7 moved each schedule into a `schedule` collection (a tag became a `pick` collection of the tagged cases); a later release drops them |
 | created_by, created_at, updated_at | | |
 
 One row per project environment and one `sandbox` row per project (partial
@@ -168,7 +173,10 @@ unique indexes).
 | id | text pk | |
 | workspace_id | text | |
 | project_id | text | `''` or a project of the workspace; decides where the case runs (see Environments) |
-| key | text | `EV-<n>`, unique per workspace, assigned max+1 |
+| key | text | `EV-<n>` (library, archived), `D-<n>` (draft), `C-<n>` (candidate), unique per workspace; a draft or candidate gets the next `EV-<n>` when it is saved to the library |
+| state | text | `library` (default), `draft`, `candidate`, `archived` |
+| feature_id | text | `''` or a feature of the case's project |
+| source_test_case_id | text | the task test case it came from; one library case per test case |
 | title | text | required, ≤ 200 |
 | description, steps, expected | text | markdown |
 | priority | text | low, medium (default), high, critical |
@@ -177,7 +185,7 @@ unique indexes).
 | take_source | text | `agent`, `task`, `upload` or `''` |
 | take_updated_at | timestamptz null | |
 | source_task_id, source_case_key | text | when copied from a task case |
-| status | text | `draft` (no take), `ready` (take, never run), or the last run's status |
+| status | text | `draft` (no take), `ready` (take, never run), or the worst latest result across environments (`not_run` results ignored) |
 | last_run_at | timestamptz null | |
 | safe_for_prod | boolean | a person marked the case harmless to replay against production; an API key cannot set it, and a take written by a key or a recording clears it |
 | created_by, updated_by, created_at, updated_at | | |
@@ -195,8 +203,10 @@ source_branch, source_commit, sandbox_status (`''` for other batches,
 starting: `room`, `source`, `tools`, `setup`, `start`), sandbox_error,
 sandbox_reason, sandbox_reason_args, sandbox_log (the last 3000 bytes of the
 init script's output when it failed), safe_only (only cases marked
-`safe_for_prod` were queued) and task_id (the task the batch was queued for,
-`''` otherwise).
+`safe_for_prod` were queued), task_id (the task the batch was queued for,
+`''` otherwise), collection_id (the collection it ran, `''` otherwise),
+not_run (runs that ended without a verdict) and handled_at (when the daemon
+ran its after-batch work: alerts, candidate verification).
 
 `evidence_runs`: id, workspace_id, batch_id, case_id, environment_id, position,
 status (`queued`, `running`, `pass`, `fail`, `blocked`, `error`, `canceled`),
@@ -208,8 +218,13 @@ shot_ids jsonb, metrics jsonb (the runner's `{profile, steps, waits, a11y}`,
 `{}` from an older runner; past 256 KiB the steps are dropped and
 `steps_dropped` is set), findings jsonb (page errors by step, `[{step, kind,
 text?, url?, status?, method?, resource?, count}]`, at most 200), created_at,
-started_at, finished_at. A run list leaves metrics and findings out; a single
-run has them.
+outcome (`pass`, `fail`, `blocked`, `not_run`; `''` while it runs),
+outcome_cause (`app_unavailable` or a runner cause when `not_run`), timeline
+jsonb (`[{step, start_ms, end_ms, wait_ms?}]`, where each step sits in the
+video), writes jsonb (`[{method, path, count}]`, the app requests that write),
+created_at, started_at, finished_at. Each check may carry `step`, the index of
+its verify step in the take. A run list leaves metrics and findings out; a
+single run has them.
 
 `evidence_artifacts`: id, workspace_id, run_id, kind (`video`, `take`,
 `chapters`, `shot`, `poster`, `metrics`), filename, mime_type, size, path, created_at.
@@ -225,6 +240,50 @@ Statuses of a run: `pass` every check ran and passed; `fail` a check failed;
 replay could not run (runner crashed, environment unreachable, take invalid);
 `canceled`.
 
+Outcome of a run, what results and the Tests screens read: `pass` and
+`blocked` as the status; `error` and `canceled` are `not_run` with the runner
+cause; a `fail` with no measured check whose first failure is at or before the
+first step that is not setup (`goto`, `viewport`, `beat`, `hold`, `note`) is
+`not_run` with cause `app_unavailable` (the app did not answer, the case did
+not fail); any other `fail` is `fail`. `flaky` is reserved: nothing writes it
+yet.
+
+`evidence_case_results`: one row per case and environment with the latest
+finished run (`run_id`, `batch_id`, `status`, `outcome`, `finished_at`),
+`since` (when the current outcome started) and the last pass
+(`last_pass_run_id`, `last_pass_at`). A `not_run` updates the row's run but
+keeps `since` and the outcome the case shows. Runs on a Sandbox from a branch
+other than the project's default branch never write it.
+
+`evidence_breaks`: one row each time a case goes from `pass` to `fail` on an
+environment (id, project_id, case_id, environment_id, run_id, batch_id, at).
+
+`evidence_features`: id, workspace_id, project_id, name (unique per project
+ignoring case), critical, status (`active`, or `proposed` when an API key
+created it; a person accepts it), position, created_by, created_at, updated_at.
+
+`evidence_collections`: id, workspace_id, project_id (`''` only for a
+migrated schedule of a site with no project), name, mode (`pick`, `all`),
+trigger (`manual`, `schedule`, `deploy`), schedule, schedule_tz,
+environment_ids jsonb, on_fail (`warn`, `task`), position, version (bumped on
+every change, membership included), last_scheduled_at, created_by,
+updated_by, created_at, updated_at. `evidence_collection_cases`
+(collection_id, case_id, added_by, added_at) holds a `pick` collection's
+cases. `evidence_collection_alerts` (collection_id, environment_id, task_id)
+remembers the open task a failing collection opened. `evidence_projects`
+(project_id, collections_seeded_at) records that a project got its default
+collections.
+
+`evidence_candidates`: one row per task test case (unique per workspace):
+project_id, task_id, test_case_id, test_case_key, title, position, case_id
+(the staging case holding its take, state `candidate`), suggestion,
+reason_code and reason_args, merge_into_case_id, pair_of, similarity,
+proposed_feature_id, proposed_collection_ids, prod_safe with its reason and
+args, main_batch_id, main_result (`pending`, `pass`, `fail`, `not_run`),
+main_passed, main_total, state (`pending`, `approved`, `merged`, `discarded`,
+`expired`), result_case_id, undo, decided_by, decided_at, created_at,
+expires_at (30 days).
+
 ## API
 
 Session or operator-key routes are in the `tasks` permission group (QA work is
@@ -236,30 +295,55 @@ per-environment rules of Permissions.
 |---|---|---|---|
 | `/evidence/context` | GET | viewer | the caller's role, workspace-level `can`, the projects with their case and environment counts and Sandbox availability, `unassigned_cases`, `standalone_environments`, `show_project_picker` (more than one project) |
 | `/evidence/summary` | GET | viewer | `?project_id=&include_unassigned=1` → `{cases, recorded, counts, running, last_batch}`: cases by status, how many have a take, runs queued or running, the latest batch |
-| `/evidence/cases` | GET | viewer | `?q=&status=&project_id=&include_unassigned=&tag=&priority=&environment_id=` → `{cases, counts, tags}`; `tag` and `priority` take a comma list (every tag, any priority); `project_id=none` is the cases without a project; `include_unassigned=1` adds them to a `project_id` filter. With `environment_id` only the cases that run there are listed, and `status` and `counts` are each case's latest result there, `not_run` when it never ran there (another workspace's environment is 404). `tags` lists the tags of the cases in the project scope, other filters aside. Each case has `latest: {<env_id>: {run_id, status, finished_at, poster_id}}` and no take body (`has_take` instead) |
+| `/evidence/cases` | GET | viewer | `?q=&status=&state=&project_id=&include_unassigned=&tag=&priority=&environment_id=` → `{cases, counts, tags}`; `tag` and `priority` take a comma list (every tag, any priority); `project_id=none` is the cases without a project; `include_unassigned=1` adds them to a `project_id` filter. With `environment_id` only the cases that run there are listed, and `status` and `counts` are each case's latest result there, `not_run` when it never ran there (another workspace's environment is 404). `tags` lists the tags of the cases in the project scope, other filters aside. Each case has `latest: {<env_id>: {run_id, status, finished_at, poster_id}}` and no take body (`has_take` instead) |
 | `/evidence/cases` | POST | developer | create (`title` required, `project_id`, `take` and `safe_for_prod` optional; `safe_for_prod` from a signed-in person only, as on PATCH); returns the case |
 | `/evidence/cases/{case}` | GET | viewer | `{case, recordings}`: the case with its take and its last 20 runs, and its recordings |
 | `/evidence/cases/{case}` | PATCH | developer | title, description, steps, expected, priority, tags, project_id, safe_for_prod (a signed-in person only: an API key gets 403 `person_required`) |
 | `/evidence/cases/{case}` | DELETE | developer | case, runs, files |
 | `/evidence/cases/{case}/take` | PUT | developer | upload a take (JSON body = the take); validated; `take_source = upload`; from an API key it clears `safe_for_prod` |
 | `/evidence/cases/{case}/take` | DELETE | developer | back to draft |
-| `/evidence/cases/from-task` | POST | developer | `{task_id, case}`: copies a task case, and the take of its latest run when it has one |
+| `/evidence/cases/from-task` | POST | developer | `{task_id, case, project_id?, force?}`: copies a task case, and the take of its latest run when it has one; `project_id` must be one of the task's (400 `project_not_of_task`), default its first. 409 `case_from_task_exists` when the test case already has a library case; 409 `case_duplicate` (with `key` and `similarity`) when a library case of the project has the same steps, unless `force`. Resolves the test case's pending candidate |
 | `/evidence/cases/{case}/record` | POST | developer | `{environment_id, agent_type?}` → `{recording, chat_id}`: opens a chat with an agent that records the take (see Recording); refuses a Sandbox (409 `sandbox_no_record`) and an environment the case does not run on (409 `case_not_on_env`) |
 | `/evidence/recording-agents` | GET | developer | `{agents, auto}`: the agents that can record (chat stage), each with `browser`, `ready` (model credential), `prompt_ready` (chat prompt) and `reason`; `auto` is the one picked when none is given |
 | `/evidence/environments` | GET | viewer | `?project_id=<id>\|none` (`none`: standalone only; empty: all) → `{environments}`, every kind, grouped by project with the Sandbox last and standalone rows at the end; secret names, never values; each with `can`, `deploy` and `sandbox` where they apply, and `last_batch` |
-| `/evidence/environments` | POST | developer | with `project_id`: `{project_id, name, display_name?, base_url, is_production?, allowed_hosts?, schedule?, schedule_tz?, on_deploy?}` creates the project environment and its row; without: `{name, base_url, is_production?, allowed_hosts?, schedule?, schedule_tz?, schedule_project_id?, schedule_tag?}` creates a standalone one. `is_production: true` needs admin |
-| `/evidence/environments/{id}` | PATCH | developer | project: `display_name`, `base_url` (written to the project environment), `allowed_hosts`, `schedule`, `schedule_tz`, `on_deploy`. standalone: `name`, `base_url`, `allowed_hosts`, `schedule`, `schedule_tz`, `schedule_project_id`, `schedule_tag`, `is_production` (admin). sandbox: `allowed_hosts`. Any other field: 400 `field_not_editable`. Production: admin |
+| `/evidence/environments` | POST | developer | with `project_id`: `{project_id, name, display_name?, base_url, is_production?, allowed_hosts?}` creates the project environment and its row; without: `{name, base_url, is_production?, allowed_hosts?}` creates a standalone one. `is_production: true` needs admin. Schedule fields: 400 `schedule_in_collections` |
+| `/evidence/environments/{id}` | PATCH | developer | project: `display_name`, `base_url` (written to the project environment), `allowed_hosts`. standalone: `name`, `base_url`, `allowed_hosts`, `is_production` (admin). sandbox: `allowed_hosts`. Schedule fields: 400 `schedule_in_collections`; any other field: 400 `field_not_editable`. Production: admin |
 | `/evidence/environments/{id}` | DELETE | admin | standalone only; refuses while a batch is queued or running there |
 | `/evidence/environments/{id}/secrets` | PUT | developer | `{name: value\|null}`: set or remove (null) values; names `^[A-Z][A-Z0-9_]{0,40}$`, at most 20; production needs admin |
 | `/evidence/environments/{id}/link` | POST | admin | `{project_environment_id}`: a standalone row becomes that project environment's (keeps its id, runs and logins); the project environment's own row is deleted; 409 `link_target_has_runs` when that row has batches |
 | `/evidence/runs` | POST | developer | `{environment_id, case_ids?, project_id?, include_unassigned?, tag?, branch?, safe_only?}`: queue a batch of the recorded cases that match and run on the environment (all of them when nothing narrows it; with `safe_only`, only the cases marked `safe_for_prod`) → the batch with its runs. Explicit `case_ids` that do not run there: 409 `case_not_on_env` naming them. `branch` only on a Sandbox (default: the project's default branch; elsewhere 400). A Sandbox that is not available: 412 with the reason. No URL: 412 `env_no_url`. Nothing matches: 412 `nothing_to_run`; with `safe_only`, when every match lacks the mark: 412 `only_unsafe` naming them. A `safe_only` batch answers `skipped_unsafe`, the keys it left out |
 | `/evidence/environments/{id}/run` | POST | developer | the CI hook: same as above with this environment; `trigger = api`; on a Sandbox it accepts `branch`. An agent run reaches it only when its octopus-api grant names `evidence_batch_run` (otherwise 403 `run_evidence_scope`); its batch gets `trigger = agent`, `task_id` and `trigger_ref` = the run's task, is forced to `safe_only` when the environment is production (`is_production`, or the project's `release_environment` by name, display name or slug), and takes `branch` only on the Sandbox of a project its task works on (403 `run_branch_scope`) |
-| `/evidence/batches` | GET | viewer | recent batches, newest first, `?environment_id=&project_id=&trigger=&ref=&task_id=&limit=`; `ref` matches part of `trigger_ref` (a deploy's is `owner/repo@sha7 · environment`) |
+| `/evidence/batches` | GET | viewer | recent batches, newest first, `?environment_id=&project_id=&trigger=&ref=&task_id=&collection_id=&where=&limit=`; `ref` matches part of `trigger_ref` (a deploy's is `owner/repo@sha7 · environment`); the answer adds `counts` by kind |
 | `/evidence/batches/{id}` | GET | viewer | the batch and its runs, with the Sandbox fields and `sandbox_log` |
 | `/evidence/batches/{id}/cancel` | POST | developer | queued runs → canceled; the runner stops after the current one; a Sandbox that is still starting is stopped and torn down |
 | `/evidence/runs` | GET | viewer | `?case_id=&environment_id=&batch_id=&status=&limit=` newest first |
 | `/evidence/runs/{id}` | GET | viewer | the run with checks, failures, findings, metrics, report and artifact list |
 | `/evidence/artifacts/{id}` | GET | viewer | the file, with range support (video seek) |
+
+The Tests screens read project-scoped routes. `{project}` is a project of the
+caller's workspace (another workspace's is 404) or `none` for the cases
+without a project. A route marked "person" refuses an API key with 403
+`person_required`.
+
+| Route | Verb | Role | Does |
+|---|---|---|---|
+| `/evidence/projects` | GET | viewer | the projects with tests, ordered by what needs attention: library, passing, failing and flaky counts, collections, pending candidates, tasks closed untested, and notices |
+| `/evidence/projects/{project}/summary` | GET | viewer | `?mode=library\|tasks`: pass rate, escaped breaks, critical coverage, rows of 14 squares and the failing cases (library); rounds, failing test cases and account needs (tasks) |
+| `/evidence/projects/{project}/library` | GET | viewer | `?filter=all\|failing\|archived&q=`: the cases by feature with their result on each environment and their collections |
+| `/evidence/projects/{project}/account-requests` | GET | viewer | the test logins blocked runs asked for, by task |
+| `/evidence/projects/{project}/features` | GET, POST | viewer, developer | list; create `{name, critical?}` (an API key creates it `proposed` and never critical) |
+| `/evidence/features/{id}` | PATCH, DELETE | developer | rename, reorder, `critical`, `status: active` (accepting a proposed feature and `critical` are person-only); delete leaves its cases without a feature |
+| `/evidence/projects/{project}/collections` | GET, POST | viewer, developer | list (seeds the default collections the first time, `?tz=` for the nightly one); create `{name, mode?, trigger?, schedule? \| schedule_preset?, schedule_tz?, environment_ids?, case_ids?, on_fail?}` |
+| `/evidence/collections/{id}` | GET, PATCH, DELETE | viewer, developer, developer (person) | read with cases; PATCH needs `version` (409 `collection_changed` when stale) and takes any create field; delete keeps the cases |
+| `/evidence/collections/{id}/run` | POST | developer | `{environment_ids?}` → one batch per environment ("Correr ahora"); production environments run only the cases marked safe; 412 when there is nowhere to run |
+| `/evidence/collections/membership` | POST | developer | `{case_ids, add, remove}` → what was added and removed, the cases each production collection will skip, the updated collections and an `undo` body |
+| `/evidence/cases/{case}/page` | GET | viewer | `?environment_id=&run_id=`: everything the case page shows: results by environment, the selected run with its step view and grouped findings, history, origin, collections and the band |
+| `/evidence/projects/{project}/candidates` | GET | viewer | `?state=&since=`: candidates grouped by task, newest merge first, with counts |
+| `/evidence/candidates/{id}` | GET | viewer | one candidate with its recording, similar cases and proposal |
+| `/evidence/candidates/{id}/decide` | POST | developer (person) | `{action, feature_id?, new_feature_name?, collection_ids?, prod_safe?, title?}`; actions `approve`, `add_new`, `merge`, `approve_merged`, `separate`, `discard` |
+| `/evidence/candidates/decide` | POST | developer (person) | `{ids, action}` (`approve` or `discard`): each candidate gets the action its suggestion maps to; answers per-id results and a summary |
+| `/evidence/candidates/undo` | POST | developer (person) | `{ids}`: undo decisions within 24 hours, unless the case was run or recorded since (409) |
+| `/evidence/tasks/{id}/library` | GET | viewer | for each of the task's test cases, its library case and pending candidate |
 
 Errors on batches and runs come in the request's language. When a batch or
 run failed for a reason on the runner's side, it carries `error_cause`:
@@ -279,6 +363,7 @@ An environment in `GET /evidence/environments`:
   "schedule": "0 7 * * 1-5", "schedule_tz": "Europe/Berlin",
   "schedule_project_id": "", "schedule_tag": "",
   "on_deploy": true, "last_scheduled_at": null,
+  "collections": [{"id": "c1", "name": "Smoke", "trigger": "deploy"}],
   "deploy": {"available": true, "repo": "example/web", "environment": "staging"},
   "sandbox": null,
   "can": {
@@ -289,6 +374,11 @@ An environment in `GET /evidence/environments`:
   }
 }
 ```
+
+`collections` lists the collections that target the environment. The schedule
+fields and `on_deploy` are derived from them for older clients (the first
+`schedule` collection's cron and zone; `on_deploy` when a `deploy` collection
+targets it) and are never stored.
 
 A `sandbox` row has `name: "sandbox"`, `display_name: ""`, `base_url: ""`,
 `deploy: null` and `sandbox: {environment_id, available, reason, port,
@@ -301,7 +391,7 @@ Runner routes (the runner's key only; it names its batch):
 |---|---|---|
 | `/evidence/jobs/{batch}/next` | POST | `200 {run: {id, case_key, title}, take, base_url, allowed_hosts, secrets, sandbox, environment: {name, kind}}` or `204` when nothing is left; `base_url` is the batch's |
 | `/evidence/jobs/{batch}/runs/{run}/artifacts` | POST | multipart `file` + `kind` → `{id}` |
-| `/evidence/jobs/{batch}/runs/{run}/result` | POST | `{status, checks, failures, findings?, metrics?, duration_ms, report_md, error, video_id, take_id, chapters_id, poster_id, shot_ids}` |
+| `/evidence/jobs/{batch}/runs/{run}/result` | POST | `{status, checks, failures, findings?, metrics?, timeline?, writes?, duration_ms, report_md, error, video_id, take_id, chapters_id, poster_id, shot_ids}`; each check may carry `step` |
 | `/evidence/jobs/{batch}/unreachable` | POST | `{error}`: the batch's URL never answered; closes it as an environment failure |
 
 Recording routes (the recording chat's key only):
@@ -375,24 +465,83 @@ required init script parameter has no default), `unavailable`, `restarted`
 open the URL) and `error`. A batch on any other environment whose runner
 reports `unreachable` closes the same way, without the Sandbox fields.
 
-## Schedules and deploys
+## Collections
 
-Schedules tick every minute on `project` and `standalone` rows; a row whose
-URL is empty does not fire, and the next tick tries again. A daemon that was
-down fires once, not once per missed slot. On a standalone row
-`schedule_project_id` and `schedule_tag` narrow what a scheduled batch runs.
+A collection is what runs, where and when. Each project gets two the first
+time its collections are listed: "Smoke" (`pick`, no cases yet, runs on every
+project environment after a deploy, opens a task when it fails) and "Full
+nightly run" (es: the catalog's `evidence.collections.default_nightly`) (`all`, every night at 03:00 in the browser's zone,
+no environment yet, opens a task when it fails). Deleting them does not bring
+them back.
 
-"Run after a deploy" (`on_deploy`) listens to GitHub `deployment_status`
-(state `success`) on the App webhook. It fires every `project` row with
-`on_deploy` whose project's repo is the delivery's, whose workspace claimed
-the App installation (another tenant with the same repo never fires), and
-whose project environment matches the deployment's environment: its name
-equals the GitHub name lowercased with spaces and underscores turned into
-`-`, or its display name equals it ignoring case. The App must be subscribed
-to `deployment_status`. GitHub `workflow_run` events do not start batches:
-they name a workflow, not an environment. Teams that deploy without GitHub
-deployments call `POST /evidence/environments/{id}/run` with an operator key
-from their CI.
+`mode: pick` runs the collection's cases; `mode: all` runs every library case
+of the project. Library and archived cases can join; a case with no project
+can join any project's collection. A production environment (its own flag,
+or the project's `release_environment`) runs only the cases marked
+`safe_for_prod`; the membership answer names the cases a production
+collection will skip.
+
+Triggers:
+
+- `manual`: only "Correr ahora" (`POST /evidence/collections/{id}/run`).
+- `schedule`: a 5-field cron or a preset (`daily`, `weekdays`, `mondays` at
+  `HH:MM`) in `schedule_tz`. The minute tick fires it once per due slot on
+  each of its environments; a daemon that was down fires once, not once per
+  missed slot. A scheduled collection with no environment does not fire.
+- `deploy`: GitHub `deployment_status` (state `success`) on the App webhook
+  fires every `deploy` collection whose environments include the project
+  environment that matches the deployment (its name equals the GitHub name
+  lowercased with spaces and underscores turned into `-`, or its display name
+  equals it ignoring case), for repositories of projects in the workspace that
+  claimed the App installation. The App must be subscribed to
+  `deployment_status`. Teams that deploy without GitHub deployments call
+  `POST /evidence/environments/{id}/run` from their CI.
+- `task` is refused (400): task-time runs are the agent's job.
+
+`on_fail: task` opens one task per collection and environment when a batch
+has failures (title "<collection> fails on <environment>", tag `tests`) and adds a note to it on later failures while it stays open;
+`warn` only shows the failure on the Tests screens.
+
+Every change bumps `version`; a PATCH with an older `version` gets 409
+`collection_changed`, so two people editing the same collection do not
+overwrite each other.
+
+Migration 7 turned each environment schedule into a `schedule` collection
+(`pick` with the tagged cases when it had a tag, else `all`) and each
+project's `on_deploy` environments into one `deploy` collection, and filled
+`evidence_case_results` from past runs. Old runs keep their status.
+
+## Candidates
+
+When a task's code is merged in every project (the merge hook) or the task
+reaches a terminal stage, Thulu proposes its test cases for the library. It
+runs once per task (idempotent: a test case never gets two candidates) and
+classifies each test case from its runs:
+
+- the latest verdict is `fail`, or a `fail` was later waived: no candidate;
+- the latest is `pass` with a take: suggestion `add`, and the take is copied
+  into a staging case (`C-<n>`);
+- `pass` without a take, `blocked` or only waived: suggestion `blocked`.
+
+Duplicates are found by step signature (each step's kind and target, URLs as
+paths, case and spacing ignored) with a similarity of 0.85 or more: the same
+steps as a library case suggest `merge` into it; two candidates of one task
+with the same steps suggest `add_merged` for one and `discard` for the other;
+the same steps as another task's pending candidate suggest `discard`.
+
+A candidate with a take is verified on main: once the task is merged, a batch
+on the project's Sandbox at the default branch replays it twice
+(`main_result` `pass` when both pass). No Sandbox, a task not merged or a
+Sandbox that fails leaves `main_result = not_run` with the reason.
+
+A person decides (developer or above, never an API key): `approve` / `add_new`
+saves the staging case to the library as `EV-<n>` with the chosen feature and
+collections; `merge` replaces a library case's take (its `safe_for_prod` mark
+is cleared unless the person sets it again); `approve_merged` joins the
+checks of a pair into one case and `separate` saves both; `discard` drops it.
+A decision can be undone for 24 hours, unless the case was run or recorded
+since. A pending candidate expires after 30 days and its staging case and
+files are deleted.
 
 ## Recording
 
@@ -418,41 +567,79 @@ run's key can read them, so the UI asks for test credentials only.
 
 ## Web
 
-`/evidence/` is built for people who do not read code:
+`/tests/` is built for people who do not read code:
 
-- **Project picker** at the top, shown when the workspace has more than one
-  project. "All projects" shows everything; picking a project shows its cases
-  plus the ones without a project, and its environments plus its Sandbox plus
-  the standalone ones. The choice is remembered in the browser.
-- **Cases**: a grid/list of cases with the latest result per environment
-  (poster frame of the last video, status, when), filters (status, project,
-  environment, tag, priority, text), "New case", "Run all on…", and per case
-  "Record with agent" / "Run on…". Opening a case shows its description, steps
-  and expected result, the last run's video with chapters, the checks table,
-  captures, and the run history per environment.
-- **Run on… / Record with agent** list only the environments the case runs
-  on, grouped by project, and do not preselect a production environment. The
-  Sandbox shows a branch field with the default branch filled in; when it is
-  not available it is disabled with its reason and, for a missing or unusable
-  init script, a link to the project's init script.
-- **Runs**: the feed of batches (trigger, environment, counts, duration), each
-  expandable into its runs with video. A Sandbox batch shows its phase while
-  it starts and, when it does not come up, the reason and the end of the init
-  script's output, apart from failed cases.
-- **Environments**: grouped by project, with the Sandbox and the standalone
-  sites ("Other sites"). The form has, for a project environment, display
-  name, short name (set once), URL, allowed hosts, test logins (write-only),
-  schedule (presets: hourly, daily at…, weekdays at…, custom cron) and "Run
-  after a deploy" with the repo and GitHub environment it listens to; the
-  production flag is set on the project page. A standalone site has name,
-  URL, production, allowed hosts, test logins, and a schedule with the
-  project and tag it runs. Both show the CI hook as a copyable curl. The
-  Sandbox form has allowed hosts and test logins only.
-  Controls the caller cannot use are disabled with the reason from `can`.
-  Admins can move a standalone site to a project environment.
-- **From tasks**: the cross-task view of task test cases, with "Add to
-  library" on cases that have a recorded take.
+- **Projects**: the landing lists the projects with tests in their tasks or
+  in the library, the ones that need attention first, each with its pass
+  count, library size and what needs attention (a failing case, candidates to
+  review, flaky cases, tasks closed untested). "No project" holds the cases
+  and collections that belong to none.
+- Each project (`/tests/?project=<p>`) has six tabs: **Summary**, **Library**,
+  **Collections**, **To review**, **Runs**, and **Environments and accounts**
+  (`&tab=summary|library|collections|review|runs|envs`).
+- **Summary**: the 30-day pass rate of the project's library runs, breakages
+  stopped before merge against those that reached an environment, critical
+  features with cases, the runs of each collection on each environment, what
+  does not pass now and what to do next. A project with no library shows its
+  tasks' test rounds instead.
+- **Library**: cases grouped by feature, with search (accents ignored),
+  filters (all, not passing, archived), "New feature" and "New case". Picking
+  cases opens a bar to add them to collections or run them now. A case
+  (`#case-EV-14`) opens its page: where it runs, its collections and test
+  account, its latest result per environment, the last 20 runs, the video
+  beside the steps with their checks (each step or check seeks the video),
+  and the technical details folded.
+- **Collections**: see Collections. Each card edits its cases, environments,
+  trigger and what a failure does.
+- **To review**: the pending candidates, with the comparison against a
+  duplicate and the decision (see Candidates). A decision can be undone from
+  the toast.
+- **Runs**: the batches, filtered by environment, collection or task branch.
+- **Environments and accounts**: the same environments as the project page,
+  with allowed hosts and test logins (write-only). Schedules live in
+  collections. Controls the caller cannot use are disabled with the reason
+  from `can`.
 
 The project page's Environments tab shows each environment's testing summary
-(URL, number of test logins, schedule) with a link to edit it in Evidence
-(`/evidence/?tab=environments&env=<id>`), and a display name field.
+with a link to edit it in Tests
+(`/tests/?project=<p>&tab=envs&env=<id>`), and a display name field. Old
+`/evidence/?tab=…` and `/qa/` links land on the matching tab.
+
+## Nuevo caso and the live view
+
+Pruebas → Biblioteca → "Nuevo caso" (`/tests/?project=<p>#new`) builds a library case with an agent
+while the person watches. The pre-screen asks what to check (up to 4000 characters), the
+environment (sandboxes are left out; a production one shows a warning) and a test account. An
+account is a set of the environment's secret names: the project's account requests enabled on that
+environment, then the remaining secrets grouped by the prefix before the last `_` (`QA_EMAIL` +
+`QA_PASSWORD` → `QA`). Links from a task test case add `from_task` + `from_tc` and prefill the text;
+a link under a feature adds `feature`.
+
+"Empezar" calls `POST /evidence/recordings`. The daemon creates a draft case (`state=draft`, key
+`D-<8 hex>`), a personal chat with the recording agent that `recording-agents` picks, a recording row
+with `mode=new`, and posts the brief (`meta.brief=evidence_new_case`). The view moves to
+`#new:<recording>`, which survives leaving: "Casos sin terminar" on the pre-screen lists the
+caller's open ones (`GET /evidence/recordings?project_id=<p>&status=open`).
+
+The screen has three panels. The chat uses the plain variant of the chat component (no tool lines,
+no author line) and sends a message typed during a turn as `steer`. The browser panel reads
+`GET /chats/{id}/browser/live`, a server-sent stream the daemon relays from thulu-browser's
+`/live` with the chat's own run key: JPEG frames, `nav`, `activity` (with the target box outside a
+take), and the take's `step_start`, `step`, `check` and `step_dropped`. On Kubernetes per-run
+runtimes the daemon reaches the pod's thulu-browser through the exec agent's `GET /browser/live`;
+per-run Docker runtimes have no browser to show (`unavailable` with `per_run_docker`). Every
+refusal arrives as one `unavailable` event with a code and a message. The case panel rebuilds the
+take from those events and, once the case has a saved take, reads the case page instead.
+
+The agent saves with `evidence_save_case(take_id, feature, wait)`. `PUT /evidence/recording/take`
+on a `mode=new` recording keeps it open, renames the draft from the take, stores the proposed
+feature name and the replay's batch id, and queues the replay without the agent. The view polls
+`GET /evidence/recordings/{id}` every 3 s while that replay runs. When it passed and started after
+the last take (`can_save.code=ok`), the save section proposes a feature, whether the case also runs
+on production (`evidence.ProdSafe` over the HTTP writes the replay sent) and the collections that
+take it. `POST /evidence/recordings/{id}/save` is for a signed-in person: it moves the draft to the
+library (the `EV-n` key comes with it), sets the feature and `safe_for_prod`, adds it to the picked
+collections (a failure there comes back in `warnings`), closes the recording and resolves a
+"Sin grabación" candidate of the same task test case. "Cerrar" on a case with something filmed asks
+whether to discard it: `DELETE /evidence/recordings/{id}` cancels the turn and deletes the draft and
+its chat.

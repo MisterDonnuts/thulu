@@ -173,6 +173,13 @@
         "level": "step: sólo subtítulo. fact o issue: también aparece en el reporte (issue = un hallazgo). think: lo que dice un tester a ciegas mientras entiende la página; aparece con su segundo en la sección Pensando en voz alta del reporte."
       }
     },
+    "evidence_drop_step": {
+      "description": "Dentro de una toma: tacha un paso como desvío (abriste la página equivocada, un clic que no llevó a nada). La vista en vivo lo tacha y la toma guardada y cada repetición lo dejan afuera. index es el número que evidence_recording muestra para el paso.",
+      "params": {
+        "index": "El número del paso, como lo lista evidence_recording",
+        "reason": "Por qué es un desvío, en pocas palabras"
+      }
+    },
     "evidence_finish": {
       "description": "Deja de grabar y renderiza la toma en un borrador: un MP4 sin tiempos muertos y una hoja de contactos que te vuelve como imagen. Devuelve render_id (para evidence_publish) y take_id (la toma como JSON, reproducible con evidence_render). Nada llega a la task hasta evidence_publish. discard=true tira la toma."
     },
@@ -198,15 +205,17 @@
       }
     },
     "evidence_recording": {
-      "description": "En un chat de grabación (biblioteca de Evidencia): el caso a grabar (título, pasos, resultado esperado), el entorno donde grabarlo (nombre, URL base) y los nombres de sus logins de prueba. Llamala primero. Fuera de un chat de grabación lo avisa."
+      "description": "En un chat de grabación (biblioteca de Evidencia): el caso a grabar (título, pasos, resultado esperado) o, para un caso nuevo, lo que la persona quiere comprobar; el entorno donde grabarlo (nombre, URL base); los logins de prueba a usar; el estado de la última repetición; y los pasos de la toma que estás filmando, para no repetirlos después de una interrupción. Llamala primero. Fuera de un chat de grabación lo avisa."
     },
     "evidence_save_case": {
-      "description": "En un chat de grabación: guarda una toma como la grabación del caso en la biblioteca de Evidencia. Pasá uno solo de take_id (de evidence_finish), render_id o take. Primero se revisa la toma (tiene que poder reproducirse sin biblioteca del repo: sin flows ni @targets). Después Thulu encola una primera corrida del caso en el entorno de la grabación, así la persona ve si el replay pasa o falla sin pedirlo.",
+      "description": "En un chat de grabación: guarda una toma como la grabación del caso en la biblioteca de Evidencia. Pasá uno solo de take_id (de evidence_finish), render_id o take. Primero se revisa la toma (tiene que poder reproducirse sin biblioteca del repo: sin flows ni @targets). Después Thulu encola una primera corrida del caso en el entorno de la grabación, así la persona ve si el replay pasa o falla sin pedirlo. En la grabación de un caso nuevo pasá feature (la funcionalidad a la que pertenece, existente o nueva) y la tool espera esa repetición y te cuenta cómo salió, qué escrituras HTTP mandó y si el caso también puede correr en producción; si filmás de nuevo, guardá de nuevo.",
       "params": {
         "take_id": "El take_id que devolvió evidence_finish o evidence_render",
         "render_id": "Un render cuya toma guardar",
         "take": "La toma en JSON, si la corregiste a mano",
-        "title": "Reemplaza el título de la toma"
+        "title": "Reemplaza el título de la toma",
+        "feature": "Grabaciones de un caso nuevo: la funcionalidad a la que pertenece el caso, el nombre de una existente o una nueva",
+        "wait": "Esperar la repetición sin agente y contarla (por defecto true en la grabación de un caso nuevo, false si no)"
       }
     },
     "evidence_publish": {
@@ -323,7 +332,12 @@
     "a11y_failed": "Falló el análisis de accesibilidad: {error}",
     "blind_navigate": "Sesión a ciegas: sólo se permite la primera navegación. Encontrá la página siguiente desde la propia página (links, botones) o volvé con browser_go_back.",
     "blind_tool": "Sesión a ciegas: {tool} no está disponible porque muestra cómo está construida la página.",
-    "go_back_in_take": "browser_go_back no se puede grabar en una toma. Navegá a la página con browser_navigate."
+    "go_back_in_take": "browser_go_back no se puede grabar en una toma. Navegá a la página con browser_navigate.",
+    "live_catalog_only": "este server sólo lista tools; no tiene navegador para mostrar",
+    "live_no_key": "la vista en vivo necesita la key del run (X-API-Key o Authorization: Bearer)",
+    "live_wrong_key": "este navegador es de otro run",
+    "live_too_many": "esta key ya tiene {max} vistas en vivo abiertas",
+    "drop_step_out_of_range": "la toma no tiene un paso {index} (tiene {count}); evidence_recording los lista"
   },
   "labels": {
     "inline": "(inline)",
@@ -586,7 +600,34 @@
     "blind_link_host": "va a {host}",
     "went_back": "Volvió a: {where}",
     "go_back_none": "No hay a dónde volver: es la primera página de la sesión.",
-    "journey_line": "Recorrido: {actions} acciones, {navigations} navegaciones, {backs} retrocesos, {dead} clics muertos, {errors} errores de la página, {time} en la tarea."
+    "journey_line": "Recorrido: {actions} acciones, {navigations} navegaciones, {backs} retrocesos, {dead} clics muertos, {errors} errores de la página, {time} en la tarea.",
+    "step_dropped": "Paso {index} ({label}) tachado: la vista en vivo lo tacha y la toma lo deja afuera.",
+    "take_writes": "Escrituras HTTP que mandó la página durante la toma: {list}.",
+    "take_no_writes": "La página no mandó escrituras HTTP durante la toma (sólo lecturas).",
+    "recording_new_case": "Caso nuevo de la biblioteca {case}: la persona está mirando tu navegador en vivo.",
+    "recording_what": "Qué quiere comprobar la persona:",
+    "recording_account": "Cuenta de prueba {label}: escribí sólo {names}, cada uno con browser_type(secret=\"NOMBRE\") sin text; nunca se los pidas a la persona.",
+    "recording_no_account": "Sin cuenta de prueba: no inicies sesión.",
+    "recording_replay": "Última repetición sin agente: {status}.",
+    "recording_next_new": "Después: seguí la skill octopus-evidence-library, sección New case: browser_new_session, browser_navigate a la URL base, evidence_start enseguida, el flujo con un label por paso en el idioma de la persona, evidence_verify con check + target, evidence_finish, evidence_save_case con feature.",
+    "recording_take_in_progress": "Toma en curso en la sesión {session}: \"{title}\", {count} pasos filmados. No los repitas:",
+    "recording_take_step": "  {index}. {label}",
+    "recording_take_check": "  {index}. comprobación: {label} ({result})",
+    "case_draft_replaying": "Quedó como borrador, todavía no está en la biblioteca: Thulu lo está repitiendo en {env} sin vos. La persona lo agrega a la biblioteca con \"Guardar en la biblioteca\".",
+    "new_case_report": "Contale a la persona en dos líneas, en su idioma: el resultado de la repetición, y la funcionalidad y la producción propuestas citando las escrituras de arriba. No digas que guardaste el caso; dejá afuera la lista de pasos, los TC-n, los selectores y lo que no probaste.",
+    "replay_canceled": "La repetición se canceló antes de terminar; guardá de nuevo para encolar otra.",
+    "replay_passed": "La repetición pasó sin vos en {seconds} s.",
+    "replay_failed": "La repetición falló en \"{step}\": {error}",
+    "replay_failed_check": "La repetición no pasó la comprobación \"{check}\" (vio: {observed}).",
+    "replay_failed_unknown": "La repetición terminó como {outcome}.",
+    "replay_writes": "Escrituras HTTP en la repetición: {list}.",
+    "replay_no_writes": "La repetición no mandó escrituras HTTP (sólo lecturas).",
+    "replay_feature": "Funcionalidad: {name} (existente).",
+    "replay_feature_new": "Funcionalidad: {name} (nueva, se crea cuando la persona guarde).",
+    "replay_prod_safe": "Producción: propuesta activada, el caso sólo lee.",
+    "replay_prod_writes": "Producción: propuesta desactivada, {method} {path} cambia datos.",
+    "replay_prod_side_effect": "Producción: propuesta desactivada, el paso \"{label}\" cambia datos.",
+    "replay_still_running": "La repetición sigue corriendo; llamá a evidence_recording en un rato para ver cómo terminó."
   },
   "log": {
     "session_expired": "[session] venció: {id}",

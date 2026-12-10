@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -38,6 +39,11 @@ type runnerLauncher struct {
 	task func(ctx context.Context, id string) (*task.Task, error)
 	// What a stage run reads of the task's locked tests at its end; nil asks nothing.
 	testLock func(ctx context.Context, t *task.Task, stage task.Stage) *runner.TestLock
+	// The commits a return lane started from, by project; nil asks for no return diff.
+	returnBase func(ctx context.Context, t *task.Task, stage task.Stage) map[string]string
+	// The commits the task's approvals recorded, by project, newest first; nil sends no ranges with
+	// the snapshots (runner.JobProject.DiffFrom).
+	diffFrom func(ctx context.Context, t *task.Task) map[string][]string
 	// The workspace's run time limit, sent with each job so the machine enforces it too; nil sends
 	// none.
 	runDeadline func(workspaceID string) time.Duration
@@ -47,7 +53,9 @@ type runnerLauncher struct {
 
 	mu        sync.Mutex
 	callbacks map[string]func(int, string, string)
-	steer     *steerHub
+	// Chat turns followed live, by job id (runner_chat.go).
+	streams map[string]*turnStream
+	steer   *steerHub
 }
 
 var (
@@ -113,6 +121,8 @@ func (l *runnerLauncher) runnerFor(ctx context.Context, t *task.Task, runnerID s
 			return nil, apperr.Invalid("api.runners.errors.task_mixes_runners")
 		default:
 			jp.RepoURL, jp.Path, jp.Push = p.RepoURL, p.RunnerPath, !p.CodeOnRunner()
+			// A read-only run (an audit, a mention) changes no code: the last snapshot still holds.
+			jp.DiffSnapshot = p.SnapshotsChanges() && !readOnly
 		}
 		out = append(out, jp)
 	}
@@ -173,6 +183,10 @@ func (l *runnerLauncher) LaunchForStage(
 	if l.testLock != nil && !workspaceReadOnly {
 		spec.TestLock = l.testLock(ctx, t, stage)
 	}
+	if l.returnBase != nil && !workspaceReadOnly {
+		spec.ReturnBase = l.returnBase(ctx, t, stage)
+	}
+	l.addDiffFrom(ctx, t, spec.Projects)
 	if l.runDeadline != nil {
 		spec.DeadlineSeconds = int(l.runDeadline(t.WorkspaceID) / time.Second)
 	}
@@ -190,6 +204,20 @@ func (l *runnerLauncher) LaunchForStage(
 	}
 	l.appendLog(job, []byte(i18n.Log("api.runners.log.queued", "runner", r.Name)+"\n"))
 	return job.RunID(), instanceID, outputDir, nil
+}
+
+// addDiffFrom names, for each project that sends its changes, the commits of the task's approvals,
+// so the run's end also sends "Desde tu aprobación".
+func (l *runnerLauncher) addDiffFrom(ctx context.Context, t *task.Task, projects []runner.JobProject) {
+	if l.diffFrom == nil || !slices.ContainsFunc(projects, func(p runner.JobProject) bool { return p.DiffSnapshot }) {
+		return
+	}
+	froms := l.diffFrom(ctx, t)
+	for i := range projects {
+		if p := &projects[i]; p.DiffSnapshot {
+			p.DiffFrom = froms[p.ID]
+		}
+	}
 }
 
 func machineEngine(env map[string]string) error {
@@ -380,7 +408,7 @@ func (l *runnerLauncher) finalize(ctx context.Context, j *runner.Job) int {
 	if l.report != nil && j.TaskID != "" {
 		rep := task.RunnerReport{Runner: runnerName, Lost: j.State == runner.StateLost, Error: j.Result.Error,
 			Warnings: j.Result.Warnings, RunID: j.RunID(), Instance: j.InstanceID, OutputsError: j.Result.OutputsError,
-			TestFiles: j.Result.TestFiles, StopReason: j.Result.StopReason}
+			TestFiles: j.Result.TestFiles, Heads: j.Result.Heads, StopReason: j.Result.StopReason}
 		for _, s := range j.Result.OutputsSkipped {
 			rep.OutputsSkipped = append(rep.OutputsSkipped, s.Path)
 		}

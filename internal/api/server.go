@@ -137,6 +137,10 @@ type Server struct {
 	// section/checklist ops clobber each other.
 	sectionsMu sync.Mutex
 
+	// The Cambios tab's computed diffs, built on first use (task_diff_cache.go).
+	diffCache     *taskDiffCache
+	diffCacheOnce sync.Once
+
 	// Task ids whose teardown began: an agent's exit callback that fires after its container was
 	// removed must not copy outputs back for a task being deleted.
 	tornDown sync.Map
@@ -433,7 +437,7 @@ type roleGate = func(auth.Role, http.HandlerFunc) http.HandlerFunc
 func (s *Server) registerRoutes(mux *http.ServeMux) {
 	s.mux = mux
 	rr := func(role auth.Role, h http.HandlerFunc) http.HandlerFunc {
-		return s.holdForConfirmation(auth.RequireRole(role, s.confineRunKey(h)))
+		return s.holdForConfirmation(role, auth.RequireRole(role, s.confineRunKey(h)))
 	}
 	s.registerSystemRoutes(mux)
 	s.registerAuthRoutes(mux)
@@ -826,6 +830,7 @@ func (s *Server) registerTaskRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("GET /tasks/{id}/attachments", rr(auth.RoleViewer, s.handleListAttachments))
 	mux.HandleFunc("POST /tasks/{id}/attachments", rr(auth.RoleDeveloper, s.handleUploadAttachment))
 	mux.HandleFunc("GET /tasks/{id}/brief", rr(auth.RoleViewer, s.handleGetTaskBrief))
+	mux.HandleFunc("GET /tasks/{id}/updates", rr(auth.RoleViewer, s.handleTaskUpdates))
 	// Takes no id on purpose: the run is identified by its task-scoped key, so a pod cannot fetch
 	// another agent's bundle.
 	mux.HandleFunc("GET /run/bundle", rr(auth.RoleViewer, s.handleRunBundle))
@@ -834,8 +839,10 @@ func (s *Server) registerTaskRoutes(mux *http.ServeMux, rr roleGate) {
 	s.registerFlagRoutes(mux, rr)
 	mux.HandleFunc("POST /tasks/{id}/auditor-feedback", rr(auth.RoleDeveloper, s.handleImportAuditorFeedback))
 	mux.HandleFunc("POST /tasks/{id}/stage-verdict", rr(auth.RoleDeveloper, s.handleImportStageVerdict))
+	mux.HandleFunc("POST /tasks/{id}/verdict", rr(auth.RoleDeveloper, s.handleSubmitStageVerdict))
 	mux.HandleFunc("POST /tasks/{id}/locked-tests", rr(auth.RoleDeveloper, s.handleImportLockedTests))
 	mux.HandleFunc("GET /tasks/{id}/locked-files", rr(auth.RoleViewer, s.handleListLockedFiles))
+	mux.HandleFunc("GET /tasks/{id}/diff", rr(auth.RoleViewer, s.handleTaskDiff))
 	mux.HandleFunc("GET /tasks/{id}/events", rr(auth.RoleViewer, s.handleListEvents))
 	mux.HandleFunc("GET /tasks/{id}/sections", rr(auth.RoleViewer, s.handleListSections))
 	mux.HandleFunc("PUT /tasks/{id}/sections/{slug}", rr(auth.RoleDeveloper, s.handleSetSection))
@@ -849,6 +856,7 @@ func (s *Server) registerTaskRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("GET /task-attachments/{attachmentId}", rr(auth.RoleViewer, s.handleServeAttachment))
 	mux.HandleFunc("DELETE /task-attachments/{attachmentId}", rr(auth.RoleDeveloper, s.handleDeleteAttachment))
 	s.registerEvidenceRoutes(mux, rr)
+	s.registerTestsNewCaseRoutes(mux, rr)
 	s.registerRunnerRoutes(mux, rr)
 	s.registerTaskContainerRoutes(mux, rr)
 
@@ -1049,6 +1057,7 @@ func (s *Server) registerChatRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("DELETE /chats/{id}/queue/{queueId}", rr(auth.RoleDeveloper, s.handleUnqueueChatMessage))
 	mux.HandleFunc("GET /chats/{id}/turns/{turnId}/transcript", rr(auth.RoleViewer, s.handleChatTurnTranscript))
 	mux.HandleFunc("GET /chats/{id}/actions", rr(auth.RoleViewer, s.handleListChatActions))
+	mux.HandleFunc("GET /chats/{id}/browser/live", rr(auth.RoleViewer, s.handleChatBrowserLive))
 	mux.HandleFunc("POST /chats/{id}/actions/{actionId}/confirm", rr(auth.RoleDeveloper, s.handleConfirmChatAction))
 	mux.HandleFunc("POST /chats/{id}/actions/{actionId}/cancel", rr(auth.RoleDeveloper, s.handleCancelChatAction))
 	mux.HandleFunc("GET /chat-delegation", rr(auth.RoleViewer, s.handleGetDelegationPolicy))
@@ -1122,6 +1131,9 @@ func isUnboundedRoute(r *http.Request) bool {
 		return true
 	}
 	if strings.HasPrefix(p, "/git/") || strings.HasPrefix(p, "/mcp-proxy/") {
+		return true
+	}
+	if strings.HasPrefix(p, "/chats/") && strings.HasSuffix(p, "/browser/live") {
 		return true
 	}
 	if isRunnerLongCall(r) {

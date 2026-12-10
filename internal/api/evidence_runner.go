@@ -28,11 +28,15 @@ var evidenceRunnerCommand = []string{"node", "evidence/job.js"}
 const LabelEvidenceBatch = "thulu.dev/evidence-batch"
 
 func (s *Server) NewEvidenceService(store *evidence.Store, maxRunners int) *evidence.Service {
+	store.Production = s.evidenceEnvIsProduction
+	store.TaskRef = s.evidenceTaskRef
 	svc := &evidence.Service{
-		Store:      store,
-		Keys:       evidenceKeys{s},
-		MaxRunners: maxRunners,
-		Admit:      s.admitWorkspaceRun,
+		IsProduction:   s.evidenceEnvIsProduction,
+		OnBatchHandled: s.onEvidenceBatchHandled,
+		Store:          store,
+		Keys:           evidenceKeys{s},
+		MaxRunners:     maxRunners,
+		Admit:          s.admitWorkspaceRun,
 		DaemonURL: func() string {
 			if s.taskDispatcher != nil {
 				return s.taskDispatcher.AgentBaseURL()

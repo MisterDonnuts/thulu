@@ -19,8 +19,9 @@ import (
 
 // Stage agents hand the task on through verdict.md and the auditor's feedback.md, not through
 // comments: the brief carries what the stage that sent the task back wrote, this stage's own last
-// send-back or block, and the `delta` and `next` the earlier stages left.
-func (s *Server) writeBriefHandoff(ctx context.Context, b *strings.Builder, t *task.Task) {
+// send-back or block, and the `delta` and `next` the earlier stages left. The core brief leaves out
+// this stage's own last verdict: its "Your last pass" section already says it.
+func (s *Server) writeBriefHandoff(ctx context.Context, b *strings.Builder, t *task.Task, core bool) {
 	reports, err := s.taskStore.ListReports(ctx, t.ID)
 	if err != nil {
 		logx.Warn(err, "api.tasks.log.brief_reports", "task", t.ID)
@@ -46,7 +47,7 @@ func (s *Server) writeBriefHandoff(ctx context.Context, b *strings.Builder, t *t
 	var out strings.Builder
 	writeHandoffKickBack(&out, t, reports, events, label)
 	if cur, ok := reg.Get(t.Stage); ok {
-		if cur.AgentVerdict {
+		if cur.AgentVerdict && !core {
 			writeHandoffPrevious(&out, t.Stage, reports)
 		}
 		writeHandoffEarlier(&out, reg.List(), cur.Position, reports, label)

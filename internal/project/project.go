@@ -49,6 +49,12 @@ type Project struct {
 
 	// The quality-gate profile, a JSON object or empty; see gatesProfileMigration.
 	GatesProfile json.RawMessage `json:"gates_profile,omitempty"`
+
+	// Whether the runner sends the task's changes to Thulu for the Cambios tab (diffsnapshot.go):
+	// the stored choice, or the install's default when nobody chose.
+	ShowChanges bool `json:"show_changes"`
+	// The stored choice: "", ShowChangesOn or ShowChangesOff (showChangesMigration).
+	showChanges string
 }
 
 // Empty means the clone is on disk, which every project created before background clones has.
@@ -130,6 +136,10 @@ type Patch struct {
 	// A JSON object replaces the profile whole; {} clears it. Not authorized here: the API layer
 	// keeps agent runs from changing it.
 	GatesProfile *json.RawMessage `json:"gates_profile,omitempty"`
+
+	// Turning it off also deletes the changes already kept. Not authorized here: the API layer keeps
+	// agent runs from changing it.
+	ShowChanges *bool `json:"show_changes,omitempty"`
 }
 
 type Store struct {
@@ -239,7 +249,8 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 	// 25 is envDisplayNameMigration, 26 source, 27 and 28 cloneMigrations.
 	migrations = append(migrations, envDisplayNameMigration, sourceMigration)
 	migrations = append(migrations, cloneMigrations...)
-	migrations = append(migrations, runnerMigration, runnerPathMigration, releaseMigration, deployWatchMigration, gatesProfileMigration)
+	migrations = append(migrations, runnerMigration, runnerPathMigration, releaseMigration, deployWatchMigration,
+		gatesProfileMigration, showChangesMigration, diffSnapshotMigration)
 	return migrations, nil
 }
 
@@ -388,6 +399,7 @@ func (p *Project) templateJSON() string {
 // The checkout is already on disk, so the row must land even if the caller hung up: a row-less
 // clone is an orphan nothing reclaims.
 func (s *Store) insertProject(ctx context.Context, proj *Project, tplJSON string) error {
+	proj.ShowChanges = showChangesFor(proj.showChanges)
 	insertCtx, cancelInsert := context.WithTimeout(context.WithoutCancel(ctx), landingWriteTimeout)
 	defer cancelInsert()
 	if _, err := s.db.ExecContext(insertCtx,
@@ -439,6 +451,7 @@ func (s *Store) Update(ctx context.Context, id string, p Patch) (*Project, error
 	if gerr := proj.applyGatesProfilePatch(p.GatesProfile); gerr != nil {
 		return nil, gerr
 	}
+	stopsShowing := proj.applyShowChangesPatch(p.ShowChanges)
 	tplJSON, err := json.Marshal(proj.StageTemplate)
 	if err != nil {
 		return nil, apperr.Wrap(err, "project.errors.marshal_template")
@@ -446,11 +459,15 @@ func (s *Store) Update(ctx context.Context, id string, p Patch) (*Project, error
 	_, err = s.db.ExecContext(ctx,
 		s.rb(`UPDATE projects SET name=?, default_branch=?, description=?,
 		    stage_template=?, default_board_id=?, github_installation_id=?, runner_id=?, runner_path=?,
-		    release_mode=?, release_environment=?, gates_profile=? WHERE id=?`),
+		    release_mode=?, release_environment=?, gates_profile=?, show_changes=? WHERE id=?`),
 		proj.Name, proj.DefaultBranch, proj.Description,
 		string(tplJSON), proj.DefaultBoardID, proj.GithubInstallationID, proj.RunnerID, proj.RunnerPath,
-		proj.ReleaseMode, proj.ReleaseEnvironment, string(proj.GatesProfile), proj.ID,
+		proj.ReleaseMode, proj.ReleaseEnvironment, string(proj.GatesProfile), proj.showChanges, proj.ID,
 	)
+	if err == nil && stopsShowing {
+		// Off means the code stays on the machine: what Thulu already kept goes too.
+		err = s.DeleteProjectDiffSnapshots(ctx, proj.ID)
+	}
 	return proj, err
 }
 
@@ -482,7 +499,7 @@ func (p *Project) applyRunnerPatch(runnerID, runnerPath *string) error {
 const projectColumns = `id, name, path, repo_url, default_branch, description,
 	        stage_template, default_board_id, workspace_id, github_installation_id, source,
 	        clone_status, clone_error, clone_detail, runner_id, runner_path, created_at,
-	        release_mode, release_environment, gates_profile`
+	        release_mode, release_environment, gates_profile, show_changes`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -494,9 +511,10 @@ func scanProject(r rowScanner) (*Project, error) {
 	if err := r.Scan(&p.ID, &p.Name, &p.Path, &p.RepoURL, &p.DefaultBranch,
 		&p.Description, &tplJSON, &p.DefaultBoardID, &p.WorkspaceID,
 		&p.GithubInstallationID, &p.Source, &p.CloneStatus, &p.CloneError, &p.CloneDetail, &p.RunnerID, &p.RunnerPath, &p.CreatedAt,
-		&p.ReleaseMode, &p.ReleaseEnvironment, &gates); err != nil {
+		&p.ReleaseMode, &p.ReleaseEnvironment, &gates, &p.showChanges); err != nil {
 		return nil, err
 	}
+	p.ShowChanges = showChangesFor(p.showChanges)
 	if gates != "" {
 		p.GatesProfile = json.RawMessage(gates)
 	}
@@ -577,6 +595,10 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 	// automations belong to the caller (api), which removes them before calling Delete.
 	if watchErr := s.deleteDeployWatchesForProject(ctx, id); watchErr != nil {
 		return watchErr
+	}
+	// The code the runner sent goes with the project.
+	if snapErr := s.DeleteProjectDiffSnapshots(ctx, id); snapErr != nil {
+		return snapErr
 	}
 	if proj.CodeOnRunner() {
 		return s.deleteRunnerProject(ctx, proj)

@@ -26,7 +26,17 @@
     "task_other_workspace": "la tarea es de otro workspace",
     "bad_mode": "mode tiene que ser queue, steer o vacío",
     "queued_not_found": "ese mensaje ya salió o no estaba en la cola",
-    "no_transcript": "este turno no tiene transcripción"
+    "no_transcript": "este turno no tiene transcripción",
+    "browser_live_not_running": "El agente no está corriendo ahora. El navegador aparece cuando empieza a trabajar.",
+    "browser_live_key_lost": "Thulu se reinició desde que arrancó el agente. El navegador vuelve a aparecer en su próxima respuesta.",
+    "browser_live_no_shared_browser": "Esta instalación no tiene un navegador compartido para mostrar.",
+    "browser_live_per_run_docker": "Con un navegador por corrida en Docker, los chats no tienen navegador para mostrar.",
+    "browser_live_old_image": "La imagen del agente es anterior a la vista en vivo. Actualizala para ver el navegador.",
+    "browser_live_old_browser": "La herramienta de navegador es anterior a la vista en vivo. Actualizá thulu-browser para verlo.",
+    "browser_live_no_browser": "Este agente no tiene navegador propio.",
+    "browser_live_refused": "El navegador rechazó la key de este chat.",
+    "browser_live_busy": "Ya hay demasiadas personas mirando este navegador.",
+    "browser_live_unreachable": "El navegador no responde."
   },
   "audit": {
     "created": "Chat creado con {agent}",
@@ -50,7 +60,38 @@
     "held_delete_on_task": "DELETE {route} en la tarea «{title}»",
     "held_merge_pr": "Mergear el pull request #{number} en {repo} ({method})",
     "held_deployment_approved": "Aprobar los deploys que espera el run {run} en {repo}",
-    "held_deployment_rejected": "Rechazar los deploys que espera el run {run} en {repo}"
+    "held_deployment_rejected": "Rechazar los deploys que espera el run {run} en {repo}",
+    "held_delete_board": "Borrar el tablero «{board}»",
+    "held_board_types": {
+      "one": "Cambiar los tipos de tarea del tablero «{board}», moviendo {count} tarea",
+      "other": "Cambiar los tipos de tarea del tablero «{board}», moviendo {count} tareas"
+    },
+    "held_delete_stage": "Borrar la columna «{stage}» del tablero «{board}»",
+    "held_delete_automation": "Borrar la automatización «{name}»",
+    "held_agent_create": "Crear el agente «{agent}»",
+    "held_agent_delete": "Borrar el agente «{agent}»",
+    "held_agent_file_write": "Escribir {path} en el agente «{agent}»",
+    "held_agent_file_delete": "Borrar {path} del agente «{agent}»",
+    "held_agent_settings": "Cambiar la configuración del agente «{agent}»",
+    "held_agent_prune_stages": "Quitar la configuración y los archivos del agente «{agent}» para columnas que ya no existen",
+    "held_agent_restore_files": "Restaurar la revisión {revision} de los archivos del agente «{agent}»",
+    "held_agent_restore_definition": "Restaurar la revisión {revision} de la definición del agente «{agent}»",
+    "held_approval_approve": "Aprobar «{approval}» en la tarea «{title}»",
+    "held_approval_changes": "Pedir cambios en «{approval}» de la tarea «{title}»",
+    "held_approval_waive": "Dispensar «{approval}» en la tarea «{title}»",
+    "held_approval_delete": "Retirar la aprobación «{approval}» de la tarea «{title}»",
+    "held_flag_reject": "Rechazar «{approval}» en la tarea «{title}»",
+    "held_flag_update": "Editar la aprobación «{approval}» de la tarea «{title}»",
+    "held_question_answer": "Responder la pregunta que hizo {agent} en la tarea «{title}»",
+    "held_question_cancel": "Cancelar la pregunta que hizo {agent} en la tarea «{title}»",
+    "held_thread_apply": "Mandar un hilo al agente de la tarea «{title}» para que lo aplique",
+    "held_thread_resolve": "Resolver un hilo de la tarea «{title}»",
+    "held_thread_reopen": "Reabrir un hilo de la tarea «{title}»",
+    "held_task_merge": "Mergear la tarea «{title}» en su rama por defecto",
+    "held_task_merge_into": "Mergear la tarea «{title}» en {target}",
+    "held_criteria_approve": "Aprobar los criterios de aceptación de la tarea «{title}»",
+    "held_test_cases_waive": "Dispensar los casos de prueba {cases} en la tarea «{title}»: {reason}",
+    "browser_live": "mirar el navegador del agente"
   },
   "hints": {
     "awaiting_confirmation": "{person} tiene que confirmar esto en el chat antes de que corra. No lo reintentes: contale qué pediste y por qué."

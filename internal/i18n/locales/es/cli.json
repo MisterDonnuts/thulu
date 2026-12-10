@@ -203,6 +203,9 @@
     "disk": "Disco",
     "disk_work_dir": "  La carpeta de trabajo {path} ocupa {size}: carpetas de corridas, worktrees de tareas y el clon del runner de cada proyecto.",
     "disk_build_cache": "  La caché de build de un worktree de tarea que pasa {max} se borra al terminar una corrida (build_cache_max_mb).",
-    "disk_build_cache_off": "  Las cachés de build quedan sin importar su tamaño (build_cache_max_mb es negativo)."
+    "disk_build_cache_off": "  Las cachés de build quedan sin importar su tamaño (build_cache_max_mb es negativo).",
+    "disk_min_free": "  Con menos de {min} de disco libre el runner no toma corridas nuevas y poda las cachés de build aunque una compilación las esté escribiendo (min_free_disk_mb).",
+    "disk_floor": "  Con menos de {floor} de disco libre corta sus corridas (machine_disk_floor_mb).",
+    "disk_check_off": "  {setting} es negativo, así que el runner no lo controla."
   }
 }

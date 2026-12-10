@@ -213,3 +213,38 @@ func TestLegalPages_ServedWithoutCredentials(t *testing.T) {
 		}
 	}
 }
+
+// A tab opened before a deploy asks for chunks the new build no longer has; the HTML shell with
+// 200 would surface as a MIME error on the dynamic import.
+func TestSPAHandler_MissingHashedAssetIs404(t *testing.T) {
+	h := newSPAHandler(fstest.MapFS{
+		"dist/index.html":     {Data: []byte("ROOT_DASHBOARD")},
+		"dist/_astro/app.css": {Data: []byte("CSS_ASSET")},
+	})
+	for _, p := range []string{"/_astro/nope.js", "/_astro/", "/_astro", "/_astro/sub/old.css", "/x/../_astro/gone.js"} {
+		t.Run(p, func(t *testing.T) {
+			w := serveSPA(t, h, p)
+			if w.Code != http.StatusNotFound {
+				t.Fatalf("status = %d, want 404", w.Code)
+			}
+			if ct := w.Header().Get("Content-Type"); strings.Contains(ct, "html") {
+				t.Errorf("Content-Type = %q, want no HTML", ct)
+			}
+			if body := w.Body.String(); strings.Contains(body, "ROOT_DASHBOARD") {
+				t.Errorf("body = %q, got the SPA shell", body)
+			}
+			if cc := w.Header().Get("Cache-Control"); strings.Contains(cc, "immutable") {
+				t.Errorf("Cache-Control = %q, a 404 must not be cached as immutable", cc)
+			}
+			if !h.IsAsset(p) {
+				t.Errorf("IsAsset(%q) = false, want the handler (not the auth gate) to answer", p)
+			}
+		})
+	}
+	if w := serveSPA(t, h, "/_astro/app.css"); w.Code != http.StatusOK {
+		t.Errorf("existing asset status = %d, want 200", w.Code)
+	}
+	if w := serveSPA(t, h, "/tasks/some/route"); w.Code != http.StatusOK {
+		t.Errorf("SPA route status = %d, want the shell", w.Code)
+	}
+}

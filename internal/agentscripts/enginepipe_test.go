@@ -109,3 +109,35 @@ func TestEntrypointRunsTheEngineThroughThePipe(t *testing.T) {
 		t.Fatal("entrypoint-base.sh still pipes the engine into tee")
 	}
 }
+
+// A resumed claude-code run copies the engine's stdout with `cat` (engine_session_guard), while
+// node (steer-driver, claude) writes its stderr to the same pipe. Node puts its stderr in
+// non-blocking mode, and with one open of the fifo for both streams that flag reached cat's stdout:
+// on a line longer than the fifo holds, cat got EAGAIN ("Resource temporarily unavailable") and
+// quit, steer-driver died of EPIPE and the run ended with exit 1 at its first long line.
+func TestEnginePipeKeepsStdoutBlockingWhenNodeOwnsStderr(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("needs node")
+	}
+	log := filepath.Join(t.TempDir(), "session.log")
+	engine := `node -e 'process.stderr.write(""); setTimeout(() => {}, 4000)' & sleep 0.5; ` +
+		`head -c 300000 /dev/zero | tr '\0' a | cat; echo; kill $! 2>/dev/null; exit 0`
+	// The reader behind tee waits a second, so the fifo fills while cat is still writing.
+	script := `source "$1"; { _thulu_engine_pipe "$2" bash -c "$3"; echo "code=$?"; } | { sleep 1; cat; }`
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bashOrSkip(t), "-c", script, "pipe",
+		filepath.Join(snippetsDir(t), "engine-pipe.sh"), log, engine)
+	cmd.Env = append(os.Environ(), "TMPDIR="+t.TempDir())
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("pipe: %v\n%s", err, out)
+	}
+	b, _ := os.ReadFile(log)
+	if n := strings.Count(string(b), "a"); n < 300000 || strings.Contains(string(b), "temporarily unavailable") {
+		t.Fatalf("session.log has %d of 300000 bytes; cat lost its stdout:\n%.300s", n, b)
+	}
+	if !strings.Contains(string(out), "code=0") {
+		t.Fatalf("want code=0, got:\n%.300s", out[max(0, len(out)-300):])
+	}
+}

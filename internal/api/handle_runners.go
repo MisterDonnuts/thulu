@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,6 +41,10 @@ func (s *Server) SetRunners(store *runner.Store) {
 		l.report = d.RecordRunnerReport
 		l.reconcile = d.Reconcile
 		l.testLock = d.RunnerTestLock
+		l.returnBase = d.RunnerReturnBase
+	}
+	if s.taskStore != nil {
+		l.diffFrom = s.approvalDiffFroms
 	}
 	if s.taskStore != nil {
 		l.task = s.taskStore.GetRow
@@ -67,11 +72,13 @@ func (s *Server) registerRunnerRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST "+runnerAPIPrefix+"claim", s.runnerAuth(s.handleRunnerClaim))
 	mux.HandleFunc("POST "+runnerAPIPrefix+"jobs/{id}/heartbeat", s.runnerAuth(s.handleRunnerHeartbeat))
 	mux.HandleFunc("POST "+runnerAPIPrefix+"jobs/{id}/log", s.runnerAuth(s.handleRunnerLog))
+	mux.HandleFunc("POST "+runnerAPIPrefix+"jobs/{id}/stdout", s.runnerAuth(s.handleRunnerStdout))
 	mux.HandleFunc("PUT "+runnerAPIPrefix+"jobs/{id}/outputs", s.runnerAuth(s.handleRunnerOutputs))
 	mux.HandleFunc("POST "+runnerAPIPrefix+"jobs/{id}/steer", s.runnerAuth(s.handleRunnerSteer))
 	mux.HandleFunc("PUT "+runnerAPIPrefix+"inventory", s.runnerAuth(s.handleRunnerInventory))
 	mux.HandleFunc("GET "+runnerAPIPrefix+"worktrees", s.runnerAuth(s.handleRunnerWorktrees))
 	mux.HandleFunc("POST "+runnerAPIPrefix+"projects", s.runnerAuth(s.handleRunnerAddProject))
+	mux.HandleFunc("POST "+runnerAPIPrefix+"jobs/{id}/"+runner.DiffSnapshotPath, s.runnerAuth(s.handleRunnerDiff))
 	mux.HandleFunc("POST "+runnerAPIPrefix+"jobs/{id}/finish", s.runnerAuth(s.handleRunnerFinish))
 }
 
@@ -85,6 +92,7 @@ func isRunnerLongCall(r *http.Request) bool {
 	p := r.URL.Path
 	return p == runnerAPIPrefix+"claim" ||
 		(isRunnerAPI(p) && (strings.HasSuffix(p, "/outputs") || strings.HasSuffix(p, "/log") ||
+			strings.HasSuffix(p, "/stdout") || strings.HasSuffix(p, "/"+runner.DiffSnapshotPath) ||
 			strings.HasSuffix(p, "/steer")))
 }
 
@@ -410,7 +418,7 @@ func (s *Server) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		if spec != nil {
 			writeJSON(w, http.StatusOK, runner.ClaimResponse{Job: spec,
 				LeaseSeconds:     int(runner.DefaultLease / time.Second),
-				HeartbeatSeconds: int(runner.DefaultHeartbeat / time.Second)})
+				HeartbeatSeconds: int(spec.Heartbeat() / time.Second)})
 			return
 		}
 		select {
@@ -456,6 +464,28 @@ func (s *Server) handleRunnerLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.runnerRoute.runner.appendLog(j, chunk)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleRunnerStdout takes a chunk of a chat turn's engine output while the turn runs. A turn
+// nobody follows any more (it ended, or its waiter gave up) drops it: the outputs carry it all.
+func (s *Server) handleRunnerStdout(w http.ResponseWriter, r *http.Request) {
+	j, err := s.runnerStore.Held(r.Context(), callingRunner(r).ID, r.PathValue("id"))
+	if err != nil {
+		writeError(w, r, apperr.Status(err), err)
+		return
+	}
+	offset, err := strconv.ParseInt(r.URL.Query().Get(runner.StdoutOffsetParam), 10, 64)
+	if err != nil || offset < 0 {
+		writeErrKey(w, r, http.StatusBadRequest, "api.runners.errors.stdout_offset")
+		return
+	}
+	chunk, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxLogChunk))
+	if err != nil {
+		writeErrKey(w, r, http.StatusRequestEntityTooLarge, "api.runners.errors.log_too_large")
+		return
+	}
+	s.runnerRoute.runner.turnStdout(j.ID, offset, chunk)
 	w.WriteHeader(http.StatusNoContent)
 }
 

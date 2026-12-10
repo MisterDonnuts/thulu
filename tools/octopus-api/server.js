@@ -10,6 +10,9 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 
 import { t, tLog } from "./i18n.js";
+import { BOARDS_GROUP, boardsModule } from "./boards.js";
+import { DECISIONS_GROUP, decisionsModule } from "./decisions.js";
+import { taskToolsModule } from "./task-tools.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const OCTOPUS_API = process.env.OCTOPUS_API || "http://host.docker.internal:8585";
@@ -64,6 +67,12 @@ const CROSS_BOARD_SCOPE = "board";
 // scope here would only list a tool that fails.
 const RELEASE_SCOPE = "release";
 
+// Named groups outside the ladder too. A grant names the group inside a list
+// (octopus-api@write+boards+decisions) and gets every tool of it; naming one tool grants only that
+// one. The daemon's proxy forwards a list holding read or write unfiltered, so this server is the
+// one that enforces it.
+const GROUPS = new Set([BOARDS_GROUP, DECISIONS_GROUP]);
+
 // How often a wait polls the batch. The env var exists for the tests.
 const EVIDENCE_POLL_MS = Number(process.env.EVIDENCE_POLL_MS || 10000);
 const EVIDENCE_WAIT_MAX_SECONDS = 600;
@@ -91,10 +100,45 @@ async function callApi(method, path, body, { rawBody = false, rawResponse = fals
     try { parsed = JSON.parse(text); } catch { /* leave as string */ }
   }
   if (!r.ok) {
-    const msg = typeof parsed === "string" ? parsed : (parsed?.error || JSON.stringify(parsed));
-    throw new Error(t("errors.daemon_http", { method, path, status: r.status, msg }));
+    throw daemonError(method, path, r.status, parsed);
+  }
+  // A delegated chat's call the daemon holds for the person's confirmation: nothing ran yet.
+  if (r.status === 202 && parsed && typeof parsed === "object" && parsed.status === "awaiting_confirmation") {
+    throw new HeldForConfirmation(parsed);
   }
   return parsed;
+}
+
+// The refusal's other fields (task_count, available_stages, …) say how to retry, so they travel
+// with the message.
+function daemonError(method, path, status, parsed) {
+  let msg = typeof parsed === "string" ? parsed : (parsed?.error || JSON.stringify(parsed));
+  if (parsed && typeof parsed === "object" && parsed.error) {
+    const { error: _e, code: _c, ...rest } = parsed;
+    if (Object.keys(rest).length) msg += ` ${JSON.stringify(rest)}`;
+  }
+  const err = new Error(t("errors.daemon_http", { method, path, status, msg }));
+  err.status = status;
+  err.body = parsed;
+  return err;
+}
+
+// Thrown, not returned, so a handler that reshapes the daemon's answer cannot mistake the hold for
+// a result; buildServer turns it into a normal tool result.
+class HeldForConfirmation extends Error {
+  constructor(body) {
+    super(String(body?.message ?? ""));
+    this.held = body;
+  }
+}
+
+function heldResult(body) {
+  return ok({
+    status: "awaiting_confirmation",
+    action_id: body?.action_id ?? "",
+    message: body?.message ?? "",
+    next: t("text.awaiting_confirmation"),
+  });
 }
 
 const enc = encodeURIComponent;
@@ -451,7 +495,7 @@ async function assertStageOnBoard(boardID, stage) {
 }
 
 async function createTaskOnBoard(boardID, args) {
-  const { title, body, project_ids, stage, stage_assignments, tags } = args;
+  const { title, body, project_ids, stage, stage_assignments, tags, type_id } = args;
   if (boardID) await assertStageOnBoard(boardID, stage);
   return callApi("POST", "/tasks", {
     title,
@@ -460,6 +504,7 @@ async function createTaskOnBoard(boardID, args) {
     stage,
     stage_assignments,
     tags,
+    ...(type_id ? { type_id } : {}),
     ...(boardID ? { board_id: boardID } : {}),
   });
 }
@@ -570,6 +615,11 @@ async function readAttachment(taskID, attachmentID) {
   const body = cut ? text.slice(0, ATTACHMENT_TEXT_MAX_CHARS) + "\n" + t("text.attachment_truncated", { chars: text.length }) : text;
   return { content: [header, { type: "text", text: body }] };
 }
+
+const MODULE_DEPS = { callApi, ok, enc };
+const TASK_TOOLS = taskToolsModule(MODULE_DEPS);
+const BOARD_TOOLS = boardsModule(MODULE_DEPS);
+const DECISION_TOOLS = decisionsModule(MODULE_DEPS);
 
 const TOOLS = [
   {
@@ -692,6 +742,7 @@ const TOOLS = [
           description: t("tools.task_create.params.stage_assignments"),
         },
         tags: { type: "array", items: { type: "string" } },
+        type_id: { type: "string", description: t("tools.task_create.params.type_id") },
       },
       required: ["title"],
     },
@@ -721,6 +772,7 @@ const TOOLS = [
           description: t("tools.task_create_on_board.params.stage_assignments"),
         },
         tags: { type: "array", items: { type: "string" } },
+        type_id: { type: "string", description: t("tools.task_create_on_board.params.type_id") },
       },
       required: ["board_id", "title"],
     },
@@ -928,6 +980,19 @@ const TOOLS = [
           type: "string",
           enum: ["idle", "running", "succeeded", "failed"],
         },
+        type_id: { type: "string", description: t("tools.task_update.params.type_id") },
+        priority: {
+          type: "string",
+          enum: ["urgent", "high", "medium", "low", ""],
+          description: t("tools.task_update.params.priority"),
+        },
+        archived: { type: "boolean", description: t("tools.task_update.params.archived") },
+        flow_flags: {
+          type: "array",
+          items: { type: "string" },
+          description: t("tools.task_update.params.flow_flags"),
+        },
+        reason: { type: "string", description: t("tools.task_update.params.reason") },
       },
       required: ["id"],
     },
@@ -1864,6 +1929,9 @@ const TOOLS = [
       required: ["project_id", "environment_id", "name", "panels"],
     },
   },
+  ...TASK_TOOLS.tools,
+  ...BOARD_TOOLS.tools,
+  ...DECISION_TOOLS.tools,
 ];
 
 function toolsForScope(scope) {
@@ -2269,15 +2337,24 @@ const HANDLERS = {
   skills_list: async () => ok(await callApi("GET", "/skills")),
   tools_list: async () => ok(await callApi("GET", "/tools")),
   stages_list: async () => ok(await callApi("GET", "/stages")),
+
+  ...TASK_TOOLS.handlers,
+  ...BOARD_TOOLS.handlers,
+  ...DECISION_TOOLS.handlers,
 };
 
 // Explicit lists may contain scope keywords ("octopus-api@write+boards_list"); thulu-github and
-// thulu-cloud parse them the same way.
+// thulu-cloud parse them the same way. A group keyword ("boards", "decisions") adds every tool of
+// the group and nothing of the ladder.
 function toolsForExplicit(names) {
   const allowed = new Set();
   for (const name of names) {
     if (SCOPE_IMPLIES[name]) {
       for (const tool of toolsForScope(name)) allowed.add(tool.name);
+      continue;
+    }
+    if (GROUPS.has(name)) {
+      for (const tool of TOOLS) if (tool.scope === name) allowed.add(tool.name);
       continue;
     }
     allowed.add(name);
@@ -2314,6 +2391,8 @@ function buildServer({ scope, allowedTools = null, taskId = "", catalog = false,
       let reason;
       if (!known) {
         reason = t("errors.unknown_tool", { name });
+      } else if (GROUPS.has(known.scope)) {
+        reason = t("errors.tool_group_named", { name, group: known.scope });
       } else if (allowedTools) {
         reason = t("errors.tool_not_allowed", { name });
       } else if (known.scope === CROSS_BOARD_SCOPE) {
@@ -2350,6 +2429,7 @@ function buildServer({ scope, allowedTools = null, taskId = "", catalog = false,
     try {
       return await handler(args, { taskId, progress: progressReporter(extra) });
     } catch (err) {
+      if (err instanceof HeldForConfirmation) return heldResult(err.held);
       return {
         isError: true,
         content: [
@@ -2435,6 +2515,8 @@ app.listen(PORT, () => {
       write: byScope("write"),
       cross_board: byScope(CROSS_BOARD_SCOPE),
       release: byScope(RELEASE_SCOPE),
+      boards: byScope(BOARDS_GROUP),
+      decisions: byScope(DECISIONS_GROUP),
     }),
   );
   console.log(tLog("log.sse_endpoint"));

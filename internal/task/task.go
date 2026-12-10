@@ -913,6 +913,7 @@ func (s *Store) Get(ctx context.Context, id string) (*Task, error) {
 	logx.Warn(err2, "task.log.get_test_cases", "id", id)
 	t.Questions, err2 = s.ListQuestions(ctx, id)
 	logx.Warn(err2, "task.log.get_questions", "id", id)
+	markProvisional(t.Questions, t.Stage)
 	t.Criteria, err2 = s.ListCriteria(ctx, id)
 	logx.Warn(err2, "task.log.get_criteria", "id", id)
 	t.Round = s.TaskRound(ctx, id)

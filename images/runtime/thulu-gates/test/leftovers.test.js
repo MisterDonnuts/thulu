@@ -48,9 +48,11 @@ test("Stryker leaves no sandbox, report or incremental file in the repo; its rep
     files: { "src/price.ts": { mutants: [{ mutatorName: "ConditionalExpression", status: "Survived", location: { start: { line: 1 } } }] } },
   };
   let incremental = null;
+  let concurrency = null;
   const stryker = (args, opts) => {
     if (args[0] !== "run") return { stdout: "8.0.0" };
     incremental = args[args.indexOf("--incrementalFile") + 1];
+    concurrency = args[args.indexOf("--concurrency") + 1];
     put(join(opts.cwd, ".stryker-tmp/sandbox-1/src/price.ts"), "mutated\n");
     put(join(opts.cwd, "reports/mutation/mutation.json"), JSON.stringify(mutation));
     put(incremental, "{}");
@@ -63,6 +65,7 @@ test("Stryker leaves no sandbox, report or incremental file in the repo; its rep
   assert.ok(incremental.startsWith(r.out), `incremental file ${incremental} is outside --out`);
   assert.deepEqual(JSON.parse(readFileSync(join(r.out, "raw", "stryker-root.json"), "utf8")), mutation);
   assert.equal(r.check("mutation").metrics.survived, 1);
+  assert.equal(concurrency, "2", "Stryker starts one test runner per core unless capped");
 });
 
 test("a mutation report the project already tracks is written back after Stryker overwrites it", async (t) => {

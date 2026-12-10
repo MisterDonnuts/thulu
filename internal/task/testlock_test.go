@@ -266,7 +266,7 @@ func TestLockedTestChangeHoldsTheTaskUntilAPersonDecides(t *testing.T) {
 	if err := json.Unmarshal(a.Payload, &p); err != nil || len(p.Files) != 1 || p.Files[0].Path != "pkg/a_test.go" || p.Files[0].Now == "" {
 		t.Fatalf("payload = %s (%v)", a.Payload, err)
 	}
-	r.d.autoAdvanceStage(ctx, tk, tk.ID, "code", 0, "")
+	r.d.autoAdvanceStage(ctx, tk, tk.ID, "code", auditedRun{})
 	if held, _ := r.store.Get(ctx, tk.ID); held.Stage != "code" || held.Status != StatusAwaitingApproval {
 		t.Fatalf("after auto-advance: %q/%q, want code/awaiting_approval", held.Stage, held.Status)
 	}

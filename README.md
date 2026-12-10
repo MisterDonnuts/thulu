@@ -73,11 +73,6 @@ The QA agent, which you also define, runs the app in a real browser, records eac
 
 <sub>A recreated frame of a QA video, on a made-up shop: the same test against staging and against the PR's branch.</sub>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/evidence-from-tasks-dark.webp">
-  <img src=".github/assets/readme/evidence-from-tasks.webp" alt="The From tasks tab in Evidence: seven test cases from two tasks, with their priority, status and last run. Four pass, one fails, one is pending and one was skipped." width="100%">
-</picture>
-
 ### 6. A person approves and merges
 
 The task shows the PR with its CI and review. A stage can require approvals, an agent can request one, and a person can add one; any of them holds the task in its stage. Only a person with the developer role or above decides, and an agent never approves.
@@ -114,7 +109,7 @@ The [docs index](docs/README.md) covers each one.
 - **No egress filter in Docker.** Agents get trimmed capabilities and their own network, and the daemon controls the host's Docker through its socket. Egress control (`open` or `proxy-only`) exists only on the Kubernetes runtime.
 - **The Kubernetes runtime needs a license** and has been validated on a single k3s node with Kata.
 - **It starts with no agents.** A new workspace has no agents and the factory board has no approvals: your team defines both.
-- **Evidence covers web apps** in Chromium, also at phone size. No native mobile apps.
+- **Tests cover web apps** in Chromium, also at phone size. No native mobile apps.
 - **No native Slack or Jira integration**, only outgoing webhooks and automations with HTTP steps.
 - **No SOC 2 or ISO certification.**
 - **No telemetry, but your code does reach your model provider.** The daemon checks the GitHub API for new releases every 12 hours, without an identifier; `OCTOPUS_UPDATE_SOURCE=off` turns that off. Agents send the code they read to the provider behind your key.
@@ -140,7 +135,7 @@ Run `thulu init` and choose **Custom Docker** (a domain with HTTPS, SSO or GitHu
 
 Building needs:
 
-- Go 1.26.11 (`go.mod`)
+- Go 1.26.12 (`go.mod`)
 - Node.js 22.23.4 or later, with npm
 - Docker with Compose 2.24 or later
 - gcc, for the race detector in `make test`

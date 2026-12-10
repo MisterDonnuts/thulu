@@ -57,7 +57,8 @@
         "body": "Markdown description.",
         "project_ids": "Linked projects. Empty for repo-less tasks.",
         "stage": "Initial column, and it must exist on your board (board_current lists them). Omit to use the board's first column.",
-        "stage_assignments": "Per-stage agent name overrides, e.g. {\"in_progress\":\"developer\"}."
+        "stage_assignments": "Per-stage agent name overrides, e.g. {\"in_progress\":\"developer\"}.",
+        "type_id": "Task type id (see the board's types: feature, bug, chore...). Omit for the board's default type. A type can skip columns, so it decides the task's flow."
       }
     },
     "task_create_on_board": {
@@ -68,7 +69,8 @@
         "body": "Markdown description.",
         "project_ids": "Linked projects. Empty for repo-less tasks.",
         "stage": "Initial column on the destination board. Omit for its first column.",
-        "stage_assignments": "Per-stage agent name overrides, e.g. {\"in_progress\":\"developer\"}."
+        "stage_assignments": "Per-stage agent name overrides, e.g. {\"in_progress\":\"developer\"}.",
+        "type_id": "Task type id (see the board's types: feature, bug, chore...). Omit for the board's default type. A type can skip columns, so it decides the task's flow."
       }
     },
     "task_move_to_board": {
@@ -152,7 +154,14 @@
       }
     },
     "task_update": {
-      "description": "Patch a task. Provide only the fields you want to change. Changing `stage` triggers the dispatcher (launches/relaunches the agent for the new stage). Pending approvals of the stage the task leaves hold every forward move. Do not move the task of your own run: Thulu moves it when you finish, if the stage advances on its own. This tool cannot move a task to another board — use task_move_to_board, so that capability can be granted separately."
+      "description": "Patch a task. Provide only the fields you want to change. Changing `stage` triggers the dispatcher (launches/relaunches the agent for the new stage). Pending approvals of the stage the task leaves hold every forward move. Do not move the task of your own run: Thulu moves it when you finish, if the stage advances on its own. This tool cannot move a task to another board — use task_move_to_board, so that capability can be granted separately.",
+      "params": {
+        "type_id": "Task type id of the task's board (board_types_get); empty for untyped. A type that skips the current column is refused.",
+        "priority": "urgent, high, medium, low, or empty to clear.",
+        "archived": "true archives the task (off the board), false brings it back.",
+        "flow_flags": "Values the columns' skip_unless read (ui, …), at most 8. Only a person, or a chat acting for one, may set them.",
+        "reason": "Why the column changes. Required when a person sends the task back; posted as a decision."
+      }
     },
     "task_delete": {
       "description": "Delete a task and its worktrees. Irreversible. Confirm with the user before calling this on anything that has work in flight."
@@ -518,6 +527,368 @@
       "params": {
         "watch_id": "The watch's id, from deploy_watch_list."
       }
+    },
+    "board_get": {
+      "description": "One board whole: label, description, whether it is the workspace default, max_kick_backs, task counts, every column with all its properties in order (initial, terminal, auto_advance, approvals, PR flags, default_agent, …) and its task types with their skips and agents. Read it before changing a board.",
+      "params": {
+        "board_id": "Board id (from boards_list)."
+      }
+    },
+    "board_create": {
+      "description": "Create a board in the caller's workspace. Columns come from stages, or are copied from clone_from, or default to the workspace's catalog (Backlog → In progress → Done on a new workspace). Returns the board and its columns.",
+      "params": {
+        "id": "New board id: [a-z0-9_]{1,32}, no hyphens. Immutable: it is stamped on every task.",
+        "label": "Name shown on the board.",
+        "description": "Optional description.",
+        "clone_from": "Copy the columns of this existing board. Ignored when stages is given.",
+        "stages": "The columns in order, each with an id and label plus any column property. Exactly one initial and at least one terminal.",
+        "default": "Make it the workspace's default board, where new tasks land when no board is named.",
+        "max_kick_backs": "How many send-backs a task takes before the next one leaves it blocked: 0 to 20, 0 = no cap."
+      }
+    },
+    "board_update": {
+      "description": "Change a board's label, description, max_kick_backs or make it the workspace default. Only the fields given change; the id never does. A board stops being default only when another one becomes it.",
+      "params": {
+        "board_id": "Board id (from boards_list).",
+        "label": "New name.",
+        "description": "New description.",
+        "default": "true makes it the workspace default. false does nothing.",
+        "max_kick_backs": "0 to 20, 0 = no cap."
+      }
+    },
+    "board_delete": {
+      "description": "Delete a board. A board that still holds tasks is refused until move_to names a destination board; each task keeps its column where the destination has it and lands in stage (or the destination's initial column) otherwise, with no agent launched. The workspace default cannot be deleted. From a chat acting for a person, the daemon may hold it until that person presses Confirm in the chat; the tool then answers status awaiting_confirmation.",
+      "params": {
+        "board_id": "Board to delete.",
+        "move_to": "Board that receives its tasks. Required when the board holds any.",
+        "stage": "Column of move_to for tasks whose column the destination lacks. Default: its initial column."
+      }
+    },
+    "column_create": {
+      "description": "Add a column to a board. Without index it goes right before the first terminal column. Making it initial takes initial off the current one in the same write. Returns the board's columns.",
+      "params": {
+        "board_id": "Board to add it to. Always required: without it the daemon would edit the default board.",
+        "column": "The column: id and label plus any column property.",
+        "index": "0-based position among the board's columns."
+      }
+    },
+    "column_update": {
+      "description": "Change properties of one column of a board. Only the fields given change; the id never does (rename with label). Setting initial takes it off the current initial column in the same write. The daemon refuses a combination that breaks the board's rules (one initial, at least one terminal, skip_unless with approvals or PR flags, …) and says why. Returns the board's columns.",
+      "params": {
+        "board_id": "Board the column belongs to. A column id can exist on several boards.",
+        "column_id": "Column (stage) id."
+      }
+    },
+    "columns_reorder": {
+      "description": "Put a board's columns in a new order. ids must list every column of the board exactly once. Returns the board's columns.",
+      "params": {
+        "board_id": "Board id (from boards_list).",
+        "ids": "Every column id of the board, in the new order."
+      }
+    },
+    "column_delete": {
+      "description": "Remove a column from a board. The initial column cannot be removed. A column that holds tasks is refused until move_to names another column of the same board; the tasks move there with no agent launched. From a chat acting for a person, the daemon may hold it until that person presses Confirm in the chat; the tool then answers status awaiting_confirmation.",
+      "params": {
+        "board_id": "Board id (from boards_list).",
+        "column_id": "Column (stage) id to remove.",
+        "move_to": "Column of the same board that receives its tasks. Required when it holds any."
+      }
+    },
+    "board_types_get": {
+      "description": "The task types of a board: id, label, icon, color, default, the columns each one skips, its per-column agents and how many tasks it holds, plus the count of untyped tasks.",
+      "params": {
+        "board_id": "Board id (from boards_list)."
+      }
+    },
+    "board_types_set": {
+      "description": "Replace the whole list of a board's task types: a type left out is removed. Read board_types_get first and send every type you keep. A type only removes columns (skips); the initial and terminal columns belong to every type. Removing a type that holds tasks, or skipping a column where its tasks sit, is refused with the count and the columns available until you pass move_to or move_to_stage; then the tasks move with no agent launched.",
+      "params": {
+        "board_id": "Board id (from boards_list).",
+        "types": "Every type the board keeps, in order.",
+        "type_id": "Type id: [a-z0-9_]{1,32}.",
+        "type_label": "Name on the card.",
+        "type_icon": "Icon name, one of task_type_icons.",
+        "type_color": "Hex color, #rgb to #rrggbbaa.",
+        "type_default": "New tasks on the board get this type when the request names none. At most one.",
+        "type_skips": "Column ids tasks of this type pass over.",
+        "type_agents": "Per-column agent for tasks of this type, over the column's default_agent: {column_id: agent_name}. An empty name clears the column's agent for the type.",
+        "move_to": "Type that receives the tasks of a removed type; an empty string leaves them untyped.",
+        "move_to_stage": "Column that receives the tasks sitting in a column a type now skips."
+      }
+    },
+    "task_type_icons": {
+      "description": "The icon names a task type can use."
+    },
+    "automation_list": {
+      "description": "Every automation of the workspace (id, name, trigger, enabled, last run) plus the catalog of events a trigger can listen to."
+    },
+    "automation_get": {
+      "description": "One automation with its recipe (spec, YAML) and state.",
+      "params": {
+        "automation_id": "Automation id (from automation_list)."
+      }
+    },
+    "automation_validate": {
+      "description": "Check a recipe without saving it: whether it parses, whether the boards, stages, agents and projects it names exist in the workspace, its trigger and, for a schedule, the next 5 runs. Call it before automation_create or automation_update.",
+      "params": {
+        "spec": "The recipe as YAML text: name, trigger (schedule/event/metric/manual), optional policy, and steps (query, condition, task, mention, …). See docs/automations.md."
+      }
+    },
+    "automation_create": {
+      "description": "Save a new automation in the workspace. Enabled by default: a schedule or event trigger starts firing right away.",
+      "params": {
+        "spec": "The recipe as YAML text, validated on save.",
+        "enabled": "false saves it suspended."
+      }
+    },
+    "automation_update": {
+      "description": "Replace an automation's recipe. The automation a deploy watch generated cannot be edited here.",
+      "params": {
+        "automation_id": "Automation id (from automation_list).",
+        "spec": "The whole new recipe as YAML text.",
+        "enabled": "Also suspend (false) or resume (true) it. Left out, it keeps its state."
+      }
+    },
+    "automation_set_enabled": {
+      "description": "Suspend or resume an automation without touching its recipe.",
+      "params": {
+        "automation_id": "Automation id (from automation_list).",
+        "enabled": "true resumes it, false suspends it."
+      }
+    },
+    "automation_delete": {
+      "description": "Delete an automation and stop its trigger. The automation a deploy watch generated is deleted with the watch, not here. From a chat acting for a person, the daemon may hold it until that person presses Confirm in the chat; the tool then answers status awaiting_confirmation.",
+      "params": {
+        "automation_id": "Automation id (from automation_list)."
+      }
+    },
+    "automation_run": {
+      "description": "Run an automation now, by hand, whatever its trigger. Its steps run for real (tasks created, mentions sent). Returns the run.",
+      "params": {
+        "automation_id": "Automation id (from automation_list).",
+        "payload": "Optional values the recipe reads as trigger.payload."
+      }
+    },
+    "automation_runs": {
+      "description": "An automation's recent runs, newest first, with status, error and each step's result.",
+      "params": {
+        "automation_id": "Automation id (from automation_list).",
+        "limit": "How many runs. Default 50."
+      }
+    },
+    "automation_run_get": {
+      "description": "One automation run with each step's input, output and error.",
+      "params": {
+        "automation_id": "Automation id (from automation_list).",
+        "run_id": "Run id, from automation_runs."
+      }
+    },
+    "automation_run_cancel": {
+      "description": "Stop an automation run that is still going.",
+      "params": {
+        "automation_id": "Automation id (from automation_list).",
+        "run_id": "Run id, from automation_runs."
+      }
+    },
+    "task_approval_decide": {
+      "description": "Decide a pending approval of a task: approved, changes_requested (what the column's on_changes_requested says happens next) or waived. A note is required for anything but approved. The last decision a held move waits for moves the task. A person's decision: an agent run gets 403; a chat acting for a person reaches it, and the daemon holds the call until that person presses Confirm in the chat (the tool answers status awaiting_confirmation).",
+      "params": {
+        "id": "Task id.",
+        "approval_id": "Approval id, from task_approvals or inbox_list.",
+        "decision": "approved, changes_requested or waived.",
+        "note": "Why. Required for changes_requested and waived; posted on the task."
+      }
+    },
+    "task_question_answer": {
+      "description": "Answer an open question an agent asked on a task. The run waiting on it resumes with the answer. A person's decision: an agent run gets 403; a chat acting for a person reaches it, and the daemon holds the call until that person presses Confirm in the chat (the tool answers status awaiting_confirmation).",
+      "params": {
+        "id": "Task id.",
+        "question_id": "Question id, from task_get or inbox_list.",
+        "answers": "One entry per question of the payload you answer.",
+        "question_index": "0-based index of the question inside the payload.",
+        "selected": "Labels of the chosen options, exactly as the question lists them.",
+        "other": "Free-text answer, when the question allows other.",
+        "note": "Optional note for the agent."
+      }
+    },
+    "task_question_cancel": {
+      "description": "Cancel an open question without answering it. A run waiting on it goes on without an answer. A person's decision: an agent run gets 403; a chat acting for a person reaches it, and the daemon holds the call until that person presses Confirm in the chat (the tool answers status awaiting_confirmation).",
+      "params": {
+        "id": "Task id.",
+        "question_id": "Question id, from task_get or inbox_list."
+      }
+    },
+    "task_flag_decide": {
+      "description": "Decide a flag (an agent approval from flags.yaml, a mapping proposal, …) on a task: approved, rejected, or back to pending. Approving a mapping proposal activates its mappings. A person's decision: an agent run gets 403; a chat acting for a person reaches it, and the daemon holds the call until that person presses Confirm in the chat (the tool answers status awaiting_confirmation).",
+      "params": {
+        "id": "Task id.",
+        "flag_id": "Flag id, from task_flags.",
+        "status": "approved, rejected or pending.",
+        "note": "Why, kept on the flag."
+      }
+    },
+    "task_thread_apply": {
+      "description": "Hand a comment thread to the task's agent to act on: it gets the thread's transcript and the note, and its session resumes. Refused when the task has no agent session yet. A person's decision: an agent run gets 403; a chat acting for a person reaches it, and the daemon holds the call until that person presses Confirm in the chat (the tool answers status awaiting_confirmation).",
+      "params": {
+        "id": "Task id.",
+        "thread_id": "Id of the thread's root comment.",
+        "note": "Optional instruction added to the thread."
+      }
+    },
+    "task_thread_resolve": {
+      "description": "Mark a comment thread resolved, or reopen it. A person's decision: an agent run gets 403; a chat acting for a person reaches it, and the daemon holds the call until that person presses Confirm in the chat (the tool answers status awaiting_confirmation).",
+      "params": {
+        "id": "Task id.",
+        "thread_id": "Id of the thread's root comment.",
+        "resolved": "true resolves it (default), false reopens it."
+      }
+    },
+    "task_merge": {
+      "description": "Merge the task's branch into a target branch of one of its projects, through Thulu's own git (no pull request needed). A conflict comes back with the files; merging into the default branch first waits for the required checks. A person's decision: an agent run gets 403; a chat acting for a person reaches it, and the daemon holds the call until that person presses Confirm in the chat (the tool answers status awaiting_confirmation).",
+      "params": {
+        "id": "Task id.",
+        "project_id": "Project to merge in. Optional when the task has one project.",
+        "target": "Branch to merge into. Default: the project's default branch."
+      }
+    },
+    "task_criteria_approve": {
+      "description": "Approve the task's acceptance criteria, all of them or the keys given. A criterion whose text changes later loses its approval. A person's decision: an agent run gets 403; a chat acting for a person reaches it, and the daemon holds the call until that person presses Confirm in the chat (the tool answers status awaiting_confirmation).",
+      "params": {
+        "id": "Task id.",
+        "keys": "AC-n keys to approve. Empty or left out: every criterion."
+      }
+    },
+    "task_test_cases_waive": {
+      "description": "Waive test cases of the task with a reason: each one is recorded as waived and stops holding the task. A task blocked only on those cases moves on. A person's decision: an agent run gets 403; a chat acting for a person reaches it, and the daemon holds the call until that person presses Confirm in the chat (the tool answers status awaiting_confirmation).",
+      "params": {
+        "id": "Task id.",
+        "cases": "Case keys (TC-3) or ids to waive.",
+        "reason": "Why they are waived; posted on the task."
+      }
+    },
+    "task_brief": {
+      "description": "The task as its agent gets it, in markdown: title, column, board, repositories, description, discussion (long threads cut to the last replies), approvals, test cases, open questions and earlier stage reports. The quickest way to see why a task is where it is.",
+      "params": {
+        "id": "Task id.",
+        "thread": "Id of a thread's root comment to show whole instead of cut."
+      }
+    },
+    "task_usage": {
+      "description": "What the task's runs cost: sessions, turns, tokens, cost in USD, current context, whether a run is live, a breakdown, and run_ids (the ids run_logs, run_tool_events and run_breakdown take).",
+      "params": {
+        "id": "Task id."
+      }
+    },
+    "task_flags": {
+      "description": "The task's flags (agent approvals from flags.yaml, mapping and dashboard proposals) with their status. task_flag_decide takes their ids.",
+      "params": {
+        "id": "Task id."
+      }
+    },
+    "task_approvals": {
+      "description": "The task's approvals (column gates, agent requests, test_change) with status, stage, who decided and the note. task_approval_decide takes their ids.",
+      "params": {
+        "id": "Task id."
+      }
+    },
+    "task_pull_requests": {
+      "description": "The task's pull requests, one per project: URL, state, draft, mergeable, checks and review status as GitHub reports them now.",
+      "params": {
+        "id": "Task id."
+      }
+    },
+    "inbox_list": {
+      "description": "What waits for a person across the workspace: open questions, pending approvals and stalled tasks, each with its task."
+    },
+    "task_transcript": {
+      "description": "The conversation of one agent on the task in markdown, run after run and stage after stage: what it was told, what it did and said. Long transcripts keep the end.",
+      "params": {
+        "id": "Task id.",
+        "agent": "Agent name (as in the task's stage_assignments). A chat must name it; a run reads its own agent's when left out."
+      }
+    },
+    "run_logs": {
+      "description": "The last lines of a run's raw log: the live container's while it runs, the stored log file once it ended.",
+      "params": {
+        "run_id": "Run id, from task_usage's run_ids or agent_list.",
+        "tail": "How many lines from the end. Default 200, at most 2000."
+      }
+    },
+    "run_tool_events": {
+      "description": "The tool calls of a run in order (tool, MCP server, duration, error), the latest ones.",
+      "params": {
+        "run_id": "Run id, from task_usage's run_ids.",
+        "limit": "How many of the latest events. Default 200."
+      }
+    },
+    "run_breakdown": {
+      "description": "Where a run's tokens went: by tool, skill, MCP server and kind of content.",
+      "params": {
+        "run_id": "Run id, from task_usage's run_ids."
+      }
+    },
+    "task_queue_cancel": {
+      "description": "Take the task's run out of the sandbox queue before it starts. The task stays in its column, idle.",
+      "params": {
+        "id": "Task id."
+      }
+    },
+    "task_fork": {
+      "description": "Fork a task: a copy in the same column with its comments, sections, criteria and test cases, and worktrees branched from its branch. The original is untouched.",
+      "params": {
+        "id": "Task id."
+      }
+    },
+    "task_ensure_pr": {
+      "description": "Open the task's pull request on every project that lacks one (Force PR). Returns how many it opened and each project's result.",
+      "params": {
+        "id": "Task id."
+      }
+    },
+    "task_subtasks_order": {
+      "description": "Set the order of a task's subtasks. ids must list every subtask of the parent exactly once.",
+      "params": {
+        "id": "Parent task id.",
+        "ids": "Every subtask id, in the new order."
+      }
+    },
+    "task_section_delete": {
+      "description": "Remove one structured section from the task body by slug; the other sections stay. From a chat acting for a person, the daemon may hold it until that person presses Confirm in the chat; the tool then answers status awaiting_confirmation.",
+      "params": {
+        "id": "Task id.",
+        "slug": "Section slug, from task_sections_get."
+      }
+    },
+    "task_updates": {
+      "description": "What people said or decided on this task since your run started: comments and thread replies, answers to questions and the defaults that stood, approval and other decisions, skips and moves. Newest last. Call it before you write your verdict: someone may have answered while you worked, and what a person said wins over any older report.",
+      "params": {
+        "id": "Task id.",
+        "since": "RFC 3339 time to start from (2026-12-03T14:00:00Z). Default: when your run started; outside a run, the last 24 hours."
+      }
+    },
+    "task_comments": {
+      "description": "The task's discussion grouped by thread: each root comment with its replies (who, when, kind, body). Thulu's own notes are left out unless someone replied to one. The short brief of a core column leaves the discussion out; read it here when you need it.",
+      "params": {
+        "id": "Task id.",
+        "thread": "Root comment id of one thread to return alone (the brief names it as thread `…`)."
+      }
+    },
+    "verdict_submit": {
+      "description": "File this stage's verdict for your current run. Use it instead of writing verdict.md: Thulu checks it right away and answers with what is wrong (an unknown verdict, a kick_back_to that is not an earlier column, block without ask, an empty body…), so you fix it before you exit. Same fields as verdict.md's front matter, plus body. Submitting again replaces the earlier one.",
+      "params": {
+        "id": "Task id.",
+        "verdict": "continue, kick_back or block.",
+        "kick_back_to": "With kick_back: the earlier column to send the task to (a column id from board_current). Default: the nearest earlier work column.",
+        "return": "With kick_back: \"here\" brings the task straight back to this column once the fix is done.",
+        "scope": "In a quick round: \"grew\" when the fix outgrew it, so the task walks the board instead of jumping back.",
+        "reason": "Reason code: gates_failed, review_blocking, qa_failed, spec_mismatch, needs_decision, other… Thulu lists them all if you give one it does not know.",
+        "headline": "One line a person reads on the card, up to 90 characters.",
+        "next": "What the next stage, or your next pass, should do first.",
+        "delta": "What is new, fixed and still open, one item per entry.",
+        "needs_person": "What only a person can do: ref (a case or item), ask (what to do) and why (real_account, data_write, device, decision, credential or other).",
+        "ask": "With block: what you need from a person, in one or two sentences.",
+        "body": "The 3 to 15 lines the next stage reads: findings with file:line and what you checked."
+      }
     }
   },
   "errors": {
@@ -567,7 +938,18 @@
     "attachment_not_found": "No attachment {id} on this task.",
     "attachment_video": "{name} is a video, which cannot be opened here. Read the run's take (take_attachment_id) and its captures (capture_attachment_ids) instead.",
     "attachment_unreadable": "{name} ({type}) cannot be opened here: only images, text and JSON can.",
-    "attachment_too_big": "{name} is {size} bytes; images open up to {max}."
+    "attachment_too_big": "{name} is {size} bytes; images open up to {max}.",
+    "tool_group_named": "tool '{name}' belongs to the '{group}' group, which no scope grants, not even write. Name the group or the tool in the agent's MCP tool list (octopus-api@write+{group}, or octopus-api@…+{name}).",
+    "column_update_empty": "column_update needs at least one column property to change.",
+    "columns_reorder_empty": "ids must list every column of the board in the new order.",
+    "types_not_array": "types must be the full list of the board's task types (an array).",
+    "enabled_not_boolean": "enabled must be true or false.",
+    "decision_note_required": "a decision of '{decision}' needs a note saying why.",
+    "answers_empty": "answers needs one entry per question you answer.",
+    "waive_cases_empty": "cases must name at least one test case (key or id).",
+    "waive_reason_required": "a waiver needs a reason.",
+    "subtasks_order_empty": "ids must list every subtask of the parent in the new order.",
+    "thread_not_found": "No thread {thread} on this task."
   },
   "text": {
     "mappings_proposed_note": "Proposals are inert until a human approves them on the project page. With task_id, the task already shows the pending review approval.",
@@ -582,7 +964,10 @@
     "skip_removed_back": "The task had already passed this column, so it went back there; it runs the column and continues forward from it.",
     "skip_removed_deferred": "The task had already passed this column. It goes back there when your current run ends successfully; finish your work as usual.",
     "skip_removed_not_moved": "The skip is gone, but the task did not move back to the column. Check the task's Activity for why.",
-    "attachment_truncated": "[cut: the file has {chars} characters]"
+    "attachment_truncated": "[cut: the file has {chars} characters]",
+    "awaiting_confirmation": "Not done yet: the person this chat acts for has to press Confirm in the chat before it runs. Do not call the tool again and do not report it as done. Tell the person what you asked for and why.",
+    "text_tail_cut": "[cut: showing the last {shown} of {total} characters]",
+    "verdict_filed_note": "Verdict filed for this run. A verdict.md in the output dir would take its place, so do not write one too."
   },
   "labels": {
     "none": "(none)"
@@ -591,7 +976,7 @@
     "unknown_scope": "[octopus-api] unknown scope '{scope}', defaulting to 'read'",
     "listening": "octopus-api MCP server listening on :{port}",
     "octopus_api": "  OCTOPUS_API:  {url}",
-    "tools": "  Tools:        {total} (read: {read}, write: {write}, cross-board: {cross_board}, release: {release} — the last two grantable only by name)",
+    "tools": "  Tools:        {total} (read: {read}, write: {write}, cross-board: {cross_board}, release: {release}, boards: {boards}, decisions: {decisions} — all but read and write grantable only by name)",
     "sse_endpoint": "  SSE endpoint: GET  /sse?scope=read|write[&tools=a,b][&task=<id>][&catalog=1]",
     "health": "  Health:       GET  /health",
     "shutting_down": "\n{signal} received, shutting down"
@@ -601,5 +986,38 @@
   },
   "hints": {
     "batch_check_again": "The batch keeps running. Call evidence_batch_get with batch_id {id} to read it again."
+  },
+  "column_fields": {
+    "id": "Column (stage) id: [a-z0-9_]{1,32}, no hyphens; mention, chat, archived and queued are reserved. Immutable.",
+    "label": "Name shown on the column.",
+    "color": "Hex color, #rgb to #rrggbbaa.",
+    "initial": "New tasks are created here; hard dependencies hold a task here; the worktree is branched when a task leaves. Exactly one per board.",
+    "terminal": "Entering finishes the task: sandbox released, worktrees removed, dependents unblocked. At least one per board.",
+    "auto_advance": "A clean agent exit moves the task to the next column on its own.",
+    "default_agent": "Agent every new task on this board gets for this column, unless its type or project names another. Empty: no agent, the task waits here.",
+    "required_approvals": "Approvals opened on entering; a forward move out waits until each is approved or waived. Replaces the whole list.",
+    "approval_key": "Stable key of the approval.",
+    "approval_label": "Name a person sees.",
+    "approval_task_types": "Only tasks of these types get it. Empty: every task.",
+    "approval_reset_on_change": "Back to pending when a later run leaves new commits (default true).",
+    "approval_required_checks": "Approving waits until the pull requests' required GitHub checks are green.",
+    "on_changes_requested": "What changes_requested on one of its approvals does: resume (default, the agent goes again here), kick_back (to changes_kick_back_to) or stay.",
+    "changes_kick_back_to": "Column a kick_back sends the task to.",
+    "agent_verdict": "The agent may end a clean run with verdict.md (continue, kick_back, block); a run without a valid one leaves the task blocked.",
+    "push_branch": "A clean run pushes the task branch to the remote.",
+    "open_pr": "Entering opens the pull request (root tasks only).",
+    "pr_draft": "Entering opens the pull request as a draft.",
+    "pr_ready": "Entering takes the pull request out of draft.",
+    "merge_target": "Where a merged pull request moves the task. At most one, after a column that opens the PR.",
+    "release_resources": "Entering frees the task's sandbox and worktrees as a terminal column would.",
+    "lock_tests": "A clean run locks the test files it changed; a later run that changes one opens a test_change approval.",
+    "ingest_flags": "The run's flags.yaml becomes agent approvals and sets the task's flow_flags (the refinement column).",
+    "blocked_by_flags": "Pending agent approvals from flags.yaml hold the task in this column.",
+    "skip_unless": "Auto-advance passes over this column unless the task's flow_flags hold one of these values (at most 8). Empty list clears it.",
+    "no_skip": "A task may never skip this column through its stage_skips.",
+    "recheck": "A control column: before the task enters a column past the last control column, each must have seen the task's current code; otherwise the task goes back to the first that did not and returns on its own. Not on the initial or a terminal column.",
+    "brief_view": "core gives this column's agent the short brief (what changed since its last pass, what people said, the contract and an index of the rest); empty gives the full brief.",
+    "return_max_lines": "Production lines (outside tests) a fix may change and still return straight to this column after it sent the task back with a return lane; past it the task walks the board. 0 uses the default, 80. At most 2000.",
+    "wip_group": "Which dashboard counter its tasks feed: work, review or empty."
   }
 }

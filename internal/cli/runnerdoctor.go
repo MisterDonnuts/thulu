@@ -173,6 +173,16 @@ func printDisk(out io.Writer, rep hostrun.DoctorReport) {
 	} else {
 		say("cli.runner_doctor.disk_build_cache_off")
 	}
+	if rep.MinFreeDiskMB > 0 {
+		say("cli.runner_doctor.disk_min_free", "min", hostrun.SizeText(rep.MinFreeDiskMB))
+	} else {
+		say("cli.runner_doctor.disk_check_off", "setting", "min_free_disk_mb")
+	}
+	if rep.MachineDiskFloorMB > 0 {
+		say("cli.runner_doctor.disk_floor", "floor", hostrun.SizeText(rep.MachineDiskFloorMB))
+	} else {
+		say("cli.runner_doctor.disk_check_off", "setting", "machine_disk_floor_mb")
+	}
 }
 
 func printServiceEnv(ctx context.Context, out io.Writer) {

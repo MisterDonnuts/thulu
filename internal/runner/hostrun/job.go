@@ -156,9 +156,15 @@ func (j *job) execute(ctx context.Context) {
 	}
 	// After the commit: the daemon compares what the run left on the branch.
 	res.TestFiles = j.testFiles(reportCtx)
+	res.Heads = j.heads(reportCtx)
 	changed := j.checkoutChanges(reportCtx)
 	res.Warnings = append(slices.Clone(j.tools.warnings), changed...)
 	for _, w := range changed {
+		_, _ = fmt.Fprintf(ship, "[runner] %s\n", w)
+	}
+	// While the job is still held: the daemon takes a snapshot only from the runner running the job.
+	for _, w := range j.diffSnapshots(reportCtx) {
+		res.Warnings = append(res.Warnings, w)
 		_, _ = fmt.Fprintf(ship, "[runner] %s\n", w)
 	}
 }

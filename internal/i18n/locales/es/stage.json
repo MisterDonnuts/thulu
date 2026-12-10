@@ -87,7 +87,9 @@
     "merge_target_without_pr": "la etapa {id:%q} es destino del merge pero ninguna etapa anterior abre un pull request",
     "required_checks_without_pr": "la etapa {id:%q} tiene una aprobación que espera los checks requeridos, pero ni ella ni una etapa anterior abre un pull request",
     "release_resources_worktree_after": "la etapa {id:%q} necesita el worktree de la tarea, que {released:%q} ya liberó",
-    "release_resources_kick_back": "la etapa {id:%q} libera el worktree de la tarea y no puede devolver cambios: abrí una tarea nueva"
+    "release_resources_kick_back": "la etapa {id:%q} libera el worktree de la tarea y no puede devolver cambios: abrí una tarea nueva",
+    "brief_view_invalid": "la columna {id:%q} tiene una vista de brief desconocida {view:%q}: usá \"\" o {core:%q}",
+    "return_max_lines_invalid": "la columna {id:%q}: return_max_lines tiene que estar entre 0 y {max}"
   },
   "labels": {
     "default_board": "Principal",

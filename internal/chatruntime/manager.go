@@ -102,6 +102,9 @@ type Manager struct {
 	live    liveTurns
 	keyMu   sync.Mutex
 	keyByID map[string]string
+	// rawByChat holds each live chat's raw run key, for the live browser view (BrowserLive). Same
+	// life as keyByID's entry.
+	rawByChat map[string]string
 
 	// pending counts per-workspace containers admitted but not yet live, so a burst of acquires
 	// cannot all
@@ -154,6 +157,7 @@ func NewManager(store *Store, sett *settings.Store, docker *client.Client, cfg M
 	m := &Manager{
 		store:          store,
 		keyByID:        map[string]string{},
+		rawByChat:      map[string]string{},
 		settings:       sett,
 		dataDir:        cfg.DataDir,
 		apiBaseURL:     cfg.APIBaseURL,
@@ -297,6 +301,7 @@ func (m *Manager) applyRunKey(ctx context.Context, env map[string]string, c *cha
 	prev := m.keyByID[c.ID]
 	m.keyByID[c.ID] = keyID
 	m.keyMu.Unlock()
+	m.rememberRawKey(c.ID, raw)
 	m.revokeKeyID(ctx, prev)
 }
 
@@ -305,6 +310,7 @@ func (m *Manager) markReleased(ctx context.Context, chatID string) error {
 	m.keyMu.Lock()
 	keyID := m.keyByID[chatID]
 	delete(m.keyByID, chatID)
+	m.forgetRawKeyLocked(chatID)
 	m.keyMu.Unlock()
 	m.revokeKeyID(ctx, keyID)
 	return m.store.MarkReleased(chatID)
@@ -596,6 +602,7 @@ func (m *Manager) createContainer(
 			m.keyMu.Lock()
 			keyID := m.keyByID[c.ID]
 			delete(m.keyByID, c.ID)
+			m.forgetRawKeyLocked(c.ID)
 			m.keyMu.Unlock()
 			m.revokeKeyID(ctx, keyID)
 			return "", err
@@ -668,7 +675,9 @@ func (m *Manager) ExecTurn(ctx context.Context, c *chat.Chat, at *types.AgentTyp
 		}
 		res, err := m.execOnce(ctx, containerID, c, at, turn, text, opts.TurnID)
 		if errors.Is(context.Cause(ctx), ErrTurnCanceled) {
-			return nil, ErrTurnCanceled
+			// The engine named its session before the stop: the next turn resumes it, so what the
+			// stopped turn read (the brief of a recording, say) is not lost.
+			return sessionOnly(res), ErrTurnCanceled
 		}
 		if err == nil {
 			logx.Warn(m.store.Touch(c.ID), "chatruntime.log.touch", "chat", c.ID)
@@ -689,6 +698,15 @@ func (m *Manager) ExecTurn(ctx context.Context, c *chat.Chat, at *types.AgentTyp
 		mu.Unlock()
 	}
 	return nil, lastErr
+}
+
+// sessionOnly is what a stopped turn leaves for the next one: the engine's session, if it named
+// one. Nil when it did not.
+func sessionOnly(res *TurnResult) *TurnResult {
+	if res == nil || res.SessionID == "" {
+		return nil
+	}
+	return &TurnResult{SessionID: res.SessionID}
 }
 
 // turnEnv is what the auth resolves a turn from. The ids name the run in a federation profile's
@@ -803,7 +821,7 @@ func (m *Manager) execOnce(
 	lines.Flush()
 	res := feed.close()
 	if err != nil {
-		return nil, err
+		return res, err // partial: ExecTurn keeps the session of a stopped turn
 	}
 	res.DurationMs = time.Since(start).Milliseconds()
 

@@ -202,7 +202,18 @@ describe("action forms", () => {
     expect(actionChoices("rerun", flow, "testing")).toEqual([]);
     const rerun = actionFormHTML("rerun", []);
     expect(rerun).not.toContain("<select");
-    expect(rerun).toMatch(/<textarea id="act-why" name="reason"[^>]* required/);
+    expect(rerun).toMatch(/<textarea id="act-why" name="reason"/);
+    expect(rerun).not.toMatch(/<textarea id="act-why"[^>]* required/);
+    expect(actionFormHTML("send_back", flow)).toMatch(/<textarea id="act-why"[^>]* required/);
+  });
+
+  it("offers to come back here only when sending the task back", () => {
+    const box = /<input[^>]*type="checkbox"[^>]*name="return_here"/;
+    expect(actionFormHTML("send_back", flow)).toMatch(box);
+    expect(actionFormHTML("send_back", flow)).toContain(t("lib.needs_you.send_back.return_here"));
+    expect(actionFormHTML("move", flow)).not.toMatch(box);
+    expect(actionFormHTML("rerun", [])).not.toMatch(box);
+    expect(moveBackReasonHTML("mb")).toMatch(box);
   });
 
   it("requires a stage it offers and a reason", () => {
@@ -215,7 +226,19 @@ describe("action forms", () => {
       actionProblem("send_back", { stage: "in_progress", reason: "fix TC-7" }, choices),
     ).toBeNull();
     expect(actionProblem("rerun", { reason: "staging is back" }, [])).toBeNull();
-    expect(actionProblem("rerun", { reason: "" }, [])).toBe("reason");
+    expect(actionProblem("rerun", { reason: "" }, [])).toBeNull();
+  });
+
+  it("asks a move for a reason only when it goes back", () => {
+    const choices = actionChoices("move", flow, "testing");
+    const back = (s: string) => s === "in_progress";
+    expect(actionProblem("move", { stage: "review", reason: "" }, choices, back)).toBeNull();
+    expect(actionProblem("move", { stage: "in_progress", reason: "" }, choices, back)).toBe(
+      "reason",
+    );
+    expect(
+      actionProblem("move", { stage: "in_progress", reason: "fix it" }, choices, back),
+    ).toBeNull();
   });
 
   it("asks the board's move-back reason in a required field named reason", () => {

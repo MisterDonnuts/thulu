@@ -234,7 +234,13 @@
     "deploy_watch_url_credentials": "la URL a consultar no puede llevar usuario ni contraseña: Thulu la guardaría en la vigilancia y la mostraría en la página del proyecto",
     "deploy_watch_source_invalid": "Thulu no vigila la fuente {source:%q}; usá una de: {known}",
     "deploy_watch_interval_webhook": "la fuente {source} llega por webhook de GitHub y no lleva intervalo",
-    "deploy_watch_interval_range": "el intervalo {interval} tiene que ser de minutos enteros, entre {min} y {max}"
+    "deploy_watch_interval_range": "el intervalo {interval} tiene que ser de minutos enteros, entre {min} y {max}",
+    "snapshot_from_missing": "el commit {commit} no está en la copia del proyecto de la máquina",
+    "snapshot_save_failed": "guardar los cambios de la tarea",
+    "snapshot_read_failed": "leer los cambios guardados de la tarea",
+    "snapshot_not_found": "no se encontraron los cambios guardados {id}",
+    "snapshot_delete_failed": "borrar los cambios guardados de la tarea",
+    "snapshot_bad_upload": "los cambios que mandó el runner no son un JSON en gzip dentro del límite de tamaño"
   },
   "log": {
     "list_conflict_files": "listar los archivos en conflicto en {dir}",

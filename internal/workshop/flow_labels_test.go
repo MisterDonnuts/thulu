@@ -57,14 +57,14 @@ func TestBuiltinFlowLabelsInSpanish(t *testing.T) {
 	stages := f.LocalizeStages(spec.Stages, "es")
 	want := map[types.Stage]string{
 		"test_design": "Diseño de pruebas", "in_progress": "Desarrollo",
-		"verification": "Verificación", "review": "Revisión humana",
+		"spec_review": "Revisión del spec", "review": "Revisión humana",
 	}
 	for _, st := range stages {
 		if w, ok := want[st.ID]; ok && st.Label != w {
 			t.Errorf("%s = %q, want %q", st.ID, st.Label, w)
 		}
-		if st.ID == "refinement" && st.RequiredApprovals[0].Label != "Definición lista" {
-			t.Errorf("refinement approval = %q, want Definición lista", st.RequiredApprovals[0].Label)
+		if st.ID == "spec_review" && st.RequiredApprovals[0].Label != "Definición lista" {
+			t.Errorf("spec_review approval = %q, want Definición lista", st.RequiredApprovals[0].Label)
 		}
 	}
 	tt := spec.Types

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/enginecache"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 	"github.com/MisterDonnuts/thulu/internal/logx"
+	"github.com/MisterDonnuts/thulu/internal/runner"
 	"github.com/MisterDonnuts/thulu/internal/task"
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
@@ -378,6 +380,16 @@ func (l *taskLauncher) SteerRun(ctx context.Context, runID string, payload []byt
 		return apperr.New("api.launcher.errors.steer_exec_exited", "code", inspect.ExitCode)
 	}
 	return nil
+}
+
+// RunSteerable reads the arming back from the container's env, for a run a previous daemon started:
+// the dispatcher's arming lived in that daemon's memory.
+func (l *taskLauncher) RunSteerable(ctx context.Context, runID string) bool {
+	info, err := l.srv.docker.ContainerInspect(ctx, runID)
+	if err != nil || info.Config == nil {
+		return false
+	}
+	return slices.Contains(info.Config.Env, runner.SteerEnabledEnv+"=1")
 }
 
 func (l *taskLauncher) RunLogs(runID string) string {

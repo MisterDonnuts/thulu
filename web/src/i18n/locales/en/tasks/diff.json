@@ -1,0 +1,142 @@
+{
+  "tab": "Changes",
+  "tab_aria": {
+    "one": "Changes, {count} file",
+    "other": "Changes, {count} files"
+  },
+  "files": {
+    "one": "{count} file",
+    "other": "{count} files"
+  },
+  "commits": {
+    "one": "{count} commit",
+    "other": "{count} commits"
+  },
+  "projects_label": "Task projects",
+  "range": {
+    "label": "Range",
+    "all": "Whole branch",
+    "since": "Since your approval"
+  },
+  "since": {
+    "banner": {
+      "one": "Since you approved {label} ({sha}, {when}), {count} file changed.",
+      "other": "Since you approved {label} ({sha}, {when}), {count} files changed."
+    },
+    "today": "today {time}",
+    "locked_one_of_one": "It is a locked test: Thulu stopped the task until someone approves that change.",
+    "locked_one": "One is a locked test: Thulu stopped the task until someone approves that change.",
+    "locked_many": "{count} are locked tests: Thulu stopped the task until someone approves that change."
+  },
+  "notes": {
+    "locked": "{stage} wrote it, the stage that locks the tests. If a later stage changes it, Thulu stops the task and asks for approval.",
+    "locked_changed": "{stage} wrote it, the stage that locks the tests, and a later stage changed it: Thulu stopped the task until someone approves the change.",
+    "deleted": {
+      "one": "Whole file deleted: {count} line.",
+      "other": "Whole file deleted: {lines} lines."
+    },
+    "generated": "Generated file; you rarely need to read it.",
+    "too_large": {
+      "one": "File too large to show in full: {count} changed line.",
+      "other": "File too large to show in full: {lines} changed lines."
+    },
+    "budget": "The task's diff went over the total limit and this file was left out.",
+    "on_machine": {
+      "one": "Too big to show here: {count} changed line. The file stays on the runner's machine.",
+      "other": "Too big to show here: {lines} changed lines. The file stays on the runner's machine."
+    }
+  },
+  "legend": {
+    "added": "new",
+    "modified": "changed",
+    "deleted": "deleted",
+    "locked": "locked"
+  },
+  "project_clean": "no changes",
+  "project_clean_title": "{project} changes nothing",
+  "project_clean_body": "The {branch} branch matches {base} in this project. The task's changes are in {others}.",
+  "loading": "Loading the changes",
+  "style": {
+    "label": "View",
+    "unified": "Unified",
+    "split": "Side by side"
+  },
+  "fold_all": "Collapse all",
+  "unfold_all": "Expand all",
+  "toggle": "Collapse or expand",
+  "filter": "Filter files",
+  "filter_empty": "No file matches",
+  "tree_label": "Files",
+  "badges": {
+    "added": "New",
+    "deleted": "Deleted",
+    "locked": "Locked test",
+    "locked_changed": "Locked test that changed",
+    "generated": "Generated",
+    "binary": "Binary"
+  },
+  "seen": "Viewed",
+  "seen_count": "{seen} of {total} viewed",
+  "show_diff": "Show diff",
+  "load_rest": "Load the rest",
+  "load_file": "Load this file",
+  "capped": "Showing {shown} of {total} changed lines. The rest is over the per-file limit.",
+  "capped_total": "Showing {shown} of {total} changed lines: the file is over what can load here.",
+  "binary_size": "Binary file: {old} → {new}.",
+  "binary_added": "New binary file: {size}.",
+  "binary_deleted": "Deleted binary file: {size}.",
+  "picker": {
+    "one": "{count} file · jump to one",
+    "other": "{count} files · jump to one"
+  },
+  "notices": {
+    "branch_missing_title": "Thulu doesn't have this branch yet",
+    "branch_missing": "The {branch} branch appears when a run starts working on the code. Until then there is no diff to show.",
+    "branch_missing_runner": "This task's code runs on a runner, and the {branch} branch reaches the server when a run that touched code finishes. Until then there is no diff to show.",
+    "branch_missing_runner_hint": "If a run already finished and this stays the same, the runner couldn't upload the branch: check the {activity}.",
+    "see_activity": "last run's Activity",
+    "no_default_commit": "{project} has no default branch in the server's copy, so there is nothing to compare against.",
+    "code_on_runner": "{project}'s code lives on a runner, not on the server, so the diff can't be read from here.",
+    "repo_missing": "Thulu can't find {project}'s copy on the server.",
+    "git_failed": "Couldn't read {project}'s diff. Try again in a while.",
+    "busy": "The server is computing other diffs. Try again in a few seconds.",
+    "no_changes_title": "No changes yet",
+    "no_changes": "The {branch} branch matches {base}.",
+    "no_changes_since": "No file changed since you approved {label}.",
+    "rebased": "The branch was rebased onto {base} after your approval: the range may include what landed in {base} since then.",
+    "from_missing": "Your approval didn't record where {project} was, so the whole branch shows.",
+    "load_failed": "Couldn't load the diff: {error}",
+    "lib_failed": "Thulu was updated while this page was open. Reload to see the changes viewer.",
+    "reload": "Reload",
+    "retry": "Retry",
+    "snapshots_off_title": "Changes are not shown here",
+    "snapshots_off": "The changes of {project} are not shown here: the code lives on the runner's machine and this project has “Show changes in Thulu” off.",
+    "snapshots_off_open": "Open the project settings",
+    "snapshot_pending_title": "No changes have arrived yet",
+    "snapshot_pending": "The code of {project} lives on the runner's machine. The changes show up when the next run on the machine ends.",
+    "runner_outdated_title": "Update the runner on {runner}",
+    "runner_outdated": "The runner on {runner} runs a version that does not send the changes of {project} to Thulu. Update it and they show up when the next run ends.",
+    "from_unavailable": "The machine did not send the changes of {project} since your approval, so the whole branch shows."
+  },
+  "approve": {
+    "pending": "Pending",
+    "approve": "Approve",
+    "request_changes": "Request changes",
+    "request_title": "Request changes on {label}",
+    "request_label": "What has to change",
+    "request_placeholder": "What has to change (required)"
+  },
+  "see_changes": "See changes",
+  "lib": {
+    "no_newline": "No newline at end of file",
+    "expand_all": "Expand all",
+    "expand_line": "Show full line"
+  },
+  "capped_machine": "Showing {shown} of {total} changed lines. The rest stayed on the runner's machine: it was too much to send to Thulu.",
+  "snapshot": {
+    "line_today": "Changes when the run ended at {time} · commit {commit}",
+    "line_day": "Changes when the run ended on {when} · commit {commit}",
+    "line_undated": "Changes when the last run ended · commit {commit}",
+    "stale": "The task went on after this run: its last known commit is {latest}. What you see is the code as that run left it."
+  }
+}

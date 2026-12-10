@@ -168,6 +168,9 @@ services:
     volumes:
       - ../tools/octopus-api/server.js:/app/server.js:ro
       - ../tools/octopus-api/i18n.js:/app/i18n.js:ro
+      - ../tools/octopus-api/boards.js:/app/boards.js:ro
+      - ../tools/octopus-api/decisions.js:/app/decisions.js:ro
+      - ../tools/octopus-api/task-tools.js:/app/task-tools.js:ro
       - ../tools/octopus-api/locales:/app/locales:ro
 
   thulu-github:

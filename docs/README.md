@@ -16,7 +16,7 @@ Thulu runs AI agents on a governed board: a Go daemon with an embedded Astro das
 | [tasks-and-board.md](tasks-and-board.md) | Task lifecycle, boards, stages and their flags, types, approvals, dependencies, threads |
 | [task-sections.md](task-sections.md) | Structured body sections and the Definition of Done checklist |
 | [test-cases.md](test-cases.md) | Test cases as rows, runs and evidence |
-| [evidence.md](evidence.md) | Evidence: test cases that film themselves, environments, batch runs |
+| [evidence.md](evidence.md) | Tests (formerly Evidence): test cases that film themselves, environments, collections, candidates, batch runs |
 | [skills-authoring.md](skills-authoring.md) | Skills: the workspace catalog, the `octopus-*` system skills, MCP manuals |
 | [engines.md](engines.md) | How an engine plugs in: Claude Code, Codex and OpenCode |
 | [opencode.md](opencode.md) | OpenCode with any OpenAI-compatible API (DeepSeek, OpenRouter, vLLM, Ollama) |

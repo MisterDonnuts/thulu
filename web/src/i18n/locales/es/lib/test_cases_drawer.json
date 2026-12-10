@@ -10,10 +10,6 @@
   "buttons": {
     "import": "Importar desde el cuerpo",
     "add": "Agregar caso",
-    "move_up": "Subir {key}",
-    "move_down": "Bajar {key}",
-    "edit": "Editar {key}",
-    "delete": "Borrar {key}",
     "run": "Correr casos",
     "remove_section": "Quitar la sección del cuerpo",
     "open_agents": "Abrir Agentes"

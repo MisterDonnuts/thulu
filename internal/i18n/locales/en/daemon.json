@@ -161,7 +161,8 @@
     "kube_janitor_secrets_forbidden": "kube janitor: cannot list Secrets, so env secrets of deleted pods stay until removed by hand; upgrade the Helm chart, which grants list on Secrets in tenant namespaces: {err}",
     "kube_janitor_orphan_secrets_failed": "kube janitor: sweep for env secrets without a pod: {err}",
     "kube_janitor_leftovers_done": "kube janitor: leftovers removed: agent_pods={agents} unscheduled_pods={unscheduled} env_secrets={secrets}",
-    "kube_janitor_note_failed": "kube janitor: note on task {task}: {err}"
+    "kube_janitor_note_failed": "kube janitor: note on task {task}: {err}",
+    "pruned_diff_snapshots": "saved task change(s) from runners"
   },
   "comments": {
     "worktree_parked": "This task's worktree was idle for a long time, so Thulu freed its disk. Pending changes were committed to the task branch; the next run checks it out again.",

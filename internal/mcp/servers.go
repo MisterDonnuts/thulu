@@ -82,8 +82,14 @@ func FindToolEntry(csv, server string) (ToolEntry, bool) {
 	return ToolEntry{}, false
 }
 
-// A scope, or a list containing a scope keyword, can only be expanded by the server, so the server
-// enforces it from the forwarded query.
+// Group words a server expands into tools inside a list (`octopus-api@write+boards`). Keep in step
+// with the `groups:` block of each server's tool.yaml; TestServerGroupsMatchToolYAML checks it.
+var serverGroups = map[string][]string{
+	"octopus-api": {"boards", "decisions"},
+}
+
+// A scope, or a list containing a scope keyword or one of the server's group words, can only be
+// expanded by the server, so the server enforces it from the forwarded query.
 func (e ToolEntry) Restricted() bool {
 	if e.Scope != "" || len(e.Tools) == 0 {
 		return false
@@ -91,6 +97,11 @@ func (e ToolEntry) Restricted() bool {
 	for _, t := range e.Tools {
 		if t == "read" || t == "write" {
 			return false
+		}
+		for _, g := range serverGroups[e.Server] {
+			if t == g {
+				return false
+			}
 		}
 	}
 	return true

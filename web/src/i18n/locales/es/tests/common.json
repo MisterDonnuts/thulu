@@ -1,0 +1,177 @@
+{
+  "outcome": {
+    "pass": "Pasa",
+    "fail": "Falla",
+    "blocked": "Bloqueado",
+    "flaky": "Inestable",
+    "not_run": "No se pudo correr",
+    "none": "Sin corridas"
+  },
+  "outcome_past": {
+    "pass": "pasó",
+    "fail": "falló",
+    "blocked": "bloqueado",
+    "flaky": "inestable",
+    "not_run": "no se pudo correr"
+  },
+  "legend": {
+    "ok": "pasó todo",
+    "bad": "falló algo",
+    "warn": "bloqueado o inestable",
+    "none": "sólo eximidos"
+  },
+  "last_runs": "Últimas corridas",
+  "ticks": {
+    "title": "Últimos resultados, el más nuevo a la derecha",
+    "aria": "Últimos resultados, el más nuevo a la derecha: {list}"
+  },
+  "when": {
+    "today": "hoy {time}",
+    "yesterday": "ayer {time}",
+    "day": "{day} {time}"
+  },
+  "schedule": {
+    "deploy": "Después de cada deploy",
+    "manual": "A mano",
+    "daily": "Todos los días a las {time}",
+    "weekdays": "De lunes a viernes a las {time}",
+    "on_days": "Los {days} a las {time}",
+    "days": {
+      "sun": "domingos",
+      "mon": "lunes",
+      "tue": "martes",
+      "wed": "miércoles",
+      "thu": "jueves",
+      "fri": "viernes",
+      "sat": "sábados"
+    },
+    "cron": "Con el horario {cron}",
+    "none": "Sin horario",
+    "with_tz": "{when} ({tz})"
+  },
+  "cols_menu": {
+    "label": "Colecciones",
+    "summary": "{when}, en {where}",
+    "all_library": "Corre toda la biblioteca",
+    "all_in": "Ya están todos",
+    "some_in": "{count} de {total} ya están",
+    "new": {
+      "one": "Nueva colección con este caso",
+      "other": "Nueva colección con estos {count}"
+    },
+    "added_one": "Agregaste {key} a {name}.",
+    "added": {
+      "one": "Agregaste 1 caso a {name}.",
+      "other": "Agregaste {count} casos a {name}."
+    },
+    "removed_one": "Sacaste {key} de {name}.",
+    "removed": {
+      "one": "Sacaste 1 caso de {name}.",
+      "other": "Sacaste {count} casos de {name}."
+    },
+    "prod_only": {
+      "one": "1 de ellos corre sólo en {where} porque no es seguro para producción.",
+      "other": "{count} corren sólo en {where} porque no son seguros para producción."
+    },
+    "prod_skip": {
+      "one": "1 de ellos no corre en producción porque no es seguro.",
+      "other": "{count} no corren en producción porque no son seguros."
+    },
+    "prod_only_it": "Corre sólo en {where} porque no es seguro para producción.",
+    "prod_skip_it": "No corre en producción porque no es seguro."
+  },
+  "undo": "Deshacer",
+  "load_error": "No se pudo cargar",
+  "retry": "Reintentar",
+  "stale": "No se pudo actualizar. Lo que ves puede estar desactualizado.",
+  "error_generic": "Algo salió mal. Probá de nuevo.",
+  "since": {
+    "today": "hoy {time}",
+    "yesterday": "ayer",
+    "day": "el {day}"
+  },
+  "need": {
+    "missing": {
+      "account": "falta una cuenta de prueba",
+      "third_party_account": "falta una cuenta de un tercero",
+      "device": "falta un dispositivo",
+      "environment": "falta un entorno",
+      "judgment": "falta el criterio de una persona",
+      "label": "falta: {label}"
+    },
+    "short": {
+      "account": "Cuenta",
+      "third_party_account": "Tercero",
+      "device": "Dispositivo",
+      "environment": "Entorno",
+      "judgment": "Criterio",
+      "other": "Otro"
+    }
+  },
+  "viewer": "Hace falta rol developer o más.",
+  "person_only": "Sólo una persona con sesión puede hacerlo.",
+  "cancel": "Cancelar",
+  "run_now": "Correr ahora",
+  "running": "Corriendo…",
+  "selected": {
+    "one": "1 caso elegido",
+    "other": "{count} casos elegidos"
+  },
+  "selected_region": "Casos elegidos",
+  "env": {
+    "prod_short": "Prod"
+  },
+  "steps": {
+    "seconds": "{n} s",
+    "not_reached": "no se llegó",
+    "check_ok": "Pasó:",
+    "check_bad": "Falló:",
+    "expected": "Esperaba",
+    "observed": "Vio",
+    "show_all": "Ver todo",
+    "show_less": "Ver menos",
+    "wait_cut": "{time} de espera cortada",
+    "shot": "Captura"
+  },
+  "player": {
+    "step": "Paso {n}",
+    "play": "Reproducir",
+    "pause": "Pausar",
+    "note": "Video de esta corrida"
+  },
+  "tech": {
+    "title": "Detalles técnicos",
+    "kind": {
+      "http": "HTTP",
+      "failed": "Red",
+      "pageerror": "Error de JS",
+      "console": "Consola"
+    },
+    "errors": {
+      "one": "1 error de la página",
+      "other": "{count} errores de la página"
+    },
+    "no_errors": "sin errores de la página",
+    "shots": {
+      "one": "1 captura",
+      "other": "{count} capturas"
+    },
+    "report": "informe del agente",
+    "times": "×{count}",
+    "errors_title": "Errores de la página, agrupados",
+    "times_title": "Tiempos",
+    "cut_at": "{time} de espera cortada en el paso {n}",
+    "cut_waits": "{lines}. Thulu corta las esperas largas del video; la corrida real tardó lo que dice arriba.",
+    "shot_n": "Captura {n}",
+    "shots_title": "Capturas",
+    "report_title": "Informe del agente",
+    "take": "Descargar la toma (JSON)"
+  },
+  "duration": {
+    "s": "{s} s",
+    "min": "{m} min",
+    "min_s": "{m} min {s} s"
+  },
+  "project_missing": "No existe ese proyecto.",
+  "back_tests": "Volver a Pruebas"
+}

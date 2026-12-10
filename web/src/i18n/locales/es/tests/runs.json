@@ -1,0 +1,49 @@
+{
+  "table_label": "Corridas del proyecto",
+  "no_match": "Ninguna corrida con este filtro.",
+  "where": {
+    "label": "Dónde corrió",
+    "all": "Todos",
+    "staging": "Staging",
+    "production": "Producción",
+    "branches": "Ramas de tareas"
+  },
+  "col": {
+    "collection": "Colección",
+    "where": "Dónde",
+    "by": "Por",
+    "result": "Resultado",
+    "when": "Cuándo",
+    "took": "Duró"
+  },
+  "deleted_collection": "colección borrada",
+  "branch": "rama {branch}",
+  "by": {
+    "deploy": "deploy {ref}",
+    "schedule": "horario",
+    "candidate": "verificación en main",
+    "agent": "tarea",
+    "recording": "grabación",
+    "someone": "una persona",
+    "key": "llave {name}"
+  },
+  "running": "Corriendo",
+  "canceled": "Cancelada",
+  "empty_batch": "sin casos",
+  "filter_collection": "Colección",
+  "filter_env": "Entorno",
+  "filter_remove": "Quitar el filtro",
+  "empty": {
+    "title": "Todavía no corrió ninguna colección",
+    "body": "Las pruebas de hoy corren dentro de las tareas: {runs} en {tasks}, {video} con video.",
+    "body_none": "Cuando una colección corra en un entorno, la corrida aparece acá.",
+    "runs": {
+      "one": "1 corrida",
+      "other": "{count} corridas"
+    },
+    "tasks": {
+      "one": "1 tarea",
+      "other": "{count} tareas"
+    }
+  }
+}

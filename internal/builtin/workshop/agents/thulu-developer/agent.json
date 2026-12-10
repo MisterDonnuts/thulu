@@ -1,23 +1,24 @@
 {
-  "revision": 13,
+  "revision": 14,
   "tags": ["flow", "code"],
   "descriptions": {
-    "es": "Implementa una tarea del flujo Thulu hasta que pasan los tests bloqueados, sin tocarlos: reproduce antes de editar, cambia sólo la superficie de la spec, corre los verificadores en cada paso y commitea lo que queda en verde. Si la spec y un test se contradicen, o no hay nada que cambiar, frena con un veredicto en vez de adivinar."
+    "es": "Implementa una tarea del flujo Thulu hasta que pasan los tests bloqueados, sin tocarlos, y verifica su propio trabajo con thulu-gates: reproduce antes de editar, cambia sólo la superficie de la spec, commitea lo que queda en verde, corre los gates con mutantes, adjunta los reportes y hace el triage de cada falla y hallazgo de seguridad. Si la spec y un test se contradicen, cambia la configuración de un gate o no hay nada que cambiar, frena con un veredicto en vez de adivinar."
   },
   "definition": {
     "name": "thulu-developer",
     "type": "thulu-developer",
-    "description": "Implements a Thulu flow task until the locked tests pass, without touching them: reproduces before editing, changes only the spec's surface, runs the verifiers on every step and commits what stays green. When the spec and a test disagree, or nothing needs to change, it stops with a verdict instead of guessing.",
+    "description": "Implements a Thulu flow task until the locked tests pass, without touching them, and verifies its own work with thulu-gates: reproduces before editing, changes only the spec's surface, commits what stays green, runs the gates with mutation, attaches the reports and triages every failure and security finding. When the spec and a test disagree, a gate's config changes or nothing needs to change, it stops with a verdict instead of guessing.",
     "valid_stages": ["in_progress"],
     "engine": "claude-code",
     "effort": "medium",
-    "turns_by_stage": {"in_progress": "120"},
-    "skills_by_stage": {"in_progress": ["implementation-discipline"]},
+    "turns_by_stage": {"in_progress": "150"},
+    "skills_by_stage": {"in_progress": ["implementation-discipline", "quality-gates"]},
     "mcp_by_stage": {
       "in_progress": [
-        "octopus-api@read+task_ask+task_checklist_check+task_add_comment+task_add_report+task_attach+task_skip_remove",
+        "octopus-api@read+task_ask+task_checklist_check+task_add_comment+task_add_report+task_attach+task_skip_remove+task_updates+verdict_submit",
         "thulu-sandbox",
-        "thulu-github@read+commit+branch_push"
+        "thulu-github@read+commit+branch_push",
+        "thulu-browser@browser_new_session+browser_close_session+browser_navigate+browser_get_state+browser_get_text+browser_screenshot+browser_click+browser_type+browser_select+browser_scroll+browser_press_key+browser_wait+browser_findings+evidence_shot"
       ]
     },
     "system_skills_off": {
@@ -26,8 +27,8 @@
     "auditor": {
       "mode": "always",
       "stages": ["in_progress"],
-      "turns_by_stage": {"in_progress": "15"},
-      "skills_by_stage": {"in_progress": ["quality-review"]}
+      "turns_by_stage": {"in_progress": "20"},
+      "skills_by_stage": {"in_progress": ["quality-review", "quality-gates"]}
     }
   }
 }

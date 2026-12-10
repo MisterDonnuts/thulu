@@ -35,7 +35,8 @@ const (
 	QuestionDeliverySteered = "steered"
 	QuestionDeliveryResumed = "resumed"
 	QuestionDeliveryThread  = "thread"
-	// Nobody answered a non-blocking question before its stage ended: its default stood.
+	// Older rows only: a non-blocking question used to close with its default when the task left its
+	// stage. It now stays open with the default as provisional (Question.ProvisionalDefault).
 	QuestionDeliveryDefault = "default"
 )
 
@@ -104,6 +105,24 @@ type Question struct {
 	AnsweredAt *time.Time       `json:"answered_at"`
 	Delivery   string           `json:"delivery"`
 	CreatedAt  time.Time        `json:"created_at"`
+	// Set on an open non-blocking question whose stage the task left: the task went on with this
+	// default, and an answer that comes later replaces it. Derived, never stored.
+	ProvisionalDefault string `json:"provisional_default,omitempty"`
+}
+
+// provisional: the task left the stage that asked q, and q never held the run, so its default is what
+// the task goes on with until somebody answers. A question with no stage (older rows) counts as the
+// current stage's.
+func (q *Question) provisional(stage Stage) bool {
+	return q.Status == QuestionOpen && !q.Blocking && q.Stage != "" && q.Stage != stage
+}
+
+func markProvisional(qs []Question, stage Stage) {
+	for i := range qs {
+		if qs[i].provisional(stage) {
+			qs[i].ProvisionalDefault = qs[i].Payload.Default
+		}
+	}
 }
 
 type AskInput struct {
@@ -266,10 +285,6 @@ func normalizeAnswers(q *Question, in QuestionAnswers) (QuestionAnswers, error) 
 	if out.Note == "" && len(out.Answers) < len(q.Payload.Questions) {
 		return out, apperr.Invalid("task.questions.errors.unanswered")
 	}
-	if q.Kind == QuestionKindBlocker && out.Note == "" &&
-		!slices.ContainsFunc(out.Answers, func(a QuestionAnswer) bool { return a.Other != "" }) {
-		return out, apperr.Invalid("task.questions.errors.blocker_needs_text")
-	}
 	return out, nil
 }
 
@@ -408,6 +423,11 @@ func renderAnswersForAgent(qs []Question) string {
 		if q.Answers.Note != "" {
 			b.WriteString("\n\n")
 			b.WriteString(i18n.Text("task.questions.prompts.note", "note", q.Answers.Note))
+		}
+		if q.ProvisionalDefault != "" {
+			b.WriteString("\n\n")
+			b.WriteString(i18n.Text("task.questions.prompts.replaces_provisional",
+				"agent", q.Agent, "stage", q.Stage, "default", q.ProvisionalDefault))
 		}
 	}
 	return b.String()
@@ -567,13 +587,17 @@ func (s *Store) AskQuestion(ctx context.Context, t *Task, target AskTarget, in A
 		return nil, apperr.Wrap(err, "task.questions.errors.insert")
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := s.getRawFrom(ctx, tx, t.ID, true); err != nil {
+	row, err := s.getRawFrom(ctx, tx, t.ID, true)
+	if err != nil {
 		return nil, err
 	}
+	// A provisional question stays answerable but no longer waits on anybody: counting it would let
+	// questions the task left behind use up the cap of the stages after.
 	var perRun, open int
 	if err := tx.QueryRowContext(ctx, s.rb(
-		`SELECT count(*) FILTER (WHERE run_id = ?), count(*) FILTER (WHERE status = ?)
-		   FROM task_questions WHERE task_id = ?`), target.RunID, QuestionOpen, t.ID).Scan(&perRun, &open); err != nil {
+		`SELECT count(*) FILTER (WHERE run_id = ?),
+		        count(*) FILTER (WHERE status = ? AND (blocking OR stage = '' OR stage = ?))
+		   FROM task_questions WHERE task_id = ?`), target.RunID, QuestionOpen, string(row.Stage), t.ID).Scan(&perRun, &open); err != nil {
 		return nil, apperr.Wrap(err, "task.questions.errors.count")
 	}
 	if perRun >= MaxQuestionsPerRun {
@@ -714,7 +738,7 @@ type PendingQuestion struct {
 func (s *Store) ListPendingQuestions(ctx context.Context, workspaceID string, unrestricted bool) ([]PendingQuestion, error) {
 	q := `SELECT q.id, q.task_id, q.comment_id, q.run_id, q.agent, q.stage, q.session_id, q.kind, q.blocking,
 	             q.payload::text, q.status, q.answers::text, q.answered_by, q.answered_at, q.delivery, q.created_at,
-	             t.title, t.board_id
+	             t.title, t.board_id, t.stage
 	        FROM task_questions q JOIN tasks t ON t.id = q.task_id
 	       WHERE q.status = ? AND t.archived_at IS NULL`
 	args := []any{QuestionOpen}
@@ -733,13 +757,17 @@ func (s *Store) ListPendingQuestions(ctx context.Context, workspaceID string, un
 		var payload string
 		var answers sql.NullString
 		var answered sql.NullTime
+		var taskStage Stage
 		if err := rows.Scan(&p.ID, &p.TaskID, &p.CommentID, &p.RunID, &p.Agent, &p.Stage, &p.SessionID,
 			&p.Kind, &p.Blocking, &payload, &p.Status, &answers, &p.AnsweredBy, &answered, &p.Delivery, &p.CreatedAt,
-			&p.TaskTitle, &p.BoardID); err != nil {
+			&p.TaskTitle, &p.BoardID, &taskStage); err != nil {
 			return nil, apperr.Wrap(err, "task.questions.errors.scan")
 		}
 		if err := json.Unmarshal([]byte(payload), &p.Payload); err != nil {
 			return nil, apperr.Wrap(err, "task.questions.errors.decode", "id", p.ID)
+		}
+		if p.provisional(taskStage) {
+			p.ProvisionalDefault = p.Payload.Default
 		}
 		p.CreatedAt = p.CreatedAt.UTC()
 		out = append(out, p)
@@ -855,6 +883,11 @@ func (d *Dispatcher) deliverAnswer(ctx context.Context, taskID string, q *Questi
 		if !d.store.claimDelivery(ctx, []string{q.ID}, QuestionDeliverySteered) {
 			return
 		}
+		// Answered after the task left the stage that asked: the run that gets it may be another
+		// stage's agent, which went on with the default.
+		if q.Stage != "" && q.Stage != t.Stage {
+			q.ProvisionalDefault = q.Payload.Default
+		}
 		if !d.CanSteer(t) || !d.steerAnswers(ctx, t, []Question{*q}) {
 			d.store.releaseDelivery(ctx, []string{q.ID}, QuestionDeliverySteered)
 			d.store.claimDelivery(ctx, []string{q.ID}, QuestionDeliveryThread)
@@ -942,7 +975,18 @@ func (d *Dispatcher) CancelQuestion(ctx context.Context, t *Task, questionID, by
 
 // reasonKey must be a task.questions.reply catalog key without variables.
 func (d *Dispatcher) CancelOpenQuestions(ctx context.Context, taskID, by, reasonKey string) []Question {
-	open, err := d.store.queryQuestions(ctx, `WHERE task_id = ? AND status = ?`, taskID, QuestionOpen)
+	return d.cancelOpen(ctx, taskID, by, reasonKey, `WHERE task_id = ? AND status = ?`)
+}
+
+// CancelBlockingQuestions is for a move: no stage resumes a run with a blocking question's answer, but
+// a non-blocking one stays open with its default as provisional (settleQuestionsLeftBehind), and an
+// answer that comes later still reaches the agent working then.
+func (d *Dispatcher) CancelBlockingQuestions(ctx context.Context, taskID, by, reasonKey string) []Question {
+	return d.cancelOpen(ctx, taskID, by, reasonKey, `WHERE task_id = ? AND status = ? AND blocking`)
+}
+
+func (d *Dispatcher) cancelOpen(ctx context.Context, taskID, by, reasonKey, where string) []Question {
+	open, err := d.store.queryQuestions(ctx, where, taskID, QuestionOpen)
 	if err != nil {
 		logx.Warn(err, "task.questions.log.list_open", "task", taskID)
 		return nil
@@ -1083,8 +1127,8 @@ func (s *Store) claimAwaitingInput(ctx context.Context, taskID string) {
 
 // Called by Store.Update on every stage change, for the open questions of the stages the task
 // left. A blocking one is canceled: no stage will resume its run with the answer. A non-blocking
-// one never held the run, which went on with its default, so it closes with that default instead
-// of waiting in the inbox and in "Needs you" for an answer nobody reads.
+// one never held the run, which went on with its default; it stays open with that default as
+// provisional, so a person can still answer and the answer reaches the agent working then.
 func (s *Store) settleQuestionsLeftBehind(ctx context.Context, t *Task) {
 	open, err := s.queryQuestions(ctx, `WHERE task_id = ? AND status = ? AND stage <> ?`,
 		t.ID, QuestionOpen, string(t.Stage))
@@ -1096,7 +1140,7 @@ func (s *Store) settleQuestionsLeftBehind(ctx context.Context, t *Task) {
 		if open[i].Blocking {
 			s.cancelLeftBehind(ctx, &open[i])
 		} else {
-			s.applyQuestionDefault(ctx, &open[i])
+			s.noteProvisional(ctx, &open[i])
 		}
 	}
 	s.claimAwaitingInput(ctx, t.ID)
@@ -1119,26 +1163,24 @@ func (s *Store) cancelLeftBehind(ctx context.Context, q *Question) {
 	}
 }
 
-// The answer is the agent's own default, recorded as a note and stamped delivery "default" so the
-// task view says nobody answered and no run will receive it.
-func (s *Store) applyQuestionDefault(ctx context.Context, q *Question) {
-	ans := QuestionAnswers{Answers: []QuestionAnswer{}, Note: q.Payload.Default}
-	ok, err := s.closeQuestion(ctx, q, QuestionAnswered, &ans, "octopus")
-	if err != nil || !ok {
-		logx.Warn(err, "task.questions.log.apply_default", "question", q.ID)
+const provisionalNoteKey = "task.questions.reply.default_provisional"
+
+// noteProvisional says once, under the question, that the task goes on with the default and the
+// question can still be answered. Every later move finds the note and adds none.
+func (s *Store) noteProvisional(ctx context.Context, q *Question) {
+	comments, err := s.ListComments(ctx, q.TaskID)
+	if err != nil {
+		logx.Warn(err, "task.questions.log.post_reply", "question", q.ID)
 		return
 	}
-	if s.claimDelivery(ctx, []string{q.ID}, QuestionDeliveryDefault) {
-		q.Delivery = QuestionDeliveryDefault
+	for i := range comments {
+		if comments[i].ParentID == q.CommentID && comments[i].Key == provisionalNoteKey {
+			return
+		}
 	}
 	_, replyErr := s.AddNote(ctx, q.TaskID, q.CommentID, SourceSystem, "octopus",
-		NoteOf("task.questions.reply.default_applied", "default", q.Payload.Default))
+		NoteOf(provisionalNoteKey, "default", q.Payload.Default))
 	logx.Warn(replyErr, "task.questions.log.post_reply", "question", q.ID)
-	payload := questionEventPayload(q)
-	payload["defaulted"] = true
-	logx.Warn(s.RecordEvent(ctx, q.TaskID, EventQuestionAnswered, q.ID, "octopus",
-		i18n.Text("task.questions.events.defaulted", "kind", q.Kind), payload),
-		"task.questions.log.record_event", "task", q.TaskID)
 	s.notifyTask(ctx, q.TaskID)
 }
 

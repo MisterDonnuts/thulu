@@ -57,13 +57,14 @@ OUTPUT_LOG="${OCTOPUS_ROOT}/runs/${CHAT_ID:-chat}.jsonl"
 TURN_HOME=""
 [ -n "$HOST_RUN" ] || TURN_HOME="export HOME=/home/node" # i18n-ignore a shell command, not a message
 
-# Adapters expect MCP_CONFIG_ARGS. Kubernetes runs as uid 1000 without setuid, where gosu fails
+# Adapters expect MCP_CONFIG_ARGS; ENGINE_TURN_KIND=chat tells them a person drives the turn
+# (claude-code.sh keeps Workflow for chats). Kubernetes runs as uid 1000 without setuid, where gosu fails
 # "operation not permitted".
 # i18n-ignore a shell script, not a message
 TURN_SCRIPT="
     $TURN_HOME
     export ENGINE='$ENGINE' MODEL='$MODEL' MAX_TURNS='$MAX_TURNS' EFFORT='${EFFORT:-}' MCP_CONFIG_ARGS='$MCP_ARGS'${SESSION_ID:+ SESSION_ID='$SESSION_ID'}
-    export RESUME_BASE_PROMPT='$SYSTEM_PROMPT'
+    export RESUME_BASE_PROMPT='$SYSTEM_PROMPT' ENGINE_TURN_KIND=chat
     cat '$INPUT_FILE' | '${OCTOPUS_ROOT}/snippets/engine-run.sh'
 "
 if [ -z "$HOST_RUN" ] && [ "$(id -u)" = "0" ]; then

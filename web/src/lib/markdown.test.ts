@@ -126,10 +126,24 @@ describe("md() keeps what it is meant to render", () => {
     expect(doc.querySelector("pre code.lang-go")?.textContent).toBe("x := 1");
   });
 
-  it("renders a video player for a recording", () => {
-    const html = md("![clip.mp4](/task-attachments/xyz)");
-    expect(html).toContain("<video");
-    expect(html).toContain("controls");
+  it("renders a recording as a frame that opens the large viewer", () => {
+    const box = document.createElement("div");
+    box.innerHTML = md("![clip.mp4](/task-attachments/xyz)", {
+      attachment: (id) => (id === "xyz" ? { mime: "video/mp4", filename: "clip.mp4" } : undefined),
+    });
+    const frame = box.querySelector<HTMLElement>("button.vv-frame.md-media[data-vv]");
+    expect(frame?.dataset.vvTitle).toBe("clip.mp4");
+    const video = frame?.querySelector("video");
+    expect(video?.getAttribute("src")).toBe("/task-attachments/xyz");
+    // A click opens the viewer: no inline controls to toggle play.
+    expect(video?.hasAttribute("controls")).toBe(false);
+    expect(frame?.querySelector(".vv-expand svg use")?.getAttribute("href")).toBe("#i-maximize");
+  });
+
+  it("keeps a recording the sanitizer refused out of the frame", () => {
+    const html = md("![clip.mp4](javascript:alert(1))");
+    expect(html).not.toContain("vv-frame");
+    expect(html).not.toContain("javascript:");
   });
 });
 

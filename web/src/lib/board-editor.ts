@@ -93,6 +93,7 @@ export const FLAG_KEYS = [
   "merge_target",
   "release_resources",
   "no_skip",
+  "recheck",
 ] as const;
 export type FlagKey = (typeof FLAG_KEYS)[number];
 
@@ -108,6 +109,7 @@ export const PR_FLAGS: readonly FlagKey[] = [
 const EDGE_FLAGS: readonly FlagKey[] = [
   "agent_verdict",
   "lock_tests",
+  "recheck",
   "release_resources",
   "pr_draft",
 ];
@@ -158,6 +160,7 @@ function edgeFlagLock(
     case "pr_ready":
     case "merge_target":
     case "release_resources":
+    case "recheck":
       return "";
     case "no_skip":
       return checked ? "" : noSkipLock(stage);
@@ -227,6 +230,23 @@ export function flagPatch(stage: Stage, flag: FlagKey, value: boolean): Partial<
 
 // Must match the daemon's maxSkipUnless and stage id rule, which skip_unless values follow.
 export const MAX_SKIP_UNLESS = 8;
+
+// Must match the daemon's maxReturnLines and its default when the column says 0.
+export const MAX_RETURN_LINES = 2000;
+export const DEFAULT_RETURN_LINES = 80;
+
+export type ReturnLinesParse = { value: number } | { problem: string };
+
+// The quick round limit field: empty (or 0) is the daemon's default, saved as 0.
+export function parseReturnLines(raw: string): ReturnLinesParse {
+  const v = raw.trim();
+  if (v === "") return { value: 0 };
+  const n = Number(v);
+  if (!/^\d+$/.test(v) || n > MAX_RETURN_LINES) {
+    return { problem: t("lib.board_editor.return_lines.invalid", { max: MAX_RETURN_LINES }) };
+  }
+  return { value: n };
+}
 
 export type SkipUnlessParse = { values: string[] } | { problem: string };
 

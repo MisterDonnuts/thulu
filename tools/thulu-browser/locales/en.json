@@ -173,6 +173,13 @@
         "level": "step: a subtitle only. fact or issue: also listed in the report (issue = a finding). think: what a blind tester says while working the page out, listed with its second in the report's Think-aloud section."
       }
     },
+    "evidence_drop_step": {
+      "description": "Inside a take: strike a step out as a detour (the wrong page opened, a click that led nowhere). The live view crosses it out and the saved take and every replay leave it out. index is the number evidence_recording lists for the step.",
+      "params": {
+        "index": "The step's number, as evidence_recording lists it",
+        "reason": "Why it is a detour, in a few words"
+      }
+    },
     "evidence_finish": {
       "description": "Stop recording and render the take into a draft: an MP4 without dead time, and a contact sheet you get back as an image. Returns render_id (for evidence_publish) and take_id (the take as JSON, replayable with evidence_render). Nothing reaches the task until evidence_publish. discard=true throws the take away."
     },
@@ -198,15 +205,17 @@
       }
     },
     "evidence_recording": {
-      "description": "In a recording chat (Evidence library): the case to record (title, steps, expected result), the environment to record it on (name, base URL) and the names of its test logins. Call it first. Outside a recording chat it says so."
+      "description": "In a recording chat (Evidence library): the case to record (title, steps, expected result) or, for a new case, what the person wants to check; the environment to record it on (name, base URL); the test logins to use; the last replay's state; and the steps of a take you are filming, so you do not repeat them after an interruption. Call it first. Outside a recording chat it says so."
     },
     "evidence_save_case": {
-      "description": "In a recording chat: save a take as the case's recording in the Evidence library. Give exactly one of take_id (from evidence_finish), render_id or take. The take is checked first (it must replay with no repo library: no flows, no @targets). Thulu then queues a first run of the case on the recording's environment, so the person sees the replay pass or fail without asking.",
+      "description": "In a recording chat: save a take as the case's recording in the Evidence library. Give exactly one of take_id (from evidence_finish), render_id or take. The take is checked first (it must replay with no repo library: no flows, no @targets). Thulu then queues a first run of the case on the recording's environment, so the person sees the replay pass or fail without asking. In a new-case recording pass feature (the feature the case belongs to, existing or new) and the tool waits for that replay and tells you how it went, the HTTP writes it sent and whether the case can also run in production; save again after filming again.",
       "params": {
         "take_id": "The take_id evidence_finish or evidence_render returned",
         "render_id": "A render whose take to save",
         "take": "The take as JSON, when you corrected it by hand",
-        "title": "Replaces the take's title"
+        "title": "Replaces the take's title",
+        "feature": "New-case recordings: the feature this case belongs to, an existing one's name or a new one",
+        "wait": "Wait for the agent-less replay and report it (default true in a new-case recording, false otherwise)"
       }
     },
     "evidence_publish": {
@@ -323,7 +332,12 @@
     "a11y_failed": "Accessibility scan failed: {error}",
     "blind_navigate": "Blind session: only the first navigation is allowed. Find the next page through the page itself (links, buttons) or go back with browser_go_back.",
     "blind_tool": "Blind session: {tool} is not available, it shows how the page is built.",
-    "go_back_in_take": "browser_go_back cannot be recorded in a take. Navigate to the page with browser_navigate instead."
+    "go_back_in_take": "browser_go_back cannot be recorded in a take. Navigate to the page with browser_navigate instead.",
+    "live_catalog_only": "this server only lists tools; it has no browser to show",
+    "live_no_key": "the live view needs the run's key (X-API-Key or Authorization: Bearer)",
+    "live_wrong_key": "this browser belongs to another run",
+    "live_too_many": "this key already has {max} live views open",
+    "drop_step_out_of_range": "the take has no step {index} (it has {count}); evidence_recording lists them"
   },
   "labels": {
     "inline": "(inline)",
@@ -586,7 +600,34 @@
     "blind_link_host": "goes to {host}",
     "went_back": "Went back to: {where}",
     "go_back_none": "Nothing to go back to: this is the first page of the session.",
-    "journey_line": "Journey: {actions} actions, {navigations} navigations, {backs} back, {dead} dead clicks, {errors} page errors, {time} on task."
+    "journey_line": "Journey: {actions} actions, {navigations} navigations, {backs} back, {dead} dead clicks, {errors} page errors, {time} on task.",
+    "step_dropped": "Step {index} ({label}) struck out: the live view crosses it out and the take leaves it out.",
+    "take_writes": "HTTP writes the page sent during the take: {list}.",
+    "take_no_writes": "The page sent no HTTP writes during the take (only reads).",
+    "recording_new_case": "New library case {case}: the person is watching your browser live.",
+    "recording_what": "What the person wants to check:",
+    "recording_account": "Test account {label}: type only {names}, each with browser_type(secret=\"NAME\") and no text; never ask the person for them.",
+    "recording_no_account": "No test account: do not sign in.",
+    "recording_replay": "Last agent-less replay: {status}.",
+    "recording_next_new": "Next: follow the skill octopus-evidence-library, section New case: browser_new_session, browser_navigate to the base URL, evidence_start right away, the flow with a label per step in the person's language, evidence_verify with check + target, evidence_finish, evidence_save_case with feature.",
+    "recording_take_in_progress": "Take in progress in session {session}: \"{title}\", {count} steps filmed. Do not repeat them:",
+    "recording_take_step": "  {index}. {label}",
+    "recording_take_check": "  {index}. check: {label} ({result})",
+    "case_draft_replaying": "Kept as a draft, not in the library yet: Thulu is replaying it on {env} without you. The person adds it to the library with \"Save to the library\".",
+    "new_case_report": "Tell the person in two lines, in their language: the replay result, and the proposed feature and production citing the writes above. Do not say you saved the case; leave out the step list, TC ids, selectors and what you did not test.",
+    "replay_canceled": "The replay was canceled before it finished; save again to queue another.",
+    "replay_passed": "The replay passed without you in {seconds} s.",
+    "replay_failed": "The replay failed at \"{step}\": {error}",
+    "replay_failed_check": "The replay failed the check \"{check}\" (saw: {observed}).",
+    "replay_failed_unknown": "The replay ended as {outcome}.",
+    "replay_writes": "HTTP writes in the replay: {list}.",
+    "replay_no_writes": "The replay sent no HTTP writes (only reads).",
+    "replay_feature": "Feature: {name} (existing).",
+    "replay_feature_new": "Feature: {name} (new, created when the person saves).",
+    "replay_prod_safe": "Production: proposed on, the case only reads.",
+    "replay_prod_writes": "Production: proposed off, {method} {path} changes data.",
+    "replay_prod_side_effect": "Production: proposed off, the step \"{label}\" changes data.",
+    "replay_still_running": "The replay is still running; call evidence_recording in a while to see how it ended."
   },
   "log": {
     "session_expired": "[session] expired: {id}",

@@ -4,6 +4,7 @@
     "runner_revoked": "el runner {runner} fue revocado",
     "protocol": "este runner habla el protocolo {got} y el daemon acepta del {min} al {max}. Actualizá el runner",
     "log_too_large": "un pedazo de log puede pesar hasta 4 MB",
+    "stdout_offset": "un pedazo de la salida de un turno necesita su offset, un entero desde 0",
     "no_output_dir": "esta corrida no tiene directorio de salida en el daemon",
     "task_mixes_runners": "todos los proyectos de una tarea tienen que correr en el mismo runner",
     "task_without_runner": "la tarea no tiene ningún proyecto en un runner",
@@ -23,7 +24,10 @@
     "steer_locked": "la cola de mensajes del agente quedó trabada; el mensaje espera a la próxima corrida",
     "steer_failed": "la máquina no pudo pasarle el mensaje al agente ({result}); el mensaje espera a la próxima corrida",
     "steer_timeout": "la máquina no tomó el mensaje en 10 s; el mensaje espera a la próxima corrida",
-    "turn_unfinished": "la máquina {runner} no terminó el turno del chat a tiempo: fijate que thulu runner run siga corriendo allá y mandá el mensaje de nuevo"
+    "turn_unfinished": "la máquina {runner} no terminó el turno del chat a tiempo: fijate que thulu runner run siga corriendo allá y mandá el mensaje de nuevo",
+    "diff_not_asked": "este trabajo no pidió los cambios del proyecto {project}",
+    "diff_wrong_range": "los cambios que llegaron de {project} no son del rango que pidió este trabajo",
+    "diff_off": "{project} tiene apagado «Mostrar los cambios en Thulu», así que Thulu no guarda sus cambios"
   },
   "log": {
     "output_dir": "crear el directorio de salida {dir}",

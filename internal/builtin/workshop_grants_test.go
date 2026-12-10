@@ -29,8 +29,12 @@ type workshopAgent struct {
 	} `json:"definition"`
 }
 
-// Grant problems for one mcp_by_stage entry: "server", "server@scope" or "server@a+b+c".
-func grantProblems(entry string, servers map[string]toolDescriptor) []string {
+// Grant problems for one mcp_by_stage entry: "server", "server@scope" or "server@a+b+c". A stage
+// run's key is the agent's own, so octopus-api@write there hands it task_delete, agent_stop and
+// project_delete. The chat stage is the exception: a chat writes only with the key its person
+// delegated, and the daemon holds deletes of boards, columns and automations, agent edits and
+// every decision until that person confirms.
+func grantProblems(stage, entry string, servers map[string]toolDescriptor) []string {
 	name, list, scoped := strings.Cut(strings.TrimSpace(entry), "@")
 	desc, ok := servers[name]
 	if !ok {
@@ -52,8 +56,7 @@ func grantProblems(entry string, servers map[string]toolDescriptor) []string {
 		switch {
 		case item == "":
 			out = append(out, "empty item in "+entry)
-		case name == "octopus-api" && item == "write":
-			// The bare write scope brings task_delete, agent_stop and project_delete.
+		case name == "octopus-api" && item == "write" && stage != "chat":
 			out = append(out, "octopus-api@write grants every write tool; name them instead")
 		case tools[item], scopes[item]:
 		default:
@@ -104,7 +107,7 @@ func TestWorkshopGrantsNameRealTools(t *testing.T) {
 		}
 		for stage, entries := range a.Definition.MCPByStage {
 			for _, e := range entries {
-				for _, p := range grantProblems(e, servers) {
+				for _, p := range grantProblems(stage, e, servers) {
 					t.Errorf("%s, stage %s: %s", f, stage, p)
 				}
 			}
@@ -123,17 +126,27 @@ func TestGrantProblemsCatchesBadGrants(t *testing.T) {
 	servers := map[string]toolDescriptor{"octopus-api": {Tools: []struct {
 		Name  string `yaml:"name"`
 		Scope string `yaml:"scope"`
-	}{{Name: "task_get", Scope: "read"}, {Name: "task_delete", Scope: "write"}}}}
-	for entry, want := range map[string]int{
-		"octopus-api":                   0,
-		"octopus-api@read+task_get":     0,
-		"octopus-api@read+task_gett":    1,
-		"octopus-api@write":             1,
-		"thulu-nowhere":                 1,
-		"octopus-api@read++task_delete": 1,
+	}{
+		{Name: "task_get", Scope: "read"}, {Name: "task_delete", Scope: "write"},
+		{Name: "board_delete", Scope: "boards"}, {Name: "task_merge", Scope: "decisions"},
+	}}}
+	for _, c := range []struct {
+		stage, entry string
+		want         int
+	}{
+		{"in_progress", "octopus-api", 0},
+		{"in_progress", "octopus-api@read+task_get", 0},
+		{"in_progress", "octopus-api@read+task_gett", 1},
+		{"in_progress", "octopus-api@write", 1},
+		{"in_progress", "thulu-nowhere", 1},
+		{"in_progress", "octopus-api@read++task_delete", 1},
+		{"in_progress", "octopus-api@read+boards", 0},
+		{"chat", "octopus-api@write+boards+decisions", 0},
+		{"chat", "octopus-api@write+board", 1},
+		{"in_progress", "octopus-api@write+boards+decisions", 1},
 	} {
-		if got := len(grantProblems(entry, servers)); got != want {
-			t.Errorf("%s: %d problems, want %d", entry, got, want)
+		if got := len(grantProblems(c.stage, c.entry, servers)); got != c.want {
+			t.Errorf("%s %s: %d problems, want %d", c.stage, c.entry, got, c.want)
 		}
 	}
 }

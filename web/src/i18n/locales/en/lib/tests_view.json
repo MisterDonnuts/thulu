@@ -25,7 +25,7 @@
     }
   },
   "needs": {
-    "title": "To finish testing, a person needs",
+    "title": "To finish testing, a person needs to step in",
     "sub": {
       "one": "{count} case the agent could not run",
       "other": "{count} cases the agent could not run"
@@ -39,17 +39,12 @@
       "other": "{count} cases are running again with what you gave the agent."
     },
     "untitled": "Something else",
-    "access": "Give the agent access",
-    "test_by_hand": "Test by hand",
-    "by_hand": "By hand",
     "review_video": "Watch the video",
     "fixed_rerun": "Fixed it (re-run)",
-    "skip": "Skip…",
     "tried": {
       "one": "The agent tried {count} case with what it had",
       "other": "The agent tried {count} cases with what it had"
     },
-    "tried_result": "The agent tried: {result}",
     "writes_all": "Testing writes real data",
     "writes_some": {
       "one": "{count} case writes real data",
@@ -65,7 +60,7 @@
     "lead_secrets": "The agent runs {cases} again with these values. They are kept in the environment, never in the task.",
     "environment": "Keep them in",
     "environment_help": "The environment's secrets. The agent reads them by name.",
-    "no_environment": "This project has no environment you can add secrets to. Create one in Evidence first.",
+    "no_environment": "This project has no environment you can add secrets to. Create one in Tests first.",
     "environments_loading": "Loading the environments…",
     "reason": "Note for the agent",
     "writes_data": "Some of these cases write real data where they run.",
@@ -129,63 +124,101 @@
   "list": {
     "heading": "Cases",
     "empty": "No test cases yet.",
-    "case": "Case",
-    "title": "Title",
-    "covers": "Covers",
-    "group": "{group} · {count}",
     "round_short": "R{n}",
-    "more": "+{count}",
-    "more_rounds": {
-      "one": "{count} earlier round not shown",
-      "other": "{count} earlier rounds not shown"
-    },
-    "cell": "Round {round}: {verdicts}",
-    "cell_none": "Round {round}: not run",
-    "has_video": "Has a video",
     "show_all": "Show all cases",
-    "covering": "Covering {key}"
-  },
-  "groups": {
-    "blocked": "Need a person",
-    "queued": "Running again",
-    "fail": "Failing",
-    "pass": "Passing",
-    "waived": "Skipped",
-    "untested": "Not run"
-  },
-  "legend": {
-    "pass": "pass",
-    "fail": "fail",
-    "blocked": "needs a person",
-    "none": "not run",
-    "mixed": "changed within the round",
-    "columns": {
-      "one": "Columns: the last round in which Testing ran. The full history is inside each case.",
-      "other": "Columns: the last {count} rounds in which Testing ran. The full history is inside each case."
+    "covering": "Covering {key}",
+    "in_library": {
+      "one": "{count} in the library",
+      "other": "{count} in the library"
+    },
+    "more_passed": {
+      "one": "+ {count} more case that passed ({keys})",
+      "other": "+ {count} more cases that passed ({keys})"
     }
   },
+  "groups": {
+    "fail": "Failed",
+    "blocked": "Need a person",
+    "queued": "Running again",
+    "untested": "Not tested",
+    "waived": "Skipped",
+    "pass": "Passed"
+  },
   "detail": {
-    "how": "How to test",
     "saw": "What the agent saw",
+    "seen": "What was seen",
     "pass_if": "Pass if",
     "no_steps": "No steps written yet.",
-    "not_run": "Not run yet.",
     "no_observed": "The run left no note.",
     "full_note": "Full note",
-    "evidence": "Evidence",
-    "evidence_of": "round {round}, {verdict}",
     "subtitles": "Steps",
     "history": "History by round",
-    "all_runs": {
-      "one": "{count} run in full",
-      "other": "All {count} runs in full"
-    },
     "tried_simulated": "Tried with stand-in data",
     "tried_partial": "Tried part of it",
-    "tried_none": "Could not try it",
     "writes_data": "Writes real data",
     "skipped_by": "Skipped by {who}",
     "no_reason": "No reason given."
+  },
+  "origin": {
+    "library": "In the library",
+    "proposed": "Proposed for the library",
+    "expired": "Proposal expired",
+    "discarded": "Left out of the library"
+  },
+  "result": {
+    "pass": "Passed",
+    "fail": "Failed on the branch",
+    "blocked": "Something is missing to test it",
+    "round": "round {n}",
+    "someone": "someone",
+    "video": "Video of the run",
+    "checks": "Checks",
+    "seek": "Jump to that moment of the video",
+    "seek_to": "Watch {at} of the video: {check}",
+    "expected": "Expected",
+    "saw": "Saw",
+    "tried": "What the agent did test: {result}",
+    "give_access": "Give access",
+    "by_hand": "Test it by hand",
+    "skip": "Skip with a reason",
+    "retest": "Test again",
+    "not_tested": "Not tested yet.",
+    "queued": "Runs again in the next round."
+  },
+  "how": {
+    "title": "How it's tested",
+    "steps": {
+      "one": "{count} step",
+      "other": "{count} steps"
+    },
+    "before": "Before you start:"
+  },
+  "meta": {
+    "covers": "Covers {keys}",
+    "covers_none": "Doesn't cover a task criterion",
+    "priority": {
+      "low": "Low priority",
+      "medium": "Medium priority",
+      "high": "High priority",
+      "critical": "Critical priority"
+    },
+    "rounds": "Rounds",
+    "round": "Round {n}: {verdict}"
+  },
+  "more": {
+    "button": "More",
+    "label": "More actions for {key}",
+    "manual": "Change the result by hand",
+    "edit": "Edit the case",
+    "propose": "Propose for the library",
+    "open_library": "Open in the library",
+    "runs": {
+      "one": "See the run and the technical detail",
+      "other": "See the {count} runs and the technical detail"
+    },
+    "up": "Move up",
+    "down": "Move down",
+    "delete": "Delete from this task"
   },
   "tab": {
     "plain": "Tests",
@@ -197,5 +230,14 @@
       "one": "Tests, {count} case",
       "other": "Tests, {count} cases"
     }
+  },
+  "status": {
+    "pass": "Passed",
+    "fail": "Failed",
+    "blocked": "Needs a person",
+    "queued": "Runs again",
+    "waived": "Skipped",
+    "skipped": "Not run",
+    "pending": "Not tested"
   }
 }

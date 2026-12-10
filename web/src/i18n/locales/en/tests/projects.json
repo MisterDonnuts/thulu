@@ -1,0 +1,39 @@
+{
+  "sub": "Projects with tests in their tasks or in the library, the ones that need attention first.",
+  "passing": "{passed}/{total} pass",
+  "no_library": "no library",
+  "no_project_line": "Cases and collections that belong to no project",
+  "stat": {
+    "library": "in the library",
+    "ratio": "{part}/{whole}",
+    "with_video": "passed with video",
+    "blocked": "blocked runs",
+    "blocked_one": "blocked run",
+    "collections": "collections",
+    "collections_one": "collection"
+  },
+  "attn": {
+    "case_failing": "{key} fails on {env}",
+    "to_review": {
+      "one": "1 to review",
+      "other": "{count} to review"
+    },
+    "candidates": {
+      "one": "1 candidate to review",
+      "other": "{count} candidates to review"
+    },
+    "flaky": {
+      "one": "1 flaky",
+      "other": "{count} flaky"
+    },
+    "closed_untested": {
+      "one": "1 task closed untested",
+      "other": "{count} tasks closed untested"
+    }
+  },
+  "empty": {
+    "title": "No tests yet",
+    "body": "They show up when a task has test cases or someone adds a case to the library.",
+    "action": "Open the boards"
+  }
+}

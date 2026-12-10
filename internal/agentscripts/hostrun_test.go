@@ -270,6 +270,12 @@ func flagValues(args []string, flag string) []string {
 	return out
 }
 
+// denied is what every claude task run disallows, then the extra rules a case adds.
+func denied(extra ...string) []string {
+	return append([]string{"AskUserQuestion", "ScheduleWakeup", "CronCreate", "CronDelete", "CronList", "RemoteTrigger",
+		"DesignSync", "PushNotification", "Workflow"}, extra...)
+}
+
 func TestClaudeAdapter_HostRunLocalTools(t *testing.T) {
 	local := filepath.Join(t.TempDir(), "local-mcp.json")
 	writeFile(t, local, `{"mcpServers":{}}`)
@@ -281,15 +287,15 @@ func TestClaudeAdapter_HostRunLocalTools(t *testing.T) {
 		configs    []string
 		disallowed []string
 	}{
-		{"thulu", []string{"OCTOPUS_LOCAL_TOOLS=thulu"}, true, []string{"/x/.mcp.json"}, []string{"AskUserQuestion"}},
+		{"thulu", []string{"OCTOPUS_LOCAL_TOOLS=thulu"}, true, []string{"/x/.mcp.json"}, denied()},
 		{"thulu ignores a local file", []string{"OCTOPUS_LOCAL_TOOLS=thulu", "OCTOPUS_LOCAL_MCP_CONFIG=" + local}, true,
-			[]string{"/x/.mcp.json"}, []string{"AskUserQuestion"}},
+			[]string{"/x/.mcp.json"}, denied()},
 		{"selected", []string{"OCTOPUS_LOCAL_TOOLS=selected", "OCTOPUS_LOCAL_MCP_CONFIG=" + local}, true,
-			[]string{"/x/.mcp.json", local}, []string{"AskUserQuestion"}},
+			[]string{"/x/.mcp.json", local}, denied()},
 		{"selected with connectors", []string{"OCTOPUS_LOCAL_TOOLS=selected", "OCTOPUS_LOCAL_MCP_CONFIG=" + local,
 			"OCTOPUS_LOCAL_MCP_CONNECTORS=1", "OCTOPUS_LOCAL_MCP_DENY=mcp__claude_ai_Gmail__*\nmcp__github__*"}, false,
-			[]string{"/x/.mcp.json", local}, []string{"AskUserQuestion", "mcp__claude_ai_Gmail__*", "mcp__github__*"}},
-		{"all", []string{"OCTOPUS_LOCAL_TOOLS=all"}, false, []string{"/x/.mcp.json"}, []string{"AskUserQuestion"}},
+			[]string{"/x/.mcp.json", local}, denied("mcp__claude_ai_Gmail__*", "mcp__github__*")},
+		{"all", []string{"OCTOPUS_LOCAL_TOOLS=all"}, false, []string{"/x/.mcp.json"}, denied()},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

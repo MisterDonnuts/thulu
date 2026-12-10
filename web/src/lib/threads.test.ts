@@ -4,7 +4,9 @@ import {
   FOLDED_REPLIES,
   groupThreads,
   inflightMentions,
-  lastAgent,
+  resumesOnReply,
+  sentToAgent,
+  THREAD_SENT_KEY,
   visibleReplies,
 } from "./threads";
 
@@ -74,15 +76,33 @@ describe("inflightMentions", () => {
   });
 });
 
-describe("lastAgent", () => {
-  it("is the agent that spoke last, or nobody", () => {
-    const [th] = groupThreads([
-      { id: "r", source: "user", author: "p@x" },
-      { id: "1", parent_id: "r", source: "agent", author: "devops" },
-      { id: "2", parent_id: "r", source: "system", author: "octopus" },
-      { id: "3", parent_id: "r", source: "user", author: "p@x" },
-    ]);
-    expect(lastAgent(th)).toBe("devops");
-    expect(lastAgent({ root: { id: "x", source: "user" }, replies: [] })).toBe("");
+describe("sentToAgent", () => {
+  it("holds while the sent note is the thread's last word", () => {
+    const note = { key: THREAD_SENT_KEY };
+    expect(sentToAgent({ replies: [] })).toBe(false);
+    expect(sentToAgent({ replies: [{}, note] })).toBe(true);
+    expect(sentToAgent({ replies: [note, {}] })).toBe(false);
+  });
+});
+
+describe("resumesOnReply", () => {
+  const stop = { kind: "decision", thread_id: "r1" };
+  it("resumes from the stop the task waits on", () => {
+    expect(
+      resumesOnReply({ rootID: "r1", attention: stop, running: false, agent: "verifier" }),
+    ).toBe(true);
+  });
+  it("leaves every other thread a plain reply", () => {
+    const base = { rootID: "r1", attention: stop, running: false, agent: "verifier" };
+    expect(resumesOnReply({ ...base, rootID: "r2" })).toBe(false);
+    expect(resumesOnReply({ ...base, running: true })).toBe(false);
+    expect(resumesOnReply({ ...base, agent: "" })).toBe(false);
+    expect(resumesOnReply({ ...base, attention: null })).toBe(false);
+    expect(resumesOnReply({ ...base, attention: { kind: "question", thread_id: "r1" } })).toBe(
+      false,
+    );
+    expect(resumesOnReply({ ...base, attention: { kind: "approval", thread_id: "r1" } })).toBe(
+      false,
+    );
   });
 });

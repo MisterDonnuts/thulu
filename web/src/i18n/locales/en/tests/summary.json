@@ -1,0 +1,112 @@
+{
+  "metrics_label": "How the tests are doing",
+  "of": "of {total}",
+  "ratio": "{passed}/{total}",
+  "metric": {
+    "pass_rate": "Passed, last 30 days",
+    "pass_rate_sub": "Cases that passed over library cases run in this project.",
+    "never_ran": "No collection has run yet.",
+    "breaks": "Breakages stopped before merge",
+    "breaks_how": "Task cases that failed in the last 30 days before the merge, against library cases that passed and then failed on an environment other than a Sandbox.",
+    "escaped": {
+      "one": "1 reached {env}: {name} on {day}.",
+      "other": "{count} reached an environment; the last one, {env}: {name} on {day}."
+    },
+    "escaped_case": {
+      "one": "1 reached {env} on {day} ({key}).",
+      "other": "{count} reached an environment; the last one, {env} on {day} ({key})."
+    },
+    "none_escaped": "None reached an environment after the merge.",
+    "none_escaped_to": "None reached {envs}.",
+    "no_breaks": "No breakages to count yet.",
+    "critical": "Critical features with cases",
+    "missing_one": "{list} is missing.",
+    "missing_many": "{list} are missing.",
+    "all_critical": "All of them have cases.",
+    "mark_critical": "Mark which features are critical in the Library.",
+    "with_video": "Passed with video",
+    "with_video_sub": {
+      "one": "Cases of this project's task. {waived} waived.",
+      "other": "Cases of this project's {count} tasks. {waived} waived."
+    },
+    "rounds": "Rounds that found failures",
+    "rounds_sub": "Tester rounds with at least one failed case.",
+    "blocked": "Blocked, by what was missing",
+    "blocked_part": "{kind} {count}",
+    "no_blocked": "No run was blocked.",
+    "no_features_here": "Features belong to a project; these cases have none."
+  },
+  "runs_title": "Runs",
+  "rounds_title": "Test rounds in tasks",
+  "no_collections": "No collection has an environment yet.",
+  "no_rounds": "No task of this project has test rounds yet.",
+  "never_ran": "Has not run yet",
+  "running": "Running",
+  "running_so_far": "{passed}/{total} so far",
+  "strip_label": "Runs of {name} on {env}, newest on the right",
+  "rounds_label": "Rounds of {key}, newest on the right",
+  "untested": "untested",
+  "closed_untested_row": {
+    "one": "Closed without running its only case",
+    "other": "Closed without running any of its {count} cases"
+  },
+  "square": {
+    "tip": "{when}: {result}",
+    "tip_keys": "{tip}. {keys}",
+    "failed_key": "{key} failed",
+    "blocked_key": "{key} blocked"
+  },
+  "round": {
+    "tip": "Round {round}: {parts} ({when})",
+    "passed": {
+      "one": "1 passed",
+      "other": "{count} passed"
+    },
+    "failed": {
+      "one": "1 failed",
+      "other": "{count} failed"
+    },
+    "blocked": {
+      "one": "1 blocked",
+      "other": "{count} blocked"
+    },
+    "waived": {
+      "one": "1 waived",
+      "other": "{count} waived"
+    }
+  },
+  "failing": {
+    "title": "Not passing now",
+    "empty": "Everything that ran passed.",
+    "fails_since": "failing since {when}",
+    "flaky_since": "flaky since {when}",
+    "blocked_since": "blocked since {when}",
+    "blocked_need": "blocked since {when}: {need}",
+    "not_run_since": "could not run since {when}",
+    "see_video": "Watch video",
+    "load_account": "Add account",
+    "see_runs": "See runs",
+    "see_task": "Open the task"
+  },
+  "todo": {
+    "title": "To do",
+    "empty": "Nothing pending.",
+    "critical_title": "{feature} has no cases",
+    "critical_meta": "Critical feature",
+    "closed_title": "{key} closed untested",
+    "closed_meta": {
+      "one": "It sits in {stage} with its case pending",
+      "other": "It sits in {stage} with its {count} cases pending"
+    },
+    "closed_meta_plain": {
+      "one": "Closed with its case pending",
+      "other": "Closed with its {count} cases pending"
+    },
+    "candidates_title": {
+      "one": "1 candidate waits for review",
+      "other": "{count} candidates wait for review"
+    },
+    "candidates_from": "From {tasks}",
+    "candidates_build": "They build the library"
+  }
+}

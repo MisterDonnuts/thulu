@@ -1,0 +1,6 @@
+{
+  "errors": {
+    "not_found": "recording {id} not found",
+    "update": "could not update the recording"
+  }
+}

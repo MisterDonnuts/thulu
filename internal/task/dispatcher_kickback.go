@@ -40,7 +40,7 @@ func kickBackTarget(stages stagepkg.Registry, from, requested Stage) Stage {
 	}
 	behind := func(id Stage) bool {
 		to, ok := stages.Get(id)
-		return ok && !to.Virtual && !to.Terminal && len(to.SkipUnless) == 0 && to.Position < info.Position
+		return ok && sendBackTarget(info, to)
 	}
 	if requested != "" && behind(requested) {
 		return requested
@@ -60,6 +60,11 @@ func kickBackTarget(stages stagepkg.Registry, from, requested Stage) Stage {
 		}
 	}
 	return ""
+}
+
+// Whether a send-back from `from` may land in `to`: an earlier column that always runs.
+func sendBackTarget(from, to types.StageInfo) bool {
+	return !to.Virtual && !to.Terminal && len(to.SkipUnless) == 0 && to.Position < from.Position
 }
 
 // Whether the auditor may send a run back to its own stage: a fresh run of the same stage, with the

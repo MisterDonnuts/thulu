@@ -1,0 +1,245 @@
+{
+  "intro": "{candidates} from {tasks}. They expire after 30 days and stay visible in their task. Anyone with the developer role or higher can approve.",
+  "intro_candidates": {
+    "one": "1 candidate",
+    "other": "{count} candidates"
+  },
+  "intro_tasks": {
+    "one": "1 merged task",
+    "other": "{count} merged tasks"
+  },
+  "need_write": "Deciding needs the developer role or higher.",
+  "undo_failed": "Couldn't undo it.",
+  "undo_stale": "It can no longer be undone: the decision is more than 24 hours old, or its case ran or was recorded again.",
+  "undo_failed_why": "Couldn't undo it: {why}.",
+  "link": {
+    "decided": "That candidate was already decided.",
+    "missing": "No pending candidate matches that link.",
+    "showing": "This is the next one pending."
+  },
+  "list": {
+    "pending": {
+      "one": "1 pending",
+      "other": "{count} pending"
+    },
+    "picked": {
+      "one": "1 picked",
+      "other": "{count} picked"
+    },
+    "pick_all": "Pick all",
+    "pick_one": "Pick {title}",
+    "pick_recommended": {
+      "one": "Pick the recommended one",
+      "other": "Pick the {count} recommended"
+    },
+    "all_blocked": "None of the picked ones has a recording"
+  },
+  "sel": {
+    "lead": "If you approve:",
+    "added": {
+      "one": "1 goes in as new",
+      "other": "{count} go in as new"
+    },
+    "merged": {
+      "one": "1 merges into its similar case",
+      "other": "{count} merge into their similar case"
+    },
+    "blocked": {
+      "one": "1 without a recording stays out",
+      "other": "{count} without a recording stay out"
+    }
+  },
+  "suggestion": {
+    "add": "Add",
+    "merge": "Merge into {key}",
+    "add_merged": "Add merged",
+    "discard": "Discard",
+    "blocked": "No recording"
+  },
+  "done": {
+    "title": "Reviewed just now",
+    "undo_aria": "Undo the decision on {title}",
+    "added": "Went in as {key}",
+    "merged": "Merged into {key}",
+    "discarded": "Discarded"
+  },
+  "empty": {
+    "title": "Nothing left to review",
+    "body": "New candidates arrive when a task with tests is merged."
+  },
+  "detail_empty": {
+    "title": "Done",
+    "body": "You reviewed every candidate."
+  },
+  "nav": {
+    "list": "List",
+    "position": "{n} of {count} pending",
+    "prev": "Previous",
+    "next": "Next"
+  },
+  "band": {
+    "add": "The agent recommends adding it",
+    "merge": "It looks like {key} in the library",
+    "add_merged": "The agent recommends adding them as one",
+    "discard": "The agent recommends discarding it",
+    "blocked": "It can't be added yet"
+  },
+  "main": {
+    "passed": "Passed on main {passed} of {total}",
+    "failed": "Failed on main {failed} of {total}",
+    "pending": "Checking on main…",
+    "none": "No runs"
+  },
+  "reason": {
+    "main_passed": "Passed on main {passed} of {total} after the merge.",
+    "main_failed": "Failed on main {failed} of {total} after the merge.",
+    "main_failed_check": "Failed on main {failed} of {total} after the merge. The check that failed: {check}.",
+    "not_run_no_sandbox": "Couldn't check it on main: the project has no Sandbox.",
+    "not_run_not_merged": "Not checked on main because the task isn't merged yet.",
+    "not_run_sandbox_failed": "Couldn't check it on main: the Sandbox didn't start.",
+    "not_run_no_init_script": "Couldn't check it on main: the project has no init script, so the Sandbox can't start.",
+    "not_run_no_preview_port": "Couldn't check it on main: the init script doesn't say which port the app listens on.",
+    "not_run_sandbox_unavailable": "Couldn't check it on main: the Sandbox can't start right now.",
+    "main_pending": "It's running on main to see whether it still passes after the merge.",
+    "same_as_library": "It has the same steps as {key}. If you merge it, {key} keeps this newer recording.",
+    "same_as_candidate": "It has the same steps as {test_case_key} from {task_key}, which is also up for review.",
+    "pair_same_steps": "{keys} in the task have the same steps. They go in as one case with all their checks.",
+    "no_recording_waived": "It was waived in the task, so it has no recording. The agent can record it.",
+    "no_recording_blocked": "It was blocked in the task, so it has no recording. The agent can record it once it has what was missing.",
+    "no_recording_no_take": "It has no recording. The agent can record it.",
+    "unknown": "The agent left no reason."
+  },
+  "similar": {
+    "this": "This candidate",
+    "steps": {
+      "one": "1 step",
+      "other": "{count} steps"
+    },
+    "checks": {
+      "one": "1 check",
+      "other": "{count} checks"
+    },
+    "recorded_today": "recorded today",
+    "recorded_yesterday": "recorded yesterday",
+    "recorded_on": "recorded on {day}"
+  },
+  "how": {
+    "title": "How it enters the library",
+    "hint": "the agent proposed it, you can change it",
+    "sentence": "It goes into {feature}, joins {cols} and runs {where}.",
+    "sentence_no_cols": "It goes into {feature}, joins {cols} and runs {where}.",
+    "no_feature": "no feature",
+    "no_collection": "no collection",
+    "no_collections": "The project has no collections of picked cases.",
+    "all_cols_also": "It also runs in {names}, where every library case runs.",
+    "all_cols_still": "It still runs in {names}, where every library case runs.",
+    "where_only": "only on {envs}",
+    "where_on": "on {envs}",
+    "where_off_prod": "only outside production",
+    "where_with_prod": "on production too",
+    "no_off_prod_env": "every environment of the project is production",
+    "no_prod_env": "no environment of the project is production",
+    "new_feature": "New feature…",
+    "new_feature_label": "Name of the new feature, Enter to use it",
+    "new_feature_placeholder": "Card payments",
+    "proposed_feature": "proposed",
+    "menu_feature": "Feature",
+    "menu_cols": "Collections",
+    "menu_where": "Where it runs",
+    "menu_off_prod": "Only outside production",
+    "menu_with_prod": "On production too"
+  },
+  "prod_reason": {
+    "proposed_prod": "The agent proposed running it on production too because it {why}.",
+    "proposed_off_prod": "The agent proposed keeping it off production because it {why}.",
+    "read_only": "only browses and looks at the screen",
+    "writes": "sends {method} {path}",
+    "side_effect_step": "has a step that changes data",
+    "not_verified": "couldn't confirm it changes no data"
+  },
+  "merge_how": {
+    "title": "If you merge it",
+    "body": "{key} keeps this recording and stays in {cols}. No new case is created.",
+    "body_none": "{key} keeps this recording and isn't in any collection. No new case is created."
+  },
+  "novideo": {
+    "title": "No recording",
+    "waived": "It was waived in the task",
+    "blocked": "It was blocked in the task",
+    "none": "There is no take"
+  },
+  "player": {
+    "main": "Run on main",
+    "main_failed": "Run on main that failed",
+    "task": "Run in the task"
+  },
+  "steps": {
+    "title": "Steps",
+    "count": {
+      "one": "1 step",
+      "other": "{count} steps"
+    },
+    "checks": {
+      "one": "1 check",
+      "other": "{count} checks"
+    }
+  },
+  "kbd": {
+    "approve": "approve",
+    "discard": "discard",
+    "move": "move",
+    "pick": "pick"
+  },
+  "act": {
+    "approve": "Approve",
+    "approve_anyway": "Approve anyway",
+    "discard": "Discard",
+    "add_new": "Add as a new case",
+    "merge": "Merge into {key}",
+    "separate": "Add both separately",
+    "approve_merged": "Add merged",
+    "record": "Record with the agent",
+    "approving": "Approving…",
+    "merging": "Merging…",
+    "discarding": "Discarding…"
+  },
+  "msg": {
+    "approved": "Went into the library as {key}.",
+    "approved_merged": "Went into the library as one case, {key}.",
+    "separated": "Went into the library as two cases.",
+    "merged": "Merged into {key}: {key} keeps the new recording.",
+    "discarded": "Discarded. It stays visible in its task.",
+    "done": "Done.",
+    "decided_elsewhere": "That candidate was already decided elsewhere. It's off the list now.",
+    "already_undone": "You already undid it. It's back on the list.",
+    "dropped_checks": {
+      "one": "1 check couldn't be placed in the merge: {checks}.",
+      "other": "{count} checks couldn't be placed in the merge: {checks}."
+    }
+  },
+  "bulk": {
+    "toast": "{list}.",
+    "added": {
+      "one": "1 went into the library",
+      "other": "{count} went into the library"
+    },
+    "merged": {
+      "one": "1 was merged",
+      "other": "{count} were merged"
+    },
+    "discarded": {
+      "one": "1 discarded",
+      "other": "{count} discarded"
+    },
+    "skipped": {
+      "one": "1 without a recording was left for later",
+      "other": "{count} without a recording were left for later"
+    },
+    "decided_elsewhere": {
+      "one": "1 was already decided elsewhere.",
+      "other": "{count} were already decided elsewhere."
+    },
+    "none": "Nothing changed.",
+    "some_failed": "Some couldn't be decided."
+  }
+}

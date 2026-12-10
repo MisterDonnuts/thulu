@@ -2,6 +2,9 @@ import { rm } from "node:fs/promises";
 
 import { t } from "../i18n.js";
 import { OctopusHttpError, getRecording, getRecordingSecret, saveRecordingTake, uploadAttachment } from "../lib/octopus.js";
+import { busFor } from "../lib/live-bus.js";
+import { installLiveRedaction, markSecretField } from "../lib/live-redact.js";
+import { describeWrites } from "../lib/requests.js";
 import { NoCapture } from "./capture.js";
 import { describeBundle } from "./bundle.js";
 import { Director } from "./director.js";
@@ -107,6 +110,19 @@ export const EVIDENCE_TOOLS = [
     },
   },
   {
+    name: "evidence_drop_step",
+    description: t("tools.evidence_drop_step.description"),
+    inputSchema: {
+      type: "object",
+      properties: {
+        session_id: SESSION,
+        index: { type: "integer", description: t("tools.evidence_drop_step.params.index") },
+        reason: { type: "string", description: t("tools.evidence_drop_step.params.reason") },
+      },
+      required: ["session_id", "index"],
+    },
+  },
+  {
     name: "a11y_scan",
     description: t("tools.a11y_scan.description"),
     inputSchema: {
@@ -191,6 +207,8 @@ export const EVIDENCE_TOOLS = [
         render_id: { type: "string", description: t("tools.evidence_save_case.params.render_id") },
         take: { type: "object", description: t("tools.evidence_save_case.params.take") },
         title: { type: "string", description: t("tools.evidence_save_case.params.title") },
+        feature: { type: "string", description: t("tools.evidence_save_case.params.feature") },
+        wait: { type: "boolean", description: t("tools.evidence_save_case.params.wait") },
       },
     },
   },
@@ -298,21 +316,114 @@ function block(title, body) {
   return text ? [title, text, ""] : [];
 }
 
+// The environment as the person and the brief name it ("E2E example"), not its slug.
+function envLabel(env) {
+  return env?.display_name || env?.name || "";
+}
+
 function describeRecording(r) {
   const c = r.case ?? {};
   const env = r.environment ?? {};
   const names = env.secret_names ?? [];
-  return [
-    t("text.recording_case", { case: [c.key, c.title].filter(Boolean).join(" · ") }),
+  const isNew = r.mode === "new";
+  const account = r.account ?? null;
+  const lines = [
+    isNew ? t("text.recording_new_case", { case: c.key || "" }) : t("text.recording_case", { case: [c.key, c.title].filter(Boolean).join(" · ") }),
     "",
-    ...block(t("text.recording_description"), c.description),
+    ...(isNew ? block(t("text.recording_what"), r.what) : []),
+    ...block(t("text.recording_description"), isNew ? "" : c.description),
     ...block(t("text.recording_steps"), c.steps),
     ...block(t("text.recording_expected"), c.expected),
-    t("text.recording_environment", { name: env.name ?? "", url: env.base_url ?? "" }),
-    names.length ? t("text.recording_logins", { names: names.join(", ") }) : t("text.recording_no_logins"),
-    "",
-    t("text.recording_next"),
-  ].join("\n");
+    t("text.recording_environment", { name: envLabel(env), url: env.base_url ?? "" }),
+  ];
+  if (isNew && account) {
+    lines.push(account.secrets?.length ? t("text.recording_account", { label: account.label || "", names: account.secrets.join(", ") })
+      : t("text.recording_no_account"));
+  } else {
+    lines.push(names.length ? t("text.recording_logins", { names: names.join(", ") }) : t("text.recording_no_logins"));
+  }
+  if (r.replay) lines.push(t("text.recording_replay", { status: replayStatus(r.replay) }));
+  lines.push("", isNew ? t("text.recording_next_new") : t("text.recording_next"));
+  return lines.join("\n");
+}
+
+function replayStatus(replay) {
+  if (!replay) return "";
+  if (replay.status !== "done") return replay.status || "";
+  const run = replay.run;
+  if (!run) return replay.status;
+  return run.outcome || run.status || replay.status;
+}
+
+// The take each of the caller's sessions is filming, with its steps, so an agent interrupted by the
+// person does not repeat what is already filmed.
+function describeTakesInProgress(sessions) {
+  const lines = [];
+  for (const s of sessions) {
+    if (!s.take) continue;
+    const entries = s.take.entries();
+    lines.push("", t("text.recording_take_in_progress", { session: s.id, title: s.take.title,
+      count: entries.filter((e) => !e.dropped).length }));
+    for (const e of entries) {
+      if (e.dropped) continue;
+      lines.push(e.type === "check"
+        ? t("text.recording_take_check", { index: e.index, label: e.label, result: e.pass ? "PASS" : "FAIL" })
+        : t("text.recording_take_step", { index: e.index, label: e.label }));
+    }
+  }
+  return lines;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Waits for the agent-less replay of the take just saved: the daemon queues it on the recording's
+// environment and the tool reports how it went, so the agent can tell the person.
+async function waitReplay(batchId) {
+  const every = Number(process.env.EVIDENCE_SAVE_POLL_MS || 2_000);
+  const limit = Number(process.env.EVIDENCE_SAVE_WAIT_MS || 150_000);
+  const until = Date.now() + limit;
+  for (;;) {
+    const rec = await inRecording(() => getRecording());
+    const replay = rec.replay;
+    const ours = replay && (!batchId || !replay.batch_id || replay.batch_id === batchId);
+    if (ours && ["done", "canceled"].includes(replay.status)) return rec;
+    if (Date.now() + every > until) return null;
+    await sleep(every);
+  }
+}
+
+function describeReplay(rec) {
+  const replay = rec.replay ?? {};
+  const run = replay.run ?? null;
+  const lines = [];
+  if (replay.status === "canceled" || !run) {
+    lines.push(t("text.replay_canceled"));
+    return lines;
+  }
+  const passed = (run.outcome || run.status) === "pass";
+  if (passed) {
+    lines.push(t("text.replay_passed", { seconds: Math.max(1, Math.round((run.duration_ms ?? 0) / 1000)) }));
+  } else {
+    const failure = (run.failures ?? [])[0];
+    const check = (run.checks ?? []).find((c) => !c.pass);
+    if (failure) lines.push(t("text.replay_failed", { step: failure.label || failure.kind || String(failure.step ?? ""), error: failure.error || "" }));
+    else if (check) lines.push(t("text.replay_failed_check", { check: check.label || "", observed: check.observed || "" }));
+    else lines.push(t("text.replay_failed_unknown", { outcome: run.outcome || run.status || "" }));
+  }
+  const writes = run.writes ?? [];
+  lines.push(writes.length ? t("text.replay_writes", { list: describeWrites(writes) }) : t("text.replay_no_writes"));
+  const p = rec.proposal;
+  if (p) {
+    if (p.feature?.name) {
+      lines.push(p.feature.id ? t("text.replay_feature", { name: p.feature.name }) : t("text.replay_feature_new", { name: p.feature.name }));
+    }
+    const code = p.safe_reason?.code ?? "";
+    const args = p.safe_reason?.args ?? {};
+    if (code === "read_only") lines.push(t("text.replay_prod_safe"));
+    else if (code === "writes") lines.push(t("text.replay_prod_writes", { method: args.method ?? "", path: args.path ?? "" }));
+    else if (code === "side_effect_step") lines.push(t("text.replay_prod_side_effect", { label: args.label ?? "" }));
+  }
+  return lines;
 }
 
 function takeToSave(a) {
@@ -341,15 +452,16 @@ export async function typedText(args) {
   }
 }
 
-/** @param {{ requireSession: (id: string) => any }} deps */
-export function evidenceHandlers({ requireSession }) {
+/** @param {{ requireSession: (id: string) => any, ownedSessions?: () => any[] }} deps */
+export function evidenceHandlers({ requireSession, ownedSessions = () => [] }) {
   return {
     async evidence_start(a) {
       const s = requireSession(a.session_id);
       if (s.take) throw new Error(t("errors.take_already_recording", { title: s.take.title }));
+      const bus = busFor(a.session_id);
       s.take = await LiveTake.start(s.page, { title: a.title, baseUrl: a.base_url, redactCss: a.redact_css,
         changesData: a.changes_data, profile: s.meta?.emulation ?? {}, ignoreErrors: s.meta?.ignore_errors ?? [],
-        cutWaits: a.cut_waits !== false });
+        cutWaits: a.cut_waits !== false, onEvent: (name, data) => bus.emit(name, data) });
       return text(t("text.recording_started", { title: a.title, url: s.take.baseUrl }) +
         (a.cut_waits === false ? t("text.recording_waits_filmed") : ""));
     },
@@ -419,6 +531,12 @@ export function evidenceHandlers({ requireSession }) {
       );
     },
 
+    async evidence_drop_step(a) {
+      const s = requireSession(a.session_id);
+      const { index, label } = requireTake(s).dropStep(a.index, a.reason);
+      return text(t("text.step_dropped", { index, label }));
+    },
+
     async evidence_note(a) {
       const s = requireSession(a.session_id);
       await requireTake(s).perform(stepSchema.parse({ kind: "note", text: a.text, level: a.level }));
@@ -429,13 +547,19 @@ export function evidenceHandlers({ requireSession }) {
       const s = requireSession(a.session_id);
       const take = requireTake(s);
       s.take = null;
+      const bus = busFor(a.session_id);
       if (a.discard) {
         await take.discard();
+        bus.emit("take", { state: "discarded", title: take.title });
         return text(t("text.take_discarded", { title: take.title }));
       }
       const bundle = await take.finish();
+      bus.emit("take", { state: "finished", title: take.title });
       const takeId = bundle.take ? takes.put(bundle.take) : null;
-      return keepRender(bundle, s.meta.task_id, takeId);
+      const out = keepRender(bundle, s.meta.task_id, takeId);
+      const writes = bundle.runs?.[0]?.writes ?? [];
+      out.content[0].text += "\n" + (writes.length ? t("text.take_writes", { list: describeWrites(writes) }) : t("text.take_no_writes"));
+      return out;
     },
 
     async evidence_get_take(a) {
@@ -453,7 +577,8 @@ export function evidenceHandlers({ requireSession }) {
     },
 
     async evidence_recording() {
-      return text(describeRecording(await inRecording(() => getRecording())));
+      const rec = await inRecording(() => getRecording());
+      return text([describeRecording(rec), ...describeTakesInProgress(ownedSessions())].join("\n"));
     },
 
     async evidence_save_case(a) {
@@ -463,15 +588,27 @@ export function evidenceHandlers({ requireSession }) {
       const steps = compileSteps(take.steps, parseLibrary({}));
       // Read the recording first: outside a recording chat it fails before the take is sent.
       const rec = await inRecording(() => getRecording());
-      const saved = await inRecording(() => saveRecordingTake(take));
+      const featureName = String(a.feature ?? "").trim();
+      const saved = await inRecording(() => saveRecordingTake(take, featureName ? { featureName } : {}));
       const key = saved?.case?.key || rec.case?.key || "";
-      const env = rec.environment?.name || "";
+      const env = envLabel(rec.environment);
       const batch = saved?.batch?.id || "";
-      const lines = [batch ? t("text.case_saved_queued", { key, env, batch }) : t("text.case_saved", { key })];
+      const isNew = rec.mode === "new";
+      // A new case stays a draft until the person presses "Save to the library": the tool must not
+      // say "saved", or the agent repeats it to the person.
+      const lines = [batch ? (isNew ? t("text.case_draft_replaying", { env }) : t("text.case_saved_queued", { key, env, batch }))
+        : t("text.case_saved", { key })];
       if (steps.some((st) => st.side_effect)) lines.push(t("text.case_saved_changes_data"));
       const verifies = steps.filter((st) => st.kind === "verify");
       if (!verifies.length) lines.push(t("text.case_saved_no_checks"));
       else if (verifies.some((st) => !st.check)) lines.push(t("text.case_saved_observed_only"));
+      const wait = a.wait ?? isNew;
+      if (wait && batch) {
+        const done = await waitReplay(batch);
+        if (!done) lines.push(t("text.replay_still_running"));
+        else lines.push(...describeReplay(done));
+      }
+      if (isNew) lines.push(t("text.new_case_report"));
       return text(lines.join("\n"));
     },
 
@@ -502,7 +639,12 @@ export async function recordAction(s, kind, args) {
     case "hover": step = { kind, label, target }; break;
     case "select": step = { kind, label, target, value: args.value }; break;
     case "type":
-      if (args.secret) step = { kind: "fill", label, target, secret: args.secret };
+      if (args.secret) {
+        // Blurred in the live view and the take's video from the first key on.
+        await installLiveRedaction(s.page);
+        await markSecretField(s.page.locator(target).first());
+        step = { kind: "fill", label, target, secret: args.secret };
+      }
       else step = args.clear_first === false ? { kind: "type", label, target, value: args.text } : { kind: "fill", label, target, value: args.text };
       break;
     case "press": step = { kind, label, key: args.key }; break;

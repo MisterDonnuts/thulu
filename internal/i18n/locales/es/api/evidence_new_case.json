@@ -1,0 +1,28 @@
+{
+  "chat_title": "Nuevo caso · {project}",
+  "labels": {
+    "save": "guardar un caso nuevo en la biblioteca"
+  },
+  "brief": {
+    "intro": "Estás armando un caso nuevo de la biblioteca en {env} ({url}) y la persona mira tu navegador en vivo.",
+    "what": "Qué quiere comprobar la persona",
+    "account": "Entrá con la cuenta «{label}». Escribí sólo estos secretos, con browser_type(secret=…): {names}. Nunca escribas otro secreto.",
+    "no_account": "La persona no eligió cuenta: no inicies sesión ni escribas secretos salvo que te dé una en el chat.",
+    "from": "Este caso sale del caso de prueba {tc} de la tarea {task}.",
+    "howto": "Seguí la skill octopus-evidence-library, sección New case. En corto:\n1. Primero evidence_recording. Después browser_new_session, browser_navigate a la URL base y evidence_start enseguida: todo lo que ve la persona tiene que quedar en la toma. Título con las palabras de la persona, sin clave.\n2. Etiquetas de los pasos en el idioma de la persona (el de este brief).\n3. Un desvío que no llevó a nada (abriste la página equivocada): evidence_drop_step(index). El panel del caso lo tacha y la repetición lo saltea.\n4. Después de un mensaje que te interrumpió, llamá a evidence_recording: lista los pasos que ya están en la toma. No los repitas.\n5. evidence_finish y después evidence_save_case(take_id, feature=\"<funcionalidad existente o nueva>\"). Espera la repetición sola. Contá en dos líneas: el resultado (\"Pasó sin mí en 38 s\" o qué falló) y dónde debería vivir: la funcionalidad y si también puede correr en producción, citando las escrituras que devolvió la tool (\"PATCH /preferences cambia datos de la cuenta\"). Si la persona pide un cambio, filmá de nuevo y guardá de nuevo.\n6. Cómo escribís: cada línea en el idioma de la persona, con palabras llanas para alguien que no prueba software, en texto plano. Mientras trabajás, una línea corta antes de cada parte (\"Abro la portada.\"). Sin ids (de grabación, de toma o de render), sin nombres de tools, selectores, HTML ni código (nada de h1, href, title = …, backticks), sin tamaños de ventana, sin toma/repetición/hoja de contactos y sin PASS/FAIL: decí \"la grabación\", \"el título de la pestaña\", \"pasó\", \"falló\". Nombrá el entorno como lo nombra este brief. La persona ve sólo tu texto, nunca tus capturas: no remitas a imágenes \"más arriba en este chat\". No preguntes en qué funcionalidad va el caso: proponé una en el informe y la persona la elige al guardar."
+  },
+  "errors": {
+    "env_not_for_project": "{env} no corre casos de este proyecto.",
+    "what_required": "Contá qué querés comprobar.",
+    "what_too_long": "Lo que querés comprobar es demasiado largo: {max} caracteres como máximo.",
+    "account_label_too_long": "El nombre de la cuenta es demasiado largo: {max} caracteres como máximo.",
+    "account_secret_unknown": "{name} no es un secreto de este entorno.",
+    "feature_unknown": "Esa funcionalidad no es una funcionalidad activa de este proyecto.",
+    "feature_name_too_long": "El nombre de la funcionalidad es demasiado largo: {max} caracteres como máximo.",
+    "case_from_task_exists": "Este caso de prueba ya está en la biblioteca como {key}.",
+    "not_open": "Esta grabación ya no está abierta.",
+    "not_verified": "El caso se puede guardar cuando su última toma pase sola.",
+    "not_draft": "{key} ya está en la biblioteca.",
+    "sandbox_env": "{env} es el sandbox de una tarea: los casos de la biblioteca se filman en los entornos del proyecto."
+  }
+}

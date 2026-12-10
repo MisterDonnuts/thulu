@@ -173,6 +173,8 @@ import Menu from "./Menu.astro";
   } from "../lib/ui";
   import { ChatConversation, type ChatInfo, type ConversationHost } from "../lib/chat/conversation";
   import type { ComposerCommand } from "../lib/chat/composer";
+  import { onReadingChat } from "../lib/chat/reading";
+  import { ChatUnread } from "../lib/chat/unread";
   import {
     agentReady,
     chatTitle,
@@ -207,7 +209,6 @@ import Menu from "./Menu.astro";
     const OPEN_KEY = "octopus.chat.open";
     const LAST_KEY = "octopus.chat.lastChat";
     const SIZE_KEY = "octopus.chat.size";
-    const UNREAD_KEY = "octopus.chat.unread";
 
     const store = {
       get(k: string): string | null {
@@ -229,7 +230,7 @@ import Menu from "./Menu.astro";
       chats: [] as ChatInfo[],
       query: "",
       activeChatId: null as string | null,
-      unread: new Map<string, number>(),
+      unread: new ChatUnread(store),
       showArchived: false,
       conv: null as ChatConversation | null,
       // A new chat before its first message: the agent picked and the task it will carry.
@@ -244,24 +245,13 @@ import Menu from "./Menu.astro";
       offs: [] as Array<() => void>,
     };
 
-    try {
-      const saved = JSON.parse(store.get(UNREAD_KEY) ?? "{}") as Record<string, number>;
-      for (const [k, v] of Object.entries(saved)) if (v > 0) state.unread.set(k, v);
-    } catch {}
-
     function activeChat(): ChatInfo | undefined {
       return state.chats.find((c) => c.id === state.activeChatId);
     }
 
-    function saveUnread() {
-      store.set(UNREAD_KEY, JSON.stringify(Object.fromEntries(state.unread)));
-    }
-
     function updateUnreadBadge() {
       if (!unreadBadge) return;
-      let total = 0;
-      state.unread.forEach((n) => (total += n));
-      setCount(unreadBadge, total, {
+      setCount(unreadBadge, state.unread.total(), {
         pill: true,
         size: "sm",
         tone: "accent",
@@ -314,7 +304,7 @@ import Menu from "./Menu.astro";
 
     function rowHTML(c: ChatInfo): string {
       const st = rowState(c);
-      const unread = (state.unread.get(c.id) || 0) > 0;
+      const unread = state.unread.has(c.id);
       const side =
         st !== "idle"
           ? chatStateHTML(st)
@@ -431,6 +421,7 @@ import Menu from "./Menu.astro";
       } catch {
         return;
       }
+      if (state.unread.keepOnly(state.chats.map((c) => c.id))) updateUnreadBadge();
       renderRows();
       const c = activeChat();
       if (c) {
@@ -677,9 +668,7 @@ import Menu from "./Menu.astro";
       const c = state.chats.find((x) => x.id === id);
       if (!c) return;
       state.activeChatId = id;
-      state.unread.delete(id);
-      saveUnread();
-      updateUnreadBadge();
+      if (state.unread.clear(id)) updateUnreadBadge();
       store.set(LAST_KEY, id);
       openDrawer();
       mount({
@@ -792,11 +781,7 @@ import Menu from "./Menu.astro";
         case "message_added": {
           const m = ev.message;
           if (!m) return;
-          if (chatID !== state.activeChatId && m.role !== "user") {
-            state.unread.set(chatID, (state.unread.get(chatID) || 0) + 1);
-            saveUnread();
-            updateUnreadBadge();
-          }
+          if (state.unread.added(chatID, m.role, state.activeChatId)) updateUnreadBadge();
           if (c) {
             c.last_message_preview = (m.text || "").slice(0, PREVIEW_CHARS);
             c.last_message_at = m.created_at;
@@ -836,6 +821,7 @@ import Menu from "./Menu.astro";
           return;
         case "chat_deleted":
           state.chats = state.chats.filter((x) => x.id !== chatID);
+          if (state.unread.clear(chatID)) updateUnreadBadge();
           if (state.activeChatId === chatID) closeDrawer();
           else renderRows();
           return;
@@ -1093,6 +1079,13 @@ import Menu from "./Menu.astro";
     drawer.addEventListener("keydown", (e: KeyboardEvent) => {
       if (e.key !== "Escape" || chatMenu.isOpen() || e.defaultPrevented) return;
       closeDrawer();
+    });
+
+    // A view that shows a chat outside the panel (Nuevo caso) reads it: its dot and count go.
+    onReadingChat((id) => {
+      if (!state.unread.clear(id)) return;
+      updateUnreadBadge();
+      renderRows();
     });
 
     applySize();

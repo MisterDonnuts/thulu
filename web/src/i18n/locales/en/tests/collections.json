@@ -1,0 +1,224 @@
+{
+  "intro": "The library keeps the cases; each collection decides when and where they run.",
+  "intro_none": "Collections that belong to no project stay here. New ones are created inside a project.",
+  "new": "New collection",
+  "new_name": "New collection",
+  "copy_name": "{name} (copy)",
+  "copy_name_n": "{name} (copy {n})",
+  "duplicated": "Created {name}.",
+  "need_write": "Changing collections needs the developer role or higher.",
+  "empty": {
+    "title": "No collections yet",
+    "body": "A collection decides when and where the library's cases run. Create one with New collection."
+  },
+  "empty_none": {
+    "title": "No collections without a project",
+    "body": "Collections are created inside a project, which has the environments they run on."
+  },
+  "card": {
+    "unsaved": "Unsaved",
+    "unsaved_new": "New, unsaved",
+    "cases": {
+      "one": "1 case",
+      "other": "{count} cases"
+    },
+    "score": "{passed}/{total}",
+    "env_score": "{env} {score}",
+    "last_run": "Last run on {env}: {when}",
+    "no_runs": "no runs",
+    "empty": "empty",
+    "square_tip": "{when}: {passed}/{total}",
+    "square_tip_keys": "{tip}. {keys}",
+    "failed_key": "{key} failed",
+    "blocked_key": "{key} blocked",
+    "squares_label": "Last 10 runs, newest on the right",
+    "running": "running"
+  },
+  "name_label": "Name",
+  "name_required": "Give it a name.",
+  "name_taken": "This project already has a collection called {name}. Pick another name.",
+  "when_heading": "When it runs",
+  "when_hint": "click an option to change it",
+  "before": "Before: {value}",
+  "sentence": {
+    "deploy": "Runs {when} on {where}. If it fails, it {fail}.",
+    "schedule": "Runs {when}: {days} at {time}, on {where}. If it fails, it {fail}.",
+    "cron": "Runs {when}: {cron}, on {where}. If it fails, it {fail}.",
+    "manual": "Runs {when}, when someone clicks Run now, on {where}. If it fails, it {fail}."
+  },
+  "when": {
+    "deploy": "after every deploy",
+    "schedule": "on a schedule",
+    "manual": "only by hand"
+  },
+  "days": {
+    "daily": "every day",
+    "weekdays": "Monday to Friday",
+    "mondays": "on Mondays"
+  },
+  "fail": {
+    "task": "opens a task to investigate",
+    "warn": "only warns in the Summary"
+  },
+  "mode": {
+    "pick": "the cases you pick",
+    "all": "the whole library"
+  },
+  "where": {
+    "none": "where?",
+    "no_envs": "The project has no environments yet. Add them in Environments and accounts.",
+    "no_envs_none": "Without a project there are no environments to run on.",
+    "prod_sub": "Production: only the cases safe for it run"
+  },
+  "time": {
+    "other": "Another time…",
+    "other_label": "Time, Enter to apply it"
+  },
+  "cron_keep": "Keep {cron}",
+  "cron_days": "on {days}",
+  "cols_menu_no_project": "There are no collections without a project. They are created inside a project.",
+  "menu": {
+    "when": "When it runs",
+    "days": "Days",
+    "time": "Time",
+    "where": "Where it runs",
+    "fail": "If it fails",
+    "mode": "Which cases it runs"
+  },
+  "next": {
+    "line": "Next: {when}.",
+    "if_saved": "If you save, next: {when}.",
+    "deploy": "with the next deploy",
+    "deploy_of": "with the next deploy of {repos}",
+    "today": "today at {time}",
+    "tomorrow": "tomorrow at {time}",
+    "weekday": "{weekday} at {time}",
+    "day": "on {day} at {time}",
+    "no_env": "It won't run until you pick where."
+  },
+  "cases": {
+    "heading": "Cases",
+    "sentence_pick": "Runs {mode}.",
+    "sentence_all": "Runs {mode}, including cases added later.",
+    "add": "Add cases",
+    "prod_note": "On {prod} only the cases safe for production run: {safe} of {total}.",
+    "empty": "No cases yet. Add them here or from the Library, picking several at once.",
+    "empty_library": "Empty until the library has cases. Add them here or from the Library.",
+    "no_feature": "No feature",
+    "new_badge": "new",
+    "prod": "Prod",
+    "prod_title": "Also runs on Production",
+    "staging_only": "{where} only",
+    "staging_only_title": "Not safe for production: it doesn't run there",
+    "prod_skip": "doesn't run",
+    "archived": "archived, won't run",
+    "archived_title": "It's archived: it stays in the collection but won't run until it's back in the library.",
+    "remove": "Remove",
+    "remove_aria": "Remove {key} from {name}",
+    "put_back": "Put back"
+  },
+  "picker": {
+    "label": "Add cases from the library",
+    "search": "Title, key or feature",
+    "search_label": "Search cases",
+    "group_all": "Pick every case in {name}",
+    "some_in": "{count} of {total} already in",
+    "cases": {
+      "one": "1 case",
+      "other": "{count} cases"
+    },
+    "already": "already in",
+    "unsafe_title": "Not safe for production",
+    "no_match": "No case matches.",
+    "library_empty": "The library has no cases yet.",
+    "chosen": {
+      "one": "1 case picked",
+      "other": "{count} cases picked"
+    },
+    "choose": "Pick one or more cases",
+    "add": "Add cases",
+    "add_n": {
+      "one": "Add 1 case",
+      "other": "Add {count} cases"
+    }
+  },
+  "draft": {
+    "changed": {
+      "one": "You changed 1 thing. It keeps running as before until you save.",
+      "other": "You changed {count} things. It keeps running as before until you save."
+    },
+    "changed_idle": {
+      "one": "You changed 1 thing. It doesn't run yet; save to keep it.",
+      "other": "You changed {count} things. It doesn't run yet; save to keep them."
+    },
+    "label": {
+      "name": "Name:",
+      "when": "When:",
+      "where": "Where:",
+      "fail": "If it fails:",
+      "schedule": "Schedule:",
+      "days": "Days:",
+      "time": "Time:",
+      "cases": "Cases:"
+    },
+    "before_sr": "before:",
+    "after_sr": "now:",
+    "preset": "{days} at {time}",
+    "mode_counts": "(from {from} to {to} cases)",
+    "mode_counts_same": {
+      "one": "(the same case)",
+      "other": "(the same {count} cases)"
+    },
+    "added": {
+      "one": "added 1 ({keys})",
+      "other": "added {count} ({keys})"
+    },
+    "removed": {
+      "one": "removed 1 ({keys})",
+      "other": "removed {count} ({keys})"
+    },
+    "keys_more": "{keys} and {count} more",
+    "new_title": "New collection, it doesn't exist yet",
+    "new_body": {
+      "one": "{when}, with 1 case.",
+      "other": "{when}, with {count} cases."
+    },
+    "new_body_no_env": {
+      "one": "It won't run until you pick where. It has 1 case.",
+      "other": "It won't run until you pick where. It has {count} cases."
+    },
+    "will": {
+      "deploy": "It will run after every deploy on {where}",
+      "schedule": "It will run {days} at {time} on {where}",
+      "cron": "It will run on the schedule {cron} on {where}",
+      "manual": "It will run only when someone clicks Run now, on {where}"
+    },
+    "conflict": "Someone changed this collection while you were editing. Check the changes and save again.",
+    "discard": "Discard",
+    "save": "Save changes",
+    "create": "Create collection",
+    "saving": "Saving…",
+    "saved": "Changes saved"
+  },
+  "run": {
+    "no_cases": "The collection has no cases",
+    "started": "Running {name} on {where}.",
+    "see_runs": "See runs",
+    "skipped": "Didn't run on {where}: {error}",
+    "no_env": "Pick where it runs"
+  },
+  "more": {
+    "label": "More",
+    "menu_label": "More actions",
+    "rename": "Rename",
+    "duplicate": "Duplicate",
+    "delete": "Delete the collection"
+  },
+  "delete": {
+    "title": "Delete the collection {name}?",
+    "message": "Its runs stay in Runs.",
+    "confirm": "Delete collection",
+    "deleting": "Deleting…",
+    "deleted": "Deleted the collection {name}."
+  }
+}

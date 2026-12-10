@@ -241,7 +241,7 @@ func (d *Dispatcher) ApprovalsSettled(ctx context.Context, taskID string) {
 	t.Status = StatusIdle
 	if info, _ := stages.Get(t.Stage); info.AutoAdvance && next != "" {
 		d.systemComment(ctx, taskID, NoteOf("task.approvals.comments.settled_advancing", "stage", d.stageNote(t, next)))
-		d.autoAdvanceStage(ctx, t, taskID, t.Stage, 0, "")
+		d.autoAdvanceStage(ctx, t, taskID, t.Stage, auditedRun{})
 		return
 	}
 	d.setStatus(ctx, taskID, StatusIdle)

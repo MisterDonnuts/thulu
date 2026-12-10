@@ -19,10 +19,16 @@
 #     builds include ee/. A `-tags foss` build links a subset of the same modules.
 #   - The Go standard library and runtime, from the toolchain that runs this script.
 #   - npm: the "dependencies" of web/package.json, the only npm code that ends up in
-#     web/dist (embedded by web/embed.go). Their own dependencies and every
-#     devDependency run at build time and do not ship. A built web/dist
-#     holds the Astro client router, DOMPurify and the font
-#     files.
+#     web/dist (embedded by web/embed.go). Every devDependency runs at build time and
+#     does not ship. For most dependencies their own dependencies run at build time
+#     too (astro's do), so only the package itself is listed. The packages in
+#     WALK_DEPS ship their whole runtime closure into web/dist (@pierre/diffs bundles
+#     shiki, diff, hast-util-to-html and the rest into the Cambios tab's chunks), so
+#     the script walks their production "dependencies" through package-lock.json,
+#     resolving a name the way node does (the nearest node_modules up from the
+#     parent), skipping peers, once per name@version. A built web/dist holds the
+#     Astro client router, DOMPurify, the font files and @pierre/diffs with its
+#     dependencies.
 #
 # Exit status: 1 if a module has no license file or a license this script does not
 # recognise, or if a license looks copyleft; the file is still written, for review.
@@ -190,15 +196,49 @@ if [ ! -d web/node_modules ]; then
 	echo "third-party-notices: web/node_modules is missing; run 'npm ci' in web/" >&2
 	exit 2
 fi
-node -e '
+WALK_DEPS=${WALK_DEPS:-@pierre/diffs}
+WALK_DEPS=$WALK_DEPS node -e '
 const fs = require("fs");
 const pkg = JSON.parse(fs.readFileSync("web/package.json", "utf8"));
 const lock = JSON.parse(fs.readFileSync("web/package-lock.json", "utf8"));
+const packages = lock.packages || {};
+const walk = new Set((process.env.WALK_DEPS || "").split(/\s+/).filter(Boolean));
+const fail = (msg) => { console.error("third-party-notices: " + msg); process.exit(3); };
+// The lockfile key node would load "name" from, seen from the package at "from".
+function resolve(name, from) {
+  let base = from;
+  for (;;) {
+    const key = (base ? base + "/" : "") + "node_modules/" + name;
+    if (packages[key]) return key;
+    if (!base) return null;
+    const i = base.lastIndexOf("/node_modules/");
+    base = i >= 0 ? base.slice(0, i) : "";
+  }
+}
+const rows = new Map();
+function add(key, deep) {
+  const e = packages[key];
+  const name = key.slice(key.lastIndexOf("node_modules/") + "node_modules/".length);
+  const id = name + "@" + e.version;
+  if (rows.has(id)) return;
+  // The license goes last: an empty one must not shift the columns `read` splits on tabs.
+  rows.set(id, [name, e.version, "web/" + key, e.license || ""]);
+  if (!deep) return;
+  for (const dep of Object.keys(e.dependencies || {}).sort()) {
+    const k = resolve(dep, key);
+    if (!k) fail(dep + " (a dependency of " + name + ") is not in package-lock.json");
+    add(k, true);
+  }
+}
 for (const name of Object.keys(pkg.dependencies || {}).sort()) {
-  const e = (lock.packages || {})["node_modules/" + name];
-  if (!e) { console.error("third-party-notices: " + name + " is not in package-lock.json"); process.exit(3); }
-  console.log([name, e.version, e.license || ""].join("\t"));
-}' >"$tmp/npm"
+  const key = resolve(name, "");
+  if (!key) fail(name + " is not in package-lock.json");
+  add(key, walk.has(name));
+}
+const sorted = [...rows.values()].sort((a, b) =>
+  a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
+for (const r of sorted) console.log(r.join("\t"));
+' >"$tmp/npm"
 
 goroot=$(go env GOROOT)
 
@@ -208,7 +248,7 @@ goroot=$(go env GOROOT)
 {
 	printf '%s\n' "$goroot"
 	cut -f3 "$tmp/mods"
-	cut -f1 "$tmp/npm" | sed 's|^|web/node_modules/|'
+	cut -f3 "$tmp/npm"
 } | while IFS= read -r d; do
 	license_files "$d"
 done | while IFS= read -r f; do
@@ -233,8 +273,7 @@ while IFS='	' read -r path version dir; do
 done <"$tmp/mods"
 
 # --- npm ---------------------------------------------------------------------------
-while IFS='	' read -r name version declared; do
-	dir=web/node_modules/$name
+while IFS='	' read -r name version dir declared; do
 	installed=$(node -p "require('./$dir/package.json').version" 2>/dev/null || echo missing)
 	if [ "$installed" != "$version" ]; then
 		warn "$name: package-lock.json has $version, web/node_modules has $installed; run 'npm ci' in web/"
@@ -243,7 +282,22 @@ while IFS='	' read -r name version declared; do
 	# "(MPL-2.0 OR Apache-2.0)") is taken under Apache-2.0.
 	elect=
 	case $declared in *" OR "*Apache-2.0* | *Apache-2.0*" OR "*) elect=Apache-2.0 ;; esac
-	entry "npm:$name" "$version" "$dir" "$elect"
+	# A package with no license file but a "License" section in its README (lru_map) is
+	# credited with that section.
+	src=$dir
+	if [ -z "$(license_files "$dir")" ] && [ -f "$dir/README.md" ]; then
+		mkdir -p "$tmp/readme/$name"
+		awk '
+			/^#+[ \t]/ {
+				level = match($0, /[^#]/) - 1
+				if (on && level <= depth) exit
+				if (!on && tolower($0) ~ /licen[cs]e/) { on = 1; depth = level; next }
+			}
+			on { print }
+		' "$dir/README.md" >"$tmp/readme/$name/LICENSE.from-README"
+		if [ -s "$tmp/readme/$name/LICENSE.from-README" ]; then src=$tmp/readme/$name; fi
+	fi
+	entry "npm:$name" "$version" "$src" "$elect"
 	# The license banners of the shipped files, for packages whose license file has none.
 	# Every distinct one, sorted: grep -r walks a directory in the file system's order, so
 	# "the first banner" differed between APFS and ext4.

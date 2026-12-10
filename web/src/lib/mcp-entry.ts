@@ -21,6 +21,12 @@ export interface MCPEntry {
 
 const SCOPE_WORDS = ["read", "write", "admin"];
 
+// Off-ladder groups a server takes as one word inside a grant: octopus-api@write+boards+decisions
+// is everything write grants plus both groups whole, tools added to them later included. The other
+// off-ladder scopes (thulu-github "deploy", octopus-api "board" and "release") are granted tool by
+// tool. tools/octopus-api/server.js expands these words; change both together.
+const GROUP_WORDS: Record<string, string[]> = { "octopus-api": ["boards", "decisions"] };
+
 // Tools are "+"-separated because the stage is persisted as a comma-delimited
 // `thulu.mcp.default.<stage>` label; commas are still parsed for hand-edited compose files.
 // The scope keyword must be preserved: octopus-api grants read when none is present.
@@ -109,11 +115,12 @@ export function entryForSelection(
       size: covered.length,
     };
   }
+  const extras = collapseGroups(def, best.extras);
   const isDefault = best.scope !== null && best.scope === (def.default_scope ?? null);
   return {
     server,
-    scope: isDefault && best.extras.length === 0 ? null : best.scope,
-    tools: best.extras.length > 0 ? best.extras : null,
+    scope: isDefault && extras.length === 0 ? null : best.scope,
+    tools: extras.length > 0 ? extras : null,
   };
 }
 
@@ -131,6 +138,39 @@ export function entryForSave(
   return entryForSelection(def, server, loaded?.scope ?? null, selected);
 }
 
+// The tools a group word in a grant stands for: every tool whose scope is that word, on a server
+// that takes the word (GROUP_WORDS). Any other word is a tool name, as the server reads it.
+export function groupMembers(def: ToolDef | undefined, word: string): string[] {
+  if (!def || !(GROUP_WORDS[def.name] ?? []).includes(word)) return [];
+  const tools = def.tools ?? [];
+  if (tools.some((t) => t.name === word)) return [];
+  return tools.filter((t) => t.scope === word).map((t) => t.name);
+}
+
+// Splits a grant's extras into group words and tool names, so the grant line can name a group
+// instead of reading "boards" as a tool.
+export function splitGroupWords(
+  def: ToolDef | undefined,
+  names: string[],
+): { groups: string[]; tools: string[] } {
+  const groups = names.filter((n) => groupMembers(def, n).length > 0);
+  return { groups, tools: names.filter((n) => !groups.includes(n)) };
+}
+
+// A group whose every tool is ticked is written as its word, in the drawer's order: the grant
+// stays short and keeps getting the tools the server adds to the group later.
+function collapseGroups(def: ToolDef | undefined, names: string[]): string[] {
+  const picked = new Set(names);
+  const whole = toolGroups(def)
+    .map((g) => g.scope)
+    .filter((scope) => {
+      const members = groupMembers(def, scope);
+      return members.length > 0 && members.every((name) => picked.has(name));
+    });
+  const covered = new Set(whole.flatMap((w) => groupMembers(def, w)));
+  return [...whole, ...names.filter((n) => !covered.has(n))];
+}
+
 export function grantedTools(def: ToolDef, entry: MCPEntry | undefined): Set<string> {
   const out = new Set<string>();
   if (!entry) return out;
@@ -145,7 +185,11 @@ export function grantedTools(def: ToolDef, entry: MCPEntry | undefined): Set<str
       if (granted) out.add(tool.name);
     }
   }
-  for (const name of entry.tools ?? []) out.add(name);
+  for (const name of entry.tools ?? []) {
+    const members = groupMembers(def, name);
+    if (members.length === 0) out.add(name);
+    for (const member of members) out.add(member);
+  }
   return out;
 }
 

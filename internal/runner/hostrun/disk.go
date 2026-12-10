@@ -12,6 +12,12 @@ import (
 // links node_modules/.bin into itself). A tree too large to walk within limit gives what was counted
 // so far and done false.
 func diskSize(path string, limit time.Duration) (size int64, done bool) {
+	size, _, done = diskUsage(path, limit)
+	return size, done
+}
+
+// diskUsage is diskSize with the newest modification time among the files it counted.
+func diskUsage(path string, limit time.Duration) (size int64, newest time.Time, done bool) {
 	deadline := time.Now().Add(limit)
 	errStop := fs.SkipAll
 	n := 0
@@ -26,11 +32,23 @@ func diskSize(path string, limit time.Duration) (size int64, done bool) {
 		if d.Type().IsRegular() {
 			if info, ierr := d.Info(); ierr == nil {
 				size += info.Size()
+				if info.ModTime().After(newest) {
+					newest = info.ModTime()
+				}
 			}
 		}
 		return nil
 	})
-	return size, err == nil && !time.Now().After(deadline)
+	return size, newest, err == nil && !time.Now().After(deadline)
+}
+
+// mbOf is blocks of bsize bytes in MB.
+func mbOf(blocks, bsize uint64) int64 {
+	mb := blocks * bsize >> 20
+	if mb > math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return int64(mb)
 }
 
 // bytesText writes a size the way the runner's messages show it: "0.7 MB", "312 MB", "3.7 GB". A

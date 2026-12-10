@@ -4,6 +4,7 @@
     "runner_revoked": "runner {runner} was revoked",
     "protocol": "this runner speaks protocol {got}; the daemon takes {min} to {max}. Update the runner",
     "log_too_large": "a log chunk is limited to 4 MB",
+    "stdout_offset": "a chunk of a turn's output needs its offset, a whole number from 0",
     "no_output_dir": "this run has no output directory on the daemon",
     "task_mixes_runners": "a task's projects must all run on the same runner",
     "task_without_runner": "the task has no project on a runner",
@@ -23,7 +24,10 @@
     "steer_locked": "the agent's message queue stayed locked; the message waits for the next run",
     "steer_failed": "the machine could not hand the message to the agent ({result}); the message waits for the next run",
     "steer_timeout": "the machine did not take the message within 10 s; the message waits for the next run",
-    "turn_unfinished": "machine {runner} did not finish the chat turn in time: check that thulu runner run is still going there, then send the message again"
+    "turn_unfinished": "machine {runner} did not finish the chat turn in time: check that thulu runner run is still going there, then send the message again",
+    "diff_not_asked": "this job did not ask for the changes of project {project}",
+    "diff_wrong_range": "the changes sent for {project} are not of the range this job asked for",
+    "diff_off": "{project} has “Show changes in Thulu” off, so Thulu keeps none of its changes"
   },
   "log": {
     "output_dir": "create the run output directory {dir}",

@@ -477,7 +477,7 @@ func refinementOut(surface string) runOutput {
 func testDesignOut(test string) runOutput {
 	return runOutput{
 		code: map[string]string{"cart/cart_test.go": test},
-		out:  map[string]string{lockedTestsFile: "cart/cart_test.go\n"},
+		out:  map[string]string{lockedTestsFile: "cart/cart_test.go\n", "verdict.md": verdictPass},
 	}
 }
 
@@ -485,13 +485,35 @@ func verdictOut(body string) runOutput {
 	return runOutput{out: map[string]string{"verdict.md": body}}
 }
 
-// Refinement has no auditor in the catalog; a feature then waits for "Definition ready".
+// Refinement has no auditor in the catalog. Every type but chore and release then has its spec
+// reviewed; a feature waits there for "Definition ready".
 func (r *thuluRig) refine(t *testing.T, tk *Task, surface string) {
 	t.Helper()
-	r.play(t, tk, "refinement", "thulu-refiner", refinementOut(surface))
+	r.refineWith(t, tk, refinementOut(surface))
 }
 
-// Test design writes a test and locks it; it has no auditor either.
+func (r *thuluRig) refineWith(t *testing.T, tk *Task, o runOutput) {
+	t.Helper()
+	r.play(t, tk, "refinement", "thulu-refiner", o)
+	if r.get(t, tk.ID).Stage == "spec_review" {
+		r.reviewSpec(t, tk)
+	}
+}
+
+// The reviewer reads the spec and says continue; spec review has no auditor.
+func (r *thuluRig) reviewSpec(t *testing.T, tk *Task) {
+	t.Helper()
+	r.play(t, tk, "spec_review", "thulu-reviewer", verdictOut(verdictPass))
+}
+
+// AI review finds nothing and says continue.
+func (r *thuluRig) review(t *testing.T, tk *Task) {
+	t.Helper()
+	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+}
+
+// Test design writes a test, locks it and says continue (the column takes a verdict); it has no
+// auditor either.
 func (r *thuluRig) designTests(t *testing.T, tk *Task, test string) {
 	t.Helper()
 	r.play(t, tk, "test_design", "thulu-test-designer", testDesignOut(test))
@@ -568,9 +590,9 @@ func hasComment(t *testing.T, store *Store, taskID, part string) bool {
 	return slices.ContainsFunc(full.Comments, func(c Comment) bool { return strings.Contains(c.Body, part) })
 }
 
-// (a) A feature with UI walks every column: refinement and its approval, locked tests, development,
-// a draft PR at verification, AI review, agentic testing asking for a UX review decided later,
-// human review with the PR ready, the merge, the release and done.
+// (a) A feature with UI walks every column: refinement, the spec review and its approval, locked
+// tests, development, a draft PR on entering AI review, agentic testing asking for a UX review
+// decided later, human review with the PR ready, the merge, the release and done.
 func TestThuluFlowE2E_FeatureWithUI(t *testing.T) {
 	r := newThuluRig(t)
 	ctx := t.Context()
@@ -578,7 +600,7 @@ func TestThuluFlowE2E_FeatureWithUI(t *testing.T) {
 
 	r.personMove(t, tk, "refinement")
 	r.refine(t, tk, "ui")
-	if got := r.wantAt(t, tk, "refinement", StatusAwaitingApproval); !slices.Equal(got.FlowFlags, []string{"ui"}) {
+	if got := r.wantAt(t, tk, "spec_review", StatusAwaitingApproval); !slices.Equal(got.FlowFlags, []string{"ui"}) {
 		t.Fatalf("flow flags = %v, want [ui]", got.FlowFlags)
 	}
 	r.noMoreLaunches(t, "definition_ready pending")
@@ -589,13 +611,19 @@ func TestThuluFlowE2E_FeatureWithUI(t *testing.T) {
 		t.Fatal("test design left cart/cart_test.go unlocked")
 	}
 
-	r.develop(t, tk, map[string]string{"cart/cart.go": cartCode})
+	// Development runs the quality gates itself; the draft PR waits for AI review.
+	o := verdictOut(verdictPass)
+	o.code = map[string]string{"cart/cart.go": cartCode}
+	r.play(t, tk, "in_progress", "thulu-developer", o)
+	if prs := r.get(t, tk.ID).PRURLs; len(prs) != 0 {
+		t.Fatalf("a PR opened before AI review: %v", prs)
+	}
+	r.audit(t, tk, "in_progress", auditPass, "")
 	if draft, _, _ := r.gh.state(); !draft || r.get(t, tk.ID).PRURLs[r.pid] != thuluPRURL {
-		t.Fatalf("entering verification: draft=%v PRs=%v, want the draft PR", draft, r.get(t, tk.ID).PRURLs)
+		t.Fatalf("entering AI review: draft=%v PRs=%v, want the draft PR", draft, r.get(t, tk.ID).PRURLs)
 	}
 
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 
 	// The tester asks a person for a UX review in human review; testing itself is not held.
 	run, exit := r.next(t)
@@ -646,21 +674,21 @@ func TestThuluFlowE2E_FeatureWithUI(t *testing.T) {
 
 	r.personMove(t, rel, "done")
 	r.wantAt(t, tk, "done", StatusIdle)
-	want := []string{"refinement", "test_design", "in_progress", "verification", "ai_review", "testing", "readiness", "review", "release", "done"}
+	want := []string{"refinement", "spec_review", "test_design", "in_progress", "ai_review", "testing", "readiness",
+		"review", "release", "done"}
 	if got := stagesEntered(t, r.store, tk.ID); !slices.Equal(got, want) {
 		t.Errorf("stages entered = %v, want %v", got, want)
 	}
 	r.noMoreLaunches(t, "done")
 }
 
-// Up to AI review for a task that needs no approval to leave refinement.
+// Up to AI review for a task that needs no approval to leave the spec review.
 func (r *thuluRig) toAIReview(t *testing.T, tk *Task, surface string) {
 	t.Helper()
 	r.personMove(t, tk, "refinement")
 	r.refine(t, tk, surface)
 	r.designTests(t, tk, cartTest)
 	r.develop(t, tk, map[string]string{"cart/cart.go": cartCode})
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
 }
 
 // (b) A feature that touches no UI still runs agentic testing: the column has no skip_unless, and
@@ -674,8 +702,7 @@ func TestThuluFlowE2E_FeatureWithoutUIStillRunsTheTester(t *testing.T) {
 	r.approve(t, tk, "definition_ready")
 	r.designTests(t, tk, cartTest)
 	r.develop(t, tk, map[string]string{"cart/cart.go": cartCode})
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 	r.testNothingToSee(t, tk)
 
 	r.ready(t, tk)
@@ -728,8 +755,7 @@ func TestSkipUnlessUI_DeveloperTouchesUITheSpecDidNotMark(t *testing.T) {
 		"cart/cart.go":                     cartCode,
 		"web/src/components/CartTotal.tsx": "export const CartTotal = () => null;\n",
 	})
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 
 	r.test(t, tk, verdictOut(verdictPass))
 	r.ready(t, tk)
@@ -767,7 +793,7 @@ func TestSkipUnlessUI_UnreadableDiffRunsTheStage(t *testing.T) {
 	if _, err := r.store.Update(ctx, tk.ID, Patch{Stage: &ai, FlowFlags: &flags}); err != nil {
 		t.Fatal(err)
 	}
-	r.d.autoAdvanceStage(ctx, r.get(t, tk.ID), tk.ID, "ai_review", 0, "")
+	r.d.autoAdvanceStage(ctx, r.get(t, tk.ID), tk.ID, "ai_review", auditedRun{})
 	r.wantStage(t, tk, "testing")
 	if got := r.get(t, tk.ID); !slices.Equal(got.FlowFlags, []string{"api"}) {
 		t.Errorf("flow flags = %v: nothing confirmed UI, so the saved flags stay", got.FlowFlags)
@@ -787,8 +813,7 @@ func TestSkipUnlessUI_GoOnlyDiffSkipsTheStage(t *testing.T) {
 	r.approve(t, tk, "definition_ready")
 	r.designTests(t, tk, cartTest)
 	r.develop(t, tk, map[string]string{"cart/cart.go": cartCode})
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 
 	r.ready(t, tk)
 	r.wantAt(t, tk, "review", StatusIdle)
@@ -801,23 +826,24 @@ func TestSkipUnlessUI_GoOnlyDiffSkipsTheStage(t *testing.T) {
 	}
 }
 
-// (c) A chore has no test design and no agentic testing: its type skips them.
-func TestThuluFlowE2E_ChoreSkipsTestDesignAndTesting(t *testing.T) {
+// (c) A chore has no spec review, no test design and no agentic testing: its type skips them.
+func TestThuluFlowE2E_ChoreSkipsSpecReviewTestDesignAndTesting(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "chore")
-	if _, ok := tk.StageAssignments["test_design"]; ok {
-		t.Errorf("a chore got a test designer: %v", tk.StageAssignments)
+	for _, st := range []Stage{"spec_review", "test_design", "testing"} {
+		if _, ok := tk.StageAssignments[st]; ok {
+			t.Errorf("a chore got an agent in %s: %v", st, tk.StageAssignments)
+		}
 	}
 	r.personMove(t, tk, "refinement")
 	r.refine(t, tk, "ui")
 	r.develop(t, tk, map[string]string{"cart/cart.go": cartCode})
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 
 	r.ready(t, tk)
 	r.wantAt(t, tk, "review", StatusIdle)
 	r.noMoreLaunches(t, "a chore in human review")
-	want := []string{"refinement", "in_progress", "verification", "ai_review", "readiness", "review"}
+	want := []string{"refinement", "in_progress", "ai_review", "readiness", "review"}
 	if got := stagesEntered(t, r.store, tk.ID); !slices.Equal(got, want) {
 		t.Errorf("stages entered = %v, want %v", got, want)
 	}
@@ -898,15 +924,14 @@ func TestThuluFlowE2E_BugEditingALockedTestWaitsForAPerson(t *testing.T) {
 	r.noMoreLaunches(t, "test_change pending")
 
 	r.approve(t, tk, ApprovalKeyTestChange)
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
 	if now := r.lockedBlob(t, tk, "cart/cart_test.go"); now == "" || now == locked {
 		t.Errorf("after the approval the lock is %q, want the approved edit as baseline (was %q)", now, locked)
 	}
 }
 
-const verificationKickBack = "---\nverdict: kick_back\nreason: gates_failed\nkick_back_to: in_progress\n---\nTC-1 fails: Total(2, 3) returns 6.\n"
+const reviewKickBack = "---\nverdict: kick_back\nreason: review_blocking\nkick_back_to: in_progress\n---\nTC-1 fails: Total(2, 3) returns 6.\n"
 
-// (f) Verification sends the task back to Development twice; the third time the board's cap of two
+// (f) AI review sends the task back to Development twice; the third time the board's cap of two
 // returns blocks it where it is, with a comment saying who sent it back and why.
 func TestThuluFlowE2E_KickBackLimitBlocksOnTheThirdReturn(t *testing.T) {
 	r := newThuluRig(t)
@@ -917,12 +942,12 @@ func TestThuluFlowE2E_KickBackLimitBlocksOnTheThirdReturn(t *testing.T) {
 	r.develop(t, tk, map[string]string{"cart/cart.go": cartCode})
 
 	for i := 1; i <= 2; i++ {
-		r.play(t, tk, "verification", "thulu-verifier", verdictOut(verificationKickBack))
+		r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(reviewKickBack))
 		r.wantStage(t, tk, "in_progress")
 		r.develop(t, tk, map[string]string{"cart/cart.go": cartCode + fmt.Sprintf("\n// fix %d\n", i)})
 	}
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verificationKickBack))
-	r.wantAt(t, tk, "verification", StatusBlocked)
+	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(reviewKickBack))
+	r.wantAt(t, tk, "ai_review", StatusBlocked)
 	c := lastComment(t, r.store, tk.ID)
 	for _, part := range []string{"2 times", "allows 2", "Development", "TC-1 fails"} {
 		if !strings.Contains(c, part) {
@@ -932,14 +957,14 @@ func TestThuluFlowE2E_KickBackLimitBlocksOnTheThirdReturn(t *testing.T) {
 	if ev := eventsOf(t, r.store, tk.ID, EventKickBackLimit); len(ev) != 1 || ev[0]["to"] != "in_progress" {
 		t.Errorf("kick_back_limit events = %v", ev)
 	}
-	want := BlockInfo{Stage: "verification", Agent: "thulu-verifier", Cause: BlockKickBackLimit}
+	want := BlockInfo{Stage: "ai_review", Agent: "thulu-reviewer", Cause: BlockKickBackLimit}
 	if b := r.get(t, tk.ID).Block; b == nil || *b != want {
 		t.Errorf("block = %+v, want %+v", b, want)
 	}
 	r.noMoreLaunches(t, "blocked at the cap")
 }
 
-// (g) Mutants survive: verification sends the task to test design, not to Development, and the
+// (g) Mutants survive: AI review sends the task to test design, not to Development, and the
 // stronger test test design writes there becomes the locked baseline.
 func TestThuluFlowE2E_MutantsSurvivedGoBackToTestDesign(t *testing.T) {
 	r := newThuluRig(t)
@@ -950,7 +975,7 @@ func TestThuluFlowE2E_MutantsSurvivedGoBackToTestDesign(t *testing.T) {
 	first := r.lockedBlob(t, tk, "cart/cart_test.go")
 	r.develop(t, tk, map[string]string{"cart/cart.go": cartCode})
 
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(
+	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(
 		"---\nverdict: kick_back\nreason: mutants_survived\nkick_back_to: test_design\n---\n3 mutants survive in cart.go: a+b → a-b with 0.\n"))
 	r.wantStage(t, tk, "test_design")
 	if !hasComment(t, r.store, tk.ID, "mutants_survived") {
@@ -965,8 +990,7 @@ func TestThuluFlowE2E_MutantsSurvivedGoBackToTestDesign(t *testing.T) {
 	if a := approvalOf(t, r.store, tk.ID, ApprovalKeyTestChange); a != nil {
 		t.Errorf("test design's own rewrite asked a person: %+v", a)
 	}
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 	r.testNothingToSee(t, tk)
 	r.ready(t, tk)
 	r.wantAt(t, tk, "review", StatusIdle)
@@ -993,7 +1017,7 @@ func TestThuluFlowE2E_DevelopmentAuditorRedoesItsStage(t *testing.T) {
 		t.Fatalf("the second developer run started without the auditor's note; discussion: %q", run.discussion)
 	}
 	r.audit(t, tk, "in_progress", auditPass, "")
-	r.wantStage(t, tk, "verification")
+	r.wantStage(t, tk, "ai_review")
 	var redo map[string]any
 	for _, m := range eventsOf(t, r.store, tk.ID, EventStageEntered) {
 		if m["from"] == "in_progress" && m["to"] == "in_progress" {
@@ -1013,7 +1037,7 @@ func TestThuluFlowE2E_ChangesRequestedInReviewGoBackToDevelopment(t *testing.T) 
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
 	r.toAIReview(t, tk, "api")
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 	r.testNothingToSee(t, tk)
 	r.ready(t, tk)
 	at := r.wantAt(t, tk, "review", StatusIdle)
@@ -1031,8 +1055,7 @@ func TestThuluFlowE2E_ChangesRequestedInReviewGoBackToDevelopment(t *testing.T) 
 		t.Errorf("Development restarted without the reviewer's note; discussion: %q", run.discussion)
 	}
 	r.audit(t, tk, "in_progress", auditPass, "")
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 	r.testNothingToSee(t, tk)
 	r.ready(t, tk)
 	r.wantAt(t, tk, "review", StatusIdle)
@@ -1059,7 +1082,7 @@ func TestThuluFlowE2E_ChangesRequestedInReviewGoBackToDevelopment(t *testing.T) 
 func (r *thuluRig) toReadiness(t *testing.T, tk *Task) {
 	t.Helper()
 	r.toAIReview(t, tk, "api")
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 	r.testNothingToSee(t, tk)
 }
 
@@ -1077,17 +1100,17 @@ func TestThuluFlowE2E_ReadinessSendsBackToEachColumn(t *testing.T) {
 	}{
 		{"in_progress", "branch_behind", func(r *thuluRig, t *testing.T, tk *Task) {
 			r.develop(t, tk, map[string]string{"cart/cart.go": cartCode + "\n// rebased\n"})
-			r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
-			r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+			r.review(t, tk)
 			r.testNothingToSee(t, tk)
 		}},
-		{"verification", "reports_inconsistent", func(r *thuluRig, t *testing.T, tk *Task) {
-			r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
-			r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+		{"test_design", "reports_inconsistent", func(r *thuluRig, t *testing.T, tk *Task) {
+			r.designTests(t, tk, cartTest)
+			r.develop(t, tk, nil)
+			r.review(t, tk)
 			r.testNothingToSee(t, tk)
 		}},
 		{"ai_review", "review_shallow", func(r *thuluRig, t *testing.T, tk *Task) {
-			r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+			r.review(t, tk)
 			r.testNothingToSee(t, tk)
 		}},
 		{"testing", "evidence_missing", func(r *thuluRig, t *testing.T, tk *Task) {
@@ -1129,8 +1152,7 @@ func TestThuluFlowE2E_ReadinessBlocksOnTheSameReasonTwice(t *testing.T) {
 	r.play(t, tk, "readiness", "thulu-readiness", behind)
 	r.wantStage(t, tk, "in_progress")
 	r.develop(t, tk, map[string]string{"cart/cart.go": cartCode + "\n// round 2\n"})
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 	r.testNothingToSee(t, tk)
 
 	r.play(t, tk, "readiness", "thulu-readiness", behind)
@@ -1162,8 +1184,8 @@ func TestThuluFlowE2E_ReadinessBlocksOnTheSameReasonTwice(t *testing.T) {
 	r.wantStage(t, tk, "in_progress")
 }
 
-// (k) A reason a second round may fail for anew (failing gates) keeps only the board's cap.
-func TestThuluFlowE2E_GatesFailedTwiceStillMoves(t *testing.T) {
+// (k) A reason a second round may fail for anew (review findings) keeps only the board's cap.
+func TestThuluFlowE2E_ReviewFindingsTwiceStillMove(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
 	r.personMove(t, tk, "refinement")
@@ -1171,7 +1193,7 @@ func TestThuluFlowE2E_GatesFailedTwiceStillMoves(t *testing.T) {
 	r.designTests(t, tk, cartTest)
 	r.develop(t, tk, map[string]string{"cart/cart.go": cartCode})
 	for i := 1; i <= 2; i++ {
-		r.play(t, tk, "verification", "thulu-verifier", verdictOut(verificationKickBack))
+		r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(reviewKickBack))
 		r.wantStage(t, tk, "in_progress")
 		r.develop(t, tk, map[string]string{"cart/cart.go": cartCode + fmt.Sprintf("\n// fix %d\n", i)})
 	}
@@ -1183,7 +1205,7 @@ func TestThuluFlowE2E_TestingWithoutVerdictBlocks(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
 	r.toAIReview(t, tk, "api")
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 	r.play(t, tk, "testing", "thulu-agentic-tester", runOutput{out: map[string]string{
 		"_index.md":  "# Testing\n\nverdict: kick_back\nkick_back_to: in_progress\n\nTC-2 fails on mobile.\n",
 		"comment.md": "Back to Development: TC-2 fails on mobile.",
@@ -1210,7 +1232,7 @@ func TestThuluFlowE2E_RefinerSkipsTestDesignAndAPersonBringsItBack(t *testing.T)
 	ctx := t.Context()
 	tk := r.newTask(t, "bug")
 	r.personMove(t, tk, "refinement")
-	r.play(t, tk, "refinement", "thulu-refiner", refinementSkipping("api", "test_design", "a log message changes, nothing to test"))
+	r.refineWith(t, tk, refinementSkipping("api", "test_design", "a log message changes, nothing to test"))
 
 	r.develop(t, tk, map[string]string{"cart/cart.go": cartCode})
 	if added := eventsOf(t, r.store, tk.ID, EventStageSkipAdded); len(added) != 1 ||
@@ -1221,7 +1243,6 @@ func TestThuluFlowE2E_RefinerSkipsTestDesignAndAPersonBringsItBack(t *testing.T)
 		skipped[0]["stage"] != "test_design" || skipped[0]["task_skip"] != true {
 		t.Errorf("stage_skipped = %v", skipped)
 	}
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
 
 	// The reviewer is running when the person decides; its run outlives the move.
 	reviewer, exit := r.next(t)
@@ -1241,16 +1262,15 @@ func TestThuluFlowE2E_RefinerSkipsTestDesignAndAPersonBringsItBack(t *testing.T)
 
 	r.designTests(t, tk, cartTest)
 	r.develop(t, tk, map[string]string{"cart/cart.go": cartCode + "\n// rounding\n"})
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 	r.testNothingToSee(t, tk)
 	r.ready(t, tk)
 	got := r.wantAt(t, tk, "review", StatusIdle)
 	if len(got.StageSkips) != 0 {
 		t.Errorf("skips = %+v, want none", got.StageSkips)
 	}
-	want := []string{"refinement", "in_progress", "verification", "ai_review", "test_design", "in_progress",
-		"verification", "ai_review", "testing", "readiness", "review"}
+	want := []string{"refinement", "spec_review", "in_progress", "ai_review", "test_design", "in_progress",
+		"ai_review", "testing", "readiness", "review"}
 	if entered := stagesEntered(t, r.store, tk.ID); !slices.Equal(entered, want) {
 		t.Errorf("stages entered = %v, want %v", entered, want)
 	}
@@ -1270,15 +1290,14 @@ func TestThuluFlowE2E_UIDiffRemovesATaskSkip(t *testing.T) {
 	r.testingOnlyForUI(t)
 	tk := r.newTask(t, "feature")
 	r.personMove(t, tk, "refinement")
-	r.play(t, tk, "refinement", "thulu-refiner", refinementSkipping("ui", "testing", "only the wording of a label changes"))
+	r.refineWith(t, tk, refinementSkipping("ui", "testing", "only the wording of a label changes"))
 	r.approve(t, tk, "definition_ready")
 	r.designTests(t, tk, cartTest)
 	r.develop(t, tk, map[string]string{
 		"cart/cart.go":                     cartCode,
 		"web/src/components/CartTotal.tsx": "export const CartTotal = () => null;\n",
 	})
-	r.play(t, tk, "verification", "thulu-verifier", verdictOut(verdictPass))
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 	r.test(t, tk, verdictOut(verdictPass))
 	got := r.get(t, tk.ID)
 	if !slices.Equal(got.FlowFlags, []string{"ui"}) {
@@ -1310,7 +1329,7 @@ func TestThuluFlowE2E_UnreadableDiffRemovesATaskSkip(t *testing.T) {
 	if _, err := r.store.Update(ctx, tk.ID, Patch{Stage: &ai, FlowFlags: &flags}); err != nil {
 		t.Fatal(err)
 	}
-	r.d.autoAdvanceStage(ctx, r.get(t, tk.ID), tk.ID, "ai_review", 0, "")
+	r.d.autoAdvanceStage(ctx, r.get(t, tk.ID), tk.ID, "ai_review", auditedRun{})
 	r.wantStage(t, tk, "testing")
 	removed := eventsOf(t, r.store, tk.ID, EventStageSkipRemoved)
 	if len(removed) != 1 || removed[0]["cause"] != SkipCauseDiffUnreadable {
@@ -1318,8 +1337,9 @@ func TestThuluFlowE2E_UnreadableDiffRemovesATaskSkip(t *testing.T) {
 	}
 }
 
-// The catalog audits Development and Testing on every run, whatever the risk, and no other column:
-// play fails on an auditor launch where none is expected, so walking the flow checks both halves.
+// The catalog audits Development and Testing on every run, whatever the risk, and no other column,
+// spec review included: play fails on an auditor launch where none is expected, so walking the flow
+// checks both halves.
 func TestThuluFlowE2E_AuditorsRunOnDevelopmentAndTestingOnly(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
@@ -1338,7 +1358,7 @@ func TestThuluFlowE2E_WaivingTheNeedsPersonCasesStartsReadiness(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
 	r.toAIReview(t, tk, "api")
-	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
+	r.review(t, tk)
 	if _, err := r.store.AddTestCases(t.Context(), tk.ID, "agent:thulu-test-designer", []TestCase{
 		{Title: "Signs in with an emailed code"}, {Title: "Deletes the account"},
 	}); err != nil {
@@ -1363,4 +1383,101 @@ Two cases need a person.
 	}
 	r.ready(t, tk)
 	r.wantAt(t, tk, "review", StatusIdle)
+}
+
+// (m) Test design finds a contradiction in a spec whose "Definition ready" is approved and sends the
+// task back to refinement with return: here. The refiner rewrites the spec and the task returns
+// straight to test design: the spec review does not run again and nobody is asked again.
+func TestThuluFlowE2E_SpecChangeAfterDefinitionReadyDoesNotAskAgain(t *testing.T) {
+	r := newThuluRig(t)
+	tk := r.newTask(t, "feature")
+	r.personMove(t, tk, "refinement")
+	r.refine(t, tk, "api")
+	r.approve(t, tk, "definition_ready")
+	approved := approvalOf(t, r.store, tk.ID, "definition_ready")
+
+	r.play(t, tk, "test_design", "thulu-test-designer", verdictOut("---\nverdict: kick_back\nreason: spec_test_conflict\n"+
+		"kick_back_to: refinement\nreturn: here\n---\nAC-2 says Total rounds to cents, AC-3 says it truncates.\n"))
+	r.wantStage(t, tk, "refinement")
+	if l := r.store.GetReturnLane(t.Context(), tk.ID); l == nil || l.ReturnTo != "test_design" {
+		t.Fatalf("lane = %+v, want one back to test design", l)
+	}
+	r.play(t, tk, "refinement", "thulu-refiner", runOutput{out: map[string]string{
+		"flags.yaml": "surface: [api]\nrisk: low\nsize: S\n",
+		"comment.md": "Spec rewritten: Total rounds to cents; AC-3 is gone.",
+	}})
+	r.wantStage(t, tk, "test_design")
+	r.designTests(t, tk, cartTest)
+	r.wantStage(t, tk, "in_progress")
+
+	var asked []Approval
+	list, err := r.store.ListApprovals(t.Context(), tk.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range list {
+		if a.Key == "definition_ready" {
+			asked = append(asked, a)
+		}
+	}
+	if len(asked) != 1 || asked[0].ID != approved.ID || asked[0].Status != ApprovalApproved {
+		t.Errorf("definition_ready approvals = %+v, want the first one, still approved", asked)
+	}
+	want := []string{"refinement", "spec_review", "test_design", "refinement", "test_design", "in_progress"}
+	if got := stagesEntered(t, r.store, tk.ID); !slices.Equal(got, want) {
+		t.Errorf("stages entered = %v, want %v", got, want)
+	}
+	moves := eventsOf(t, r.store, tk.ID, EventStageEntered)
+	if back := moves[4]; back["via"] != ViaReturnLane || !slices.Equal(asStrings(back["passed"]), []string{"spec_review"}) {
+		t.Errorf("refinement → test_design = %v, want via return_lane passing spec_review", back)
+	}
+}
+
+// (n) Agentic testing sends the task back to Development with return: here. The fix is small, so
+// the task returns straight to testing past AI review. Before it leaves the last control column,
+// AI review runs once more on the new code; then the task goes on to human review.
+func TestThuluFlowE2E_AIReviewRechecksAFixThatSkippedIt(t *testing.T) {
+	r := newThuluRig(t)
+	tk := r.newTask(t, "bug")
+	r.toAIReview(t, tk, "api")
+	r.review(t, tk)
+	r.play(t, tk, "testing", "thulu-agentic-tester", verdictOut("---\nverdict: kick_back\nreason: qa_failed\n"+
+		"kick_back_to: in_progress\nreturn: here\n---\nTC-1 fails: Total(2, 3) returns 6.\n"))
+	r.wantStage(t, tk, "in_progress")
+
+	r.develop(t, tk, map[string]string{"cart/cart.go": cartCode + "\n// fixed\n"})
+	r.testNothingToSee(t, tk)
+	r.ready(t, tk)
+	r.wantStage(t, tk, "ai_review")
+	if l := r.store.GetReturnLane(t.Context(), tk.ID); l == nil || !l.Recheck || l.ReturnTo != "review" {
+		t.Fatalf("lane = %+v, want a recheck back to human review", l)
+	}
+	r.review(t, tk)
+	r.wantAt(t, tk, "review", StatusIdle)
+	r.noMoreLaunches(t, "human review after the recheck")
+
+	want := []string{"refinement", "spec_review", "test_design", "in_progress", "ai_review", "testing",
+		"in_progress", "testing", "readiness", "ai_review", "review"}
+	if got := stagesEntered(t, r.store, tk.ID); !slices.Equal(got, want) {
+		t.Fatalf("stages entered = %v, want %v", got, want)
+	}
+	moves := eventsOf(t, r.store, tk.ID, EventStageEntered)
+	if jump := moves[7]; jump["via"] != ViaReturnLane || !slices.Equal(asStrings(jump["passed"]), []string{"ai_review"}) {
+		t.Errorf("in_progress → testing = %v, want via return_lane passing ai_review", jump)
+	}
+	if recheck := moves[9]; recheck["via"] != ViaRecheck || recheck["return_to"] != "review" {
+		t.Errorf("readiness → ai_review = %v, want via recheck returning to review", recheck)
+	}
+	var keys []string
+	for _, c := range commentsOfTask(t, r.store, tk.ID) {
+		keys = append(keys, c.Key)
+	}
+	for _, k := range []string{"task.comments.return_lane_back", "task.comments.recheck_before_leaving", "task.comments.recheck_passed"} {
+		if !slices.Contains(keys, k) {
+			t.Errorf("notes = %v, want %s", keys, k)
+		}
+	}
+	if n := r.store.CountKickBacks(t.Context(), tk.ID); n != 1 {
+		t.Errorf("kick backs = %d, want the tester's send-back only: a recheck is not one", n)
+	}
 }

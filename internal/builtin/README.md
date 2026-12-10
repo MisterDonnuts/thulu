@@ -57,6 +57,7 @@ bumped, before the next release.
 | `octopus-task-workflow` | `octopus-api` | questions and blockers, approvals and requested changes, comments and mentions, body sections, subtasks and dependencies |
 | `octopus-refinement` | `octopus-api` | getting a task ready to work on: goal, Definition of Done, cases, routing, how to split it |
 | `octopus-observability` | `octopus-api` | mappings of the fixed signals, dashboards of custom metrics, what to report when telemetry is missing |
+| `octopus-boards` | `octopus-api` | administering boards from a chat: read first, clone or blank, what each column property does, task types and their skips versus one task's skip, automations, moving and relaunching tasks, reading runs and usage, what waits for Confirm |
 | `octopus-token-optimizer` | none (`when: token_optimizer`) | delegating large reads to a cheaper model with `octopus-delegate`, and what to check before editing |
 
 The examples that come with a skill are validated in its tool's tests
@@ -109,20 +110,21 @@ workshop/
 | `changelog-writer` | agent | `in_progress` | writes the CHANGELOG entry of the branch, with `changelog-style` |
 | `thulu-refiner` | agent | `refinement` | Thulu flow: explores, reproduces, asks at most 5 questions, writes the spec and `flags.yaml` (surface, risk, size and the later columns the task skips, each with a reason); writes no files and no TC-n (`octopus-test-cases` is off) |
 | `thulu-test-designer` | agent | `test_design` | Thulu flow: classifies feature/bug/refactor, writes tests red by assertion (or characterization in green), stubs marked `thulu:stub`, TC-n, user tasks and `locked-tests.txt` |
-| `thulu-developer` | agent | `in_progress` | Thulu flow: implements against the locked tests and ends with `verdict.md` (`block` with `spec_test_conflict` or `nothing_to_change` when it must stop); its stage needs `agent_verdict` |
-| `thulu-verifier` | agent | `verification` | Thulu flow: runs `thulu-gates` on the new code, triages the report and writes `verdict.md`; critical mutants go back to `test_design`, the rest to `in_progress` |
-| `thulu-reviewer` | agent | `ai_review` | Thulu flow: reviews against the spec, refutes every candidate finding with a subagent and publishes a `COMMENT` review on the draft PR |
+| `thulu-developer` | agent | `in_progress` | Thulu flow: implements against the locked tests, runs `thulu-gates` itself (doctor, one run with `--reuse`), attaches `report.json` and `report.md`, triages failures and findings, and ends with `verdict.md` (`block` with `spec_test_conflict`, `nothing_to_change` or `gate_config_changed` when it must stop); its stage needs `agent_verdict` |
+| `thulu-verifier` | agent | `verification` | not in the Thulu flow; for custom boards that keep a Verification column: runs `thulu-gates` on the new code, triages the report and writes `verdict.md`; critical mutants go back to `test_design`, the rest to `in_progress` |
+| `thulu-reviewer` | agent | `spec_review`, `ai_review` | Thulu flow: in Spec review (the column that holds a feature's "Definition ready" approval) reads the spec against today's code before tests exist, read-only and without a PR; in AI review reviews the diff against the spec, reads Development's gate report instead of re-running the gates, refutes every candidate finding with a subagent and publishes a `COMMENT` review on the draft PR |
 | `thulu-agentic-tester` | agent | `testing` | Thulu flow: tests like a manual QA through `thulu-browser` (functional, visual, blind user, timings, accessibility) and asks for `ux_review` when the usability check fails |
-| `thulu-readiness` | agent | `readiness` | Thulu flow: read-only last check before human review; branch up to date and mergeable, commit rules, no debug, evidence or secret files, spec and answers met, test cases run on the current head with evidence, earlier reports consistent; sends back to `in_progress`, `verification`, `ai_review` or `testing`, or blocks |
+| `thulu-readiness` | agent | `readiness` | Thulu flow: read-only last check before human review; branch up to date and mergeable, commit rules, no debug, evidence or secret files, spec and answers met, test cases run on the current head with evidence, earlier reports consistent; sends back to `in_progress` (a gate report that does not hold up included), `ai_review` or `testing`, or blocks |
 | `thulu-release` | agent | `release` | Thulu flow: confirms what reached production, runs production-safe smoke and watches health; in batch mode deploys only after the `deploy_prod` approval |
+| `thulu-manager` | agent | `chat` | manages boards and tasks for a person from a chat: boards, columns, types, automations, moves, relaunches, run logs and costs; grants `octopus-api@write+boards+decisions` plus the cross-board tools, sits in no flow, and with Act for me its deletes, agent edits and decisions wait for the person's Confirm |
 | `changelog-style` | skill | | Keep a Changelog entries people read |
 | `spec-writing` | skill | | exploration budget, ambiguity sweep, questions, sections and their slugs, surface/size/risk, splitting, Ready check |
 | `test-design` | skill | | red for the right reason, oracles from the spec, mocks at boundaries, properties, characterization, flakiness, TC-n, user tasks, the `test-plan` section |
 | `implementation-discipline` | skill | | locked tests, small verified steps, revert after two failed fixes, no suppressions, size budget, typed stop |
 | `quality-review` | skill | | how any stage auditor judges a run: checks with evidence, sampled claims, no default to continue; `auditor.sh` loads it by name when the auditor's stage skills include it |
 
-The Thulu flow agents grant MCP tools by explicit list (never a bare
-`octopus-api@write`), run their auditor with `quality-review` and more turns
+The Thulu flow agents (tag `flow`) grant MCP tools by explicit list (never a
+bare `octopus-api@write`), run their auditor with `quality-review` and more turns
 than the default 5, only when the run shows a signal (`"mode": "signals"`, see
 `internal/task/audit_signals.go`), and write the spec into body sections other agents read
 by slug: `goal`, `context`, `acceptance-criteria`, `interface`,
@@ -130,11 +132,11 @@ by slug: `goal`, `context`, `acceptance-criteria`, `interface`,
 `assumptions`, `clarifications`, `test-persona`, `bug-behavior`, then
 `test-plan` and `user-tasks` from test design.
 
-Skills of the verification, review, testing, readiness and release agents:
+Skills of the gates, review, testing, readiness and release agents:
 
 | Skill | Agent | What it teaches |
 |---|---|---|
-| `quality-gates` | `thulu-verifier` | running `thulu-gates` and reading `report.json`, what blocks per check, the four causes of a red test, triaging findings without closing high ones, which `verdict.md` and where a kick_back goes (critical mutants to `test_design`, the rest to `in_progress`) |
+| `quality-gates` | `thulu-developer`, `thulu-verifier` | running `thulu-gates` and reading `report.json`, what blocks per check, the four causes of a red test, triaging findings without closing high ones, which `verdict.md` and where a kick_back goes (critical mutants to `test_design`, the rest to `in_progress`) |
 | `code-review` | `thulu-reviewer` | spec check per criterion, dimensions as a guide, one refuting subagent per candidate finding, zero findings as a valid result, severities, re-reviews, publishing a `COMMENT` review on the draft PR |
 | `agentic-testing` | `thulu-agentic-tester` | the five passes (functional and exploratory, visual, blind user and Nielsen heuristics, interleaved timings, `a11y_scan` and keyboard), k/3 with a named oracle, what blocks, the `ux_review` approval |
 | `production-readiness` | `thulu-readiness` | `git fetch` plus `git merge-tree` for freshness (with a temporary object dir where `.git` is read-only), commit rules, forbidden files and secret patterns, a row per criterion and answer, test case runs on the current head and the written authorization a skipped case needs, report consistency, nits, the verdict table per send-back target and the repeated send-back rule |
@@ -186,4 +188,4 @@ a board never names an agent the same apply failed to write.
 
 | Flow | Columns | Types |
 |---|---|---|
-| `thulu` | backlog, refinement, test design, development, verification, AI review, agentic testing, human review, release, done; at most 2 send-backs | `feature` (default), `bug`, `chore` (skips test design and agentic testing), `release` (backlog to release, run by `thulu-release`) |
+| `thulu` | backlog, refinement, spec review, test design, development (runs the quality gates), AI review, agentic testing, production readiness, human review, release, done; at most 2 send-backs | `feature` (default), `bug`, `chore` (skips spec review, test design and agentic testing), `release` (backlog to release, run by `thulu-release`) |

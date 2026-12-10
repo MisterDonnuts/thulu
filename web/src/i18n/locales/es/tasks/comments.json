@@ -1,7 +1,7 @@
 {
   "title": "Comentarios",
   "filter_label": "Qué mostrar",
-  "reply_placeholder": "Escribí un comentario. Poné @ para preguntarle a un agente.",
+  "reply_placeholder": "Escribí un comentario…",
   "attach_title": "Adjuntar un archivo. También podés pegarlo o soltarlo en la caja.",
   "attach": "Adjuntar",
   "post": "Comentar",
@@ -10,7 +10,7 @@
   "post_failed_detail": "No se pudo publicar el comentario: {error}. Tu texto sigue acá.",
   "empty": "Todavía no hay comentarios.",
   "notify": {
-    "off_title": "Esta corrida no acepta mensajes en vivo: puede ser una imagen del agente anterior al canal de conversación, un engine sin input por stream, o que el daemon se haya reiniciado mientras corría.",
+    "off_title": "Esta corrida no acepta mensajes en vivo: puede ser una imagen del agente anterior al canal de conversación, o un engine sin input por stream. El comentario queda en el hilo, Thulu lo avisa ahí, y la próxima corrida lo lee.",
     "off_named": "No se le puede avisar a {agent}",
     "off_unnamed": "No se le puede avisar al agente",
     "on_title": "Le llega como un mensaje en la conversación que ya está teniendo. Lo lee al terminar el turno en curso; no lo interrumpe.",
@@ -25,14 +25,13 @@
   "threads": {
     "label": "Hilo que empezó {who}",
     "reply_label": "Responder en este hilo",
+    "placeholder": "Responder…",
     "update_failed": "No se pudo actualizar el hilo",
     "apply_failed": "No se pudo mandar el hilo",
     "applied": "Le mandamos el hilo al agente de la etapa",
     "resolved": "Hilo resuelto",
     "reopened": "Hilo reabierto",
-    "reply_failed_detail": "No se pudo publicar la respuesta: {error}. Tu texto sigue acá.",
-    "placeholder_to": "Respondé. Le llega a @{agent}, salvo que nombres a otro con @.",
-    "placeholder_none": "Respondé. Poné @ para preguntarle a un agente."
+    "reply_failed_detail": "No se pudo publicar la respuesta: {error}. Tu texto sigue acá."
   },
   "subtask_title_fallback": "Seguir un hilo",
   "subtask_body": "De un hilo de {author} en [{title}]({link}):",
@@ -65,8 +64,7 @@
   "empty_filter": "Todavía no hay nada en {filter}.",
   "sort_label": "Orden",
   "summary": {
-    "one": "{count} hilo · los agentes responden acá cuando los nombrás con @",
-    "other": "{count} hilos · los agentes responden acá cuando los nombrás con @"
-  },
-  "hint": "Para cambiar adónde va la tarea, usá Devolver, Mover o Volver a correr en el menú ⋯. Te piden el motivo y lo publican acá."
+    "one": "{count} hilo",
+    "other": "{count} hilos"
+  }
 }

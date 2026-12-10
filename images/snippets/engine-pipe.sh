@@ -56,8 +56,12 @@ _thulu_engine_pipe() {
   trap '_thulu_engine_forward INT' INT # i18n-ignore a trap handler, not a message
   trap '_thulu_engine_forward HUP' HUP # i18n-ignore a trap handler, not a message
   # Job control gives the background job a process group of its own, led by its pid.
+  # stderr opens the fifo on its own (not 2>&1): node puts its stderr in non-blocking mode, and
+  # that flag belongs to the open, not the fd. Shared with stdout, it reached a `cat` copying the
+  # engine's stdout (engine_session_guard), which quit with EAGAIN on the first line longer than
+  # the fifo holds.
   set -m
-  "$@" >"$fifo" 2>&1 &
+  "$@" >"$fifo" 2>"$fifo" &
   _THULU_ENGINE_PGID=$!
   set +m
   while :; do

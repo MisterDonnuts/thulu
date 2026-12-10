@@ -427,6 +427,10 @@ export interface ThreadActionsInput {
   canHide?: boolean;
   // The thread is a moment of a stage visit, so Activity can show it.
   seeActivity?: boolean;
+  // False when replying already hands the thread over, or it went and nobody wrote since.
+  offerSend?: boolean;
+  // False when the thread keeps its reply box open at the bottom.
+  offerReply?: boolean;
 }
 
 // The links under a thread's first comment: Reply, Resolve, Send to the agent, Make subtask, Hide,
@@ -434,7 +438,9 @@ export interface ThreadActionsInput {
 export function threadActionsHTML(a: ThreadActionsInput): string {
   const btn = (attrs: Attrs, label: string, title?: string) =>
     buttonHTML({ label, variant: "link", cls: "act-btn", title, attrs });
-  const out = [btn({ "data-thread-reply": a.id }, t("lib.activity.thread.reply"))];
+  const out: string[] = [];
+  if (a.offerReply !== false)
+    out.push(btn({ "data-thread-reply": a.id }, t("lib.activity.thread.reply")));
   if (a.replies > 0) {
     out.push(
       btn(
@@ -442,7 +448,7 @@ export function threadActionsHTML(a: ThreadActionsInput): string {
         a.resolved ? t("lib.activity.thread.reopen") : t("lib.activity.thread.resolve"),
       ),
     );
-    if (!a.resolved) {
+    if (!a.resolved && a.offerSend !== false) {
       // aria-disabled, not disabled, so the title still shows on hover.
       out.push(
         a.agent
@@ -477,7 +483,6 @@ export function applyFormHTML(rootID: string, agent: string, note: string): stri
     label: t("lib.activity.thread.apply_note_label", { agent }),
     placeholder: t("lib.activity.thread.apply_note_placeholder"),
     value: note,
-    audience: t("lib.activity.thread.apply_hint", { agent }),
     cancel: true,
     cancelAttrs: { "data-thread-apply-cancel": rootID },
     submitLabel: t("lib.activity.thread.send_to", { agent }),

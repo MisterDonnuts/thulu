@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/MisterDonnuts/thulu/internal/auth"
@@ -288,6 +289,84 @@ func TestThreads_ApplySaysTheSessionAgentIsGone(t *testing.T) {
 	}
 }
 
+func TestThreads_ResumeRefusesBeforeTheReplyPosts(t *testing.T) {
+	t.Parallel()
+	rig := newRunScopeRig(t)
+	root, _ := postComment(t, rig, rig.a, map[string]any{"body": "the tests gate cannot finish"})
+	before := len(commentsOf(t, rig, rig.a))
+
+	if _, code := postComment(t, rig, rig.a, map[string]any{"body": "skip them", "resume": true}); code != http.StatusBadRequest {
+		t.Errorf("resume without a thread = %d, want 400", code)
+	}
+	if w := keyDo(t, rig.h, http.MethodPost, "/tasks/"+rig.a+"/comments", rig.keyA,
+		map[string]any{"body": "skip them", "parent_id": root.ID, "resume": true}); w.Code != http.StatusForbidden {
+		t.Errorf("a run key resumed a stage: %d", w.Code)
+	}
+	if _, code := postComment(t, rig, rig.a, map[string]any{"body": "skip them", "parent_id": "nope", "resume": true}); code != http.StatusNotFound {
+		t.Errorf("resume on an unknown thread = %d, want 404", code)
+	}
+	w := postJSONAuth(t, rig.h, "/tasks/"+rig.a+"/comments", rig.token,
+		map[string]any{"body": "skip them", "parent_id": root.ID, "resume": true})
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "first agent reads it") {
+		t.Fatalf("resume on a task that never ran = %d: %s", w.Code, w.Body.String())
+	}
+	if after := len(commentsOf(t, rig, rig.a)); after != before {
+		t.Errorf("a refused resume left a reply: %d → %d comments", before, after)
+	}
+}
+
+func TestThreads_ResumePostsTheReplyAndHandsTheThreadOver(t *testing.T) {
+	t.Parallel()
+	rig := newRunScopeRig(t)
+	ctx := t.Context()
+	root, _ := postComment(t, rig, rig.a, map[string]any{"body": "the tests gate cannot finish on base or head"})
+
+	running, runID := task.StatusRunning, "ctr-live"
+	if _, err := rig.srv.taskStore.Update(ctx, rig.a, task.Patch{
+		Status: &running, CurrentRunID: &runID,
+		StageAssignments: map[task.Stage]string{"backlog": "backend", "in_progress": "backend"},
+	}); err != nil {
+		t.Fatalf("seed the run: %v", err)
+	}
+	rig.srv.taskDispatcher = task.NewDispatcher(rig.srv.taskStore, liveRunLauncher{runID: runID},
+		rig.srv.projectStore, nil, nil).WithBoards(rig.srv.boards)
+
+	w := postJSONAuth(t, rig.h, "/tasks/"+rig.a+"/comments", rig.token,
+		map[string]any{"body": "skip the broken tests", "parent_id": root.ID, "resume": true})
+	if w.Code != http.StatusCreated {
+		t.Fatalf("resume = %d: %s", w.Code, w.Body.String())
+	}
+	var got struct {
+		ID       string               `json:"id"`
+		ParentID string               `json:"parent_id"`
+		Notice   *task.ConverseResult `json:"notice"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.ParentID != root.ID || got.Notice == nil || got.Notice.Delivery != task.DeliveryQueued || got.Notice.Agent == "" {
+		t.Errorf("resume answered %+v (notice %+v), want the reply and where it went", got, got.Notice)
+	}
+
+	msgs, err := rig.srv.taskStore.ListMessages(ctx, rig.a)
+	if err != nil || len(msgs) != 1 {
+		t.Fatalf("conversation = %+v, %v", msgs, err)
+	}
+	for _, want := range []string{"A person replied", "cannot finish on base or head", "skip the broken tests"} {
+		if !strings.Contains(msgs[0].Body, want) {
+			t.Errorf("the resume message is missing %q:\n%s", want, msgs[0].Body)
+		}
+	}
+	comments := commentsOf(t, rig, rig.a)
+	reply, note := comments[len(comments)-2], comments[len(comments)-1]
+	if reply.ID != got.ID || reply.Source != task.SourceUser {
+		t.Errorf("the reply is not before the note: %+v", reply)
+	}
+	if note.ParentID != root.ID || note.Source != task.SourceSystem || note.Key != threadAppliedKey {
+		t.Errorf("no applied note closes the thread: %+v", note)
+	}
+}
+
 func TestThreads_ApplyMessageCarriesTheThread(t *testing.T) {
 	th := task.Thread{
 		Root:    task.Comment{ID: "c1", Author: "p@x", Body: "\ndo we cache the login?\nsupport asked for it"},
@@ -403,5 +482,109 @@ func TestThreads_AgentsCallEachOtherWithinALimit(t *testing.T) {
 	comments = commentsOf(t, &runScopeRig{srv: srv}, taskID)
 	if last := comments[len(comments)-1]; last.Kind != task.CommentPause || last.Meta == nil || last.Meta.Turns != 2 {
 		t.Errorf("pause note = %+v, want turns 2", last)
+	}
+}
+
+// steeringRunLauncher is liveRunLauncher on a launcher that steers, read back from the run as after a
+// daemon restart: the dispatcher's own arming is in memory this test cannot reach.
+type steeringRunLauncher struct {
+	liveRunLauncher
+	mu      sync.Mutex
+	payload []string
+}
+
+func (l *steeringRunLauncher) SteerRun(_ context.Context, _ string, payload []byte) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.payload = append(l.payload, string(payload))
+	return nil
+}
+
+func (l *steeringRunLauncher) RunSteerable(_ context.Context, runID string) bool {
+	return runID == l.runID
+}
+
+func (l *steeringRunLauncher) steered() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]string(nil), l.payload...)
+}
+
+func seedLiveRun(t *testing.T, rig *runScopeRig, l task.AgentLauncher, runID string) {
+	t.Helper()
+	running := task.StatusRunning
+	if _, err := rig.srv.taskStore.Update(t.Context(), rig.a, task.Patch{
+		Status: &running, CurrentRunID: &runID,
+		StageAssignments: map[task.Stage]string{"backlog": "backend", "in_progress": "backend"},
+	}); err != nil {
+		t.Fatalf("seed the run: %v", err)
+	}
+	rig.srv.taskDispatcher = task.NewDispatcher(rig.srv.taskStore, l, rig.srv.projectStore, nil, nil).WithBoards(rig.srv.boards)
+}
+
+func noticeOf(t *testing.T, body []byte) *task.ConverseResult {
+	t.Helper()
+	var got struct {
+		Notice *task.ConverseResult `json:"notice"`
+	}
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	return got.Notice
+}
+
+// A person's reply reaches the live stage run without asking for it, with the comment it answers;
+// notify_agent: false still keeps it in the thread.
+func TestThreads_PersonReplyReachesTheLiveRunByDefault(t *testing.T) {
+	t.Parallel()
+	rig := newRunScopeRig(t)
+	root, _ := postComment(t, rig, rig.a, map[string]any{"body": "should the export include archived rows?"})
+	l := &steeringRunLauncher{liveRunLauncher: liveRunLauncher{runID: "ctr-live"}}
+	seedLiveRun(t, rig, l, "ctr-live")
+
+	w := postJSONAuth(t, rig.h, "/tasks/"+rig.a+"/comments", rig.token, map[string]any{"body": "yes, all of them", "parent_id": root.ID})
+	if w.Code != http.StatusCreated {
+		t.Fatalf("reply = %d: %s", w.Code, w.Body.String())
+	}
+	if n := noticeOf(t, w.Body.Bytes()); n == nil || n.Delivery != task.DeliverySteered || n.Agent != "backend" {
+		t.Fatalf("notice = %+v, want steered to backend", n)
+	}
+	sent := l.steered()
+	if len(sent) != 1 || !strings.Contains(sent[0], "should the export include archived rows?") || !strings.Contains(sent[0], "yes, all of them") {
+		t.Fatalf("steered = %v, want the reply with its thread's first comment", sent)
+	}
+
+	w = postJSONAuth(t, rig.h, "/tasks/"+rig.a+"/comments", rig.token, map[string]any{"body": "note to self", "notify_agent": false})
+	if w.Code != http.StatusCreated || noticeOf(t, w.Body.Bytes()) != nil {
+		t.Fatalf("opt-out = %d: %s, want posted with no notice", w.Code, w.Body.String())
+	}
+	if n := len(l.steered()); n != 1 {
+		t.Errorf("notify_agent false still steered: %d payloads", n)
+	}
+	for _, c := range commentsOf(t, rig, rig.a) {
+		if c.Source == task.SourceSystem {
+			t.Errorf("a note was posted: %+v", c)
+		}
+	}
+}
+
+// A run that cannot take messages: Thulu answers in the same thread that this run will not see it.
+func TestThreads_ReplyTheRunCannotReadGetsANote(t *testing.T) {
+	t.Parallel()
+	rig := newRunScopeRig(t)
+	root, _ := postComment(t, rig, rig.a, map[string]any{"body": "which locale is the default?"})
+	seedLiveRun(t, rig, liveRunLauncher{runID: "ctr-plain"}, "ctr-plain")
+
+	w := postJSONAuth(t, rig.h, "/tasks/"+rig.a+"/comments", rig.token, map[string]any{"body": "es-AR", "parent_id": root.ID})
+	if w.Code != http.StatusCreated {
+		t.Fatalf("reply = %d: %s", w.Code, w.Body.String())
+	}
+	if n := noticeOf(t, w.Body.Bytes()); n == nil || n.Delivery != task.DeliveryThread {
+		t.Fatalf("notice = %+v, want thread", n)
+	}
+	comments := commentsOf(t, rig, rig.a)
+	last := comments[len(comments)-1]
+	if last.ParentID != root.ID || last.Source != task.SourceSystem || !strings.Contains(last.Body, "cannot read messages mid-run") {
+		t.Errorf("no note in the thread: %+v", last)
 	}
 }

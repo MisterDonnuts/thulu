@@ -14,6 +14,8 @@
     "brief_open_heading": "## Open questions\n\nAsked and still unanswered. Do not ask them again.\n\n",
     "brief_open_line": "- ({agent}) {question}\n",
     "instruction_blocking": "Your question is posted. End your turn now and do not keep working on what depends on the answer: when a person answers, you are resumed in this same conversation with the answers.",
-    "instruction_non_blocking": "Your question is posted. Keep working with your default ({default}). If an answer arrives while you work it reaches you here; otherwise it stays in the task's thread."
+    "instruction_non_blocking": "Your question is posted. Keep working with your default ({default}). If an answer arrives while you work it reaches you here; otherwise it stays in the task's thread.",
+    "brief_open_line_blocking": "- ({agent}, blocking) {question}\n",
+    "brief_open_default": "  Does not block. Provisional default until someone answers: {default}\n"
   }
 }

@@ -168,6 +168,9 @@ describe("admissionLines", () => {
     expect(
       admissionLines({ state: "paused_low_memory", available_mb: 1229, min_free_mb: 2048 }),
     ).toEqual(["Not taking runs: 1.2 GB free, needs 2 GB."]);
+    expect(
+      admissionLines({ state: "paused_low_disk", available_mb: 3072, min_free_mb: 10240 }),
+    ).toEqual(["Not taking runs: 3 GB of disk free, needs 10 GB."]);
   });
 
   it("says nothing while it takes runs, or before it reported", () => {

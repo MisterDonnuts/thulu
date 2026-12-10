@@ -30,7 +30,8 @@
     "local_tools_hint": "Set on the machine: thulu runner config local-tools.",
     "bypass_off": "A Claude Code policy on the machine turns off bypass mode: runs may use only what allowed_tools lists.",
     "bypass_off_empty": "A Claude Code policy on the machine turns off bypass mode and allowed_tools is empty: runs cannot edit files or run commands.",
-    "paused_low_memory": "Not taking runs: {available} free, needs {needs}."
+    "paused_low_memory": "Not taking runs: {available} free, needs {needs}.",
+    "paused_low_disk": "Not taking runs: {available} of disk free, needs {needs}."
   },
   "setup": {
     "register_title": "Register the machine",

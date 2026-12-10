@@ -1,0 +1,49 @@
+{
+  "table_label": "The project's runs",
+  "no_match": "No run matches this filter.",
+  "where": {
+    "label": "Where it ran",
+    "all": "All",
+    "staging": "Staging",
+    "production": "Production",
+    "branches": "Task branches"
+  },
+  "col": {
+    "collection": "Collection",
+    "where": "Where",
+    "by": "By",
+    "result": "Result",
+    "when": "When",
+    "took": "Took"
+  },
+  "deleted_collection": "deleted collection",
+  "branch": "branch {branch}",
+  "by": {
+    "deploy": "deploy {ref}",
+    "schedule": "schedule",
+    "candidate": "check on main",
+    "agent": "task",
+    "recording": "recording",
+    "someone": "a person",
+    "key": "key {name}"
+  },
+  "running": "Running",
+  "canceled": "Canceled",
+  "empty_batch": "no cases",
+  "filter_collection": "Collection",
+  "filter_env": "Environment",
+  "filter_remove": "Remove the filter",
+  "empty": {
+    "title": "No collection has run yet",
+    "body": "Today's tests run inside the tasks: {runs} in {tasks}, {video} with video.",
+    "body_none": "When a collection runs on an environment, the run shows up here.",
+    "runs": {
+      "one": "1 run",
+      "other": "{count} runs"
+    },
+    "tasks": {
+      "one": "1 task",
+      "other": "{count} tasks"
+    }
+  }
+}

@@ -30,7 +30,9 @@
   },
   "send_back": {
     "note": "Nota para el agente",
-    "note_help": "Obligatoria. Queda en Comments junto con el movimiento, como respuesta al freno del agente."
+    "note_help": "Obligatoria. Queda en Comments junto con el movimiento, como respuesta al freno del agente.",
+    "return_here": "Volver acá cuando termine",
+    "return_here_help": "Cuando termina la columna a la que va, la tarea vuelve directo a esta, salvo que el arreglo haya crecido más que el límite de vuelta rápida de esta columna."
   },
   "later": {
     "at": "{label} en {stage}"
@@ -64,6 +66,8 @@
     "to": "Etapa",
     "why": "¿Por qué?",
     "why_help": "Obligatorio. Va a Comentarios como tu decisión y lo lee el próximo agente.",
+    "why_help_move": "Opcional, salvo que la mandes a una etapa anterior. Va a Comentarios como tu decisión y lo lee el próximo agente.",
+    "why_help_rerun": "Opcional. Si escribís algo, va a Comentarios y lo lee el agente que vuelve a correr.",
     "need_stage": "Elegí una etapa.",
     "need_reason": "Escribí por qué."
   }

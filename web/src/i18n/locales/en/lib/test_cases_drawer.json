@@ -10,10 +10,6 @@
   "buttons": {
     "import": "Import from body",
     "add": "Add case",
-    "move_up": "Move {key} up",
-    "move_down": "Move {key} down",
-    "edit": "Edit {key}",
-    "delete": "Delete {key}",
     "run": "Run cases",
     "remove_section": "Remove the section from the body",
     "open_agents": "Open Agents"

@@ -40,15 +40,6 @@ export function visibleReplies<C>(
   return { shown: replies.slice(hidden), hidden };
 }
 
-// The daemon routes a reply with no @mention to this same agent; keep the rules in step.
-export function lastAgent<C extends ThreadComment>(th: Thread<C>): string {
-  const msgs = [th.root, ...th.replies];
-  for (let i = msgs.length - 1; i >= 0; i--) {
-    if (msgs[i].source === "agent") return msgs[i].author ?? "";
-  }
-  return "";
-}
-
 export interface MentionEvent {
   kind: string;
   ref_id?: string;
@@ -76,4 +67,31 @@ export function inflightMentions(events: MentionEvent[]): InflightMention[] {
     }
   }
   return [...started].filter(([inst]) => !finished.has(inst)).map(([, m]) => m);
+}
+
+// The daemon's note that a thread went to the agent. Keep in step with threadAppliedKey in
+// internal/api/handle_threads.go.
+export const THREAD_SENT_KEY = "api.threads.comments.applied";
+
+// While that note is the thread's last word, offering "Send to" again would hand the agent the
+// same thread twice.
+export function sentToAgent(th: { replies: ReadonlyArray<{ key?: string }> }): boolean {
+  return th.replies[th.replies.length - 1]?.key === THREAD_SENT_KEY;
+}
+
+export interface ResumeInput {
+  rootID: string;
+  // The stop the task waits on, as the daemon's attention names it.
+  attention?: { kind?: string; thread_id?: string } | null;
+  running: boolean;
+  // Who the thread would go to; "" when nobody can take it.
+  agent: string;
+}
+
+// A reply to the stop the task waits on also resumes the stage: one action, so the person never
+// has to send the same words twice. Questions resume on their own; approvals have their own button.
+export function resumesOnReply(i: ResumeInput): boolean {
+  const att = i.attention;
+  if (!att?.thread_id || i.running || !i.agent) return false;
+  return att.thread_id === i.rootID && att.kind !== "question" && att.kind !== "approval";
 }

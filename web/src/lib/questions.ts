@@ -64,6 +64,9 @@ export interface TaskQuestion {
   answered_at?: string;
   delivery?: string;
   created_at?: string;
+  // The daemon sets it on an open non-blocking question whose stage the task left: the task goes on
+  // with this default until somebody answers.
+  provisional_default?: string;
 }
 
 const DELIVERY_KEY: Record<string, string> = {
@@ -89,6 +92,8 @@ export interface QuestionDraft {
   selected: string[][];
   other: string[];
   note: string;
+  // The note box starts folded behind "Add a note"; this keeps it open across re-renders.
+  noteOpen?: boolean;
 }
 
 export function questionsByComment(qs: TaskQuestion[] | undefined): Map<string, TaskQuestion> {
@@ -135,7 +140,10 @@ export function toggleOption(
   return { ...draft, selected };
 }
 
-export type AnswerProblem = { reason: "unanswered"; index: number } | { reason: "blocker_text" };
+export interface AnswerProblem {
+  reason: "unanswered";
+  index: number;
+}
 
 export function answerProblem(q: TaskQuestion, draft: QuestionDraft): AnswerProblem | null {
   const items = questionItems(q);
@@ -144,15 +152,10 @@ export function answerProblem(q: TaskQuestion, draft: QuestionDraft): AnswerProb
     const wrote = allowsOther(items[i]) && (draft.other[i] ?? "").trim() !== "";
     if (!picked && !wrote) return { reason: "unanswered", index: i };
   }
-  if (isBlocker(q)) {
-    const anyOther = items.some((it, i) => allowsOther(it) && (draft.other[i] ?? "").trim());
-    if (!anyOther && !draft.note.trim()) return { reason: "blocker_text" };
-  }
   return null;
 }
 
 export function answerProblemMessage(q: TaskQuestion, p: AnswerProblem): string {
-  if (p.reason === "blocker_text") return t("lib.questions.errors.blocker_text");
   const items = questionItems(q);
   const item = p.index < items.length ? items[p.index] : undefined;
   const header = item?.header ?? "";
@@ -185,7 +188,8 @@ export function recordedAnswer(q: TaskQuestion): AnswerBody {
 }
 
 export function questionSig(q: TaskQuestion): string {
-  return `${q.id}:${q.status}:${q.answered_at ?? ""}:${q.delivery ?? ""}`;
+  // The default turns provisional when the task leaves the stage: the card must redraw then too.
+  return `${q.id}:${q.status}:${q.answered_at ?? ""}:${q.delivery ?? ""}:${q.provisional_default ? "p" : ""}`;
 }
 
 const STATUS_KEY: Record<string, string> = {
@@ -274,22 +278,27 @@ export function questionHTML(
       </fieldset>`;
   };
 
-  const fallback =
-    !isBlocking(q) && q.payload?.default
+  const fallback = q.provisional_default
+    ? `<div class="q-default q-provisional"><span class="q-answer-k">${esc(t("lib.questions.provisional_label"))}</span> ${esc(q.provisional_default)}</div>`
+    : !isBlocking(q) && q.payload?.default
       ? `<div class="q-default"><span class="q-answer-k">${esc(t("lib.questions.default_label"))}</span> ${esc(q.payload.default)}</div>`
       : "";
 
   let foot: string;
   if (open) {
-    const notePH = blocker
-      ? t("lib.questions.note_placeholder_blocker")
-      : t("lib.questions.note_placeholder");
+    const noteShown = !!draft.noteOpen || draft.note.trim() !== "";
+    const addNote = buttonHTML({
+      label: t("lib.questions.note_add"),
+      variant: "link",
+      cls: "q-note-add",
+      attrs: { "data-q-note-add": q.id, hidden: noteShown },
+    });
     // The thread is visible to everyone on the task, so needs_credential points secrets to
     // Credentials.
     const secret = q.payload?.needs_credential
       ? `<p class="q-secret">${esc(t("lib.questions.secret_warning"))} <a href="/credentials/">${esc(t("lib.questions.secret_link"))}</a></p>`
       : "";
-    foot = `${secret}<textarea class="q-note" data-q-note rows="2" placeholder="${esc(notePH)}">${esc(draft.note)}</textarea>
+    foot = `${secret}${addNote}<textarea class="q-note" data-q-note rows="2" placeholder="${esc(t("lib.questions.note_placeholder"))}"${noteShown ? "" : " hidden"}>${esc(draft.note)}</textarea>
       ${fieldErrorHTML({ cls: "q-error" })}
       <div class="q-actions">
         ${buttonHTML({ label: t("lib.questions.submit"), size: "sm", variant: "primary", attrs: { "data-q-submit": q.id } })}

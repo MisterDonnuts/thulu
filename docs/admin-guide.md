@@ -429,11 +429,18 @@ Limits on minting:
 A chat with **Act for me** on gets a key of its own, minted for the person
 who delegated:
 
-- Its role is the person's, capped at developer. An admin or owner delegates
-  as developer. Only a developer or above can turn delegation on; if the
-  person is later demoted to viewer or removed, the next key for that chat is
-  minted as a viewer without `runs:write` or `internal:use`. A key already in
-  the container keeps its role until it is revoked or expires (8 hours at most).
+- Its role is the person's, capped at admin. An owner or admin delegates as
+  admin, and the key also gets `flows:write`, so the chat can create and edit
+  boards, columns, task types and automations. A developer delegates as
+  developer. Only a developer or above can turn delegation on; if the person
+  is later demoted to viewer or removed, the next key for that chat is minted
+  as a viewer without `runs:write` or `internal:use`. A key already in the
+  container keeps its role until it is revoked or expires (8 hours at most).
+- Deleting a board, a column or an automation, any change to an agent
+  definition, and a task-type change that moves tasks wait for the person's
+  **Confirmar**. So do the person's own decisions: approvals, questions,
+  threads, merging a task, approving acceptance criteria and waiving test
+  cases. The confirmation runs the request as the person.
 - Its `thulu-github` reaches the repository of any project in the workspace,
   looked up by `owner/name` (`GET /internal/github-token?repo=`). The token
   comes only from the GitHub App installation, with `metadata:read`,
@@ -455,6 +462,15 @@ who delegated:
   `run_dispatch`, `run_rerun` and `run_cancel` do not wait.
 - `commit`, `branch_push` and `branch_status` refuse in a chat: they work on a
   task's worktree and a chat has none.
+- On `octopus-api`, these wait for **Confirmar** the same way: deleting a
+  board, a column or an automation, any edit of an agent definition, a task
+  type change that relocates tasks, and every tool of the `decisions` group
+  (approvals, questions, flags, threads, merge, approving criteria, waiving
+  test cases). The tool answers that the action awaits confirmation. Adding
+  or removing a column skip on a task and reading any run's transcript and
+  logs do not wait. The Workshop's `thulu-manager` agent is built for this:
+  its `chat` stage grants `octopus-api@write+boards+decisions` and the
+  cross-board tools, and its runs get the `octopus-boards` system skill.
 
 What the confirmation does not cover, so grant the tools with it in mind:
 

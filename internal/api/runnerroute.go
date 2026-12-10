@@ -23,6 +23,10 @@ var (
 	_ task.RunSteerer    = (*routedLauncher)(nil)
 	_ task.SteerChecker  = (*routedLauncher)(nil)
 
+	_ task.RunSteerLookup = (*routedLauncher)(nil)
+	_ task.RunSteerLookup = (*runnerLauncher)(nil)
+	_ task.RunSteerLookup = (*taskLauncher)(nil)
+
 	_ task.LiveRunScanner    = (*routedLauncher)(nil)
 	_ task.ExitWatchCanceler = (*routedLauncher)(nil)
 	_ task.LiveRunScanner    = (*taskLauncher)(nil)
@@ -120,6 +124,13 @@ func (l *routedLauncher) SteerRun(ctx context.Context, runID string, payload []b
 		return steerer.SteerRun(ctx, runID, payload)
 	}
 	return apperr.NotImplemented("task.errors.launcher_cannot_steer")
+}
+
+func (l *routedLauncher) RunSteerable(ctx context.Context, runID string) bool {
+	if lookup, ok := l.side(runID).(task.RunSteerLookup); ok {
+		return lookup.RunSteerable(ctx, runID)
+	}
+	return false
 }
 
 func (l *routedLauncher) RunLogs(runID string) string {

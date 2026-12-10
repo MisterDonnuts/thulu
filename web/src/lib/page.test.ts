@@ -9,12 +9,12 @@ function routerHashLink(hash: string): void {
 describe("hash bridge", () => {
   it("reopens the hash a page dropped with replaceURL", async () => {
     // eslint-disable-next-line no-restricted-syntax -- sets the page up
-    history.replaceState({ index: 0, scrollX: 0, scrollY: 0 }, "", "/evidence/#case=EV-2");
+    history.replaceState({ index: 0, scrollX: 0, scrollY: 0 }, "", "/tests/#case=EV-2");
     const { replaceURL } = await import("./page");
     const seen: string[] = [];
     window.addEventListener("hashchange", () => seen.push(window.location.hash));
 
-    replaceURL("/evidence/");
+    replaceURL("/tests/");
     routerHashLink("#case=EV-2");
 
     expect(seen).toEqual(["#case=EV-2"]);
@@ -22,7 +22,7 @@ describe("hash bridge", () => {
 
   it("stays quiet when the link points at the hash already showing", async () => {
     const { replaceURL } = await import("./page");
-    replaceURL("/evidence/#case=EV-3");
+    replaceURL("/tests/#case=EV-3");
     const seen: string[] = [];
     window.addEventListener("hashchange", () => seen.push(window.location.hash));
 

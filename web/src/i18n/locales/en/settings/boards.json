@@ -76,7 +76,13 @@
     "agent_verdict": "Agent decides",
     "lock_tests": "Tests locked",
     "skip_unless": "Only {values}",
-    "no_skip": "Never skipped"
+    "no_skip": "Never skipped",
+    "recheck": "Control",
+    "brief_core": "Short brief",
+    "return_lines": {
+      "one": "Quick round up to {count} line",
+      "other": "Quick round up to {count} lines"
+    }
   },
   "types": {
     "title": "Task types",

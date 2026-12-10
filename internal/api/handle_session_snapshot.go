@@ -16,7 +16,7 @@ import (
 )
 
 // A snapshot is an agent's full conversation, tool output included: only that agent's run on that
-// task may move it
+// task may move it, and a delegated chat may read it for its person
 // (run_scope.go requireRunOwnSession, plus the run-only checks here).
 
 const (
@@ -98,7 +98,16 @@ func (s *Server) handleGetSessionSnapshot(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	ref, ok := sessionRef(w, r, t, scope.Agent)
+	agent := scope.Agent
+	if q := r.URL.Query().Get("agent"); q != "" && scope.Delegated() {
+		// run_scope.go let a delegated chat read any agent's session; others only their own.
+		if !task.ValidSessionName(q) {
+			writeErrKey(w, r, http.StatusBadRequest, "api.sessions.errors.bad_agent")
+			return
+		}
+		agent = q
+	}
+	ref, ok := sessionRef(w, r, t, agent)
 	if !ok {
 		return
 	}

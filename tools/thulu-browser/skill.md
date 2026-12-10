@@ -280,6 +280,7 @@ evidence_finish → you look at the contact sheet → evidence_publish(render_id
 - A take is JSON (`evidence_get_take`). Saved in the repo (`.octopus/evidence/takes/`), `evidence_render` films it again in a clean browser, and with `compare_base_url` it films the before and the after side by side.
 - If the flow creates or modifies data, `evidence_start(changes_data=true)`: the take is flagged and a replay doesn't repeat it unless `allow_side_effects`.
 - In a recording chat of the Evidence library: `evidence_recording` says which case to record and in which environment, `browser_type(secret="NAME")` without `text` types a test login you never see, and `evidence_save_case(take_id=...)` saves the take as the case's recording. The `octopus-evidence-library` skill walks through it.
+- A new library case is filmed while the person watches your browser live: every step and check appears in their case panel as you film it. `evidence_drop_step(session_id, index)` strikes out a detour (the replay skips it); `evidence_recording` lists the steps already in the take with their numbers. `evidence_finish` lists the HTTP writes the page sent, and `evidence_save_case(take_id, feature="…")` waits for the agent-less replay and reports it.
 
 ---
 

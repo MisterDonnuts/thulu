@@ -6,7 +6,15 @@ import { locale, t } from "../../i18n";
 import { ApiError, api } from "../api";
 import { apiBase } from "../auth";
 import { chatMd } from "../chat-markdown";
-import { CHAT_TOPIC, FRAME_END, FRAME_ERROR, FRAME_RESET, events, logsTopic } from "../events";
+import {
+  CHAT_TOPIC,
+  FRAME_END,
+  FRAME_ERROR,
+  FRAME_RESET,
+  FRAME_WAITING,
+  events,
+  logsTopic,
+} from "../events";
 import {
   chatAvatarHTML,
   chatStepsHTML,
@@ -334,11 +342,15 @@ export class TaskChatTab {
     const off = events.subscribe(logsTopic(run.run_id ?? ""), (f) => {
       if (f.type === FRAME_RESET) return;
       if (f.type === FRAME_END || f.type === FRAME_ERROR) {
-        view.finishReplay();
-        if (live) void this.host.refresh();
+        view.queueEnd(() => {
+          view.finishReplay();
+          if (live) void this.host.refresh();
+        });
         return;
       }
-      if (f.type === "line") view.line(String(f.data ?? ""));
+      // The run has no log yet: there is no backlog to wait for.
+      if (f.type === FRAME_WAITING) return view.settle();
+      if (f.type === "line") view.queue(String(f.data ?? ""));
     });
     this.offs.push(() => {
       off();

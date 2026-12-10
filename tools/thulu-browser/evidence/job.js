@@ -223,7 +223,11 @@ export async function replayRun(job, { upload, pace = 1, scrub, log }) {
         label: scrub(v.named ? v.label : v.case || v.label), expected: scrub(v.expected), observed: scrub(v.observed ?? ""),
         pass: Boolean(v.pass), measured: Boolean(v.measured),
         ...(v.metric ? { metric: v.metric, value: v.value } : {}),
+        ...(Number.isInteger(v.step) ? { step: v.step } : {}),
       })),
+      // Where each step sits in the video (ms), with the waiting cut from it.
+      timeline: (bundle.chapters ?? []).map((c) => ({ step: c.step, start_ms: Math.round(c.start), end_ms: Math.round(c.end),
+        ...(c.waitMs ? { wait_ms: Math.round(c.waitMs) } : {}) })),
       failures: bundle.runs.flatMap((r) => r.failures).map((x) => ({
         step: x.step, kind: x.kind, label: scrub(x.label || ""), error: scrub(x.error),
       })),
@@ -232,6 +236,7 @@ export async function replayRun(job, { upload, pace = 1, scrub, log }) {
       findings: (judged.findings ?? []).map((f) => ({ ...f, ...(f.text ? { text: scrub(f.text) } : {}),
         ...(f.url ? { url: scrub(f.url) } : {}) })),
       metrics: runMetrics(judged, scrub),
+      writes: (judged.writes ?? []).map((w) => ({ ...w, path: scrub(w.path) })),
       duration_ms: durationMs,
       report_md: scrub(report.body),
       error: "",

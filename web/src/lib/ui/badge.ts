@@ -3,7 +3,9 @@
 import { attrsHTML, esc, type Attrs } from "./dom";
 import { icoSvg } from "./icon";
 
-export type BadgeTone = "neutral" | "ok" | "warn" | "danger" | "muted" | "accent" | "info";
+// "accent" is the violet special family; "primary" is the app's blue --accent.
+export type BadgeTone =
+  "neutral" | "ok" | "warn" | "danger" | "muted" | "accent" | "primary" | "info";
 
 export type BadgeShape = "rect" | "pill";
 
@@ -14,7 +16,16 @@ export type BadgeEdge = "solid" | "dashed" | "hollow";
 export type DotTone =
   "neutral" | "ok" | "warn" | "danger" | "accent" | "info" | "special" | "empty";
 
-const TONES = new Set<string>(["neutral", "ok", "warn", "danger", "muted", "accent", "info"]);
+const TONES = new Set<string>([
+  "neutral",
+  "ok",
+  "warn",
+  "danger",
+  "muted",
+  "accent",
+  "primary",
+  "info",
+]);
 const SHAPES = new Set<string>(["rect", "pill"]);
 const SIZES = new Set<string>(["sm", "md"]);
 const EDGES = new Set<string>(["solid", "dashed", "hollow"]);

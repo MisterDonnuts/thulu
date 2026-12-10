@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -37,6 +38,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 	"github.com/MisterDonnuts/thulu/internal/usage"
 	"github.com/MisterDonnuts/thulu/internal/webhook"
+	"github.com/MisterDonnuts/thulu/web"
 
 	"github.com/MisterDonnuts/thulu/internal/testgit"
 )
@@ -1300,12 +1302,27 @@ func TestIntegration_Dashboard_UnknownPath_Falls_Back_To_Index(t *testing.T) {
 	}
 }
 
+// A real file of the embedded build is served without credentials; the asset dir itself is no
+// page, so it is a 404 like any missing asset.
 func TestIntegration_Dashboard_StaticAsset(t *testing.T) {
 	t.Parallel()
 	_, h := newIntegrationServer(t)
-	w := getJSON(t, h, "/_astro/", "")
-	if w.Code == http.StatusNotFound {
-		t.Error("GET /_astro/ should not 404")
+	entries, err := fs.ReadDir(web.DistFS, "dist/_astro")
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("no embedded _astro files: %v", err)
+	}
+	name := ""
+	for _, e := range entries {
+		if !e.IsDir() {
+			name = e.Name()
+			break
+		}
+	}
+	if w := getJSON(t, h, "/_astro/"+name, ""); w.Code != http.StatusOK {
+		t.Errorf("GET /_astro/%s = %d, want 200", name, w.Code)
+	}
+	if w := getJSON(t, h, "/_astro/", ""); w.Code != http.StatusNotFound {
+		t.Errorf("GET /_astro/ = %d, want 404", w.Code)
 	}
 }
 

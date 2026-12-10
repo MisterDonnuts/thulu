@@ -258,6 +258,25 @@ func TestBatchMove_RunKeyNeedsTheNamedToolAndItsBoard(t *testing.T) {
 		t.Errorf("a run on another board = %d %s, want 403 run_own_board_only", w.Code, w.Body)
 	}
 
+	// A delegated chat has no board of its own: it acts for its person on any board of the
+	// workspace, still only with the tool named in its grant.
+	chatScope := auth.RunScope{ChatID: "chat-batch", Agent: rbAgent, Stage: "chat", DelegatedBy: "release@test.com"}
+	if err := e.srv.mcp.registry.RecordRunGrant(ctx, chatScope.ChatID, rbAgent, "chat",
+		mcp.RunGrant{Tools: "octopus-api@write+boards+tasks_move_batch"}); err != nil {
+		t.Fatal(err)
+	}
+	chatKey, _, err := e.srv.authStore.MintRunKey(ctx, chatScope, e.ws, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chatBody := map[string]any{"board_id": "rb_other", "task_ids": []string{other.ID},
+		"from_stage": "rbo_todo", "to_stage": "rbo_done", "note": "Closed from the chat"}
+	if w := keyDo(t, e.h, http.MethodPost, "/tasks/batch-move", chatKey, chatBody); w.Code != http.StatusOK {
+		t.Errorf("delegated chat on another board = %d %s, want 200", w.Code, w.Body)
+	} else if got := movedIDs(decodeBatch(t, w.Body.Bytes())); !slices.Equal(got, []string{other.ID}) {
+		t.Errorf("delegated chat moved %v, want the other board's task", got)
+	}
+
 	w := keyDo(t, e.h, http.MethodPost, "/tasks/batch-move", key, body)
 	if w.Code != http.StatusOK {
 		t.Fatalf("named grant = %d %s", w.Code, w.Body)

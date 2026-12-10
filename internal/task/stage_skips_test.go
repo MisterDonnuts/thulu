@@ -128,7 +128,8 @@ func TestMayAddSkips(t *testing.T) {
 		{"the auditor of refinement", inRefine, SkipActor{By: "agent:auditor", Agent: true, Auditor: true, RunStage: "refine", RunTask: "t1"}, false},
 		{"the refiner after the task moved on", &Task{ID: "t1", Stage: "design"}, refinerOf(inRefine), false},
 		{"the refiner of another task", &Task{ID: "t2", Stage: "refine"}, refinerOf(inRefine), false},
-		{"a delegated chat", inRefine, SkipActor{By: "agent:chat", Agent: true}, false},
+		{"a chat with no task", inRefine, SkipActor{By: "agent:chat", Agent: true}, false},
+		{"a delegated chat", &Task{ID: "t2", Stage: "design"}, SkipActor{By: "agent:chat", Agent: true, Delegated: true}, true},
 	}
 	for _, c := range cases {
 		err := MayAddSkips(reg, c.t, c.actor)
@@ -288,7 +289,7 @@ func TestAutoAdvancePassesOverATaskSkip(t *testing.T) {
 	tk := createIn(t, store, "refine", "")
 	addSkip(t, store, tk, refinerOf(tk), "design", "a config flag, no behavior to test")
 	// The caller's copy predates the skip, as after a run whose flags.yaml just wrote it.
-	d.autoAdvanceStage(ctx, tk, tk.ID, "refine", 0, "")
+	d.autoAdvanceStage(ctx, tk, tk.ID, "refine", auditedRun{})
 	if got := rowOf(t, store, tk.ID); got.Stage != "dev" {
 		t.Fatalf("stage = %q, want dev", got.Stage)
 	}
@@ -313,14 +314,14 @@ func TestUnrefinedTaskRunsEverythingButAPersonsSkip(t *testing.T) {
 	d, store := newStageTestDispatcher(t, taskSkipBoard())
 	ctx := t.Context()
 	tk := createIn(t, store, "dev", "")
-	d.autoAdvanceStage(ctx, tk, tk.ID, "dev", 0, "")
+	d.autoAdvanceStage(ctx, tk, tk.ID, "dev", auditedRun{})
 	if got := rowOf(t, store, tk.ID); got.Stage != "qa" || got.FlowFlags != nil {
 		t.Fatalf("task = %s flags %v, want qa with nil flags", got.Stage, got.FlowFlags)
 	}
 
 	other := createIn(t, store, "dev", "")
 	addSkip(t, store, other, person, "qa", "a backend change, nothing on screen")
-	d.autoAdvanceStage(ctx, other, other.ID, "dev", 0, "")
+	d.autoAdvanceStage(ctx, other, other.ID, "dev", auditedRun{})
 	if got := rowOf(t, store, other.ID); got.Stage != "review" {
 		t.Fatalf("stage = %q, want review: the person's skip holds without flow flags", got.Stage)
 	}
@@ -510,7 +511,7 @@ func TestRemovingASkipAheadRunsTheColumnWhenReached(t *testing.T) {
 	if res.Passed || res.MovedBack || res.Deferred || rowOf(t, store, tk.ID).Stage != "design" {
 		t.Fatalf("removal = %+v, want no move", res)
 	}
-	d.autoAdvanceStage(ctx, rowOf(t, store, tk.ID), tk.ID, "design", 0, "")
+	d.autoAdvanceStage(ctx, rowOf(t, store, tk.ID), tk.ID, "design", auditedRun{})
 	if got := rowOf(t, store, tk.ID); got.Stage != "dev" {
 		t.Errorf("stage = %q, want dev", got.Stage)
 	}
@@ -567,7 +568,7 @@ func TestPersonRemovingAPassedSkipSendsTheTaskBack(t *testing.T) {
 	}
 
 	// The column ran; the task goes forward with nothing skipped again.
-	d.autoAdvanceStage(ctx, got, tk.ID, "design", 0, "")
+	d.autoAdvanceStage(ctx, got, tk.ID, "design", auditedRun{})
 	if got := rowOf(t, store, tk.ID); got.Stage != "dev" {
 		t.Errorf("after design: %s, want dev", got.Stage)
 	}
@@ -628,8 +629,8 @@ func TestAgentRemovingAPassedSkipWaitsForItsRun(t *testing.T) {
 		t.Errorf("last stage_entered = %v", last)
 	}
 	// Back in qa later, the old removal no longer asks for a return.
-	d.autoAdvanceStage(ctx, got, tk.ID, "design", 0, "")
-	d.autoAdvanceStage(ctx, rowOf(t, store, tk.ID), tk.ID, "dev", 0, "")
+	d.autoAdvanceStage(ctx, got, tk.ID, "design", auditedRun{})
+	d.autoAdvanceStage(ctx, rowOf(t, store, tk.ID), tk.ID, "dev", auditedRun{})
 	if got := rowOf(t, store, tk.ID); got.Stage != "qa" {
 		t.Fatalf("forward again: %s, want qa", got.Stage)
 	}

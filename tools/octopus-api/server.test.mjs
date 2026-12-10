@@ -21,6 +21,17 @@ const STAGES = {
 const TASKS = {
   t_acme: { id: "t_acme", title: "on acme", stage: "acme_doing", board_id: "acme" },
   t_none: { id: "t_none", title: "boardless", stage: "backlog" },
+  t_talk: {
+    id: "t_talk", title: "talked about", stage: "review",
+    comments: [
+      { id: "c1", source: "user", author: "p@x", kind: "comment", body: "Keep the old endpoint.", created_at: "2026-12-03T10:00:00Z" },
+      { id: "c2", source: "system", author: "", kind: "comment", body: "Stage Review, launched reviewer", created_at: "2026-12-03T10:01:00Z" },
+      { id: "c3", parent_id: "c1", source: "agent", author: "reviewer", kind: "comment", body: "Kept.", created_at: "2026-12-03T10:02:00Z" },
+      { id: "c4", source: "system", author: "", kind: "comment", body: "Gates failed", created_at: "2026-12-03T10:03:00Z" },
+      { id: "c5", parent_id: "c4", source: "user", author: "q@x", kind: "comment", body: "Flaky, relaunch.", created_at: "2026-12-03T10:04:00Z" },
+      { id: "c6", parent_id: "c4", source: "system", author: "", kind: "comment", body: "Relaunched", created_at: "2026-12-03T10:05:00Z" },
+    ],
+  },
 };
 
 // What GET /tasks?stage= answers: the release flow's view of one stage.
@@ -103,6 +114,10 @@ function fakeDaemon() {
         res.end(JSON.stringify(v));
       };
 
+      // t_held plays a delegated chat's call the daemon holds for the person's confirmation.
+      if (url.pathname.startsWith("/tasks/t_held") || url.pathname === "/boards/held") {
+        return json(202, { status: "awaiting_confirmation", action_id: "act_9", message: "Ana has to confirm this in the chat." });
+      }
       if (req.method === "GET" && url.pathname === "/boards") {
         return json(200, { boards: BOARDS, default: "default" });
       }
@@ -158,6 +173,24 @@ function fakeDaemon() {
       if (req.method === "GET" && attMatch && ATTACHMENT_BYTES[attMatch[1]]) {
         res.writeHead(200, { "content-type": "application/octet-stream" });
         return res.end(ATTACHMENT_BYTES[attMatch[1]]);
+      }
+      const updatesMatch = url.pathname.match(/^\/tasks\/([^/]+)\/updates$/);
+      if (req.method === "GET" && updatesMatch) {
+        return json(200, {
+          since: url.searchParams.get("since") ?? "2026-12-03T09:00:00Z",
+          items: [{ at: "2026-12-03T10:00:00Z", kind: "answer", author: "p@x", text: "Which currency? Answer: euros", thread_id: "c1", ref: "q1" }],
+        });
+      }
+      // t_bad plays a verdict the daemon refuses, with the list of what to fix.
+      const verdictMatch = url.pathname.match(/^\/tasks\/([^/]+)\/verdict$/);
+      if (req.method === "POST" && verdictMatch) {
+        if (verdictMatch[1] === "t_bad") {
+          return json(400, {
+            error: "the verdict was not filed; fix these and send it again:\n- verdict: block needs ask",
+            code: "api.tasks.errors.verdict_invalid",
+          });
+        }
+        return json(201, { report: { id: "r_1", kind: "stage_verdict" }, verdict: { verdict: rec.body.verdict } });
       }
       const watchMatch = url.pathname.match(/^\/tasks\/([^/]+)\/deploy-watches(?:\/([^/]+))?$/);
       if (watchMatch) {
@@ -222,6 +255,29 @@ function fakeDaemon() {
       }
       if (req.method === "GET" && /^\/projects\/[^/]+\/deploy-contents$/.test(url.pathname)) {
         return json(200, { deployed_sha: url.searchParams.get("sha"), tasks: [], reverts: [], source: "git" });
+      }
+      const boardTypes = url.pathname.match(/^\/boards\/([^/]+)\/types$/);
+      if (boardTypes) {
+        if (req.method === "GET") return json(200, { task_types: [{ id: "bug", label: "Bug", skips: ["acme_intake"] }], untyped: 2 });
+        if (req.method === "PUT" && url.searchParams.has("move_to")) return json(200, { task_types: rec.body.types, moved_tasks: 3 });
+        if (req.method === "PUT") {
+          return json(409, { error: "task type \"bug\" still holds 3 task(s) — pass ?move_to=<type>", code: "api.boards.errors.type_holds_tasks", task_type: "bug", task_count: 3 });
+        }
+      }
+      if (/^\/stages(\/|$)/.test(url.pathname)) return json(200, { ok: true, received: rec.body });
+      if (url.pathname.startsWith("/automations")) return json(200, { ok: true, received: rec.body });
+      if (/^\/boards(\/[^/]+)?$/.test(url.pathname) && req.method !== "GET") return json(200, { ok: true, received: rec.body });
+      if (req.method === "GET" && /^\/tasks\/[^/]+\/(brief|conversation-transcript)$/.test(url.pathname)) {
+        res.writeHead(200, { "content-type": "text/markdown" });
+        return res.end("# Brief\n" + "b".repeat(70000) + "\nTHE END");
+      }
+      if (req.method === "GET" && url.pathname === "/agents/gone/logs") return json(404, { error: "agent not found" });
+      if (req.method === "GET" && /^\/(agents|usage\/sessions)\/[^/]+\/logs$/.test(url.pathname)) {
+        res.writeHead(200, { "content-type": "text/plain" });
+        return res.end(Array.from({ length: 300 }, (_, i) => `line ${i + 1}`).join("\n"));
+      }
+      if (/^\/tasks\/[^/]+\/(approvals\/[^/]+\/decide|questions\/[^/]+\/(answer|cancel)|flags\/[^/]+|threads\/[^/]+\/(apply|resolve)|merge|criteria\/approve|test-cases\/waive|queue\/cancel|fork|ensure-pr|subtasks\/order|sections\/[^/]+)$/.test(url.pathname)) {
+        return json(200, { ok: true, received: rec.body });
       }
       json(404, { error: `fake daemon has no route ${req.method} ${url.pathname}` });
     });
@@ -1598,4 +1654,304 @@ test("agent_type_update_settings declares the auditor mode and sends only what i
   assert.equal(req.method, "PUT");
   assert.equal(req.path, "/types/dev/settings");
   assert.deepEqual(req.body, { auditor_mode: "signals" });
+});
+
+const BOARD_TOOLS = [
+  "board_get", "board_create", "board_update", "board_delete", "column_create", "column_update",
+  "columns_reorder", "column_delete", "board_types_get", "board_types_set", "task_type_icons",
+  "automation_list", "automation_get", "automation_validate", "automation_create", "automation_update",
+  "automation_set_enabled", "automation_delete", "automation_run", "automation_runs", "automation_run_get",
+  "automation_run_cancel",
+];
+const DECISION_TOOLS = [
+  "task_approval_decide", "task_question_answer", "task_question_cancel", "task_flag_decide",
+  "task_thread_apply", "task_thread_resolve", "task_merge", "task_criteria_approve", "task_test_cases_waive",
+];
+const NEW_READS = [
+  "task_brief", "task_usage", "task_flags", "task_approvals", "task_pull_requests", "inbox_list",
+  "task_transcript", "run_logs", "run_tool_events", "run_breakdown", "task_updates", "task_comments",
+];
+const NEW_WRITES = [
+  "task_queue_cancel", "task_fork", "task_ensure_pr", "task_subtasks_order", "task_section_delete", "verdict_submit",
+];
+
+const toolNames = async (c) => (await c.listTools()).tools.map((t) => t.name);
+
+test("no scope reaches the boards or decisions groups, not even write", async () => {
+  const c = await connect("task=t_acme&scope=write");
+  const names = await toolNames(c);
+  for (const n of [...BOARD_TOOLS, ...DECISION_TOOLS]) assert.ok(!names.includes(n), `${n} rides on scope=write`);
+  for (const n of [...NEW_READS, ...NEW_WRITES]) assert.ok(names.includes(n), `${n} missing from scope=write`);
+  calls = [];
+  const denied = await call(c, "board_delete", { board_id: "acme" });
+  assert.equal(denied.isError, true);
+  assert.match(denied.text, /'boards' group/);
+  assert.match(denied.text, /octopus-api@write\+boards/);
+  assert.equal(calls.length, 0, "a denied call must not touch the daemon");
+  await c.close();
+});
+
+test("write+boards grants write and every board tool, and no decision", async () => {
+  const c = await connect("task=t_acme&tools=write+boards");
+  const names = await toolNames(c);
+  for (const n of [...BOARD_TOOLS, "task_create", "task_update", "task_get"]) assert.ok(names.includes(n), `${n} missing`);
+  for (const n of DECISION_TOOLS) assert.ok(!names.includes(n), `${n} granted by boards`);
+  for (const n of ["boards_list", "task_move_to_board", "tasks_move_batch"]) assert.ok(!names.includes(n), `${n} leaked`);
+  const ok = await call(c, "column_update", { board_id: "acme", column_id: "acme_doing", auto_advance: true });
+  assert.equal(ok.isError, false, ok.text);
+  const denied = await call(c, "task_approval_decide", { id: "t_acme", approval_id: "ap_1", decision: "approved" });
+  assert.equal(denied.isError, true);
+  assert.match(denied.text, /'decisions' group/);
+  await c.close();
+});
+
+test("read+boards adds the board tools without the write ladder", async () => {
+  const c = await connect("task=t_acme&tools=read+boards");
+  const names = await toolNames(c);
+  for (const n of [...BOARD_TOOLS, ...NEW_READS, "task_get"]) assert.ok(names.includes(n), `${n} missing`);
+  for (const n of ["task_create", "task_update", "task_delete", ...NEW_WRITES]) assert.ok(!names.includes(n), `${n} granted`);
+  const denied = await call(c, "task_update", { id: "t_acme", priority: "high" });
+  assert.equal(denied.isError, true);
+  assert.match(denied.text, /not in this session's allowed tool list/);
+  await c.close();
+});
+
+test("a group alone grants only its tools, and one tool of a group can be named alone", async () => {
+  const c = await connect("task=t_acme&tools=decisions");
+  assert.deepEqual((await toolNames(c)).sort(), [...DECISION_TOOLS].sort());
+  await c.close();
+  const both = await connect("task=t_acme&tools=write+boards+decisions");
+  const names = await toolNames(both);
+  for (const n of [...BOARD_TOOLS, ...DECISION_TOOLS, "task_create"]) assert.ok(names.includes(n), `${n} missing`);
+  await both.close();
+  const one = await connect("task=t_acme&tools=board_get+task_merge");
+  assert.deepEqual((await toolNames(one)).sort(), ["board_get", "task_merge"]);
+  await one.close();
+});
+
+test("catalog=1 lists both groups and the new ladder tools without granting them", async () => {
+  const c = await connect("task=t_acme&scope=read&catalog=1");
+  const names = await toolNames(c);
+  for (const n of [...BOARD_TOOLS, ...DECISION_TOOLS, ...NEW_READS, ...NEW_WRITES]) {
+    assert.ok(names.includes(n), `${n} missing from the picker catalog`);
+  }
+  calls = [];
+  const denied = await call(c, "board_create", { id: "x", label: "X" });
+  assert.equal(denied.isError, true, "listing is not granting");
+  assert.equal(calls.length, 0);
+  await c.close();
+});
+
+test("tool.yaml and both locales describe every new tool with the scope the server gives it", async () => {
+  const yaml = (await import("node:fs")).readFileSync(path.join(HERE, "tool.yaml"), "utf8");
+  const { loadCatalogs } = await import("./i18n.js");
+  const catalogs = loadCatalogs();
+  const want = [
+    ...BOARD_TOOLS.map((n) => [n, "boards"]), ...DECISION_TOOLS.map((n) => [n, "decisions"]),
+    ...NEW_READS.map((n) => [n, "read"]), ...NEW_WRITES.map((n) => [n, "write"]),
+  ];
+  for (const [name, scope] of want) {
+    assert.match(yaml, new RegExp(`- name: ${name}\\n    description: .+\\n    scope: ${scope}\\n`), name);
+    for (const lang of ["en", "es"]) assert.ok(catalogs[lang][`tools.${name}.description`], `${lang}: ${name}`);
+  }
+  assert.match(yaml, /\ngroups:\n {2}boards: .+\n {2}decisions: .+\n/);
+});
+
+test("task_update declares type_id, priority, archived, flow_flags and reason, and forwards them", async () => {
+  const c = await connect("task=t_acme&scope=write");
+  const tool = (await c.listTools()).tools.find((t) => t.name === "task_update");
+  const props = tool.inputSchema.properties;
+  assert.equal(props.type_id.type, "string");
+  assert.deepEqual(props.priority.enum, ["urgent", "high", "medium", "low", ""]);
+  assert.equal(props.archived.type, "boolean");
+  assert.deepEqual(props.flow_flags, { ...props.flow_flags, type: "array", items: { type: "string" } });
+  assert.equal(props.reason.type, "string");
+  for (const k of ["type_id", "priority", "archived", "flow_flags", "reason"]) assert.ok(props[k].description, k);
+  calls = [];
+  const r = await call(c, "task_update", { id: "t_acme", type_id: "bug", priority: "", archived: true, flow_flags: ["ui"] });
+  assert.equal(r.isError, false, r.text);
+  const patch = calls.find((x) => x.method === "PATCH");
+  assert.deepEqual(patch.body, { type_id: "bug", priority: "", archived: true, flow_flags: ["ui"] });
+  await c.close();
+});
+
+test("a held call comes back as a normal result that says to wait for the person, never a retry", async () => {
+  const c = await connect("task=t_acme&tools=write+boards+decisions");
+  for (const [name, args] of [
+    ["task_delete", { id: "t_held" }],
+    ["task_approval_decide", { id: "t_held", approval_id: "ap_1", decision: "approved" }],
+    ["task_skip_remove", { id: "t_held", stage: "x", reason: "because" }],
+    ["board_delete", { board_id: "held" }],
+  ]) {
+    const r = await call(c, name, args);
+    assert.equal(r.isError, false, `${name}: ${r.text}`);
+    const got = parse(r.text);
+    assert.equal(got.status, "awaiting_confirmation", name);
+    assert.equal(got.action_id, "act_9", name);
+    assert.equal(got.message, "Ana has to confirm this in the chat.", name);
+    assert.match(got.next, /press Confirm in the chat/);
+    assert.match(got.next, /Do not call the tool again/);
+  }
+  await c.close();
+});
+
+test("board_get puts the board, its full columns and its task types together", async () => {
+  const c = await connect("task=t_acme&tools=boards");
+  const got = parse((await call(c, "board_get", { board_id: "acme" })).text);
+  assert.equal(got.board.id, "acme");
+  assert.equal(got.board.is_default, false);
+  assert.deepEqual(got.columns.map((s) => s.id), ["acme_intake", "acme_doing"]);
+  assert.equal(got.task_types[0].id, "bug");
+  assert.equal(got.untyped_tasks, 2);
+  const ghost = await call(c, "board_get", { board_id: "ghost" });
+  assert.equal(ghost.isError, true);
+  assert.match(ghost.text, /unknown board 'ghost'/);
+  await c.close();
+});
+
+test("column tools always address the board, and send only the fields given", async () => {
+  const c = await connect("task=t_acme&tools=boards");
+  calls = [];
+  await call(c, "column_update", { board_id: "acme", column_id: "acme_doing", label: "Doing", open_pr: true });
+  await call(c, "column_create", { board_id: "acme", column: { id: "qa", label: "QA", agent_verdict: true }, index: 1 });
+  await call(c, "columns_reorder", { board_id: "acme", ids: ["acme_doing", "acme_intake"] });
+  await call(c, "column_delete", { board_id: "acme", column_id: "qa", move_to: "acme_doing" });
+  const [upd, create, order, del] = calls;
+  assert.equal(upd.method, "PATCH");
+  assert.equal(upd.path, "/stages/acme_doing");
+  assert.equal(upd.query.get("board"), "acme");
+  assert.deepEqual(upd.body, { label: "Doing", open_pr: true });
+  assert.deepEqual(create.body, { id: "qa", label: "QA", agent_verdict: true, index: 1 });
+  assert.equal(create.query.get("board"), "acme");
+  assert.equal(order.path, "/stages/order");
+  assert.deepEqual(order.body, { ids: ["acme_doing", "acme_intake"] });
+  assert.equal(del.method, "DELETE");
+  assert.equal(del.query.get("board"), "acme");
+  assert.equal(del.query.get("move_to"), "acme_doing");
+  calls = [];
+  const empty = await call(c, "column_update", { board_id: "acme", column_id: "acme_doing" });
+  assert.equal(empty.isError, true);
+  assert.equal(calls.length, 0);
+  await c.close();
+});
+
+test("board_types_set surfaces the daemon's relocation refusal and sends an empty move_to", async () => {
+  const c = await connect("task=t_acme&tools=boards");
+  const refused = await call(c, "board_types_set", { board_id: "acme", types: [] });
+  assert.equal(refused.isError, true);
+  assert.match(refused.text, /HTTP 409/);
+  assert.match(refused.text, /"task_count":3/);
+  calls = [];
+  const moved = await call(c, "board_types_set", { board_id: "acme", types: [], move_to: "" });
+  assert.equal(moved.isError, false, moved.text);
+  assert.equal(parse(moved.text).moved_tasks, 3);
+  assert.equal(calls[0].query.get("move_to"), "");
+  await c.close();
+});
+
+test("automation tools hit their routes with the recipe as spec", async () => {
+  const c = await connect("tools=boards");
+  calls = [];
+  await call(c, "automation_validate", { spec: "name: x" });
+  await call(c, "automation_create", { spec: "name: x", enabled: false });
+  await call(c, "automation_set_enabled", { automation_id: "a1", enabled: true });
+  await call(c, "automation_run", { automation_id: "a1" });
+  await call(c, "automation_runs", { automation_id: "a1", limit: 5 });
+  await call(c, "automation_run_cancel", { automation_id: "a1", run_id: "r1" });
+  assert.deepEqual(calls.map((x) => `${x.method} ${x.path}`), [
+    "POST /automations/validate", "POST /automations", "PUT /automations/a1/enabled",
+    "POST /automations/a1/run", "GET /automations/a1/runs", "POST /automations/a1/runs/r1/cancel",
+  ]);
+  assert.deepEqual(calls[1].body, { spec: "name: x", enabled: false });
+  assert.equal(calls[4].query.get("limit"), "5");
+  await c.close();
+});
+
+test("decision tools send the daemon's payloads and refuse a decision without its note", async () => {
+  const c = await connect("task=t_acme&tools=decisions");
+  calls = [];
+  const noNote = await call(c, "task_approval_decide", { id: "t_acme", approval_id: "ap_1", decision: "waived" });
+  assert.equal(noNote.isError, true);
+  assert.equal(calls.length, 0);
+  await call(c, "task_approval_decide", { id: "t_acme", approval_id: "ap_1", decision: "changes_requested", note: " redo " });
+  await call(c, "task_question_answer", { id: "t_acme", question_id: "q_1", answers: [{ question_index: 0, selected: ["Yes"] }] });
+  await call(c, "task_flag_decide", { id: "t_acme", flag_id: "f_1", status: "rejected", note: "no" });
+  await call(c, "task_thread_resolve", { id: "t_acme", thread_id: "cm_1" });
+  await call(c, "task_test_cases_waive", { id: "t_acme", cases: ["TC-1"], reason: "covered by TC-2" });
+  const [decide, answer, flag, resolve, waive] = calls;
+  assert.equal(decide.path, "/tasks/t_acme/approvals/ap_1/decide");
+  assert.deepEqual(decide.body, { decision: "changes_requested", note: "redo" });
+  assert.deepEqual(answer.body, { answers: [{ question_index: 0, selected: ["Yes"], other: "" }], note: "" });
+  assert.equal(flag.method, "PATCH");
+  assert.deepEqual(flag.body, { status: "rejected", resolved_note: "no" });
+  assert.deepEqual(resolve.body, { resolved: true });
+  assert.deepEqual(waive.body, { cases: ["TC-1"], reason: "covered by TC-2" });
+  await c.close();
+});
+
+test("task_brief keeps the end of a long brief and run_logs falls back to the stored log", async () => {
+  const c = await connect("task=t_acme&scope=read");
+  const brief = await call(c, "task_brief", { id: "t_acme" });
+  assert.equal(brief.isError, false, brief.text);
+  assert.match(brief.text, /^\[cut: showing the last 60000 of \d+ characters\]/);
+  assert.match(brief.text, /THE END$/);
+  calls = [];
+  const logs = await call(c, "run_logs", { run_id: "gone", tail: 3 });
+  assert.equal(logs.isError, false, logs.text);
+  assert.equal(logs.text, "line 298\nline 299\nline 300");
+  assert.deepEqual(calls.map((x) => x.path), ["/agents/gone/logs", "/usage/sessions/gone/logs"]);
+  await c.close();
+});
+
+test("task_updates reads the updates since the run started, or since the time given", async () => {
+  let req = await onlyRequest("task_updates", { id: "t_acme" });
+  assert.equal(req.method, "GET");
+  assert.equal(req.path, "/tasks/t_acme/updates");
+  assert.equal(req.query.get("since"), null, "no since: the daemon picks the run's start");
+  req = await onlyRequest("task_updates", { id: "t_acme", since: "2026-12-03T14:00:00+01:00" });
+  assert.equal(req.query.get("since"), "2026-12-03T14:00:00+01:00", "the offset's + survives the query string");
+});
+
+test("task_comments groups the discussion by thread and leaves out Thulu's notes nobody answered", async () => {
+  const c = await connect("task=t_acme&scope=read");
+  const all = parse((await call(c, "task_comments", { id: "t_talk" })).text);
+  assert.deepEqual(all.threads.map((th) => th.id), ["c1", "c4"]);
+  assert.deepEqual(all.threads[0].replies.map((r) => r.body), ["Kept."]);
+  assert.deepEqual(all.threads[1].replies.map((r) => r.id), ["c5"], "a system reply stays out");
+  const one = parse((await call(c, "task_comments", { id: "t_talk", thread: "c4" })).text);
+  assert.equal(one.id, "c4");
+  assert.equal(one.replies[0].body, "Flaky, relaunch.");
+  const missing = await call(c, "task_comments", { id: "t_talk", thread: "nope" });
+  assert.equal(missing.isError, true);
+  assert.match(missing.text, /nope/);
+  await c.close();
+});
+
+test("verdict_submit is a write that posts the verdict and returns the daemon's refusal as is", async () => {
+  const read = await connect("task=t_acme&scope=read");
+  assert.ok(!(await toolNames(read)).includes("verdict_submit"), "read scope does not file verdicts");
+  await read.close();
+
+  const req = await onlyRequest("verdict_submit", {
+    id: "t_acme", verdict: "kick_back", kick_back_to: "refinement", return: "here", reason: "review_blocking",
+    headline: "F1 race", delta: ["F1 new"], needs_person: [{ ask: "log in", why: "real_account" }], ask: "", body: "F1 at debit.go:42",
+  });
+  assert.equal(req.method, "POST");
+  assert.equal(req.path, "/tasks/t_acme/verdict");
+  assert.deepEqual(req.body, {
+    verdict: "kick_back", kick_back_to: "refinement", return: "here", reason: "review_blocking",
+    headline: "F1 race", delta: ["F1 new"], needs_person: [{ ask: "log in", why: "real_account" }], body: "F1 at debit.go:42",
+  }, "id travels in the path and empty fields stay out");
+
+  const c = await connect("task=t_acme&scope=write");
+  const ok = parse((await call(c, "verdict_submit", { id: "t_acme", verdict: "continue", body: "done" })).text);
+  assert.equal(ok.report.id, "r_1");
+  assert.match(ok.note, /verdict\.md/);
+  const refused = await call(c, "verdict_submit", { id: "t_bad", verdict: "block", body: "stuck" });
+  assert.equal(refused.isError, true);
+  assert.match(refused.text, /verdict: block needs ask/);
+  const schema = (await c.listTools()).tools.find((t) => t.name === "verdict_submit").inputSchema;
+  assert.deepEqual(schema.properties.verdict.enum, ["continue", "kick_back", "block"]);
+  assert.deepEqual(schema.required, ["id", "verdict", "body"]);
+  await c.close();
 });

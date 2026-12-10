@@ -114,27 +114,29 @@ size, write the numbers in the report.
    replaced.
 2. The locked tests pass with the command from the test plan.
 3. The format check passes on every file you added or changed.
-4. Commit everything, then run
+4. Commit everything, then run the gates as skill `quality-gates` says:
+   `thulu-gates doctor`, then
    `thulu-gates run --base <base> --reuse --out "${TMPDIR:-/tmp}/thulu-gates/dev"`
-   with `exec` in the sandbox, from `/workspace/projects/<repo>`, adding a
-   `--critical <glob>` per path on the spec's `Critical paths:` line, as
-   Verification does (mutation and performance stay off unless asked).
+   with `exec` in the sandbox, from `/workspace/projects/<repo>`, with the
+   flags that skill and your stage prompt name (`--critical <glob>` per path
+   on the spec's `Critical paths:` line).
    Without `--base` it exits 2 in a pod. This run is the whole suite, the
    linter and the typecheck: do not run the full suite separately first.
-   On a clean tree thulu-gates stores the results, and Verification reuses
-   them for the same head instead of running the suite again; uncommitted or
+   On a clean tree thulu-gates stores the results, and a later run on the
+   same head reuses them instead of running the suite again; uncommitted or
    untracked files, or other `--critical` globs, make it run everything twice.
-   Verification blocks on the same checks, and most of them only you can
-   fix: coverage of new lines under 80% (add tests of your own in new
-   files), duplication, new security findings, a vulnerable or nonexistent
-   dependency, a suppression without a rule and a reason. Exit 0: done.
+   Most blocking checks only you can fix: coverage of new lines under 80%
+   (add tests of your own in new files), duplication, new security
+   findings, a vulnerable or nonexistent dependency, a suppression without
+   a rule and a reason. Exit 0: attach `report.md` and `report.json`.
    Exit 1: read `"${TMPDIR:-/tmp}/thulu-gates/dev/report.md"` with `exec cat`, fix each
-   blocking check, commit and run it again. Exit 2: the tool failed; paste its error
+   blocking check, commit and run it again with `--reuse`. Exit 2: the tool failed; paste its error
    in the report. A check reported `accepted` did not finish, but the
    project's gate profile accepts that with a reason a person wrote: it is
    not a stop, name it in the report. Neither is a pre-existing or
    quarantined finding, nor a check that ended unverified for reasons
-   outside your change: name it and go on; Verification decides on it.
+   outside your change: name it and go on; the verdict table of skill
+   `quality-gates` and your stage prompt decide on it.
 5. None of the locked files changed: `git diff --name-only <sha>..HEAD`,
    with `<sha>` the last commit test design made, has none of the paths in
    the test plan.

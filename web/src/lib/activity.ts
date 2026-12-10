@@ -590,14 +590,21 @@ export function isViewer(signature: string | undefined, viewer?: Viewer | null):
   return !!a && !!viewer && [viewer.name, viewer.email, viewer.id].some((v) => v && v === a);
 }
 
+// inSentence: the label goes inside a sentence ("last run … by you"), so the viewer reads in
+// lower case where the language asks for it.
 export function authorLabel(
   c: { author?: string; source?: string },
   viewer?: Viewer | null,
+  opts: { inSentence?: boolean } = {},
 ): string {
   const raw = (c.author ?? "").trim();
+  // An operator API key signs as "key:<name>"; the person reads the key's name. The prefix keeps a
+  // key named after a person or an agent from reading as them, so it is never "you".
+  if (raw.startsWith("key:")) return raw.slice("key:".length).trim() || t("lib.activity.someone");
   // A test case run records an agent as "agent:<name>"; the person reads the name.
   const a = raw.startsWith("agent:") ? raw.slice("agent:".length) : raw;
-  if (isViewer(a, viewer)) return t("lib.activity.you");
+  if (isViewer(a, viewer))
+    return opts.inSentence ? t("lib.activity.you_in_sentence") : t("lib.activity.you");
   if (raw.startsWith("agent:")) return a || t("lib.activity.an_agent");
   if (c.source === "automation" && (!a || a === "automation")) return t("lib.activity.automation");
   // The daemon signs its own comments "octopus" (approval threads, agent pauses): the product's name.
@@ -650,32 +657,6 @@ export function mentionsIn(text: string, handles: string[]): string[] {
     if (h && !out.includes(h)) out.push(h);
   }
   return out;
-}
-
-export interface AudienceInput {
-  text: string;
-  handles: string[];
-  notify?: { agent: string; on: boolean };
-  fallback?: string;
-  // What the line says while the comment goes to nobody in particular.
-  hint?: string;
-}
-
-export function audienceLine(input: AudienceInput): string {
-  const base = t("lib.activity.audience.workspace");
-  const named = mentionsIn(input.text, input.handles);
-  const to = named.length ? named : input.fallback ? [input.fallback] : [];
-  if (to.length) {
-    const who = joinList(to.map((h) => `@${h}`));
-    return `${base} ${
-      to.length === 1
-        ? t("lib.activity.audience.replies_one", { who })
-        : t("lib.activity.audience.replies_many", { who })
-    }`;
-  }
-  if (input.notify?.on)
-    return `${base} ${t("lib.activity.audience.notified", { agent: input.notify.agent || t("lib.activity.the_agent") })}`;
-  return input.hint ?? base;
 }
 
 export interface MentionableAgent {

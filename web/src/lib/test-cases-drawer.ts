@@ -7,17 +7,18 @@ import {
   SETTABLE_STATUS,
   priorityLabel,
   runAgoLabel,
-  statusLabel,
+  statusLook,
   statusPillClasses,
-  statusPillHTML,
   type TestCase,
   type TestCasePriority,
   type TestCaseRun,
   type TestCaseStatus,
 } from "./test-cases";
 import { missingLine, type RunAgent, type RunCasesBlock } from "./test-case-run";
+import { caseStatusWord } from "./tests-view";
 import {
   attrsHTML,
+  badgeHTML,
   buttonHTML,
   calloutHTML,
   checkGroupHTML,
@@ -199,10 +200,11 @@ export function testCasesToolsHTML(
   return { actions: importBtn + runBtn + add, notes: runNote + removeNote };
 }
 
-export function caseBarHTML(c: TestCase, index: number, count: number): string {
+// The status and covered fields of "Change the result by hand", under the Pass / Fail / Skip bar:
+// the status a person sets without a run, and whether someone already tested it outside Thulu.
+export function manualFieldsHTML(c: TestCase): string {
   return `<div class="tc-bar">
             <label class="tc-bar-field"><span>${esc(t("lib.test_cases_drawer.labels.status"))}</span>${statusSelectHTML(c)}</label>
-            <span class="tc-bar-field"><span>${esc(t("lib.test_cases_drawer.labels.priority"))}</span><span class="tc-bar-value">${esc(priorityLabel(c.priority))}</span></span>
             ${checkHTML({
               label: t("lib.test_cases_drawer.labels.covered"),
               checked: c.covered,
@@ -212,23 +214,6 @@ export function caseBarHTML(c: TestCase, index: number, count: number): string {
               },
               attrs: { title: t("lib.test_cases_drawer.hints.covered") },
             })}
-            <span class="tc-bar-actions">
-              ${buttonHTML({ iconOnly: true, icon: "edit", label: t("lib.test_cases_drawer.buttons.edit", { key: c.key }), title: t("common.buttons.edit"), attrs: { "data-tc-act": "edit" } })}
-              ${buttonHTML({ iconOnly: true, icon: "arrow-up", label: t("lib.test_cases_drawer.buttons.move_up", { key: c.key }), disabled: index === 0, attrs: { "data-tc-act": "up" } })}
-              ${buttonHTML({ iconOnly: true, icon: "arrow-down", label: t("lib.test_cases_drawer.buttons.move_down", { key: c.key }), disabled: index === count - 1, attrs: { "data-tc-act": "down" } })}
-              ${buttonHTML({ iconOnly: true, icon: "trash", variant: "danger", label: t("lib.test_cases_drawer.buttons.delete", { key: c.key }), title: t("common.buttons.delete"), attrs: { "data-tc-act": "delete" } })}
-            </span>
-          </div>`;
-}
-
-export function readOnlyBarHTML(c: TestCase): string {
-  const covered = c.covered
-    ? `<span class="tc-bar-field"><span>${esc(t("lib.test_cases_drawer.labels.covered"))}</span></span>`
-    : "";
-  return `<div class="tc-bar">
-            <span class="tc-bar-field"><span>${esc(t("lib.test_cases_drawer.labels.status"))}</span>${statusPillHTML(c.status)}</span>
-            <span class="tc-bar-field"><span>${esc(t("lib.test_cases_drawer.labels.priority"))}</span><span class="tc-bar-value">${esc(priorityLabel(c.priority))}</span></span>
-            ${covered}
           </div>`;
 }
 
@@ -238,10 +223,17 @@ function statusSelectHTML(c: TestCase): string {
     : [c.status, ...SETTABLE_STATUS];
   const opts = choices
     .map(
-      (s) => `<option value="${s}"${s === c.status ? " selected" : ""}>${statusLabel(s)}</option>`,
+      (s) =>
+        `<option value="${s}"${s === c.status ? " selected" : ""}>${esc(caseStatusWord(s))}</option>`,
     )
     .join("");
   return `<select class="${statusPillClasses(c.status, "tc-status-select")}" data-tc-act="status" aria-label="${esc(t("lib.test_cases_drawer.labels.status_of", { key: c.key }))}">${opts}</select>`;
+}
+
+// A run's verdict as a pill, in the words of the Tests tab.
+function verdictPillHTML(v: TestCaseStatus): string {
+  const { tone, edge } = statusLook(v);
+  return badgeHTML(caseStatusWord(v), tone, { shape: "pill", edge });
 }
 
 export function runHTML(r: TestCaseRun, input: TestCasesInput, deps: TestCasesDeps): string {
@@ -275,7 +267,7 @@ export function runHTML(r: TestCaseRun, input: TestCasesInput, deps: TestCasesDe
   const verdict = (r.verdict in STATUS_ICON ? r.verdict : "pending") as TestCaseStatus;
   return `<article class="tc-run tc-run-${esc(verdict)}">
           <header class="tc-run-head">
-            ${statusPillHTML(r.verdict)}
+            ${verdictPillHTML(r.verdict)}
             <time class="tc-run-time" datetime="${esc(r.ran_at)}" title="${esc(fmtDate(r.ran_at))}">${esc(ago)}</time>
             ${r.author ? `<span class="tc-run-author">${esc(authorLabel({ author: r.author, source: "user" }, deps.viewer))}</span>` : ""}
             ${links.length ? `<span class="tc-run-links">${links.join("")}</span>` : ""}

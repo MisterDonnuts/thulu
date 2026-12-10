@@ -131,7 +131,7 @@ func TestAutoAdvanceWaitsForChecksThenMovesOnce(t *testing.T) {
 	}
 	checks.set(runningBuild())
 
-	d.autoAdvanceStage(ctx, tk, tk.ID, "verify", 0, "")
+	d.autoAdvanceStage(ctx, tk, tk.ID, "verify", auditedRun{})
 	parked, _ := store.Get(ctx, tk.ID)
 	if parked.Stage != "verify" || parked.Status != StatusAwaitingApproval {
 		t.Fatalf("after the run: %s/%s, want verify/awaiting_approval", parked.Stage, parked.Status)

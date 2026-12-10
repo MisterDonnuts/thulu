@@ -114,7 +114,9 @@ func (s *Server) handleBatchMoveTasks(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.boardForCaller(w, r, boardID); !ok {
 		return
 	}
-	if scope := auth.APIKeyRunScope(r.Context()); scope.IsRun() && s.runOwnBoard(r.Context(), scope) != boardID {
+	// A delegated chat acts for its person on any board of the workspace (boardForCaller checked it);
+	// another run moves only on its own task's board.
+	if scope := auth.APIKeyRunScope(r.Context()); scope.IsRun() && !scope.Delegated() && s.runOwnBoard(r.Context(), scope) != boardID {
 		writeErrKey(w, r, http.StatusForbidden, "api.scope.errors.run_own_board_only")
 		return
 	}

@@ -17,8 +17,9 @@ type RunScope struct {
 	ChatID string
 	Agent  string
 	Stage  string
-	// A key that carries it may write any task in its workspace. Mint it only for a delegated chat,
-	// and never let it outlive the delegation.
+	// A key that carries it may write any task in its workspace and, when the person is an admin or
+	// owner, administer the workspace's boards. Mint it only for a delegated chat, and never let it
+	// outlive the delegation.
 	DelegatedBy string
 	// An auditor's key names the auditor, which is not in the catalog. LLMAgent is the agent it audits:
 	// the run bundle comes from it, and so does the model credential unless LLMEngine names the engine
@@ -31,6 +32,15 @@ type RunScope struct {
 }
 
 func (s RunScope) Delegated() bool { return s.DelegatedBy != "" && s.ChatID != "" }
+
+// RoleCeiling is the highest role a run's key acts with, whatever its row says: admin for a
+// delegated chat, developer for every other run.
+func (s RunScope) RoleCeiling() Role {
+	if s.Delegated() {
+		return RoleAdmin
+	}
+	return RoleDeveloper
+}
 
 // Every run bound depends on this. It counts rows minted without Agent.
 func (s RunScope) IsRun() bool {
@@ -111,11 +121,17 @@ func (s *UserStore) CreateRunScopedAPIKey(ctx context.Context,
 		if err != nil {
 			return "", nil, err
 		}
+		if grant.Role == RoleAdmin {
+			// Boards, columns, task types, agent definitions and automations.
+			grant.Permissions = append(grant.Permissions, PermFlowsWrite)
+		}
 		grant.Permissions = permissionsWithin(grant.Permissions, grant.Role)
 	}
 	return s.createAPIKey(ctx, runKeyName(scope), "dispatcher", scope, grant, &exp)
 }
 
+// The person's role in the workspace, capped at admin: an owner's chat administers the workspace
+// but never acts as its owner. Someone no longer a member gets viewer.
 func (s *UserStore) delegatedKeyRole(ctx context.Context, workspaceID, person string) (Role, error) {
 	role, err := s.personRole(ctx, workspaceID, person)
 	if err != nil {
@@ -124,8 +140,8 @@ func (s *UserStore) delegatedKeyRole(ctx context.Context, workspaceID, person st
 	switch {
 	case role == "":
 		return RoleViewer, nil
-	case roleAtLeast(role, RoleDeveloper):
-		return RoleDeveloper, nil
+	case roleAtLeast(role, RoleAdmin):
+		return RoleAdmin, nil
 	}
 	return role, nil
 }

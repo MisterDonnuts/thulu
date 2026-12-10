@@ -228,6 +228,8 @@ if [ -n "${MCP_TOOLS:-}" ] && [ -n "${MERGED:-}" ] && [ -f "${OCTOPUS_ROOT}/snip
 fi
 
 source "${OCTOPUS_ROOT}/snippets/git-native.sh" || true
+# shellcheck source=/dev/null
+source "${OCTOPUS_ROOT}/snippets/commit-hooks.sh" || true
 
 if [ -n "${TASK_ID:-}" ] && [ -n "${MERGED:-}" ] && [ -f "${OCTOPUS_ROOT}/snippets/task-brief.sh" ]; then
   source "${OCTOPUS_ROOT}/snippets/task-brief.sh" || true

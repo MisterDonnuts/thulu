@@ -196,6 +196,8 @@
     "decode_covers": "decode the criteria case {case} covers",
     "decode_needs": "decode what run {run} needs",
     "encode_needs": "encode what the run needs",
+    "decode_heads": "decode the code run {run} was recorded on",
+    "encode_heads": "encode the code the run was recorded on",
     "import_criteria": "import the acceptance criteria of task {task}",
     "import_criterion": "import criterion: key {key:%q} is not AC-n",
     "list_criteria": "list the acceptance criteria of task {task}",
@@ -227,7 +229,22 @@
     "skip_not_skipped": "the task does not skip column {stage}",
     "skip_return_released": "the task already freed its branch and worktree, so it cannot go back to {stage}; open a new task instead",
     "skip_add_refiner_only": "only the agent of the refinement column ({stage}) or a person can skip a column; you can remove a skip, with a reason",
-    "skip_remove_own_task": "a run removes skips only from the task it works on; leave a comment on that task instead"
+    "skip_remove_own_task": "a run removes skips only from the task it works on; leave a comment on that task instead",
+    "return_lane_no_diff": "the run did not report what its branch changed",
+    "verdict_input_verdict": "verdict must be continue, kick_back or block, not \"{verdict}\"",
+    "verdict_input_kick_back_to_alone": "kick_back_to goes only with verdict: kick_back",
+    "verdict_input_kick_back_to": "kick_back_to {stage} is not an earlier column this run can send the task back to; pick one of: {columns}",
+    "verdict_input_return": "return takes only \"here\", not \"{value}\"",
+    "verdict_input_return_alone": "return: here goes only with verdict: kick_back",
+    "verdict_input_scope": "scope takes only \"grew\", not \"{value}\"",
+    "verdict_input_reason": "reason {reason} is not one of: {reasons}",
+    "verdict_input_block_ask": "verdict: block needs ask: what you need from a person, in one or two sentences",
+    "verdict_input_delta": "delta must be a string or a list of strings",
+    "verdict_input_needs_person_ask": "needs_person item {n} has no ask",
+    "verdict_input_needs_person_why": "needs_person item {n}: why {why} is not one of: {whys}",
+    "verdict_input_body": "body is empty: write the 3 to 15 lines the next stage reads",
+    "verdict_input_round_trip": "the verdict did not read back once written",
+    "verdict_input_separator": "no field may hold \"---\": verdict.md ends its front matter there"
   },
   "log": {
     "release_queued_cases": "take the queued cases of task {task} out of the queue",
@@ -261,6 +278,7 @@
     "record_system_message": "record system message for task {task}",
     "steer_run": "steer run {run} for task {task}",
     "persist_session": "persist engine session for task {task}",
+    "resume_fresh": "task {task}: {agent} runs fresh instead of resuming its session (idle {idle}, {tokens} tokens of context)",
     "steer_comment": "steer comment {comment} into run {run}",
     "record_comment_notice": "record comment notice for task {task}",
     "notify_unblocked_failed": "notifyDependentsUnblocked {task}: {err}",
@@ -396,7 +414,14 @@
     "free_deferred_live_run": "task {task} entered {stage} while a run of group {group} still works: its sandbox and worktrees are freed when that run ends",
     "record_auditor_skipped": "record auditor skipped event for task {task}",
     "audit_diff_unread": "task {task}: the auditor signals could not read the diff of project {project}: {err}",
-    "read_relaunch": "read the latest relaunch of task {task}"
+    "read_relaunch": "read the latest relaunch of task {task}",
+    "stage_pass_read": "read the last pass of stage {stage} for task {task}",
+    "return_lane_read": "read the return lane of task {task}",
+    "return_lane_write": "store the return lane of task {task}",
+    "return_lane_clear": "clear the return lane of task {task}",
+    "list_comments_for_notice": "list the comments of task {task} for a run notice",
+    "note_not_live": "note in thread {thread} of task {task} that the run will not read it live",
+    "recheck_advance_failed": "move task {task} back to the control stage for a recheck"
   },
   "prompts": {
     "earlier_messages_trimmed": "…(earlier messages trimmed)\n\n",
@@ -405,7 +430,9 @@
     "pr_footer_force": "\n\n_Opened by Thulu from Force PR on the task._",
     "pr_footer_fallback": "\n\n_Opened by Thulu when the task entered {stage}: no agent had opened a PR._",
     "pr_body_task": "Task: `{id}`\n\n",
-    "pr_body_workflow_notes": "---\n\n## Workflow notes\n\n"
+    "pr_body_workflow_notes": "---\n\n## Workflow notes\n\n",
+    "reply_notice": "**{author} replied in a thread {root_author} started on the task.** The thread opens with:\n\n{root}\n\n**The reply:**\n\n{quote}",
+    "the_agent": "The agent"
   },
   "comments": {
     "stop_ask_cut": "The ask in the verdict of @{agent} was longer than {max} characters: Comments shows its first sentence.",
@@ -577,7 +604,17 @@
     "skips_refused_entries": "Some entries of the `skip:` list in `flags.yaml` were refused, so those columns run:\n{list}",
     "skip_removed_system": "**{stage}** runs after all: the task no longer skips it.\n\n{reason}",
     "run_deadline_exceeded_rearmed": "**{agent}** ran past the {minutes}-minute limit (`agent.max_run_minutes`) counted from its start, and was stopped (instance `{instance}`).",
-    "auditor_skipped_event": "{stage} · auditor of {agent} skipped: no signals ({checks})"
+    "auditor_skipped_event": "{stage} · auditor of {agent} skipped: no signals ({checks})",
+    "return_lane_opened": "When **{stage}** finishes, the task comes straight back to **{back}**.",
+    "return_lane_back": "The fix stayed small: the task goes straight back to **{stage}**. The control columns it passes over check what changed before it leaves them.",
+    "return_lane_grew": "{agent} said the fix grew beyond a quick round: the task walks the board instead of going straight back to **{stage}**.",
+    "return_lane_too_big": "The fix changed {lines} production lines, over the {max} a quick round allows: the task walks the board instead of going straight back to **{stage}**.",
+    "return_lane_unmeasured": "Thulu could not measure the fix ({err}): the task walks the board instead of going straight back to **{stage}**.",
+    "recheck_before_leaving": "**{stage}** has not seen the code the task has now: it runs once more on what changed, and then the task goes on to **{next}**.",
+    "recheck_passed": "**{checked}** saw what changed and let it through: the task goes on to **{stage}**.",
+    "not_live_unsteerable": "**{agent}** is running but cannot read messages mid-run, so this run will not see this. The next run on this task reads it in its brief.",
+    "not_live_refused": "**{agent}** could not take this mid-run, so this run will not see it. The next run on this task reads it in its brief.",
+    "not_live_no_run": "No stage agent is running on this task now. The next stage run reads this in its brief."
   },
   "hints": {
     "steered_after_turn": "The agent reads it when the current turn ends.",

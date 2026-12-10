@@ -157,7 +157,7 @@
     "release_mode_auto": "Auto, one deploy per merge",
     "release_mode_batch": "Batch, via a release task",
     "release_environment": "Production environment",
-    "release_environment_hint": "The GitHub or Evidence environment that is production. An agent's Evidence batch on it runs only cases marked safe for production.",
+    "release_environment_hint": "The GitHub or Tests environment that is production. An agent's Tests batch on it runs only cases marked safe for production.",
     "release_environment_placeholder": "production",
     "gates_profile": "Quality gate profile",
     "gates_profile_hint": "JSON for thulu-gates, kept in Thulu and never in the repo. Every run of this project gets it, over the repo's .thulu/gates.json. accept_unverified takes a check id and the reason it may stay unverified: that check reports accepted and does not fail the verdict. Leave it empty for none.",
@@ -230,8 +230,8 @@
     "saved_without_credential": "Environment saved, but the credential was not attached: {error}",
     "save_failed": "Couldn't save environment",
     "delete_title": "Delete environment \"{name}\"?",
-    "delete_message_with_credential": "Its stored cloud credential is deleted too. Its Evidence runs and videos stay, under Other sites. This cannot be undone.",
-    "delete_message": "Its Evidence runs and videos stay, under Other sites. This cannot be undone.",
+    "delete_message_with_credential": "Its stored cloud credential is deleted too. Its Tests runs and videos stay, under Other sites. This cannot be undone.",
+    "delete_message": "Its Tests runs and videos stay, under Other sites. This cannot be undone.",
     "delete_failed": "Couldn't delete environment",
     "deleted": "Deleted {name}"
   },
@@ -256,7 +256,7 @@
     "cred_none_for_provider": "No credential for this provider yet — pick “New credential…” to add one.",
     "cred_name_or_none": "Name the credential, or pick “— none —”",
     "display_name": "Display name",
-    "display_name_hint": "shown in Evidence instead of the name",
+    "display_name_hint": "shown in Tests instead of the name",
     "display_name_placeholder": "Staging EU",
     "production_hint": "Stricter thresholds; a regression here is an incident"
   },
@@ -457,5 +457,13 @@
     "delete_message": "Thulu deletes the automation it generated for this watch too. Deploys stop opening release tasks until someone registers another watch.",
     "deleted": "Watch deleted.",
     "delete_failed": "Could not delete the watch."
+  },
+  "show_changes": {
+    "title": "Changes in Thulu",
+    "label": "Show changes in Thulu",
+    "hint": "This project's code lives on the runner's machine. When on, the runner sends the task's diff (the changed files and their lines) to Thulu at the end of every run, and the server stores it to show in the Changes tab. When off, the code stays on the machine and Thulu deletes the changes it had stored.",
+    "locked": "Only an admin or the workspace owner can change it.",
+    "saved_on": "Thulu shows the changes from the next run on.",
+    "saved_off": "Done: the changes no longer leave the machine, and the stored ones were deleted."
   }
 }

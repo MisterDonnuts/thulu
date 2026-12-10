@@ -35,7 +35,9 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle("/exec", execagent.NewServer(token))
+	agent := execagent.NewServer(token)
+	mux.Handle("/exec", agent)
+	mux.Handle(execagent.BrowserLivePath, agent)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 
 	srv := &http.Server{

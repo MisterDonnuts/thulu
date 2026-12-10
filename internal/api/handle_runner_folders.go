@@ -106,7 +106,7 @@ func cleanAdmission(in *runner.AdmissionState) *runner.AdmissionState {
 		return nil
 	}
 	switch in.State {
-	case runner.AdmissionAccepting, runner.AdmissionPausedLowMemory:
+	case runner.AdmissionAccepting, runner.AdmissionPausedLowMemory, runner.AdmissionPausedLowDisk:
 	default:
 		return nil
 	}

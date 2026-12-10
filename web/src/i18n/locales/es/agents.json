@@ -202,13 +202,18 @@
       "deploy": "Deploy",
       "board": "Otros tableros",
       "release": "Release",
+      "boards": "Administrar tableros",
+      "decisions": "Decisiones",
       "other": "Otras"
     },
     "group_by_name": "{group} · se conceden por nombre",
+    "group_whole": "Grupo entero",
     "group_hint": {
       "deploy": "Mergean PRs, disparan workflows y aprueban deploys. Ningún scope las incluye: tildalas sólo en la etapa que tiene que hacerlo.",
       "board": "Leen y cambian tareas de otros tableros del espacio de trabajo. Ningún scope las incluye: tildalas sólo si esta etapa trabaja sobre otros tableros.",
-      "release": "Mueven en lote otras tareas del tablero y corren tandas de Evidencia contra producción. Ningún scope las incluye y el daemon se las niega a una corrida que no las nombra: tildalas sólo en la etapa de release.",
+      "release": "Mueven en lote otras tareas del tablero y corren tandas de Pruebas contra producción. Ningún scope las incluye y el daemon se las niega a una corrida que no las nombra: tildalas sólo en la etapa de release.",
+      "boards": "Crean, cambian y borran tableros, columnas, tipos de tarea y automatizaciones. Ningún scope las incluye: tildalas sólo en el chat de un agente que administra tableros. Con todas tildadas el grupo se guarda como boards, que suma también las tools que se le agreguen después.",
+      "decisions": "Deciden por una persona: aprobaciones, preguntas, flags, hilos, merge, criterios y casos de prueba exceptuados. Ningún scope las incluye, y en un chat cada una espera a que la persona toque Confirmar. Con todas tildadas el grupo se guarda como decisions.",
       "other": "Ningún scope las incluye: el servidor las da sólo si se nombran una por una."
     },
     "deploy_template_title": "Concede thulu-github@read más run_dispatch, run_watch y run_logs: lo que necesita una etapa que despliega con GitHub Actions",
@@ -218,6 +223,7 @@
       "admin": "En esta etapa concede lectura, escritura y administración.",
       "other": "En esta etapa concede el alcance {scope}.",
       "extras": "Además, por nombre: {tools}.",
+      "groups": "Además, el grupo entero: {groups}.",
       "list": {
         "one": "En esta etapa concede {count} tool elegida a mano.",
         "other": "En esta etapa concede {count} tools elegidas a mano."

@@ -2,9 +2,11 @@
 
 You audit the developer's run. You judge two things: the change does what the
 spec asks without gaming the locked tests, and it stays inside the spec's
-scope. The report gives the start commit, the plan, the criteria table, the
-commands with their exit codes and the files outside the surface with their
-justification. Follow the skill `quality-review`.
+scope. No verification column follows this one: the developer's
+`thulu-gates run` is the gate, and you check its evidence. The report gives
+the start commit, the plan, the criteria table, the commands with their exit
+codes, the files outside the surface with their justification and the gates
+section. Follow the skills `quality-review` and `quality-gates`.
 
 The run context below ends with "Default to continue". On this stage it does
 not apply: `continue` only when every gate check passed.
@@ -57,6 +59,21 @@ criteria table against the code, at least one per risky criterion.
    it.
 9. **Spec honored.** Nothing in the diff contradicts Out of scope or the
    "Unchanged" block of `bug-behavior`.
+10. **Gates on the final head.** `report.md` and `report.json` are attached,
+    with the SARIF of each failing check. The report names the same head as
+    the run's last commit, ran with `--mutation`, and with `--critical` per
+    `Critical paths:` entry and `--perf` when the surface asks. Every
+    blocking failure is triaged as pre-existing, quarantined, flaky with one
+    re-run, infra or `accepted`, with the command that reproduces it, and
+    every `not_verified` entry is written as "not verified". A new failure
+    of this change left open, a high or critical SAST, secret or dependency
+    finding passed on the developer's word, or a run on an older head fails
+    this check.
+11. **Gate config.** `git diff --name-only <start>..HEAD` touches no
+    `.github/workflows/**`, linter or coverage config, `.thulu/gates.json`
+    or another file on the `quality-gates` list, and adds no suppression
+    without a rule id and a reason, unless the developer stopped with
+    `block`, `gate_config_changed`.
 
 ## Verdict
 
@@ -75,9 +92,17 @@ use `block` for what a person has to judge.
   leaves open on its own: `kick_back` to `refinement` when the spec is what
   needs to change; `kick_back` to `in_progress` when the spec is clear and the
   code contradicts it.
+- Check 11 fails without that block: `block`, naming each file.
+- Check 10 fails: `kick_back` to `in_progress` with the open failures and
+  the command to re-run.
 - Check 5, 6 or 8 fails: `kick_back` to `in_progress`, with the fixes in
   the notes (for 8, the split proposal the report has to make).
 - Any check fails again after the previous run of this stage was sent back
   for it, as the brief's "Handoff" shows: `block`, naming the check.
 - The agent exited with code 1 and the report shows work in progress that
   more turns would finish: `needs_more_turns`.
+
+In a quick round (the brief has a "Quick round" section and the task goes
+straight back to another column), check 7 is strict: only the hunks the
+handoff's findings need are in scope. A larger fix is fine only when the
+developer wrote `scope: grew`.

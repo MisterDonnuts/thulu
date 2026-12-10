@@ -83,7 +83,11 @@
     "scope_reset": "systemctl --user reset-failed {unit}: {out}",
     "worktree_not_saved": "the clone did not keep the worktree's HEAD under {ref}",
     "fork_watch": "open a kqueue to watch a run's processes",
-    "container_remove": "docker rm -f {id}: {out}"
+    "container_remove": "docker rm -f {id}: {out}",
+    "machine_low_disk": "the disk had {free} free, under its floor of {floor}, so the runner stopped this run along with every other run on the machine: with the disk full no run can write its commit or its log",
+    "disk_probe": "read the free disk at {path}",
+    "diff_snapshot_too_big": "even the list of changed files is over {max} bytes",
+    "diff_snapshot_pack": "pack the changes for Thulu"
   },
   "log": {
     "job_started": "run {job}: task {task}, stage {stage}, agent {agent}",
@@ -168,7 +172,13 @@
     "swept_before_boot": "run {job} started at {started}, before this machine booted: nothing of it can still run, so the runner signals none of the pids it named",
     "container_removed": "run {job}: removed container {name} ({state}), created during the run from {path}, which is the run's",
     "container_remove_failed": "remove container {id}, which the run created; it is reported on the run instead",
-    "fork_watch_close_failed": "close the kqueue that watched a run's processes"
+    "fork_watch_close_failed": "close the kqueue that watched a run's processes",
+    "heads_failed": "could not read the branch of project {project} after job {job}",
+    "machine_low_disk": "the disk has {free} free, under the {floor} floor: stopping run {job}",
+    "disk_probe_failed": "could not read the free disk, so the runner takes runs without checking it",
+    "build_cache_pruned_during": "run {job}: removed the build cache {path} ({size}) while the run ran, over build_cache_max_mb ({max} MB)",
+    "admission_paused_disk": "not taking runs: {free} of disk free, below the {min} minimum",
+    "admission_resumed_disk": "taking runs again: the disk has room"
   },
   "warnings": {
     "checkout_changed": "The checkout at {path} changed while the agent ran (its HEAD or its files). If nobody worked in it, check what the agent did there.",
@@ -180,6 +190,7 @@
     "left_in_tmp": "left in {dir}: {path} ({size}). Nothing ties it to this run for sure, so the runner kept it; remove it if nothing uses it.",
     "left_in_tmp_more": "and {count} more new entries in {dir}; the runner's log lists them.",
     "container_running": "container {name} started during this run is still running. Nothing ties it to the run (no compose project or bind mount in the run's folders), so the runner left it: `docker rm -f {name}` if the run left it.",
-    "container_left": "container {name} created during this run is still there ({state}); nothing ties it to the run, so the runner left it."
+    "container_left": "container {name} created during this run is still there ({state}); nothing ties it to the run, so the runner left it.",
+    "diff_snapshot_failed": "The changes of {project} did not reach Thulu, so its Cambios tab keeps showing the previous ones: {err}"
   }
 }

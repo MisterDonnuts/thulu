@@ -87,7 +87,9 @@
     "merge_target_without_pr": "stage {id:%q} is a merge target but no stage before it opens a pull request",
     "required_checks_without_pr": "stage {id:%q} has an approval that waits for required checks, but neither it nor a stage before it opens a pull request",
     "release_resources_worktree_after": "stage {id:%q} needs the task's worktree, which {released:%q} already freed",
-    "release_resources_kick_back": "stage {id:%q} frees the task's worktree and cannot send changes back: open a follow-up task instead"
+    "release_resources_kick_back": "stage {id:%q} frees the task's worktree and cannot send changes back: open a follow-up task instead",
+    "brief_view_invalid": "stage {id:%q} has an unknown brief view {view:%q}: use \"\" or {core:%q}",
+    "return_max_lines_invalid": "stage {id:%q}: return_max_lines must be between 0 and {max}"
   },
   "labels": {
     "default_board": "Default",

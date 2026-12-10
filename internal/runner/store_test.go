@@ -352,7 +352,7 @@ func TestAuthenticateRecordsTheDeclaredProtocol(t *testing.T) {
 }
 
 func TestAcceptedProtocol(t *testing.T) {
-	for in, want := range map[string]int{"1": 1, "2": 2, " 2 ": 2, "": 0, "0": 0, "3": 0, "x": 0} {
+	for in, want := range map[string]int{"1": 1, "2": 2, " 2 ": 2, "3": 3, "": 0, "0": 0, "4": 0, "x": 0} {
 		if got := AcceptedProtocol(in); got != want {
 			t.Errorf("AcceptedProtocol(%q) = %d, want %d", in, got, want)
 		}

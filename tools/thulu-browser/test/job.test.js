@@ -160,6 +160,12 @@ before(async () => {
       { kind: "verify", case: "EV-7", check: "perf", metric: "fcp", expected: "0", label: "Paints instantly" },
       { kind: "a11y", label: "Accessible", fail_on: "minor" },
     ], { network: "fast-4g", cpu_throttle: 2 })),
+    jobFor("writes", baseTake([
+      { kind: "goto", url: "/" },
+      { kind: "script", code: "fetch('/preferences', { method: 'PATCH', body: '{}' }); fetch('/'); fetch('https://elsewhere.test/collect', { method: 'POST', mode: 'no-cors' }).catch(() => {})" },
+      { kind: "wait_for_response", url_part: "/preferences" },
+      { kind: "verify", case: "EV-8", expected: "Sign in", check: "text", target: "h1", label: "Heading" },
+    ])),
     jobFor("quota", baseTake([
       { kind: "goto", url: "/" },
       { kind: "verify", case: "EV-6", expected: "Sign in", check: "text", target: "h1", label: "Heading" },
@@ -184,8 +190,8 @@ const artifactsOf = (run) => daemon.artifacts.filter((a) => a.run === run);
 
 test("the batch runs to the end and exits 0 when the daemon answers 204", { skip }, () => {
   assert.equal(exitCode, 0);
-  assert.equal(daemon.nextCalls.get("b1"), 8, "seven runs, then the 204");
-  assert.deepEqual([...daemon.results.keys()].sort(), ["blocked", "effects", "fail", "invalid", "pass", "quota", "timed"]);
+  assert.equal(daemon.nextCalls.get("b1"), 9, "eight runs, then the 204");
+  assert.deepEqual([...daemon.results.keys()].sort(), ["blocked", "effects", "fail", "invalid", "pass", "quota", "timed", "writes"]);
   assert.deepEqual([...daemon.keys], [KEY], "every request carries the batch key, and only it");
 });
 
@@ -194,9 +200,11 @@ test("a passing take uploads its files and posts pass with its checks", { skip }
   assert.equal(r.status, "pass");
   assert.equal(r.error, "");
   assert.deepEqual(r.checks, [
-    { label: "Greets me", expected: "Hello, QA", observed: "Hello, QA", pass: true, measured: true },
-    { label: "Two items", expected: "2", observed: "2", pass: true, measured: true },
+    { label: "Greets me", expected: "Hello, QA", observed: "Hello, QA", pass: true, measured: true, step: 4 },
+    { label: "Two items", expected: "2", observed: "2", pass: true, measured: true, step: 5 },
   ], "the password reached the fill step: the page greets only the right one");
+  assert.ok(r.timeline.length > 0 && r.timeline[0].step === 0, JSON.stringify(r.timeline));
+  for (const e of r.timeline) assert.ok(Number.isInteger(e.start_ms) && e.end_ms >= e.start_ms, JSON.stringify(e));
   assert.deepEqual(r.failures, []);
   assert.ok(r.duration_ms > 0);
   const files = artifactsOf("pass");
@@ -216,6 +224,13 @@ test("a passing take uploads its files and posts pass with its checks", { skip }
   assert.match(r.report_md, new RegExp(`\\(/evidence/artifacts/${r.shot_ids[0]}\\)`));
   assert.doesNotMatch(r.report_md, /task-attachments/);
   assert.match(r.report_md, /2\/2 checks pass/);
+});
+
+test("a replay that sends a PATCH reports it in writes; reads and other hosts do not count", { skip }, () => {
+  const r = daemon.results.get("writes");
+  assert.equal(r.status, "pass", JSON.stringify(r.failures));
+  assert.deepEqual(r.writes, [{ method: "PATCH", path: "/preferences", count: 1 }]);
+  assert.deepEqual(daemon.results.get("pass").writes, [], "a replay that only reads sends an empty list");
 });
 
 test("a failing check posts fail", { skip }, () => {

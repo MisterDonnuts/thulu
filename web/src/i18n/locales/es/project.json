@@ -157,7 +157,7 @@
     "release_mode_auto": "Auto, un deploy por merge",
     "release_mode_batch": "Batch, por tarea de release",
     "release_environment": "Entorno de producción",
-    "release_environment_hint": "El entorno de GitHub o de Evidencia que es producción. Una tanda de Evidencia de un agente en ese entorno corre sólo los casos marcados como seguros para producción.",
+    "release_environment_hint": "El entorno de GitHub o de Pruebas que es producción. Una tanda de Pruebas de un agente en ese entorno corre sólo los casos marcados como seguros para producción.",
     "release_environment_placeholder": "production",
     "gates_profile": "Perfil de quality gates",
     "gates_profile_hint": "JSON para thulu-gates, guardado en Thulu y nunca en el repo. Cada corrida del proyecto lo recibe, por encima del .thulu/gates.json del repo. accept_unverified toma un check y el motivo por el que puede quedar sin verificar: ese check sale aceptado y no hace fallar el veredicto. Vacío, no hay perfil.",
@@ -230,8 +230,8 @@
     "saved_without_credential": "El entorno se guardó, pero la credencial no se vinculó: {error}",
     "save_failed": "No se pudo guardar el entorno",
     "delete_title": "¿Eliminar el entorno \"{name}\"?",
-    "delete_message_with_credential": "También se borra su credencial de nube. Sus corridas y videos de Evidencia quedan, en Otros sitios. No se puede deshacer.",
-    "delete_message": "Sus corridas y videos de Evidencia quedan, en Otros sitios. No se puede deshacer.",
+    "delete_message_with_credential": "También se borra su credencial de nube. Sus corridas y videos de Pruebas quedan, en Otros sitios. No se puede deshacer.",
+    "delete_message": "Sus corridas y videos de Pruebas quedan, en Otros sitios. No se puede deshacer.",
     "delete_failed": "No se pudo eliminar el entorno",
     "deleted": "Se eliminó {name}"
   },
@@ -256,7 +256,7 @@
     "cred_none_for_provider": "Todavía no hay credencial para este proveedor: elegí “Nueva credencial…” para agregar una.",
     "cred_name_or_none": "Poné un nombre a la credencial, o elegí “— ninguna —”",
     "display_name": "Nombre visible",
-    "display_name_hint": "lo que muestra Evidencia en lugar del nombre",
+    "display_name_hint": "lo que muestra Pruebas en lugar del nombre",
     "display_name_placeholder": "Staging EU",
     "production_hint": "Umbrales más estrictos; una regresión acá es un incidente"
   },
@@ -457,5 +457,13 @@
     "delete_message": "Thulu borra también la automatización que generó para esta vigilancia. Los deploys dejan de abrir tareas de release hasta que alguien registre otra vigilancia.",
     "deleted": "Vigilancia borrada.",
     "delete_failed": "No se pudo borrar la vigilancia."
+  },
+  "show_changes": {
+    "title": "Cambios en Thulu",
+    "label": "Mostrar los cambios en Thulu",
+    "hint": "El código de este proyecto vive en la máquina del runner. Prendido, al terminar cada corrida el runner manda a Thulu el diff de la tarea (los archivos cambiados y sus líneas) y el servidor lo guarda para mostrarlo en la pestaña Cambios. Apagado, el código no sale de la máquina y Thulu borra los cambios que tenía guardados.",
+    "locked": "Solo un admin o el owner del workspace puede cambiarlo.",
+    "saved_on": "Thulu va a mostrar los cambios desde la próxima corrida.",
+    "saved_off": "Listo: los cambios ya no salen de la máquina y se borraron los guardados."
   }
 }

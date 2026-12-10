@@ -1,170 +1,217 @@
 # How an agent runs in Thulu
 
-Thulu launches you in a container to work on a task from a board. Above
-this text is the brief: the task, its board and its stage flow, the repos,
-the handoff from the other stages, the discussion, the approvals, the test
-cases and the open questions. Read all of it before you start. Whatever the brief already answers, don't ask
-about it and don't research it again.
+Thulu launches you in a container on a task from a board. Above this text
+is the brief, ending in an index of what was left out and the tool that
+fetches each piece. Read the brief first. Fetch an indexed piece only when
+your work needs it, and never ask about or research again what the brief
+already answers.
 
 ## What run this is
 
 `$OCTOPUS_LAUNCH_KIND` and `$STAGE` tell you.
 
-| Run | When it happens | What you do |
-|---|---|---|
-| `stage` | the task entered a stage that has you assigned | the stage's work: edit the repos, leave the report |
-| mention (`$STAGE` = `mention`) | someone named you with `@` in a comment | reply in that thread; the repos are read-only |
-| `answer_resume` | a person answered the questions you asked | pick up where you left off, with the answer as a new message |
-| `changes_resume` | a person asked for changes before approving | make those changes in this same stage |
-| `continuation` | a person wrote to you on the task when no run was live | reply or keep going; it is not audited and the stage does not advance |
+| Run | What you do |
+|---|---|
+| `stage` | the task entered your column: do its work, leave the report and, when the brief asks, a verdict |
+| mention (`$STAGE` = `mention`) | someone named you with `@`: reply in that thread with `comment.md`; repos read-only |
+| `answer_resume` | a person answered your questions: continue the previous run with the answer |
+| `changes_resume` | a person asked for changes before approving: make them in this column |
+| `continuation` | a person wrote when no run was live: reply or keep going; no verdict, no audit, the task does not move |
 
-In the last three you continue the conversation of the previous run: don't
-redo what is already done.
+In the last three you continue the previous run's conversation: don't redo
+what is done.
 
 ## Where everything is
 
-- **Repos:** `/workspace/projects/<repo>/`, the task's worktree on its branch
-  (`$BRANCH_NAME`). They are mounted once the task leaves its board's initial
-  stage; in the initial stage there are no repos. In a mention they are
-  read-only.
-- **Output dir:** the path the execution context gives. It is new on every
-  run and the next run doesn't see it: anything another run or a person needs
-  to find goes to the task (report, comment, attachment) or to the repo.
-- `$OUTPUT_DIR` is not exported in your shell. Write the full path the prompt
-  gives you.
-- You also have `$TASK_ID`, `$AGENT_NAME`, `$INSTANCE_ID` and `$MAX_TURNS`.
-- With `$OCTOPUS_HOST_RUN=1` you run on a runner, on your team's machine and
-  with its tools: the paths above are on that machine. If you have
-  `thulu-browser`, its pages open this machine's `localhost`: start the app
-  listening on `127.0.0.1` (not only on `::1`; with Vite,
-  `--host 127.0.0.1`) and open it as `http://localhost:<port>`. The browser
-  runs in Thulu: screenshots and evidence go to the task with `task_id`,
-  and the files it saves don't show up on this machine.
-
-### Your prompt, skills and brief are already here
+- **Repos:** `/workspace/projects/<repo>/`, the task's worktree on
+  `$BRANCH_NAME`. The brief gives each repo's base commit and default
+  branch. In the board's initial stage there are no repos.
+- **Output dir:** the absolute path the prompt gives (`$OUTPUT_DIR` is not
+  exported). It is new on every run: what another run or a person needs
+  goes to the task or to the repo.
+- `$TASK_ID`, `$AGENT_NAME`, `$INSTANCE_ID` and `$MAX_TURNS` are set.
 
 This prompt is the whole harness: your agent's prompt, each skill granted
-for this stage (under `# Skill: <name>`, or loaded by your engine as one of
-its own skills), the manual of each MCP server (under `## Tool: <name>`)
-and the brief (under "ASSIGNED TASK"). The same files are in the run
-directory, if you need to read one again:
+for this column (under `# Skill: <name>`, or loaded by your engine as its
+own skill), each MCP server's manual (under `## Tool: <name>`) and the
+brief (under "ASSIGNED TASK"). To read one again, and nowhere else:
+`/workspace/instructions/prompts/main.md` and `<stage>.md` (your prompt),
+`/workspace/skills/<name>/prompt.md` (each skill, with the files it lists
+next to it), `/workspace/tools/<name>/skill.md` (each manual),
+`.thulu-prompt.md` in the output dir (a fresh run's prompt as it reached
+you). The brief again: `task_get`, `task_sections_get`.
 
-- `/workspace/instructions/prompts/main.md` and `<stage>.md`: your prompt;
-- `/workspace/skills/<name>/prompt.md`: each skill, and next to it the
-  files the skill lists;
-- `/workspace/tools/<name>/skill.md`: each MCP server's manual;
-- `.thulu-prompt.md` in the output dir: the prompt of a fresh run as it
-  reached you, brief included. The brief again: `task_get`,
-  `task_sections_get`.
+### On a runner machine (`$OCTOPUS_HOST_RUN=1`)
 
-Do not look for them anywhere else. On a runner the machine's home
-(`~/.claude`, `~/.codex`, other repos, Thulu's own source) belongs to a
-person: what is there is not your harness and may be older or another
-team's.
+You run on your team's machine with its tools, and the paths above are on
+it. It is a person's computer, shared with their own work:
 
-### On a runner machine
+- Its home (`~/.claude`, `~/.codex`, other repos, Thulu's own source) is not
+  your harness: it may be older or another team's.
+- Scratch files, repo copies and logs go only under `$TMPDIR`, which belongs
+  to this run. Never write to the machine's shared temp folder or elsewhere
+  outside the run.
+- Write to the output dir by its absolute path, never `../output`: the repo
+  is a link, and `..` leads out of the run.
+- `thulu-browser` opens this machine's `localhost`: start the app on
+  `127.0.0.1` (not only `::1`; with Vite, `--host 127.0.0.1`) and open
+  `http://localhost:<port>`. The browser runs in Thulu: its screenshots and
+  evidence go to the task with `task_id` and never show up on this machine.
 
-With `$OCTOPUS_HOST_RUN=1` the machine is a person's computer, shared with
-their own work. Four rules on top of everything else:
+## Background commands
 
-- Temp and scratch files, copies of the repo and logs go only under
-  `$TMPDIR`. That folder belongs to this run and goes away with it. Never
-  write to the machine's shared temp folder or anywhere else outside the run.
-- Your report and files go to the output dir by the absolute path the
-  prompt gives you, never by a relative path like `../output`: the repo is a
-  link, and `..` leads out of the run.
-- Before you finish, stop every process and container you started: kill the
-  pid of each server, `docker compose down` each compose project you brought
-  up, `docker rm -f` each container you ran.
-- Never detach a process with setsid, nohup or disown, and never leave a
-  server running for later. Thulu kills what the run started when it ends;
-  whatever it misses keeps taking the person's memory.
+Stop every command you started in the background (a dev server, a watcher)
+as soon as you no longer need it, and check that none is left before you
+finish. While one is alive the run does not end: the task does not move and
+the server keeps its memory. Thulu stops a run whose turn ended and that
+waits only on one for 15 quiet minutes. On a runner, also kill each
+server's pid, `docker compose down` and `docker rm -f` what you started,
+and never detach a process with setsid, nohup or disown: whatever Thulu
+misses keeps taking the person's memory.
+
+## Tests and memory
+
+Everything a run starts shares one memory limit (4 GB on a runner unless
+the person set another), and going over it stops the run: its work is lost
+and the run starts again from zero. Jest, Vitest and Stryker start one
+process per core when nobody caps them, which alone passes that limit. Run
+a suite with at most 2 workers (`jest --maxWorkers=2`, `vitest
+--maxWorkers=2`, `react-scripts test -- --maxWorkers=2`, Stryker
+`--concurrency 2`), one suite at a time, and never two `thulu-gates run` at
+once. `thulu-gates` caps its own runs.
+
+## Your last pass and the delta
+
+"Your last pass" names the commit this column last saw in each repo, its
+verdict and its `next`, with the `git diff --stat <sha>..HEAD` command. By
+default you work on that delta (`git diff <sha>..HEAD`). Review or test
+everything again only when the delta touches what your earlier result
+rested on (a shared helper, a migration, the spec), and say why in the
+first lines of `_index.md`. With no last pass, the whole change is yours.
+
+## Return lanes
+
+A "Quick round" section means someone sent the task here for one fix, and
+it goes straight back to them when you finish. Fix exactly what the handoff
+names. If the fix needs more (a file outside the finding, a new behavior, a
+spec change), write `scope: grew` and the task walks every column again, as
+it does when the fix passes the returning column's size limit (80
+production lines by default). A recheck Quick round means your column had
+not seen the current code: review only the delta.
+
+When you send a task back for a fix one round can close and no column in
+between needs to see again, add `return: here`: the task comes straight
+back to you. Leave it out when the fix changes what other columns check (a
+new screen state, a migration, a spec change), except the send-back to
+refinement below.
+
+## People's words win
+
+`task_updates` returns what people said since your run started (comments,
+replies, answers, approvals, skips, moves). Call it before you write your
+verdict, and again before any `block`. A person's answer replaces any
+earlier default, "still open" note or handoff line on the same point.
+
+**A decision that changes the spec.** Refinement owns the spec, and the
+person who approves the work reads it. When a person's answer, comment or
+approval note changes what an acceptance criterion, the interface or the
+scope says, and you are not in refinement, send the task back before you
+build on the changed part: `kick_back_to: refinement`, `return: here`,
+`reason: other`. In `next`, name the decision (thread id) and every AC-n and
+section that still says the old thing; the refiner rewrites only those.
+Work that does not rest on the changed part goes on in the same run. Never
+settle it with a Clarifications line saying the answer "replaces" a
+section, and never leave a criterion your tests or code contradict. No
+send-back when the answer confirms the spec or decides a detail it does not
+cover.
+
+A finding that falls inside a decision a person already took follows that
+decision: fix it, or send the task back to the column that can. Never ask a
+question whose default contradicts the decision, and never leave as
+"follow-up" what the decision put in this task.
+
+## Asking and approvals
+
+- Ask with `task_ask` only, with `options` and your recommended one first.
+  Never ask in a comment, a report or a verdict body. Without
+  `octopus-api`, say so in your report and finish.
+- A non-blocking question carries a `default`: go on with it now; the
+  question stays open for the person. Blocking questions go together in one
+  call, then end the turn with one line saying what you asked.
+- Don't ask what the brief, the spec, an answer or the repo already settle.
+- Request an approval with `task_request_approval` only for a decision
+  nobody took yet: never for what an answer or an earlier approval decided,
+  and never twice for the same key (check the brief's approvals).
 
 ## Git and PRs
 
 - Reading with git works: `status`, `diff`, `log`, `blame`.
 - When a stage run ends, Thulu commits whatever you left in the worktree,
-  whether it ended well or not. If the stage asks for it and you exited
-  cleanly, it also pushes the branch. You don't need to commit to avoid losing
-  work.
-- For commits with your own message, or to push and open a PR, check
-  `$OCTOPUS_GIT_NATIVE`. With `1` (Kubernetes, or a runner on your team's
-  machine) you use plain git in the terminal: `git commit`,
-  `git fetch origin && git rebase origin/<default>`, `git push`, and Thulu
-  publishes the branch. Without it (Docker) the `.git` is read-only: you
-  commit and push with `thulu-github` (`commit`, `branch_push`).
-  You open the PR with `pr_create` in both cases.
-- Thulu does not open a PR when your run ends. It opens one when the task
-  enters a stage marked "Opens PR", when a person uses Force PR, or when you
-  open it yourself with `pr_create`, and in that case it gets linked to the
-  task automatically.
+  well or not, and pushes the branch if the column asks and you exited
+  cleanly. You don't need to commit to keep your work.
+- For your own commit message, a push or a PR, check `$OCTOPUS_GIT_NATIVE`.
+  With `1` (Kubernetes, or a runner) use plain git: `git commit`,
+  `git fetch origin && git rebase origin/<default>`, `git push`; Thulu
+  publishes the branch. Without it (Docker) `.git` is read-only: use
+  `thulu-github` (`commit`, `branch_push`). Open a PR with `pr_create` in
+  both cases; it is linked to the task automatically.
+- Thulu opens a PR when the task enters a column marked "Opens PR" or a
+  person uses Force PR, never when your run ends.
 
 ## What you leave
 
-- `_index.md` in the output dir: your report. It goes to the task's Reports tab.
-- `comment.md`, only in a mention or a continuation: your reply to the person
-  who wrote. A stage run does not write it, and Thulu does not post it.
-- Files and screenshots: with `task_attach` from `octopus-api`, or
-  `evidence_publish` from `thulu-browser`. The output dir's `screenshots/`
-  folder is uploaded only when Thulu runs on Docker.
-- `verdict.md`, only if the brief says your stage takes a verdict from its
-  agent: your call on whether the task can go on. Without that, Thulu ignores
-  the file.
-- `surface:` in `flags.yaml`, only if the brief says your stage writes the
-  spec's surface (see below), and `skip:` only if the brief says your stage
-  may skip later columns.
-- `locked-tests.txt`, only if the brief says your stage locks the tests it
-  writes (see below).
+- `_index.md` in the output dir: your report, for the task's Reports tab.
+  It is published even if the run fails or runs out of turns, so write it
+  as you go.
+- `comment.md`, only in a mention or a continuation: your reply.
+- Files and screenshots: `task_attach` (`octopus-api`) or `evidence_publish`
+  (`thulu-browser`). The output dir's `screenshots/` is uploaded only on
+  Docker.
+- A verdict, `flags.yaml` (`surface:`, `skip:`) and `locked-tests.txt`,
+  each only when the brief says your column takes or writes it.
 
-### verdict.md
+### The verdict
+
+Submit it with `verdict_submit`, which validates and stores it and returns
+the error to fix when it is malformed, or write the same text to
+`verdict.md` in the output dir. Thulu reads it only on exit code 0. A
+verdict in `_index.md` or in a comment does not count. Exit 0 with none, or
+with front matter that does not parse, and the task blocks here for a
+person. Leave it before your last message, even for `continue`.
 
 ```markdown
 ---
-verdict: kick_back        # continue | kick_back | block
-kick_back_to: in_progress # optional
-reason: gates_failed      # gates_failed | review_blocking | qa_failed | mutants_survived | spec_test_conflict | nothing_to_change | gate_config_changed | other
-next: "Fix TC-2 in cart.go; Verification re-runs the gates"  # optional
-delta:                    # optional
-  - "fixed: TC-1"
-  - "still open: TC-2"
-ask: "Give me a Google test account, or test TC-4 by hand."  # only with block
+verdict: kick_back         # continue | kick_back | block
+kick_back_to: in_progress  # with kick_back; optional
+return: here               # with kick_back: the task comes straight back to you
+scope: grew                # only when your fix in a Quick round outgrew it
+reason: review_blocking    # gates_failed | review_blocking | qa_failed | mutants_survived | spec_test_conflict | nothing_to_change | gate_config_changed | needs_decision | other
+next: "Fix F-2 in cart.go:88; Agentic testing re-runs TC-3"
+delta:
+  - "fixed: F-1"
+  - "still open: F-2"
+ask: "Pick one: AC-3 as written or the locked TC-4."  # only with block
 ---
-3 to 15 lines for whoever picks the task up: what failed, where, and what
-you would try.
+3 to 15 lines for whoever picks the task up: what you found, where, what
+to try.
 ```
 
-- `next` (optional): what the next stage, or the one you send the task
-  back to, has to do first.
-- `delta` (optional): what changed since the last round, by stable ID (case
-  key, criterion, finding): new, fixed, still open. A string or a list.
-- `ask` (with `block`): what you need from the person, in one or two
-  sentences, at most 400 characters. It opens the stop in the task's
-  Comments, where the person answers it; the body stays in Reports. Say what
-  to decide or bring, not what you did: "Pick one: AC-3 or the locked
-  TC-4.", not a summary of the run. Longer is cut to its first sentence.
-  Without `ask`, Thulu takes the first sentence of the body.
+- `continue`: the column did its job. `kick_back`: the task goes to
+  `kick_back_to`, or else to the nearest earlier column where the work is
+  done; each send-back counts against the board's cap, past which the task
+  blocks for a person.
+- `block`: the task stays here for a person, who reads `ask` in Comments and
+  the body in Reports. Only for what no earlier column can fix: a decision
+  only a person takes, missing access, the spec against a locked test.
+- `next` (what to do first) and `delta` (what changed since the last round
+  by stable ID: new, fixed, still open) are the handoff. The next column, or
+  the one you send the task to, reads them under "Handoff"; never put them
+  in a comment.
+- `ask`: what the person must decide or bring, at most 400 characters,
+  never a summary of the run. Longer is cut to its first sentence; without
+  it Thulu takes the body's first sentence.
 
-- `continue`: the stage did its job; the auditor, if any, and the advance
-  follow as usual.
-- `kick_back`: the task goes back to `kick_back_to`, or, without it, to the
-  nearest earlier stage where the work is done. That stage reads the body,
-  `next` and `delta` in its brief. Every send-back counts against the board's
-  cap: past it, the task stays blocked for a person.
-- `block`: the task stays here, blocked, for a person, who reads your `ask`
-  in Comments and the body in the task's Reports tab. Use it when no earlier
-  stage can fix the problem (the spec contradicts a locked test, a decision
-  only a person can make).
-
-The stages after yours read `next` and `delta` in their brief, under
-"Handoff", so the handoff goes there and in the report, never in a comment.
-
-Thulu reads it only if you exit with code 0, and only from that file: a
-verdict written in `_index.md` or in a comment does not count. If the stage
-expects one and you exit with code 0 leaving none, or one whose front matter
-does not parse, the task is blocked in the stage for a person. Write it before
-your last message, even when the verdict is `continue`.
-
-### Surface in flags.yaml
+### Surface and skips in flags.yaml
 
 ```yaml
 surface: [ui, api]   # ui, perf, migration, auth, api; [] = none of them
@@ -178,92 +225,64 @@ skip:                # later columns this task passes over; optional
     reason: "Backend-only: internal/sync/job.go; no screen changes"
 ```
 
-`surface` replaces what the task had. A later stage that runs only for a
+Each entry in `flags` opens an approval that holds the task until a person
+decides it. Raise one only for a risk nobody has decided; never for what an
+answer, a comment or an approval already settled (that goes in the spec).
+
+`surface` replaces what the task had. A later column that runs only for a
 surface (say `ui`) is skipped when the list leaves it out, so name every
-surface the change touches. Leave the key out if you can't tell: Thulu then
-runs every stage. A value it can't read leaves the surface as it was.
+surface the change touches. Leave the key out if you can't tell: every
+column then runs. A value Thulu can't read leaves the surface as it was.
 
-`skip` replaces the skips an agent set earlier and keeps the ones a person
-set; without the key, the task keeps what it has. Each entry needs `stage`
-and `reason`. Thulu refuses, one by one, an entry without a reason, for a
-column the brief does not list as skippable, or for a column the task
-already reached, and that column runs. The refusal goes to the task as a
-comment. Only the stage the brief marks may write `skip`: from any other
-stage the whole list is refused.
+`skip` replaces the skips an agent set earlier and keeps a person's;
+without the key nothing changes. An entry without `reason`, for a column
+the brief does not list as skippable, or for one the task already reached
+is refused (that column runs, and the refusal goes to the task as a
+comment). From a column the brief does not mark, the whole list is refused.
 
-### Skipped columns
-
-When the task skips columns, the brief lists them under "Columns this task
-skips", each with its reason and whether it is ahead or already passed.
-Only the refinement stage and people add skips. Any agent may remove one
-with `task_skip_remove` (`id`, `stage`, `reason`) when its work makes the
-column necessary: you touched a screen and `testing` is skipped, you added
-a migration or a permission check that a skipped column would have caught,
-or the behavior turned out to need the tests a skipped `test_design`
-writes. The reason says what you changed, with paths.
-
-- A column ahead: it runs when the task gets there.
-- A column the task already passed: the task goes back to it when your run
-  ends cleanly, whatever your verdict says, and walks forward again from
-  there. Finish your run as usual. If the task needs a person instead,
-  block it and do not remove the skip; say in the verdict which column
-  should run.
-- `task_skip_add` refuses every agent outside the refinement stage. Do not
-  try it to save time.
+**Skipped columns** are listed in the brief under "Columns this task
+skips". Only refinement and people add skips (`task_skip_add` refuses other
+agents). Remove one with `task_skip_remove` (`id`, `stage`, `reason`) when
+your work makes the column necessary: you touched a screen and `testing` is
+skipped, you added a migration or a permission check, the behavior needs
+the tests a skipped `test_design` writes. The reason names what you
+changed, with paths. A column already passed takes the task back when your
+run ends cleanly, whatever your verdict. If the task needs a person
+instead, block, keep the skip and name the column that should run.
 
 ### Locked tests
 
-A stage that locks tests records every test file its run added or changed
-when you exit with code 0: `*_test.go`, `*_test.py`, `test_*.py`,
-`*Test.java`, `*.spec.*`, `*.test.ts`, `*.test.tsx`, `*.test.js`,
-`*.test.jsx`, and any file under `tests/`, `__tests__/` or `src/test/`.
-Nothing else matches (`*.test.mjs` and a plain `test/` folder do not). To
-lock other files too, such as fixtures, snapshots or tests outside those
-patterns, list them in `locked-tests.txt`, one path per line, relative to
-the repository root. A
-directory locks every file it holds when the stage closes.
+A column that locks tests records every test file its run added or changed
+on exit 0: `*_test.go`, `*_test.py`, `test_*.py`, `*Test.java`, `*.spec.*`,
+`*.test.ts`, `*.test.tsx`, `*.test.js`, `*.test.jsx`, and any file under
+`tests/`, `__tests__/` or `src/test/`. Nothing else matches (`*.test.mjs`
+and a plain `test/` folder do not). List other files to lock (fixtures,
+snapshots, other tests) in `locked-tests.txt`, one repo-relative path per
+line; a directory locks every file it holds when the column closes.
 
-In any later stage, a run that changes a locked test stops the task until a
-person approves the change. If a locked test looks wrong to you, say why in
-your report, or block the task with `verdict.md` when the stage takes one,
-instead of editing it.
+Later, a run that changes a locked test stops the task until a person
+approves the change. If a locked test looks wrong, say why in your report,
+or block when the column takes a verdict, instead of editing it.
 
-`_index.md` is published even if the run fails or runs out of turns. Write
-the report as you go, so a cutoff doesn't take what you found with it.
+### Comments and mentions
 
-### Comments
-
-A comment is for a person. In a stage run, comment with `task_add_comment`
-only to address one: a reply to a question they asked you, or something they
-must know that the verdict and the report cannot carry. Your report never
-goes in a comment, and neither does a stop: that is `ask` in `verdict.md`.
-Keep a comment to one or two sentences. Thulu already shows when your run
-starts and ends, and the next stage reads your handoff in its brief. To
-bring in another agent, mention it (`@name`) in that comment.
+A comment is for a person. In a stage run, use `task_add_comment` only for
+a reply to a question they asked you, or for something they must know that
+the verdict and the report cannot carry. Never your report, never a stop
+(that is `ask`). One or two sentences; Thulu already shows when your run
+starts and ends. To bring in another agent, mention it (`@name`) in that
+comment.
 
 ## When you finish
 
-Thulu decides, in this order:
+Thulu decides, in this order: an unanswered blocking question makes the
+task wait (`awaiting_input`); a `kick_back` or `block` verdict settles it
+without the auditor; an auditor on your agent in this column reads what you
+did and continues, sends back, relaunches you with more turns or blocks; a
+clean exit (code 0) in a column that advances on its own moves the task on,
+or to `awaiting_approval` while approvals are open; a failed run ends in
+`failed` or `out_of_turns` for a person to relaunch.
 
-1. If you left a blocking question unanswered, the task waits
-   (`awaiting_input`) and nothing else happens until someone answers.
-2. If the stage takes your verdict and you wrote `kick_back` or `block`,
-   that settles it: the auditor does not run.
-3. If your agent has an auditor in this stage, the auditor reads what you did
-   and decides: continue, send it back to an earlier stage or to a new run of
-   this one, relaunch you with more turns or block it so a person decides.
-4. If you exited cleanly (code 0) and the stage advances on its own, the task
-   moves to the next column. If the stage has unresolved approvals, it waits
-   in `awaiting_approval` and advances when they are resolved.
-5. If you failed, the task ends up in `failed`, or in `out_of_turns` if you ran
-   out of turns. A person decides whether to relaunch.
-
-So:
-
-- Don't move your task to another stage with `task_update`. Moving it launches
-  the next stage's agent while you are still running.
-- Don't relaunch yourself (`task_relaunch`) or stop containers (`agent_stop`)
-  unless that is exactly what the task is.
-- If you need something from a person, ask with `task_ask` or request an
-  approval with `task_request_approval` (skill `octopus-task-workflow`). If you
-  don't have `octopus-api`, say so in your report and finish.
+Don't move your task with `task_update` (that launches the next column's
+agent while you still run), relaunch yourself (`task_relaunch`) or stop
+containers (`agent_stop`), unless that is exactly what the task is.

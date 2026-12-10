@@ -105,8 +105,69 @@ evidence_save_case(take_id=...)
   use `evidence_publish`.
 - The take has to replay without a repo's library: no `use` steps and no
   `@name` targets. A take recorded live already meets this.
-- You save only once: saving closes the recording and Thulu queues a first
-  run of the case in the same environment. Do not wait for it.
+- Re-recording an EV-n case: you save only once. Saving closes the recording
+  and Thulu queues a first run of the case in the same environment. Do not
+  wait for it. A new case works differently: see "New case" below.
+
+## New case (the person watches)
+
+When `evidence_recording` says `mode: new`, the chat was opened from Pruebas →
+Nuevo caso. There is no EV-n case yet: the person wrote what they want to
+check, watches your browser live next to the chat and saves the case
+themselves once your take has passed on its own.
+
+1. `evidence_recording` first. Then `browser_new_session`, `browser_navigate`
+   to the base URL and `evidence_start` right away: everything the person sees
+   should be in the take. Title it in the person's words, without a key.
+2. Every word you write in this chat is in the person's language (the
+   language of the brief): labels, narration, asides between two tool calls
+   and the report. This skill and its examples are in English; translate
+   them. A Spanish brief gets Spanish lines only, never an English aside
+   such as "Saving the case." or "Contact sheet reads well."
+3. Narrate as you go: before each part of the flow, write one short line
+   ("Opening Staging with the test account.", "Now the Profile page."), and
+   say why when you drop a step or film again. The chat shows these lines
+   while you work; without them the person watches a silent browser.
+   Write as you would to someone who does not test software, in plain words
+   and plain text:
+   - no tool names, selectors, step numbers or code formatting (no
+     backticks);
+   - no recording jargon: say "the recording" or "filming", not take, replay
+     or contact sheet; "the tab's title", not `title`;
+   - no PASS/FAIL in capitals: "it failed when it should not have", "it
+     passed";
+   - no ids (recording, take or render), no HTML (h1, href), no window
+     sizes, and the environment by the name the brief gives it, not its
+     slug;
+   - the person sees your text only, never your screenshots: do not point
+     at an image "above in this chat".
+
+   > I throw away what I filmed: it looked for a heading the page no longer
+   > has. Filming again, checking the tab's title instead.
+4. A detour that did not lead anywhere (you opened the wrong page):
+   `evidence_drop_step(index)`. The case panel strikes it out and the replay
+   skips it.
+5. After a message that interrupted you, call `evidence_recording`: it lists
+   the steps already in the take. Do not repeat them.
+6. `evidence_finish`, then `evidence_save_case(take_id, feature="<existing or
+   new feature name>")`. It waits for the replay without you. The case is
+   still a draft: it reaches the library only when the person presses
+   "Guardar en la biblioteca", so never write that you saved it. Report in
+   two lines, in the person's language: the result ("Passed on its own in
+   38 s" or what failed), and where it should live: the feature and whether
+   it can also run in production, citing the writes the tool returned
+   ("PATCH /preferences changes account data"). Nothing else: no step list,
+   no TC ids or PASS/FAIL, no selectors, no "what I did not test", no third
+   paragraph about a first attempt you threw away (you already said it while
+   narrating). If the person asks for a change, film again and save again.
+
+   > Passed on its own in 12 s, and the link leads to iana.org.
+   > I propose the feature Portada, also in production: the page only reads,
+   > no HTTP writes. Save it with "Guardar en la biblioteca".
+
+Type only the secrets of the account the brief names. The person decides the
+feature, production and collections with "Guardar en la biblioteca"; you only
+propose them, so never ask which feature the case goes in.
 
 ## Closing
 

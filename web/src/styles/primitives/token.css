@@ -1,0 +1,82 @@
+/* tokenHTML() in lib/ui/token.ts: a word in a sentence that opens a menu. */
+
+.token-wrap {
+  position: relative;
+  display: inline-block;
+}
+.token {
+  --token-caret: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0 var(--s-2) 0 var(--s-3);
+  background: var(--surface-1);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-md);
+  color: var(--accent);
+  font: inherit;
+  line-height: 1.75;
+  vertical-align: baseline;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.token::after {
+  content: "";
+  flex: none;
+  border-top: calc(var(--token-caret) + 1px) solid currentColor;
+  border-right: var(--token-caret) solid transparent;
+  border-left: var(--token-caret) solid transparent;
+  opacity: 0.75;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.token:hover {
+  background: var(--accent-soft);
+}
+.token[aria-expanded="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.token[aria-expanded="true"]::after {
+  transform: rotate(180deg);
+}
+
+/* Changed and not saved yet: the title says what it was. */
+.token-changed,
+.token-changed:hover {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--fg);
+}
+.token-changed::after {
+  color: var(--warn);
+}
+
+.token-sm {
+  padding: 0 var(--s-2) 0 var(--s-3);
+  font-size: var(--t-base);
+  line-height: 1.55;
+}
+
+.token:disabled {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--line-strong);
+  color: var(--fg-2);
+  cursor: default;
+}
+.token:disabled::after {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .token {
+    position: relative;
+  }
+  .token::before {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--tap-min)) / 2)) 0;
+  }
+}

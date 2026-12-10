@@ -4,8 +4,10 @@ You audit the refiner's run. The spec you are judging is the task body in the
 brief; the run's report says the start commit, the task type, the questions,
 the flags it wrote and its own Ready check. Follow the skill `quality-review`.
 
-On `feature` tasks a person approves the spec after you; on `bug` and `chore`
-your `continue` is the only gate before test design. Judge both the same way.
+After you, Spec review reads the spec against the code, and on `feature`
+tasks a person approves it after Spec review; `chore` tasks skip Spec review,
+so your `continue` is the only gate before development. Judge every type the
+same way.
 
 The run context below ends with "Default to continue". On this stage it does
 not apply: `continue` only when every gate check passed.

@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -33,6 +34,7 @@ func needBash4(t *testing.T) {
 const fakeClaude = `#!/bin/sh
 n=$(cat "$FAKE_LOG/calls" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$FAKE_LOG/calls"
 printf '%s\n' "$@" >"$FAKE_LOG/args.$n"
+printf '%s\n' "${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS-unset}" >"$FAKE_LOG/bgwait.$n"
 cat >"$FAKE_LOG/stdin.$n"
 case " $* " in
 *" --resume "*)
@@ -185,8 +187,63 @@ func TestClaudeAdapter_FreshRun(t *testing.T) {
 	if !hasArg(args, "--disallowedTools", "AskUserQuestion") {
 		t.Errorf("AskUserQuestion is not disallowed: %q", args)
 	}
+	// A wake-up or a cron keeps claude running after its last turn, and the run with it; the rest
+	// have nothing behind them in a run.
+	disallowed := flagValues(args, "--disallowedTools")
+	for _, tool := range []string{"ScheduleWakeup", "CronCreate", "CronDelete", "CronList", "RemoteTrigger",
+		"DesignSync", "PushNotification", "Workflow"} {
+		if !slices.Contains(disallowed, tool) {
+			t.Errorf("%s is not disallowed: %q", tool, args)
+		}
+	}
 	if stdin != "do the task" {
 		t.Errorf("stdin = %q, want the message untouched", stdin)
+	}
+}
+
+// A task run waits for its subagents after the last turn instead of stopping them at the CLI's
+// 10 minutes: the agent writes its verdict when they report back. A chat keeps the default, and a
+// value the operator set wins.
+func TestClaudeAdapter_TaskRunWaitsForBackgroundWork(t *testing.T) {
+	cases := []struct {
+		name string
+		env  []string
+		want string
+	}{
+		{"task run", nil, "0"},
+		{"chat turn", []string{"ENGINE_TURN_KIND=chat"}, "unset"},
+		{"operator value", []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=900000"}, "900000"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := newAdapterRun(t, "claude", fakeClaude)
+			r.run(t, "claude-code.sh", "engine_run", "hola", c.env...)
+			b, err := os.ReadFile(filepath.Join(r.log, "bgwait.1"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.TrimSpace(string(b)); got != c.want {
+				t.Errorf("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// A chat turn keeps Workflow, which the person in the chat asked for and watches; the tools with
+// nothing behind them stay denied.
+func TestClaudeAdapter_ChatTurnKeepsWorkflow(t *testing.T) {
+	r := newAdapterRun(t, "claude", fakeClaude)
+	r.run(t, "claude-code.sh", "engine_run", "hola", "ENGINE_TURN_KIND=chat")
+
+	args, _ := r.call(t, 1)
+	disallowed := flagValues(args, "--disallowedTools")
+	if slices.Contains(disallowed, "Workflow") {
+		t.Errorf("a chat turn denies Workflow: %q", disallowed)
+	}
+	for _, tool := range []string{"AskUserQuestion", "ScheduleWakeup", "DesignSync", "PushNotification"} {
+		if !slices.Contains(disallowed, tool) {
+			t.Errorf("%s is not disallowed in a chat turn: %q", tool, disallowed)
+		}
 	}
 }
 

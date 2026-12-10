@@ -29,6 +29,16 @@ scope, not the component's, so reaching it needs `:global(...)`. `PageHead`
 does that for the `<code>` chips pages put in their subtitle; `Field` does it
 for the control it wraps.
 
+## A family that changes what sits inside it
+
+A page or area sheet never restyles a primitive, but a family sheet may restyle
+another family's classes inside its own block when the block changes the
+ground they sit on. `styles/primitives/action-bar.css` is the case: the bar is
+inverted (`--color-text` fill), so it repaints `.btn` and `.btn-primary`
+inside `.action-bar` for that fill, and callers pass ordinary
+`buttonHTML()` buttons. The primitives guard skips `styles/primitives/`, so
+this is allowed there and nowhere else.
+
 ## The layer contract
 
 `Layout.astro` pulls the four stylesheets in as cascade layers:

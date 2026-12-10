@@ -1,4 +1,7 @@
 {
+  "comments": {
+    "collection_failed_again": "{collection} failed again on {env}: {failed} of {total} cases.\n\n{cases}\n\nBatch {batch}."
+  },
   "errors": {
     "artifact_kind": "unknown file kind {kind}",
     "chat_unavailable": "chats are not available on this instance, so an agent cannot record",
@@ -16,25 +19,38 @@
     "no_agent": "no agent in this workspace has the chat stage, which recording needs; add it to one in Agents",
     "no_auth_store": "keys are not available on this instance",
     "project_not_found": "project {id} not found",
+    "project_not_of_task": "project {id} is not one of the task's projects",
     "recording_chat_only": "only the agent of a recording chat can use this",
     "run_branch_scope": "an agent run builds a sandbox from a branch only on the Sandbox of a project its task works on",
     "runner_create": "create the evidence runner of batch {batch}",
     "runner_only": "only the runner of this batch can use this",
     "runner_start": "start the evidence runner of batch {batch}",
-    "schedule_invalid": "the schedule is not a valid cron expression or time zone",
     "secret_not_found": "the environment has no test login called {name}",
     "task_not_found": "task {id} not found",
-    "unavailable": "evidence is not available on this instance"
+    "unavailable": "tests are not available on this instance"
+  },
+  "labels": {
+    "person_decide": "deciding what goes into the test library",
+    "person_delete_collection": "deleting a collection",
+    "person_feature": "accepting a feature or marking it critical",
+    "person_safe_for_prod": "marking a case safe for production"
   },
   "log": {
+    "alert_failed": "open or update the failure task of batch {batch}",
+    "candidates_failed": "propose the test cases of task {task} for the library",
     "detach_failed": "keep the evidence of project {project} before deleting it",
     "drop_recording_chat_failed": "delete chat {chat} of a recording that did not start",
     "recording_save_failed": "close recording {recording}",
     "remove_failed": "remove evidence file {path}",
+    "resolve_candidates_failed": "mark the candidates of case {case} as added",
     "sandbox_fetch_failed": "fetch branch {branch} of project {project} for a Sandbox batch; using what the clone has",
     "sandbox_list_failed": "list the evidence sandboxes",
     "sandbox_stop_failed": "remove evidence sandbox {owner}",
     "stop_failed": "remove evidence runner {runner}"
+  },
+  "reasons": {
+    "deadline": "the batch ran past its time limit",
+    "runner_exit": "the runner exited with code {code}"
   },
   "recording": {
     "chat_title": "Record {key} · {title}",
@@ -45,11 +61,8 @@
     "secrets": "Test logins available, typed with browser_type(secret=\"NAME\"): {names}.",
     "steps": "Steps"
   },
-  "reasons": {
-    "runner_exit": "the runner exited with code {code}",
-    "deadline": "the batch ran past its time limit"
-  },
-  "labels": {
-    "person_safe_for_prod": "marking a case safe for production"
+  "tasks": {
+    "collection_failed_body": "{collection} failed on {env}: {failed} of {total} cases.\n\n{cases}\n\nBatch {batch}. The next failure of this collection on {env} is noted here while this task is open.",
+    "collection_failed_title": "{collection} fails on {env}"
   }
 }

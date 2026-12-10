@@ -96,14 +96,23 @@ func (j *job) writeChatInput() error {
 }
 
 // runTurn runs the turn with the engine's stdout in the turn's outputs, which the daemon reads as
-// the answer; the scripts' stderr goes to the job's log, as a container exec's would.
+// the answer; the scripts' stderr goes to the job's log, as a container exec's would. When the
+// daemon follows the turn live, the stdout also goes to it as it prints; the outputs stay the
+// whole answer.
 func (j *job) runTurn(ctx context.Context, ship io.Writer) (int, error) {
 	f, err := os.OpenFile(j.turnOutputPath(), os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return runner.ExitLost, apperr.Wrap(err, "hostrun.errors.run_dir", "path", j.root)
 	}
 	defer logx.Close(f, j.turnOutputPath())
-	return j.run(ctx, f, ship)
+	var stdout io.Writer = f
+	if j.spec.StreamStdout {
+		live := newStdoutShipper(context.WithoutCancel(ctx), j.r.client, j.spec.ID)
+		// Sent before the outputs and the finish: the daemon has every live line when the turn ends.
+		defer func() { live.close(ctx.Err() != nil) }()
+		stdout = io.MultiWriter(f, live)
+	}
+	return j.run(ctx, stdout, ship)
 }
 
 // cleanupChat keeps the folder and the session, and drops what belongs to this turn alone: its code,

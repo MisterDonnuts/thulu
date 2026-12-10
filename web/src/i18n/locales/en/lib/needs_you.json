@@ -30,7 +30,9 @@
   },
   "send_back": {
     "note": "Note for the agent",
-    "note_help": "Required. It goes to Comments with the move, as an answer to the agent's stop."
+    "note_help": "Required. It goes to Comments with the move, as an answer to the agent's stop.",
+    "return_here": "Come back here when done",
+    "return_here_help": "When the column it goes to finishes, the task comes straight back to this one, unless the fix grew past this column's quick round limit."
   },
   "later": {
     "at": "{label} at {stage}"
@@ -64,6 +66,8 @@
     "to": "Stage",
     "why": "Why?",
     "why_help": "Required. It goes to Comments as your decision, and the next agent reads it.",
+    "why_help_move": "Optional, unless you send it to an earlier stage. It goes to Comments as your decision, and the next agent reads it.",
+    "why_help_rerun": "Optional. If you write something, it goes to Comments and the agent that runs again reads it.",
     "need_stage": "Pick a stage.",
     "need_reason": "Write why."
   }

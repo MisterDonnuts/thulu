@@ -49,7 +49,9 @@ func workspaceVisible(resourceWID, wid string, unrestricted bool) bool {
 	return unrestricted || (resourceWID != "" && resourceWID == wid)
 }
 
-// A run's key is never admin, whatever its row says; auth.RequireRole caps runs at developer.
+// A run's key is never admin here, a delegated chat's included: this answers for install-wide
+// surfaces and costly probes. Workspace routes read the role through auth.RequireRole, which lets a
+// delegated chat act as admin.
 func callerIsAdmin(r *http.Request) bool {
 	ctx := r.Context()
 	if auth.IsAPIKeyAuthed(ctx) {

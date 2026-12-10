@@ -112,6 +112,9 @@ type StagePatch struct {
 	LockTests          *bool                        `json:"lock_tests"`
 	SkipUnless         *[]string                    `json:"skip_unless"`
 	NoSkip             *bool                        `json:"no_skip"`
+	Recheck            *bool                        `json:"recheck"`
+	BriefView          *string                      `json:"brief_view"`
+	ReturnMaxLines     *int                         `json:"return_max_lines"`
 	ReleaseResources   *bool                        `json:"release_resources"`
 	MergeTarget        *bool                        `json:"merge_target"`
 	PRDraft            *bool                        `json:"pr_draft"`
@@ -360,6 +363,9 @@ func applyStagePatch(st *types.StageInfo, p StagePatch) {
 		}
 	}
 	setIf(&st.NoSkip, p.NoSkip)
+	setIf(&st.Recheck, p.Recheck)
+	patch.Set(&st.BriefView, p.BriefView)
+	patch.Set(&st.ReturnMaxLines, p.ReturnMaxLines)
 	setIf(&st.ReleaseResources, p.ReleaseResources)
 	setIf(&st.MergeTarget, p.MergeTarget)
 	setIf(&st.PRDraft, p.PRDraft)

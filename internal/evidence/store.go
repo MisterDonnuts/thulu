@@ -210,6 +210,210 @@ const migration5 = `
 				ADD COLUMN IF NOT EXISTS safe_only BOOLEAN NOT NULL DEFAULT FALSE,
 				ADD COLUMN IF NOT EXISTS task_id TEXT NOT NULL DEFAULT '';`
 
+// Expand only: features, per-environment results, breaks, collections and candidates. Old runs keep
+// outcome = ” and are read through RunOutcomeSQL.
+//
+//i18n:ignore SQL migration
+const migration6 = `
+			CREATE TABLE IF NOT EXISTS evidence_features (
+				id           TEXT PRIMARY KEY,
+				workspace_id TEXT NOT NULL,
+				project_id   TEXT NOT NULL,
+				name         TEXT NOT NULL,
+				critical     BOOLEAN NOT NULL DEFAULT FALSE,
+				status       TEXT NOT NULL DEFAULT 'active',
+				position     INTEGER NOT NULL DEFAULT 0,
+				created_by   TEXT NOT NULL DEFAULT '',
+				created_at   TIMESTAMPTZ NOT NULL,
+				updated_at   TIMESTAMPTZ NOT NULL
+			);
+			CREATE UNIQUE INDEX IF NOT EXISTS uq_evidence_features_name ON evidence_features(project_id, lower(name));
+
+			ALTER TABLE evidence_cases
+				ADD COLUMN IF NOT EXISTS feature_id          TEXT NOT NULL DEFAULT '',
+				ADD COLUMN IF NOT EXISTS source_test_case_id TEXT NOT NULL DEFAULT '',
+				ADD COLUMN IF NOT EXISTS state               TEXT NOT NULL DEFAULT 'library';
+			CREATE INDEX IF NOT EXISTS idx_evidence_cases_project_state ON evidence_cases(workspace_id, project_id, state);
+			CREATE INDEX IF NOT EXISTS idx_evidence_cases_source_tc ON evidence_cases(source_test_case_id) WHERE source_test_case_id <> '';
+
+			ALTER TABLE evidence_runs
+				ADD COLUMN IF NOT EXISTS outcome       TEXT NOT NULL DEFAULT '',
+				ADD COLUMN IF NOT EXISTS outcome_cause TEXT NOT NULL DEFAULT '',
+				ADD COLUMN IF NOT EXISTS timeline      JSONB NOT NULL DEFAULT '[]',
+				ADD COLUMN IF NOT EXISTS writes        JSONB NOT NULL DEFAULT '[]';
+
+			ALTER TABLE evidence_batches
+				ADD COLUMN IF NOT EXISTS collection_id TEXT NOT NULL DEFAULT '',
+				ADD COLUMN IF NOT EXISTS not_run       INTEGER NOT NULL DEFAULT 0,
+				ADD COLUMN IF NOT EXISTS handled_at    TIMESTAMPTZ;
+			CREATE INDEX IF NOT EXISTS idx_evidence_batches_collection ON evidence_batches(collection_id, environment_id, created_at DESC)
+				WHERE collection_id <> '';
+			CREATE INDEX IF NOT EXISTS idx_evidence_batches_unhandled ON evidence_batches(finished_at)
+				WHERE handled_at IS NULL AND finished_at IS NOT NULL;
+
+			CREATE TABLE IF NOT EXISTS evidence_case_results (
+				case_id          TEXT NOT NULL REFERENCES evidence_cases(id) ON DELETE CASCADE,
+				environment_id   TEXT NOT NULL,
+				workspace_id     TEXT NOT NULL,
+				run_id           TEXT NOT NULL,
+				batch_id         TEXT NOT NULL,
+				status           TEXT NOT NULL,
+				outcome          TEXT NOT NULL,
+				finished_at      TIMESTAMPTZ NOT NULL,
+				since            TIMESTAMPTZ NOT NULL,
+				last_pass_run_id TEXT NOT NULL DEFAULT '',
+				last_pass_at     TIMESTAMPTZ,
+				PRIMARY KEY (case_id, environment_id)
+			);
+			CREATE INDEX IF NOT EXISTS idx_evidence_case_results_ws ON evidence_case_results(workspace_id, outcome);
+
+			CREATE TABLE IF NOT EXISTS evidence_breaks (
+				id             TEXT PRIMARY KEY,
+				workspace_id   TEXT NOT NULL,
+				project_id     TEXT NOT NULL,
+				case_id        TEXT NOT NULL,
+				environment_id TEXT NOT NULL,
+				run_id         TEXT NOT NULL,
+				batch_id       TEXT NOT NULL,
+				at             TIMESTAMPTZ NOT NULL
+			);
+			CREATE INDEX IF NOT EXISTS idx_evidence_breaks_project ON evidence_breaks(workspace_id, project_id, at DESC);
+
+			CREATE TABLE IF NOT EXISTS evidence_collections (
+				id                TEXT PRIMARY KEY,
+				workspace_id      TEXT NOT NULL,
+				project_id        TEXT NOT NULL,
+				name              TEXT NOT NULL,
+				mode              TEXT NOT NULL DEFAULT 'pick',
+				trigger           TEXT NOT NULL DEFAULT 'manual',
+				schedule          TEXT NOT NULL DEFAULT '',
+				schedule_tz       TEXT NOT NULL DEFAULT 'UTC',
+				environment_ids   JSONB NOT NULL DEFAULT '[]',
+				on_fail           TEXT NOT NULL DEFAULT 'warn',
+				position          INTEGER NOT NULL DEFAULT 0,
+				version           INTEGER NOT NULL DEFAULT 1,
+				last_scheduled_at TIMESTAMPTZ,
+				created_by        TEXT NOT NULL DEFAULT '',
+				updated_by        TEXT NOT NULL DEFAULT '',
+				created_at        TIMESTAMPTZ NOT NULL,
+				updated_at        TIMESTAMPTZ NOT NULL
+			);
+			CREATE INDEX IF NOT EXISTS idx_evidence_collections_project ON evidence_collections(workspace_id, project_id, position);
+			CREATE INDEX IF NOT EXISTS idx_evidence_collections_trigger ON evidence_collections(trigger) WHERE trigger <> 'manual';
+
+			CREATE TABLE IF NOT EXISTS evidence_collection_cases (
+				collection_id TEXT NOT NULL REFERENCES evidence_collections(id) ON DELETE CASCADE,
+				case_id       TEXT NOT NULL REFERENCES evidence_cases(id) ON DELETE CASCADE,
+				added_by      TEXT NOT NULL DEFAULT '',
+				added_at      TIMESTAMPTZ NOT NULL,
+				PRIMARY KEY (collection_id, case_id)
+			);
+			CREATE INDEX IF NOT EXISTS idx_evidence_collection_cases_case ON evidence_collection_cases(case_id);
+
+			CREATE TABLE IF NOT EXISTS evidence_collection_alerts (
+				collection_id  TEXT NOT NULL REFERENCES evidence_collections(id) ON DELETE CASCADE,
+				environment_id TEXT NOT NULL,
+				task_id        TEXT NOT NULL,
+				created_at     TIMESTAMPTZ NOT NULL,
+				PRIMARY KEY (collection_id, environment_id)
+			);
+
+			CREATE TABLE IF NOT EXISTS evidence_projects (
+				project_id            TEXT PRIMARY KEY,
+				workspace_id          TEXT NOT NULL,
+				collections_seeded_at TIMESTAMPTZ
+			);
+
+			CREATE TABLE IF NOT EXISTS evidence_candidates (
+				id                      TEXT PRIMARY KEY,
+				workspace_id            TEXT NOT NULL,
+				project_id              TEXT NOT NULL,
+				task_id                 TEXT NOT NULL,
+				test_case_id            TEXT NOT NULL,
+				test_case_key           TEXT NOT NULL,
+				title                   TEXT NOT NULL DEFAULT '',
+				position                INTEGER NOT NULL DEFAULT 0,
+				case_id                 TEXT NOT NULL DEFAULT '',
+				suggestion              TEXT NOT NULL,
+				reason_code             TEXT NOT NULL DEFAULT '',
+				reason_args             JSONB NOT NULL DEFAULT '{}',
+				merge_into_case_id      TEXT NOT NULL DEFAULT '',
+				pair_of                 TEXT NOT NULL DEFAULT '',
+				similarity              REAL NOT NULL DEFAULT 0,
+				proposed_feature_id     TEXT NOT NULL DEFAULT '',
+				proposed_collection_ids JSONB NOT NULL DEFAULT '[]',
+				prod_safe               BOOLEAN NOT NULL DEFAULT FALSE,
+				prod_safe_reason        TEXT NOT NULL DEFAULT '',
+				prod_safe_args          JSONB NOT NULL DEFAULT '{}',
+				main_batch_id           TEXT NOT NULL DEFAULT '',
+				main_result             TEXT NOT NULL DEFAULT 'not_run',
+				main_passed             INTEGER NOT NULL DEFAULT 0,
+				main_total              INTEGER NOT NULL DEFAULT 0,
+				state                   TEXT NOT NULL DEFAULT 'pending',
+				result_case_id          TEXT NOT NULL DEFAULT '',
+				undo                    JSONB NOT NULL DEFAULT '{}',
+				decided_by              TEXT NOT NULL DEFAULT '',
+				decided_at              TIMESTAMPTZ,
+				created_at              TIMESTAMPTZ NOT NULL,
+				expires_at              TIMESTAMPTZ NOT NULL,
+				UNIQUE (workspace_id, test_case_id)
+			);
+			CREATE INDEX IF NOT EXISTS idx_evidence_candidates_project ON evidence_candidates(workspace_id, project_id, state, created_at);
+			CREATE INDEX IF NOT EXISTS idx_evidence_candidates_task ON evidence_candidates(task_id);
+			CREATE INDEX IF NOT EXISTS idx_evidence_candidates_expiry ON evidence_candidates(expires_at) WHERE state = 'pending';`
+
+// Fills the tables migration 6 created: the last result of each case on each environment (task
+// branch runs on a Sandbox left out), and the environments' schedules and on-deploy flags as
+// collections. The old env columns stay for a binary from before; this one never reads them.
+//
+//i18n:ignore SQL migration
+const migration7 = `
+			INSERT INTO evidence_case_results (case_id, environment_id, workspace_id, run_id, batch_id, status, outcome,
+				finished_at, since, last_pass_run_id, last_pass_at)
+			SELECT DISTINCT ON (r.case_id, r.environment_id) r.case_id, r.environment_id, r.workspace_id, r.id, r.batch_id,
+				r.status, CASE r.status WHEN 'error' THEN 'not_run' ELSE r.status END, r.finished_at, r.finished_at,
+				COALESCE(lp.id, ''), lp.finished_at
+			FROM evidence_runs r JOIN evidence_batches b ON b.id = r.batch_id
+			JOIN evidence_environments e ON e.id = r.environment_id
+			LEFT JOIN projects p ON p.id = e.project_id
+			LEFT JOIN LATERAL (SELECT x.id, x.finished_at FROM evidence_runs x
+				WHERE x.case_id = r.case_id AND x.environment_id = r.environment_id AND x.status = 'pass'
+				ORDER BY x.finished_at DESC LIMIT 1) lp ON TRUE
+			WHERE r.status IN ('pass', 'fail', 'blocked', 'error') AND r.finished_at IS NOT NULL
+				AND (e.kind <> 'sandbox' OR b.source_branch = '' OR b.source_branch = COALESCE(NULLIF(p.default_branch, ''), 'main'))
+			ORDER BY r.case_id, r.environment_id, r.finished_at DESC
+			ON CONFLICT DO NOTHING;
+
+			INSERT INTO evidence_collections (id, workspace_id, project_id, name, mode, trigger, schedule, schedule_tz,
+				environment_ids, on_fail, created_by, updated_by, created_at, updated_at, last_scheduled_at)
+			SELECT substr(md5(random()::text || e.id || 's'), 1, 16), e.workspace_id,
+				CASE WHEN e.project_id <> '' THEN e.project_id ELSE e.schedule_project_id END,
+				COALESCE(NULLIF(pe.display_name, ''), pe.name, e.name) || ' · ' || e.schedule,
+				CASE WHEN e.schedule_tag <> '' THEN 'pick' ELSE 'all' END, 'schedule', e.schedule, e.schedule_tz,
+				jsonb_build_array(e.id), 'warn', 'migration', 'migration', NOW(), NOW(), e.last_scheduled_at
+			FROM evidence_environments e
+			LEFT JOIN project_environments pe ON e.kind = 'project' AND pe.id = e.project_environment_id
+			WHERE e.schedule <> '' AND e.kind <> 'sandbox';
+
+			INSERT INTO evidence_collection_cases (collection_id, case_id, added_by, added_at)
+			SELECT DISTINCT c.id, k.id, 'migration', NOW()
+			FROM evidence_collections c JOIN evidence_environments e ON c.environment_ids @> jsonb_build_array(e.id)
+			JOIN evidence_cases k ON k.workspace_id = e.workspace_id AND k.tags @> jsonb_build_array(e.schedule_tag)
+				AND (c.project_id = '' OR k.project_id IN ('', c.project_id))
+			WHERE c.created_by = 'migration' AND c.mode = 'pick' AND e.schedule_tag <> ''
+			ON CONFLICT DO NOTHING;
+
+			INSERT INTO evidence_collections (id, workspace_id, project_id, name, mode, trigger, schedule, schedule_tz,
+				environment_ids, on_fail, created_by, updated_by, created_at, updated_at)
+			SELECT substr(md5(random()::text || e.workspace_id || e.project_id || 'd'), 1, 16), e.workspace_id, e.project_id,
+				'Smoke', 'all', 'deploy', '', 'UTC', jsonb_agg(e.id ORDER BY e.id), 'warn', 'migration', 'migration', NOW(), NOW()
+			FROM evidence_environments e WHERE e.kind = 'project' AND e.on_deploy
+			GROUP BY e.workspace_id, e.project_id;
+
+			INSERT INTO evidence_projects (project_id, workspace_id, collections_seeded_at)
+			SELECT DISTINCT project_id, workspace_id, NOW() FROM evidence_collections WHERE project_id <> ''
+			ON CONFLICT DO NOTHING;`
+
 // A published migration never changes.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
@@ -223,12 +427,47 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 			ADD COLUMN IF NOT EXISTS schedule_tag TEXT NOT NULL DEFAULT ''`},
 		{ID: 4, SQL: `ALTER TABLE evidence_batches ADD COLUMN IF NOT EXISTS locale TEXT NOT NULL DEFAULT ''`},
 		{ID: 5, SQL: migration5},
+		{ID: 6, SQL: migration6},
+		{ID: 7, SQL: migration7},
+		{ID: 8, SQL: migration8},
 	}, nil
 }
 
 // Owns no files: callers delete the paths a delete returns.
 type Store struct {
 	db *sql.DB
+	// Production says whether an environment counts as production (the API adds the project's
+	// release_environment). nil reads the environment's own flag.
+	Production func(ctx context.Context, e *Environment) bool
+	// TaskRef names a task for links (its short key and board); nil leaves both empty.
+	TaskRef func(ctx context.Context, taskID string) (key, boardID string)
+}
+
+// taskRefs caches TaskRef over one response.
+type taskRefs struct {
+	s    *Store
+	seen map[string][2]string
+}
+
+func (s *Store) newTaskRefs() *taskRefs { return &taskRefs{s: s, seen: map[string][2]string{}} }
+
+func (t *taskRefs) get(ctx context.Context, taskID string) (string, string) {
+	if taskID == "" || t.s.TaskRef == nil {
+		return "", ""
+	}
+	if v, ok := t.seen[taskID]; ok {
+		return v[0], v[1]
+	}
+	k, b := t.s.TaskRef(ctx, taskID)
+	t.seen[taskID] = [2]string{k, b}
+	return k, b
+}
+
+func (s *Store) isProduction(ctx context.Context, e *Environment) bool {
+	if s.Production != nil {
+		return s.Production(ctx, e)
+	}
+	return e.IsProduction
 }
 
 func NewStore(db *sql.DB) (*Store, error) {
@@ -280,7 +519,7 @@ const caseStatus = `CASE WHEN c.take IS NOT NULL AND c.status = 'draft' THEN 're
 const caseCols = `c.id, c.workspace_id, c.project_id, c.key, c.title, c.description, c.steps, c.expected,
 	c.priority, c.tags::text, c.take IS NOT NULL, c.take_source, c.take_updated_at, c.source_task_id,
 	c.source_case_key, ` + caseStatus + `, c.last_run_at, c.created_by, c.updated_by, c.created_at, c.updated_at,
-	c.safe_for_prod`
+	c.safe_for_prod, c.feature_id, c.state, c.source_test_case_id`
 
 func scanCase(r rowScanner, extra ...any) (Case, error) {
 	var c Case
@@ -289,7 +528,7 @@ func scanCase(r rowScanner, extra ...any) (Case, error) {
 	dest := append([]any{&c.ID, &c.WorkspaceID, &c.ProjectID, &c.Key, &c.Title, &c.Description, &c.Steps,
 		&c.Expected, &c.Priority, &tags, &c.HasTake, &c.TakeSource, &takeAt, &c.SourceTaskID,
 		&c.SourceCaseKey, &c.Status, &lastRun, &c.CreatedBy, &c.UpdatedBy, &c.CreatedAt, &c.UpdatedAt,
-		&c.SafeForProd}, extra...)
+		&c.SafeForProd, &c.FeatureID, &c.State, &c.SourceTestCaseID}, extra...)
 	if err := r.Scan(dest...); err != nil {
 		return c, err
 	}
@@ -321,6 +560,18 @@ func (s *Store) nextKey(ctx context.Context, tx *sql.Tx, ws string) (string, err
 	return "EV-" + strconv.FormatInt(n.Int64+1, 10), nil
 }
 
+// A draft or candidate gets a provisional key, so discarding one leaves no gap in EV-n. Call under
+// lockWorkspace.
+func (s *Store) keyForState(ctx context.Context, tx *sql.Tx, ws, state string) (string, error) {
+	switch state {
+	case StateDraft:
+		return "D-" + newID()[:8], nil
+	case StateCandidate:
+		return "C-" + newID()[:8], nil
+	}
+	return s.nextKey(ctx, tx, ws)
+}
+
 // Take, when present, must have passed ValidateTake. SafeForProd is the caller's to check: only a person
 // may set it.
 func (s *Store) CreateCase(ctx context.Context, ws, author string, in Case) (*Case, error) {
@@ -339,12 +590,21 @@ func (s *Store) CreateCase(ctx context.Context, ws, author string, in Case) (*Ca
 	if !ValidPriority(prio) {
 		return nil, apperr.Invalid("evidence.errors.priority_invalid", "priority", prio)
 	}
+	state := in.State
+	switch state {
+	case "":
+		state = StateLibrary
+	case StateLibrary, StateDraft, StateCandidate:
+	default:
+		return nil, apperr.Invalid("evidence.errors.state_invalid", "state", state)
+	}
 	now := time.Now().UTC()
 	c := Case{
 		ID: newID(), WorkspaceID: ws, ProjectID: strings.TrimSpace(in.ProjectID), Title: title,
 		Description: in.Description, Steps: in.Steps, Expected: in.Expected, Priority: prio, Tags: tags,
 		SourceTaskID: in.SourceTaskID, SourceCaseKey: in.SourceCaseKey, Status: CaseDraft,
 		CreatedBy: author, UpdatedBy: author, CreatedAt: now, UpdatedAt: now, SafeForProd: in.SafeForProd,
+		FeatureID: in.FeatureID, State: state, SourceTestCaseID: in.SourceTestCaseID,
 	}
 	var take any
 	if len(in.Take) > 0 {
@@ -358,16 +618,17 @@ func (s *Store) CreateCase(ctx context.Context, ws, author string, in Case) (*Ca
 	if err = s.lockWorkspace(ctx, tx, ws); err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.lock")
 	}
-	if c.Key, err = s.nextKey(ctx, tx, ws); err != nil {
+	if c.Key, err = s.keyForState(ctx, tx, ws, state); err != nil {
 		return nil, err
 	}
 	_, err = tx.ExecContext(ctx, s.rb(`INSERT INTO evidence_cases (id, workspace_id, project_id, key, title,
 		description, steps, expected, priority, tags, take, take_source, take_updated_at, source_task_id,
-		source_case_key, status, created_by, updated_by, created_at, updated_at, safe_for_prod)
-		VALUES (?,?,?,?,?,?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?,?,?,?,?,?,?,?,?,?)`),
+		source_case_key, status, created_by, updated_by, created_at, updated_at, safe_for_prod, feature_id, state,
+		source_test_case_id)
+		VALUES (?,?,?,?,?,?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?,?,?,?,?,?,?,?,?,?,?,?,?)`),
 		c.ID, ws, c.ProjectID, c.Key, c.Title, c.Description, c.Steps, c.Expected, c.Priority, jsonText(c.Tags),
 		take, c.TakeSource, c.TakeUpdatedAt, c.SourceTaskID, c.SourceCaseKey, c.Status, author, author, now, now,
-		c.SafeForProd)
+		c.SafeForProd, c.FeatureID, c.State, c.SourceTestCaseID)
 	if err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.insert_case")
 	}
@@ -408,7 +669,7 @@ func (s *Store) ListCases(ctx context.Context, f CaseFilter) ([]Case, map[string
 			args = append(args, st)
 		}
 	}
-	out, err := s.queryCases(ctx, base, args)
+	out, err := s.queryCases(ctx, base, caseOrderNewest, args)
 	if err != nil || len(out) == 0 {
 		return out, counts, err
 	}
@@ -424,7 +685,7 @@ func (s *Store) listCasesOn(ctx context.Context, f CaseFilter) ([]Case, map[stri
 		return nil, nil, err
 	}
 	base, args := caseWhere(f)
-	all, err := s.queryCases(ctx, base, args)
+	all, err := s.queryCases(ctx, base, caseOrderNewest, args)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -458,6 +719,15 @@ func (s *Store) listCasesOn(ctx context.Context, f CaseFilter) ([]Case, map[stri
 func caseWhere(f CaseFilter) (string, []any) {
 	where := []string{"c.workspace_id = ?"}
 	args := []any{f.WorkspaceID}
+	states := f.States
+	if len(states) == 0 {
+		states = []string{StateLibrary}
+	}
+	//i18n:ignore SQL fragment
+	where = append(where, "c.state IN ("+placeholders(len(states))+")")
+	for _, st := range states {
+		args = append(args, st)
+	}
 	if q := strings.TrimSpace(f.Q); q != "" {
 		like := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.ToLower(q)) + "%"
 		where = append(where, "(LOWER(c.title) LIKE ? OR LOWER(c.key) LIKE ? OR LOWER(c.description) LIKE ?)")
@@ -546,9 +816,15 @@ func (s *Store) caseCounts(ctx context.Context, base string, args []any) (map[st
 	return counts, rows.Err()
 }
 
-func (s *Store) queryCases(ctx context.Context, base string, args []any) ([]Case, error) {
-	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT `+caseCols+` FROM evidence_cases c WHERE `+base+
-		` ORDER BY CAST(SUBSTRING(c.key FROM '[0-9]+$') AS INTEGER) DESC NULLS LAST, c.created_at DESC`), args...)
+// Case orders for queryCases: the case list shows the newest first; the library and collections list
+// by key, EV-1 first, so a draft built from the library keeps its order once saved.
+const (
+	caseOrderNewest = ` ORDER BY CAST(SUBSTRING(c.key FROM '[0-9]+$') AS INTEGER) DESC NULLS LAST, c.created_at DESC`
+	caseOrderByKey  = ` ORDER BY CAST(SUBSTRING(c.key FROM '[0-9]+$') AS INTEGER) NULLS LAST, c.created_at`
+)
+
+func (s *Store) queryCases(ctx context.Context, base, order string, args []any) ([]Case, error) {
+	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT `+caseCols+` FROM evidence_cases c WHERE `+base+order), args...)
 	if err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.list_cases")
 	}
@@ -565,30 +841,52 @@ func (s *Store) queryCases(ctx context.Context, base string, args []any) ([]Case
 	return out, rows.Err()
 }
 
+// Latest and Results come from evidence_case_results: the last result of each case on each
+// environment, task-branch runs on a Sandbox left out.
 func (s *Store) attachLatest(ctx context.Context, ws string, cases []Case) error {
+	if len(cases) == 0 {
+		return nil
+	}
 	index := make(map[string]int, len(cases))
+	ids := make([]any, 0, len(cases)+1)
+	ids = append(ids, ws)
 	for i := range cases {
 		index[cases[i].ID] = i
+		ids = append(ids, cases[i].ID)
 	}
 	rows, err := s.db.QueryContext(ctx, s.rb(`
-		SELECT DISTINCT ON (case_id, environment_id) case_id, environment_id, id, status, finished_at, poster_id
-		FROM evidence_runs WHERE workspace_id = ? AND status <> 'canceled'
-		ORDER BY case_id, environment_id, created_at DESC`), ws)
+		SELECT cr.case_id, cr.environment_id, cr.run_id, cr.batch_id, cr.status, cr.outcome, cr.finished_at, cr.since,
+			cr.last_pass_run_id, cr.last_pass_at, COALESCE(r.poster_id, '')
+		FROM evidence_case_results cr LEFT JOIN evidence_runs r ON r.id = cr.run_id
+		WHERE cr.workspace_id = ? AND cr.case_id IN (`+placeholders(len(cases))+`)`), ids...)
 	if err != nil {
 		return apperr.Wrap(err, "evidence.errors.list_cases")
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var caseID, envID string
+		var caseID, status string
+		var res CaseResult
+		var lastPass sql.NullTime
 		var b RunBrief
-		var fin sql.NullTime
-		if err := rows.Scan(&caseID, &envID, &b.RunID, &b.Status, &fin, &b.PosterID); err != nil {
+		if err := rows.Scan(&caseID, &res.EnvironmentID, &res.RunID, &res.BatchID, &status, &res.Outcome,
+			&res.FinishedAt, &res.Since, &res.LastPassRunID, &lastPass, &b.PosterID); err != nil {
 			return apperr.Wrap(err, "evidence.errors.list_cases")
 		}
-		b.FinishedAt = timePtr(fin)
-		if i, ok := index[caseID]; ok {
-			cases[i].Latest[envID] = b
+		res.FinishedAt, res.Since, res.LastPassAt = res.FinishedAt.UTC(), res.Since.UTC(), timePtr(lastPass)
+		fin := res.FinishedAt
+		b.RunID, b.Status, b.FinishedAt = res.RunID, status, &fin
+		i, ok := index[caseID]
+		if !ok {
+			continue
 		}
+		if cases[i].Latest == nil {
+			cases[i].Latest = map[string]RunBrief{}
+		}
+		if cases[i].Results == nil {
+			cases[i].Results = map[string]CaseResult{}
+		}
+		cases[i].Latest[res.EnvironmentID] = b
+		cases[i].Results[res.EnvironmentID] = res
 	}
 	return rows.Err()
 }
@@ -607,9 +905,58 @@ func (s *Store) UpdateCase(ctx context.Context, ws, ref, author string, p CasePa
 	if err != nil {
 		return nil, err
 	}
+	if err := applyCaseFields(c, &p); err != nil {
+		return nil, err
+	}
+	newState := c.State
+	if p.State != nil && *p.State != c.State {
+		if !stateTransitionAllowed(c.State, *p.State) {
+			return nil, apperr.Conflict("evidence.errors.state_transition", "from", c.State, "to", *p.State)
+		}
+		newState = *p.State
+	}
+	if err := s.applyCaseFeature(ctx, ws, author, c, &p); err != nil {
+		return nil, err
+	}
+	c.UpdatedBy, c.UpdatedAt = author, time.Now().UTC()
+	if err := s.saveCase(ctx, ws, author, c, newState); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+// saveCase writes the patched case, giving it a library key when it enters the library.
+func (s *Store) saveCase(ctx context.Context, ws, author string, c *Case, newState string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return apperr.Wrap(err, "evidence.errors.begin")
+	}
+	defer func() { _ = tx.Rollback() }()
+	if newState != c.State && newState == StateLibrary && !isLibraryKey(c.Key) {
+		if err = s.lockWorkspace(ctx, tx, ws); err != nil {
+			return apperr.Wrap(err, "evidence.errors.lock")
+		}
+		if c.Key, err = s.nextKey(ctx, tx, ws); err != nil {
+			return err
+		}
+	}
+	c.State = newState
+	_, err = tx.ExecContext(ctx, s.rb(`UPDATE evidence_cases SET title = ?, description = ?, steps = ?,
+		expected = ?, priority = ?, tags = CAST(? AS jsonb), project_id = ?, safe_for_prod = ?, feature_id = ?,
+		state = ?, key = ?, updated_by = ?, updated_at = ? WHERE id = ?`), c.Title, c.Description, c.Steps, c.Expected,
+		c.Priority, jsonText(c.Tags), c.ProjectID, c.SafeForProd, c.FeatureID, c.State, c.Key, author, c.UpdatedAt, c.ID)
+	if err != nil {
+		return apperr.Wrap(err, "evidence.errors.update_case")
+	}
+	return wrapCommit(tx.Commit())
+}
+
+// applyCaseFields copies the patch's plain fields onto c, validating title, priority and tags.
+func applyCaseFields(c *Case, p *CasePatch) error {
+	var err error
 	if p.Title != nil {
 		if c.Title, err = normalizeTitle(*p.Title); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if p.Description != nil {
@@ -623,13 +970,13 @@ func (s *Store) UpdateCase(ctx context.Context, ws, ref, author string, p CasePa
 	}
 	if p.Priority != nil {
 		if !ValidPriority(*p.Priority) {
-			return nil, apperr.Invalid("evidence.errors.priority_invalid", "priority", *p.Priority)
+			return apperr.Invalid("evidence.errors.priority_invalid", "priority", *p.Priority)
 		}
 		c.Priority = *p.Priority
 	}
 	if p.Tags != nil {
 		if c.Tags, err = normalizeTags(*p.Tags); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if p.ProjectID != nil {
@@ -638,16 +985,46 @@ func (s *Store) UpdateCase(ctx context.Context, ws, ref, author string, p CasePa
 	if p.SafeForProd != nil {
 		c.SafeForProd = *p.SafeForProd
 	}
-	c.UpdatedBy, c.UpdatedAt = author, time.Now().UTC()
-	_, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_cases SET title = ?, description = ?, steps = ?,
-		expected = ?, priority = ?, tags = CAST(? AS jsonb), project_id = ?, safe_for_prod = ?, updated_by = ?,
-		updated_at = ? WHERE id = ?`), c.Title, c.Description, c.Steps, c.Expected, c.Priority, jsonText(c.Tags),
-		c.ProjectID, c.SafeForProd, author, c.UpdatedAt, c.ID)
-	if err != nil {
-		return nil, apperr.Wrap(err, "evidence.errors.update_case")
-	}
-	return c, nil
+	return nil
 }
+
+// applyCaseFeature sets the case's feature: an existing one of the case's project, none, or a new one
+// created by name (which wins over feature_id).
+func (s *Store) applyCaseFeature(ctx context.Context, ws, author string, c *Case, p *CasePatch) error {
+	if p.FeatureID != nil {
+		c.FeatureID = ""
+		if id := strings.TrimSpace(*p.FeatureID); id != "" {
+			f, err := s.GetFeature(ctx, ws, id)
+			if err != nil {
+				return err
+			}
+			if f.ProjectID != c.ProjectID {
+				return apperr.Invalid("evidence.errors.feature_other_project")
+			}
+			c.FeatureID = f.ID
+		}
+	}
+	if p.NewFeatureName != nil && strings.TrimSpace(*p.NewFeatureName) != "" {
+		f, err := s.CreateFeature(ctx, ws, author, Feature{ProjectID: c.ProjectID, Name: *p.NewFeatureName}, p.ByPerson)
+		if err != nil {
+			return err
+		}
+		c.FeatureID = f.ID
+	}
+	return nil
+}
+
+// Only these move by PATCH; candidates move through DecideCandidate.
+func stateTransitionAllowed(from, to string) bool {
+	switch {
+	case from == StateLibrary && to == StateArchived, from == StateArchived && to == StateLibrary,
+		from == StateDraft && to == StateLibrary:
+		return true
+	}
+	return false
+}
+
+func isLibraryKey(key string) bool { return strings.HasPrefix(key, "EV-") }
 
 // keepSafe says a person wrote the take. safe_for_prod judged the take it was set on, so a take written
 // by anyone else (an agent's key, a recording) clears it in the same statement: a safe_only batch
@@ -717,9 +1094,9 @@ const envCols = `e.id, e.workspace_id, e.kind, e.project_id, COALESCE(p.name, ''
 	COALESCE(pe.name, e.name), COALESCE(pe.display_name, ''),
 	CASE e.kind WHEN 'project' THEN COALESCE(pe.url, '') WHEN 'sandbox' THEN '' ELSE e.base_url END,
 	CASE e.kind WHEN 'project' THEN COALESCE(pe.is_production, FALSE) WHEN 'sandbox' THEN FALSE ELSE e.is_production END,
-	e.allowed_hosts::text, e.secret_names::text, e.schedule, e.schedule_tz, e.on_deploy, e.last_scheduled_at,
+	e.allowed_hosts::text, e.secret_names::text, '', 'UTC', FALSE, NULL::timestamptz,
 	e.created_by, e.created_at, e.updated_at, COALESCE(p.repo_url, ''), COALESCE(p.default_branch, ''),
-	e.schedule_project_id, e.schedule_tag`
+	'', ''`
 
 func scanEnv(r rowScanner, extra ...any) (Environment, error) {
 	var e Environment
@@ -793,10 +1170,6 @@ func normalizeTesting(e *Environment) error {
 	if e.AllowedHosts, err = normalizeHosts(e.AllowedHosts); err != nil {
 		return err
 	}
-	e.Schedule = strings.TrimSpace(e.Schedule)
-	if e.ScheduleTZ = strings.TrimSpace(e.ScheduleTZ); e.ScheduleTZ == "" {
-		e.ScheduleTZ = "UTC"
-	}
 	return nil
 }
 
@@ -810,21 +1183,15 @@ func isUniqueViolation(err error) bool {
 }
 
 func (s *Store) CreateEnvironment(ctx context.Context, ws, author string, in Environment) (*Environment, error) {
-	e := Environment{Name: in.Name, BaseURL: in.BaseURL, IsProduction: in.IsProduction,
-		AllowedHosts: in.AllowedHosts, Schedule: in.Schedule, ScheduleTZ: in.ScheduleTZ,
-		ScheduleProjectID: in.ScheduleProjectID, ScheduleTag: in.ScheduleTag}
+	e := Environment{Name: in.Name, BaseURL: in.BaseURL, IsProduction: in.IsProduction, AllowedHosts: in.AllowedHosts}
 	if err := normalizeEnv(&e); err != nil {
-		return nil, err
-	}
-	if err := s.checkScheduleScope(ctx, ws, &e); err != nil {
 		return nil, err
 	}
 	id, now := newID(), time.Now().UTC()
 	_, err := s.db.ExecContext(ctx, s.rb(`INSERT INTO evidence_environments (id, workspace_id, kind, name, base_url,
-		is_production, allowed_hosts, schedule, schedule_tz, schedule_project_id, schedule_tag, created_by,
-		created_at, updated_at)
-		VALUES (?,?,'standalone',?,?,?,CAST(? AS jsonb),?,?,?,?,?,?,?)`), id, ws, e.Name, e.BaseURL, e.IsProduction,
-		jsonText(e.AllowedHosts), e.Schedule, e.ScheduleTZ, e.ScheduleProjectID, e.ScheduleTag, author, now, now)
+		is_production, allowed_hosts, created_by, created_at, updated_at)
+		VALUES (?,?,'standalone',?,?,?,CAST(? AS jsonb),?,?,?)`), id, ws, e.Name, e.BaseURL, e.IsProduction,
+		jsonText(e.AllowedHosts), author, now, now)
 	if isUniqueViolation(err) {
 		return nil, apperr.Conflict("evidence.errors.env_name_taken", "name", e.Name)
 	}
@@ -848,9 +1215,6 @@ type ProjectEnvironmentInput struct {
 	BaseURL      string
 	IsProduction bool
 	AllowedHosts []string
-	Schedule     string
-	ScheduleTZ   string
-	OnDeploy     bool
 }
 
 func (s *Store) CreateProjectEnvironment(ctx context.Context, ws, author string, projects ProjectEnvironments,
@@ -862,7 +1226,7 @@ func (s *Store) CreateProjectEnvironment(ctx context.Context, ws, author string,
 	if err != nil {
 		return nil, err
 	}
-	t := Environment{AllowedHosts: in.AllowedHosts, Schedule: in.Schedule, ScheduleTZ: in.ScheduleTZ}
+	t := Environment{AllowedHosts: in.AllowedHosts}
 	if normErr := normalizeTesting(&t); normErr != nil {
 		return nil, normErr
 	}
@@ -875,8 +1239,8 @@ func (s *Store) CreateProjectEnvironment(ctx context.Context, ws, author string,
 	if err == nil {
 		now := time.Now().UTC()
 		_, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_environments SET allowed_hosts = CAST(? AS jsonb),
-			schedule = ?, schedule_tz = ?, on_deploy = ?, base_url = ?, created_by = ?, updated_at = ? WHERE id = ?`),
-			jsonText(t.AllowedHosts), t.Schedule, t.ScheduleTZ, in.OnDeploy, base, author, now, id)
+			base_url = ?, created_by = ?, updated_at = ? WHERE id = ?`),
+			jsonText(t.AllowedHosts), base, author, now, id)
 	}
 	if err != nil {
 		logx.Warn(projects.DeleteEnvironment(context.WithoutCancel(ctx), in.ProjectID, pe.ID),
@@ -960,7 +1324,7 @@ func (s *Store) healOrphans(ctx context.Context, ws string) error {
 		}
 		for n := 1; n <= maxDetachTries; n++ {
 			_, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_environments SET kind = 'standalone', project_id = '',
-				project_environment_id = '', name = ?, on_deploy = FALSE, updated_at = ?
+				project_environment_id = '', name = ?, updated_at = ?
 				WHERE id = ? AND kind IN ('project', 'sandbox')`), detachedName(o.name, "", n), time.Now().UTC(), o.id)
 			if !isUniqueViolation(err) {
 				break
@@ -970,10 +1334,15 @@ func (s *Store) healOrphans(ctx context.Context, ws string) error {
 			return apperr.Wrap(err, "evidence.errors.update_env")
 		}
 	}
-	if _, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_cases c SET project_id = ''
+	if _, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_cases c SET project_id = '', feature_id = ''
 		WHERE c.project_id <> '' AND (? = '' OR c.workspace_id = ?)
 		AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = c.project_id)`), ws, ws); err != nil {
 		return apperr.Wrap(err, "evidence.errors.update_case")
+	}
+	if _, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_collections c SET project_id = ''
+		WHERE c.project_id <> '' AND (? = '' OR c.workspace_id = ?)
+		AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = c.project_id)`), ws, ws); err != nil {
+		return apperr.Wrap(err, "evidence.errors.update_collection")
 	}
 	return nil
 }
@@ -1057,6 +1426,9 @@ func (s *Store) ListEnvironments(ctx context.Context, ws, projectFilter string) 
 	if err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.list_envs")
 	}
+	if err := s.AttachCollections(ctx, ws, out); err != nil {
+		return nil, err
+	}
 	for i := range out {
 		bs, err := s.ListBatches(ctx, ws, out[i].ID, "", 1)
 		if err != nil {
@@ -1077,7 +1449,7 @@ func (s *Store) UpdateEnvironment(ctx context.Context, ws, id string, p Environm
 	if checkErr := CheckPatch(e.Kind, p); checkErr != nil {
 		return nil, checkErr
 	}
-	scheduleChanged := applyPatch(e, p)
+	applyPatch(e, p)
 	if e.Kind == KindStandalone {
 		err = normalizeEnv(e)
 	} else {
@@ -1086,26 +1458,17 @@ func (s *Store) UpdateEnvironment(ctx context.Context, ws, id string, p Environm
 	if err != nil {
 		return nil, err
 	}
-	if scopeErr := s.checkScheduleScope(ctx, ws, e); scopeErr != nil {
-		return nil, scopeErr
-	}
 	if e.Kind == KindProject && (p.DisplayName != nil || p.BaseURL != nil) {
 		if writeErr := s.writeProjectSide(ctx, e, p, projects); writeErr != nil {
 			return nil, writeErr
 		}
 	}
 	e.UpdatedAt = time.Now().UTC()
-	if scheduleChanged {
-		// A new schedule counts from now, not from the last tick of the old one.
-		e.LastScheduledAt = &e.UpdatedAt
-	}
 	// For a project row these hold a snapshot of the project environment, read only if the row is
 	// detached.
 	_, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_environments SET name = ?, base_url = ?, is_production = ?,
-		allowed_hosts = CAST(? AS jsonb), schedule = ?, schedule_tz = ?, on_deploy = ?, last_scheduled_at = ?,
-		schedule_project_id = ?, schedule_tag = ?, updated_at = ? WHERE id = ?`), e.Name, e.BaseURL, e.IsProduction,
-		jsonText(e.AllowedHosts), e.Schedule, e.ScheduleTZ, e.OnDeploy, e.LastScheduledAt, e.ScheduleProjectID,
-		e.ScheduleTag, e.UpdatedAt, e.ID)
+		allowed_hosts = CAST(? AS jsonb), updated_at = ? WHERE id = ?`), e.Name, e.BaseURL, e.IsProduction,
+		jsonText(e.AllowedHosts), e.UpdatedAt, e.ID)
 	if isUniqueViolation(err) {
 		return nil, apperr.Conflict("evidence.errors.env_name_taken", "name", e.Name)
 	}
@@ -1115,8 +1478,7 @@ func (s *Store) UpdateEnvironment(ctx context.Context, ws, id string, p Environm
 	return s.GetEnvironment(ctx, ws, id)
 }
 
-func applyPatch(e *Environment, p EnvironmentPatch) bool {
-	scheduleChanged := false
+func applyPatch(e *Environment, p EnvironmentPatch) {
 	if p.Name != nil {
 		e.Name = *p.Name
 	}
@@ -1129,32 +1491,6 @@ func applyPatch(e *Environment, p EnvironmentPatch) bool {
 	if p.AllowedHosts != nil {
 		e.AllowedHosts = *p.AllowedHosts
 	}
-	if p.Schedule != nil {
-		scheduleChanged = strings.TrimSpace(*p.Schedule) != e.Schedule
-		e.Schedule = *p.Schedule
-	}
-	if p.ScheduleTZ != nil {
-		scheduleChanged = scheduleChanged || strings.TrimSpace(*p.ScheduleTZ) != e.ScheduleTZ
-		e.ScheduleTZ = *p.ScheduleTZ
-	}
-	if p.OnDeploy != nil {
-		e.OnDeploy = *p.OnDeploy
-	}
-	if p.ScheduleProjectID != nil {
-		e.ScheduleProjectID = strings.TrimSpace(*p.ScheduleProjectID)
-	}
-	if p.ScheduleTag != nil {
-		e.ScheduleTag = strings.TrimSpace(*p.ScheduleTag)
-	}
-	return scheduleChanged
-}
-
-func (s *Store) checkScheduleScope(ctx context.Context, ws string, e *Environment) error {
-	e.ScheduleProjectID, e.ScheduleTag = strings.TrimSpace(e.ScheduleProjectID), strings.TrimSpace(e.ScheduleTag)
-	if e.ScheduleProjectID == "" {
-		return nil
-	}
-	return s.projectInWorkspace(ctx, ws, e.ScheduleProjectID)
 }
 
 func (s *Store) writeProjectSide(ctx context.Context, e *Environment, p EnvironmentPatch, projects ProjectEnvironments) error {
@@ -1254,14 +1590,27 @@ func (s *Store) DetachProject(ctx context.Context, projectID string) ([]string, 
 	if err != nil {
 		return nil, err
 	}
-	if _, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_cases SET project_id = '' WHERE project_id = ?`), projectID); err != nil {
+	if _, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_cases SET project_id = '', feature_id = '' WHERE project_id = ?`),
+		projectID); err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.update_case")
 	}
-	if _, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_environments SET schedule_project_id = ''
-		WHERE schedule_project_id = ?`), projectID); err != nil {
-		return nil, apperr.Wrap(err, "evidence.errors.update_env")
+	if err := s.detachProjectRows(ctx, projectID); err != nil {
+		return nil, err
 	}
 	return paths, nil
+}
+
+// A deleted project's collections move to "Sin proyecto" and its features go: their cases now have
+// no project.
+func (s *Store) detachProjectRows(ctx context.Context, projectID string) error {
+	if _, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_collections SET project_id = '' WHERE project_id = ?`),
+		projectID); err != nil {
+		return apperr.Wrap(err, "evidence.errors.update_collection")
+	}
+	if _, err := s.db.ExecContext(ctx, s.rb(`DELETE FROM evidence_features WHERE project_id = ?`), projectID); err != nil {
+		return apperr.Wrap(err, "evidence.errors.delete_feature")
+	}
+	return nil
 }
 
 func (s *Store) envIDs(ctx context.Context, where string, args ...any) ([]string, error) {
@@ -1293,7 +1642,7 @@ func (s *Store) detach(ctx context.Context, id string) error {
 	}
 	for n := 1; n <= maxDetachTries; n++ {
 		_, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_environments SET kind = 'standalone', project_id = '',
-			project_environment_id = '', name = ?, base_url = ?, is_production = ?, on_deploy = FALSE, updated_at = ?
+			project_environment_id = '', name = ?, base_url = ?, is_production = ?, updated_at = ?
 			WHERE id = ? AND kind = 'project'`), detachedName(e.Label(), e.ProjectName, n), e.BaseURL, e.IsProduction,
 			time.Now().UTC(), id)
 		if !isUniqueViolation(err) {
@@ -1462,20 +1811,6 @@ func sortStrings(s []string) {
 	}
 }
 
-func (s *Store) ScheduledEnvironments(ctx context.Context) ([]Environment, error) {
-	envs, err := s.envsWhere(ctx, `e.schedule <> '' AND e.kind <> 'sandbox'`)
-	if err != nil {
-		return nil, err
-	}
-	out := envs[:0]
-	for i := range envs {
-		if envs[i].BaseURL != "" {
-			out = append(out, envs[i])
-		}
-	}
-	return out, nil
-}
-
 func (s *Store) DeployEnvironments(ctx context.Context, workspaces []string) ([]Environment, error) {
 	if len(workspaces) == 0 {
 		return nil, nil
@@ -1485,7 +1820,7 @@ func (s *Store) DeployEnvironments(ctx context.Context, workspaces []string) ([]
 		args = append(args, ws)
 	}
 	//i18n:ignore SQL fragment
-	return s.envsWhere(ctx, `e.kind = 'project' AND e.on_deploy AND e.workspace_id IN (`+placeholders(len(workspaces))+`)`, args...)
+	return s.envsWhere(ctx, `e.kind = 'project' AND e.workspace_id IN (`+placeholders(len(workspaces))+`)`, args...)
 }
 
 func (s *Store) envsWhere(ctx context.Context, where string, args ...any) ([]Environment, error) {
@@ -1498,11 +1833,6 @@ func (s *Store) envsWhere(ctx context.Context, where string, args ...any) ([]Env
 		return nil, apperr.Wrap(err, "evidence.errors.list_envs")
 	}
 	return out, nil
-}
-
-func (s *Store) MarkScheduled(ctx context.Context, id string, t time.Time) error {
-	_, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_environments SET last_scheduled_at = ? WHERE id = ?`), t.UTC(), id)
-	return err
 }
 
 func scanEnvs(rows *sql.Rows) ([]Environment, error) {
@@ -1520,7 +1850,7 @@ func scanEnvs(rows *sql.Rows) ([]Environment, error) {
 
 func (s *Store) CaseCountsByProject(ctx context.Context, ws string) (map[string]int, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT project_id, COUNT(*) FROM evidence_cases
-		WHERE workspace_id = ? GROUP BY project_id`), ws)
+		WHERE workspace_id = ? AND state = 'library' GROUP BY project_id`), ws)
 	if err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.list_cases")
 	}

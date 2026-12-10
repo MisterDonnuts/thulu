@@ -135,6 +135,7 @@
   },
   "brief": {
     "evidence_recording": "Recording {key} on {env}",
+    "evidence_new_case": "New case on {env}",
     "summary": "Context the agent received"
   },
   "commands": {
@@ -217,10 +218,19 @@
     "shrink": "Back to panel"
   },
   "live": {
+    "loading": "Loading…",
     "starting": "Starting",
     "stop": "Stop",
     "stopped": "You stopped the turn. What it already did stays above.",
-    "thinking": "Thinking"
+    "thinking": "Thinking",
+    "wait": {
+      "agents": { "one": "{count} subagent", "other": "{count} subagents" },
+      "both": "Waiting on {a} and {b}",
+      "one": "Waiting on {what}",
+      "resuming": "Resuming",
+      "tasks": { "one": "{count} background task", "other": "{count} background tasks" },
+      "wakeup": "Waiting to resume at the time the agent set"
+    }
   },
   "mcp": {
     "browser": "browser",
