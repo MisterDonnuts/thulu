@@ -91,23 +91,24 @@ func TestIntegration_ThuluFlowAppliesToAnEmptyWorkspace(t *testing.T) {
 			board = b
 		}
 	}
-	if board.ID != "thulu" || board.MaxKickBacks != 2 || board.Flow.Revision != 5 {
+	if board.ID != "thulu" || board.MaxKickBacks != 2 || board.Flow.Revision != 8 {
 		t.Fatalf("flow board = %+v (all: %+v)", board, boards.Boards)
 	}
 
 	stages := decodeAs[[]types.StageInfo](t, getJSON(t, h, "/boards/thulu/stages", token), "stages")
-	want := []types.Stage{"backlog", "refinement", "test_design", "in_progress", "verification",
+	want := []types.Stage{"backlog", "refinement", "spec_review", "test_design", "in_progress",
 		"ai_review", "testing", "readiness", "review", "release", "done"}
 	if got := columnIDs(stages); !slices.Equal(got, want) {
 		t.Fatalf("columns = %v", got)
 	}
-	if stages[3].DefaultAgent != "thulu-developer" || stages[7].DefaultAgent != "thulu-readiness" || stages[9].DefaultAgent != "" {
-		t.Errorf("in_progress agent %q, readiness agent %q, release agent %q",
-			stages[3].DefaultAgent, stages[7].DefaultAgent, stages[9].DefaultAgent)
+	if stages[4].DefaultAgent != "thulu-developer" || stages[7].DefaultAgent != "thulu-readiness" || stages[9].DefaultAgent != "" ||
+		stages[2].DefaultAgent != "thulu-reviewer" {
+		t.Errorf("in_progress agent %q, readiness agent %q, release agent %q, spec_review agent %q",
+			stages[4].DefaultAgent, stages[7].DefaultAgent, stages[9].DefaultAgent, stages[2].DefaultAgent)
 	}
-	if !stages[5].NoSkip || !stages[8].NoSkip || stages[2].NoSkip {
-		t.Errorf("no_skip: ai_review %v, review %v, test_design %v; the installed board keeps the flow's never-skipped reviews",
-			stages[5].NoSkip, stages[8].NoSkip, stages[2].NoSkip)
+	if !stages[2].NoSkip || !stages[5].NoSkip || !stages[8].NoSkip || stages[3].NoSkip {
+		t.Errorf("no_skip: spec_review %v, ai_review %v, review %v, test_design %v; the installed board keeps the flow's never-skipped reviews",
+			stages[2].NoSkip, stages[5].NoSkip, stages[8].NoSkip, stages[3].NoSkip)
 	}
 
 	agents := decodeAs[[]types.AgentType](t, getJSON(t, h, "/types", token), "GET /types")
@@ -115,7 +116,7 @@ func TestIntegration_ThuluFlowAppliesToAnEmptyWorkspace(t *testing.T) {
 	for i := range agents {
 		names[i] = agents[i].Name
 	}
-	for _, name := range []string{"thulu-refiner", "thulu-test-designer", "thulu-developer", "thulu-verifier",
+	for _, name := range []string{"thulu-refiner", "thulu-test-designer", "thulu-developer",
 		"thulu-reviewer", "thulu-agentic-tester", "thulu-readiness", "thulu-release"} {
 		if !slices.Contains(names, name) {
 			t.Errorf("agent %s not installed (have %v)", name, names)
@@ -123,7 +124,7 @@ func TestIntegration_ThuluFlowAppliesToAnEmptyWorkspace(t *testing.T) {
 	}
 
 	chore := decodeAs[[]types.StageInfo](t, getJSON(t, h, "/boards/thulu/stages?type=chore", token), "chore stages")
-	if ids := columnIDs(chore); slices.Contains(ids, "test_design") || slices.Contains(ids, "testing") || len(ids) != 9 {
+	if ids := columnIDs(chore); slices.Contains(ids, "spec_review") || slices.Contains(ids, "test_design") || slices.Contains(ids, "testing") || len(ids) != 8 {
 		t.Errorf("chore columns = %v", ids)
 	}
 	release := decodeAs[[]types.StageInfo](t, getJSON(t, h, "/boards/thulu/stages?type=release", token), "release stages")

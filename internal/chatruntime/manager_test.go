@@ -32,10 +32,22 @@ import (
 
 type fakeConn struct {
 	io.Reader
+	mu    sync.Mutex
 	wrote bytes.Buffer
 }
 
-func (c *fakeConn) Write(p []byte) (int, error)      { return c.wrote.Write(p) }
+func (c *fakeConn) Write(p []byte) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.wrote.Write(p)
+}
+
+func (c *fakeConn) written() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.wrote.String()
+}
+
 func (c *fakeConn) Close() error                     { return nil }
 func (c *fakeConn) CloseWrite() error                { return nil }
 func (c *fakeConn) LocalAddr() net.Addr              { return nil }
@@ -54,6 +66,20 @@ type fakeDocker struct {
 	execs    []container.ExecOptions
 	// gate, when set, holds every turn's output until it is closed.
 	gate chan struct{}
+	// preGate is the output a gated turn prints before it blocks on the gate.
+	preGate string
+	// turnConns are the turns' exec connections, in order: what each turn wrote is its stdin.
+	turnConns []*fakeConn
+}
+
+// turnStdin is what the nth turn (from 0) read as its message.
+func (d *fakeDocker) turnStdin(n int) string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if n >= len(d.turnConns) {
+		return ""
+	}
+	return d.turnConns[n].written()
 }
 
 // gateReader blocks until its gate closes, then reads as empty.
@@ -139,11 +165,18 @@ func (d *fakeDocker) ContainerExecAttach(_ context.Context, execID string, _ con
 	_, _ = w.Write([]byte(d.stdout))
 	gate := d.gate
 	d.mu.Unlock()
+	var pre bytes.Buffer
+	_, _ = stdcopy.NewStdWriter(&pre, stdcopy.Stdout).Write([]byte(d.preGate))
 	var out io.Reader = &framed
 	if gate != nil && strings.HasPrefix(execID, "exec-turn-") {
-		out = io.MultiReader(gateReader{gate}, &framed)
+		out = io.MultiReader(&pre, gateReader{gate}, &framed)
 	}
 	conn := &fakeConn{Reader: out}
+	if strings.HasPrefix(execID, "exec-turn-") {
+		d.mu.Lock()
+		d.turnConns = append(d.turnConns, conn)
+		d.mu.Unlock()
+	}
 	return dockertypes.HijackedResponse{Conn: conn, Reader: bufio.NewReader(out)}, nil
 }
 

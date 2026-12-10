@@ -110,15 +110,21 @@ ignores is as much a finding as a missed criterion.
 ## 5. Thulu test cases ran on this head and passed
 
 `task_test_cases` lists each case with its runs, newest first. The repo's
-own suite does not count here: it may be broken on the base, and
-Verification owns it.
+own suite does not count here: it may be broken on the base, and the
+quality gates own it.
 
 For each case:
 
 1. The newest run is `pass`.
-2. It ran on the current head: its `ran_at` is after the head commit
-   (`git show -s --format=%cI HEAD`), and the Agentic testing report names
-   the same SHA as `git rev-parse HEAD`.
+2. It ran on the current code: Thulu marks the run `current: true` when
+   the code it was recorded on has the same git tree as the task's code
+   now. A squash or a reworded commit changes the SHA and keeps the tree,
+   so the run still counts; never send a case back for that. `current:
+   false` is stale. Only a run without `current` (recorded before Thulu
+   kept its code) falls back to the dates: its `ran_at` is after the head
+   commit (`git show -s --format=%cI HEAD`). A report that names another
+   SHA still speaks for HEAD when `git rev-parse <sha>^{tree}` equals
+   `git rev-parse HEAD^{tree}`.
 3. It has evidence: a video, a take, a capture or a report id.
 
 A case whose newest run is `waived` is a known gap a person accepted: the
@@ -139,12 +145,13 @@ what is missing.
 
 ## 6. The earlier reports hold up
 
-The brief has the latest report of Development, Verification, AI review and
-Agentic testing. For each:
+The brief has the latest report of Development, AI review and Agentic
+testing; Development's gates report is attached (`report.json` and
+`report.md`, through `task_attachment_read`). For each:
 
 - It names the head it looked at, and that is the current head.
-- What it did not check is listed with a reason. Verification's
-  `not_verified` entries are never a pass. A check Verification lists as
+- What it did not check is listed with a reason. The gates report's
+  `not_verified` entries are never a pass. A check the gates report lists as
   `accepted` was accepted for the project by a person, in its quality gate
   profile, with the reason it shows: list it under known gaps, and never
   send it back or ask a person about it again. The same goes for
@@ -155,9 +162,12 @@ Agentic testing. For each:
 Then across reports: test counts, coverage, the criteria each one marks met
 and the findings each one closed must agree.
 
+On a board that still has a Verification column, a gates report that does
+not hold up goes to `verification` instead of `in_progress`.
+
 | What you found | Target | `reason` |
 |---|---|---|
-| A Verification claim the code or the artifacts contradict, or a blocking check left unverified without a reason | `verification` | `reports_inconsistent` |
+| A gates report claim the code or the artifacts contradict, a report whose `head` is not the current tree, or a blocking check left unverified without a reason | `in_progress` | `reports_inconsistent` |
 | The AI review has no spec check per criterion, skipped dimensions the diff touches without saying why, or missed a defect you found in the diff | `ai_review` | `review_shallow` |
 | The testing report and the test case runs disagree, or a case it calls passed has no run | `testing` | `reports_inconsistent` |
 | Development's report claims a criterion or a test the code does not have | `in_progress` | `spec_mismatch` |
@@ -191,7 +201,7 @@ report explains it, it does not decide it.
 | Debug or evidence files in the diff | `kick_back` | `in_progress` | `forbidden_files` |
 | A criterion, answer or rule not met, fixable in code | `kick_back` | `in_progress` | `spec_mismatch` |
 | Nits | `kick_back` | `in_progress` | `nits` |
-| Verification's report does not hold up | `kick_back` | `verification` | `reports_inconsistent` |
+| The gates report does not hold up | `kick_back` | `in_progress` | `reports_inconsistent` |
 | The AI review was shallow | `kick_back` | `ai_review` | `review_shallow` |
 | Test cases without a passing run on this head or without evidence (a waived case is a known gap, never this) | `kick_back` | `testing` | `evidence_missing` |
 | The testing report and the runs disagree | `kick_back` | `testing` | `reports_inconsistent` |
@@ -200,7 +210,7 @@ report explains it, it does not decide it.
 | A check you could not run after two attempts | `block` | | `other` |
 
 Several findings: send the task to the earliest target (`in_progress`, then
-`verification`, `ai_review`, `testing`), use the reason of the first finding
+`ai_review`, `testing`), use the reason of the first finding
 for that target, and list the others in the body under "After this round".
 Every column after the target runs again anyway.
 

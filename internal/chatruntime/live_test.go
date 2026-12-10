@@ -14,8 +14,8 @@ import (
 
 const effectsStream = `{"type":"system","subtype":"init","model":"claude-opus-5-5","session_id":"sess-9"}
 {"type":"assistant","message":{"id":"m1","model":"claude-opus-5-5","usage":{"input_tokens":6,"cache_read_input_tokens":30000,"cache_creation_input_tokens":2000,"output_tokens":400},"content":[{"type":"tool_use","id":"t1","name":"mcp__octopus-api__task_create_on_board","input":{"board_id":"acme","title":"Nueva"}}]}}
-{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"{\"id\":\"b55fb42c0359724c\",\"title\":\"Nueva\"}"}]}}
-{"type":"assistant","message":{"id":"m2","model":"claude-opus-5-5","usage":{"input_tokens":8,"cache_read_input_tokens":32000,"cache_creation_input_tokens":500,"output_tokens":120},"content":[{"type":"tool_use","id":"t2","name":"mcp__octopus-api__task_update","input":{"id":"e9dc8c3469b15e9c","stage":"plan"}},{"type":"tool_use","id":"t3","name":"mcp__octopus-api__task_add_dependency","input":{"id":"e9dc8c3469b15e9c","depends_on_task_id":"b55fb42c0359724c","kind":"soft"}},{"type":"tool_use","id":"t4","name":"mcp__octopus-api__task_get","input":{"id":"e9dc8c3469b15e9c"}},{"type":"tool_use","id":"t5","name":"mcp__octopus-api__task_add_comment","input":{"id":"e9dc8c3469b15e9c","body":"hola"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"{\"id\":\"a1b2c3d4e5f60718\",\"title\":\"Nueva\"}"}]}}
+{"type":"assistant","message":{"id":"m2","model":"claude-opus-5-5","usage":{"input_tokens":8,"cache_read_input_tokens":32000,"cache_creation_input_tokens":500,"output_tokens":120},"content":[{"type":"tool_use","id":"t2","name":"mcp__octopus-api__task_update","input":{"id":"f0e1d2c3b4a59687","stage":"plan"}},{"type":"tool_use","id":"t3","name":"mcp__octopus-api__task_add_dependency","input":{"id":"f0e1d2c3b4a59687","depends_on_task_id":"a1b2c3d4e5f60718","kind":"soft"}},{"type":"tool_use","id":"t4","name":"mcp__octopus-api__task_get","input":{"id":"f0e1d2c3b4a59687"}},{"type":"tool_use","id":"t5","name":"mcp__octopus-api__task_add_comment","input":{"id":"f0e1d2c3b4a59687","body":"hola"}}]}}
 {"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","content":"ok"},{"type":"tool_result","tool_use_id":"t3","content":"ok"},{"type":"tool_result","tool_use_id":"t4","content":"{}"},{"type":"tool_result","tool_use_id":"t5","is_error":true,"content":"403: the key lacks tasks:write"}]}}
 {"type":"result","result":"Listo.","is_error":false,"num_turns":3,"total_cost_usd":0.42,"stop_reason":"end_turn","usage":{"input_tokens":14,"output_tokens":520,"cache_read_input_tokens":62000,"cache_creation_input_tokens":2500},"session_id":"sess-9"}
 `
@@ -40,10 +40,10 @@ func TestCollectTurnReadsEffectsAndCost(t *testing.T) {
 		t.Errorf("ContextTokens = %d, want 32628", res.ContextTokens)
 	}
 	want := []chat.Effect{
-		{Action: chat.EffectCreated, TaskID: "b55fb42c0359724c"},
-		{Action: chat.EffectMoved, TaskID: "e9dc8c3469b15e9c", Detail: "plan"},
-		{Action: chat.EffectLinked, TaskID: "e9dc8c3469b15e9c", OtherTaskID: "b55fb42c0359724c", Detail: "soft"},
-		{Action: chat.EffectCommented, TaskID: "e9dc8c3469b15e9c", Error: true, Detail: "403: the key lacks tasks:write"},
+		{Action: chat.EffectCreated, TaskID: "a1b2c3d4e5f60718"},
+		{Action: chat.EffectMoved, TaskID: "f0e1d2c3b4a59687", Detail: "plan"},
+		{Action: chat.EffectLinked, TaskID: "f0e1d2c3b4a59687", OtherTaskID: "a1b2c3d4e5f60718", Detail: "soft"},
+		{Action: chat.EffectCommented, TaskID: "f0e1d2c3b4a59687", Error: true, Detail: "403: the key lacks tasks:write"},
 	}
 	if !slices.Equal(res.Effects, want) {
 		t.Errorf("Effects =\n%+v\nwant\n%+v", res.Effects, want)
@@ -55,11 +55,11 @@ func TestCollectTurnReadsEffectsAndCost(t *testing.T) {
 
 func TestThuluToolNames(t *testing.T) {
 	for name, want := range map[string]string{
-		"mcp__octopus-api__task_update": "task_update",
-		"octopus-api.task_update":       "task_update",
-		"octopus-api_task_update":       "task_update",
-		"mcp__monday-read__task_update": "",
-		"Bash":                          "",
+		"mcp__octopus-api__task_update":  "task_update",
+		"octopus-api.task_update":        "task_update",
+		"octopus-api_task_update":        "task_update",
+		"mcp__tracker-read__task_update": "",
+		"Bash":                           "",
 	} {
 		got, ok := thuluTool(name)
 		if got != want || ok != (want != "") {

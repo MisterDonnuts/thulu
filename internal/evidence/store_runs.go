@@ -18,23 +18,70 @@ import (
 const batchCols = `b.id, b.workspace_id, b.environment_id, b.trigger, b.trigger_ref, b.status, b.total, b.passed,
 	b.failed, b.blocked, b.errored, b.canceled, b.runner, b.error, b.created_by, b.created_at, b.started_at, b.finished_at,
 	b.base_url, b.source_branch, b.source_commit, b.sandbox_status, b.sandbox_phase, b.sandbox_error,
-	b.sandbox_reason, b.sandbox_reason_args, b.locale, b.safe_only, b.task_id`
+	b.sandbox_reason, b.sandbox_reason_args, b.locale, b.safe_only, b.task_id, b.collection_id, COALESCE(col.name, ''),
+	b.not_run, b.handled_at, COALESCE(NULLIF(bpe.display_name, ''), bpe.name, be.name, ''), COALESCE(be.kind, ''),
+	COALESCE(be.project_id, ''),
+	CASE be.kind WHEN 'project' THEN COALESCE(bpe.is_production, FALSE) WHEN 'sandbox' THEN FALSE
+		ELSE COALESCE(be.is_production, FALSE) END`
+
+// Joins what a batch row shows: its collection's name and its environment's label.
+//
+//i18n:ignore SQL fragment
+const batchFrom = ` FROM evidence_batches b
+	LEFT JOIN evidence_collections col ON col.id = b.collection_id
+	LEFT JOIN evidence_environments be ON be.id = b.environment_id
+	LEFT JOIN project_environments bpe ON be.kind = 'project' AND bpe.id = be.project_environment_id`
 
 func scanBatch(r rowScanner, extra ...any) (Batch, error) {
 	var b Batch
-	var started, finished sql.NullTime
+	var started, finished, handled sql.NullTime
 	var reasonArgs string
 	dest := append([]any{&b.ID, &b.WorkspaceID, &b.EnvironmentID, &b.Trigger, &b.TriggerRef, &b.Status, &b.Total,
 		&b.Passed, &b.Failed, &b.Blocked, &b.Errored, &b.Canceled, &b.Runner, &b.Error, &b.CreatedBy,
 		&b.CreatedAt, &started, &finished, &b.BaseURL, &b.SourceBranch, &b.SourceCommit, &b.SandboxStatus,
-		&b.SandboxPhase, &b.SandboxError, &b.SandboxReason, &reasonArgs, &b.Locale, &b.SafeOnly, &b.TaskID}, extra...)
+		&b.SandboxPhase, &b.SandboxError, &b.SandboxReason, &reasonArgs, &b.Locale, &b.SafeOnly, &b.TaskID,
+		&b.CollectionID, &b.CollectionName, &b.NotRun, &handled, &b.EnvironmentLabel, &b.EnvironmentKind,
+		&b.EnvironmentProjectID, &b.EnvironmentIsProduction}, extra...)
 	err := r.Scan(dest...)
 	b.CreatedAt = b.CreatedAt.UTC()
-	b.StartedAt, b.FinishedAt = timePtr(started), timePtr(finished)
+	b.StartedAt, b.FinishedAt, b.HandledAt = timePtr(started), timePtr(finished), timePtr(handled)
 	if reasonArgs != "" && json.Unmarshal([]byte(reasonArgs), &b.reasonArgs) != nil {
 		b.reasonArgs = nil
 	}
+	b.Kind = BatchKind(b)
+	if b.FinishedAt != nil {
+		from := b.CreatedAt
+		if b.StartedAt != nil {
+			from = *b.StartedAt
+		}
+		ms := b.FinishedAt.Sub(from).Milliseconds()
+		if ms < 0 {
+			ms = 0
+		}
+		b.DurationMS = &ms
+	}
 	return b, err
+}
+
+// productionFlags applies the Production rule (release_environment included) to the batches' flag.
+func (s *Store) productionFlags(ctx context.Context, ws string, bs []Batch) {
+	if s.Production == nil {
+		return
+	}
+	seen := map[string]bool{}
+	for i := range bs {
+		id := bs[i].EnvironmentID
+		v, ok := seen[id]
+		if !ok {
+			if e, err := s.GetEnvironment(ctx, ws, id); err == nil {
+				v = s.isProduction(ctx, e)
+			} else {
+				v = bs[i].EnvironmentIsProduction
+			}
+			seen[id] = v
+		}
+		bs[i].EnvironmentIsProduction = v
+	}
 }
 
 func (b *Batch) runLocale() string {
@@ -82,6 +129,13 @@ type BatchSpec struct {
 	SafeOnly bool `json:"safe_only,omitempty"`
 	// The task the batch was queued for; set by the caller, never by the request body.
 	TaskID string `json:"-"`
+	// The collection the batch runs; caller-set only.
+	CollectionID string `json:"-"`
+	// Runs each case this many times (main verification of candidates).
+	Repeat int `json:"-"`
+	// Case states a filter-based batch picks; empty means library only. Explicit CaseIDs also take
+	// drafts and candidates.
+	IncludeStates []string `json:"-"`
 }
 
 // Must agree with CaseRunsOn. Columns are unqualified (evidence_cases).
@@ -103,7 +157,7 @@ func (s *Store) CreateBatch(ctx context.Context, ws, author string, spec BatchSp
 	}
 	b := Batch{ID: newID(), WorkspaceID: ws, EnvironmentID: env.ID, Trigger: spec.Trigger, TriggerRef: spec.TriggerRef,
 		Status: BatchQueued, CreatedBy: author, CreatedAt: time.Now().UTC(), BaseURL: env.BaseURL, Locale: spec.Locale,
-		SafeOnly: spec.SafeOnly, TaskID: spec.TaskID}
+		SafeOnly: spec.SafeOnly, TaskID: spec.TaskID, CollectionID: spec.CollectionID}
 	if b.Trigger == "" {
 		b.Trigger = TriggerManual
 	}
@@ -135,18 +189,24 @@ func (s *Store) CreateBatch(ctx context.Context, ws, author string, spec BatchSp
 	}
 	defer func() { _ = tx.Rollback() }()
 	if _, err = tx.ExecContext(ctx, s.rb(`INSERT INTO evidence_batches (id, workspace_id, environment_id, trigger,
-		trigger_ref, status, created_by, created_at, base_url, source_branch, sandbox_status, locale, safe_only, task_id)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`),
-		b.ID, ws, env.ID, b.Trigger, b.TriggerRef, BatchQueued, author, b.CreatedAt, b.BaseURL, b.SourceBranch,
-		b.SandboxStatus, b.Locale, b.SafeOnly, b.TaskID); err != nil {
+		trigger_ref, status, created_by, created_at, base_url, source_branch, sandbox_status, locale, safe_only, task_id,
+		collection_id)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`),
+		b.ID, b.WorkspaceID, b.EnvironmentID, b.Trigger, b.TriggerRef, b.Status, b.CreatedBy, b.CreatedAt, b.BaseURL, b.SourceBranch,
+		b.SandboxStatus, b.Locale, b.SafeOnly, b.TaskID, b.CollectionID); err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.insert_batch")
+	}
+	repeat := spec.Repeat
+	if repeat < 1 {
+		repeat = 1
 	}
 	res, err := tx.ExecContext(ctx, s.rb(`INSERT INTO evidence_runs (id, workspace_id, batch_id, case_id,
 		environment_id, position, status, take, created_at)
-		SELECT substr(md5(random()::text || id), 1, 16), workspace_id, ?, id, ?,
-			ROW_NUMBER() OVER (ORDER BY CAST(SUBSTRING(key FROM '[0-9]+$') AS INTEGER) NULLS LAST, created_at),
+		SELECT substr(md5(random()::text || id || g.n::text), 1, 16), workspace_id, ?, id, ?,
+			ROW_NUMBER() OVER (ORDER BY CAST(SUBSTRING(key FROM '[0-9]+$') AS INTEGER) NULLS LAST, created_at, g.n),
 			'queued', take, ?
-		FROM evidence_cases WHERE `+strings.Join(where, " AND ")), append([]any{b.ID, env.ID, b.CreatedAt}, args...)...)
+		FROM evidence_cases CROSS JOIN generate_series(1, ?) AS g(n) WHERE `+strings.Join(where, " AND ")),
+		append([]any{b.ID, env.ID, b.CreatedAt, repeat}, args...)...)
 	if err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.insert_batch")
 	}
@@ -176,6 +236,7 @@ func (s *Store) batchCaseFilter(ctx context.Context, ws string, env *Environment
 	//i18n:ignore SQL fragment
 	where := []string{"workspace_id = ?", "take IS NOT NULL"}
 	args := []any{ws}
+	states := spec.IncludeStates
 	if len(spec.CaseIDs) > 0 {
 		cond, ids := caseRefs(spec.CaseIDs)
 		if err := s.checkEligible(ctx, ws, env, cond, ids); err != nil {
@@ -183,6 +244,32 @@ func (s *Store) batchCaseFilter(ctx context.Context, ws string, env *Environment
 		}
 		where = append(where, cond)
 		args = append(args, ids...)
+		if len(states) == 0 {
+			states = []string{StateLibrary, StateDraft, StateCandidate}
+		}
+	}
+	if len(states) == 0 {
+		states = []string{StateLibrary}
+	}
+	//i18n:ignore SQL fragment
+	where = append(where, "state IN ("+placeholders(len(states))+")")
+	for _, st := range states {
+		args = append(args, st)
+	}
+	if spec.CollectionID != "" {
+		c, err := s.collectionRow(ctx, ws, spec.CollectionID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if c.Mode == ModePick {
+			where = append(where, "id IN (SELECT case_id FROM evidence_collection_cases WHERE collection_id = ?)")
+			args = append(args, c.ID)
+		} else if c.ProjectID != "" {
+			// A migrated collection without a project runs every case the environment takes, as its
+			// schedule did.
+			where = append(where, "project_id = ?")
+			args = append(args, c.ProjectID)
+		}
 	}
 	if cond, cargs := projectCond("project_id", spec.ProjectID, spec.IncludeUnassigned); cond != "" {
 		where = append(where, cond)
@@ -276,7 +363,7 @@ func sandboxBranch(asked, defaultBranch string) (string, error) {
 
 func (s *Store) GetBatch(ctx context.Context, ws, id string) (*Batch, error) {
 	var log string
-	b, err := scanBatch(s.db.QueryRowContext(ctx, s.rb(`SELECT `+batchCols+`, b.sandbox_log FROM evidence_batches b
+	b, err := scanBatch(s.db.QueryRowContext(ctx, s.rb(`SELECT `+batchCols+`, b.sandbox_log`+batchFrom+`
 		WHERE b.workspace_id = ? AND b.id = ?`), ws, id), &log)
 	if err != nil {
 		return nil, notFound(err, "evidence.errors.batch_not_found", "id", id)
@@ -286,11 +373,15 @@ func (s *Store) GetBatch(ctx context.Context, ws, id string) (*Batch, error) {
 		return nil, err
 	}
 	b.localize(ctx)
+	one := []Batch{b}
+	s.productionFlags(ctx, ws, one)
+	b = one[0]
+	b.TaskKey, b.BoardID = s.newTaskRefs().get(ctx, b.TaskID)
 	return &b, nil
 }
 
 func (s *Store) BatchHeader(ctx context.Context, ws, id string) (*Batch, error) {
-	b, err := scanBatch(s.db.QueryRowContext(ctx, s.rb(`SELECT `+batchCols+` FROM evidence_batches b
+	b, err := scanBatch(s.db.QueryRowContext(ctx, s.rb(`SELECT `+batchCols+batchFrom+`
 		WHERE b.workspace_id = ? AND b.id = ?`), ws, id))
 	if err != nil {
 		return nil, notFound(err, "evidence.errors.batch_not_found", "id", id)
@@ -299,7 +390,7 @@ func (s *Store) BatchHeader(ctx context.Context, ws, id string) (*Batch, error) 
 }
 
 func (s *Store) batchByID(ctx context.Context, id string) (*Batch, error) {
-	b, err := scanBatch(s.db.QueryRowContext(ctx, s.rb(`SELECT `+batchCols+` FROM evidence_batches b WHERE b.id = ?`), id))
+	b, err := scanBatch(s.db.QueryRowContext(ctx, s.rb(`SELECT `+batchCols+batchFrom+` WHERE b.id = ?`), id))
 	if err != nil {
 		return nil, notFound(err, "evidence.errors.batch_not_found", "id", id)
 	}
@@ -316,17 +407,28 @@ type BatchFilter struct {
 	ProjectID     string
 	Trigger       string
 	// A substring of trigger_ref: a deploy's is "owner/repo@sha7 · environment", an agent's the task.
-	Ref    string
-	TaskID string
-	Limit  int
+	Ref          string
+	TaskID       string
+	CollectionID string
+	// all | staging | production | branches (Corridas chips).
+	Where string
+	Limit int
 }
 
-// FindBatches lists a workspace's batches, newest first.
-func (s *Store) FindBatches(ctx context.Context, ws string, f BatchFilter) ([]Batch, error) {
-	q := `SELECT ` + batchCols + ` FROM evidence_batches b WHERE b.workspace_id = ?`
+// Corridas chips.
+const (
+	WhereAll        = "all"
+	WhereStaging    = "staging"
+	WhereProduction = "production"
+	WhereBranches   = "branches"
+)
+
+func (s *Store) batchWhere(ws string, f BatchFilter) (string, []any) {
+	q := ` WHERE b.workspace_id = ?`
 	args := []any{ws}
 	for _, c := range []struct{ col, val string }{
 		{"b.environment_id", f.EnvironmentID}, {"b.trigger", f.Trigger}, {"b.task_id", f.TaskID},
+		{"b.collection_id", f.CollectionID},
 	} {
 		if c.val != "" {
 			q += ` AND ` + c.col + ` = ?`
@@ -342,9 +444,72 @@ func (s *Store) FindBatches(ctx context.Context, ws string, f BatchFilter) ([]Ba
 		q += ` AND b.environment_id IN (SELECT e.id FROM evidence_environments e WHERE ` + cond + `)`
 		args = append(args, cargs...)
 	}
-	q += ` ORDER BY b.created_at DESC LIMIT ?`
-	args = append(args, clampLimit(f.Limit))
-	rows, err := s.db.QueryContext(ctx, s.rb(q), args...)
+	return q, args
+}
+
+// FindBatches lists a workspace's batches, newest first. Where needs the production rule, so it is
+// applied after the query, over at most MaxListLimit rows.
+func (s *Store) FindBatches(ctx context.Context, ws string, f BatchFilter) ([]Batch, error) {
+	where, args := s.batchWhere(ws, f)
+	limit := clampLimit(f.Limit)
+	fetch := limit
+	if f.Where != "" && f.Where != WhereAll {
+		fetch = MaxListLimit
+	}
+	out, err := s.queryBatches(ctx, ws, where, args, fetch)
+	if err != nil {
+		return nil, err
+	}
+	if f.Where != "" && f.Where != WhereAll {
+		kept := out[:0]
+		for i := range out {
+			if batchWhereOf(out[i]) == f.Where {
+				kept = append(kept, out[i])
+			}
+		}
+		out = kept
+	}
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+func batchWhereOf(b Batch) string {
+	switch {
+	case b.EnvironmentKind == KindSandbox:
+		return WhereBranches
+	case b.EnvironmentIsProduction:
+		return WhereProduction
+	}
+	return WhereStaging
+}
+
+// BatchCounts counts the Corridas chips over the filter, Where ignored: one count per environment,
+// classified in Go because production is the API's rule.
+func (s *Store) BatchCounts(ctx context.Context, ws string, f BatchFilter) (map[string]int, error) {
+	f.Where = ""
+	where, args := s.batchWhere(ws, f)
+	out := map[string]int{WhereAll: 0, WhereStaging: 0, WhereProduction: 0, WhereBranches: 0}
+	counts, err := s.countBy(ctx, `SELECT b.environment_id, COUNT(*) FROM evidence_batches b`+where+
+		` GROUP BY b.environment_id`, args...)
+	if err != nil {
+		return nil, apperr.Wrap(err, "evidence.errors.list_batches")
+	}
+	for env, n := range counts {
+		b := Batch{}
+		if e, eerr := s.envByID(ctx, env); eerr == nil {
+			b.EnvironmentKind, b.EnvironmentIsProduction = e.Kind, s.isProduction(ctx, e)
+		}
+		out[WhereAll] += n
+		out[batchWhereOf(b)] += n
+	}
+	return out, nil
+}
+
+func (s *Store) queryBatches(ctx context.Context, ws, where string, args []any, limit int) ([]Batch, error) {
+	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT `+batchCols+batchFrom+where+` ORDER BY b.created_at DESC LIMIT ?`),
+		append(args, limit)...)
 	if err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.list_batches")
 	}
@@ -358,7 +523,15 @@ func (s *Store) FindBatches(ctx context.Context, ws string, f BatchFilter) ([]Ba
 		b.localize(ctx)
 		out = append(out, b)
 	}
-	return out, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, apperr.Wrap(err, "evidence.errors.list_batches")
+	}
+	s.productionFlags(ctx, ws, out)
+	refs := s.newTaskRefs()
+	for i := range out {
+		out[i].TaskKey, out[i].BoardID = refs.get(ctx, out[i].TaskID)
+	}
+	return out, nil
 }
 
 func clampLimit(n int) int {
@@ -372,7 +545,7 @@ func clampLimit(n int) int {
 }
 
 func (s *Store) QueuedBatches(ctx context.Context) ([]Batch, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+batchCols+` FROM evidence_batches b
+	rows, err := s.db.QueryContext(ctx, `SELECT `+batchCols+batchFrom+`
 		WHERE b.status = 'queued' ORDER BY b.created_at`)
 	if err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.list_batches")
@@ -390,7 +563,7 @@ func (s *Store) QueuedBatches(ctx context.Context) ([]Batch, error) {
 }
 
 func (s *Store) RunningBatches(ctx context.Context) ([]Batch, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+batchCols+` FROM evidence_batches b WHERE b.status = 'running'`)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+batchCols+batchFrom+` WHERE b.status = 'running'`)
 	if err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.list_batches")
 	}
@@ -404,6 +577,30 @@ func (s *Store) RunningBatches(ctx context.Context) ([]Batch, error) {
 		out = append(out, b)
 	}
 	return out, rows.Err()
+}
+
+// UnhandledBatches: closed batches the post-close hook has not seen.
+func (s *Store) UnhandledBatches(ctx context.Context) ([]Batch, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+batchCols+batchFrom+`
+		WHERE b.handled_at IS NULL AND b.finished_at IS NOT NULL ORDER BY b.finished_at LIMIT 200`)
+	if err != nil {
+		return nil, apperr.Wrap(err, "evidence.errors.list_batches")
+	}
+	defer rows.Close()
+	var out []Batch
+	for rows.Next() {
+		b, scanErr := scanBatch(rows)
+		if scanErr != nil {
+			return nil, apperr.Wrap(scanErr, "evidence.errors.list_batches")
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) MarkBatchHandled(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_batches SET handled_at = ? WHERE id = ?`), time.Now().UTC(), id)
+	return err
 }
 
 func (s *Store) StartBatch(ctx context.Context, id, runner string) (bool, error) {
@@ -422,11 +619,7 @@ func (s *Store) CloseBatch(ctx context.Context, id, reason string) error {
 	if msg == "" {
 		msg = i18n.T(i18n.SourceLocale, "evidence.reasons.runner_lost")
 	}
-	if _, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_runs SET status = 'error', error = ?, finished_at = ?
-		WHERE batch_id = ? AND status IN ('queued', 'running')`), msg, now, id); err != nil {
-		return apperr.Wrap(err, "evidence.errors.update_batch")
-	}
-	if err := s.syncCasesOfBatch(ctx, id); err != nil {
+	if err := s.closeOpenRuns(ctx, id, msg, now); err != nil {
 		return err
 	}
 	if err := s.recount(ctx, id); err != nil {
@@ -454,8 +647,8 @@ func (s *Store) CancelBatch(ctx context.Context, ws, id string) (*Batch, error) 
 		return nil, apperr.Conflict("evidence.errors.batch_closed")
 	}
 	now := time.Now().UTC()
-	if _, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_runs SET status = 'canceled', finished_at = ?
-		WHERE batch_id = ? AND status = 'queued'`), now, id); err != nil {
+	if _, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_runs SET status = 'canceled', finished_at = ?,
+		outcome = 'not_run', outcome_cause = 'canceled' WHERE batch_id = ? AND status = 'queued'`), now, id); err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.update_batch")
 	}
 	if recountErr := s.recount(ctx, id); recountErr != nil {
@@ -522,8 +715,9 @@ const sandboxLogMax = 3000
 func (s *Store) FailSandboxBatch(ctx context.Context, id string, reason Reason, log string) error {
 	now := time.Now().UTC()
 	why := reason.String()
-	if _, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_runs SET status = 'canceled', error = ?, finished_at = ?
-		WHERE batch_id = ? AND status IN ('queued', 'running')`), why, now, id); err != nil {
+	if _, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_runs SET status = 'canceled', error = ?, finished_at = ?,
+		outcome = 'not_run', outcome_cause = 'sandbox_failed' WHERE batch_id = ? AND status IN ('queued', 'running')`),
+		why, now, id); err != nil {
 		return apperr.Wrap(err, "evidence.errors.update_batch")
 	}
 	if err := s.recount(ctx, id); err != nil {
@@ -566,16 +760,28 @@ func logTail(log string, maxBytes int) string {
 	return tail
 }
 
+// failed counts outcome fail only: an app-unavailable fail is not_run.
 func (s *Store) recount(ctx context.Context, id string) error {
-	_, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_batches b SET
-		passed = c.passed, failed = c.failed, blocked = c.blocked, errored = c.errored, canceled = c.canceled
+	return s.recountWith(ctx, s.db, id)
+}
+
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func (s *Store) recountWith(ctx context.Context, ex execer, id string) error {
+	o := RunOutcomeSQL("r")
+	_, err := ex.ExecContext(ctx, s.rb(`UPDATE evidence_batches b SET
+		passed = c.passed, failed = c.failed, blocked = c.blocked, errored = c.errored, canceled = c.canceled,
+		not_run = c.not_run
 		FROM (SELECT
-			COUNT(*) FILTER (WHERE status = 'pass') AS passed,
-			COUNT(*) FILTER (WHERE status = 'fail') AS failed,
-			COUNT(*) FILTER (WHERE status = 'blocked') AS blocked,
-			COUNT(*) FILTER (WHERE status = 'error') AS errored,
-			COUNT(*) FILTER (WHERE status = 'canceled') AS canceled
-			FROM evidence_runs WHERE batch_id = ?) c
+			COUNT(*) FILTER (WHERE `+o+` = 'pass') AS passed,
+			COUNT(*) FILTER (WHERE `+o+` = 'fail') AS failed,
+			COUNT(*) FILTER (WHERE `+o+` = 'blocked') AS blocked,
+			COUNT(*) FILTER (WHERE r.status = 'error') AS errored,
+			COUNT(*) FILTER (WHERE r.status = 'canceled') AS canceled,
+			COUNT(*) FILTER (WHERE `+o+` = 'not_run') AS not_run
+			FROM evidence_runs r WHERE r.batch_id = ?) c
 		WHERE b.id = ?`), id, id)
 	if err != nil {
 		return apperr.Wrap(err, "evidence.errors.update_batch")
@@ -583,15 +789,31 @@ func (s *Store) recount(ctx context.Context, id string) error {
 	return nil
 }
 
-func (s *Store) syncCasesOfBatch(ctx context.Context, batchID string) error {
-	_, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_cases c SET status = r.status, last_run_at = r.finished_at
-		FROM (SELECT DISTINCT ON (case_id) case_id, status, finished_at FROM evidence_runs
-			WHERE case_id IN (SELECT case_id FROM evidence_runs WHERE batch_id = ?)
-			AND status IN ('pass', 'fail', 'blocked', 'error')
-			ORDER BY case_id, finished_at DESC NULLS LAST) r
-		WHERE c.id = r.case_id`), batchID)
+// closeOpenRuns ends the runs a batch left open as errors (not_run) and records that as their
+// last result: the band then says the case could not run there.
+func (s *Store) closeOpenRuns(ctx context.Context, batchID, msg string, now time.Time) error {
+	cause := RunnerCause(msg)
+	if cause == "" {
+		cause = CauseRunnerLost
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return apperr.Wrap(err, "evidence.errors.update_case")
+		return apperr.Wrap(err, "evidence.errors.begin")
+	}
+	defer func() { _ = tx.Rollback() }()
+	ids, err := s.queryIDs(ctx, tx, `UPDATE evidence_runs SET status = 'error', error = ?, finished_at = ?,
+		outcome = 'not_run', outcome_cause = ? WHERE batch_id = ? AND status IN ('queued', 'running') RETURNING id`,
+		msg, now, cause, batchID)
+	if err != nil {
+		return apperr.Wrap(err, "evidence.errors.update_batch")
+	}
+	for _, id := range ids {
+		if err := s.resultOfRun(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return apperr.Wrap(err, "evidence.errors.commit")
 	}
 	return nil
 }
@@ -600,7 +822,7 @@ func (s *Store) syncCasesOfBatch(ctx context.Context, batchID string) error {
 const runCols = `r.id, r.workspace_id, r.batch_id, r.case_id, COALESCE(c.key, ''), COALESCE(c.title, ''),
 	r.environment_id, r.position, r.status, r.checks::text, r.failures::text, r.error, r.duration_ms, r.video_id,
 	r.take_id, r.chapters_id, r.poster_id, r.shot_ids::text, COALESCE(b.trigger, ''), COALESCE(b.trigger_ref, ''),
-	r.created_at, r.started_at, r.finished_at`
+	r.created_at, r.started_at, r.finished_at, r.outcome, r.outcome_cause, r.timeline::text, r.writes::text`
 
 const runFrom = ` FROM evidence_runs r LEFT JOIN evidence_cases c ON c.id = r.case_id
 	LEFT JOIN evidence_batches b ON b.id = r.batch_id`
@@ -613,18 +835,19 @@ func (r *Run) localize(ctx context.Context) {
 
 func scanRun(rs rowScanner, extra ...any) (Run, error) {
 	var r Run
-	var checks, failures, shots string
+	var checks, failures, shots, timeline, writes string
 	var started, finished sql.NullTime
 	dest := append([]any{&r.ID, &r.WorkspaceID, &r.BatchID, &r.CaseID, &r.CaseKey, &r.CaseTitle, &r.EnvironmentID,
 		&r.Position, &r.Status, &checks, &failures, &r.Error, &r.DurationMS, &r.VideoID, &r.TakeID, &r.ChaptersID,
-		&r.PosterID, &shots, &r.Trigger, &r.TriggerRef, &r.CreatedAt, &started, &finished}, extra...)
+		&r.PosterID, &shots, &r.Trigger, &r.TriggerRef, &r.CreatedAt, &started, &finished, &r.Outcome,
+		&r.OutcomeCause, &timeline, &writes}, extra...)
 	if err := rs.Scan(dest...); err != nil {
 		return r, err
 	}
 	for _, f := range []struct {
 		raw string
 		dst any
-	}{{checks, &r.Checks}, {failures, &r.Failures}, {shots, &r.ShotIDs}} {
+	}{{checks, &r.Checks}, {failures, &r.Failures}, {shots, &r.ShotIDs}, {timeline, &r.Timeline}, {writes, &r.Writes}} {
 		if err := json.Unmarshal([]byte(f.raw), f.dst); err != nil {
 			return r, err
 		}
@@ -637,6 +860,15 @@ func scanRun(rs rowScanner, extra ...any) (Run, error) {
 	}
 	if r.ShotIDs == nil {
 		r.ShotIDs = []string{}
+	}
+	if r.Timeline == nil {
+		r.Timeline = []TimelineEntry{}
+	}
+	if r.Writes == nil {
+		r.Writes = []Write{}
+	}
+	if r.Outcome == "" {
+		r.Outcome = legacyOutcome(r.Status)
 	}
 	r.CreatedAt = r.CreatedAt.UTC()
 	r.StartedAt, r.FinishedAt = timePtr(started), timePtr(finished)
@@ -757,16 +989,8 @@ func (s *Store) FinishRun(ctx context.Context, ws, batchID, runID string, res Ru
 	default:
 		return nil, apperr.Invalid("evidence.errors.result_status", "status", res.Status)
 	}
-	ids := append([]string{res.VideoID, res.TakeID, res.ChaptersID, res.PosterID}, res.ShotIDs...)
-	for _, aid := range ids {
-		if aid == "" {
-			continue
-		}
-		var n int
-		if err = s.db.QueryRowContext(ctx, s.rb(`SELECT COUNT(*) FROM evidence_artifacts WHERE id = ? AND run_id = ?`),
-			aid, runID).Scan(&n); err != nil || n == 0 {
-			return nil, apperr.Invalid("evidence.errors.artifact_not_of_run", "id", aid)
-		}
+	if aerr := s.checkRunArtifacts(ctx, runID, &res); aerr != nil {
+		return nil, aerr
 	}
 	if len(res.ReportMD) > maxReportBytes {
 		res.ReportMD = res.ReportMD[:maxReportBytes]
@@ -781,25 +1005,61 @@ func (s *Store) FinishRun(ctx context.Context, ws, batchID, runID string, res Ru
 	if len(res.Findings) > maxFindings {
 		res.Findings = res.Findings[:maxFindings]
 	}
+	if res.Timeline == nil {
+		res.Timeline = []TimelineEntry{}
+	}
+	if res.Writes == nil {
+		res.Writes = []Write{}
+	}
+	var take sql.NullString
+	if err = s.db.QueryRowContext(ctx, s.rb(`SELECT take::text FROM evidence_runs WHERE id = ?`), runID).Scan(&take); err != nil {
+		return nil, apperr.Wrap(err, "evidence.errors.finish_run")
+	}
+	judged := Run{Status: res.Status, Checks: res.Checks, Failures: res.Failures, Error: res.Error}
+	outcome, cause := RunOutcome(&judged, json.RawMessage(take.String))
 	now := time.Now().UTC()
-	_, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_runs SET status = ?, checks = CAST(? AS jsonb),
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, apperr.Wrap(err, "evidence.errors.begin")
+	}
+	defer func() { _ = tx.Rollback() }()
+	_, err = tx.ExecContext(ctx, s.rb(`UPDATE evidence_runs SET status = ?, checks = CAST(? AS jsonb),
 		failures = CAST(? AS jsonb), error = ?, duration_ms = ?, report_md = ?, video_id = ?, take_id = ?,
 		chapters_id = ?, poster_id = ?, shot_ids = CAST(? AS jsonb), metrics = CAST(? AS jsonb),
-		findings = CAST(? AS jsonb), finished_at = ? WHERE id = ?`),
+		findings = CAST(? AS jsonb), finished_at = ?, outcome = ?, outcome_cause = ?, timeline = CAST(? AS jsonb),
+		writes = CAST(? AS jsonb) WHERE id = ?`),
 		res.Status, jsonText(res.Checks), jsonText(res.Failures), res.Error, res.DurationMS, res.ReportMD,
 		res.VideoID, res.TakeID, res.ChaptersID, res.PosterID, jsonText(res.ShotIDs), metrics, jsonText(res.Findings),
-		now, runID)
+		now, outcome, cause, jsonText(res.Timeline), jsonText(res.Writes), runID)
 	if err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.finish_run")
 	}
-	if _, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_cases SET status = ?, last_run_at = ?
-		WHERE id = (SELECT case_id FROM evidence_runs WHERE id = ?)`), res.Status, now, runID); err != nil {
-		return nil, apperr.Wrap(err, "evidence.errors.update_case")
+	if rerr := s.resultOfRun(ctx, tx, runID); rerr != nil {
+		return nil, rerr
 	}
-	if err := s.recount(ctx, batchID); err != nil {
-		return nil, err
+	if cerr := s.recountWith(ctx, tx, batchID); cerr != nil {
+		return nil, cerr
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, apperr.Wrap(err, "evidence.errors.commit")
 	}
 	return s.GetRun(ctx, ws, runID)
+}
+
+// checkRunArtifacts refuses a result naming an artifact that was not uploaded for this run.
+func (s *Store) checkRunArtifacts(ctx context.Context, runID string, res *RunResult) error {
+	ids := append([]string{res.VideoID, res.TakeID, res.ChaptersID, res.PosterID}, res.ShotIDs...)
+	for _, aid := range ids {
+		if aid == "" {
+			continue
+		}
+		var n int
+		if err := s.db.QueryRowContext(ctx, s.rb(`SELECT COUNT(*) FROM evidence_artifacts WHERE id = ? AND run_id = ?`),
+			aid, runID).Scan(&n); err != nil || n == 0 {
+			return apperr.Invalid("evidence.errors.artifact_not_of_run", "id", aid)
+		}
+	}
+	return nil
 }
 
 // The runner's metrics as stored: a JSON object, '{}' when absent. Past maxMetricsBytes the per-step
@@ -986,6 +1246,43 @@ func (s *Store) Summary(ctx context.Context, ws, projectID string, withUnassigne
 		sum.LastBatch = &bs[0]
 	}
 	return sum, nil
+}
+
+// countBy runs a query of (key, count) rows into a map.
+func (s *Store) countBy(ctx context.Context, query string, args ...any) (map[string]int, error) {
+	rows, err := s.db.QueryContext(ctx, s.rb(query), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	counts := map[string]int{}
+	for rows.Next() {
+		var k string
+		var n int
+		if err := rows.Scan(&k, &n); err != nil {
+			return nil, err
+		}
+		counts[k] = n
+	}
+	return counts, rows.Err()
+}
+
+// queryIDs runs a query whose one column is an id (on the database or inside a transaction).
+func (s *Store) queryIDs(ctx context.Context, q queryRows, query string, args ...any) ([]string, error) {
+	rows, err := q.QueryContext(ctx, s.rb(query), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 func scanSummaryCounts(rows *sql.Rows, sum *Summary) error {

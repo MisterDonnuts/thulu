@@ -59,6 +59,12 @@ type Config struct {
 	// A worktree's build cache (.angular/cache, .next/cache, node_modules/.cache) over this many MB
 	// goes when a run ends; DefaultBuildCacheMaxMB. Negative keeps every cache.
 	BuildCacheMaxMB int `json:"build_cache_max_mb,omitempty"`
+	// Disk, in MB (diskguard.go), free on the work folder's disk. 0 takes the default; a negative
+	// value turns the check off. Under min_free_disk_mb the runner claims no new run and trims build
+	// caches even while a build writes them; DefaultMinFreeDiskMB.
+	MinFreeDiskMB int `json:"min_free_disk_mb,omitempty"`
+	// Under this much free disk the runner stops its runs; DefaultMachineDiskFloorMB.
+	MachineDiskFloorMB int `json:"machine_disk_floor_mb,omitempty"`
 
 	// Where it was read from, so a running runner picks up `thulu add` and `thulu runner allow`
 	// without a restart. mu guards Roots and Projects, which Reload swaps while jobs read them.

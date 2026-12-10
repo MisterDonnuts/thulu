@@ -198,8 +198,8 @@ No retries (`--reruns`, `retryTimes`) to make a test pass.
 ## Format before they lock
 
 Thulu locks your files as you leave them. A locked test the project's
-formatter rejects fails the `lint` gate in Verification, and Development
-cannot fix it without opening an approval for a person: on one real task that
+formatter rejects fails the `lint` gate when Development runs the gates, and
+Development cannot fix it without opening an approval for a person: on one real task that
 was a stop for five specs that only needed prettier.
 
 Before you finish, on every test, fixture, helper and stub file you added
@@ -275,8 +275,8 @@ it.
 ## The test plan section
 
 Write it with `task_section_set(slug="test-plan", title="Test plan")`.
-Development, verification and review read it to know what is locked and how to
-run it.
+Spec review is done by then; Development, AI review and readiness read it to
+know what is locked and how to run it.
 
 ```
 Kind: feature (new coupon rule; tests start red by assertion)

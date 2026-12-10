@@ -7,7 +7,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { escapeJs, exclusionPattern, karmaIncomplete, readProgress } from "../lib/checks/tests.js";
+import { escapeJs, exclusionPattern, karmaIncomplete, readProgress, vitestWorkers } from "../lib/checks/tests.js";
+import { DEFAULT_WORKERS, workerCount } from "../lib/config.js";
 import { pairFunctions } from "../lib/checks/lint.js";
 import { main } from "../lib/cli.js";
 import { baseLine, parseUnifiedDiff } from "../lib/git.js";
@@ -460,4 +461,49 @@ test("baseLine maps head lines through insertions and deletions; pairFunctions f
     { name: "(anonymous)", longName: "(anonymous)( )", start: 14, ccn: 3 },
   ];
   assert.equal(pairFunctions(head, base, diff).get(head[0]).ccn, 3);
+});
+
+test("jest runs with two workers unless the project's profile says how many", async (t) => {
+  const js = jsRepo(t, { devDependencies: { jest: "29.7.0" } });
+  localBin(js, "jest");
+  js.commit({ "src/a.js": "export const a = 2;\n" });
+  const jest = (args) => {
+    if (args[0] === "--version") return { stdout: "29.7.0\n" };
+    const out = args.find((a) => a.startsWith("--outputFile=")).slice("--outputFile=".length);
+    writeFileSync(out, JSON.stringify({ numTotalTests: 1, testResults: [] }));
+    return { code: 0 };
+  };
+  const maxWorkers = (r) => r.calls.find((c) => c.cmd === "jest" && c.args[0] === "--ci").args.filter((a) => a.startsWith("--maxWorkers"));
+
+  const plain = await gates(js, t, { args: ["--only", "tests"], handlers: { jest } });
+  assert.equal(plain.code, 0, plain.stderr);
+  assert.deepEqual(maxWorkers(plain), ["--maxWorkers=2"]);
+
+  const profile = join(outDir(t), "profile.json");
+  writeFileSync(profile, JSON.stringify({ schema: 1, workers: 4 }));
+  const raised = await gates(js, t, { args: ["--only", "tests", "--profile", profile], handlers: { jest } });
+  assert.equal(raised.code, 0, raised.stderr);
+  assert.deepEqual(maxWorkers(raised), ["--maxWorkers=4"]);
+});
+
+test("workerCount takes a whole number of at least 1, and Vitest gets the flag its version knows", () => {
+  assert.equal(DEFAULT_WORKERS, 2);
+  assert.equal(workerCount({ workers: 3 }), 3);
+  for (const bad of [0, -1, 1.5, "4", null, undefined]) assert.equal(workerCount({ workers: bad }), DEFAULT_WORKERS, String(bad));
+  assert.equal(workerCount(undefined), DEFAULT_WORKERS);
+
+  assert.deepEqual(vitestWorkers("0.34.6", 2), ["--maxThreads=2", "--minThreads=1"]);
+  assert.deepEqual(vitestWorkers("vitest/1.6.0 darwin-arm64 node-v24.14.0", 2), ["--maxWorkers=2", "--minWorkers=1"]);
+  assert.deepEqual(vitestWorkers("3.2.4", 3), ["--maxWorkers=3", "--minWorkers=1"]);
+  assert.deepEqual(vitestWorkers("4.0.1", 2), ["--maxWorkers=2"]);
+  assert.deepEqual(vitestWorkers("", 2), ["--maxWorkers=2"]);
+});
+
+test("a Create React App test script gets the worker cap after --", async (t) => {
+  const repo = jsRepo(t, { scripts: { test: "react-scripts test" }, devDependencies: { "react-scripts": "5.0.1" } });
+  repo.commit({ "src/a.js": "export const a = 2;\n" });
+  const r = await gates(repo, t, { args: ["--only", "tests"], handlers: { npm: (args) => (args[0] === "--version" ? { stdout: "10.9.0\n" } : { code: 0 }) }, tools: ["npm"] });
+  assert.equal(r.code, 0, r.stderr);
+  const call = r.calls.find((c) => c.cmd === "npm" && c.args[0] === "test");
+  assert.deepEqual(call.args, ["test", "--", "--maxWorkers=2"]);
 });

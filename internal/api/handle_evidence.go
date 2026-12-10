@@ -14,7 +14,6 @@ import (
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	"github.com/MisterDonnuts/thulu/internal/auth"
-	"github.com/MisterDonnuts/thulu/internal/automation"
 	"github.com/MisterDonnuts/thulu/internal/evidence"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 	"github.com/MisterDonnuts/thulu/internal/logx"
@@ -80,6 +79,7 @@ func (s *Server) handleListEvidenceCases(w http.ResponseWriter, r *http.Request)
 		WorkspaceID: ws, Q: q.Get("q"), Statuses: splitCSV(q.Get("status")), ProjectID: q.Get("project_id"),
 		Tags: splitCSV(q.Get("tag")), Priorities: splitCSV(q.Get("priority")),
 		EnvironmentID: q.Get("environment_id"), IncludeUnassigned: q.Get("include_unassigned") == "1",
+		States: splitCSV(q.Get("state")),
 	}
 	cases, counts, err := s.evidenceStore.ListCases(r.Context(), f)
 	if err != nil {
@@ -105,6 +105,11 @@ type caseBody struct {
 	Take        json.RawMessage `json:"take,omitempty"`
 	// Only a signed-in person may set it, as on PATCH.
 	SafeForProd bool `json:"safe_for_prod,omitempty"`
+	// library (default) or draft.
+	State          string   `json:"state"`
+	FeatureID      string   `json:"feature_id"`
+	NewFeatureName string   `json:"new_feature_name"`
+	CollectionIDs  []string `json:"collection_ids"`
 }
 
 func (s *Server) checkProject(w http.ResponseWriter, r *http.Request, ws, projectID string) bool {
@@ -138,7 +143,12 @@ func (s *Server) handleCreateEvidenceCase(w http.ResponseWriter, r *http.Request
 		}
 	}
 	in := evidence.Case{Title: body.Title, Description: body.Description, Steps: body.Steps, Expected: body.Expected,
-		Priority: body.Priority, Tags: body.Tags, ProjectID: body.ProjectID, SafeForProd: body.SafeForProd}
+		Priority: body.Priority, Tags: body.Tags, ProjectID: body.ProjectID, SafeForProd: body.SafeForProd,
+		State: body.State}
+	if body.State != "" && body.State != evidence.StateLibrary && body.State != evidence.StateDraft {
+		writeEvidenceErr(w, r, apperr.Invalid("evidence.errors.state_invalid", "state", body.State))
+		return
+	}
 	if len(body.Take) > 0 && string(body.Take) != "null" {
 		take, err := evidence.ValidateTake(body.Take)
 		if err != nil {
@@ -147,12 +157,47 @@ func (s *Server) handleCreateEvidenceCase(w http.ResponseWriter, r *http.Request
 		}
 		in.Take, in.TakeSource = take, evidence.SourceUpload
 	}
+	featureID, err := s.caseFeature(r, ws, author, body.ProjectID, body.FeatureID, body.NewFeatureName)
+	if err != nil {
+		writeEvidenceErr(w, r, err)
+		return
+	}
+	in.FeatureID = featureID
 	c, err := s.evidenceStore.CreateCase(r.Context(), ws, author, in)
 	if err != nil {
 		writeEvidenceErr(w, r, err)
 		return
 	}
+	if len(body.CollectionIDs) > 0 && c.State == evidence.StateLibrary {
+		if _, err = s.evidenceStore.SetMembership(r.Context(), ws, author, []string{c.ID}, body.CollectionIDs, nil); err != nil {
+			writeEvidenceErr(w, r, err)
+			return
+		}
+	}
 	writeJSON(w, http.StatusCreated, c)
+}
+
+// caseFeature resolves feature_id (of the case's project) or creates new_feature_name.
+func (s *Server) caseFeature(r *http.Request, ws, author, projectID, featureID, newName string) (string, error) {
+	if name := strings.TrimSpace(newName); name != "" {
+		f, err := s.evidenceStore.CreateFeature(r.Context(), ws, author, evidence.Feature{ProjectID: projectID, Name: name},
+			byPerson(r))
+		if err != nil {
+			return "", err
+		}
+		return f.ID, nil
+	}
+	if featureID = strings.TrimSpace(featureID); featureID == "" {
+		return "", nil
+	}
+	f, err := s.evidenceStore.GetFeature(r.Context(), ws, featureID)
+	if err != nil {
+		return "", err
+	}
+	if f.ProjectID != projectID {
+		return "", apperr.Invalid("evidence.errors.feature_other_project")
+	}
+	return f.ID, nil
 }
 
 func (s *Server) handleGetEvidenceCase(w http.ResponseWriter, r *http.Request) {
@@ -200,6 +245,7 @@ func (s *Server) handleUpdateEvidenceCase(w http.ResponseWriter, r *http.Request
 			return
 		}
 	}
+	p.ByPerson = byPerson(r)
 	c, err := s.evidenceStore.UpdateCase(r.Context(), ws, r.PathValue("case"), author, p)
 	if err != nil {
 		writeEvidenceErr(w, r, err)
@@ -290,8 +336,10 @@ func (s *Server) handleEvidenceCaseFromTask(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var body struct {
-		TaskID string `json:"task_id"`
-		Case   string `json:"case"`
+		TaskID    string `json:"task_id"`
+		Case      string `json:"case"`
+		ProjectID string `json:"project_id"`
+		Force     bool   `json:"force"`
 	}
 	if !decodeBody(w, r, &body) {
 		return
@@ -304,32 +352,61 @@ func (s *Server) handleEvidenceCaseFromTask(w http.ResponseWriter, r *http.Reque
 		writeErrKey(w, r, http.StatusNotFound, "api.evidence.errors.task_not_found", "id", body.TaskID)
 		return
 	}
+	projectID := body.ProjectID
+	switch {
+	case projectID != "" && !slices.Contains(t.ProjectIDs, projectID):
+		writeErrKey(w, r, http.StatusBadRequest, "api.evidence.errors.project_not_of_task", "id", projectID)
+		return
+	case projectID == "" && len(t.ProjectIDs) > 0:
+		projectID = t.ProjectIDs[0]
+	}
 	tc, err := s.taskStore.GetTestCase(r.Context(), t.ID, body.Case)
 	if err != nil {
 		writeError(w, r, statusForTestCaseErr(err), err)
 		return
 	}
+	if dup, derr := s.evidenceStore.ExistingCaseForTestCase(r.Context(), ws, tc.ID); derr != nil {
+		writeEvidenceErr(w, r, derr)
+		return
+	} else if dup != nil {
+		writeEvidenceErr(w, r, apperr.Conflict("evidence.errors.case_from_task_exists", "key", dup.Key))
+		return
+	}
 	in := evidence.Case{Title: tc.Title, Description: tc.Description, Steps: tc.Steps, Expected: tc.Expected,
-		Priority: tc.Priority, SourceTaskID: t.ID, SourceCaseKey: tc.Key}
-	if take := s.latestTaskTake(r, tc.Runs); take != nil {
+		Priority: tc.Priority, SourceTaskID: t.ID, SourceCaseKey: tc.Key, SourceTestCaseID: tc.ID, ProjectID: projectID}
+	if take := s.taskTake(r.Context(), tc.Runs); take != nil {
 		in.Take, in.TakeSource = take, evidence.SourceTask
+		if !body.Force {
+			if same, sim, ferr := s.evidenceStore.FindDuplicate(r.Context(), ws, projectID, take, ""); ferr != nil {
+				writeEvidenceErr(w, r, ferr)
+				return
+			} else if same != nil {
+				writeEvidenceErr(w, r, apperr.Conflict("evidence.errors.case_duplicate", "key", same.Key,
+					"similarity", strconv.FormatFloat(sim, 'f', 2, 64)))
+				return
+			}
+		}
 	}
 	c, err := s.evidenceStore.CreateCase(r.Context(), ws, author, in)
 	if err != nil {
 		writeEvidenceErr(w, r, err)
 		return
 	}
+	if err = s.evidenceStore.ResolveCandidatesForTestCase(r.Context(), ws, tc.ID, c.ID, author); err != nil {
+		logx.Warn(err, "api.evidence.log.resolve_candidates_failed", "case", c.ID)
+	}
 	writeJSON(w, http.StatusCreated, c)
 }
 
-func (s *Server) latestTaskTake(r *http.Request, runs []task.TestCaseRun) json.RawMessage {
+// taskTake: the newest valid take among a test case's runs; nil when none.
+func (s *Server) taskTake(ctx context.Context, runs []task.TestCaseRun) json.RawMessage {
 	sorted := append([]task.TestCaseRun(nil), runs...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].RanAt.After(sorted[j].RanAt) })
 	for i := range sorted {
 		if sorted[i].TakeAttachmentID == "" {
 			continue
 		}
-		a, err := s.taskStore.GetAttachment(r.Context(), sorted[i].TakeAttachmentID)
+		a, err := s.taskStore.GetAttachment(ctx, sorted[i].TakeAttachmentID)
 		if err != nil {
 			continue
 		}
@@ -525,21 +602,6 @@ func (s *Server) handleListEvidenceEnvironments(w http.ResponseWriter, r *http.R
 	writeJSON(w, http.StatusOK, map[string]any{"environments": envs})
 }
 
-func checkSchedule(w http.ResponseWriter, r *http.Request, expr, tz string) bool {
-	expr, tz = strings.TrimSpace(expr), strings.TrimSpace(tz)
-	if expr == "" {
-		return true
-	}
-	if tz == "" {
-		tz = "UTC"
-	}
-	if _, err := automation.ParseCron(expr, tz); err != nil {
-		writeError(w, r, http.StatusBadRequest, apperr.WrapKind(apperr.KindInvalid, err, "api.evidence.errors.schedule_invalid"))
-		return false
-	}
-	return true
-}
-
 type envBody struct {
 	ProjectID         string   `json:"project_id"`
 	Name              string   `json:"name"`
@@ -568,7 +630,13 @@ func (s *Server) handleCreateEvidenceEnvironment(w http.ResponseWriter, r *http.
 		return
 	}
 	var in envBody
-	if !decodeBody(w, r, &in) || !checkSchedule(w, r, in.Schedule, in.ScheduleTZ) {
+	if !decodeBody(w, r, &in) {
+		return
+	}
+	// Schedules and deploy runs belong to collections now.
+	if in.Schedule != "" || in.OnDeploy || in.ScheduleProjectID != "" || in.ScheduleTag != "" ||
+		(in.ScheduleTZ != "" && in.ScheduleTZ != "UTC") {
+		writeEvidenceErr(w, r, apperr.Invalid("evidence.errors.schedule_in_collections"))
 		return
 	}
 	if in.IsProduction && !evidence.CanSetProduction(callerRole(r)) {
@@ -581,16 +649,9 @@ func (s *Server) handleCreateEvidenceEnvironment(w http.ResponseWriter, r *http.
 	switch {
 	case standalone && in.DisplayName != "":
 		err = notEditable("display_name") //i18n:ignore JSON field name
-	case standalone && in.OnDeploy:
-		err = notEditable("on_deploy") //i18n:ignore JSON field name
 	case standalone:
 		e, err = s.evidenceStore.CreateEnvironment(r.Context(), ws, author, evidence.Environment{Name: in.Name,
-			BaseURL: in.BaseURL, IsProduction: in.IsProduction, AllowedHosts: in.AllowedHosts,
-			Schedule: in.Schedule, ScheduleTZ: in.ScheduleTZ, ScheduleProjectID: in.ScheduleProjectID,
-			ScheduleTag: in.ScheduleTag})
-	case in.ScheduleProjectID != "" || in.ScheduleTag != "":
-		err = apperr.Invalid("evidence.errors.field_not_editable",
-			"field", "schedule_project_id", "kind", evidence.KindProject) //i18n:ignore JSON field name
+			BaseURL: in.BaseURL, IsProduction: in.IsProduction, AllowedHosts: in.AllowedHosts})
 	default:
 		projects := s.projectEnvs()
 		if projects == nil {
@@ -599,8 +660,7 @@ func (s *Server) handleCreateEvidenceEnvironment(w http.ResponseWriter, r *http.
 		}
 		e, err = s.evidenceStore.CreateProjectEnvironment(r.Context(), ws, author, projects, evidence.ProjectEnvironmentInput{
 			ProjectID: in.ProjectID, Name: in.Name, DisplayName: in.DisplayName, BaseURL: in.BaseURL,
-			IsProduction: in.IsProduction, AllowedHosts: in.AllowedHosts, Schedule: in.Schedule,
-			ScheduleTZ: in.ScheduleTZ, OnDeploy: in.OnDeploy})
+			IsProduction: in.IsProduction, AllowedHosts: in.AllowedHosts})
 	}
 	if err != nil {
 		writeEvidenceErr(w, r, err)
@@ -633,18 +693,6 @@ func (s *Server) handleUpdateEvidenceEnvironment(w http.ResponseWriter, r *http.
 	if p.IsProduction != nil && *p.IsProduction != cur.IsProduction && !evidence.CanSetProduction(callerRole(r)) {
 		writeDenied(w, r, evidence.ReasonProduction)
 		return
-	}
-	if p.Schedule != nil || p.ScheduleTZ != nil {
-		expr, tz := cur.Schedule, cur.ScheduleTZ
-		if p.Schedule != nil {
-			expr = *p.Schedule
-		}
-		if p.ScheduleTZ != nil {
-			tz = *p.ScheduleTZ
-		}
-		if !checkSchedule(w, r, expr, tz) {
-			return
-		}
 	}
 	e, err := s.evidenceStore.UpdateEnvironment(r.Context(), ws, cur.ID, p, s.projectEnvs())
 	if err != nil {
@@ -818,15 +866,22 @@ func (s *Server) handleListEvidenceBatches(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	q := r.URL.Query()
-	bs, err := s.evidenceStore.FindBatches(r.Context(), ws, evidence.BatchFilter{
+	f := evidence.BatchFilter{
 		EnvironmentID: q.Get("environment_id"), ProjectID: q.Get("project_id"), Trigger: q.Get("trigger"),
-		Ref: q.Get("ref"), TaskID: q.Get("task_id"), Limit: queryLimit(r),
-	})
+		Ref: q.Get("ref"), TaskID: q.Get("task_id"), Limit: queryLimit(r), CollectionID: q.Get("collection_id"),
+		Where: q.Get("where"),
+	}
+	bs, err := s.evidenceStore.FindBatches(r.Context(), ws, f)
 	if err != nil {
 		writeEvidenceErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"batches": bs})
+	counts, err := s.evidenceStore.BatchCounts(r.Context(), ws, f)
+	if err != nil {
+		writeEvidenceErr(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"batches": bs, "counts": counts})
 }
 
 func (s *Server) handleGetEvidenceBatch(w http.ResponseWriter, r *http.Request) {
@@ -910,6 +965,30 @@ func (s *Server) registerEvidenceRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("GET /evidence/batches/{id}", rr(auth.RoleViewer, s.handleGetEvidenceBatch))
 	mux.HandleFunc("POST /evidence/batches/{id}/cancel", rr(auth.RoleDeveloper, s.handleCancelEvidenceBatch))
 	mux.HandleFunc("GET /evidence/artifacts/{id}", rr(auth.RoleViewer, s.handleServeEvidenceArtifact))
+
+	// Pruebas (docs/evidence.md, API).
+	mux.HandleFunc("GET /evidence/projects", rr(auth.RoleViewer, s.handleTestsProjects))
+	mux.HandleFunc("GET /evidence/projects/{project}/summary", rr(auth.RoleViewer, s.handleTestsSummary))
+	mux.HandleFunc("GET /evidence/projects/{project}/library", rr(auth.RoleViewer, s.handleTestsLibrary))
+	mux.HandleFunc("GET /evidence/projects/{project}/account-requests", rr(auth.RoleViewer, s.handleTestsAccountRequests))
+	mux.HandleFunc("GET /evidence/projects/{project}/features", rr(auth.RoleViewer, s.handleListTestsFeatures))
+	mux.HandleFunc("POST /evidence/projects/{project}/features", rr(auth.RoleDeveloper, s.handleCreateTestsFeature))
+	mux.HandleFunc("PATCH /evidence/features/{id}", rr(auth.RoleDeveloper, s.handleUpdateTestsFeature))
+	mux.HandleFunc("DELETE /evidence/features/{id}", rr(auth.RoleDeveloper, s.handleDeleteTestsFeature))
+	mux.HandleFunc("GET /evidence/projects/{project}/collections", rr(auth.RoleViewer, s.handleListTestsCollections))
+	mux.HandleFunc("POST /evidence/projects/{project}/collections", rr(auth.RoleDeveloper, s.handleCreateTestsCollection))
+	mux.HandleFunc("GET /evidence/collections/{id}", rr(auth.RoleViewer, s.handleGetTestsCollection))
+	mux.HandleFunc("PATCH /evidence/collections/{id}", rr(auth.RoleDeveloper, s.handleUpdateTestsCollection))
+	mux.HandleFunc("DELETE /evidence/collections/{id}", rr(auth.RoleDeveloper, s.handleDeleteTestsCollection))
+	mux.HandleFunc("POST /evidence/collections/{id}/run", rr(auth.RoleDeveloper, s.handleRunTestsCollection))
+	mux.HandleFunc("POST /evidence/collections/membership", rr(auth.RoleDeveloper, s.handleTestsMembership))
+	mux.HandleFunc("GET /evidence/cases/{case}/page", rr(auth.RoleViewer, s.handleTestsCasePage))
+	mux.HandleFunc("GET /evidence/projects/{project}/candidates", rr(auth.RoleViewer, s.handleListTestsCandidates))
+	mux.HandleFunc("GET /evidence/candidates/{id}", rr(auth.RoleViewer, s.handleGetTestsCandidate))
+	mux.HandleFunc("POST /evidence/candidates/{id}/decide", rr(auth.RoleDeveloper, s.handleDecideTestsCandidate))
+	mux.HandleFunc("POST /evidence/candidates/decide", rr(auth.RoleDeveloper, s.handleBulkDecideTestsCandidates))
+	mux.HandleFunc("POST /evidence/candidates/undo", rr(auth.RoleDeveloper, s.handleUndoTestsCandidates))
+	mux.HandleFunc("GET /evidence/tasks/{id}/library", rr(auth.RoleViewer, s.handleTestsTaskLibrary))
 
 	mux.HandleFunc("POST /evidence/jobs/{batch}/next", rr(auth.RoleDeveloper, s.handleEvidenceJobNext))
 	mux.HandleFunc("POST /evidence/jobs/{batch}/runs/{run}/artifacts", rr(auth.RoleDeveloper, s.handleEvidenceJobArtifact))

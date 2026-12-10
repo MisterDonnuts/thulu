@@ -12,6 +12,8 @@ import {
   allToolsState,
   stageGrant,
   toolGroups,
+  groupMembers,
+  splitGroupWords,
   type ToolDef,
 } from "./mcp-entry";
 
@@ -348,6 +350,86 @@ describe("toolGroups", () => {
 
   it("keeps tools with no scope in one group at the end", () => {
     expect(toolGroups(unscoped).map((g) => [g.scope, g.byName])).toEqual([["", false]]);
+  });
+});
+
+// octopus-api's boards and decisions groups sit outside the ladder like deploy, but the server
+// also takes them as one word: octopus-api@write+boards+decisions is write plus both groups whole.
+const manager: ToolDef = {
+  name: "octopus-api",
+  default_scope: "read",
+  tools: [
+    { name: "task_list", scope: "read" },
+    { name: "task_create", scope: "write" },
+    { name: "boards_list", scope: "board" },
+    { name: "board_get", scope: "boards" },
+    { name: "column_delete", scope: "boards" },
+    { name: "task_merge", scope: "decisions" },
+    { name: "task_approval_decide", scope: "decisions" },
+  ],
+};
+
+describe("group words in a grant", () => {
+  it("ticks every tool of a named group", () => {
+    expect(ticked(manager, "octopus-api@write+boards+decisions")).toEqual([
+      "board_get",
+      "column_delete",
+      "task_approval_decide",
+      "task_create",
+      "task_list",
+      "task_merge",
+    ]);
+  });
+
+  it("saves write+boards+decisions back unchanged", () => {
+    expect(resaved(manager, "octopus-api@write+boards+decisions")).toBe(
+      "octopus-api@write+boards+decisions",
+    );
+    expect(resaved(manager, "octopus-api@write+boards+decisions+boards_list")).toBe(
+      "octopus-api@write+boards+decisions+boards_list",
+    );
+    expect(resaved(manager, "octopus-api@boards")).toBe("octopus-api@boards");
+  });
+
+  it("writes a group as its word once all of its tools are ticked", () => {
+    const picked = ["task_list", "task_create", "task_merge", "board_get", "column_delete"];
+    expect(formatMCPEntry(entryForSelection(manager, "octopus-api", null, picked))).toBe(
+      "octopus-api@write+boards+task_merge",
+    );
+  });
+
+  it("falls back to tool names when a group is only partly ticked", () => {
+    expect(resaved(manager, "octopus-api@read+board_get+task_merge")).toBe(
+      "octopus-api@read+board_get+task_merge",
+    );
+  });
+
+  it("drops the word when the group is unticked", () => {
+    const picked = ["task_list", "task_create", "task_merge", "task_approval_decide"];
+    expect(formatMCPEntry(entryForSelection(manager, "octopus-api", "write", picked))).toBe(
+      "octopus-api@write+decisions",
+    );
+  });
+
+  it("does not treat other off-ladder scopes as words", () => {
+    expect(groupMembers(manager, "board")).toEqual([]);
+    expect(groupMembers(github, "deploy")).toEqual([]);
+    expect(resaved(github, "thulu-github@write+run_dispatch+deployment_approve")).toBe(
+      "thulu-github@write+run_dispatch+deployment_approve",
+    );
+  });
+
+  it("tells group words from tool names in the extras", () => {
+    expect(splitGroupWords(manager, ["boards", "boards_list", "decisions"])).toEqual({
+      groups: ["boards", "decisions"],
+      tools: ["boards_list"],
+    });
+  });
+
+  it("shows boards and decisions as groups granted by name", () => {
+    const groups = toolGroups(manager).map((g) => [g.scope, g.byName]);
+    expect(groups).toContainEqual(["boards", true]);
+    expect(groups).toContainEqual(["decisions", true]);
   });
 });
 

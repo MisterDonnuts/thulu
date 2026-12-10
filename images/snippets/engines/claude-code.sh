@@ -261,13 +261,40 @@ claude_host_args() {
   return 0
 }
 
+# Tools that schedule the session to wake up later. A run's turn ends when claude exits, and nobody
+# is there to come back to: a pending wake-up keeps the process (and the run) alive with nothing to
+# do, emitting keep_alive lines until it fires. Thulu schedules work with its own automations.
+CLAUDE_LOOP_TOOLS=(ScheduleWakeup CronCreate CronDelete CronList RemoteTrigger)
+
+# Tools with nothing behind them in Thulu: DesignSync syncs a claude.ai design project no run has,
+# PushNotification pings the phone of whoever owns the engine login, who is not necessarily the
+# person on the task or in the chat (Thulu notifies through its own inbox).
+CLAUDE_UNUSED_TOOLS=(DesignSync PushNotification)
+
+# Denied to task runs only (stage runs, mentions, auditors). Workflow spawns a fleet of agents the
+# stage's card never planned for and nobody watches; in a chat the person asked for it and sees it.
+CLAUDE_TASK_RUN_DENY=(Workflow)
+
+# In print mode claude stops the subagents and background commands still running 10 minutes after
+# its last turn. An agent that hands work to subagents ends its turn waiting for them and writes its
+# verdict when they report back, so a review whose subagent took 17 minutes ended with no verdict
+# (2026-12-04). A task run waits for them: Thulu's run limit already ends a run that takes too long.
+# A chat keeps the CLI's default.
+claude_bg_wait() {
+  [ "${ENGINE_TURN_KIND:-}" = "chat" ] && return 0
+  export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-0}"
+}
+
 # --strict-mcp-config: load only this run's --mcp-config, never a .mcp.json the repository brings or
 # one in the user's settings. A runner's local_tools can lift it (claude_host_args).
 claude_cli() {
   local effort_args="" mcp_args="${MCP_CONFIG_ARGS:-}" settings
   local -a settings_args=() host_args=() strict_args=(--strict-mcp-config)
-  local -a perm_args=(--dangerously-skip-permissions) deny_args=(AskUserQuestion)
+  local -a perm_args=(--dangerously-skip-permissions)
+  local -a deny_args=(AskUserQuestion "${CLAUDE_LOOP_TOOLS[@]}" "${CLAUDE_UNUSED_TOOLS[@]}")
+  [ "${ENGINE_TURN_KIND:-}" = "chat" ] || deny_args+=("${CLAUDE_TASK_RUN_DENY[@]}")
   [ -n "${EFFORT:-}" ] && effort_args="--effort ${EFFORT}"
+  claude_bg_wait
   # --settings adds to the user's settings instead of replacing them.
   settings=$(claude_token_optimizer_settings)
   [ -n "$settings" ] && settings_args=(--settings "$settings")
@@ -279,7 +306,7 @@ claude_cli() {
     deny_args+=(${CLAUDE_HOST_DENY[@]+"${CLAUDE_HOST_DENY[@]}"})
   fi
   # AskUserQuestion needs a terminal and a run has none; agents ask through the octopus-api task_ask
-  # tool.
+  # tool. CLAUDE_LOOP_TOOLS keep the process alive after its last turn; the rest, see above.
   # shellcheck disable=SC2086 # flag strings, word-split on purpose
   set -- "$@" -p \
     "${perm_args[@]}" \

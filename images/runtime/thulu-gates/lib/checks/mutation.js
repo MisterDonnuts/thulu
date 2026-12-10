@@ -12,6 +12,7 @@ import { t } from "../i18n.js";
 import { decodeXml } from "../parsers.js";
 import { firstLine, isSourceFile, isTestFile, matchesAny, ranges, relTo, tryJSON } from "../util.js";
 import { absDir, exec, fresh, guardPaths, javaBuild, missingTool, newResult, projectFiles, skip, timedOut, use } from "./common.js";
+import { workerCount } from "../config.js";
 
 export const id = "mutation";
 
@@ -226,7 +227,7 @@ async function stryker(ctx, res, p, dir, files, opts) {
   fresh(copy);
   const restore = guardPaths(dir, STRYKER_LEFTOVERS);
   try {
-    const r = await exec(ctx, res, bin, ["run", "--incremental", "--incrementalFile", incremental, "--mutate", mutate.join(","), "--reporters", "json,clear-text"], opts);
+    const r = await exec(ctx, res, bin, ["run", "--incremental", "--incrementalFile", incremental, "--mutate", mutate.join(","), "--reporters", "json,clear-text", "--concurrency", String(workerCount(ctx.cfg))], opts);
     if (r.timedOut) return { timedOut: true };
     const report = join(dir, "reports", "mutation", "mutation.json");
     const text = existsSync(report) ? readFileSync(report, "utf8") : null;

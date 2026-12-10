@@ -41,6 +41,12 @@ func (s *Server) teardownTask(ctx context.Context, t *task.Task) error {
 				"api.tasks.log.remove_worktree", "task", id, "project", pid)
 		}
 	}
+	// A subtask works on its root's branch: the root's teardown drops the snapshots of that branch.
+	if !t.IsSubtask() {
+		if err := s.projectStore.DeleteTaskDiffSnapshots(ctx, id); err != nil {
+			return apperr.Wrap(err, "api.tasks.errors.delete_diff_snapshots_failed", "task", id)
+		}
+	}
 	s.removeTaskBrowsers(ctx, id)
 	if s.chatSvc != nil {
 		s.chatSvc.EvictTaskChats(ctx, id)

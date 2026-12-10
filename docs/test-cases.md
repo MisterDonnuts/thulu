@@ -3,8 +3,8 @@
 A task's test cases are rows of their own: a key (`TC-1`), a title, a
 description, steps, the expected result, a status, and every run that
 exercised the case, each with the video, the replayable take (JSON) and the
-report it produced. QA reads them in the task drawer and across tasks
-in the "From tasks" tab of Evidence (`/evidence/`).
+report it produced. QA reads them in the task's Tests tab, and Tests
+(`/tests/`) counts them per project.
 
 ## Why a table, when sections live in the body
 
@@ -87,7 +87,7 @@ at leaves the run with a dangling id that the UI shows as "file deleted".
 | `/tasks/{id}/test-cases/{case}` | PATCH | developer | partial update: `title`, `description`, `steps`, `expected`, `priority`, `status`, `covered`, `position` |
 | `/tasks/{id}/test-cases/{case}` | DELETE | developer | removes the case and its runs |
 | `/tasks/{id}/test-cases/{case}/runs` | POST | developer | record a run (`verdict` required) |
-| `/test-cases` | GET | viewer | QA view across the caller's workspace |
+| `/test-cases` | GET | viewer | cases across the caller's workspace |
 
 `GET /test-cases` query: `status` (comma list), `board_id`, `project_id`,
 `q` (matches key, title, task title), `uncovered=1`, `limit` (default 200,
@@ -97,8 +97,8 @@ position. The response is `{ "test_cases": [rows], "counts": {status: n},
 "covered_counts": {status: n} }`; `covered_counts` counts the covered cases of
 the same set.
 `counts` has every status, counted over the whole filtered set (not only the
-page) with the `status` filter left out, so the QA view's status chips keep
-their totals while one of them is picked.
+page) with the `status` filter left out, so status filters keep their
+totals while one of them is picked.
 
 Answers of the task routes: GET returns a bare array of cases; POST returns
 the created cases as an array (201), even for one; `import-body` returns the
@@ -163,20 +163,22 @@ the tool's answer and not recorded.
 
 ## Web
 
-The task drawer shows a "Test cases" block after the body: a progress bar by
-status, covered N/M, and one expandable row per case (key, title, status,
-covered and passing checks). Expanded, a case shows its description, steps,
-expected result, and its runs with the video inline and links to the take and
-the captures. A run with a `report_id` carries its report folded underneath,
-rendered as markdown, and an "Open in Reports" link that switches to the
-Reports tab with that report unfolded. A run with a `comment_id` links to the
-comment instead. Cases can be added, edited, reordered, deleted and marked
-from there.
+The task drawer's Tests tab groups the cases by result: failed, need a
+person, running again, untested, skipped and passed, with passed cases folded
+after the third. An open case leads with one message for its state: who
+passed it, in which round and what they saw, with the video and the checks of
+the take (each check seeks the video); what was expected and seen when it
+failed; what is missing, with Give access, Test it by hand or Skip with a
+reason when it is blocked; who skipped it and why, with Test again. "How it's
+tested" stays folded unless the case waits for a person. The More menu
+changes the result by hand, edits the case, proposes it for the library or
+opens it there, shows its runs and technical details, and moves or deletes
+it. Each row says whether the case is in the library (with its `EV` key),
+proposed, expired or left out.
 
 `/tasks/?board=<board>#task-<id>/<key>` opens the drawer on that case (the
-board is optional; the QA view always sends it so the board behind the drawer
-is the task's).
+board is optional; links from Tests always send it so the board behind the
+drawer is the task's).
 
-The "From tasks" tab of Evidence (`/evidence/`) lists cases across tasks with filters by
-status, board, project, text and "uncovered only", status totals on top, and a
-link from each row to the case in its task.
+Tests (`/tests/`) lists the projects with tests in their tasks, and a project's
+Summary shows each task's test rounds; each row links to the task's Tests tab.

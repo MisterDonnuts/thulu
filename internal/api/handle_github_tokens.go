@@ -278,6 +278,7 @@ func (s *Server) handleInternalTaskCommit(w http.ResponseWriter, r *http.Request
 	if !decodeOptionalBody(w, r, &body) {
 		return
 	}
+	body.Message = stripEngineTrailers(body.Message)
 	if body.Message == "" {
 		body.Message = i18n.Text("api.github.labels.default_commit_message", "task", t.ID)
 	}
@@ -514,3 +515,21 @@ func validateGithubToken(ctx context.Context, token string) (string, []string, e
 }
 
 func parseScopesHeader(h string) []string { return strx.SplitCSV(h) }
+
+// stripEngineTrailers drops the lines an agent adds to credit the engine (Co-Authored-By,
+// Claude-Session, "Generated with [Claude Code]"), which a readiness check sends back to rewrite.
+// It is the commit tool's copy of images/snippets/git-hook.sh, which does the same for git commit
+// inside a run; keep the two in step.
+func stripEngineTrailers(msg string) string {
+	lines := strings.Split(msg, "\n")
+	out := lines[:0]
+	for _, l := range lines {
+		low := strings.ToLower(l)
+		if strings.HasPrefix(low, "co-authored-by:") || strings.HasPrefix(low, "claude-session:") ||
+			strings.Contains(l, "Generated with [Claude Code]") { //i18n:ignore the engine's own footer, matched, never shown
+			continue
+		}
+		out = append(out, l)
+	}
+	return strings.TrimRight(strings.Join(out, "\n"), " \t\r\n")
+}

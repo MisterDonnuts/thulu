@@ -25,6 +25,12 @@ export interface Stage {
   skip_unless?: string[] | null;
   // Tasks may not skip this column (internal/types StageInfo.NoSkip).
   no_skip?: boolean;
+  // A control column: before the task leaves the last one, each must have seen its code.
+  recheck?: boolean;
+  // "core" gives the column's agent the short brief; "" the full one.
+  brief_view?: string;
+  // Production lines a quick round sent back from here may change; 0 is the daemon's 80.
+  return_max_lines?: number;
   release_resources?: boolean;
   merge_target?: boolean;
   pr_draft?: boolean;

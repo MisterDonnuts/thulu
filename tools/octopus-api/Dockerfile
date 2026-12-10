@@ -14,7 +14,7 @@ RUN npm ci --omit=dev --ignore-scripts \
            /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
            /root/.npm /tmp/*
 
-COPY server.js i18n.js ./
+COPY server.js i18n.js boards.js decisions.js task-tools.js ./
 COPY locales ./locales
 
 # Numeric uid so runAsNonRoot can verify it; must match runAsUser 1000 in

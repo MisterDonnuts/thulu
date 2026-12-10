@@ -41,6 +41,8 @@ type Runner struct {
 	newSampler func() memSampler
 	scope      scopeSupport
 	adm        admission
+	// Disk (diskguard.go): reads the free disk; nil for this machine's own.
+	diskp diskProbe
 	// Asks reportFolders for a report now: the admission state changed.
 	pushInv chan struct{}
 	// The daemon answered 404 to the worktrees listing once; said in the log once (reclaim.go).
@@ -141,7 +143,7 @@ func (r *Runner) Run(ctx context.Context) error {
 	defer stopClaims()
 	var wg sync.WaitGroup
 	defer wg.Wait()
-	wg.Add(3)
+	wg.Add(4)
 	go func() {
 		defer wg.Done()
 		r.reportFolders(claimCtx)
@@ -154,6 +156,10 @@ func (r *Runner) Run(ctx context.Context) error {
 	go func() {
 		defer wg.Done()
 		r.memoryFloor(ctx, memEvery)
+	}()
+	go func() {
+		defer wg.Done()
+		r.diskGuard(ctx, diskEvery)
 	}()
 	pools := []claimPool{{kind: runner.ClaimRun, size: r.cfg.Concurrency}, {kind: runner.ClaimChat, size: r.cfg.ChatConcurrency}}
 	errs := make(chan error, len(pools))

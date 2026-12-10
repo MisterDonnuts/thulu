@@ -155,6 +155,22 @@ func (g localGitExec) Output(dir string, args ...string) (string, error) {
 	return string(out), nil
 }
 
+// Like Output, with the caller's deadline: the diff endpoint bounds every git call.
+func (g localGitExec) OutputContext(ctx context.Context, dir string, args ...string) (string, error) {
+	cmd, err := g.commandContext(ctx, dir, args)
+	if err != nil {
+		return "", err
+	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return "", apperr.Wrap(err, "project.errors.git_command",
+			"args", strings.Join(args, " "), "output", strings.TrimSpace(stderr.String()))
+	}
+	return string(out), nil
+}
+
 // Safe only because the clone's checkout is never mounted into an agent and its .git only
 // read-only.
 func repoGit(projPath string) localGitExec {

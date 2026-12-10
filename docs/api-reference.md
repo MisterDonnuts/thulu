@@ -123,7 +123,7 @@ another workspace's flow answers 404.
 |--------|------|------|-------------|
 | `GET` | `/stages` | viewer | The catalog (`?include_virtual=1` appends mention/chat; `?board=<id>` narrows to one board) |
 | `POST` | `/stages?board=` | admin | Add a stage to the board. Body: StageInfo + optional `index` (slot; default: before the first terminal). Reusing an existing id adds that stage to this board. Returns the new board |
-| `PATCH` | `/stages/{id}?board=` | admin | Edit flags on this board; label/colour edits are global. Setting `initial: true` moves the initial pointer atomically. Besides the older flags it takes `agent_verdict`, `lock_tests`, `skip_unless` (list), `pr_draft`, `pr_ready`, `merge_target`, `release_resources`, `no_skip` (a task may never skip this column) and `default_agent` (an agent of the board's workspace whose valid stages include this one; `""` clears it). What each does: [tasks-and-board.md](tasks-and-board.md#stage-capability-flags) |
+| `PATCH` | `/stages/{id}?board=` | admin | Edit flags on this board; label/colour edits are global. Setting `initial: true` moves the initial pointer atomically. Besides the older flags it takes `agent_verdict`, `lock_tests`, `skip_unless` (list), `pr_draft`, `pr_ready`, `merge_target`, `release_resources`, `no_skip` (a task may never skip this column), `recheck` (a control column), `brief_view` (`core` or `""`), `return_max_lines` (0 is 80) and `default_agent` (an agent of the board's workspace whose valid stages include this one; `""` clears it). What each does: [tasks-and-board.md](tasks-and-board.md#stage-capability-flags) |
 | `PUT` | `/stages/order?board=` | admin | Reorder: `{"ids": [...]}` must be an exact permutation of that board |
 | `DELETE` | `/stages/{id}?board=` | admin | Remove a stage from the board. 409 with `task_count` if it holds tasks — retry with `&move_to=<stage>` to relocate them (no agents dispatched). The initial stage and the last terminal are protected. A stage removed from its last board leaves the catalog |
 
@@ -388,7 +388,7 @@ Kubernetes alike.
 | `GET` | `/projects/{id}/branches` | viewer | Branches of an uploaded project |
 | `GET` | `/projects/{id}/archive` | viewer | Zip of a branch of an uploaded project (`?branch=`) |
 | `GET` | `/projects/{id}` | viewer | Get project details |
-| `PATCH` | `/projects/{id}` | admin | Update project metadata. `release_mode` (`auto`, `batch` or `""`) tells the release agent how merged work reaches production; `release_environment` names the GitHub or Evidence environment that is production (an agent's Evidence batch there runs only cases marked `safe_for_prod`); `gates_profile` is the project's thulu-gates profile, a JSON object (`{}` clears it; unknown keys, unknown check ids and `accept_unverified` entries without a reason get 400) that every run receives in `$THULU_GATES_PROFILE`. An agent run's key gets 403 on `gates_profile` |
+| `PATCH` | `/projects/{id}` | admin | Update project metadata. `release_mode` (`auto`, `batch` or `""`) tells the release agent how merged work reaches production; `release_environment` names the GitHub or Evidence environment that is production (an agent's Evidence batch there runs only cases marked `safe_for_prod`); `gates_profile` is the project's thulu-gates profile, a JSON object (`{}` clears it; unknown keys, unknown check ids and `accept_unverified` entries without a reason get 400) that every run receives in `$THULU_GATES_PROFILE`. `show_changes` (boolean) says whether a project whose code lives on a runner sends its task diffs to the Changes tab; turning it off deletes the stored ones. An agent run's key gets 403 on `gates_profile` and `show_changes` |
 | `DELETE` | `/projects/{id}` | admin | Delete project (removes clone + worktrees) |
 | `GET` | `/projects/{id}/worktrees` | viewer | List active worktrees for a project |
 | `GET` | `/projects/{id}/metrics` | viewer | Flow + agent-spend metrics for one project. Accepts `?from=&to=` (RFC3339, default: last 30 days). See below |
@@ -577,18 +577,21 @@ Notes on the numbers themselves:
 | `POST` | `/tasks/{id}/ensure-pr` | developer | Ensure a GitHub PR exists for this task |
 | `POST` | `/tasks/{id}/subtasks` | developer | Create a subtask: `{title, body?, stage?, depends_on?, stage_assignments?, tags?, priority?}`. Inherits the parent's projects, board, type and stage agents. A subtask of a subtask is 409 |
 | `PUT` | `/tasks/{id}/subtasks/order` | developer | Set the reading order of the subtasks: `{"ids": [...]}` naming every subtask once. An id that is not a subtask, or a list that leaves one out or repeats it, is 400 with `code` and `offending`. Returns `{children}` in the new order. Display order only; `depends_on` decides what runs first |
-| `POST` | `/tasks/{id}/comments` | developer | Add a comment. `parent_id` answers that comment: the reply joins its thread (one level deep, so answering a reply answers its root). A parent that is not a comment of the task is 400. A person's reply reopens a resolved thread. The author comes from the credential |
+| `POST` | `/tasks/{id}/comments` | developer | Add a comment. `parent_id` answers that comment: the reply joins its thread (one level deep, so answering a reply answers its root). A parent that is not a comment of the task is 400. A person's reply reopens a resolved thread. A person's comment or reply reaches the task's live stage run unless `notify_agent` is `false`. `resume: true` with `parent_id` also hands the whole thread to the stage's agent, which resumes its session; only a person may send it, and it is refused before the reply is saved when there is no session to resume. The author comes from the credential |
 | `POST` | `/tasks/{id}/threads/{threadId}/apply` | developer | Hand the thread (by its root's id) to the stage's agent, the way `/converse` does: into the live run, queued behind it, or as a continuation of the last session. Optional `{"note": "..."}` goes first. Returns the delivery, and notes it in the thread. Not with a run's key |
 | `POST` | `/tasks/{id}/threads/{threadId}/resolve` | developer | `{"resolved": true}` closes the thread, `false` reopens it. Only a root; a reply id is 404. The root carries `resolved_at` and `resolved_by`. Not with a run's key |
 | `POST` | `/tasks/{id}/attachments` | developer | Upload a file attachment |
-| `GET` | `/tasks/{id}/brief` | viewer | Get the AI-generated task brief. Comments come grouped by thread, each showing its latest 6 replies (a resolved one only its last); `?thread=<root id>` shows that thread whole. `?audit=<instance>` appends what that run reported, for the auditor judging it |
+| `GET` | `/tasks/{id}/brief` | viewer | Get the AI-generated task brief. Comments come grouped by thread, each showing its latest 6 replies (a resolved one only its last); `?thread=<root id>` shows that thread whole. `?audit=<instance>` appends what that run reported, for the auditor judging it. A column with `brief_view: core` gets the short brief instead: contract, last pass, what people said since, open questions, the description without reference sections, cases, handoff, and an index of what it left out |
+| `GET` | `/tasks/{id}/diff` | viewer | The Changes tab: each project's `task-…` branch against its merge base with the default branch. `?project=`, `?path=` (one file), `?stat=1` (no patches) and `?from=<approval id\|mine>` (only what changed after that approval). At most 1500 lines per file and 1 MiB per response, with an ETag. A project whose code lives on a runner answers from the snapshot the runner sent at the end of its last run; a project that cannot answer carries its own error and never fails the request |
+| `GET` | `/tasks/{id}/updates` | viewer | `{since, items:[{at, kind, author, text, thread_id?, ref?}]}`: what people said or decided after `since` (comments, replies, answers, defaults that stood, decisions, skips, moves), oldest first, each text cut at 1500 characters. `?since=<RFC 3339>`; default: the start of the caller's run, else the last 24 h. A bad `since` is 400 |
 | `POST` | `/tasks/{id}/auditor-feedback` | developer | Raw `feedback.md` (verdict frontmatter) for `?instance=<auditor run>`. Only the auditor's own run key, for its task and stage; anything else is 403/400 |
 | `POST` | `/tasks/{id}/stage-verdict` | developer | Raw `verdict.md` (`verdict: continue\|kick_back\|block`) for `?instance=<stage run>`. Only the stage agent's own run key, for its task and stage; the auditor's key and people get 403, another run 400 |
+| `POST` | `/tasks/{id}/verdict` | developer | JSON `{verdict, kick_back_to?, return?, scope?, reason?, headline?, next?, delta?, needs_person?, ask?, body}` → 201 `{report, verdict}`, stored as the `stage_verdict` of the task's current run. Only the stage agent's key for that run, in a column with `agent_verdict` (else 403/400); a malformed verdict is 400 with every problem listed |
 | `GET` | `/tasks/{id}/reports` | viewer | List long-form reports (agent index, auditor feedback, test evidence). Bodies are markdown |
 | `POST` | `/tasks/{id}/reports` | developer | JSON `{kind, title?, body, instance_id?}` → 201 with the report. `kind` is `evidence` (anyone who can write the task) or `agent_index` (an agent run only, else 403). Body ≤ 256 KB (413), title ≤ 200 characters, `instance_id` must be a run of this task. A report notifies no one and launches no agent |
 | `POST` | `/tasks/{id}/questions` | developer | `task_ask`: `{kind, blocking, context, questions: [{header, question, options: [{label, description}], multi_select, allow_other}], default}`. Only the key of the task's live stage run, on its own task and stage (403/409 otherwise); a continuation run (a chat message to a finished run) gets 409. At most 3 questions per run and 5 open per task (429). Posts the question as a comment and answers `{question, comment_id, instruction}` |
 | `POST` | `/tasks/{id}/questions/{qid}/answer` | developer | `{answers: [...], note}`. A blocking question's answer reaches the live run, or resumes the stage when the run already ended. Not with a run's key |
-| `POST` | `/tasks/{id}/questions/{qid}/cancel` | developer | Close an open question unanswered. Cancelling the last blocking one of a parked task sets it idle. Not with a run's key. Moving the task to another stage cancels its blocking questions on its own, and closes its non-blocking ones as `answered` by `octopus` with the agent's `default` as the note and `delivery: "default"` |
+| `POST` | `/tasks/{id}/questions/{qid}/cancel` | developer | Close an open question unanswered. Cancelling the last blocking one of a parked task sets it idle. Not with a run's key. Moving the task to another stage cancels its blocking questions on its own. Its non-blocking ones stay open with the agent's `default` as `provisional_default`, leave the open-question cap, and an answer that comes later reaches the run working then. A relaunch cancels every open question |
 | `GET` | `/tasks/{id}/approvals` | viewer | List the task's approvals: the ones its stages require, the ones agents or people asked for, and approvals with no stage (`stage: ""`) |
 | `POST` | `/tasks/{id}/approvals` | developer | Ask for an approval: `{label, key?, reason?, payload?, stage?}`, body ≤ 64 KiB. `stage` names a later, non-terminal stage of the board whose exit the approval holds instead of the current one (400 `stage_not_ahead` otherwise); the stages in between are not held. A run's key may ask on its own task, its group (parent, siblings, subtasks) or a task it created; agents may hold 10 pending per task (429 past that) |
 | `POST` | `/tasks/{id}/approvals/{aid}/decide` | developer | `{decision, note}`: `approved`, `changes_requested` or `waived` (the last two need a note). Changes requested resumes the stage's agent, sends the task back, or leaves it, per the stage's `on_changes_requested`; during a live run they wait for its end. On an approval held by a stage the task has not reached yet, `changes_requested` is refused (approving or waiving ahead works). Not with a run's key |
@@ -861,7 +864,7 @@ via the SSE stream (or by re-fetching messages).
 | `POST` | `/chats/{id}/messages` | developer | Post message → `202` (`409` while a turn is running) |
 | `GET` | `/chats/events` | viewer | SSE stream: `message_added`, `turn_started/finished/failed`, `chat_*`, `action_pending/decided` |
 | `POST` | `/chats/{id}/delegation` | developer | `{"enabled": true}` lets the chat act for its creator for 8 h; `false` ends it. See below |
-| `GET` | `/chats/{id}/actions` | viewer | Deletions, merges and deployment reviews the delegated agent asked for (`?status=pending`) |
+| `GET` | `/chats/{id}/actions` | viewer | Held requests the delegated agent asked for: deletions, board and agent changes, person decisions, merges and deployment reviews (`?status=pending`) |
 | `POST` | `/chats/{id}/actions/{actionId}/confirm` | developer | Run a held request as the person the chat acts for |
 | `POST` | `/chats/{id}/actions/{actionId}/cancel` | developer | Turn a held request down |
 | `GET` | `/chat-delegation` | viewer | Whether the workspace allows delegated chats (`{"enabled", "ttl_hours"}`) |
@@ -903,14 +906,32 @@ A chat not linked to a task can act on the boards for the person who opened
 it. Only that person, signed in (no API key), can turn it on; they or a
 workspace admin can turn it off. While it is on:
 
-- The chat's key (`tasks:write`) may change any task in the
-  workspace, not only its own. It still cannot decide or delete approvals, apply
-  or resolve threads, post to a task's conversation, write to any chat or open
-  one, or touch boards, stages, projects, agents, settings or keys.
-- Any `DELETE` it sends on task data answers `202` with an `action_id` and
-  does not run. The person confirms it in the chat; the request then runs with
-  that person's credentials and role (a developer confirming a task deletion,
-  which needs admin, gets it refused).
+- The chat's key carries the person's current role, capped at admin: an owner
+  or admin delegates as admin, a developer as developer, anyone else as viewer.
+  It has `tasks:write`, and `flows:write` when the role is admin.
+- It may change any task in the workspace, not only its own, add and remove
+  column skips, and read any task's `session-snapshot` (`?agent=`) and
+  `conversation-transcript`. As admin it also creates and edits boards,
+  columns, task types and automations. It never posts to a task's
+  conversation, uploads a project, writes to any chat or opens one, or writes
+  projects, skills, credentials, settings or keys.
+- These answer `202` with an `action_id` and do not run until the person
+  confirms them in the chat; the request then runs with that person's session
+  and role, as if they had sent it:
+  - any `DELETE` on task data;
+  - `DELETE /boards/{id}`, `DELETE /stages/{id}`, `DELETE /automations/{id}`;
+  - every write under `/types` (create, delete, files, settings,
+    `prune-stages`, revision restores);
+  - `PUT /boards/{id}/types` when it moves tasks to another type or column;
+  - deciding or deleting an approval (and the `flags` alias), answering or
+    canceling a question, applying or resolving a thread,
+    `POST /tasks/{id}/merge`, `POST /tasks/{id}/criteria/approve` and
+    `POST /tasks/{id}/test-cases/waive`.
+
+  A request the key's own role cannot make is refused at once instead of
+  held, except a task `DELETE`, which is held and then refused if the person's
+  role falls short (deleting a task needs admin). Any other run gets `403` for
+  the person decisions.
 - Only the person it acts for can post messages in it.
 - `thulu-github` works in it: the key gets the GitHub token of any project in
   the workspace (`GET /internal/github-token?repo=`), never another
@@ -931,7 +952,6 @@ workspace admin can turn it off. While it is on:
   minted for that one call. The agent's `chat` stage has to grant the tool,
   or the request is refused before anyone is asked. `run_dispatch`,
   `run_rerun` and `run_cancel` do not wait.
-- Its key carries the person's current role, capped at developer.
 - It ends after 8 h, on the switch, when the chat is deleted, or when an
   owner turns the workspace switch off. Ending it revokes the key at once and
   cancels the pending deletions.

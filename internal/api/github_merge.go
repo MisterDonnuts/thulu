@@ -98,6 +98,9 @@ func (s *Server) onPRMerged(ctx context.Context, t *task.Task, m prMerge) mergeO
 	if changed && !m.Recorded {
 		s.recordPRMerge(ctx, updated, m)
 	}
+	if changed && len(s.unmergedProjects(ctx, updated)) == 0 {
+		s.kickCandidates(ctx, updated.ID)
+	}
 	out, stage := s.advanceMerged(ctx, updated, m.By)
 	// Comment only the first time this SHA is seen: the webhook, the reconciler and a held merge
 	// may all report the same merge.

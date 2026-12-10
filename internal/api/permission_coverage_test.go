@@ -68,6 +68,12 @@ func TestPermissionVerbs(t *testing.T) {
 		{"PUT", "/workspace-settings/agent.max_run_minutes", auth.PermSettingsWrite},
 		{"POST", "/internal/tasks/abc123/commit", auth.PermInternalUse},
 		{"GET", "/internal/credentials/resolve", auth.PermInternalUse},
+		{"GET", "/evidence/recordings", auth.PermTasksRead},
+		{"POST", "/evidence/recordings", auth.PermTasksWrite},
+		{"POST", "/evidence/recordings/r1/save", auth.PermTasksWrite},
+		{"DELETE", "/evidence/recordings/r1", auth.PermTasksWrite},
+		{"PUT", "/evidence/recording/take", auth.PermRunsWrite},
+		{"GET", "/chats/c1/browser/live", auth.PermRunsRead},
 		{"GET", "/brand-new-thing", ""},
 	}
 	for _, c := range cases {

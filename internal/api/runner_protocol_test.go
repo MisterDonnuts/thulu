@@ -24,13 +24,13 @@ func TestRunnerProtocolRange(t *testing.T) {
 		h(w, r)
 		return w
 	}
-	for _, p := range []string{"1", "2"} {
+	for _, p := range []string{"1", "2", "3"} {
 		seen = nil
 		if w := call(p); w.Code != http.StatusOK || seen == nil || seen.Protocol != runner.AcceptedProtocol(p) {
 			t.Errorf("protocol %s = %d %s, runner %+v", p, w.Code, w.Body.String(), seen)
 		}
 	}
-	for _, p := range []string{"3", "0", ""} {
+	for _, p := range []string{"4", "0", ""} {
 		if w := call(p); w.Code != http.StatusPreconditionFailed || !strings.Contains(w.Body.String(), "Update the runner") {
 			t.Errorf("protocol %q = %d %s, want told to update", p, w.Code, w.Body.String())
 		}

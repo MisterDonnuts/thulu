@@ -23,7 +23,8 @@
     "run_gates_profile": "an agent run cannot change a project's quality-gate profile: it decides what the run's own gates accept, so a person sets it in the project settings",
     "run_evidence_scope": "an agent run's key may read Evidence but not change it: environments, secrets, cases and batches are a person's to edit. A recording chat saves its take with the recording tools",
     "run_tool_not_named": "an agent run reaches this route only when its {server} grant names {tool}: no scope grants it",
-    "run_own_board_only": "an agent run may move tasks in batch only on the board of its own task"
+    "run_own_board_only": "an agent run may move tasks in batch only on the board of its own task",
+    "run_show_changes": "an agent run cannot change whether a project's changes are kept in Thulu: whether the code leaves the machine is a person's call, in the project settings"
   },
   "operator_surfaces": {
     "mcp_registry": "the MCP registry",

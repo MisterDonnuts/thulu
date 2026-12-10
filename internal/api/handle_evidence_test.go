@@ -370,12 +370,21 @@ func TestEvidenceEnvironmentPermissionsByRole(t *testing.T) {
 		errCode(t, w) != "evidence.errors.field_not_editable" {
 		t.Fatalf("slug of a project row: %d %s", w.Code, w.Body)
 	}
-	cron := "0 7 * * *"
-	if w = keyDo(t, h, http.MethodPatch, "/evidence/environments/"+prod.ID, dev, map[string]any{"schedule": cron}); w.Code != http.StatusForbidden {
+	newURL := "https://prod.example.com"
+	if w = keyDo(t, h, http.MethodPatch, "/evidence/environments/"+prod.ID, dev, map[string]any{"base_url": newURL}); w.Code != http.StatusForbidden {
 		t.Fatalf("developer edits production: %d %s", w.Code, w.Body)
 	}
-	if w = keyDo(t, h, http.MethodPatch, "/evidence/environments/"+prod.ID, admin, map[string]any{"schedule": cron}); w.Code != http.StatusOK {
+	if w = keyDo(t, h, http.MethodPatch, "/evidence/environments/"+prod.ID, admin, map[string]any{"base_url": newURL}); w.Code != http.StatusOK {
 		t.Fatalf("admin edits production: %d %s", w.Code, w.Body)
+	}
+	// Schedules live in collections now.
+	if w = keyDo(t, h, http.MethodPatch, "/evidence/environments/"+prod.ID, admin, map[string]any{"schedule": "0 7 * * *"}); w.Code != http.StatusBadRequest ||
+		errCode(t, w) != "evidence.errors.schedule_in_collections" {
+		t.Fatalf("schedule on an environment: %d %s", w.Code, w.Body)
+	}
+	if w = keyDo(t, h, http.MethodPost, "/evidence/environments", admin, map[string]any{"name": "Nightly",
+		"base_url": "https://n.example.com", "on_deploy": true}); w.Code != http.StatusBadRequest {
+		t.Fatalf("on_deploy on a new environment: %d %s", w.Code, w.Body)
 	}
 	site := decode[evidence.Environment](t, keyDo(t, h, http.MethodPost, "/evidence/environments", dev,
 		map[string]any{"name": "Site", "base_url": "https://site.example.com"}))

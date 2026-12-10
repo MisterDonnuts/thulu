@@ -50,6 +50,7 @@ const (
 	KindProjectInitScriptChanged EventKind = "project.init_script_changed"
 	KindProjectRunnerChanged     EventKind = "project.runner_changed"
 	KindProjectGatesProfileSet   EventKind = "project.gates_profile_changed"
+	KindProjectShowChangesSet    EventKind = "project.show_changes_changed"
 
 	KindStageCreated   EventKind = "stage.created"
 	KindStageUpdated   EventKind = "stage.updated"

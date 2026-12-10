@@ -4,6 +4,7 @@ import path from "node:path";
 import { t } from "../i18n.js";
 import { getBrowser } from "../lib/browser.js";
 import { findingsFor } from "../lib/page-findings.js";
+import { requestsFor } from "../lib/requests.js";
 import { profileOf, throttleContext } from "../lib/throttle.js";
 import { FrameCapture } from "./capture.js";
 import { Director, GuardError } from "./director.js";
@@ -60,6 +61,8 @@ async function playOnce(take, steps, { baseUrl, badge, pace, secrets, dir, hosts
   });
   try {
     const page = await context.newPage();
+    // The writes the replay sends decide whether the case may also run in production.
+    const requests = requestsFor(page);
     // Both sides of a before/after get the same profile, applied before the first navigation.
     await throttleContext(context, profile);
     findingsFor(page).ignore(take.ignore_errors ?? []);
@@ -80,7 +83,7 @@ async function playOnce(take, steps, { baseUrl, badge, pace, secrets, dir, hosts
     const planned = plannedChecks(steps);
     return { label: badge, baseUrl, reel, shots: director.shots, verdicts: director.verdicts,
       notes: director.notes, failures, planned, profile, metrics: director.metrics, findings: director.findings(),
-      cutWaits: capture.cutWaits, gaps: reel.gaps };
+      cutWaits: capture.cutWaits, gaps: reel.gaps, writes: requests.writes({ origins: [baseUrl, ...(hosts ?? [])] }) };
   } finally {
     await context.close().catch(() => {});
   }

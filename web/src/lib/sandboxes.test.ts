@@ -19,7 +19,7 @@ import {
 import { tableRowHTML } from "./ui/table";
 
 describe("sandboxOwner", () => {
-  it("tells a task from a prewarm and an Evidence batch", () => {
+  it("tells a task from a prewarm and a Tests batch", () => {
     expect(sandboxOwner("t-123")).toEqual({ kind: "task", id: "t-123" });
     expect(sandboxOwner("prewarm:p1")).toEqual({ kind: "prewarm", id: "p1" });
     expect(sandboxOwner("evidence:b9")).toEqual({ kind: "evidence", id: "b9" });
@@ -32,10 +32,10 @@ describe("sandboxOwner", () => {
     expect(sandboxOwnerName("t-123")).toBe("t-123");
   });
 
-  it("names a prewarm by its project and an Evidence batch by what it is", () => {
+  it("names a prewarm by its project and a Tests batch by what it is", () => {
     expect(sandboxOwnerName("prewarm:p1", undefined, "webshop")).toBe("Prewarm of webshop");
     expect(sandboxOwnerName("prewarm:p1")).toBe("Prewarm of p1");
-    expect(sandboxOwnerName("evidence:b9", "ignored")).toBe("Evidence batch");
+    expect(sandboxOwnerName("evidence:b9", "ignored")).toBe("Tests batch");
   });
 
   it("links a task the way the board opens it", () => {

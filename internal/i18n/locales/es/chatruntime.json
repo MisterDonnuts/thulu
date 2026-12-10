@@ -37,7 +37,10 @@
     "turn_in_flight": "chatruntime: ya hay un turno en curso en este chat",
     "turn_script_exited": "chat-turn.sh terminó con {code}: {stderr}",
     "turn_stopped": "se frenó el turno del chat: pasó su tiempo límite o ya nadie lo espera",
-    "turn_canceled": "frenaste el turno"
+    "turn_canceled": "frenaste el turno",
+    "live_not_running": "el agente del chat no está corriendo: la vista en vivo se abre cuando trabaja",
+    "live_key_lost": "el daemon se reinició desde que arrancó el agente del chat: la vista en vivo vuelve con su próximo contenedor",
+    "live_unsupported": "esta instalación no tiene vista en vivo del navegador del chat ({reason})"
   },
   "log": {
     "async_turn": "[chat] turno asíncrono de {chat}",
@@ -87,14 +90,26 @@
     "auto_title": "chat {chat}: no se pudo poner el título automático",
     "transcript_write": "no se pudo escribir la transcripción del turno",
     "turn_parse_drain": "[chat] no se pudo vaciar el parser del turno",
-    "turn_parse_feed": "[chat] no se pudo pasarle una línea al parser del turno"
+    "turn_parse_feed": "[chat] no se pudo pasarle una línea al parser del turno",
+    "recap_failed": "no se pudieron leer los mensajes anteriores del chat {chat} para un turno sin sesión"
   },
   "messages": {
     "agent_error": "**Error del agente:** {error}",
     "empty_reply": "_(respuesta vacía — revisar logs del agente)_",
-    "turn_canceled": "_Frenaste el turno. Lo que el agente ya hizo queda en los pasos._"
+    "turn_canceled": "Frenaste el turno. Lo que el agente ya hizo queda en los pasos."
   },
   "labels": {
     "thread_chat_title": "{title} · hilo"
+  },
+  "recap": {
+    "heading": "Antes en este chat",
+    "intro": "Tu sesión anterior terminó antes de que pudieras guardarla (un turno frenado, por ejemplo), así que no recordás esta conversación. Esto es lo que se dijo hasta ahora, de lo más viejo a lo más nuevo. Seguí desde ahí: no empieces de cero ni vuelvas a preguntar lo que ya dice.",
+    "person": "Persona",
+    "agent": "Vos",
+    "omitted": {
+      "one": "({count} mensaje anterior quedó afuera)",
+      "other": "({count} mensajes anteriores quedaron afuera)"
+    },
+    "now": "El mensaje nuevo"
   }
 }

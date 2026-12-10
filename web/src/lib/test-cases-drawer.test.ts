@@ -16,11 +16,11 @@ import {
   runHTML,
   testCaseFormHTML,
   testCasesToolsHTML,
-  caseBarHTML,
-  readOnlyBarHTML,
+  manualFieldsHTML,
   testCasesSignature,
   type TestCasesInput,
 } from "./test-cases-drawer";
+import { caseStatusWord } from "./tests-view";
 
 const deps = {
   md: (s: string) => `<p>${s}</p>`,
@@ -123,35 +123,34 @@ describe("testCasesToolsHTML", () => {
   });
 });
 
-describe("the management bar of a case", () => {
-  it("draws status, covered and the moves, with the moves that can't happen off", () => {
-    const box = dom(caseBarHTML(tc({ status: "fail", covered: true }), 0, 2));
+describe("the fields of a change by hand", () => {
+  it("draws the status and covered, with nothing that edits, orders or deletes the case", () => {
+    const box = dom(manualFieldsHTML(tc({ status: "fail", covered: true })));
     const sel = q<HTMLSelectElement>(box, 'select[data-tc-act="status"]');
     expect(sel.value).toBe("fail");
     expect(sel.className).toBe("badge badge-danger badge-pill tc-status-select");
+    expect(sel.getAttribute("aria-label")).toContain("TC-1");
     const cov = q<HTMLInputElement>(box, 'label.check > input[data-tc-act="covered"]');
     expect(cov.checked).toBe(true);
     expect(cov.getAttribute("aria-label")).toContain("TC-1");
-    expect(q<HTMLButtonElement>(box, '[data-tc-act="up"]').disabled).toBe(true);
-    expect(q<HTMLButtonElement>(box, '[data-tc-act="down"]').disabled).toBe(false);
-    const del = q<HTMLButtonElement>(box, '[data-tc-act="delete"]');
-    expect(del.className).toBe("icon-btn icon-btn-danger");
-    expect(del.getAttribute("aria-label")).toContain("TC-1");
-    expect(q(box, '[data-tc-act="edit"] svg').getAttribute("aria-hidden")).toBe("true");
+    // Edit, move and delete live in the case's More menu now.
+    expect(box.querySelector("button")).toBeNull();
   });
 
   it("does not offer waived in the status picker of a case that is not waived", () => {
-    const box = dom(caseBarHTML(tc({ status: "pass" }), 0, 1));
+    const box = dom(manualFieldsHTML(tc({ status: "pass" })));
     const values = Array.from(q<HTMLSelectElement>(box, "select").options, (o) => o.value);
     expect(values.length).toBeGreaterThan(0);
     expect(values).not.toContain("waived");
   });
 
-  it("gives a reader the state with no control that changes it", () => {
-    const box = dom(readOnlyBarHTML(tc({ status: "fail", covered: true })));
-    expect(box.querySelector("select, input, button")).toBeNull();
-    expect(q(box, ".tc-bar").textContent).toContain("Tested by someone");
-    expect(q(box, ".tc-bar").textContent).toContain(t("lib.test_cases.status.fail"));
+  it("names the statuses with the words of the Tests tab", () => {
+    const box = dom(manualFieldsHTML(tc({ status: "pass" })));
+    const opts = Array.from(q<HTMLSelectElement>(box, "select").options);
+    for (const o of opts) {
+      expect(o.textContent).toBe(caseStatusWord(o.value as TestCase["status"]));
+    }
+    expect(opts.find((o) => o.value === "pass")?.textContent).toBe(t("lib.tests_view.status.pass"));
   });
 });
 

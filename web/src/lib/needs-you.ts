@@ -324,11 +324,30 @@ export function earlierStages(flow: readonly StageChoice[], current: string): St
 // The body of the dialog that asks why a task moves back: the reason travels with the move and is
 // posted as a decision, so the earlier stage's agent reads why it got the task back.
 export function moveBackReasonHTML(id = "move-back-reason"): string {
-  return fieldHTML({
-    label: t("lib.needs_you.send_back.note"),
-    for: id,
-    help: t("lib.needs_you.send_back.note_help"),
-    control: `<textarea id="${esc(id)}" name="reason" rows="4" required></textarea>`,
+  return (
+    fieldHTML({
+      label: t("lib.needs_you.send_back.note"),
+      for: id,
+      help: t("lib.needs_you.send_back.note_help"),
+      control: `<textarea id="${esc(id)}" name="reason" rows="4" required></textarea>`,
+    }) + returnHereHTML(`${id}-return`)
+  );
+}
+
+// What a person says when sending a task back: why, and whether it returns here once done.
+export interface MoveBack {
+  reason: string;
+  returnHere: boolean;
+}
+
+// Sent as return_here: the daemon opens a return lane, so once the earlier column finishes the
+// task comes straight back instead of walking every column in between again.
+export function returnHereHTML(id = "act-return-here"): string {
+  return checkHTML({
+    id,
+    name: "return_here",
+    label: t("lib.needs_you.send_back.return_here"),
+    hint: t("lib.needs_you.send_back.return_here_help"),
   });
 }
 
@@ -406,26 +425,38 @@ export function actionFormHTML(
           for: "act-to",
           control: `<select id="act-to" name="stage">${opts}</select>`,
         });
+  const help =
+    kind === "send_back"
+      ? t("lib.needs_you.action.why_help")
+      : kind === "move"
+        ? t("lib.needs_you.action.why_help_move")
+        : t("lib.needs_you.action.why_help_rerun");
   return (
     stage +
     fieldHTML({
       label: t("lib.needs_you.action.why"),
       for: "act-why",
-      help: t("lib.needs_you.action.why_help"),
-      control: `<textarea id="act-why" name="reason" rows="4" required placeholder="${esc(actionPlaceholder(kind))}" aria-describedby="act-why-help"></textarea>`,
-    })
+      help,
+      control: `<textarea id="act-why" name="reason" rows="4"${kind === "send_back" ? " required" : ""} placeholder="${esc(actionPlaceholder(kind))}" aria-describedby="act-why-help"></textarea>`,
+    }) +
+    (kind === "send_back" ? returnHereHTML() : "")
   );
 }
 
 export type ActionProblem = "stage" | "reason";
 
+// A reason is asked only where the agent that gets the task cannot go on without it: a task that
+// goes back. Re-running or moving forward goes with or without one, as the daemon takes it.
 export function actionProblem(
   kind: ActionKind,
   values: { stage?: unknown; reason?: unknown },
   choices: readonly StageChoice[],
+  movesBack: (stage: string) => boolean = () => false,
 ): ActionProblem | null {
-  if (kind !== "rerun" && !choices.some((c) => c.id === String(values.stage ?? ""))) return "stage";
-  if (!String(values.reason ?? "").trim()) return "reason";
+  const stage = String(values.stage ?? "");
+  if (kind !== "rerun" && !choices.some((c) => c.id === stage)) return "stage";
+  const needed = kind === "send_back" || (kind === "move" && movesBack(stage));
+  if (needed && !String(values.reason ?? "").trim()) return "reason";
   return null;
 }
 

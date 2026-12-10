@@ -54,8 +54,8 @@ func TestAutoAdvanceSkipsTheTypesSkippedStage(t *testing.T) {
 	quick := mustCreateTyped(t, store, "slow", "quick", "work")
 	full := mustCreateTyped(t, store, "slow", "full", "work")
 
-	d.autoAdvanceStage(context.Background(), quick, quick.ID, "work", 0, "")
-	d.autoAdvanceStage(context.Background(), full, full.ID, "work", 0, "")
+	d.autoAdvanceStage(context.Background(), quick, quick.ID, "work", auditedRun{})
+	d.autoAdvanceStage(context.Background(), full, full.ID, "work", auditedRun{})
 
 	afterQuick, _ := store.Get(t.Context(), quick.ID)
 	afterFull, _ := store.Get(t.Context(), full.ID)
@@ -86,7 +86,7 @@ func TestUnknownTypeFallsBackToTheWholeBoard(t *testing.T) {
 	d, store := newTypesTestDispatcher(t)
 	orphan := mustCreateTyped(t, store, "slow", "deleted_type", "work")
 
-	d.autoAdvanceStage(context.Background(), orphan, orphan.ID, "work", 0, "")
+	d.autoAdvanceStage(context.Background(), orphan, orphan.ID, "work", auditedRun{})
 
 	after, _ := store.Get(t.Context(), orphan.ID)
 	if after.Stage != "review" {

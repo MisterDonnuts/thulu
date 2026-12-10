@@ -4,6 +4,6 @@ descriptions:
   es: Cómo convertir una spec en tests que el desarrollo tiene que hacer pasar y no puede editar. Clasificar el cambio en feature, bug o refactor, fallar por la razón correcta (una assertion, nunca un error de compilación), stubs marcados thulu:stub, valores esperados sacados de la spec, assertions que discriminan, mocks sólo en fronteras, nivel de test según el riesgo, tests basados en propiedades, caracterización y mutación en refactors, diez corridas en orden aleatorio contra los flaky, casos TC-n legibles, tareas de usuario para la pasada a ciegas, locked-tests.txt y la sección del plan de pruebas. Usala cuando te toca diseñar las pruebas de una tarea antes de que alguien la implemente.
 type: knowledge
 enforcement: on_demand
-version: 6
+version: 7
 tags: [flow, testing]
 requires: [spec-writing]

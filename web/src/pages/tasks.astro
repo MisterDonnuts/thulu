@@ -23,10 +23,12 @@ import "../styles/activity.css";
 import "../styles/board.css";
 import "../styles/task-list.css";
 import "../styles/task-view.css";
+import "../styles/task-diff.css";
 
 const drawerTabs: TabItem[] = [
   { id: "overview", label: t("tasks.drawer.tabs.task"), count: 0 },
   { id: "tests", label: t("tasks.drawer.tabs.tests"), count: 0 },
+  { id: "changes", label: t("tasks.diff.tab"), count: 0 },
   { id: "timeline", label: t("tasks.drawer.tabs.timeline"), count: 0 },
   { id: "files", label: t("tasks.drawer.tabs.files"), count: 0 },
   { id: "liveview", label: t("tasks.drawer.tabs.chat") },
@@ -560,6 +562,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         <section class="tv" id="tests-view" aria-label={t("tasks.drawer.test_cases_label")}>
         </section>
       </div>
+      <div class="dr-pane" data-pane="changes" {...paneAttrs.changes}></div>
       <div class="dr-pane" data-pane="files" {...paneAttrs.files}></div>
       <div class="dr-pane" data-pane="approvals" {...paneAttrs.approvals}></div>
       <div class="dr-pane" data-pane="reports" {...paneAttrs.reports}></div>
@@ -1002,6 +1005,9 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     .q-blocker .q-note {
       border-color: var(--warn-line);
     }
+    .q-note-add {
+      align-self: flex-start;
+    }
     .q-default,
     .q-answer-other,
     .q-answer-note {
@@ -1267,8 +1273,9 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     }
 
     /* ── Keyboard help ─────────────────────────────────────────── */
-    /* The parts of a test case the Tests tab reuses from lib/test-cases-drawer.ts: the
-       management bar, a run, its evidence. The tab itself is styled in styles/task-view.css. */
+    /* The parts of a test case the Tests tab reuses from lib/test-cases-drawer.ts: the status and
+       covered fields of "Change the result by hand", a run, its evidence. The tab itself is styled
+       in styles/task-view.css. */
     .tc-key {
       flex-shrink: 0;
       color: var(--fg-3);
@@ -1281,8 +1288,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       flex-wrap: wrap;
       align-items: center;
       gap: var(--s-2) var(--s-5);
-      padding-bottom: var(--s-3);
-      border-bottom: 1px solid var(--line);
+      padding-top: var(--s-3);
       font-size: var(--t-xs);
       color: var(--fg-3);
     }
@@ -1290,9 +1296,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       display: inline-flex;
       align-items: center;
       gap: var(--s-2);
-    }
-    .tc-bar-value {
-      color: var(--fg);
     }
     .tc-status-select {
       border: 1px solid transparent;
@@ -1310,11 +1313,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     .tc-status-select option {
       background: var(--surface-3);
       color: var(--fg);
-    }
-    .tc-bar-actions {
-      display: inline-flex;
-      gap: 2px;
-      margin-left: auto;
     }
     .tc-run {
       display: flex;
@@ -1461,11 +1459,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     .tc-report .tc-md {
       max-height: 60vh;
       overflow: auto;
-    }
-    @container (max-width: 560px) {
-      .tc-bar-actions {
-        margin-left: 0;
-      }
     }
     /* The add, edit and run forms: Fields in a quiet box above the list. */
     .tc-form {
@@ -2568,8 +2561,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     }
 
     @container drawer (max-width: 479px) {
-      /* The composer is one field until it is used: the audience line and
-         the buttons show once it has focus, text or an attachment. */
+      /* The composer is one field until it is used: the buttons show once
+         it has focus, text or an attachment. */
       .activity
         .act-composer-main:not(:focus-within):has(textarea:placeholder-shown):not(
           :has(.composer-atts:not([hidden]))
@@ -2788,7 +2781,13 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     import { md } from "../lib/markdown";
     import { mediaKind, attachmentIDFromURL } from "../lib/media";
     import { fileRowInnerHTML, filesNewestFirst } from "../lib/files-view";
-    import { groupThreads, inflightMentions, lastAgent, visibleReplies } from "../lib/threads";
+    import {
+      groupThreads,
+      inflightMentions,
+      resumesOnReply,
+      sentToAgent,
+      visibleReplies,
+    } from "../lib/threads";
     import {
       events,
       logsTopic,
@@ -2969,6 +2968,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       waiveProblemText,
       type ActionKind,
       type CardForm,
+      type MoveBack,
       type StatusAction,
       type TaskAttention,
       type UpcomingApproval,
@@ -3044,6 +3044,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     import { reportStageLabel, reportView } from "../lib/reports";
     import { TaskComposers } from "../lib/task-composer";
     import { TaskChatTab } from "../lib/chat/task-tab";
+    import { TaskDiffTab } from "../lib/diff/task-tab";
+    import { DIFF_PREF, changesTabName, parseDiffPref, type DiffPref } from "../lib/diff/model";
     import {
       COMMENT_FILTERS,
       COMMENTS_PREF,
@@ -3080,7 +3082,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     } from "../lib/comments";
     import {
       applyTarget,
-      audienceLine,
       authorLabel,
       isViewer,
       mentionableAgents,
@@ -3154,16 +3155,20 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       taskUsageView,
       type SessionBreakdown,
     } from "../lib/usage-breakdown";
-    import { parseTaskHash, tabForHashKey, type TestCase } from "../lib/test-cases";
+    import {
+      parseTaskHash,
+      tabForHashKey,
+      type TestCase,
+      type TestCaseRun,
+    } from "../lib/test-cases";
     import {
       caseFormProblem,
       movedPosition,
       reportsNewestFirst,
       runCasesFormHTML,
       runCasesProblem,
-      caseBarHTML,
       evidenceHTML,
-      readOnlyBarHTML,
+      manualFieldsHTML,
       runHTML,
       testCaseFormHTML,
       testCasesSignature,
@@ -3175,14 +3180,19 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       accessProblem,
       criteriaOf,
       handDone,
+      handFocusTarget,
       needGroups,
       needTitle,
       personRunFields,
-      roundColumns,
+      evidenceRun,
+      takeChecks,
       testsTabCount,
       testsTabName,
       testsViewHTML,
+      stageReruns,
       verdictNeedsNote,
+      howStartsOpen,
+      type ChecksState,
       type CriterionLite,
       type EnvChoice,
       type HandState,
@@ -3191,6 +3201,9 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       type TestsViewInput,
       type TestsViewState,
     } from "../lib/tests-view";
+    import { isVideoViewerOpen, openVideoFrame } from "../lib/video-viewer";
+    import { getTaskLibraryLinks, type TaskLibraryLink } from "../lib/tests-api";
+    import { parseChapters } from "../lib/evidence-view";
     import {
       defaultRunAgent,
       missingLine,
@@ -3382,6 +3395,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         ]);
         adoptTasksView(prefsRes);
         adoptCommentsPref(prefsRes);
+        if (prefsRes.status === "fulfilled") diffPref = parseDiffPref(prefsRes.value[DIFF_PREF]);
         if (boardsRes.status === "rejected") throw boardsRes.reason;
         const boardsResp = boardsRes.value;
         agentTypes = typesRes.status === "fulfilled" ? typesRes.value || [] : [];
@@ -3697,6 +3711,23 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         },
       });
       window.addEventListener("pagehide", () => commentsPrefSaver.flush(), { signal });
+
+      // How the Cambios tab shows a diff when the drawer is expanded, kept with the account.
+      let diffPref: DiffPref = parseDiffPref(null);
+      const diffPrefSaver = preferenceSaver<DiffPref>(DIFF_PREF, {
+        onError: (err) => {
+          if (err instanceof ApiError && err.status === 403) return;
+          if (tasksViewSaveWarned) return;
+          tasksViewSaveWarned = true;
+          toast(
+            t("tasks.list.save_failed", {
+              error: err instanceof Error ? err.message : String(err),
+            }),
+            "err",
+          );
+        },
+      });
+      window.addEventListener("pagehide", () => diffPrefSaver.flush(), { signal });
 
       function adoptCommentsPref(res: PromiseSettledResult<Record<string, unknown>>) {
         if (res.status !== "fulfilled") return;
@@ -4132,6 +4163,18 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
 
       function stageInfo(id: string): Stage | undefined {
         return stages.find((s) => s.id === id);
+      }
+      // Whether re-running the task's column starts an agent (not on the first or last column,
+      // nor without an agent): the Needs block and the drawer's ⋯ menu ask the same question.
+      function taskReruns(task: Task): boolean {
+        return stageReruns(
+          stageInfo(task.stage),
+          task.stage_assignments,
+          staffedColumns(
+            [task],
+            projects.filter((p) => task.project_ids.includes(p.id)).map((p) => p.stage_template),
+          ),
+        );
       }
       function projectName(id: string): string {
         return projects.find((p) => p.id === id)?.name || "—";
@@ -6125,7 +6168,12 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       async function moveTaskToStage(
         taskID: string,
         stageID: string,
-        opts: { keepFocus?: boolean; confirmed?: boolean; reason?: string } = {},
+        opts: {
+          keepFocus?: boolean;
+          confirmed?: boolean;
+          reason?: string;
+          returnHere?: boolean;
+        } = {},
       ): Promise<boolean> {
         flushPendingStart();
         const task = taskByID(taskID);
@@ -6143,10 +6191,11 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           if (!ok) return false;
         }
         let reason = opts.reason;
+        let returnHere = opts.returnHere ?? false;
         if (reason === undefined && movesBack(stages, task.stage, stageID)) {
           const asked = await askMoveBackReason(task.title, stageID);
           if (asked === null) return false;
-          reason = asked;
+          ({ reason, returnHere } = asked);
         }
         const prev = task.stage;
         // Read before the optimistic update: a blocking dependency only holds the card in the first
@@ -6169,7 +6218,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         const label = stage?.label || stageID;
         const agent =
           stage && agentColumns([stage]).length ? (task.stage_assignments?.[stageID] ?? "") : "";
-        const send = () => sendMove(task, stageID, prev, reason);
+        const send = () => sendMove(task, stageID, prev, reason, returnHere);
         if (!holdsForUndo(agent, blocked)) {
           const ok = await send();
           if (ok)
@@ -6222,7 +6271,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
 
       // A person moving a task back says why: the daemon refuses the move without a reason and posts
       // the reason as a decision in Comments.
-      async function askMoveBackReason(title: string, stageID: string): Promise<string | null> {
+      async function askMoveBackReason(title: string, stageID: string): Promise<MoveBack | null> {
         const stage = stageLabel(stageID);
         const res = await confirmDialog({
           title: t("tasks.confirm.move_back_title", { title, stage }),
@@ -6234,11 +6283,19 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
               throw new Error(t("tasks.confirm.move_back_need_reason"));
           },
         });
-        return res.ok ? String(res.values.reason ?? "").trim() : null;
+        if (!res.ok) return null;
+        return {
+          reason: String(res.values.reason ?? "").trim(),
+          returnHere: res.values.return_here === true,
+        };
       }
 
-      function moveBody(stage: string, reason?: string): string {
-        return JSON.stringify(reason ? { stage, reason } : { stage });
+      // return_here only rides on a move back, which always carries a reason.
+      function moveBody(stage: string, reason?: string, returnHere = false): string {
+        if (!reason) return JSON.stringify({ stage });
+        return JSON.stringify(
+          returnHere ? { stage, reason, return_here: true } : { stage, reason },
+        );
       }
 
       // The daemon's own words for a refused move (400), else the generic failure.
@@ -6257,6 +6314,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         stageID: string,
         prev: string,
         reason?: string,
+        returnHere = false,
       ): Promise<boolean> {
         const taskID = task.id;
         try {
@@ -6267,7 +6325,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             headers: { "Content-Type": "application/json", ...csrfHeaders() },
             credentials: "include",
             keepalive: true,
-            body: moveBody(stageID, reason),
+            body: moveBody(stageID, reason, returnHere),
           });
           if (res.status === 409) {
             toast(
@@ -6703,6 +6761,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         try {
           closeLiveView();
           if (activeTask && activeTask.id !== taskID) {
+            diffTab.destroy();
             pendingReplyAtts = [];
             resetThreadUI();
             resetTaskUI();
@@ -6749,6 +6808,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       function closeDrawer() {
         closeAllInlineLogs($("drawer"));
         closeLiveView();
+        diffTab.destroy();
         drMenuCtl.close(false);
         closeRowMenu();
         teardownBrief();
@@ -6824,6 +6884,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           flow,
           task.stage,
         ).length;
+        drMenu.querySelector<HTMLButtonElement>('[data-act="rerun"]')!.hidden = !taskReruns(task);
         setText(
           $("dr-menu-rerun-title"),
           t("tasks.drawer.menu.rerun_stage", { stage: stageName(task.stage) }),
@@ -7293,6 +7354,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         renderHeader();
         renderAttention();
         renderTabCounts();
+        diffTab.sync(task);
         renderOverview(!!opts.skipOverviewIfDirty);
 
         const approvalsPane = $("pane-approvals");
@@ -7632,6 +7694,9 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             i > 0,
           ),
         );
+        // Reading the changes comes before deciding the approval: first, with its arrow.
+        if (att.kind === "approval" && (diffTab.count(task.id) ?? 0) > 0)
+          btns.unshift(statusLinkHTML(t("tasks.diff.see_changes"), { "data-ny-act": "diff" }));
         const count = att.kind === "decision" ? liveNeedCount(att, task.test_cases) : 0;
         return statusLineHTML({
           tone: att.kind === "failure" ? "danger" : "warn",
@@ -7802,6 +7867,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       }
 
       async function runNeedsYou(kind: string) {
+        if (kind === "diff") return showTab("changes");
         const task = activeTask;
         const att = task?.attention;
         if (!task || !att) return;
@@ -7848,14 +7914,21 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           bodyHTML: actionFormHTML(kind, choices),
           confirmLabel: actionButton(kind),
           action: async (values) => {
-            const p = actionProblem(kind, values, choices);
+            const p = actionProblem(kind, values, choices, (to) =>
+              movesBack(stages, task.stage, to),
+            );
             if (p) throw new Error(actionProblemText(p));
           },
         });
         if (!res.ok || activeTask?.id !== task.id) return;
         const reason = String(res.values.reason ?? "").trim();
         if (kind === "rerun") await relaunchTask(task, reason);
-        else await moveActiveTask(String(res.values.stage ?? ""), reason);
+        else
+          await moveActiveTask(
+            String(res.values.stage ?? ""),
+            reason || undefined,
+            res.values.return_here === true,
+          );
       }
 
       async function submitWaive(form: HTMLFormElement) {
@@ -7949,6 +8022,13 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         paintTabCount("reports", reports, reportsTabName(reports));
         const tests = testsTabCount(task.test_cases || []);
         paintTabCount("tests", tests.n, testsTabName(tests), tests.warn ? "warn" : "neutral");
+        paintTabCount(
+          "changes",
+          diffTab.count(task.id) ?? 0,
+          changesTabName(diffTab.count(task.id) ?? 0),
+        );
+        $("tab-changes").hidden = !task.project_ids?.length;
+        if (!task.project_ids?.length && drawerTabs?.current() === "changes") showTab("overview");
         const ov = overviewTabCount(task);
         paintTabCount("overview", ov.n, overviewTabName(ov), ov.warn ? "warn" : "neutral");
         const rounds = Math.max(0, ...taskVisits().map((v) => v.round));
@@ -7979,13 +8059,14 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         stage: string,
         title = "",
         reason?: string,
+        returnHere = false,
       ): Promise<boolean> {
         try {
           const res = await fetch(`${API}/tasks/${id}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json", ...csrfHeaders() },
             credentials: "include",
-            body: moveBody(stage, reason),
+            body: moveBody(stage, reason, returnHere),
           });
           if (res.status === 409) {
             toast(
@@ -8011,7 +8092,11 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         return true;
       }
 
-      async function moveActiveTask(stage: string, reason?: string): Promise<boolean> {
+      async function moveActiveTask(
+        stage: string,
+        reason?: string,
+        returnHere = false,
+      ): Promise<boolean> {
         const task = activeTask;
         if (!task || task.stage === stage || refuseReadOnly()) return false;
         const open = (task.children || []).filter((c) => !isTerminalStage(c.stage));
@@ -8029,10 +8114,12 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         if (reason === undefined && movesBack(stages, task.stage, stage)) {
           const asked = await askMoveBackReason(task.title, stage);
           if (asked === null) return false;
-          reason = asked;
+          ({ reason, returnHere } = asked);
         }
-        if (taskByID(task.id)) return moveTaskToStage(task.id, stage, { confirmed: true, reason });
-        return moveTask(task.id, stage, task.title, reason);
+        if (taskByID(task.id)) {
+          return moveTaskToStage(task.id, stage, { confirmed: true, reason, returnHere });
+        }
+        return moveTask(task.id, stage, task.title, reason, returnHere);
       }
 
       function renderOverview(background = false) {
@@ -8136,7 +8223,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
                     input: "dr-reply",
                     atts: "dr-atts",
                     error: "act-err",
-                    audience: "act-audience",
                     attach: "dr-attach",
                     file: "dr-file",
                     submit: "dr-send",
@@ -8144,7 +8230,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
                   labelledBy: "ov-activity-h",
                   placeholder: t("tasks.comments.reply_placeholder"),
                   rows: 2,
-                  audience: true,
                   attach: {
                     label: t("tasks.comments.attach"),
                     title: t("tasks.comments.attach_title"),
@@ -10904,27 +10989,80 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       let tvEnvsAsked = "";
       let tvEnvsLoading = false;
       let tvBusy = false;
+      // An opened case: every passed case shown, "How it's tested" as the person left it, and the
+      // panels of the "More" menu (change the result by hand, the runs and technical detail).
+      let tvPassAll = false;
+      const tvHow = new Map<string, boolean>();
+      const tvManual = new Set<string>();
+      const tvTech = new Set<string>();
+      // Each test case's link to the library (null until loaded, or when the fetch failed), and the
+      // checks read from a run's take and chapters, by run id.
+      let tvLinks: Record<string, TaskLibraryLink> | null = null;
+      let tvLinksFor = "";
+      const tvChecks = new Map<string, ChecksState>();
+      let tvMenus: Array<{ handle: MenuHandle; ctl: AbortController }> = [];
 
       function testsBox(): HTMLElement | null {
         return document.getElementById("tests-view");
       }
 
-      // The round columns follow the drawer's width, the box its @container drawer rules measure:
-      // none on a phone, more when it is wide.
-      function tvRoundCols(): number {
-        return roundColumns($("drawer").getBoundingClientRect().width || window.innerWidth);
+      async function loadTvLinks(taskId: string) {
+        tvLinksFor = taskId;
+        let links: Record<string, TaskLibraryLink> | null = null;
+        try {
+          links = (await getTaskLibraryLinks(taskId)).links ?? {};
+        } catch {
+          // An older daemon or a failed fetch: rows go without tags and nothing is proposed.
+          links = null;
+        }
+        if (activeTask?.id !== taskId) return;
+        tvLinks = links;
+        renderTestCases();
       }
-      {
-        let cols = -1;
-        const ro = new ResizeObserver(() => {
-          const next = tvRoundCols();
-          if (next === cols) return;
-          cols = next;
-          renderTestCases();
-        });
-        const box = testsBox();
-        if (box) ro.observe(box);
-        signal.addEventListener("abort", () => ro.disconnect());
+      document.addEventListener(
+        "visibilitychange",
+        () => {
+          if (document.visibilityState === "visible" && activeTask && tvLinksFor === activeTask.id)
+            void loadTvLinks(activeTask.id);
+        },
+        { signal },
+      );
+
+      // The checks of a run's result: its take's verify steps for the case, each at the minute its
+      // chapter starts. Read once per run; a take that is gone or unreadable falls back to "pass if".
+      async function loadTvChecks(taskId: string, caseKey: string, run: TestCaseRun) {
+        tvChecks.set(run.id, { state: "loading" });
+        let state: ChecksState = null;
+        try {
+          const take: unknown = JSON.parse(
+            await api.getText(attachmentPath(run.take_attachment_id)),
+          );
+          let chapters: ReturnType<typeof parseChapters> = [];
+          if (run.vtt_attachment_id) {
+            try {
+              chapters = parseChapters(await api.getText(attachmentPath(run.vtt_attachment_id)));
+            } catch {
+              // No chapters: the checks show without their minute.
+            }
+          }
+          state = { state: "ready", checks: takeChecks(take, chapters, caseKey) };
+        } catch {
+          state = null;
+        }
+        if (activeTask?.id !== taskId) return;
+        tvChecks.set(run.id, state);
+        renderTestCases(true);
+      }
+
+      function wantTvChecks(task: Task) {
+        const atts = new Set((task.attachments || []).map((a) => a.id));
+        for (const c of task.test_cases || []) {
+          if (!tcOpen.has(c.key)) continue;
+          const r = evidenceRun(c, (id) => atts.has(id));
+          if (!r?.take_attachment_id || !atts.has(r.take_attachment_id) || tvChecks.has(r.id))
+            continue;
+          void loadTvChecks(task.id, c.key, r);
+        }
       }
 
       async function loadNeedKinds() {
@@ -11014,13 +11152,17 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           stopThread: att?.kind === "decision" ? (att.thread_id ?? "") : "",
           md: runDeps.md,
           attachmentURL: runDeps.attachmentURL,
-          authorName: (a) => authorLabel({ author: a, source: "user" }, viewer),
+          authorName: (a, inSentence) =>
+            authorLabel({ author: a, source: "user" }, viewer, { inSentence }),
           criteriaBy: sectionBy.get("acceptance-criteria")?.agent ?? "",
-          manageHTML: (c, i) =>
-            mayWriteTasks ? caseBarHTML(c, i, cases.length) : readOnlyBarHTML(c),
+          manualHTML: (c) => manualFieldsHTML(c),
           runHTML: (r) => runHTML(r, input, runDeps),
           capturesHTML: (r, withVideo) =>
             evidenceHTML(withVideo ? r : { ...r, video_attachment_id: "" }, input, runDeps),
+          taskId: task.id,
+          projectId: task.project_ids[0] ?? "",
+          links: tvLinks,
+          checks: (r) => tvChecks.get(r.id) ?? null,
         };
         const block = runCasesBlock(runAgents(agentTypes));
         const tools = testCasesToolsHTML(input, {
@@ -11033,11 +11175,15 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           criterion: tvCriterion,
           criteriaOpen: tvCriteriaOpen,
           form: tvForm,
-          roundCols: tvRoundCols(),
           readOnly: !mayWriteTasks,
+          passAll: tvPassAll,
+          how: tvHow,
+          manual: tvManual,
+          tech: tvTech,
           hand: tvHand,
           stageLabel: stageName(task.stage),
           canSendBack: actionChoices("send_back", flow, task.stage).length > 0,
+          canRerun: taskReruns(task),
           toolsHTML: tools.actions,
           notesHTML: tools.notes,
         };
@@ -11059,15 +11205,25 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           tvEnvs = [];
           tvEnvsAsked = "";
           tvEnvsLoading = false;
+          tvPassAll = false;
+          tvHow.clear();
+          tvManual.clear();
+          tvTech.clear();
+          tvChecks.clear();
+          tvLinks = null;
           tcOpenTask = task.id;
+          void loadTvLinks(task.id);
         }
         void loadNeedKinds();
         fetchRunReports(task);
-        // A form being filled in, or a video playing, keeps what is on screen until it closes.
+        wantTvChecks(task);
+        // A form being filled in, a video playing or a menu open keeps what is on screen until it
+        // closes.
         if (!force && box.querySelector(".tc-form, .tv-form")) return;
+        if (!force && tvMenus.some((m) => m.handle.isOpen())) return;
         if (!force && box.querySelector<HTMLInputElement>(".tv-note:focus")?.value) return;
         const playing = [...box.querySelectorAll("video")].some((v) => !v.paused);
-        if (playing && !force) return;
+        if ((playing || isVideoViewerOpen()) && !force) return;
         const { input, view, state, block } = testsViewParts(task);
         const sig = [
           testCasesSignature(input),
@@ -11075,10 +11231,12 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           mayWriteTasks,
           !!viewer,
           JSON.stringify([tvCriterion, tvCriteriaOpen, tvForm, tvHand, [...tcOpen]]),
+          JSON.stringify([tvPassAll, [...tvHow], [...tvManual], [...tvTech]]),
+          JSON.stringify(tvLinks),
+          JSON.stringify([...tvChecks]),
           needKinds.length,
           tvEnvs.length,
           tvEnvsLoading,
-          state.roundCols,
           view.visits.length,
           JSON.stringify(view.criteria),
           task.stage,
@@ -11088,11 +11246,36 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         if (!force && box.dataset.sig === sig && box.childNodes.length > 0) return;
         const refocus = testCaseFocus(box);
         const refill = keepTvFormValues(box);
+        unbindTvMenus();
         box.innerHTML = testsViewHTML(view, state);
         box.dataset.sig = sig;
         wireTestCases(box);
+        bindTvMenus(box);
         refill();
         refocus();
+      }
+
+      function unbindTvMenus() {
+        for (const m of tvMenus) {
+          m.handle.close(false);
+          m.ctl.abort();
+        }
+        tvMenus = [];
+      }
+
+      // Each opened case's "More" menu, bound again after every redraw.
+      function bindTvMenus(box: HTMLElement) {
+        for (const trigger of box.querySelectorAll<HTMLElement>("[data-tv-more]")) {
+          const menu = document.getElementById(trigger.getAttribute("aria-controls") || "");
+          if (!menu) continue;
+          const ctl = new AbortController();
+          signal.addEventListener("abort", () => ctl.abort(), { once: true });
+          const handle = bindMenu(menu, trigger, {
+            signal: ctl.signal,
+            onSelect: (item) => onTvMenu(box, item, trigger),
+          });
+          tvMenus.push({ handle, ctl });
+        }
       }
 
       // A redraw while a need form is open (the environments or the catalog arriving) puts back what
@@ -11124,7 +11307,13 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         if (!el || !box.contains(el)) return () => {};
         const key = el.closest<HTMLElement>(".tc-case")?.dataset.key;
         const act = el.dataset.tcAct;
-        const sel = el.dataset.tvToggle ? "[data-tv-toggle]" : act ? `[data-tc-act="${act}"]` : "";
+        const sel = el.dataset.tvToggle
+          ? "[data-tv-toggle]"
+          : el.dataset.tvMore
+            ? "[data-tv-more]"
+            : act
+              ? `[data-tc-act="${act}"]`
+              : "";
         if (!sel) return () => {};
         return () => {
           const root = key ? document.getElementById(`tc-${key}`) : box;
@@ -11142,6 +11331,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         } catch {
           // The poller catches up; the block keeps what it shows.
         }
+        // A write may have proposed, merged or discarded a case's library link.
+        if (activeTask?.id === taskId) void loadTvLinks(taskId);
         renderTestCases(true);
       }
 
@@ -11225,6 +11416,9 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         });
         if (!ok) return;
         tcOpen.delete(c.key);
+        tvManual.delete(c.key);
+        tvTech.delete(c.key);
+        tvHow.delete(c.key);
         await testCaseWrite(
           (error) => t("tasks.test_cases.delete_failed", { error }),
           (taskId) => api.del(testCaseURL(taskId, c.key)),
@@ -11238,10 +11432,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           (error) => t("tasks.test_cases.move_failed", { error }),
           (taskId) => api.patch(testCaseURL(taskId, key), { position }),
         );
-        document
-          .getElementById(`tc-${key}`)
-          ?.querySelector<HTMLElement>(`[data-tc-act="${dir < 0 ? "up" : "down"}"]`)
-          ?.focus();
+        document.getElementById(`tc-${key}`)?.querySelector<HTMLElement>("[data-tv-more]")?.focus();
       }
 
       async function importTestCases() {
@@ -11366,6 +11557,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         const ok = await recordVerdict(key, v, note);
         tvBusy = false;
         if (!ok) return;
+        tvManual.delete(key);
         toast(t("lib.tests_view.verdict.saved", { key }), "ok");
         await reloadTestCases(activeTask?.id || "");
         void refresh(true);
@@ -11412,6 +11604,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         document
           .getElementById("tv-needs")
           ?.scrollIntoView({ block: "start", behavior: scrollBehavior() });
+        const box = testsBox();
+        if (box) handFocusTarget(box)?.focus({ preventScroll: true });
       }
 
       function needGroupOf(kind: string) {
@@ -11556,6 +11750,46 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             ?.focus({ preventScroll: true });
           return true;
         }
+        // A check's minute opens the run's video in the large viewer at that time.
+        const seek = hit("[data-tv-seek]");
+        if (seek) {
+          openVideoFrame(
+            seek.closest(".tv-res")?.querySelector<HTMLElement>(".vv-frame"),
+            Number(seek.dataset.tvSeek) || 0,
+          );
+          return true;
+        }
+        const retest = hit("[data-tv-retest]");
+        if (retest) {
+          const key = retest.dataset.tvRetest || "";
+          retest.setAttribute("disabled", "");
+          void testCaseWrite(
+            (error) => t("tasks.test_cases.status_failed", { error }),
+            (taskId) => api.patch(testCaseURL(taskId, key), { status: "pending" }),
+          );
+          return true;
+        }
+        // From a blocked case: open the needs block's form for its kind and go there.
+        const goForm = hit("[data-tv-goform]");
+        if (goForm) {
+          tvForm = goForm.dataset.tvGoform || "";
+          tvHand = null;
+          if (tvForm.startsWith("access:") && activeTask) void loadTestEnvs(activeTask);
+          renderTestCases(true);
+          const f = box.querySelector<HTMLElement>(".tv-form");
+          f?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
+          f?.querySelector<HTMLElement>("input, textarea, select")?.focus({ preventScroll: true });
+          return true;
+        }
+        if (hit("[data-tv-pass-all]")) {
+          tvPassAll = true;
+          renderTestCases(true);
+          const rows = [...box.querySelectorAll<HTMLElement>(".tv-row")].filter((r) =>
+            r.querySelector(".tv-st-pass"),
+          );
+          rows[3]?.focus({ preventScroll: true });
+          return true;
+        }
         const form = hit("[data-tv-form]");
         if (form) {
           const which = form.dataset.tvForm || "";
@@ -11637,6 +11871,47 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         return false;
       }
 
+      // A pick in a case's "More" menu. The library items are links and need nothing here.
+      function onTvMenu(box: HTMLElement, item: HTMLElement, trigger: HTMLElement) {
+        const act = item.dataset.tvMenu;
+        const key = item.dataset.key || "";
+        const c = (activeTask?.test_cases || []).find((x) => x.key === key);
+        if (!act || !c) return;
+        const caseEl = () => document.getElementById(`tc-${key}`);
+        switch (act) {
+          case "manual":
+            if (tvManual.has(key)) tvManual.delete(key);
+            else tvManual.add(key);
+            renderTestCases(true);
+            if (tvManual.has(key))
+              caseEl()?.querySelector<HTMLElement>(".tv-manual [data-tv-verdict]")?.focus();
+            return;
+          case "tech": {
+            if (tvTech.has(key)) tvTech.delete(key);
+            else tvTech.add(key);
+            renderTestCases(true);
+            const tech = caseEl()?.querySelector<HTMLElement>(".tv-tech > summary");
+            tech?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+            tech?.focus({ preventScroll: true });
+            return;
+          }
+          case "edit": {
+            const slot = caseEl()?.querySelector<HTMLElement>(".tc-edit-slot");
+            if (slot) openCaseForm(slot, c);
+            return;
+          }
+          case "up":
+          case "down":
+            void moveTestCase(key, act === "up" ? -1 : 1);
+            return;
+          case "delete":
+            void deleteTestCase(c).then(() => {
+              if (box.contains(trigger)) trigger.focus();
+            });
+            return;
+        }
+      }
+
       function openRunCasesForm(slot: HTMLElement) {
         const task = activeTask;
         if (!task) return;
@@ -11685,8 +11960,10 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         const send = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
         send.disabled = true;
         try {
+          // An order for the agent it names, not a message for the run already working.
           await api.post(`/tasks/${taskId}/comments`, {
             body: runCasesComment({ agent, url, compare, keys }),
+            notify_agent: false,
           });
         } catch (e) {
           setFormError(err, t("tasks.test_cases.run_failed", { error: (e as Error).message }));
@@ -11738,6 +12015,16 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
               return;
             }
             if (d.matches?.("[data-tv-criteria]")) tvCriteriaOpen = d.open;
+            const how = d.dataset?.tvHow;
+            if (how) {
+              const c = (activeTask?.test_cases || []).find((x) => x.key === how);
+              // Only a choice that differs from the rule is kept, so the rule applies again when
+              // the case stops waiting for a person.
+              if (c && d.open !== howStartsOpen(c, { hand: tvHand })) tvHow.set(how, d.open);
+              else tvHow.delete(how);
+            }
+            const tech = d.dataset?.tvTech;
+            if (tech && !d.open) tvTech.delete(tech);
           },
           true,
         );
@@ -11757,7 +12044,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           if (onTestsClick(box, target)) return;
           const btn = target.closest<HTMLButtonElement>("button[data-tc-act]");
           if (!btn) return;
-          const c = caseOf(btn);
           switch (btn.dataset.tcAct) {
             case "add":
               return openCaseForm(box.querySelector<HTMLElement>(".tc-add-slot")!);
@@ -11767,23 +12053,9 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
               return openRunCasesForm(box.querySelector<HTMLElement>(".tc-add-slot")!);
             case "remove-section":
               return void removeTestCasesSection();
-            case "edit":
-              if (c)
-                openCaseForm(
-                  btn.closest(".tc-case")!.querySelector<HTMLElement>(".tc-edit-slot")!,
-                  c,
-                );
-              return;
             case "cancel":
               btn.closest(".tc-form")?.remove();
               return renderTestCases();
-            case "delete":
-              if (c) void deleteTestCase(c);
-              return;
-            case "up":
-            case "down":
-              if (c) void moveTestCase(c.key, btn.dataset.tcAct === "up" ? -1 : 1);
-              return;
           }
         });
 
@@ -12117,7 +12389,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         }
       });
 
-      let notifyAgent = false;
+      // On by default: a comment the running agent never reads is one the person thinks it read.
+      let notifyAgent = true;
 
       function notifyAgentHTML(task: Task): string {
         if (!task.run_alive) return "";
@@ -12239,16 +12512,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         const ta = document.getElementById("dr-reply") as HTMLTextAreaElement | null;
         const task = activeTask;
         if (!ta || !task) return;
-        const agent = task.stage_assignments?.[task.stage] || "";
-        setText(
-          $("act-audience"),
-          audienceLine({
-            text: ta.value,
-            handles: mentionHandles(),
-            notify: { agent, on: notifyAgent && !!task.run_alive && !!task.can_steer },
-            hint: t("tasks.comments.hint"),
-          }),
-        );
         const has = ta.value.trim().length > 0 || pendingReplyAtts.length > 0;
         setComposerReady($("act-composer"), has);
       }
@@ -12267,7 +12530,10 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         const err = $("act-err");
         err.hidden = true;
         const attachmentIDs = pendingReplyAtts.map((a) => a.id);
-        const notify = notifyAgent;
+        // Only the box says no. Without it (no run, or a run that can't take messages) the daemon
+        // decides, and says in the thread when no agent reads the comment live.
+        const offered = !!task.run_alive && !!task.can_steer;
+        const notify = offered && notifyAgent;
         posting = true;
         btn.disabled = true;
         setText(btn, t("tasks.comments.posting"));
@@ -12276,7 +12542,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           posted = await api.post(`/tasks/${task.id}/comments`, {
             body,
             attachment_ids: attachmentIDs,
-            notify_agent: notify,
+            ...(offered ? { notify_agent: notify } : {}),
           });
         } catch (e) {
           err.hidden = false;
@@ -12307,7 +12573,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         }
         ta.value = "";
         growComposer(ta);
-        notifyAgent = false;
+        notifyAgent = true;
         pendingReplyAtts = [];
         renderReplyAttachments();
         renderNotify();
@@ -12361,17 +12627,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           const root = box?.dataset.thread || "";
           threadDrafts.set(root, el.value);
           growComposer(el);
-          const th = threadOf(root);
-          const line = box?.querySelector<HTMLElement>("[data-thread-audience]");
-          if (line)
-            setText(
-              line,
-              audienceLine({
-                text: el.value,
-                handles: mentionHandles(),
-                fallback: th ? lastAgent(th) : "",
-              }),
-            );
           if (box) setComposerReady(box, el.value.trim().length > 0);
         });
         section.addEventListener("keydown", (e) => {
@@ -12408,8 +12663,11 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       }
 
       function openThreadComposer(rootID: string) {
-        replyingTo = rootID;
-        if (threadOf(rootID)?.root.resolved_at) shownResolved.add(rootID);
+        // An open thread already has its box; only a resolved one needs opening.
+        if (threadOf(rootID)?.root.resolved_at) {
+          replyingTo = rootID;
+          shownResolved.add(rootID);
+        }
         renderComments();
         const ta = document.querySelector<HTMLTextAreaElement>(
           `#ov-activity .thread-composer[data-thread="${CSS.escape(rootID)}"] .thread-input`,
@@ -12445,8 +12703,13 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         const err = composerParts(box).error;
         if (err) err.hidden = true;
         if (post) post.disabled = true;
+        const resume = box.hasAttribute("data-thread-resume");
+        let res: { notice?: { delivery?: string; agent?: string; detail?: string } };
         try {
-          await api.post(`/tasks/${task.id}/comments`, { body, parent_id: rootID });
+          res = await api.post(
+            `/tasks/${task.id}/comments`,
+            resume ? { body, parent_id: rootID, resume: true } : { body, parent_id: rootID },
+          );
         } catch (e) {
           if (err) {
             err.hidden = false;
@@ -12462,6 +12725,19 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         }
         threadDrafts.delete(rootID);
         replyingTo = null;
+        if (resume)
+          toast(
+            res?.notice?.detail || t("tasks.comments.threads.applied"),
+            res?.notice?.delivery === "unreachable" ? "info" : "ok",
+          );
+        else if (res?.notice?.delivery === "steered")
+          // A reply that did not reach the run gets Thulu's note in the thread instead.
+          toast(
+            res.notice.agent
+              ? t("tasks.comments.notify.steered_named", { agent: res.notice.agent })
+              : t("tasks.comments.notify.steered_unnamed"),
+            "ok",
+          );
         await refresh(true);
       }
 
@@ -12786,6 +13062,16 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
               clearError();
             });
           });
+          card
+            .querySelector<HTMLButtonElement>("[data-q-note-add]")
+            ?.addEventListener("click", (e) => {
+              const box = card.querySelector<HTMLTextAreaElement>("[data-q-note]");
+              if (!box) return;
+              questionDrafts.set(q.id, { ...draft(), noteOpen: true });
+              (e.currentTarget as HTMLButtonElement).hidden = true;
+              box.hidden = false;
+              box.focus();
+            });
           card
             .querySelector<HTMLTextAreaElement>("[data-q-note]")
             ?.addEventListener("input", (e) => {
@@ -13194,19 +13480,19 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           }
           return btns.length ? `<div class="cm-acts">${btns.join("")}</div>` : "";
         };
-        const threadComposerHTML = (rootID: string, to: string) => {
+        // `resume` is true when the reply resumes the stopped agent. An open thread keeps its box
+        // at the bottom; a resolved one opens it with Reply, so only that one has Cancel.
+        const threadComposerHTML = (rootID: string, resume: boolean, cancel: boolean) => {
           const draft = threadDrafts.get(rootID) || "";
           return composerHTML({
             variant: "thread",
             label: t("tasks.comments.threads.reply_label"),
-            placeholder: to
-              ? t("tasks.comments.threads.placeholder_to", { agent: to })
-              : t("tasks.comments.threads.placeholder_none"),
-            audience: audienceLine({ text: draft, handles, fallback: to }),
-            audienceAttrs: { "data-thread-audience": true },
-            cancel: true,
+            placeholder: t("tasks.comments.threads.placeholder"),
+            cancel,
             cancelAttrs: { "data-thread-cancel": true },
-            submitLabel: t("lib.activity.thread.reply"),
+            submitLabel: resume
+              ? t("lib.activity.thread.reply_resume")
+              : t("lib.activity.thread.reply"),
             submitTitle: t("tasks.comments.post_key", {
               keys: chordText([MOD_KEY, t("tasks.kbd.enter")]),
             }),
@@ -13214,7 +13500,9 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             ready: !!draft.trim(),
             inputCls: "thread-input",
             cls: "thread-composer reply-box",
-            attrs: { "data-thread": rootID },
+            attrs: resume
+              ? { "data-thread": rootID, "data-thread-resume": "" }
+              : { "data-thread": rootID },
           });
         };
         const typingHTML = (rootID: string) =>
@@ -13240,8 +13528,9 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             if (q && questionItems(q).length > 0) return questionThreadHTML(th, q);
           }
           const resolved = !!th.root.resolved_at;
-          const composing = replyingTo === rootID;
-          if (resolved && !shownResolved.has(rootID) && !composing && !isPinned)
+          const opened = replyingTo === rootID;
+          const composing = opened || !resolved;
+          if (resolved && !shownResolved.has(rootID) && !opened && !isPinned)
             return resolvedLineHTML(th, th.root.resolved_by || "", ctx);
           // The pause note is the cut at the end of its thread: it always shows, after the rest.
           const pauses = th.replies.filter((c: any) => commentKind(c, qIDs) === "pause");
@@ -13255,6 +13544,14 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             lastPause && !others.some((c: any) => c.created_at > lastPause.created_at)
               ? pauseHTML(lastPause)
               : "";
+          const resume = resumesOnReply({
+            rootID,
+            attention: att,
+            running: task.status === "running",
+            agent: sendTo,
+          })
+            ? sendTo
+            : "";
           const actions =
             threadActionsHTML({
               id: rootID,
@@ -13266,6 +13563,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
               canSubtask: true,
               canHide: resolved && !isPinned,
               seeActivity: hasVisit(th.kind),
+              offerReply: resolved,
+              offerSend: !resume && !sentToAgent(th),
             }) +
             (applyingTo === rootID && sendTo && !resolved
               ? applyFormHTML(rootID, sendTo, applyNotes.get(rootID) || "")
@@ -13275,7 +13574,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             shown.map(replyHTML).join("") +
             paused +
             typingHTML(rootID) +
-            (composing ? threadComposerHTML(rootID, lastAgent(th)) : "");
+            (composing ? threadComposerHTML(rootID, !!resume, resolved) : "");
           const who = authorLabel(th.root, viewer);
           const hasReplies = shown.length > 0 || !!hidden || !!paused || composing;
           return `<article class="cm act-thread cm-thread${isPinned ? " pending" : ""}${!resolved ? " is-open" : ""}${resolved ? " is-resolved" : ""}" id="comment-${esc(rootID)}" data-thread="${esc(rootID)}" data-kind="${esc(th.kind)}" tabindex="-1" aria-label="${esc(t("tasks.comments.threads.label", { who }))}">
@@ -13291,9 +13590,11 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           sort: commentsPref.sort,
           pinned: unlisted,
         });
-        const composerFocused =
+        const focusedThread =
           document.activeElement instanceof HTMLTextAreaElement &&
-          document.activeElement.classList.contains("thread-input");
+          document.activeElement.classList.contains("thread-input")
+            ? document.activeElement.closest<HTMLElement>(".thread-composer")?.dataset.thread || ""
+            : "";
         const applyFocused =
           document.activeElement instanceof HTMLTextAreaElement &&
           document.activeElement.classList.contains("thread-apply-note");
@@ -13315,13 +13616,12 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
               ? ""
               : `<p class="cm-empty">${esc(empty)}</p>`
             : listed.map((th) => threadHTML(th)).join("");
-        const box = document.querySelector<HTMLElement>("#ov-activity .thread-composer");
-        if (box) {
+        for (const box of document.querySelectorAll<HTMLElement>("#ov-activity .thread-composer")) {
           const ta = box.querySelector<HTMLTextAreaElement>(".thread-input")!;
           ta.value = threadDrafts.get(box.dataset.thread!) || "";
           growComposer(ta);
           attachMentionAutocomplete(ta);
-          if (composerFocused) {
+          if (focusedThread && box.dataset.thread === focusedThread) {
             ta.focus({ preventScroll: true });
             ta.setSelectionRange(ta.value.length, ta.value.length);
           }
@@ -14662,6 +14962,50 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       let liveView: { key: string; tab: TaskChatTab } | null = null;
       const chatDrafts = new TaskComposers();
 
+      // The Cambios tab: lib/diff/task-tab.ts owns it.
+      let diffCount: number | null = null;
+      const diffTab = new TaskDiffTab<Task>({
+        pane: $("pane-changes"),
+        scrollRoot: drawerBody,
+        expanded: () => $("drawer").classList.contains("expanded"),
+        phone: phoneMQ,
+        readOnly: () => !mayWriteTasks,
+        pref: () => diffPref,
+        savePref: (p) => {
+          diffPref = p;
+          diffPrefSaver.save(p);
+        },
+        pendingApproval: (task) => {
+          const pending = approvalsOf(task).filter(
+            (a) => a.status === "pending" && a.stage === task.stage,
+          );
+          const a = pending.find((x) => x.id === task.attention?.approval_id) ?? pending[0] ?? null;
+          if (!a) return null;
+          return {
+            id: a.id,
+            label: approvalLabel(a),
+            reason: a.reason ?? "",
+            checksHold: waitsForChecks(a, stages) ? checksHoldText(prRows) : "",
+            effect: changesEffect(
+              a,
+              task.stage,
+              stages,
+              task.stage_assignments?.[task.stage] ?? "",
+              task.status === "running",
+            ),
+          };
+        },
+        decide: (id, decision, note) => decideApproval(id, decision, note),
+        onCount: (n) => {
+          const crossed = (diffCount ?? 0) > 0 !== (n ?? 0) > 0;
+          diffCount = n;
+          renderTabCounts();
+          if (crossed && activeTask) renderAttention();
+        },
+        stageLabel: (id) => stageInfo(id)?.label || id,
+        showTab,
+      });
+
       function closeLiveView() {
         liveView?.tab.destroy();
         liveView = null;
@@ -14700,6 +15044,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         if (id === "liveview") openLiveView();
         else closeLiveView();
         if (id === "reports") renderReports({ force: true });
+        if (id === "changes") diffTab.show();
+        else diffTab.hide();
       }
       drawerTabs = bindTabs($("drawer").querySelector<HTMLElement>('[role="tablist"]')!, {
         onChange: (id) => onDrawerTab(id),
@@ -14870,8 +15216,11 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           () => closePropsSheet(),
           () => {
             const f = document.activeElement as HTMLElement | null;
-            if (!replyingTo || !f?.closest(".thread-composer")) return false;
-            closeThreadComposer();
+            const box = f?.closest<HTMLElement>(".thread-composer");
+            if (!box) return false;
+            // A resolved thread's box closes; an open thread's box stays, so Escape leaves it.
+            if (replyingTo && box.dataset.thread === replyingTo) closeThreadComposer();
+            else f!.blur();
             return true;
           },
           () => {

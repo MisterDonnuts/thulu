@@ -1,0 +1,102 @@
+{
+  "record": "Regrabar con el agente",
+  "record_first": "Grabar con el agente",
+  "more": "Más",
+  "edit_steps": "Editar pasos",
+  "change_feature": "Cambiar la funcionalidad",
+  "new_feature": "Nueva funcionalidad «{name}»",
+  "download_take": "Descargar la toma",
+  "archive": "Archivar",
+  "unarchive": "Desarchivar",
+  "archived": "archivado",
+  "archived_toast": "Archivaste {key}.",
+  "unarchived_toast": "Desarchivaste {key}.",
+  "archived_run": "Un caso archivado no corre. Desarchivalo para correrlo.",
+  "no_env": "Este caso todavía no corre en ningún entorno.",
+  "not_safe": "No está marcado como seguro para producción, así que no corre en {env}.",
+  "runs_on": "Corre en",
+  "runs_nowhere": "Todavía no corre en ningún entorno",
+  "collections": "Colecciones:",
+  "collections_label": "Colecciones del caso",
+  "no_collections": "ninguna",
+  "account": "Cuenta:",
+  "no_account": "Ninguna: prueba sin sesión",
+  "envs_label": "Entorno",
+  "only_env": "Corre sólo en {env}",
+  "run_tip": "{when}: {result}",
+  "steps": "Pasos",
+  "steps_count": {
+    "one": "1 paso",
+    "other": "{count} pasos"
+  },
+  "checks_count": {
+    "one": "1 chequeo",
+    "other": "{count} chequeos"
+  },
+  "checks_ratio": "{passed} de {total} chequeos",
+  "no_steps": "La toma todavía no tiene pasos.",
+  "video_label": "Video de la corrida de {key}",
+  "not_found": "No existe el caso {key} en este proyecto.",
+  "missing_anywhere": "No existe el caso {key}.",
+  "back_library": "Volver a la biblioteca",
+  "trigger": {
+    "manual": "a mano",
+    "schedule": "horario",
+    "deploy": "deploy",
+    "recording": "grabación",
+    "agent": "tarea",
+    "candidate": "verificación en main"
+  },
+  "cause": {
+    "app_unavailable": "la app no abrió",
+    "browser_image": "faltó la imagen del navegador",
+    "runner_start": "el runner no arrancó",
+    "runner_exit": "el runner se cortó",
+    "deadline": "se pasó del tiempo límite",
+    "daemon_restarted": "Thulu se reinició en el medio",
+    "runner_lost": "se perdió el runner",
+    "other": "falló el runner"
+  },
+  "band": {
+    "never_title": "Todavía no corrió",
+    "unsafe_title": "No corre en {env}",
+    "never_body": "Correlo para ver el video y qué chequeos pasan.",
+    "no_take_body": "Todavía no tiene una toma grabada: grabalo con el agente para que pueda correr.",
+    "passed_title": "Pasó {when}",
+    "failed_title": "Falló {when}",
+    "failed_in": "Falló {when} en la colección {name}",
+    "passed_before": {
+      "one": "Pasó la corrida anterior.",
+      "other": "Pasó las {count} corridas anteriores."
+    },
+    "last_passed": "La última vez que pasó fue {when}.",
+    "deploys_between": {
+      "one": "Entre la última que pasó ({when}) y esta hubo un deploy: {ref}.",
+      "other": "Entre la última que pasó ({when}) y esta hubo {count} deploys; el último: {ref}."
+    },
+    "no_deploy_between": "Entre la última que pasó ({when}) y esta no hubo deploys.",
+    "never_passed": "Nunca pasó en {env}.",
+    "task_opened": "Thulu abrió {key} para investigarlo.",
+    "check_failed": "Falló el chequeo del paso {n}: «{check}». Abajo, qué esperaba y qué vio.",
+    "step_failed": "No pudo hacer el paso {n}. Abajo, el error.",
+    "see_task": "Ver {key}",
+    "see_deploy": "Ver el deploy",
+    "blocked_title": "Bloqueado desde {when}",
+    "blocked_need": "Bloqueado desde {when}: {need}",
+    "load_credentials": "Cargar en Credenciales",
+    "not_run_title": "No se pudo correr el {day}: {cause}",
+    "not_run_step": "Se cortó antes del paso {n}, así que el agente no llegó a probar nada. No cuenta como falla del caso: el problema fue del entorno.",
+    "not_run_body": "El agente no llegó a probar nada. No cuenta como falla del caso: el problema fue del entorno.",
+    "see_env": "Ver el entorno",
+    "run_again": "Correr de nuevo",
+    "flaky_title": "Inestable desde {when}",
+    "flaky_body": "Pasa y falla sin cambios de por medio: mirá las últimas corridas para ver cuándo."
+  },
+  "origin": {
+    "born": "Nació en",
+    "approved": "aprobado el {day}",
+    "by_agent": "grabado con el agente el {day}",
+    "by_hand": "grabado a mano el {day}"
+  },
+  "only_ran": "Corrió sólo en {env}"
+}

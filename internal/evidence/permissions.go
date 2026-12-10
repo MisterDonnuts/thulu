@@ -144,3 +144,22 @@ func WorkspacePermissions(role string) map[string]Permission {
 }
 
 func CanSetProduction(role string) bool { return isAdmin(role) }
+
+// Deciding on a candidate, marking a case safe for production and deleting a collection take a
+// person's judgment: an API key cannot do them.
+const (
+	ActionDecide = "decide"
+	ReasonPerson = "person"
+)
+
+// CollectionPermissions: writers edit and run; deleting also needs a signed-in person.
+func CollectionPermissions(role string, person bool) CollectionCan {
+	if !isWriter(role) {
+		return CollectionCan{Edit: denied(ReasonViewer), Delete: denied(ReasonViewer), Run: denied(ReasonViewer)}
+	}
+	can := CollectionCan{Edit: granted, Delete: granted, Run: granted}
+	if !person {
+		can.Delete = denied(ReasonPerson)
+	}
+	return can
+}

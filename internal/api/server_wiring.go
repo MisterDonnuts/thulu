@@ -58,6 +58,7 @@ func (s *Server) wireDispatcher(ctx context.Context, kube *kubert.Runtime, mcpFw
 		}
 		s.publishTaskAutomationEvent(ctx, automation.EventTaskFailed, t, nil)
 	})
+	s.taskDispatcher.WithDoneHook(func(t *task.Task) { s.kickCandidates(ctx, t.ID) })
 	s.taskDispatcher.WithStageHook(func(t *task.Task, from task.Stage) {
 		s.publishTaskAutomationEvent(ctx, automation.EventTaskStageChanged, t,
 			map[string]any{"from": string(from), "to": string(t.Stage)})

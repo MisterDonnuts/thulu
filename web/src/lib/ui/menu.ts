@@ -25,7 +25,10 @@ export interface MenuItem {
   key?: string;
   danger?: boolean;
   disabled?: boolean;
-  checked?: boolean;
+  // "mixed" is for a menuitemcheckbox standing for several things, some of them on.
+  checked?: boolean | "mixed";
+  // A leading checkbox square instead of the trailing check, for a menu of memberships.
+  box?: boolean;
   role?: MenuItemRole;
   href?: string;
   keepOpen?: boolean;
@@ -142,7 +145,14 @@ export function menuNoteAttrs(e: MenuNote): Attrs {
 }
 
 export function menuItemRole(item: Pick<MenuItem, "role" | "checked">): MenuItemRole {
-  return item.role ?? (item.checked === undefined ? "menuitem" : "menuitemradio");
+  if (item.role) return item.role;
+  if (item.checked === undefined) return "menuitem";
+  return item.checked === "mixed" ? "menuitemcheckbox" : "menuitemradio";
+}
+
+export function menuCheckedValue(checked: MenuItem["checked"]): "true" | "false" | "mixed" {
+  if (checked === "mixed") return "mixed";
+  return checked ? "true" : "false";
 }
 
 export function menuItemClasses(item: Pick<MenuItem, "danger" | "cls">): string {
@@ -159,13 +169,19 @@ export function menuItemAttrs(item: MenuItem): Attrs {
   if (!choice && item.checked !== undefined) {
     throw new Error("menu: a checked item needs role menuitemradio or menuitemcheckbox"); // i18n-ignore a programming error
   }
+  if (item.checked === "mixed" && role !== "menuitemcheckbox") {
+    throw new Error("menu: only a menuitemcheckbox can be mixed"); // i18n-ignore a programming error
+  }
+  if (item.box && !choice) {
+    throw new Error("menu: a box item needs role menuitemradio or menuitemcheckbox"); // i18n-ignore a programming error
+  }
   const tag = menuItemTag(item);
   return {
     id: item.id,
     type: tag === "button" ? "button" : undefined,
     href: tag === "a" && !item.disabled ? item.href : undefined,
     role,
-    "aria-checked": choice ? String(!!item.checked) : undefined,
+    "aria-checked": choice ? menuCheckedValue(item.checked) : undefined,
     "aria-disabled": item.disabled ? "true" : undefined,
     "aria-keyshortcuts": keyShortcuts(item.kbd),
     tabindex: "-1",
@@ -176,12 +192,29 @@ export function menuItemAttrs(item: MenuItem): Attrs {
 }
 
 export function menuItemLead(
-  item: Pick<MenuItem, "leadHTML" | "icon" | "dot" | "indent">,
-): "html" | "icon" | "dot" | "empty" | null {
+  item: Pick<MenuItem, "leadHTML" | "icon" | "dot" | "indent" | "box">,
+): "box" | "html" | "icon" | "dot" | "empty" | null {
+  if (item.box) {
+    if (item.leadHTML || item.icon || item.dot) {
+      throw new Error("menu: a box item has no other lead"); // i18n-ignore a programming error
+    }
+    return "box";
+  }
   if (item.leadHTML) return "html";
   if (item.icon) return "icon";
   if (item.dot) return "dot";
   return item.indent ? "empty" : null;
+}
+
+export function menuBoxClasses(checked: MenuItem["checked"]): string {
+  if (checked === "mixed") return "menu-box menu-box-mixed";
+  return checked ? "menu-box menu-box-on" : "menu-box";
+}
+
+// The glyph a box item draws: a check when on, a dash when mixed, nothing when off.
+export function menuBoxIcon(checked: MenuItem["checked"]): string {
+  if (checked === "mixed") return "minus";
+  return checked ? "check" : "";
 }
 
 export function menuDotStyle(dot: string | undefined): string | undefined {
@@ -196,13 +229,17 @@ export function menuItemHTML(item: MenuItem): string {
   if (kind === "html") lead = item.leadHTML ?? "";
   else if (kind === "icon") lead = icoSvg(item.icon ?? "");
   else if (kind === "dot") lead = dotHTML("neutral", { attrs: { style: menuDotStyle(item.dot) } });
-  const leadBox = kind ? `<span class="menu-icon">${lead}</span>` : "";
+  let leadBox = kind ? `<span class="menu-icon">${lead}</span>` : "";
+  if (kind === "box") {
+    const glyph = menuBoxIcon(item.checked);
+    leadBox = `<span class="${menuBoxClasses(item.checked)}" aria-hidden="true">${glyph ? icoSvg(glyph) : ""}</span>`;
+  }
   const sub = item.sub
     ? `<span${attrsHTML({ id: item.subId, class: "menu-sub" })}>${esc(item.sub)}</span>`
     : "";
   const hint = item.hint ? `<span class="menu-hint">${esc(item.hint)}</span>` : "";
   const kbd = item.kbd ? kbdHTML(item.kbd, { size: "sm", cls: "menu-kbd", decorative: true }) : "";
-  const check = item.checked ? icoSvg("check", { cls: "menu-check" }) : "";
+  const check = item.checked === true && !item.box ? icoSvg("check", { cls: "menu-check" }) : "";
   const title = `<span${attrsHTML({ id: item.titleId, class: "menu-title" })}>${esc(item.title)}</span>`;
   return `<${tag}${attrsHTML(own)}${attrsHTML(item.attrs)}>${leadBox}<span class="menu-body">${title}${sub}</span>${hint}${kbd}${check}</${tag}>`;
 }

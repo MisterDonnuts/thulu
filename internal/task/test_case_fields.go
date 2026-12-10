@@ -38,7 +38,7 @@ func taskViewMigrations() []migrate.Migration {
 	out := append([]migrate.Migration(nil), criteriaMigrations...)
 	out = append(out, testCaseFieldMigrations...)
 	out = append(out, roundMigrations...)
-	return append(out, stageSkipsMigration)
+	return append(out, stageSkipsMigration, returnLaneMigration, testCaseRunHeadsMigration)
 }
 
 var (

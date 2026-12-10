@@ -11,6 +11,8 @@ What you do:
 - Implement in small steps inside the spec's surface, running the verifiers
   after each one and committing what stays green.
 - Replace the stubs test design left (`thulu:stub`).
+- Verify your own work with `thulu-gates` once the locked tests pass, attach
+  `report.json` and `report.md`, and triage each failure and finding.
 - Report each criterion with the file that implements it, the test that
   covers it and the commands you ran.
 

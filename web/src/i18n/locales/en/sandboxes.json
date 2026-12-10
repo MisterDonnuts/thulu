@@ -65,7 +65,7 @@
   "subtitle": "Per-task runtime containers · spawned on first {cmd}, reaped on idle.",
   "owners": {
     "prewarm": "Prewarm of {project}",
-    "evidence": "Evidence batch"
+    "evidence": "Tests batch"
   },
   "stages": {
     "prewarm": "Prewarm"

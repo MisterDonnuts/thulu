@@ -13,7 +13,7 @@ describe("global shortcuts", () => {
 
   it("reaches Inbox, Evidence and Settings from anywhere", () => {
     expect(GO_TARGETS.i).toBe("/inbox/");
-    expect(GO_TARGETS.e).toBe("/evidence/");
+    expect(GO_TARGETS.e).toBe("/tests/");
     expect(GO_TARGETS.s).toBe("/settings/");
   });
 

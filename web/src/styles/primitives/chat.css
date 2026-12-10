@@ -356,6 +356,76 @@ button.cx-chip {
   color: var(--fg-3);
 }
 
+/* A subagent among the steps: one row like a step, its own steps and answer folded under it. */
+.cx-sub {
+  min-width: 0;
+}
+.cx-sub-sum {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 14px auto minmax(0, 1fr) auto 14px;
+  column-gap: var(--s-3);
+  align-items: baseline;
+  font-size: var(--t-sm);
+  color: var(--fg-2);
+  cursor: pointer;
+  min-width: 0;
+}
+.cx-sub-sum::-webkit-details-marker {
+  display: none;
+}
+.cx-sub-sum > .ico {
+  width: 14px;
+  height: 14px;
+  align-self: center;
+}
+.cx-sub[data-state="ok"] > .cx-sub-sum > .ico:first-child {
+  color: var(--ok);
+}
+.cx-sub[data-state="err"] > .cx-sub-sum > .ico:first-child {
+  color: var(--danger);
+}
+.cx-sub[data-state="run"] > .cx-sub-sum > .ico:first-child,
+.cx-sub-car {
+  color: var(--fg-3);
+}
+.cx-sub-car {
+  transition: transform var(--dur-fast);
+}
+.cx-sub[open] > .cx-sub-sum > .cx-sub-car {
+  transform: rotate(90deg);
+}
+.cx-sub-verdict {
+  grid-column: 2 / -1;
+  color: var(--fg);
+  font-size: var(--t-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.cx-sub-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 3px 0 var(--s-2) 6px;
+  padding-left: var(--s-4);
+  border-left: 1px solid var(--line);
+}
+.cx-sub-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.cx-sub-steps:empty {
+  display: none;
+}
+.cx-sub-answer {
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
 .cx-answer {
   font-size: 13.5px;
   line-height: 1.6;
@@ -469,6 +539,23 @@ button.cx-chip {
 .cx-foot .cx-ibtn {
   width: 26px;
   height: 26px;
+}
+
+/* A run whose log is still arriving: its steps and answer wait, "Loading" stands in. A live turn
+   keeps its working line, which already says the agent is busy. */
+.cx-turn-loading > .cx-steps,
+.cx-turn-loading > .cx-answer,
+.cx-turn:has(> .cx-working) > .cx-loading {
+  display: none;
+}
+.cx-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.cx-loading-text {
+  color: var(--fg-3);
+  font-size: var(--t-sm);
 }
 
 /* The line under a live turn: what it is doing now, how long, and Stop. */
@@ -741,6 +828,30 @@ button.cx-chip {
 }
 .cx-composer textarea::placeholder {
   color: var(--fg-4);
+}
+/* Plain composer (one plain conversation, no agent picker or # button): one line with the send
+   button beside the text. */
+.cx-composer-plain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.cx-composer-plain .cx-composer-chips {
+  flex-basis: 100%;
+}
+.cx-composer-plain textarea {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 40px;
+  max-height: 140px;
+  padding: 9px var(--s-3);
+}
+.cx-composer-plain .cx-composer-bar {
+  padding: var(--s-1);
+}
+.cx-composer-plain .cx-spacer {
+  display: none;
 }
 .cx-composer-bar {
   display: flex;

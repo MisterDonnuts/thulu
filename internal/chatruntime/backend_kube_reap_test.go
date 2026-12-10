@@ -104,6 +104,25 @@ func TestKubeChatTurnReapsWhatItLeft(t *testing.T) {
 	}
 }
 
+// A turn the runtime follows live asks the pod for its stdout as it prints; the reap that follows
+// it does not.
+func TestKubeChatTurnAsksForItsStdoutLive(t *testing.T) {
+	b, _, rec := kubeChatRig(t)
+	b.tokens["chat-1"] = "tok"
+	var live bytes.Buffer
+	if _, err := b.Exec(context.Background(), ExecSpec{ContainerID: "chat-1", Stdin: "hi", Stdout: &live}); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for len(rec.snapshot()) < 2 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	reqs := rec.snapshot()
+	if len(reqs) != 2 || !reqs[0].Stream || reqs[1].Stream {
+		t.Fatalf("want a streamed turn and a plain reap, got %+v", reqs)
+	}
+}
+
 // After a restart the daemon holds no exec token for a chat pod, so it can neither drive nor reap
 // it: the boot sweep removes the pod, the way its next turn would.
 func TestKubeChatSweepRemovesAPodItCannotDrive(t *testing.T) {

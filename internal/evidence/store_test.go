@@ -359,9 +359,15 @@ func TestRunnerFlow(t *testing.T) {
 	if b.Status != evidence.BatchDone || b.Passed != 1 || b.Errored != 1 || b.FinishedAt == nil {
 		t.Fatalf("closed batch: %+v", b)
 	}
-	c, _ = s.GetCase(ctx, "ws", cases[1].ID, false)
-	if c.Status != evidence.RunError {
-		t.Fatalf("case of the lost run: %s", c.Status)
+	// A lost run is not_run: the band says it could not run, the case keeps its status.
+	all, _, _ := s.ListCases(ctx, evidence.CaseFilter{WorkspaceID: "ws"})
+	for _, k := range all {
+		if k.ID == cases[1].ID && (k.Status != evidence.CaseReady || k.Results[e.ID].Outcome != evidence.OutcomeNotRun) {
+			t.Fatalf("case of the lost run: %s %+v", k.Status, k.Results)
+		}
+	}
+	if b.NotRun != 1 || b.Kind != "ok" {
+		t.Fatalf("batch counts: not_run %d kind %s", b.NotRun, b.Kind)
 	}
 	cases2, _, _ := s.ListCases(ctx, evidence.CaseFilter{WorkspaceID: "ws", EnvironmentID: e.ID, Statuses: []string{evidence.RunPass}})
 	if len(cases2) != 1 || cases2[0].Latest[e.ID].Status != evidence.RunPass {
@@ -791,18 +797,14 @@ func TestOnDeployFiresProjectEnvironmentsOfTheRepoAndWorkspace(t *testing.T) {
 	quiet := mustProjectEnv(t, s, ps, "ws", "p-shop", project.EnvironmentInput{Name: "preview", URL: "https://pre.shop.example.com"})
 	blog := mustProjectEnv(t, s, ps, "ws", "p-blog", project.EnvironmentInput{Name: "production", URL: "https://blog.example.com"})
 	spy := mustProjectEnv(t, s, ps, "intruder", "p-spy", project.EnvironmentInput{Name: "production", URL: "https://spy.example.com"})
-	on := true
-	for _, e := range []*evidence.Environment{prod, stage, blog, spy} {
-		ws := e.WorkspaceID
-		if _, err := s.UpdateEnvironment(ctx, ws, e.ID, evidence.EnvironmentPatch{OnDeploy: &on}, ps); err != nil {
-			t.Fatal(err)
-		}
-	}
+	shopCases := recorded(t, s, "ws", 1)
+	spyCases := recorded(t, s, "intruder", 1)
+	deployCol(t, s, "ws", "p-shop", shopCases, prod.ID, stage.ID)
+	deployCol(t, s, "ws", "p-blog", shopCases, blog.ID)
+	deployCol(t, s, "intruder", "p-spy", spyCases, spy.ID)
 	if prod.Deploy == nil || !prod.Deploy.Available || prod.Deploy.Repo != "acme/shop" || prod.Deploy.Environment != "production" {
 		t.Fatalf("deploy info: %+v", prod.Deploy)
 	}
-	recorded(t, s, "ws", 1)
-	recorded(t, s, "intruder", 1)
 	svc := &evidence.Service{Store: s}
 	n := len(svc.OnDeploy(ctx, evidence.Deploy{Repo: "Acme/Shop", Environment: "Production", SHA: "0123456789abcdef", Workspaces: []string{"ws"}}))
 	if n != 1 {
@@ -839,72 +841,99 @@ func TestProjectRepoNotOnGitHubCannotDeploy(t *testing.T) {
 	}
 }
 
+func deployCol(t *testing.T, s *evidence.Store, ws, projectID string, cases []*evidence.Case, envs ...string) *evidence.Collection {
+	t.Helper()
+	var ids []string
+	for _, c := range cases {
+		ids = append(ids, c.ID)
+	}
+	c, err := s.CreateCollection(context.Background(), ws, "ana", projectID, evidence.CollectionInput{Name: "Smoke",
+		Trigger: evidence.CollectionOnDeploy, EnvironmentIDs: envs, CaseIDs: ids})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
 func TestSchedulesFireOnceWhenDue(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
-	e, err := s.CreateEnvironment(ctx, "ws", "ana", evidence.Environment{Name: "Nightly", BaseURL: "https://a.b", Schedule: "0 3 * * *"})
+	e := mustEnv(t, s, "ws", "Nightly")
+	cases := recorded(t, s, "ws", 1)
+	c, err := s.CreateCollection(ctx, "ws", "ana", "", evidence.CollectionInput{Name: "Nightly",
+		Trigger: evidence.CollectionOnSchedule, Schedule: "0 3 * * *", EnvironmentIDs: []string{e.ID},
+		CaseIDs: []string{cases[0].ID}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	recorded(t, s, "ws", 1)
+	if c.NextRunAt == nil || c.SchedulePreset == nil || c.SchedulePreset.Days != evidence.PresetDaily || c.SchedulePreset.Time != "03:00" {
+		t.Fatalf("schedule fields: %+v", c)
+	}
+	start := *c.LastScheduledAt
 	svc := &evidence.Service{Store: s, Schedule: func(string, string) (func(time.Time) time.Time, error) {
 		return func(from time.Time) time.Time { return from.Add(time.Hour) }, nil
 	}}
-	svc.FireSchedules(ctx, e.CreatedAt.Add(30*time.Minute))
+	svc.FireSchedules(ctx, start.Add(30*time.Minute))
 	if bs, _ := s.ListBatches(ctx, "ws", e.ID, "", 5); len(bs) != 0 {
 		t.Fatalf("fired early: %+v", bs)
 	}
-	later := e.CreatedAt.Add(5 * time.Hour)
+	later := start.Add(5 * time.Hour)
 	svc.FireSchedules(ctx, later)
 	svc.FireSchedules(ctx, later.Add(time.Minute))
 	bs, _ := s.ListBatches(ctx, "ws", e.ID, "", 5)
-	if len(bs) != 1 || bs[0].Trigger != evidence.TriggerSchedule {
+	if len(bs) != 1 || bs[0].Trigger != evidence.TriggerSchedule || bs[0].CollectionID != c.ID || bs[0].CollectionName != "Nightly" {
 		t.Fatalf("a daemon that slept fires once: %+v", bs)
+	}
+	envs, _ := s.ListEnvironments(ctx, "ws", "")
+	if len(envs) != 1 || len(envs[0].Collections) != 1 || envs[0].Schedule != "0 3 * * *" {
+		t.Fatalf("environment collections: %+v", envs)
 	}
 }
 
-func TestScheduleScopeNarrowsTheBatch(t *testing.T) {
+func TestCollectionModesNarrowTheBatch(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
 	mustProject(t, s.DB(), "ws", "p1", "shop", "https://github.com/acme/shop.git")
-	mustProject(t, s.DB(), "other", "p9", "theirs", "https://github.com/acme/theirs.git")
-	mk := func(project string, tags ...string) {
-		if _, err := s.CreateCase(ctx, "ws", "ana", evidence.Case{Title: "c", ProjectID: project, Tags: tags,
-			Take: mustTake(t), TakeSource: evidence.SourceUpload}); err != nil {
+	mustProject(t, s.DB(), "ws", "p2", "blog", "")
+	mk := func(project string) *evidence.Case {
+		c, err := s.CreateCase(ctx, "ws", "ana", evidence.Case{Title: "c", ProjectID: project,
+			Take: mustTake(t), TakeSource: evidence.SourceUpload})
+		if err != nil {
 			t.Fatal(err)
 		}
+		return c
 	}
-	mk("p1", "checkout")
+	one := mk("p1")
 	mk("p1")
-	mk("", "checkout")
-	if _, err := s.CreateEnvironment(ctx, "ws", "ana", evidence.Environment{Name: "Bad", BaseURL: "https://a.b",
-		ScheduleProjectID: "p9"}); apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("another workspace's project: %v", err)
-	}
-	e, err := s.CreateEnvironment(ctx, "ws", "ana", evidence.Environment{Name: "Site", BaseURL: "https://a.b",
-		Schedule: "0 3 * * *", ScheduleProjectID: "p1"})
+	mk("")
+	other := mk("p2")
+	e := mustEnv(t, s, "ws", "Site")
+	all, err := s.CreateCollection(ctx, "ws", "ana", "p1", evidence.CollectionInput{Name: "All",
+		Mode: evidence.ModeAll, EnvironmentIDs: []string{e.ID}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.ScheduleProjectID != "p1" {
-		t.Fatalf("scope not kept: %+v", e)
+	svc := &evidence.Service{Store: s}
+	bs, errs := svc.RunCollection(ctx, "ws", "ana", all, nil, evidence.TriggerManual, "", "")
+	if len(errs) != 0 || len(bs) != 1 || bs[0].Total != 2 {
+		t.Fatalf("mode all runs the project's library: %+v %+v", bs, errs)
 	}
-	svc := &evidence.Service{Store: s, Schedule: func(string, string) (func(time.Time) time.Time, error) {
-		return func(from time.Time) time.Time { return from.Add(time.Hour) }, nil
-	}}
-	svc.FireSchedules(ctx, e.CreatedAt.Add(2*time.Hour))
-	bs, _ := s.ListBatches(ctx, "ws", e.ID, "", 5)
-	if len(bs) != 1 || bs[0].Total != 2 {
-		t.Fatalf("project scope: %+v", bs)
-	}
-	tag := "checkout"
-	if e, err = s.UpdateEnvironment(ctx, "ws", e.ID, evidence.EnvironmentPatch{ScheduleTag: &tag}, nil); err != nil {
+	pick, err := s.CreateCollection(ctx, "ws", "ana", "p1", evidence.CollectionInput{Name: "Pick",
+		EnvironmentIDs: []string{e.ID}, CaseIDs: []string{one.Key}})
+	if err != nil {
 		t.Fatal(err)
 	}
-	svc.FireSchedules(ctx, e.CreatedAt.Add(4*time.Hour))
-	bs, _ = s.ListBatches(ctx, "ws", e.ID, "", 5)
-	if len(bs) != 2 || bs[0].Total != 1 {
-		t.Fatalf("project and tag scope: %+v", bs)
+	if bs, errs = svc.RunCollection(ctx, "ws", "ana", pick, nil, evidence.TriggerManual, "", ""); len(errs) != 0 ||
+		len(bs) != 1 || bs[0].Total != 1 {
+		t.Fatalf("pick runs its members: %+v %+v", bs, errs)
+	}
+	if _, err = s.CreateCollection(ctx, "ws", "ana", "p1", evidence.CollectionInput{Name: "Bad",
+		CaseIDs: []string{other.ID}}); apperr.KindOf(err) != apperr.KindInvalid {
+		t.Fatalf("a case of another project joined: %v", err)
+	}
+	if _, err = s.CreateCollection(ctx, "ws", "ana", "p1", evidence.CollectionInput{Name: "Bad",
+		Mode: evidence.ModeAll, CaseIDs: []string{one.ID}}); apperr.KindOf(err) != apperr.KindInvalid {
+		t.Fatalf("members in mode all: %v", err)
 	}
 }
 
@@ -961,13 +990,12 @@ func TestCreateProjectEnvironment(t *testing.T) {
 	mustProject(t, s.DB(), "ws", "p1", "shop", "https://github.com/acme/shop.git")
 	mustProject(t, s.DB(), "other", "p2", "theirs", "")
 	e, err := s.CreateProjectEnvironment(ctx, "ws", "ana", ps, evidence.ProjectEnvironmentInput{ProjectID: "p1",
-		Name: "qa", DisplayName: "QA", BaseURL: "https://qa.example.com/", AllowedHosts: []string{"auth.example.com"},
-		Schedule: "0 7 * * *", OnDeploy: true})
+		Name: "qa", DisplayName: "QA", BaseURL: "https://qa.example.com/", AllowedHosts: []string{"auth.example.com"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.Kind != evidence.KindProject || e.Label() != "QA" || e.BaseURL != "https://qa.example.com" || !e.OnDeploy ||
-		e.Schedule != "0 7 * * *" || len(e.AllowedHosts) != 1 || e.CreatedBy != "ana" {
+	if e.Kind != evidence.KindProject || e.Label() != "QA" || e.BaseURL != "https://qa.example.com" ||
+		len(e.AllowedHosts) != 1 || e.CreatedBy != "ana" {
 		t.Fatalf("created: %+v", e)
 	}
 	if _, err := s.CreateProjectEnvironment(ctx, "ws", "ana", ps, evidence.ProjectEnvironmentInput{ProjectID: "p1",
@@ -1045,6 +1073,47 @@ func TestCasesRunOnlyWhereTheirProjectIs(t *testing.T) {
 	sum, err := s.Summary(ctx, "ws", "p2", false)
 	if err != nil || sum.Cases != 1 {
 		t.Fatalf("summary of p2: %+v %v", sum, err)
+	}
+}
+
+// The library lists cases by key, EV-1 first, as a saved collection does: a draft built from it keeps
+// its order after saving. The case list still shows the newest first.
+func TestLibraryOrdersByKey(t *testing.T) {
+	s, _ := newStores(t)
+	ctx := context.Background()
+	mustProject(t, s.DB(), "ws", "p1", "shop", "")
+	var ids []string
+	for _, title := range []string{"Pay", "Cart", "Login"} {
+		c, err := s.CreateCase(ctx, "ws", "ana", evidence.Case{Title: title, ProjectID: "p1", Take: mustTake(t),
+			TakeSource: evidence.SourceUpload})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, c.ID)
+	}
+	lib, err := s.Library(ctx, "ws", "p1", evidence.FilterAll, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range lib.NoFeature {
+		got = append(got, r.Title)
+	}
+	if strings.Join(got, ",") != "Pay,Cart,Login" {
+		t.Fatalf("library order: %v", got)
+	}
+	col, err := s.CreateCollection(ctx, "ws", "ana", "p1", evidence.CollectionInput{Name: "smoke",
+		Mode: evidence.ModePick, CaseIDs: []string{ids[2], ids[0], ids[1]}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	members, err := s.CollectionCaseIDs(ctx, col.ID)
+	if err != nil || strings.Join(members, ",") != strings.Join(ids, ",") {
+		t.Fatalf("collection order: %v %v", members, err)
+	}
+	cases, _, err := s.ListCases(ctx, evidence.CaseFilter{WorkspaceID: "ws"})
+	if err != nil || len(cases) != 3 || cases[0].Title != "Login" {
+		t.Fatalf("case list newest first: %+v %v", cases, err)
 	}
 }
 
@@ -1407,22 +1476,47 @@ func TestLinkEnvironment(t *testing.T) {
 	}
 }
 
-func TestScheduledEnvironmentsSkipSandboxAndEmptyURL(t *testing.T) {
+func TestScheduledCollectionsNeedAnEnvironment(t *testing.T) {
 	s, ps := newStores(t)
 	ctx := context.Background()
 	mustProject(t, s.DB(), "ws", "p1", "shop", "")
-	empty := mustProjectEnv(t, s, ps, "ws", "p1", project.EnvironmentInput{Name: "local"})
-	cron := "0 3 * * *"
-	if _, err := s.UpdateEnvironment(ctx, "ws", empty.ID, evidence.EnvironmentPatch{Schedule: &cron}, ps); err != nil {
+	e := mustProjectEnv(t, s, ps, "ws", "p1", project.EnvironmentInput{Name: "staging", URL: "https://s.example.com"})
+	sb := sandboxEnv(t, s, "ws", "p1")
+	if _, err := s.CreateCollection(ctx, "ws", "ana", "p1", evidence.CollectionInput{Name: "Sb",
+		EnvironmentIDs: []string{sb.ID}}); apperr.KindOf(err) != apperr.KindInvalid {
+		t.Fatalf("a collection targeted the Sandbox: %v", err)
+	}
+	if err := s.EnsureDefaultCollections(ctx, "ws", "p1", "America/Montevideo", "es"); err != nil {
 		t.Fatal(err)
 	}
-	full, err := s.CreateEnvironment(ctx, "ws", "ana", evidence.Environment{Name: "Nightly", BaseURL: "https://a.b", Schedule: cron})
-	if err != nil {
+	if err := s.EnsureDefaultCollections(ctx, "ws", "p1", "UTC", "es"); err != nil {
 		t.Fatal(err)
 	}
-	envs, err := s.ScheduledEnvironments(ctx)
-	if err != nil || len(envs) != 1 || envs[0].ID != full.ID {
-		t.Fatalf("scheduled: %+v %v", envs, err)
+	cols, err := s.ListCollections(ctx, "ws", "p1")
+	if err != nil || len(cols) != 2 {
+		t.Fatalf("defaults: %+v %v", cols, err)
+	}
+	smoke, nightly := cols[0], cols[1]
+	if smoke.Trigger != evidence.CollectionOnDeploy || smoke.Mode != evidence.ModePick || len(smoke.CaseIDs) != 0 ||
+		len(smoke.EnvironmentIDs) != 1 || smoke.EnvironmentIDs[0] != e.ID || smoke.OnFail != evidence.OnFailTask {
+		t.Fatalf("smoke: %+v", smoke)
+	}
+	if nightly.Mode != evidence.ModeAll || nightly.Schedule != "0 3 * * *" || nightly.ScheduleTZ != "America/Montevideo" ||
+		len(nightly.EnvironmentIDs) != 0 || nightly.NextRunAt != nil {
+		t.Fatalf("nightly: %+v", nightly)
+	}
+	if got, _ := s.ScheduledCollections(ctx); len(got) != 0 {
+		t.Fatalf("a schedule with nowhere to run: %+v", got)
+	}
+	envs := []string{e.ID}
+	if _, err = s.UpdateCollection(ctx, "ws", nightly.ID, "ana", nightly.Version, evidence.CollectionPatch{EnvironmentIDs: &envs}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.UpdateCollection(ctx, "ws", nightly.ID, "ana", nightly.Version, evidence.CollectionPatch{EnvironmentIDs: &envs}); apperr.KindOf(err) != apperr.KindConflict {
+		t.Fatalf("a stale version saved: %v", err)
+	}
+	if got, _ := s.ScheduledCollections(ctx); len(got) != 1 || got[0].ID != nightly.ID {
+		t.Fatalf("scheduled: %+v", got)
 	}
 }
 

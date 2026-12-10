@@ -49,6 +49,8 @@ type RunnerReport struct {
 	OutputsError string
 	// What the runner read of the locked tests (JobSpec.TestLock); the run's post-run takes it.
 	TestFiles []runner.TestFiles
+	// Each project's branch at the run's end; the run's post-run keeps it in its stage pass.
+	Heads []runner.ProjectHead
 	// Why the runner stopped the run on its own (runner.StopDeadline, runner.StopDaemonLost).
 	StopReason string
 }
@@ -93,6 +95,9 @@ func (d *Dispatcher) RecordRunnerReport(ctx context.Context, taskID string, rep 
 	d.recordOutputsDelivery(ctx, taskID, rep)
 	if rep.Instance != "" && len(rep.TestFiles) > 0 {
 		d.runnerTests.put(rep.Instance, rep.TestFiles)
+	}
+	if rep.Instance != "" && len(rep.Heads) > 0 {
+		d.runnerHeads.put(rep.Instance, rep.Heads)
 	}
 }
 

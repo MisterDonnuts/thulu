@@ -208,6 +208,31 @@
       ]
     },
     {
+      "name": "a control column that finishes work",
+      "error": "flag_on_edge_stage",
+      "stages": [
+        {
+          "id": "backlog",
+          "label": "Backlog",
+          "position": 10,
+          "initial": true
+        },
+        {
+          "id": "dev",
+          "label": "Dev",
+          "position": 20,
+          "recheck": true
+        },
+        {
+          "id": "done",
+          "label": "Done",
+          "position": 30,
+          "terminal": true,
+          "recheck": true
+        }
+      ]
+    },
+    {
       "name": "a pull request ready in the start column",
       "error": "flag_on_edge_stage",
       "stages": [
@@ -1043,6 +1068,8 @@
     "stage_virtual": "virtual stages are never part of an edited board",
     "wip_group_invalid": "the WIP group is a radio of WIP_GROUPS",
     "default_agent_invalid": "the agent comes from the picker's list of agent names",
+    "brief_view_invalid": "the brief view is a checkbox that writes \"core\" or \"\"",
+    "return_max_lines_invalid": "the number field caps return_max_lines",
     "skip_unless_too_many": "parseSkipUnless checks it before the save",
     "skip_unless_invalid": "parseSkipUnless checks it before the save",
     "skip_unless_duplicate": "parseSkipUnless drops repeats",

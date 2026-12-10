@@ -60,6 +60,11 @@ func (d *Dispatcher) postStageRun(
 	if t != nil {
 		wsID = t.WorkspaceID
 	}
+	var laneBase map[string]string
+	if l := d.store.GetReturnLane(ctx, taskID); l != nil && l.SentTo == stage && !l.Recheck {
+		laneBase = l.Base
+	}
+	heads, returnDiff, returnErr := d.runHeads(ctx, t, instanceID, laneBase)
 	d.noteRunEnd(ctx, t, taskID, stage, runEnd{
 		WorkspaceID: wsID, Agent: agentName, ContainerID: containerID, OutputDir: outputDir,
 		Exit: exitCode, Posted: posted, Flags: flagsCreated, Stopped: stopped, StoppedBy: stoppedBy,
@@ -79,9 +84,14 @@ func (d *Dispatcher) postStageRun(
 		finished["outcome"] = outcome
 		finished["turns"] = turns
 	}
+	// Whether a later message resumes this session or starts a fresh run (resumableSession).
+	if n := runContextTokens(outputDir); n > 0 {
+		finished["context_tokens"] = n
+	}
 	if stopped {
 		finished["stopped_by"] = stoppedBy
 	}
+	addHeads(finished, heads, laneBase, returnDiff, returnErr)
 	logx.Warn(d.store.RecordEvent(ctx, taskID, EventAgentRunFinished, instanceID, "agent:"+agentName,
 		NoteOf("task.comments.run_finished_event",
 			"stage", d.stageNote(t, stage), "code", exitCode, "artifacts", posted, "flags", flagsCreated).Text(),
@@ -173,7 +183,7 @@ func (d *Dispatcher) finishStageRun(ctx context.Context, taskID string, t *Task,
 		d.settleStatus(ctx, taskID, run.Exit, run.OutputDir)
 		return
 	}
-	d.autoAdvanceStage(ctx, t, taskID, stage, run.Exit, run.OutputDir)
+	d.autoAdvanceStage(ctx, t, taskID, stage, run)
 }
 
 // Re-read the task: the finished run just wrote its session id and may have moved it.
@@ -314,6 +324,8 @@ func (d *Dispatcher) applyKickBackVerdict(ctx context.Context, t *Task, stage St
 	if verdict.fromAgent() && d.repeatedKickBack(ctx, t, stage, target, verdict) {
 		return
 	}
+	lane := verdict.fromAgent() && !redo && strings.EqualFold(strings.TrimSpace(verdict.Return), VerdictReturnHere) &&
+		d.OpenReturnLane(ctx, t, stage, target, "agent:"+verdict.Agent, string(verdict.Headline))
 	if verdict.fromAgent() {
 		req.Via, req.Actor = ViaVerdict, "agent:"+verdict.Agent
 		req.Notes = []Note{NoteOf("task.comments.verdict_kick_back",
@@ -321,6 +333,9 @@ func (d *Dispatcher) applyKickBackVerdict(ctx context.Context, t *Task, stage St
 			"reason", verdict.reasonCode())}
 	}
 	d.kickBack(ctx, t, req)
+	if lane {
+		d.AfterReturnSendBack(ctx, t, target, stage)
+	}
 }
 
 // A second send-back from stage for the same single-round reason blocks the task where it is. The
@@ -363,9 +378,9 @@ func (d *Dispatcher) handleNeedsMoreTurns(ctx context.Context, t *Task, taskID s
 	}
 }
 
-func (d *Dispatcher) autoAdvanceStage(ctx context.Context, t *Task, taskID string, stage Stage, exitCode int, outputDir string) {
-	if exitCode != 0 {
-		d.settleStatus(ctx, taskID, exitCode, outputDir)
+func (d *Dispatcher) autoAdvanceStage(ctx context.Context, t *Task, taskID string, stage Stage, run auditedRun) {
+	if run.Exit != 0 {
+		d.settleStatus(ctx, taskID, run.Exit, run.OutputDir)
 		return
 	}
 	stages := d.stagesFor(t)
@@ -386,6 +401,14 @@ func (d *Dispatcher) autoAdvanceStage(ctx context.Context, t *Task, taskID strin
 	if d.holdForApprovals(ctx, t, taskID, stage, next) {
 		return
 	}
+	var passed []Stage
+	if back := d.laneJump(ctx, t, stage, run, next); back != "" {
+		passed = d.stagesBetween(t, stage, back)
+		next, skipped = back, nil
+	}
+	if control := d.recheckTarget(ctx, t, next); control != "" && d.recheckMove(ctx, t, stage, control, next) {
+		return
+	}
 
 	// Reset before the move: HandleStageEntered sets running if it launches, and a later reset
 	// would clobber it.
@@ -400,6 +423,9 @@ func (d *Dispatcher) autoAdvanceStage(ctx context.Context, t *Task, taskID strin
 	moved := map[string]any{"from": string(stage), "to": string(next), "via": ViaAutoAdvance}
 	if len(skipped) > 0 {
 		moved["skipped"] = skipped
+	}
+	if len(passed) > 0 {
+		moved["via"], moved["passed"] = ViaReturnLane, passed
 	}
 	logx.Warn(d.store.RecordEvent(ctx, taskID, EventStageEntered, "", "octopus",
 		fmt.Sprintf("%s → %s", stage, next), moved),
@@ -457,8 +483,14 @@ func (d *Dispatcher) recordPromptFileEvent(ctx context.Context,
 type stageVerdict struct {
 	Verdict    string `yaml:"verdict"`
 	KickBackTo string `yaml:"kick_back_to,omitempty"`
-	Score      string `yaml:"score,omitempty"`
-	Reason     string `yaml:"reason,omitempty"`
+	// With kick_back: VerdictReturnHere brings the task straight back to this stage once the fix
+	// is done (return_lane.go).
+	Return string `yaml:"return,omitempty"`
+	// In a return lane: VerdictScopeGrew says the fix outgrew a quick round, so the task walks the
+	// board instead of jumping back.
+	Scope  string `yaml:"scope,omitempty"`
+	Score  string `yaml:"score,omitempty"`
+	Reason string `yaml:"reason,omitempty"`
 	// The optional fields for people and the next stage (headline, needs_person, delta, next).
 	verdictFacts `yaml:",inline"`
 	// What follows the front matter: the feedback the target stage reads.

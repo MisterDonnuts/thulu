@@ -358,6 +358,17 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           </div>
         </Panel>
 
+        <Panel icon="monitor" title={t("project.show_changes.title")} id="show-changes" hidden>
+          <div class="form-stack">
+            <Check
+              id="sc-on"
+              label={t("project.show_changes.label")}
+              hint={t("project.show_changes.hint")}
+            />
+            <p class="panel-lede" id="sc-locked" hidden>{t("project.show_changes.locked")}</p>
+          </div>
+        </Panel>
+
         <Panel icon="eye" title={t("project.deploy_watches.title")} id="dw-panel">
           <p class="panel-lede">{t("project.deploy_watches.intro")}</p>
           <Table compact stack bodyId="dw-body" cols={deployWatchColumns()} />
@@ -1099,7 +1110,8 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
   </style>
 
   <script>
-    import { requireAuth } from "../lib/auth";
+    import { requireAuth, sessionInfo } from "../lib/auth";
+    import { roleWithin } from "../lib/api-keys";
     import { t } from "../i18n";
     import { runnerPlace } from "../lib/project-runner-place";
     import { runnerBadgeHTML } from "../lib/runners";
@@ -1275,6 +1287,8 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         release_mode?: string;
         release_environment?: string;
         gates_profile?: Record<string, unknown>;
+        // A project whose code lives on a runner: whether runs send its changes to Thulu.
+        show_changes?: boolean;
         stage_template: Record<string, string>;
         github_installation_id?: number;
         source?: string;
@@ -1829,8 +1843,45 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           : "";
         renderTemplate(project.stage_template || {});
         renderGhAppRow();
+        void renderShowChanges();
         void place.render(project).then(renderHeader);
       }
+
+      // "Mostrar los cambios en Thulu": only for code on a machine, and only an admin may change it
+      // (PATCH /projects/{id} is admin-only).
+      async function renderShowChanges() {
+        if (!project) return;
+        const panel = $("show-changes");
+        panel.hidden = project.source !== "runner";
+        if (panel.hidden) return;
+        const box = $("sc-on") as HTMLInputElement;
+        box.checked = !!project.show_changes;
+        const canEdit = roleWithin("admin", (await sessionInfo())?.role);
+        box.disabled = !canEdit;
+        $("sc-locked").hidden = canEdit;
+        // The Cambios tab links here; the anchor jump ran while the panel was still hidden.
+        if (location.hash === "#show-changes") panel.scrollIntoView({ block: "start" });
+      }
+
+      async function saveShowChanges() {
+        if (!project) return;
+        const box = $("sc-on") as HTMLInputElement;
+        const want = box.checked;
+        box.disabled = true;
+        try {
+          project = await api.patch<Project>(`/projects/${projectID}`, { show_changes: want });
+          toast(
+            want ? t("project.show_changes.saved_on") : t("project.show_changes.saved_off"),
+            "ok",
+          );
+        } catch (e) {
+          box.checked = !want;
+          toast(t("project.settings.save_failed", { error: errText(e) }), "err", 4500);
+        } finally {
+          box.disabled = false;
+        }
+      }
+      ($("sc-on") as HTMLInputElement).addEventListener("change", () => void saveShowChanges());
 
       const place = runnerPlace(
         {
@@ -3581,7 +3632,11 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       const TAB_IDS = ["overview", "environments", "repo", "settings"] as const;
       type TabID = (typeof TAB_IDS)[number];
       // The infra cache table and the sandboxes page link to #init-script.
-      const SECTION_TAB: Record<string, TabID> = { "init-script": "repo" };
+      // The Cambios tab of a runner project links to #show-changes.
+      const SECTION_TAB: Record<string, TabID> = {
+        "init-script": "repo",
+        "show-changes": "settings",
+      };
 
       function tabFromHash(): TabID {
         const h = location.hash.replace(/^#/, "");

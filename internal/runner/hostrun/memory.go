@@ -341,27 +341,43 @@ func (r *Runner) checkFloor() {
 		"used", sizeText(largest.usedMB()))})
 }
 
-// admission is whether the runner claims runs, as its last memory check found it.
+// admission is whether the runner claims runs, as its last memory and disk checks found it.
 type admission struct {
-	mu          sync.Mutex
-	known       bool
-	paused      bool
+	mu     sync.Mutex
+	known  bool
+	paused bool
+	// The pause is the disk's: availableMB and minFreeMB are then the disk's free and minimum.
+	disk        bool
 	availableMB int64
 	minFreeMB   int64
 	since       time.Time
 	probeFailed bool
+	// The free disk could not be read once; said in the log once.
+	diskProbeFailed bool
 }
 
-// admit tells whether the runner may claim a run now: not while the machine has less memory
-// available than min_free_memory_mb. It logs, and reports to the daemon, only when that changes.
+// admit tells whether the runner may claim a run now: not while the disk has less free than
+// min_free_disk_mb, nor while the machine has less memory available than min_free_memory_mb. It
+// logs, and reports to the daemon, only when that changes.
 func (r *Runner) admit() bool {
+	if short, free, minDisk := r.diskShort(); short {
+		r.noteAdmission(true, true, free, minDisk)
+		return false
+	}
 	minFree := r.cfg.minFreeMB()
 	if minFree <= 0 {
+		r.adm.mu.Lock()
+		diskPaused := r.adm.paused && r.adm.disk
+		r.adm.mu.Unlock()
+		if diskPaused {
+			// The disk came back and memory is not checked: say so once, then report nothing.
+			r.noteAdmission(false, true, 0, 0)
+		}
 		return true
 	}
 	avail, err := r.memory().AvailableMB()
-	r.adm.mu.Lock()
 	if err != nil {
+		r.adm.mu.Lock()
 		first := !r.adm.probeFailed
 		r.adm.probeFailed = true
 		r.adm.mu.Unlock()
@@ -371,26 +387,40 @@ func (r *Runner) admit() bool {
 		return true
 	}
 	paused := avail < minFree
-	changed := !r.adm.known || r.adm.paused != paused
+	r.noteAdmission(paused, false, avail, minFree)
+	return !paused
+}
+
+// noteAdmission records what admit found: paused or not, whether for the disk, and the free and
+// minimum it compared. It logs and reports to the daemon only a change.
+func (r *Runner) noteAdmission(paused, disk bool, avail, minFree int64) {
+	r.adm.mu.Lock()
+	wasDisk := r.adm.disk
+	changed := !r.adm.known || r.adm.paused != paused || (paused && r.adm.disk != disk)
 	tell := changed && (paused || r.adm.known)
 	r.adm.availableMB, r.adm.minFreeMB = avail, minFree
 	if changed {
 		r.adm.since = time.Now().UTC()
 	}
-	r.adm.known, r.adm.paused = true, paused
+	r.adm.known, r.adm.paused, r.adm.disk = true, paused, paused && disk
 	r.adm.mu.Unlock()
-	if tell {
-		key := "hostrun.log.admission_resumed"
-		if paused {
-			key = "hostrun.log.admission_paused"
-		}
-		log.Printf("[runner] %s", i18n.Log(key, "available", sizeText(avail), "min", sizeText(minFree)))
-		select {
-		case r.pushInv <- struct{}{}:
-		default:
-		}
+	if !tell {
+		return
 	}
-	return !paused
+	switch {
+	case paused && disk:
+		log.Printf("[runner] %s", i18n.Log("hostrun.log.admission_paused_disk", "free", sizeText(avail), "min", sizeText(minFree)))
+	case paused:
+		log.Printf("[runner] %s", i18n.Log("hostrun.log.admission_paused", "available", sizeText(avail), "min", sizeText(minFree)))
+	case wasDisk:
+		log.Printf("[runner] %s", i18n.Log("hostrun.log.admission_resumed_disk"))
+	default:
+		log.Printf("[runner] %s", i18n.Log("hostrun.log.admission_resumed", "available", sizeText(avail), "min", sizeText(minFree)))
+	}
+	select {
+	case r.pushInv <- struct{}{}:
+	default:
+	}
 }
 
 // admissionState is what the runner reports about admit; nil before its first check.
@@ -402,7 +432,10 @@ func (r *Runner) admissionState() *runner.AdmissionState {
 	}
 	st := &runner.AdmissionState{State: runner.AdmissionAccepting, AvailableMB: r.adm.availableMB,
 		MinFreeMB: r.adm.minFreeMB, Since: r.adm.since}
-	if r.adm.paused {
+	switch {
+	case r.adm.paused && r.adm.disk:
+		st.State = runner.AdmissionPausedLowDisk
+	case r.adm.paused:
 		st.State = runner.AdmissionPausedLowMemory
 	}
 	return st
@@ -418,6 +451,8 @@ func (r *Runner) logMemory() {
 		{"run_memory_limit_mb", limit},
 		{"min_free_memory_mb", r.cfg.minFreeMB()},
 		{"machine_memory_floor_mb", r.cfg.machineFloorMB()},
+		{"min_free_disk_mb", r.cfg.minFreeDiskMB()},
+		{"machine_disk_floor_mb", r.cfg.machineDiskFloorMB()},
 	}
 	for _, c := range checks {
 		if c.value < 0 {

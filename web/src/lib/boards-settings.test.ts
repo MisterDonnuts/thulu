@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("astro:transitions/client", () => ({ navigate: vi.fn() }));
 
-import { boardMenuEntries } from "./boards-settings";
+import { behaviorChips, boardMenuEntries } from "./boards-settings";
+import { blankStage } from "./board-editor";
 import { isMenuItem, isMenuSep, menuItemsHTML } from "./ui";
 
 const acts = (entries: ReturnType<typeof boardMenuEntries>) =>
@@ -36,5 +37,16 @@ describe("boardMenuEntries", () => {
     expect(acts(boardMenuEntries({ default: true }, { canEdit: false, inDetail: false }))).toEqual([
       "open",
     ]);
+  });
+});
+
+describe("behaviorChips", () => {
+  it("names a control column, the short brief and a quick round limit", () => {
+    const st = { ...blankStage("review", "Review", "#888"), recheck: true, brief_view: "core" };
+    expect(behaviorChips(st)).toEqual(["Control", "Short brief"]);
+    expect(behaviorChips({ ...st, return_max_lines: 120 })).toContain(
+      "Quick round up to 120 lines",
+    );
+    expect(behaviorChips(blankStage("dev", "Dev", "#888"))).toEqual([]);
   });
 });

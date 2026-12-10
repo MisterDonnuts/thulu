@@ -196,6 +196,8 @@
     "decode_covers": "leer los criterios que cubre el caso {case}",
     "decode_needs": "leer lo que necesita la corrida {run}",
     "encode_needs": "codificar lo que necesita la corrida",
+    "decode_heads": "leer el código sobre el que se registró la corrida {run}",
+    "encode_heads": "codificar el código sobre el que se registró la corrida",
     "import_criteria": "importar los criterios de aceptación de la tarea {task}",
     "import_criterion": "importar criterio: la clave {key:%q} no es AC-n",
     "list_criteria": "listar los criterios de aceptación de la tarea {task}",
@@ -227,7 +229,22 @@
     "skip_not_skipped": "la tarea no saltea la columna {stage}",
     "skip_return_released": "la tarea ya liberó su rama y su worktree, así que no puede volver a {stage}; abrí una tarea nueva",
     "skip_add_refiner_only": "sólo el agente de la columna de refinamiento ({stage}) o una persona pueden saltear una columna; vos podés quitar un salteo, con un motivo",
-    "skip_remove_own_task": "una corrida quita salteos sólo de la tarea en la que trabaja; dejá un comentario en esa tarea"
+    "skip_remove_own_task": "una corrida quita salteos sólo de la tarea en la que trabaja; dejá un comentario en esa tarea",
+    "return_lane_no_diff": "la corrida no informó qué cambió su rama",
+    "verdict_input_verdict": "verdict tiene que ser continue, kick_back o block, no \"{verdict}\"",
+    "verdict_input_kick_back_to_alone": "kick_back_to va sólo con verdict: kick_back",
+    "verdict_input_kick_back_to": "kick_back_to {stage} no es una columna anterior a la que esta corrida pueda devolver la tarea; elegí una de: {columns}",
+    "verdict_input_return": "return sólo acepta \"here\", no \"{value}\"",
+    "verdict_input_return_alone": "return: here va sólo con verdict: kick_back",
+    "verdict_input_scope": "scope sólo acepta \"grew\", no \"{value}\"",
+    "verdict_input_reason": "reason {reason} no es ninguno de: {reasons}",
+    "verdict_input_block_ask": "verdict: block necesita ask: lo que necesitás de una persona, en una o dos oraciones",
+    "verdict_input_delta": "delta tiene que ser un texto o una lista de textos",
+    "verdict_input_needs_person_ask": "el ítem {n} de needs_person no tiene ask",
+    "verdict_input_needs_person_why": "ítem {n} de needs_person: why {why} no es ninguno de: {whys}",
+    "verdict_input_body": "body está vacío: escribí las 3 a 15 líneas que lee la etapa siguiente",
+    "verdict_input_round_trip": "el veredicto no se pudo volver a leer después de escribirlo",
+    "verdict_input_separator": "ningún campo puede tener \"---\": ahí termina el front matter de verdict.md"
   },
   "log": {
     "release_queued_cases": "sacar de la cola los casos de la tarea {task}",
@@ -261,6 +278,7 @@
     "record_system_message": "guardar el mensaje del sistema de la tarea {task}",
     "steer_run": "mandarle el mensaje al run {run} de la tarea {task}",
     "persist_session": "guardar la sesión del motor de la tarea {task}",
+    "resume_fresh": "tarea {task}: {agent} arranca una corrida nueva en vez de retomar su sesión (inactiva hace {idle}, {tokens} tokens de contexto)",
     "steer_comment": "mandarle el comentario {comment} al run {run}",
     "record_comment_notice": "registrar el aviso de comentario de la tarea {task}",
     "notify_unblocked_failed": "avisar a las dependientes de {task}: {err}",
@@ -396,7 +414,14 @@
     "free_deferred_live_run": "la tarea {task} entró en {stage} con una corrida del grupo {group} todavía trabajando: su sandbox y sus worktrees se liberan cuando esa corrida termine",
     "record_auditor_skipped": "registrar el evento de auditoría salteada de la tarea {task}",
     "audit_diff_unread": "tarea {task}: las señales del auditor no pudieron leer el diff del proyecto {project}: {err}",
-    "read_relaunch": "leer el último relanzamiento de la tarea {task}"
+    "read_relaunch": "leer el último relanzamiento de la tarea {task}",
+    "stage_pass_read": "leer la última pasada de la etapa {stage} de la tarea {task}",
+    "return_lane_read": "leer la vuelta directa de la tarea {task}",
+    "return_lane_write": "guardar la vuelta directa de la tarea {task}",
+    "return_lane_clear": "borrar la vuelta directa de la tarea {task}",
+    "list_comments_for_notice": "listar los comentarios de la tarea {task} para un aviso a la corrida",
+    "note_not_live": "avisar en el hilo {thread} de la tarea {task} que la corrida no lo va a leer en vivo",
+    "recheck_advance_failed": "volver la tarea {task} a la etapa de control para revisar de nuevo"
   },
   "prompts": {
     "earlier_messages_trimmed": "…(mensajes anteriores recortados)\n\n",
@@ -405,7 +430,9 @@
     "pr_footer_force": "\n\n_Lo abrió Thulu desde Forzar PR en la tarea._",
     "pr_footer_fallback": "\n\n_Lo abrió Thulu cuando la tarea entró a {stage}: ningún agente había abierto un PR._",
     "pr_body_task": "Tarea: `{id}`\n\n",
-    "pr_body_workflow_notes": "---\n\n## Notas del flujo\n\n"
+    "pr_body_workflow_notes": "---\n\n## Notas del flujo\n\n",
+    "reply_notice": "**{author} respondió en un hilo que empezó {root_author} en la tarea.** El hilo arranca con:\n\n{root}\n\n**La respuesta:**\n\n{quote}",
+    "the_agent": "El agente"
   },
   "comments": {
     "stop_ask_cut": "El pedido del veredicto de @{agent} pasaba de {max} caracteres: Comments muestra su primera frase.",
@@ -577,7 +604,17 @@
     "skips_refused_entries": "Se rechazaron algunas entradas de la lista `skip:` de `flags.yaml`, así que esas columnas corren:\n{list}",
     "skip_removed_system": "**{stage}** corre igual: la tarea ya no la saltea.\n\n{reason}",
     "run_deadline_exceeded_rearmed": "**{agent}** pasó el límite de {minutes} minutos (`agent.max_run_minutes`) contado desde su arranque y se lo frenó (instancia `{instance}`).",
-    "auditor_skipped_event": "{stage} · sin auditoría de {agent}: ninguna señal ({checks})"
+    "auditor_skipped_event": "{stage} · sin auditoría de {agent}: ninguna señal ({checks})",
+    "return_lane_opened": "Cuando termine **{stage}**, la tarea vuelve directo a **{back}**.",
+    "return_lane_back": "El arreglo quedó chico: la tarea vuelve directo a **{stage}**. Las columnas de control que pasa por alto revisan lo que cambió antes de que salga de ellas.",
+    "return_lane_grew": "{agent} dijo que el arreglo creció más allá de una vuelta rápida: la tarea camina el tablero en vez de volver directo a **{stage}**.",
+    "return_lane_too_big": "El arreglo cambió {lines} líneas de producción, más de las {max} que permite una vuelta rápida: la tarea camina el tablero en vez de volver directo a **{stage}**.",
+    "return_lane_unmeasured": "Thulu no pudo medir el arreglo ({err}): la tarea camina el tablero en vez de volver directo a **{stage}**.",
+    "recheck_before_leaving": "**{stage}** no vio el código que la tarea tiene ahora: corre una vez más sobre lo que cambió y después la tarea sigue a **{next}**.",
+    "recheck_passed": "**{checked}** vio lo que cambió y lo dejó pasar: la tarea sigue a **{stage}**.",
+    "not_live_unsteerable": "**{agent}** está corriendo pero no puede leer mensajes en medio de la corrida, así que esta corrida no lo va a ver. La próxima corrida de esta tarea lo lee en su brief.",
+    "not_live_refused": "**{agent}** no pudo recibir esto en medio de la corrida, así que esta corrida no lo va a ver. La próxima corrida de esta tarea lo lee en su brief.",
+    "not_live_no_run": "Ahora no hay ningún agente de etapa corriendo en esta tarea. La próxima corrida de etapa lo lee en su brief."
   },
   "hints": {
     "steered_after_turn": "El agente lo lee al terminar el turno en curso.",

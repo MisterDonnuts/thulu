@@ -48,6 +48,13 @@
   --badge-bg: var(--color-special-bg);
   color: var(--color-special);
 }
+/* The app's blue accent, for a chip that matches an accent band or link (badge-accent is the
+   violet "special" family). */
+.badge-primary {
+  --badge-line: var(--accent-line);
+  --badge-bg: var(--accent-soft);
+  color: var(--accent);
+}
 /* --fg-3 on the chip fill is under 4.5:1 in dark. */
 .badge-muted {
   --badge-bg: var(--color-fill-chip);

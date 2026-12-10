@@ -106,6 +106,13 @@ export interface ConversationHost {
   onError?: (err: { code?: string; message: string; status: number }) => boolean;
   draft?: string;
   onDraft?: (text: string) => void;
+  // "plain": the conversation as two people talking. No author line or avatar, no tool steps, no
+  // effect chips, no footer; a brief shows as the person's own words (meta.what). Pruebas → Nuevo caso.
+  variant?: "plain";
+  // Forwarded to the composer: "steer" sends a message typed during a turn as a steer.
+  sendMode?: "steer";
+  // The composer's placeholder, instead of "Message <agent>" (a view that names no agent).
+  placeholder?: string;
 }
 
 const toast = makeToast(4000);
@@ -142,6 +149,10 @@ export class ChatConversation {
   private readonly offs: Array<() => void> = [];
   private destroyed = false;
   private handoff: ConversationHost["handoffFrom"];
+  // Turns whose narration this feed already shows (plain variant).
+  private readonly notesFor = new Set<string>();
+  // queue_changed events so far: a queued answer older than one of them has nothing to add.
+  private queueEvents = 0;
 
   constructor(parent: HTMLElement, host: ConversationHost) {
     this.host = host;
@@ -149,7 +160,7 @@ export class ChatConversation {
     this.agent = host.chat?.agent_type ?? host.agent;
     this.handoff = host.handoffFrom;
     this.feed = document.createElement("div");
-    this.feed.className = "cx-feed";
+    this.feed.className = host.variant === "plain" ? "cx-feed cx-feed-plain" : "cx-feed";
     this.feed.setAttribute("role", "log");
     this.feed.setAttribute("aria-live", "polite");
     this.banner = document.createElement("p");
@@ -162,7 +173,8 @@ export class ChatConversation {
       started: false,
       commands: host.commands,
       placeholder: this.placeholder(),
-      livePlaceholder: t("chat.composer.placeholder_live"),
+      // A steer goes out at once: "sends when the turn ends" would be wrong.
+      livePlaceholder: host.sendMode === "steer" ? undefined : t("chat.composer.placeholder_live"),
       value: host.draft,
       onSubmit: (text, refs, mode) => this.send(text, refs, mode),
       onAgent: (type) => this.pickAgent(type),
@@ -170,6 +182,8 @@ export class ChatConversation {
       onTask: (task) => host.onTask?.(task),
       onUnqueue: (id) => void this.unqueue(id),
       onInput: (text) => host.onDraft?.(text),
+      sendMode: host.sendMode,
+      plain: host.variant === "plain",
     });
     parent.append(this.feed, this.banner);
     this.composer.mount(parent);
@@ -231,7 +245,11 @@ export class ChatConversation {
   }
 
   sendText(text: string): Promise<boolean> {
-    return this.send(text, [], this.live ? "queue" : "");
+    return this.send(text, [], this.composer.enterMode());
+  }
+
+  private get plain(): boolean {
+    return this.host.variant === "plain";
   }
 
   setBanner(html: string): void {
@@ -249,6 +267,7 @@ export class ChatConversation {
   }
 
   private placeholder(): string {
+    if (this.host.placeholder) return this.host.placeholder;
     return this.chat || this.handoff
       ? t("chat.composer.placeholder_agent", { agent: this.agent })
       : t("chat.composer.placeholder_new");
@@ -274,6 +293,7 @@ export class ChatConversation {
     this.msgs = msgs;
     this.stopLive();
     this.feed.innerHTML = "";
+    this.notesFor.clear();
     if (!msgs.length && !actions.length) await this.renderEmpty();
     for (const item of chatTimeline(msgs, actions)) {
       if ("msg" in item) this.appendMsg(item.msg);
@@ -287,6 +307,12 @@ export class ChatConversation {
       if (last) this.startLive(last.id, Date.parse(last.created_at) || Date.now());
     }
     upgradeTaskIDs(this.feed);
+    this.scrollToEnd();
+  }
+
+  // The feed was hidden (a narrow view's other tab) while messages arrived: a hidden element does not
+  // scroll, so catch up to the latest message unless the person had scrolled up.
+  revealed(): void {
     this.scrollToEnd();
   }
 
@@ -346,11 +372,17 @@ export class ChatConversation {
 
   private appendUser(m: ChatMsg): void {
     const meta: Partial<Record<string, string>> = m.metadata ?? {};
+    if (this.plain && meta.brief === "evidence_new_case") {
+      this.add(chatUserHTML({ text: meta.what ?? m.text, at: m.created_at, id: m.id }));
+      return;
+    }
     if (isMentionBrief(m) || meta.brief) {
       const lead =
         meta.brief === "evidence_recording"
           ? t("chat.brief.evidence_recording", { key: meta.case ?? "", env: meta.env ?? "" })
-          : t("chat.brief.summary");
+          : meta.brief === "evidence_new_case"
+            ? t("chat.brief.evidence_new_case", { env: meta.env ?? "" })
+            : t("chat.brief.summary");
       this.add(
         `<div class="cx-steps-wrap" data-id="${esc(m.id)}">${chatStepsHTML({ summaryHTML: `<span>${esc(lead)}</span>`, bodyHTML: `<div class="cx-answer">${md(m.text)}</div>` })}</div>`,
       );
@@ -365,8 +397,19 @@ export class ChatConversation {
     const agent = this.chat?.agent_type ?? this.agent;
     const turnID = meta.turn_id ?? "";
     if (meta.error === "true") {
-      const html = `<div class="cx-turn" data-id="${esc(m.id)}" data-turn-of="${esc(turnID)}">${chatWhoHTML(agent)}${chatFailHTML({ text: m.text, canceled: meta.canceled === "true", transcript: !!turnID })}</div>`;
+      // A plain conversation shows messages only: a stop (Pausar, or a steer that cut the turn) is
+      // the person's own doing, and the view around it already says it is paused.
+      if (this.plain && meta.canceled === "true") return this.restoreNotes(turnID, true);
+      const who = this.plain ? "" : chatWhoHTML(agent);
+      const html = `<div class="cx-turn" data-id="${esc(m.id)}" data-turn-of="${esc(turnID)}">${who}${chatFailHTML({ text: m.text, canceled: meta.canceled === "true", transcript: !this.plain && !!turnID })}</div>`;
       this.add(html);
+      return;
+    }
+    if (this.plain) {
+      this.restoreNotes(turnID);
+      this.add(
+        `<div class="cx-turn" data-id="${esc(m.id)}" data-turn-of="${esc(turnID)}"><div class="cx-answer">${md(m.text)}</div></div>`,
+      );
       return;
     }
     const { calls, omitted } = replyTools(m);
@@ -398,6 +441,29 @@ export class ChatConversation {
     this.add(
       `<div class="cx-turn" data-id="${esc(m.id)}" data-turn-of="${esc(turnID)}">${chatWhoHTML(agent)}${stepsHTML}<div class="cx-answer">${md(m.text)}</div>${fx}${foot}</div>`,
     );
+  }
+
+  // A plain chat read back from its messages gets the agent's narration of each turn from the turn's
+  // transcript: a place holds the turn's spot in the feed and fills when the transcript comes. A
+  // turn whose live view already kept its notes in this feed has nothing to fetch.
+  private restoreNotes(turnID: string, stopped = false): void {
+    if (!turnID || !this.chat || this.notesFor.has(turnID)) return;
+    this.notesFor.add(turnID);
+    const place = this.add(
+      `<div class="cx-turn cx-notes" data-notes-of="${esc(turnID)}" hidden></div>`,
+    );
+    const chatID = this.chat.id;
+    void api
+      .get<{ lines: string[] }>(`/chats/${chatID}/turns/${encodeURIComponent(turnID)}/transcript`)
+      .then((r) => {
+        if (this.destroyed || this.chatID() !== chatID || !place.isConnected) return;
+        const notes = LiveTurn.notesHTML(r.lines, md, stopped);
+        if (!notes.length) return place.remove();
+        place.innerHTML = notes.map((h) => `<div class="cx-answer cx-note">${h}</div>`).join("");
+        place.hidden = false;
+        this.scrollToEnd();
+      })
+      .catch(() => place.remove());
   }
 
   private async loadSteps(d: HTMLDetailsElement): Promise<void> {
@@ -449,21 +515,47 @@ export class ChatConversation {
       agent: this.chat.agent_type,
       live: true,
       answer: true,
+      notes: this.plain,
       startedAt,
       md,
       onStop: () => void this.cancel(),
       onChange: () => this.scrollToEnd(),
     });
     view.el.dataset.liveTurn = turnID;
+    if (this.plain) {
+      // Only the answer as it streams: the tool lines and the agent's name stay out.
+      view.el.querySelector(":scope > .cx-who")?.remove();
+      view.el.querySelector(":scope > details")?.remove();
+    }
     this.feed.querySelector(".cx-empty")?.remove();
     this.feed.appendChild(view.el);
     const off = events.subscribe(chatTurnTopic(chatID, turnID), (f: Frame) => {
       if (f.type === FRAME_RESET) return;
-      if (f.type === "line") view.line(String(f.data ?? ""));
+      if (f.type === "line") view.queue(String(f.data ?? ""));
     });
     this.live = { turnID, view, off };
     this.composer.setLive(true);
     this.scrollToEnd();
+  }
+
+  // The plain chat keeps the agent's narration once its turn ends: the notes stay in the feed, above
+  // the message that ends the turn, instead of leaving with the live turn. A stopped turn has no
+  // message: its last line is narration too.
+  private keepNotes(stopped: boolean): void {
+    if (!this.plain || !this.live) return;
+    // Lines still waiting for a frame draw now: a machine that sends the turn's lines only at its
+    // end sends them right before the message, and the notes would leave with the live turn.
+    this.live.view.settle();
+    if (stopped) this.live.view.keepLastAsNote();
+    // This feed followed the turn: its message needs no transcript for the narration.
+    this.notesFor.add(this.live.turnID);
+    const notes = this.live.view.el.querySelectorAll(":scope > .cx-note");
+    if (!notes.length) return;
+    const wrap = document.createElement("div");
+    wrap.className = "cx-turn cx-notes";
+    wrap.dataset.notesOf = this.live.turnID;
+    wrap.append(...notes);
+    this.live.view.el.before(wrap);
   }
 
   private stopLive(): void {
@@ -491,7 +583,10 @@ export class ChatConversation {
         const m = ev.message;
         if (!m) return;
         if (m.role === "user") this.feed.querySelector(".cx-user[data-pending]")?.remove();
-        if (m.role === "assistant" && this.live) this.stopLive();
+        if (m.role === "assistant" && this.live) {
+          this.keepNotes(m.metadata?.canceled === "true");
+          this.stopLive();
+        }
         if (!this.msgs.some((x) => x.id === m.id)) this.msgs.push(m);
         this.appendMsg(m);
         this.restarted();
@@ -510,6 +605,7 @@ export class ChatConversation {
         if (!this.live) this.composer.setLive(false);
         return;
       case "queue_changed":
+        this.queueEvents++;
         this.chat.queue = ev.queue ?? [];
         this.composer.setQueue(this.chat.queue ?? []);
         return;
@@ -570,7 +666,7 @@ export class ChatConversation {
   private async retry(turnEl: HTMLElement | null): Promise<void> {
     const text = this.userTextOf(turnEl);
     if (!text) return;
-    await this.send(text, [], this.live ? "queue" : "");
+    await this.send(text, [], this.composer.enterMode());
   }
 
   private async showTranscript(turnEl: HTMLElement | null, btn: HTMLElement): Promise<void> {
@@ -650,8 +746,14 @@ export class ChatConversation {
       this.host.onCreated?.(created);
     }
     const chat = this.chat;
+    // A steer in a view that only steers (Nuevo caso) shows as the person's bubble at once: it goes
+    // out first, so there is no queue to show it in.
+    const steerOnly = mode === "steer" && this.host.sendMode === "steer";
     const pending =
-      mode === "" || !this.live ? this.add(chatUserHTML({ text, pending: true })) : null;
+      mode === "" || !this.live || steerOnly
+        ? this.add(chatUserHTML({ text, pending: true }))
+        : null;
+    const eventsBefore = this.queueEvents;
     this.scrollToEnd(true);
     const body: Record<string, unknown> = { text };
     if (mode) body.mode = mode;
@@ -664,7 +766,12 @@ export class ChatConversation {
       );
       const queued = r.queued;
       if (queued) {
+        // The steer's bubble stays until the turn that takes it adds the real one.
+        if (steerOnly) return true;
         pending?.remove();
+        // The queue's own events can beat this answer here: once one came, the chat's queue is
+        // newer than this answer (the turn may have taken the message already) and stays as is.
+        if (this.queueEvents !== eventsBefore) return true;
         chat.queue = [...(chat.queue ?? []).filter((q) => q.id !== queued.id), queued];
         this.composer.setQueue(chat.queue);
         return true;
@@ -692,8 +799,9 @@ export class ChatConversation {
             }
           : { message: t("chat.errors.offline_send"), status: 0 };
       if (err.status === 409 && mode === "") {
-        // A turn started between the click and the request: wait in line instead.
-        return this.send(text, refs, "queue");
+        // A turn started between the click and the request: wait in line instead, or cut in where
+        // the view only steers.
+        return this.send(text, refs, this.host.sendMode === "steer" ? "steer" : "queue");
       }
       if (!this.host.onError?.(err)) toast(err.message || t("chat.errors.offline_send"), "err");
       return false;

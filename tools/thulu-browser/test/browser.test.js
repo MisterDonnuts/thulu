@@ -141,7 +141,8 @@ test("a live take films the actions, keeps secrets out, and publishes to the tas
 
   const take = JSON.parse(textOf(await call("evidence_get_take", { take_id: idIn(done, "take_id") })));
   assert.equal(take.base_url, origin(v1));
-  assert.deepEqual(take.steps[0], { kind: "goto", url: "/" }, "the page the take started on is written first");
+  assert.deepEqual(take.steps[0], { kind: "goto", url: "/", label: `Open ${origin(v1)}/` },
+    "the page the take started on is written first, labelled as the live view shows it");
   assert.equal(take.steps[1].url, "/checkout?x=1", "same-origin navigation is stored as a path");
   assert.equal(take.steps[3].secret, "password");
   assert.doesNotMatch(JSON.stringify(take), /hunter2/);
@@ -175,6 +176,35 @@ test("a live take films the actions, keeps secrets out, and publishes to the tas
     report_id: "rep1",
     capture_attachment_ids: [idOf("image/png")],
   }], "two verdicts of TC-1 make one run; TC-1a is not a case of the task");
+  await s.context.close();
+});
+
+test("a take tells viewers it started before its first step, and opening that page again is the same step", { skip }, async () => {
+  const s = await session();
+  const h = mod.evidenceHandlers({ requireSession: () => s });
+  const call = (name, args) => mod.callerKey.run("run-key", () => h[name]({ session_id: "reopen", ...args }));
+  const { busFor } = await import("../lib/live-bus.js");
+  const seen = [];
+  const off = busFor("reopen").subscribe((event, data) => seen.push({ event, data }));
+
+  await call("evidence_start", { title: "Reopen" });
+  const started = seen.findIndex((e) => e.event === "take" && e.data.state === "started");
+  const opening = seen.findIndex((e) => e.event === "step");
+  assert.ok(started >= 0 && started < opening, "take started goes out before the opening step");
+  assert.equal(seen[opening].data.index, 1);
+
+  await mod.recordAction(s, "goto", { url: `${origin(v1)}/`, label: "Open the shop" });
+  const relabel = seen.filter((e) => e.event === "step").at(-1);
+  assert.deepEqual([relabel.data.index, relabel.data.label], [1, "Open the shop"], "the opening keeps its place");
+  const starts = seen.filter((e) => e.event === "step_start" && e.data.kind === "goto");
+  assert.equal(starts.at(-1).data.index, 1, "the step on camera is announced at the opening's index");
+  await mod.recordAction(s, "click", { selector: "#btn-8f3a91c2d7", label: "Apply it" });
+
+  const done = await call("evidence_finish", {});
+  off();
+  const take = JSON.parse(textOf(await call("evidence_get_take", { take_id: idIn(done, "take_id") })));
+  assert.deepEqual(take.steps.map((st) => [st.kind, st.url ?? "", st.label]),
+    [["goto", "/", "Open the shop"], ["click", "", "Apply it"]], "the page is opened once");
   await s.context.close();
 });
 

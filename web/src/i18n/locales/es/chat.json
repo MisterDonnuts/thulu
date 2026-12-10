@@ -135,6 +135,7 @@
   },
   "brief": {
     "evidence_recording": "Grabando {key} en {env}",
+    "evidence_new_case": "Caso nuevo en {env}",
     "summary": "Contexto que recibió el agente"
   },
   "commands": {
@@ -217,10 +218,22 @@
     "shrink": "Volver a panel"
   },
   "live": {
+    "loading": "Cargando…",
     "starting": "Arrancando",
     "stop": "Frenar",
     "stopped": "Frenaste el turno. Lo que ya hizo queda arriba.",
-    "thinking": "Pensando"
+    "thinking": "Pensando",
+    "wait": {
+      "agents": { "one": "{count} subagente", "other": "{count} subagentes" },
+      "both": "Esperando {a} y {b}",
+      "one": "Esperando {what}",
+      "resuming": "Retomando",
+      "tasks": {
+        "one": "{count} tarea en segundo plano",
+        "other": "{count} tareas en segundo plano"
+      },
+      "wakeup": "Esperando para retomar a la hora que fijó el agente"
+    }
   },
   "mcp": {
     "browser": "navegador",

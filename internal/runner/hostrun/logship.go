@@ -21,9 +21,9 @@ const (
 )
 
 type logShipper struct {
-	ctx    context.Context
-	client *Client
-	jobID  string
+	ctx   context.Context
+	send  func(ctx context.Context, chunk []byte) error
+	jobID string
 
 	mu      sync.Mutex
 	buf     bytes.Buffer
@@ -33,7 +33,25 @@ type logShipper struct {
 }
 
 func newLogShipper(ctx context.Context, c *Client, jobID string) *logShipper {
-	s := &logShipper{ctx: ctx, client: c, jobID: jobID, timeout: logShipTimeout, stop: make(chan struct{}), done: make(chan struct{})}
+	return startShipper(ctx, jobID, func(ctx context.Context, chunk []byte) error {
+		return c.Log(ctx, jobID, chunk)
+	})
+}
+
+// newStdoutShipper sends a chat turn's engine output as it prints, each chunk with the bytes sent
+// before it. A chunk that fails still counts: the daemon sees the gap and stops following live.
+func newStdoutShipper(ctx context.Context, c *Client, jobID string) *logShipper {
+	var sent int64
+	return startShipper(ctx, jobID, func(ctx context.Context, chunk []byte) error {
+		offset := sent
+		sent += int64(len(chunk))
+		return c.Stdout(ctx, jobID, offset, chunk)
+	})
+}
+
+// send runs under the shipper's lock, one chunk at a time and in order.
+func startShipper(ctx context.Context, jobID string, send func(context.Context, []byte) error) *logShipper {
+	s := &logShipper{ctx: ctx, send: send, jobID: jobID, timeout: logShipTimeout, stop: make(chan struct{}), done: make(chan struct{})}
 	go s.loop()
 	return s
 }
@@ -76,7 +94,7 @@ func (s *logShipper) flushLocked() {
 	ctx, cancel := context.WithTimeout(s.ctx, s.timeout)
 	defer cancel()
 	// A failed chunk is dropped, not retried: the run matters more than its log.
-	logx.Warn(s.client.Log(ctx, s.jobID, chunk), "hostrun.log.ship_failed", "job", s.jobID, "bytes", len(chunk))
+	logx.Warn(s.send(ctx, chunk), "hostrun.log.ship_failed", "job", s.jobID, "bytes", len(chunk))
 }
 
 // close sends what is left; quick gives that last call logShipQuickTimeout.

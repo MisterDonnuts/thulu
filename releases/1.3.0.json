@@ -1,0 +1,7 @@
+{
+  "requires": [],
+  "manual_steps": [
+    "Runners: run `thulu update` on every machine with a runner. The `thulu` CLI carries the runner and thulu-gates, so an old one keeps running test suites with one worker per core and misses the disk and memory guards.",
+    "Boards built from the Thulu flow keep their columns until you update the flow from Workshop → Flows. The new default drops the Verification column (Development runs the gates) and adds Spec review; the Workshop warns before the update if a task still sits in Verification."
+  ]
+}

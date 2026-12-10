@@ -389,7 +389,7 @@ describe("containerOwnerName", () => {
     expect(containerOwnerName("prewarm:p-tienda", "", "tienda-api")).toBe("Prewarm of tienda-api");
     expect(containerOwnerName("prewarm-p-tienda", "", "tienda-api")).toBe("Prewarm of tienda-api");
     expect(containerOwnerName("prewarm:p-tienda")).toBe("Prewarm of p-tienda");
-    expect(containerOwnerName("evidence-b1")).toBe("Evidence batch");
+    expect(containerOwnerName("evidence-b1")).toBe("Tests batch");
   });
 });
 

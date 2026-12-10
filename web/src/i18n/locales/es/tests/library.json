@@ -1,0 +1,71 @@
+{
+  "search": "Buscar por título o clave",
+  "search_label": "Buscar en la biblioteca",
+  "new_case": "Nuevo caso",
+  "no_env": "El proyecto todavía no tiene un entorno donde correr.",
+  "critical": "crítica",
+  "passing": "{passed} de {total} pasan",
+  "no_cases": "sin casos",
+  "no_feature": "Sin funcionalidad",
+  "feature_empty": "Ningún caso prueba {name} todavía.",
+  "no_match": "Ningún caso coincide.",
+  "no_take": "sin grabar",
+  "pick": "Elegir {key}",
+  "pick_group": "Elegir todos los casos de {name}",
+  "history_label": "Últimas corridas en {env}, la más nueva a la derecha",
+  "run_tip": "{when}: {result}",
+  "env_mark": "{env}: {state}",
+  "env_state": {
+    "pass": "pasa",
+    "fail": "falla",
+    "blocked": "bloqueado",
+    "flaky": "inestable",
+    "not_run": "no se pudo correr",
+    "none": "sin corridas",
+    "off": "no corre"
+  },
+  "run_started": {
+    "one": "Corriendo 1 caso en {env}.",
+    "other": "Corriendo {count} casos en {env}."
+  },
+  "see_runs": "Ver corridas",
+  "filter": {
+    "label": "Estado",
+    "all": "Todos",
+    "failing": "No pasan",
+    "archived": "Archivados"
+  },
+  "empty": {
+    "title": "La biblioteca está vacía",
+    "body": "Se arma con los casos de tareas mergeadas que una persona aprueba, o con casos que alguien escribe acá.",
+    "review": {
+      "one": "Revisar 1 candidato",
+      "other": "Revisar {count} candidatos"
+    }
+  },
+  "feature": {
+    "new": "Nueva funcionalidad",
+    "new_title": "Nueva funcionalidad",
+    "name": "Nombre",
+    "name_placeholder": "Inicio de sesión",
+    "name_required": "Escribí un nombre.",
+    "create": "Crear funcionalidad",
+    "created": "Creaste la funcionalidad {name}.",
+    "more": "Más acciones de {name}",
+    "rename": "Renombrar",
+    "rename_label": "Nombre de la funcionalidad",
+    "critical": "Marcar como crítica",
+    "uncritical": "Quitar crítica",
+    "delete": "Borrar funcionalidad",
+    "delete_title": "¿Borrar la funcionalidad {name}?",
+    "delete_message": {
+      "one": "Su caso pasa a Sin funcionalidad.",
+      "other": "Sus {count} casos pasan a Sin funcionalidad."
+    },
+    "delete_confirm": "Borrar funcionalidad",
+    "deleted": "Borraste la funcionalidad {name}.",
+    "proposed": "Propuesta",
+    "approve": "Aprobar",
+    "delete_message_none": "No tiene casos."
+  }
+}

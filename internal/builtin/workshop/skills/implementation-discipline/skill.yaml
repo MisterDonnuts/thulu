@@ -4,6 +4,6 @@ descriptions:
   es: Cómo implementar una tarea contra tests bloqueados sin hacerles trampa. Reproducir antes de editar, frenar cuando no hay nada que cambiar, mantener el diff dentro de la superficie de la spec, correr los verificadores después de cada cambio lógico, commitear cada paso en verde, revertir y re-planear tras dos arreglos fallidos, nada de skips ni supresiones de lint, presupuesto de tamaño, triage de tests rojos en cuatro causas y un aborto tipado (verdict.md) cuando la spec y un test no coinciden. Usala cuando te toca implementar una tarea cuyos tests se escribieron antes que el código.
 type: knowledge
 enforcement: on_demand
-version: 5
+version: 6
 tags: [flow, code]
 requires: []

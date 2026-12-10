@@ -43,7 +43,7 @@ func (d *Dispatcher) resumeStage(ctx context.Context, t *Task, message string, k
 	}
 	go d.launchStage(ctx, t, t.Stage, agentName, agentType, launchOpts{
 		Kind:    kind,
-		Session: session,
+		Session: d.resumableSession(ctx, t, agentName, t.Stage, session),
 		Message: message,
 		onAbort: onAbort,
 	})

@@ -1,0 +1,80 @@
+/* actionBarHTML() in lib/ui/action-bar.ts: inverted, so it reads as a layer over the list. */
+
+.action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5);
+  background: var(--color-text);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-popover-lg);
+  color: var(--color-bg);
+}
+.action-bar-sticky {
+  position: sticky;
+  bottom: var(--s-4);
+  z-index: var(--z-sticky);
+}
+.action-bar-label {
+  margin-right: auto;
+  font-size: var(--t-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.action-bar-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+.action-bar :focus-visible {
+  outline-color: var(--color-bg);
+}
+
+.action-bar .btn {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--color-bg) 35%, transparent);
+  color: var(--color-bg);
+}
+.action-bar .btn:hover,
+.action-bar .btn:where([aria-haspopup][aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--color-bg) 12%, transparent);
+  border-color: color-mix(in srgb, var(--color-bg) 55%, transparent);
+  color: var(--color-bg);
+}
+.action-bar .btn-primary,
+.action-bar .btn-primary:hover,
+.action-bar .btn-primary:where([aria-haspopup][aria-expanded="true"]) {
+  background: var(--color-bg);
+  border-color: var(--color-bg);
+  color: var(--color-text);
+}
+.action-bar .btn-primary[disabled],
+.action-bar .btn-primary[aria-disabled="true"] {
+  opacity: 0.5;
+}
+/* A trigger that opens a menu draws its caret. */
+.action-bar .btn[aria-haspopup="menu"]::after {
+  content: "";
+  flex: none;
+  border-top: 5px solid currentColor;
+  border-right: 4px solid transparent;
+  border-left: 4px solid transparent;
+  opacity: 0.75;
+}
+.action-bar .check-input {
+  accent-color: var(--color-bg);
+}
+/* A light box with a light-grey dash reads as unchecked on the inverted bar: the mixed state
+   takes the accent, a filled box with a white dash. */
+.action-bar .check-input:indeterminate {
+  accent-color: var(--accent);
+}
+
+@media (max-width: 820px) {
+  .action-bar-label {
+    flex-basis: 100%;
+  }
+}

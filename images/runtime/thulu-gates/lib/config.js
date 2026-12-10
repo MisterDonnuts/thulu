@@ -27,6 +27,18 @@ export const DEFAULT_LICENSES = [
   "BlueOak-1.0.0",
 ];
 
+// Jest, Vitest and Stryker start one process per core but one when nobody caps them, 250-500 MB
+// each: on a 10-core machine a suite takes 3-4.5 GB by itself and passes a runner's 4 GB limit
+// per run, which stops the run and its agent. Two keep a suite near 1 GB; a project's profile
+// raises it (`workers`).
+export const DEFAULT_WORKERS = 2;
+
+// workerCount is cfg.workers when it is a whole number of at least 1, else DEFAULT_WORKERS.
+export function workerCount(cfg) {
+  const n = cfg?.workers;
+  return Number.isInteger(n) && n >= 1 ? n : DEFAULT_WORKERS;
+}
+
 export function defaults() {
   return {
     coverage_min: 80,
@@ -38,6 +50,8 @@ export function defaults() {
     mutation_min_efficacy: 70,
     new_package_days: 30,
     critical: [],
+    // Test processes a suite or a mutation run may start at once (workerCount).
+    workers: DEFAULT_WORKERS,
     licenses_allow: null,
     semgrep: { configs: ["p/default"], exclude_rules: [] },
     perf: { threshold_pct: 10, rounds: 10, alpha: 0.05, command: null },

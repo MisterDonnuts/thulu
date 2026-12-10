@@ -29,30 +29,43 @@ var buildCaches = []string{".angular/cache", ".next/cache", "node_modules/.cache
 
 func (c *Config) buildCacheMaxMB() int64 { return orDefault(c.BuildCacheMaxMB, DefaultBuildCacheMaxMB) }
 
-// pruneBuildCaches removes the build caches of the run's worktrees that went over the limit.
-func (j *job) pruneBuildCaches() {
+// pruneBuildCaches removes, once the run ended, the build caches of its worktrees that went over
+// the limit.
+func (j *job) pruneBuildCaches() { j.trimBuildCaches(false, false) }
+
+// trimBuildCaches removes the build caches of the run's worktrees that went over the limit. While
+// the run runs (during), a cache written in the last cacheQuietFor stays, unless force: the disk is
+// short, and a broken build costs less than a full disk.
+func (j *job) trimBuildCaches(during, force bool) {
 	limit := j.r.cfg.current().buildCacheMaxMB()
 	if limit <= 0 {
 		return
 	}
 	for _, wt := range j.wts {
 		for _, rel := range buildCaches {
-			dir := filepath.Join(wt, filepath.FromSlash(rel))
-			if st, err := os.Lstat(dir); err != nil || !st.IsDir() {
-				continue
-			}
-			size, done := diskSize(dir, sizeWalkLimit)
-			if size <= limit<<20 {
-				continue
-			}
-			if err := os.RemoveAll(dir); err != nil {
-				logx.Warn(err, "hostrun.log.remove_failed", "path", dir)
-				continue
-			}
-			log.Printf("[runner] %s", i18n.Log("hostrun.log.build_cache_pruned", "job", j.spec.ID, "path", dir,
-				"size", bytesText(size, done), "max", limit))
+			j.trimCache(filepath.Join(wt, filepath.FromSlash(rel)), limit, during, force)
 		}
 	}
+}
+
+// trimCache removes one build cache dir over limit MB, as trimBuildCaches says.
+func (j *job) trimCache(dir string, limit int64, during, force bool) {
+	if st, err := os.Lstat(dir); err != nil || !st.IsDir() {
+		return
+	}
+	size, newest, done := diskUsage(dir, sizeWalkLimit)
+	if size <= limit<<20 || (during && !force && time.Since(newest) < cacheQuietFor) {
+		return
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		logx.Warn(err, "hostrun.log.remove_failed", "path", dir)
+		return
+	}
+	key := "hostrun.log.build_cache_pruned"
+	if during {
+		key = "hostrun.log.build_cache_pruned_during"
+	}
+	log.Printf("[runner] %s", i18n.Log(key, "job", j.spec.ID, "path", dir, "size", bytesText(size, done), "max", limit))
 }
 
 func (c *Config) worktreesDir() string { return filepath.Join(c.WorkDir, "worktrees") }

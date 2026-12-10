@@ -48,7 +48,31 @@ const (
 	TriggerRecording = "recording"
 	// Queued by an agent run through octopus-api; trigger_ref is the run's task.
 	TriggerAgent = "agent"
+	// Main verification of a task's candidates; trigger_ref is the task.
+	TriggerCandidate = "candidate"
 )
+
+// Where a case stands. Library, archived and retired keep their EV-n key; a candidate's staging case
+// is C-<hex> and a draft D-<hex> until either enters the library.
+const (
+	StateLibrary   = "library"
+	StateCandidate = "candidate"
+	StateDraft     = "draft"
+	StateArchived  = "archived"
+	StateRetired   = "retired"
+)
+
+// What a run means for the case: the five states of the case page. Nothing writes flaky yet.
+const (
+	OutcomePass    = "pass"
+	OutcomeFail    = "fail"
+	OutcomeBlocked = "blocked"
+	OutcomeFlaky   = "flaky"
+	OutcomeNotRun  = "not_run"
+)
+
+// outcome_cause codes beside RunnerCause's.
+const CauseAppUnavailable = "app_unavailable"
 
 const (
 	SourceAgent  = "agent"
@@ -225,7 +249,23 @@ type Case struct {
 	Latest        map[string]RunBrief `json:"latest,omitempty"`
 	Runs          []Run               `json:"runs,omitempty"`
 	// A person marked the case as harmless to replay against production. Never set by an API key.
-	SafeForProd bool `json:"safe_for_prod"`
+	SafeForProd      bool   `json:"safe_for_prod"`
+	FeatureID        string `json:"feature_id"`
+	State            string `json:"state"`
+	SourceTestCaseID string `json:"source_test_case_id"`
+	// Last result on each environment, by environment id.
+	Results map[string]CaseResult `json:"results,omitempty"`
+}
+
+type CaseResult struct {
+	EnvironmentID string     `json:"environment_id"`
+	RunID         string     `json:"run_id"`
+	BatchID       string     `json:"batch_id"`
+	Outcome       string     `json:"outcome"`
+	FinishedAt    time.Time  `json:"finished_at"`
+	Since         time.Time  `json:"since"`
+	LastPassRunID string     `json:"last_pass_run_id"`
+	LastPassAt    *time.Time `json:"last_pass_at"`
 }
 
 type RunBrief struct {
@@ -244,6 +284,12 @@ type CasePatch struct {
 	Tags        *[]string `json:"tags,omitempty"`
 	ProjectID   *string   `json:"project_id,omitempty"`
 	SafeForProd *bool     `json:"safe_for_prod,omitempty"`
+	FeatureID   *string   `json:"feature_id,omitempty"`
+	// Creates the feature: active when ByPerson, proposed for an API key.
+	NewFeatureName *string `json:"new_feature_name,omitempty"`
+	// Only library <-> archived and draft -> library.
+	State    *string `json:"state,omitempty"`
+	ByPerson bool    `json:"-"`
 }
 
 const ProjectNone = "none"
@@ -258,6 +304,8 @@ type CaseFilter struct {
 	Tags              []string
 	Priorities        []string
 	EnvironmentID     string
+	// Empty means library only.
+	States []string
 }
 
 const NotRunHere = "not_run"
@@ -289,8 +337,10 @@ type Environment struct {
 	Sandbox              *SandboxInfo          `json:"sandbox"`
 	LastBatch            *Batch                `json:"last_batch,omitempty"`
 	Can                  map[string]Permission `json:"can,omitempty"`
-	RepoURL              string                `json:"-"`
-	DefaultBranch        string                `json:"-"`
+	// Collections that target the environment. The schedule fields above are derived from them.
+	Collections   []EnvCollection `json:"collections"`
+	RepoURL       string          `json:"-"`
+	DefaultBranch string          `json:"-"`
 }
 
 func (e *Environment) Label() string {
@@ -298,6 +348,12 @@ func (e *Environment) Label() string {
 		return e.DisplayName
 	}
 	return e.Name
+}
+
+type EnvCollection struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Trigger string `json:"trigger"`
 }
 
 type DeployInfo struct {
@@ -347,15 +403,17 @@ func (p EnvironmentPatch) fields() []string {
 	return out
 }
 
+// Schedules and deploys moved to collections; the env fields stay in the JSON, derived from them.
 var editableFields = map[string]map[string]bool{
-	KindProject: {"display_name": true, "base_url": true, "allowed_hosts": true, "schedule": true,
-		"schedule_tz": true, "on_deploy": true},
-	KindStandalone: {"name": true, "base_url": true, "allowed_hosts": true, "schedule": true,
-		"schedule_tz": true, "is_production": true, "schedule_project_id": true, "schedule_tag": true},
-	KindSandbox: {"allowed_hosts": true},
+	KindProject:    {"display_name": true, "base_url": true, "allowed_hosts": true},
+	KindStandalone: {"name": true, "base_url": true, "allowed_hosts": true, "is_production": true},
+	KindSandbox:    {"allowed_hosts": true},
 }
 
 func CheckPatch(kind string, p EnvironmentPatch) error {
+	if p.Schedule != nil || p.ScheduleTZ != nil || p.OnDeploy != nil || p.ScheduleProjectID != nil || p.ScheduleTag != nil {
+		return apperr.Invalid("evidence.errors.schedule_in_collections")
+	}
 	for _, f := range p.fields() {
 		if !editableFields[kind][f] {
 			return apperr.Invalid("evidence.errors.field_not_editable", "field", f, "kind", kind)
@@ -411,6 +469,22 @@ type Batch struct {
 	// Only on the response that queued the batch.
 	SkippedUnsafe []string `json:"skipped_unsafe,omitempty"`
 	Runs          []Run    `json:"runs,omitempty"`
+	CollectionID  string   `json:"collection_id"`
+	// '' when the collection was deleted or the batch has none.
+	CollectionName string `json:"collection_name"`
+	NotRun         int    `json:"not_run"`
+	Kind           string `json:"kind"`
+	// nil until the batch finished.
+	DurationMS              *int64 `json:"duration_ms"`
+	EnvironmentLabel        string `json:"environment_label"`
+	EnvironmentKind         string `json:"environment_kind"`
+	EnvironmentIsProduction bool   `json:"environment_is_production"`
+	// Filled by the API from the batch's task.
+	TaskKey   string     `json:"task_key"`
+	BoardID   string     `json:"board_id"`
+	HandledAt *time.Time `json:"-"`
+	// Read by the case page and the summary: the env's project and the batch locale are enough.
+	EnvironmentProjectID string `json:"-"`
 }
 
 type Check struct {
@@ -422,6 +496,23 @@ type Check struct {
 	// A perf check: the metric (lcp, response...) and the value measured, in ms (CLS without unit).
 	Metric string   `json:"metric,omitempty"`
 	Value  *float64 `json:"value,omitempty"`
+	// Index into the take's steps; absent on runs from older runners.
+	Step *int `json:"step,omitempty"`
+}
+
+type TimelineEntry struct {
+	Step    int   `json:"step"`
+	StartMS int64 `json:"start_ms"`
+	EndMS   int64 `json:"end_ms"`
+	// Waiting the reel cut from the step; absent when none.
+	WaitMS int64 `json:"wait_ms,omitempty"`
+}
+
+// A write request the runner saw during a run.
+type Write struct {
+	Method string `json:"method"`
+	Path   string `json:"path"`
+	Count  int    `json:"count"`
 }
 
 // Something the page complained about during a run, filed under the step that was running.
@@ -474,6 +565,11 @@ type Run struct {
 	// Only on a single run (GetRun): the runner's timing and the page errors.
 	Metrics  json.RawMessage `json:"metrics,omitempty"`
 	Findings []Finding       `json:"findings,omitempty"`
+	// '' while queued or running.
+	Outcome      string          `json:"outcome"`
+	OutcomeCause string          `json:"outcome_cause"`
+	Timeline     []TimelineEntry `json:"timeline"`
+	Writes       []Write         `json:"writes"`
 }
 
 type RunResult struct {
@@ -491,6 +587,8 @@ type RunResult struct {
 	// Optional: a runner from before this field sends neither.
 	Metrics  json.RawMessage `json:"metrics,omitempty"`
 	Findings []Finding       `json:"findings,omitempty"`
+	Timeline []TimelineEntry `json:"timeline,omitempty"`
+	Writes   []Write         `json:"writes,omitempty"`
 }
 
 type RunFilter struct {

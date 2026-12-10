@@ -59,6 +59,9 @@ type DoctorReport struct {
 	WorkDir         string
 	WorkDirSize     string
 	BuildCacheMaxMB int64
+	// min_free_disk_mb and machine_disk_floor_mb, zero or less for off.
+	MinFreeDiskMB      int64
+	MachineDiskFloorMB int64
 }
 
 // How long doctor walks the work dir to measure it.
@@ -73,7 +76,8 @@ func Doctor(ctx context.Context, configPath string) (DoctorReport, error) {
 	rep := DoctorReport{Config: cfg.path, Mode: cfg.Mode(), MCPFile: cfg.LocalMCPFile(),
 		EnvOverride: strings.TrimSpace(os.Getenv(LocalMCPConfigEnv)), AllowedTools: cfg.AllowedTools,
 		UserSettings: cfg.UserSettings, Memory: cfg.MemoryLimits(), WorkDir: cfg.WorkDir,
-		BuildCacheMaxMB: cfg.buildCacheMaxMB()}
+		BuildCacheMaxMB: cfg.buildCacheMaxMB(), MinFreeDiskMB: cfg.minFreeDiskMB(),
+		MachineDiskFloorMB: cfg.machineDiskFloorMB()}
 	rep.WorkDirSize = workDirSize(cfg.WorkDir)
 	switch {
 	case ValidLocalTools(cfg.LocalTools):

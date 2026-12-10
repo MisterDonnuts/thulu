@@ -62,7 +62,7 @@ func TestReapByRunInstanceThroughTheExecAgent(t *testing.T) {
 			Env:        procreap.Matching(runInstanceEnv, inst),
 			InheritEnv: true,
 			TimeoutMs:  procreap.TimeoutMs,
-		})
+		}, nil)
 	}
 	t.Cleanup(func() {
 		// Whatever a failing run of this test left, by its marker.
@@ -75,7 +75,7 @@ func TestReapByRunInstanceThroughTheExecAgent(t *testing.T) {
 			Env:        map[string]string{runInstanceEnv: inst},
 			InheritEnv: true,
 			TimeoutMs:  10_000,
-		})
+		}, nil)
 		if res.ExitCode != 0 {
 			t.Fatalf("exec for %s: %+v", inst, res)
 		}
@@ -121,7 +121,7 @@ func TestReapCarryingKillsEveryValueOfTheMarker(t *testing.T) {
 	reap := func(env map[string]string) ExecResult {
 		return s.runCommand(ctx, ExecRequest{
 			Command: []string{"bash", "-lc", procreap.Script()}, Env: env, InheritEnv: true, TimeoutMs: procreap.TimeoutMs,
-		})
+		}, nil)
 	}
 	t.Cleanup(func() {
 		reap(procreap.Matching(runInstanceEnv, a))
@@ -131,7 +131,7 @@ func TestReapCarryingKillsEveryValueOfTheMarker(t *testing.T) {
 	start := func(env map[string]string) {
 		res := s.runCommand(ctx, ExecRequest{
 			Command: []string{"bash", "-lc", "setsid sleep 600 >/dev/null 2>&1 &"}, Env: env, InheritEnv: true, TimeoutMs: 10_000,
-		})
+		}, nil)
 		if res.ExitCode != 0 {
 			t.Fatalf("exec %v: %+v", env, res)
 		}

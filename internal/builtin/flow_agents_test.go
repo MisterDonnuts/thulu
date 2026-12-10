@@ -10,10 +10,10 @@ import (
 	"testing"
 )
 
-// The Thulu flow agents (workshop/agents/thulu-*) grant MCP tools by explicit list. This test
-// keeps those lists honest: every tool they name exists in a shipped tool.yaml or is one the flow
-// plan adds in a later wave, no agent gets pr_merge or deployment_approve, only the release agent
-// gets run_dispatch, and octopus-api and thulu-github are never granted bare or as @write.
+// The Thulu flow agents (workshop/agents/thulu-* tagged "flow") grant MCP tools by explicit list.
+// This test keeps those lists honest: every tool they name exists in a shipped tool.yaml or is one
+// the flow plan adds in a later wave, no agent gets pr_merge or deployment_approve, only the release
+// agent gets run_dispatch, and octopus-api and thulu-github are never granted bare or as @write.
 
 // Tools the flow plan names before their server ships them. Remove an entry once its tool.yaml
 // lists it.
@@ -31,6 +31,7 @@ var (
 )
 
 type flowAgent struct {
+	Tags       []string `json:"tags"`
 	Definition struct {
 		Name          string              `json:"name"`
 		ValidStages   []string            `json:"valid_stages"`
@@ -86,6 +87,10 @@ func flowAgents(t *testing.T) map[string]flowAgent {
 		var a flowAgent
 		if err := json.Unmarshal(body, &a); err != nil {
 			t.Fatalf("%s/agent.json: %v", dir, err)
+		}
+		// thulu-manager and other chat-only agents ship under the same prefix but sit in no flow.
+		if !slices.Contains(a.Tags, "flow") {
+			continue
 		}
 		out[dir] = a
 	}
@@ -286,7 +291,7 @@ func TestFlowAgentsSkipGrants(t *testing.T) {
 		t.Errorf("thulu-refiner refinement grants %v: it needs octopus-api and writes skips through flags.yaml, not task_skip_add", tools)
 	}
 	later := map[string]string{
-		"thulu-test-designer": "test_design", "thulu-developer": "in_progress", "thulu-verifier": "verification",
+		"thulu-test-designer": "test_design", "thulu-developer": "in_progress",
 		"thulu-reviewer": "ai_review", "thulu-agentic-tester": "testing", "thulu-readiness": "readiness",
 	}
 	for name, stage := range later {

@@ -28,6 +28,7 @@ func TestIsUnboundedRoute(t *testing.T) {
 		{http.MethodGet, "/usage/sessions/s-1/logs/stream", true},
 		{http.MethodGet, "/mcp-proxy/thulu-github", true},
 		{http.MethodPost, "/mcp-proxy/jira", true},
+		{http.MethodGet, "/chats/c-1/browser/live", true},
 
 		{http.MethodGet, "/tasks", false},
 		{http.MethodGet, "/tasks/t-1", false},

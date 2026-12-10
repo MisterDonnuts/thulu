@@ -109,31 +109,48 @@ func orNobody(s string) string {
 	return s
 }
 
-// Must wrap outside RequireRole: the held request later runs with the delegating person's role, not
-// the key's.
-// Requests the key may never make (personOnlyWrite, chats) are not held, so they get refused
-// instead of approved by habit.
-func (s *Server) holdForConfirmation(next http.HandlerFunc) http.HandlerFunc {
+// Must wrap outside RequireRole: a held task DELETE later runs with the delegating person's role,
+// not the key's. The other holds (held_actions.go) need a key that clears the role gate itself, so
+// what the person could not do is refused at once instead of waiting for a confirmation that fails.
+// Requests the key may never make (a task's conversation, project uploads, chats) are not held, so
+// they get refused instead of approved by habit.
+func (s *Server) holdForConfirmation(minRole auth.Role, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		scope := auth.APIKeyRunScope(r.Context())
-		if !scope.Delegated() || !heldForConfirmation(r) {
+		if !scope.Delegated() || isReadMethod(r.Method) {
 			next(w, r)
 			return
 		}
-		s.holdAction(w, r, scope)
+		held, ok := s.heldForConfirmation(w, r, minRole)
+		switch {
+		case !ok:
+		case held:
+			s.holdAction(w, r, scope)
+		default:
+			next(w, r)
+		}
 	}
 }
 
-func heldForConfirmation(r *http.Request) bool {
+func (s *Server) heldForConfirmation(w http.ResponseWriter, r *http.Request, minRole auth.Role) (held, ok bool) {
 	_, route, _ := strings.Cut(r.Pattern, " ")
 	if heldGithubTool(route) != "" {
-		return true
+		return true, true
 	}
-	if r.Method != http.MethodDelete {
-		return false
+	if r.Method == http.MethodDelete && personOnlyWrite(route) == "" &&
+		auth.PermissionForRequest(r.Method, r.URL.Path) == auth.PermTasksWrite {
+		return true, true
 	}
-	return personOnlyWrite(route) == "" &&
-		auth.PermissionForRequest(r.Method, r.URL.Path) == auth.PermTasksWrite
+	if !auth.KeyClears(r, minRole) {
+		return false, true
+	}
+	switch {
+	case heldDecisionRoutes[route], heldFlowsWrite(r.Method, route):
+		return true, true
+	case route == boardTypesRoute:
+		return s.boardTypesHeld(w, r)
+	}
+	return false, true
 }
 
 const maxHeldBody = 64 << 10
@@ -175,7 +192,8 @@ func (s *Server) holdAction(w http.ResponseWriter, r *http.Request, scope auth.R
 	})
 }
 
-// A task the key cannot see is answered 404 here instead of being held, matching the handler.
+// A task, board or automation the key cannot see is answered 404 here instead of being held,
+// matching the handler; so is a request the handler would turn down for its body.
 func (s *Server) describeHeld(w http.ResponseWriter, r *http.Request, body []byte) (string, bool) {
 	_, route, _ := strings.Cut(r.Pattern, " ")
 	if tool := heldGithubTool(route); tool != "" {
@@ -186,12 +204,18 @@ func (s *Server) describeHeld(w http.ResponseWriter, r *http.Request, body []byt
 		}
 		return summary, true
 	}
+	if heldFlowsWrite(r.Method, route) || route == boardTypesRoute {
+		return s.describeHeldFlows(w, r, route, body)
+	}
 	if !strings.HasPrefix(route, "/tasks/{id}") {
 		return r.Method + " " + r.URL.Path, true
 	}
 	t, ok := s.taskRowForCaller(w, r, r.PathValue("id"))
 	if !ok {
 		return "", false
+	}
+	if heldDecisionRoutes[route] {
+		return s.describeHeldDecision(w, r, route, t, body)
 	}
 	if route == "/tasks/{id}" {
 		return i18n.Text("api.chats.labels.held_delete_task", "title", t.Title), true

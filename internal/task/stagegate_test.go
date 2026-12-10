@@ -177,7 +177,7 @@ func TestAutoAdvanceWaitsForApprovalThenMoves(t *testing.T) {
 	ctx := context.Background()
 	tk := createIn(t, store, "verify", "feature")
 
-	d.autoAdvanceStage(ctx, tk, tk.ID, "verify", 0, "")
+	d.autoAdvanceStage(ctx, tk, tk.ID, "verify", auditedRun{})
 	after, _ := store.Get(ctx, tk.ID)
 	if after.Stage != "verify" || after.Status != StatusAwaitingApproval {
 		t.Fatalf("after a held auto-advance: stage %q status %q, want verify/awaiting_approval", after.Stage, after.Status)

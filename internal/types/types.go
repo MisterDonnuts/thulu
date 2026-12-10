@@ -73,6 +73,16 @@ type StageInfo struct {
 	// Tasks may not skip this column (task stage_skips). Initial, terminal, gate and PR columns are
 	// never skippable whatever this says.
 	NoSkip bool `json:"no_skip,omitempty"`
+	// A control column: before the task enters a column past the last of them, each must have seen
+	// the code the task now has, or the task goes back to the first that did not and returns on its
+	// own (Dispatcher.recheckTarget).
+	Recheck bool `json:"recheck,omitempty"`
+	// BriefViewCore gives the column's agent the short brief: what changed since its last pass, what
+	// people said, the contract and an index of the rest. "" is the full brief.
+	BriefView string `json:"brief_view,omitempty"`
+	// The production lines a fix may change and still return straight here after this column sent
+	// the task back with a return lane; 0 is DefaultReturnMaxLines.
+	ReturnMaxLines int `json:"return_max_lines,omitempty"`
 	// Entering the stage frees the task's sandbox and worktrees, as a terminal stage does.
 	ReleaseResources bool `json:"release_resources,omitempty"`
 	// Where a merged pull request moves the task.
@@ -83,6 +93,12 @@ type StageInfo struct {
 	// workspace.
 	DefaultAgent string `json:"default_agent,omitempty"`
 }
+
+const (
+	BriefViewCore = "core"
+	// Past it a return lane walks the board instead of jumping back.
+	DefaultReturnMaxLines = 80
+)
 
 const (
 	ChangesResume   = "resume"

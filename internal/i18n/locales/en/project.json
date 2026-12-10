@@ -234,7 +234,13 @@
     "deploy_watch_url_credentials": "the URL to poll cannot carry a user or password: Thulu would store it in the watch and show it on the project page",
     "deploy_watch_source_invalid": "source {source:%q} is not one Thulu watches; use one of: {known}",
     "deploy_watch_interval_webhook": "source {source} arrives by GitHub webhook and takes no interval",
-    "deploy_watch_interval_range": "interval {interval} must be whole minutes between {min} and {max}"
+    "deploy_watch_interval_range": "interval {interval} must be whole minutes between {min} and {max}",
+    "snapshot_from_missing": "commit {commit} is not in the machine's copy of the project",
+    "snapshot_save_failed": "save the task's changes",
+    "snapshot_read_failed": "read the task's saved changes",
+    "snapshot_not_found": "saved changes {id} not found",
+    "snapshot_delete_failed": "delete the task's saved changes",
+    "snapshot_bad_upload": "the changes the runner sent are not a gzip JSON snapshot within the size limit"
   },
   "log": {
     "list_conflict_files": "list conflict files in {dir}",

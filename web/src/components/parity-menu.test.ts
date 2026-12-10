@@ -120,6 +120,54 @@ describe("MenuItem.astro and menuItemHTML()", () => {
   });
 });
 
+describe("MenuItem.astro and menuItemHTML(): membership boxes", () => {
+  const items = [
+    { title: "Smoke", sub: "1 de 3 ya están", checked: "mixed" as const, box: true },
+    {
+      title: "Inicio de sesión",
+      sub: "Ya están todos",
+      checked: true,
+      box: true,
+      role: "menuitemcheckbox" as const,
+    },
+    {
+      title: "Completa de noche",
+      sub: "Corre toda la biblioteca",
+      checked: true,
+      box: true,
+      role: "menuitemcheckbox" as const,
+      disabled: true,
+    },
+    { title: "Nocturna", checked: false, box: true, role: "menuitemcheckbox" as const },
+  ];
+  for (const item of items) {
+    it(`renders ${item.title} like menuItemHTML`, async () => {
+      const astro = await container.renderToString(MenuItem, { props: item });
+      expect(normalize(astro)).toBe(normalize(menuItemHTML(item)));
+    });
+  }
+
+  it("refuses a box with a lead slot", async () => {
+    await expect(
+      container.renderToString(MenuItem, {
+        props: { title: "x", box: true, checked: true, role: "menuitemcheckbox" },
+        slots: { lead: "<i></i>" },
+      }),
+    ).rejects.toThrow(/box/);
+  });
+
+  it("renders a Menu of box items like menuHTML", async () => {
+    const entries: MenuEntry[] = [
+      ...items,
+      { sep: true },
+      { title: "Nueva colección con estos 3" },
+    ];
+    const opts: MenuOptions = { label: "Colecciones", density: "rich", floating: true, open: true };
+    const astro = await container.renderToString(Menu, { props: { ...opts, items: entries } });
+    expect(normalize(astro)).toBe(normalize(menuHTML(entries, opts)));
+  });
+});
+
 describe("Picker.astro and pickerHTML()", () => {
   const cases: Array<{ name: string; opts: PickerOptions }> = [
     {

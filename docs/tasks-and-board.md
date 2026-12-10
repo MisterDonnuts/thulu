@@ -199,6 +199,20 @@ there the task waits in the column.
   with `skip_unless`. The first and last columns, virtual ones, the
   `ingest_flags` column, columns with approvals and the PR/release columns are
   never skippable without it.
+- **recheck** (a control column): before the task enters a column past the
+  last control column, each control column must have seen the code the task
+  has now (the same tree in every repository). If one did not, the task goes
+  to the first such column, which reviews only what changed, and returns on
+  its own.
+- **brief_view** (`core` or empty): `core` gives the column's agent the short
+  brief (what changed since its last pass, what people said since, open
+  questions, one line per test case and an index of what it left out). Empty
+  is the full brief.
+- **return_max_lines** (0 means 80): when this column sends a task back with
+  a return lane (`return: here` in its verdict, or a person's move back with
+  "Come back here when done"), the task jumps straight back once the column
+  it went to ends cleanly, unless the fix changed more production lines than
+  this or the agent wrote `scope: grew`. Then it walks the board as before.
 - **pr_draft**: entering opens the pull request as a draft (regular when the
   repository refuses drafts). **pr_ready**: entering takes it out of draft.
 - **merge_target** (at most one, after a stage that opens the PR): where a

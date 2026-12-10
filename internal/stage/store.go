@@ -71,10 +71,10 @@ const stageColumns = `auto_advance, blocked_by_flags,
 	initial_stage, terminal, ingest_flags, push_branch, open_pr, wip_group,
 	required_approvals, on_changes_requested, changes_kick_back_to,
 	agent_verdict, lock_tests, skip_unless, release_resources, merge_target, pr_draft, pr_ready,
-	no_skip`
+	no_skip, recheck, brief_view, return_max_lines`
 
 // How many values flagArgs returns: one per column in stageColumns.
-const stageColumnCount = 19
+const stageColumnCount = 22
 
 func NewStore(db *sql.DB) (*Store, error) {
 	ctx := context.Background()
@@ -225,8 +225,21 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 		// default, so the column keeps letting tasks skip it.
 		{ID: 8, SQL: `ALTER TABLE stages ADD COLUMN IF NOT EXISTS no_skip INTEGER NOT NULL DEFAULT 0;
 		ALTER TABLE board_stages ADD COLUMN IF NOT EXISTS no_skip INTEGER NOT NULL DEFAULT 0;`},
+		// Additive only, like no_skip: a binary from before it reads none of them, so a board keeps
+		// its plain walk and full brief.
+		{ID: 9, SQL: recheckBriefSQL},
 	}, nil
 }
+
+// recheckBriefSQL is stage migration 9, kept out of Migrations for length; its text never changes.
+const recheckBriefSQL = `ALTER TABLE stages
+			ADD COLUMN IF NOT EXISTS recheck          INTEGER NOT NULL DEFAULT 0,
+			ADD COLUMN IF NOT EXISTS brief_view       TEXT    NOT NULL DEFAULT '',
+			ADD COLUMN IF NOT EXISTS return_max_lines INTEGER NOT NULL DEFAULT 0;
+		ALTER TABLE board_stages
+			ADD COLUMN IF NOT EXISTS recheck          INTEGER NOT NULL DEFAULT 0,
+			ADD COLUMN IF NOT EXISTS brief_view       TEXT    NOT NULL DEFAULT '',
+			ADD COLUMN IF NOT EXISTS return_max_lines INTEGER NOT NULL DEFAULT 0;`
 
 // Must equal api.defaultWorkspaceID, or boards created by unscoped callers become invisible to
 // them.
@@ -378,7 +391,7 @@ func flagArgs(st types.StageInfo) ([]any, error) {
 		approvals, st.OnChangesRequested, string(st.ChangesKickBackTo),
 		boolInt(st.AgentVerdict), boolInt(st.LockTests), encodeSkipUnless(st.SkipUnless),
 		boolInt(st.ReleaseResources), boolInt(st.MergeTarget), boolInt(st.PRDraft), boolInt(st.PRReady),
-		boolInt(st.NoSkip),
+		boolInt(st.NoSkip), boolInt(st.Recheck), st.BriefView, st.ReturnMaxLines,
 	}, nil
 }
 
@@ -1064,12 +1077,13 @@ func (s *Store) loadMemberships(ctx context.Context) (map[string][]types.StageIn
 		var boardID, id string
 		var st types.StageInfo
 		var autoAdv, gated, initial, terminal, ingest, push, openPR int
-		var verdict, lockTests, release, mergeTarget, prDraft, prReady, noSkip int
+		var verdict, lockTests, release, mergeTarget, prDraft, prReady, noSkip, recheck int
 		var approvals, kickBackTo, skipUnless string
 		if err := rows.Scan(&boardID, &id, &st.Position, &st.Label, &st.Color, &st.DefaultAgent,
 			&autoAdv, &gated, &initial, &terminal, &ingest, &push, &openPR,
 			&st.WipGroup, &approvals, &st.OnChangesRequested, &kickBackTo,
-			&verdict, &lockTests, &skipUnless, &release, &mergeTarget, &prDraft, &prReady, &noSkip); err != nil {
+			&verdict, &lockTests, &skipUnless, &release, &mergeTarget, &prDraft, &prReady, &noSkip,
+			&recheck, &st.BriefView, &st.ReturnMaxLines); err != nil {
 			return nil, err
 		}
 		st.AgentVerdict = verdict != 0
@@ -1080,6 +1094,7 @@ func (s *Store) loadMemberships(ctx context.Context) (map[string][]types.StageIn
 		st.PRDraft = prDraft != 0
 		st.PRReady = prReady != 0
 		st.NoSkip = noSkip != 0
+		st.Recheck = recheck != 0
 		reqs, err := decodeApprovals(approvals)
 		if err != nil {
 			return nil, apperr.Wrap(err, "stage.errors.decode_approvals", "board", boardID, "id", id)

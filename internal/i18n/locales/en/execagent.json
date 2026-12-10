@@ -9,7 +9,9 @@
     "call_sandbox": "execagent: call sandbox",
     "kill_group": "execagent: kill the command's process group",
     "sandbox_status": "execagent: sandbox returned {status}: {body}",
-    "decode_result": "execagent: decode result"
+    "decode_result": "execagent: decode result",
+    "no_browser": "this pod has no browser of its own",
+    "browser_unreachable": "the pod's browser does not answer"
   },
   "log": {
     "token_required": "sandbox-execagent: OCTOPUS_EXEC_TOKEN is required",

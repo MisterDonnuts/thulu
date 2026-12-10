@@ -146,8 +146,8 @@ func TestAutoAdvanceFollowsTheTasksOwnBoard(t *testing.T) {
 	fast := mustCreateOn(t, store, "fast", "work")
 	slow := mustCreateOn(t, store, "slow", "work")
 
-	d.autoAdvanceStage(context.Background(), fast, fast.ID, "work", 0, "")
-	d.autoAdvanceStage(context.Background(), slow, slow.ID, "work", 0, "")
+	d.autoAdvanceStage(context.Background(), fast, fast.ID, "work", auditedRun{})
+	d.autoAdvanceStage(context.Background(), slow, slow.ID, "work", auditedRun{})
 
 	afterFast, _ := store.Get(t.Context(), fast.ID)
 	afterSlow, _ := store.Get(t.Context(), slow.ID)
@@ -194,7 +194,7 @@ func TestTaskOnMissingBoardFallsBackToDefault(t *testing.T) {
 	d, store := newBoardsTestDispatcher(t)
 	orphan := mustCreateOn(t, store, "deleted_board", "work")
 
-	d.autoAdvanceStage(context.Background(), orphan, orphan.ID, "work", 0, "")
+	d.autoAdvanceStage(context.Background(), orphan, orphan.ID, "work", auditedRun{})
 	after, _ := store.Get(t.Context(), orphan.ID)
 	if after.Stage != "out" {
 		t.Errorf("stage = %q, want the default board's semantics to apply", after.Stage)

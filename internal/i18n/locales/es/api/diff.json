@@ -1,0 +1,22 @@
+{
+  "errors": {
+    "unavailable": "el diff no está disponible: este daemon no tiene el almacén de proyectos",
+    "project_not_in_task": "el proyecto {project} no es uno de los proyectos de esta tarea",
+    "path_requires_project": "para pedir un archivo hace falta el proyecto al que pertenece",
+    "path_not_in_range": "{path} no cambia en este rango",
+    "bad_query": "el diff acepta stat=1 o path, no los dos, y un path de hasta 4096 caracteres",
+    "from_not_found": "no hay una aprobación {from} en esta tarea para comparar desde ahí",
+    "busy": "se están leyendo demasiados diffs a la vez; probá de nuevo en unos segundos",
+    "branch_missing": "Thulu todavía no tiene la rama de esta tarea en {project}.",
+    "no_default_commit": "{project} no tiene una rama por defecto contra la cual comparar.",
+    "code_on_runner": "El código de {project} vive sólo en la máquina de un runner, así que el servidor no tiene una copia para comparar.",
+    "repo_missing": "La copia de {project} en el servidor no está lista.",
+    "git_failed": "Git no pudo leer los cambios de {project}.",
+    "snapshots_off": "Los cambios de {project} no se muestran acá: el código vive en la máquina del runner y este proyecto tiene apagado «Mostrar los cambios en Thulu».",
+    "snapshot_pending": "El código de {project} vive en la máquina del runner. Los cambios aparecen cuando termine la próxima corrida en la máquina.",
+    "runner_outdated": "Actualizá el runner de {runner}: esa versión no manda los cambios de {project} a Thulu."
+  },
+  "log": {
+    "git_failed": "leer el diff de la tarea {task} en el proyecto {project}"
+  }
+}

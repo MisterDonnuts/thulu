@@ -24,7 +24,12 @@ func newSPAHandler(root fs.FS) *spaHandler {
 }
 
 // Overlap with API paths (e.g. /agents) is safe: API routes are gated by RequireRole independently.
+// Every path under the hashed-asset dir counts, present or not, so a stale chunk gets the
+// handler's 404 instead of the auth gate's answer.
 func (h *spaHandler) IsAsset(reqPath string) bool {
+	if isHashedAssetPath(reqPath) {
+		return true
+	}
 	name := strings.Trim(path.Clean("/"+reqPath), "/")
 	if name == "" {
 		return true
@@ -45,6 +50,15 @@ func (h *spaHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// HTML shell.
 	if strings.HasPrefix(r.URL.Path, "/auth/") {
 		writeErrKey(w, r, http.StatusNotFound, "api.static.errors.no_such_endpoint", "method", r.Method, "path", r.URL.Path)
+		return
+	}
+
+	// A chunk from an older build, asked for by a tab opened before a deploy: the HTML shell with
+	// 200 would make the browser fail the dynamic import with a MIME error instead of a 404.
+	if isHashedAssetPath(r.URL.Path) && !h.exists(r.URL.Path) {
+		//i18n:ignore HTTP header value, not a message
+		w.Header().Set("Cache-Control", "no-store")
+		http.NotFound(w, r)
 		return
 	}
 
@@ -72,6 +86,18 @@ func setCacheControl(w http.ResponseWriter, servePath string) {
 }
 
 const hashedAssetDir = "_astro"
+
+// The build writes nothing but fingerprinted files under hashedAssetDir, so no page lives there
+// (the dir itself included: a listing of it is no page either).
+func isHashedAssetPath(reqPath string) bool {
+	p := path.Clean("/" + reqPath)
+	return p == "/"+hashedAssetDir || strings.HasPrefix(p, "/"+hashedAssetDir+"/")
+}
+
+func (h *spaHandler) exists(reqPath string) bool {
+	info, err := fs.Stat(h.root, strings.Trim(path.Clean("/"+reqPath), "/"))
+	return err == nil && !info.IsDir()
+}
 
 // Must match the locale output dir of web/scripts/build-locales.mjs.
 const localeDir = "_locales"

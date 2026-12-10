@@ -16,6 +16,7 @@ import {
   moveItem,
   nextColor,
   normalizeHex,
+  parseReturnLines,
   placeStage,
   slugify,
   stepStage,
@@ -219,6 +220,32 @@ describe("flags", () => {
       disabled: false,
       reason: "",
     });
+  });
+
+  it("keeps a control column off the start and finishing columns", () => {
+    const list = [
+      col("backlog", { initial: true }),
+      col("review", { recheck: true }),
+      col("done", { terminal: true }),
+    ];
+    expect(flagState(list[1], "recheck", list)).toEqual({
+      checked: true,
+      disabled: false,
+      reason: "",
+    });
+    expect(flagState(list[0], "recheck", list).disabled).toBe(true);
+    expect(flagState(list[2], "recheck", list).disabled).toBe(true);
+    // A control column that becomes the finish drops the mark in the same write.
+    expect(flagPatch(list[1], "terminal", true)).toEqual({ terminal: true, recheck: false });
+  });
+
+  it("reads the quick round limit: empty is the default, past the cap is refused", () => {
+    expect(parseReturnLines("")).toEqual({ value: 0 });
+    expect(parseReturnLines(" 120 ")).toEqual({ value: 120 });
+    expect(parseReturnLines("2000")).toEqual({ value: 2000 });
+    for (const bad of ["2001", "-1", "1.5", "abc"]) {
+      expect(parseReturnLines(bad)).toHaveProperty("problem");
+    }
   });
 
   it("turns off auto-advance when a column becomes a finish", () => {

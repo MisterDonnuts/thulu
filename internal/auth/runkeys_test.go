@@ -79,8 +79,8 @@ func TestDelegatedChatKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mint: %v", err)
 	}
-	if meta.Role != auth.RoleDeveloper {
-		t.Errorf("delegated key role = %s, want developer", meta.Role)
+	if meta.Role != auth.RoleAdmin {
+		t.Errorf("the workspace owner's delegated key role = %s, want admin", meta.Role)
 	}
 	info := store.LookupAPIKeyInfo(t.Context(), raw)
 	if info == nil || info.Scope != scope || !info.Scope.Delegated() {
@@ -119,18 +119,23 @@ func TestDelegatedChatKeyCapsAtTheDelegatorsRole(t *testing.T) {
 		member   auth.Role
 		want     auth.Role
 		internal bool
+		flows    bool
 	}{
-		{"cap-viewer@test.com", auth.RoleViewer, auth.RoleViewer, false},
-		{"cap-dev@test.com", auth.RoleDeveloper, auth.RoleDeveloper, true},
-		{"cap-admin@test.com", auth.RoleAdmin, auth.RoleDeveloper, true},
-		{"cap-gone@test.com", "", auth.RoleViewer, false},
+		{"cap-viewer@test.com", auth.RoleViewer, auth.RoleViewer, false, false},
+		{"cap-dev@test.com", auth.RoleDeveloper, auth.RoleDeveloper, true, false},
+		{"cap-admin@test.com", auth.RoleAdmin, auth.RoleAdmin, true, true},
+		{"cap-owner@test.com", auth.RoleOwner, auth.RoleAdmin, true, true},
+		{"cap-gone@test.com", "", auth.RoleViewer, false, false},
 	}
 	for i, c := range cases {
-		u, err := store.CreateUser(t.Context(), c.email, "U")
+		u, err := store.GetUserByEmail(t.Context(), c.email)
+		if err == nil && u == nil {
+			u, err = store.CreateUser(t.Context(), c.email, "U")
+		}
 		if err != nil {
 			t.Fatalf("create %s: %v", c.email, err)
 		}
-		if c.member != "" {
+		if c.member != "" && c.member != auth.RoleOwner {
 			if err := store.AddMember(t.Context(), ws.ID, u.ID, c.member); err != nil {
 				t.Fatalf("add %s: %v", c.email, err)
 			}
@@ -151,6 +156,9 @@ func TestDelegatedChatKeyCapsAtTheDelegatorsRole(t *testing.T) {
 		if got := slices.Contains(info.Permissions, auth.PermInternalUse); got != c.internal {
 			t.Errorf("%s: internal:use = %v, want %v", c.email, got, c.internal)
 		}
+		if got := slices.Contains(info.Permissions, auth.PermFlowsWrite); got != c.flows {
+			t.Errorf("%s: flows:write = %v, want %v", c.email, got, c.flows)
+		}
 		if dead := auth.PermissionsAboveRole(info.Permissions, info.Role); len(dead) > 0 {
 			t.Errorf("%s: key holds %v its role %s cannot use", c.email, dead, info.Role)
 		}
@@ -158,8 +166,15 @@ func TestDelegatedChatKeyCapsAtTheDelegatorsRole(t *testing.T) {
 
 	_, meta, err := store.CreateRunScopedAPIKey(t.Context(),
 		auth.RunScope{ChatID: "plain", Agent: "admin", Stage: "chat"}, ws.ID, time.Hour)
-	if err != nil || meta.Role != auth.RoleDeveloper {
-		t.Errorf("undelegated chat key = %+v (%v), want developer", meta, err)
+	if err != nil || meta.Role != auth.RoleDeveloper || slices.Contains(meta.Permissions, auth.PermFlowsWrite) {
+		t.Errorf("undelegated chat key = %+v (%v), want developer without flows:write", meta, err)
+	}
+	// A task run's key stays developer even when its row would say more.
+	if got := (auth.RunScope{TaskID: "t1", Agent: "dev", DelegatedBy: "cap-owner@test.com"}).RoleCeiling(); got != auth.RoleDeveloper {
+		t.Errorf("task run ceiling = %s, want developer", got)
+	}
+	if got := (auth.RunScope{ChatID: "c1", Agent: "admin", DelegatedBy: "cap-owner@test.com"}).RoleCeiling(); got != auth.RoleAdmin {
+		t.Errorf("delegated chat ceiling = %s, want admin", got)
 	}
 }
 

@@ -191,12 +191,13 @@ func refinementStage(reg stagepkg.Registry) Stage {
 	return ""
 }
 
-// MayAddSkips says whether the actor may add skips to t. A person, an operator key and a dev-mode
-// user may; an agent only while it runs the refinement stage (ingest_flags) of this very task. The
-// auditor judges that stage and never writes its spec; a mention, a chat or a delegated chat has no
-// stage, and a parent's refiner does not decide for a subtask.
+// MayAddSkips says whether the actor may add skips to t. A person, an operator key, a dev-mode user
+// and a delegated chat (acting for its person; the API keeps it to its workspace's tasks) may; any
+// other agent only while it runs the refinement stage (ingest_flags) of this very task. The auditor
+// judges that stage and never writes its spec; a mention or a plain chat has no stage, and a
+// parent's refiner does not decide for a subtask.
 func MayAddSkips(reg stagepkg.Registry, t *Task, a SkipActor) error {
-	if !a.Agent {
+	if !a.Agent || a.Delegated {
 		return nil
 	}
 	refused := apperr.Forbidden("task.errors.skip_add_refiner_only", "stage", string(refinementStage(reg)))

@@ -1,0 +1,6 @@
+{
+  "errors": {
+    "not_found": "no se encontró la grabación {id}",
+    "update": "no se pudo actualizar la grabación"
+  }
+}

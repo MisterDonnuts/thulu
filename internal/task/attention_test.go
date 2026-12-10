@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MisterDonnuts/thulu/internal/i18n"
 	stagepkg "github.com/MisterDonnuts/thulu/internal/stage"
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
@@ -224,5 +225,26 @@ func TestAttentionForApprovalsAndLaterOnes(t *testing.T) {
 	d.setStatus(ctx, running.ID, StatusRunning)
 	if a, _ := d.Attention(ctx, mustGet(t, store, running.ID)); a != nil {
 		t.Errorf("a running task has attention %+v", a)
+	}
+}
+
+// The headline is written in the locale of the request that asked for it, not the daemon's: a
+// person with the UI in Spanish on an English daemon read "Revisión humana waits for an approval".
+func TestAttentionHeadlineFollowsTheRequestLocale(t *testing.T) {
+	d, store := newStageTestDispatcher(t, attentionBoard())
+	inReview := createIn(t, store, "review", "")
+	info, _ := attentionBoard().Get("review")
+	if _, err := store.EnsureStageApprovals(t.Context(), inReview, info); err != nil {
+		t.Fatal(err)
+	}
+	tk := mustGet(t, store, inReview.ID)
+	for locale, want := range map[string]string{
+		"es": "espera una aprobación: QA sign-off.",
+		"en": "waits for an approval: QA sign-off.",
+	} {
+		a, _ := d.Attention(i18n.WithLocale(t.Context(), locale), tk)
+		if a == nil || !strings.HasSuffix(a.Headline, want) {
+			t.Errorf("%s: attention = %+v, want a headline ending in %q", locale, a, want)
+		}
 	}
 }

@@ -1,0 +1,102 @@
+{
+  "record": "Record again with the agent",
+  "record_first": "Record with the agent",
+  "more": "More",
+  "edit_steps": "Edit steps",
+  "change_feature": "Change the feature",
+  "new_feature": "New feature “{name}”",
+  "download_take": "Download the take",
+  "archive": "Archive",
+  "unarchive": "Unarchive",
+  "archived": "archived",
+  "archived_toast": "Archived {key}.",
+  "unarchived_toast": "Unarchived {key}.",
+  "archived_run": "An archived case does not run. Unarchive it to run it.",
+  "no_env": "This case does not run on any environment yet.",
+  "not_safe": "It is not marked safe for production, so it does not run on {env}.",
+  "runs_on": "Runs on",
+  "runs_nowhere": "Does not run on any environment yet",
+  "collections": "Collections:",
+  "collections_label": "The case's collections",
+  "no_collections": "none",
+  "account": "Account:",
+  "no_account": "None: tests without signing in",
+  "envs_label": "Environment",
+  "only_env": "Runs only on {env}",
+  "run_tip": "{when}: {result}",
+  "steps": "Steps",
+  "steps_count": {
+    "one": "1 step",
+    "other": "{count} steps"
+  },
+  "checks_count": {
+    "one": "1 check",
+    "other": "{count} checks"
+  },
+  "checks_ratio": "{passed} of {total} checks",
+  "no_steps": "The take has no steps yet.",
+  "video_label": "Video of the run of {key}",
+  "not_found": "There is no case {key} in this project.",
+  "missing_anywhere": "There is no case {key}.",
+  "back_library": "Back to the library",
+  "trigger": {
+    "manual": "manual",
+    "schedule": "schedule",
+    "deploy": "deploy",
+    "recording": "recording",
+    "agent": "task",
+    "candidate": "check on main"
+  },
+  "cause": {
+    "app_unavailable": "the app did not open",
+    "browser_image": "the browser image was missing",
+    "runner_start": "the runner did not start",
+    "runner_exit": "the runner stopped",
+    "deadline": "it ran past the time limit",
+    "daemon_restarted": "Thulu restarted midway",
+    "runner_lost": "the runner was lost",
+    "other": "the runner failed"
+  },
+  "band": {
+    "never_title": "Has not run yet",
+    "unsafe_title": "Doesn't run on {env}",
+    "never_body": "Run it to see the video and which checks pass.",
+    "no_take_body": "It has no recorded take yet: record it with the agent so it can run.",
+    "passed_title": "Passed {when}",
+    "failed_title": "Failed {when}",
+    "failed_in": "Failed {when} in {name}",
+    "passed_before": {
+      "one": "It passed the run before.",
+      "other": "It passed the {count} runs before."
+    },
+    "last_passed": "The last time it passed was {when}.",
+    "deploys_between": {
+      "one": "Between the last pass ({when}) and this run there was a deploy: {ref}.",
+      "other": "Between the last pass ({when}) and this run there were {count} deploys; the last one: {ref}."
+    },
+    "no_deploy_between": "Between the last pass ({when}) and this run there were no deploys.",
+    "never_passed": "It never passed on {env}.",
+    "task_opened": "Thulu opened {key} to look into it.",
+    "check_failed": "The check of step {n} failed: “{check}”. Below, what it expected and what it saw.",
+    "step_failed": "It could not do step {n}. Below, the error.",
+    "see_task": "Open {key}",
+    "see_deploy": "See the deploy",
+    "blocked_title": "Blocked since {when}",
+    "blocked_need": "Blocked since {when}: {need}",
+    "load_credentials": "Add in Credentials",
+    "not_run_title": "Could not run on {day}: {cause}",
+    "not_run_step": "It stopped before step {n}, so the agent tested nothing. It does not count as a failure of the case: the environment was the problem.",
+    "not_run_body": "The agent tested nothing. It does not count as a failure of the case: the environment was the problem.",
+    "see_env": "See the environment",
+    "run_again": "Run again",
+    "flaky_title": "Flaky since {when}",
+    "flaky_body": "It passes and fails with nothing changed in between: look at the last runs to see when."
+  },
+  "origin": {
+    "born": "From",
+    "approved": "approved on {day}",
+    "by_agent": "recorded with the agent on {day}",
+    "by_hand": "recorded by hand on {day}"
+  },
+  "only_ran": "Ran only on {env}"
+}

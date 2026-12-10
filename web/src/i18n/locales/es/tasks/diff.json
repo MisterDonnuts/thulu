@@ -1,0 +1,142 @@
+{
+  "tab": "Cambios",
+  "tab_aria": {
+    "one": "Cambios, {count} archivo",
+    "other": "Cambios, {count} archivos"
+  },
+  "files": {
+    "one": "{count} archivo",
+    "other": "{count} archivos"
+  },
+  "commits": {
+    "one": "{count} commit",
+    "other": "{count} commits"
+  },
+  "projects_label": "Proyectos de la tarea",
+  "range": {
+    "label": "Rango",
+    "all": "Toda la rama",
+    "since": "Desde tu aprobación"
+  },
+  "since": {
+    "banner": {
+      "one": "Desde que aprobaste {label} ({sha}, {when}) cambió {count} archivo.",
+      "other": "Desde que aprobaste {label} ({sha}, {when}) cambiaron {count} archivos."
+    },
+    "today": "hoy {time}",
+    "locked_one_of_one": "Es un test bloqueado: Thulu frenó la tarea hasta que alguien apruebe ese cambio.",
+    "locked_one": "Uno es un test bloqueado: Thulu frenó la tarea hasta que alguien apruebe ese cambio.",
+    "locked_many": "{count} son tests bloqueados: Thulu frenó la tarea hasta que alguien apruebe ese cambio."
+  },
+  "notes": {
+    "locked": "Lo escribió {stage}, la etapa que bloquea los tests. Si una etapa posterior lo cambia, Thulu frena la tarea y pide aprobarlo.",
+    "locked_changed": "Lo escribió {stage}, la etapa que bloquea los tests, y una etapa posterior lo cambió: Thulu frenó la tarea hasta que alguien apruebe el cambio.",
+    "deleted": {
+      "one": "Archivo borrado entero: {count} línea.",
+      "other": "Archivo borrado entero: {lines} líneas."
+    },
+    "generated": "Archivo generado; casi nunca hace falta leerlo.",
+    "too_large": {
+      "one": "Archivo demasiado grande para mostrarlo entero: {count} línea cambiada.",
+      "other": "Archivo demasiado grande para mostrarlo entero: {lines} líneas cambiadas."
+    },
+    "budget": "El diff de la tarea pasó el tope total y este archivo quedó afuera.",
+    "on_machine": {
+      "one": "Demasiado grande para mostrarlo acá: {count} línea cambiada. El archivo queda en la máquina del runner.",
+      "other": "Demasiado grande para mostrarlo acá: {lines} líneas cambiadas. El archivo queda en la máquina del runner."
+    }
+  },
+  "legend": {
+    "added": "nuevo",
+    "modified": "cambiado",
+    "deleted": "borrado",
+    "locked": "bloqueado"
+  },
+  "project_clean": "sin cambios",
+  "project_clean_title": "{project} no cambia nada",
+  "project_clean_body": "La rama {branch} está igual que {base} en este proyecto. Los cambios de la tarea están en {others}.",
+  "loading": "Cargando los cambios",
+  "style": {
+    "label": "Vista",
+    "unified": "Unificado",
+    "split": "Lado a lado"
+  },
+  "fold_all": "Plegar todo",
+  "unfold_all": "Desplegar todo",
+  "toggle": "Plegar o abrir",
+  "filter": "Filtrar archivos",
+  "filter_empty": "Ningún archivo coincide",
+  "tree_label": "Archivos",
+  "badges": {
+    "added": "Nuevo",
+    "deleted": "Borrado",
+    "locked": "Test bloqueado",
+    "locked_changed": "Test bloqueado que cambió",
+    "generated": "Generado",
+    "binary": "Binario"
+  },
+  "seen": "Visto",
+  "seen_count": "{seen} de {total} vistos",
+  "show_diff": "Mostrar diff",
+  "load_rest": "Cargar el resto",
+  "load_file": "Cargar este archivo",
+  "capped": "Se muestran {shown} de {total} líneas cambiadas. El resto pasa el tope por archivo.",
+  "capped_total": "Se muestran {shown} de {total} líneas cambiadas: el archivo pasa el tope de lo que se puede cargar acá.",
+  "binary_size": "Archivo binario: {old} → {new}.",
+  "binary_added": "Archivo binario nuevo: {size}.",
+  "binary_deleted": "Archivo binario borrado: {size}.",
+  "picker": {
+    "one": "{count} archivo · ir a uno",
+    "other": "{count} archivos · ir a uno"
+  },
+  "notices": {
+    "branch_missing_title": "Thulu todavía no tiene esta rama",
+    "branch_missing": "La rama {branch} aparece cuando una corrida empieza a trabajar en el código. Hasta entonces no hay diff para mostrar.",
+    "branch_missing_runner": "El código de esta tarea corre en un runner, y la rama {branch} llega al servidor cuando termina una corrida que tocó código. Hasta entonces no hay diff para mostrar.",
+    "branch_missing_runner_hint": "Si una corrida ya terminó y esto sigue así, el runner no pudo subir la rama: mirá la {activity}.",
+    "see_activity": "Actividad de la última corrida",
+    "no_default_commit": "{project} no tiene su rama principal en la copia del servidor, así que no hay contra qué comparar.",
+    "code_on_runner": "El código de {project} vive en un runner y no en el servidor: el diff no se puede leer desde acá.",
+    "repo_missing": "Thulu no encuentra la copia de {project} en el servidor.",
+    "git_failed": "No se pudo leer el diff de {project}. Probá de nuevo en un rato.",
+    "busy": "El servidor está calculando otros diffs. Probá de nuevo en unos segundos.",
+    "no_changes_title": "Todavía no hay cambios",
+    "no_changes": "La rama {branch} está igual que {base}.",
+    "no_changes_since": "Desde que aprobaste {label} no cambió ningún archivo.",
+    "rebased": "La rama se rebasó sobre {base} después de tu aprobación: el rango puede incluir lo que entró en {base} desde entonces.",
+    "from_missing": "Tu aprobación no guardó dónde estaba {project}, así que se muestra toda la rama.",
+    "load_failed": "No se pudo cargar el diff: {error}",
+    "lib_failed": "Thulu se actualizó mientras tenías esta página abierta. Recargá para ver el visor de cambios.",
+    "reload": "Recargar",
+    "retry": "Reintentar",
+    "snapshots_off_title": "Los cambios no se muestran acá",
+    "snapshots_off": "Los cambios de {project} no se muestran acá: el código vive en la máquina del runner y este proyecto tiene apagado «Mostrar los cambios en Thulu».",
+    "snapshots_off_open": "Abrir la configuración del proyecto",
+    "snapshot_pending_title": "Todavía no llegaron cambios",
+    "snapshot_pending": "El código de {project} vive en la máquina del runner. Los cambios aparecen cuando termine la próxima corrida en la máquina.",
+    "runner_outdated_title": "Actualizá el runner de {runner}",
+    "runner_outdated": "La versión del runner de {runner} no manda a Thulu los cambios de {project}. Actualizalo y los cambios aparecen al terminar la próxima corrida.",
+    "from_unavailable": "La máquina no mandó los cambios de {project} desde tu aprobación, así que se muestra toda la rama."
+  },
+  "approve": {
+    "pending": "Pendiente",
+    "approve": "Aprobar",
+    "request_changes": "Pedir cambios",
+    "request_title": "Pedir cambios en {label}",
+    "request_label": "Qué hay que cambiar",
+    "request_placeholder": "Qué hay que cambiar (obligatorio)"
+  },
+  "see_changes": "Ver cambios",
+  "lib": {
+    "no_newline": "Sin salto de línea al final del archivo",
+    "expand_all": "Mostrar todo",
+    "expand_line": "Mostrar la línea entera"
+  },
+  "capped_machine": "Se muestran {shown} de {total} líneas cambiadas. El resto quedó en la máquina del runner: era demasiado para mandarlo a Thulu.",
+  "snapshot": {
+    "line_today": "Cambios al cierre de la corrida de las {time} · commit {commit}",
+    "line_day": "Cambios al cierre de la corrida del {when} · commit {commit}",
+    "line_undated": "Cambios al cierre de la última corrida · commit {commit}",
+    "stale": "La tarea siguió después de esta corrida: su último commit conocido es {latest}. Lo que ves es cómo quedó el código al cierre de esa corrida."
+  }
+}

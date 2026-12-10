@@ -57,7 +57,8 @@
         "body": "Descripción en markdown.",
         "project_ids": "Proyectos vinculados. Vacío para tareas sin repo.",
         "stage": "Columna inicial; tiene que existir en tu tablero (board_current las lista). Omitilo para usar la primera columna del tablero.",
-        "stage_assignments": "Agente por etapa que reemplaza al default, p. ej. {\"in_progress\":\"developer\"}."
+        "stage_assignments": "Agente por etapa que reemplaza al default, p. ej. {\"in_progress\":\"developer\"}.",
+        "type_id": "Id del tipo de tarea (ver los tipos del tablero: feature, bug, chore...). Si se omite, toma el tipo por defecto del tablero. Un tipo puede saltear columnas, así que define el flujo de la tarea."
       }
     },
     "task_create_on_board": {
@@ -68,7 +69,8 @@
         "body": "Descripción en markdown.",
         "project_ids": "Proyectos vinculados. Vacío para tareas sin repo.",
         "stage": "Columna inicial en el tablero de destino. Omitilo para usar su primera columna.",
-        "stage_assignments": "Agente por etapa que reemplaza al default, p. ej. {\"in_progress\":\"developer\"}."
+        "stage_assignments": "Agente por etapa que reemplaza al default, p. ej. {\"in_progress\":\"developer\"}.",
+        "type_id": "Id del tipo de tarea (ver los tipos del tablero: feature, bug, chore...). Si se omite, toma el tipo por defecto del tablero. Un tipo puede saltear columnas, así que define el flujo de la tarea."
       }
     },
     "task_move_to_board": {
@@ -152,7 +154,14 @@
       }
     },
     "task_update": {
-      "description": "Modifica una tarea. Pasá sólo los campos que querés cambiar. Cambiar `stage` dispara el dispatcher (lanza o relanza el agente de la etapa nueva). Las aprobaciones pendientes de la etapa que la tarea deja frenan todo movimiento hacia adelante. No muevas la tarea de tu propia corrida: Thulu la mueve cuando terminás, si la etapa avanza sola. Esta tool no puede mover una tarea a otro tablero: usá task_move_to_board, así esa capacidad se puede conceder por separado."
+      "description": "Modifica una tarea. Pasá sólo los campos que querés cambiar. Cambiar `stage` dispara el dispatcher (lanza o relanza el agente de la etapa nueva). Las aprobaciones pendientes de la etapa que la tarea deja frenan todo movimiento hacia adelante. No muevas la tarea de tu propia corrida: Thulu la mueve cuando terminás, si la etapa avanza sola. Esta tool no puede mover una tarea a otro tablero: usá task_move_to_board, así esa capacidad se puede conceder por separado.",
+      "params": {
+        "type_id": "Id de tipo de tarea del tablero de la tarea (board_types_get); vacío para sin tipo. Un tipo que saltea la columna actual se rechaza.",
+        "priority": "urgent, high, medium, low, o vacío para sacarla.",
+        "archived": "true archiva la tarea (sale del tablero), false la devuelve.",
+        "flow_flags": "Valores que leen los skip_unless de las columnas (ui, …), 8 como mucho. Sólo una persona, o un chat que actúa por una, puede fijarlos.",
+        "reason": "Por qué cambia la columna. Obligatorio cuando una persona devuelve la tarea; se publica como decisión."
+      }
     },
     "task_delete": {
       "description": "Borra una tarea y sus worktrees. Irreversible. Confirmalo con el usuario antes de usarla sobre algo que tenga trabajo en curso."
@@ -518,6 +527,368 @@
       "params": {
         "watch_id": "El id de la vigilancia, de deploy_watch_list."
       }
+    },
+    "board_get": {
+      "description": "Un tablero entero: label, descripción, si es el default del workspace, max_kick_backs, conteo de tareas, cada columna en orden con todas sus propiedades (initial, terminal, auto_advance, aprobaciones, flags de PR, default_agent, …) y sus tipos de tarea con sus skips y agentes. Leelo antes de cambiar un tablero.",
+      "params": {
+        "board_id": "Id del tablero (de boards_list)."
+      }
+    },
+    "board_create": {
+      "description": "Crea un tablero en el workspace de quien llama. Las columnas salen de stages, o se copian de clone_from, o por default del catálogo del workspace (Backlog → In progress → Done en un workspace nuevo). Devuelve el tablero y sus columnas.",
+      "params": {
+        "id": "Id del tablero nuevo: [a-z0-9_]{1,32}, sin guiones. Inmutable: queda grabado en cada tarea.",
+        "label": "Nombre que se muestra en el tablero.",
+        "description": "Descripción opcional.",
+        "clone_from": "Copiá las columnas de este tablero existente. Se ignora si viene stages.",
+        "stages": "Las columnas en orden, cada una con id y label más cualquier propiedad de columna. Exactamente una initial y al menos una terminal.",
+        "default": "Hacelo el tablero default del workspace, donde caen las tareas nuevas que no nombran tablero.",
+        "max_kick_backs": "Cuántas devoluciones aguanta una tarea antes de que la siguiente la deje bloqueada: 0 a 20, 0 = sin tope."
+      }
+    },
+    "board_update": {
+      "description": "Cambia label, descripción o max_kick_backs de un tablero, o lo hace default del workspace. Cambian sólo los campos que pasás; el id nunca. Un tablero deja de ser default sólo cuando otro pasa a serlo.",
+      "params": {
+        "board_id": "Id del tablero (de boards_list).",
+        "label": "Nombre nuevo.",
+        "description": "Descripción nueva.",
+        "default": "true lo hace default del workspace. false no hace nada.",
+        "max_kick_backs": "0 a 20, 0 = sin tope."
+      }
+    },
+    "board_delete": {
+      "description": "Borra un tablero. Si todavía tiene tareas se rechaza hasta que move_to nombre un tablero destino; cada tarea conserva su columna si el destino la tiene y si no cae en stage (o en la columna initial del destino), sin lanzar agentes. El default del workspace no se puede borrar. Desde un chat que actúa por una persona, el daemon puede retenerla hasta que esa persona apriete Confirmar en el chat; la tool responde entonces status awaiting_confirmation.",
+      "params": {
+        "board_id": "Tablero a borrar.",
+        "move_to": "Tablero que recibe sus tareas. Obligatorio si tiene alguna.",
+        "stage": "Columna de move_to para las tareas cuya columna no existe en el destino. Default: su columna initial."
+      }
+    },
+    "column_create": {
+      "description": "Agrega una columna a un tablero. Sin index va justo antes de la primera columna terminal. Si la hacés initial, le saca initial a la actual en la misma escritura. Devuelve las columnas del tablero.",
+      "params": {
+        "board_id": "Tablero al que se agrega. Siempre obligatorio: sin él el daemon editaría el tablero default.",
+        "column": "La columna: id y label más cualquier propiedad de columna.",
+        "index": "Posición entre las columnas del tablero, desde 0."
+      }
+    },
+    "column_update": {
+      "description": "Cambia propiedades de una columna de un tablero. Cambian sólo los campos que pasás; el id nunca (renombrá con label). Poner initial se lo saca a la columna initial actual en la misma escritura. El daemon rechaza una combinación que rompa las reglas del tablero (una initial, al menos una terminal, skip_unless con aprobaciones o flags de PR, …) y dice por qué. Devuelve las columnas del tablero.",
+      "params": {
+        "board_id": "Tablero al que pertenece la columna. Un id de columna puede existir en varios tableros.",
+        "column_id": "Id de la columna (stage)."
+      }
+    },
+    "columns_reorder": {
+      "description": "Reordena las columnas de un tablero. ids tiene que listar cada columna del tablero exactamente una vez. Devuelve las columnas del tablero.",
+      "params": {
+        "board_id": "Id del tablero (de boards_list).",
+        "ids": "Todos los ids de columna del tablero, en el orden nuevo."
+      }
+    },
+    "column_delete": {
+      "description": "Saca una columna de un tablero. La columna initial no se puede sacar. Si la columna tiene tareas se rechaza hasta que move_to nombre otra columna del mismo tablero; las tareas se mueven ahí sin lanzar agentes. Desde un chat que actúa por una persona, el daemon puede retenerla hasta que esa persona apriete Confirmar en el chat; la tool responde entonces status awaiting_confirmation.",
+      "params": {
+        "board_id": "Id del tablero (de boards_list).",
+        "column_id": "Id de la columna (stage) a sacar.",
+        "move_to": "Columna del mismo tablero que recibe sus tareas. Obligatoria si tiene alguna."
+      }
+    },
+    "board_types_get": {
+      "description": "Los tipos de tarea de un tablero: id, label, ícono, color, default, las columnas que saltea cada uno, sus agentes por columna y cuántas tareas tiene, más el conteo de tareas sin tipo.",
+      "params": {
+        "board_id": "Id del tablero (de boards_list)."
+      }
+    },
+    "board_types_set": {
+      "description": "Reemplaza la lista entera de tipos de tarea de un tablero: el tipo que no mandás se borra. Leé board_types_get primero y mandá cada tipo que se queda. Un tipo sólo saca columnas (skips); la initial y las terminales son de todos los tipos. Borrar un tipo que tiene tareas, o saltear una columna donde están sus tareas, se rechaza con el conteo y las columnas disponibles hasta que pases move_to o move_to_stage; entonces las tareas se mueven sin lanzar agentes.",
+      "params": {
+        "board_id": "Id del tablero (de boards_list).",
+        "types": "Todos los tipos que quedan en el tablero, en orden.",
+        "type_id": "Id del tipo: [a-z0-9_]{1,32}.",
+        "type_label": "Nombre en la tarjeta.",
+        "type_icon": "Nombre del ícono, uno de task_type_icons.",
+        "type_color": "Color hex, de #rgb a #rrggbbaa.",
+        "type_default": "Las tareas nuevas del tablero reciben este tipo si el pedido no nombra ninguno. Uno como mucho.",
+        "type_skips": "Ids de columna que las tareas de este tipo saltean.",
+        "type_agents": "Agente por columna para las tareas de este tipo, por encima del default_agent de la columna: {column_id: agent_name}. Un nombre vacío le saca el agente de la columna al tipo.",
+        "move_to": "Tipo que recibe las tareas de un tipo borrado; un string vacío las deja sin tipo.",
+        "move_to_stage": "Columna que recibe las tareas que están en una columna que un tipo ahora saltea."
+      }
+    },
+    "task_type_icons": {
+      "description": "Los nombres de ícono que puede usar un tipo de tarea."
+    },
+    "automation_list": {
+      "description": "Todas las automatizaciones del workspace (id, nombre, trigger, enabled, última corrida) más el catálogo de eventos que puede escuchar un trigger."
+    },
+    "automation_get": {
+      "description": "Una automatización con su receta (spec, YAML) y su estado.",
+      "params": {
+        "automation_id": "Id de la automatización (de automation_list)."
+      }
+    },
+    "automation_validate": {
+      "description": "Revisa una receta sin guardarla: si parsea, si los tableros, etapas, agentes y proyectos que nombra existen en el workspace, su trigger y, para un schedule, las próximas 5 corridas. Llamala antes de automation_create o automation_update.",
+      "params": {
+        "spec": "La receta como texto YAML: name, trigger (schedule/event/metric/manual), policy opcional y steps (query, condition, task, mention, …). Ver docs/automations.md."
+      }
+    },
+    "automation_create": {
+      "description": "Guarda una automatización nueva en el workspace. Arranca habilitada: un trigger de schedule o de evento empieza a disparar en el acto.",
+      "params": {
+        "spec": "La receta como texto YAML, validada al guardar.",
+        "enabled": "false la guarda suspendida."
+      }
+    },
+    "automation_update": {
+      "description": "Reemplaza la receta de una automatización. La que generó un deploy watch no se edita acá.",
+      "params": {
+        "automation_id": "Id de la automatización (de automation_list).",
+        "spec": "La receta nueva entera, como texto YAML.",
+        "enabled": "Además la suspende (false) o la reanuda (true). Si no viene, conserva su estado."
+      }
+    },
+    "automation_set_enabled": {
+      "description": "Suspende o reanuda una automatización sin tocar su receta.",
+      "params": {
+        "automation_id": "Id de la automatización (de automation_list).",
+        "enabled": "true la reanuda, false la suspende."
+      }
+    },
+    "automation_delete": {
+      "description": "Borra una automatización y apaga su trigger. La que generó un deploy watch se borra con el watch, no acá. Desde un chat que actúa por una persona, el daemon puede retenerla hasta que esa persona apriete Confirmar en el chat; la tool responde entonces status awaiting_confirmation.",
+      "params": {
+        "automation_id": "Id de la automatización (de automation_list)."
+      }
+    },
+    "automation_run": {
+      "description": "Corre una automatización ahora, a mano, sea cual sea su trigger. Sus pasos corren de verdad (crea tareas, manda menciones). Devuelve la corrida.",
+      "params": {
+        "automation_id": "Id de la automatización (de automation_list).",
+        "payload": "Valores opcionales que la receta lee como trigger.payload."
+      }
+    },
+    "automation_runs": {
+      "description": "Las corridas recientes de una automatización, la más nueva primero, con estado, error y el resultado de cada paso.",
+      "params": {
+        "automation_id": "Id de la automatización (de automation_list).",
+        "limit": "Cuántas corridas. Default 50."
+      }
+    },
+    "automation_run_get": {
+      "description": "Una corrida de una automatización con la entrada, salida y error de cada paso.",
+      "params": {
+        "automation_id": "Id de la automatización (de automation_list).",
+        "run_id": "Id de la corrida, de automation_runs."
+      }
+    },
+    "automation_run_cancel": {
+      "description": "Frena una corrida de automatización que todavía está andando.",
+      "params": {
+        "automation_id": "Id de la automatización (de automation_list).",
+        "run_id": "Id de la corrida, de automation_runs."
+      }
+    },
+    "task_approval_decide": {
+      "description": "Decide una aprobación pendiente de una tarea: approved, changes_requested (pasa lo que diga el on_changes_requested de la columna) o waived. La nota es obligatoria salvo para approved. La última decisión que esperaba un movimiento retenido mueve la tarea. Es una decisión de una persona: una corrida de agente recibe 403; un chat que actúa por una persona llega, y el daemon retiene la llamada hasta que esa persona apriete Confirmar en el chat (la tool responde status awaiting_confirmation).",
+      "params": {
+        "id": "Id de la tarea.",
+        "approval_id": "Id de la aprobación, de task_approvals o inbox_list.",
+        "decision": "approved, changes_requested o waived.",
+        "note": "Por qué. Obligatoria para changes_requested y waived; se publica en la tarea."
+      }
+    },
+    "task_question_answer": {
+      "description": "Responde una pregunta abierta que hizo un agente en una tarea. La corrida que la esperaba sigue con la respuesta. Es una decisión de una persona: una corrida de agente recibe 403; un chat que actúa por una persona llega, y el daemon retiene la llamada hasta que esa persona apriete Confirmar en el chat (la tool responde status awaiting_confirmation).",
+      "params": {
+        "id": "Id de la tarea.",
+        "question_id": "Id de la pregunta, de task_get o inbox_list.",
+        "answers": "Una entrada por cada pregunta del payload que respondés.",
+        "question_index": "Índice de la pregunta dentro del payload, desde 0.",
+        "selected": "Labels de las opciones elegidas, tal como las lista la pregunta.",
+        "other": "Respuesta libre, si la pregunta permite other.",
+        "note": "Nota opcional para el agente."
+      }
+    },
+    "task_question_cancel": {
+      "description": "Cancela una pregunta abierta sin responderla. La corrida que la esperaba sigue sin respuesta. Es una decisión de una persona: una corrida de agente recibe 403; un chat que actúa por una persona llega, y el daemon retiene la llamada hasta que esa persona apriete Confirmar en el chat (la tool responde status awaiting_confirmation).",
+      "params": {
+        "id": "Id de la tarea.",
+        "question_id": "Id de la pregunta, de task_get o inbox_list."
+      }
+    },
+    "task_flag_decide": {
+      "description": "Decide un flag (una aprobación de agente de flags.yaml, una propuesta de mapeo, …) de una tarea: approved, rejected o de vuelta a pending. Aprobar una propuesta de mapeo activa sus mapeos. Es una decisión de una persona: una corrida de agente recibe 403; un chat que actúa por una persona llega, y el daemon retiene la llamada hasta que esa persona apriete Confirmar en el chat (la tool responde status awaiting_confirmation).",
+      "params": {
+        "id": "Id de la tarea.",
+        "flag_id": "Id del flag, de task_flags.",
+        "status": "approved, rejected o pending.",
+        "note": "Por qué, queda en el flag."
+      }
+    },
+    "task_thread_apply": {
+      "description": "Le pasa un hilo de comentarios al agente de la tarea para que actúe: recibe la transcripción del hilo y la nota, y su sesión sigue. Se rechaza si la tarea todavía no tiene sesión de agente. Es una decisión de una persona: una corrida de agente recibe 403; un chat que actúa por una persona llega, y el daemon retiene la llamada hasta que esa persona apriete Confirmar en el chat (la tool responde status awaiting_confirmation).",
+      "params": {
+        "id": "Id de la tarea.",
+        "thread_id": "Id del comentario raíz del hilo.",
+        "note": "Instrucción opcional que se suma al hilo."
+      }
+    },
+    "task_thread_resolve": {
+      "description": "Marca un hilo de comentarios como resuelto, o lo reabre. Es una decisión de una persona: una corrida de agente recibe 403; un chat que actúa por una persona llega, y el daemon retiene la llamada hasta que esa persona apriete Confirmar en el chat (la tool responde status awaiting_confirmation).",
+      "params": {
+        "id": "Id de la tarea.",
+        "thread_id": "Id del comentario raíz del hilo.",
+        "resolved": "true lo resuelve (default), false lo reabre."
+      }
+    },
+    "task_merge": {
+      "description": "Mergea la rama de la tarea en una rama destino de uno de sus proyectos, con el git propio de Thulu (sin pull request). Un conflicto vuelve con los archivos; mergear a la rama default primero espera los checks obligatorios. Es una decisión de una persona: una corrida de agente recibe 403; un chat que actúa por una persona llega, y el daemon retiene la llamada hasta que esa persona apriete Confirmar en el chat (la tool responde status awaiting_confirmation).",
+      "params": {
+        "id": "Id de la tarea.",
+        "project_id": "Proyecto donde mergear. Opcional si la tarea tiene un solo proyecto.",
+        "target": "Rama destino. Default: la rama default del proyecto."
+      }
+    },
+    "task_criteria_approve": {
+      "description": "Aprueba los criterios de aceptación de la tarea, todos o las keys que pases. Un criterio cuyo texto cambia después pierde la aprobación. Es una decisión de una persona: una corrida de agente recibe 403; un chat que actúa por una persona llega, y el daemon retiene la llamada hasta que esa persona apriete Confirmar en el chat (la tool responde status awaiting_confirmation).",
+      "params": {
+        "id": "Id de la tarea.",
+        "keys": "Keys AC-n a aprobar. Vacío o sin pasar: todos los criterios."
+      }
+    },
+    "task_test_cases_waive": {
+      "description": "Dispensa casos de prueba de la tarea con un motivo: cada uno queda como waived y deja de frenar la tarea. Una tarea bloqueada sólo por esos casos sigue. Es una decisión de una persona: una corrida de agente recibe 403; un chat que actúa por una persona llega, y el daemon retiene la llamada hasta que esa persona apriete Confirmar en el chat (la tool responde status awaiting_confirmation).",
+      "params": {
+        "id": "Id de la tarea.",
+        "cases": "Keys (TC-3) o ids de los casos a dispensar.",
+        "reason": "Por qué se dispensan; se publica en la tarea."
+      }
+    },
+    "task_brief": {
+      "description": "La tarea como la recibe su agente, en markdown: título, columna, tablero, repositorios, descripción, discusión (hilos largos cortados a las últimas respuestas), aprobaciones, casos de prueba, preguntas abiertas y reportes de etapas anteriores. La forma más rápida de ver por qué una tarea está donde está.",
+      "params": {
+        "id": "Id de la tarea.",
+        "thread": "Id del comentario raíz de un hilo para mostrarlo entero en vez de cortado."
+      }
+    },
+    "task_usage": {
+      "description": "Lo que costaron las corridas de la tarea: sesiones, turnos, tokens, costo en USD, contexto actual, si hay una corrida viva, un desglose y run_ids (los ids que toman run_logs, run_tool_events y run_breakdown).",
+      "params": {
+        "id": "Id de la tarea."
+      }
+    },
+    "task_flags": {
+      "description": "Los flags de la tarea (aprobaciones de agente de flags.yaml, propuestas de mapeo y de dashboard) con su estado. task_flag_decide toma sus ids.",
+      "params": {
+        "id": "Id de la tarea."
+      }
+    },
+    "task_approvals": {
+      "description": "Las aprobaciones de la tarea (gates de columna, pedidos de agentes, test_change) con estado, etapa, quién decidió y la nota. task_approval_decide toma sus ids.",
+      "params": {
+        "id": "Id de la tarea."
+      }
+    },
+    "task_pull_requests": {
+      "description": "Los pull requests de la tarea, uno por proyecto: URL, estado, draft, mergeable, checks y estado de review como los informa GitHub ahora.",
+      "params": {
+        "id": "Id de la tarea."
+      }
+    },
+    "inbox_list": {
+      "description": "Lo que espera a una persona en todo el workspace: preguntas abiertas, aprobaciones pendientes y tareas trabadas, cada una con su tarea."
+    },
+    "task_transcript": {
+      "description": "La conversación de un agente en la tarea, en markdown, corrida tras corrida y etapa tras etapa: qué le dijeron, qué hizo y qué dijo. Las transcripciones largas conservan el final.",
+      "params": {
+        "id": "Id de la tarea.",
+        "agent": "Nombre del agente (como en stage_assignments de la tarea). Un chat tiene que nombrarlo; una corrida lee la de su propio agente si no viene."
+      }
+    },
+    "run_logs": {
+      "description": "Las últimas líneas del log crudo de una corrida: el del container vivo mientras corre, el archivo guardado cuando terminó.",
+      "params": {
+        "run_id": "Id de la corrida, de los run_ids de task_usage o de agent_list.",
+        "tail": "Cuántas líneas desde el final. Default 200, como mucho 2000."
+      }
+    },
+    "run_tool_events": {
+      "description": "Las llamadas a tools de una corrida en orden (tool, server MCP, duración, error), las últimas.",
+      "params": {
+        "run_id": "Id de la corrida, de los run_ids de task_usage.",
+        "limit": "Cuántos de los últimos eventos. Default 200."
+      }
+    },
+    "run_breakdown": {
+      "description": "En qué se fueron los tokens de una corrida: por tool, skill, server MCP y tipo de contenido.",
+      "params": {
+        "run_id": "Id de la corrida, de los run_ids de task_usage."
+      }
+    },
+    "task_queue_cancel": {
+      "description": "Saca la corrida de la tarea de la cola de sandboxes antes de que arranque. La tarea queda en su columna, idle.",
+      "params": {
+        "id": "Id de la tarea."
+      }
+    },
+    "task_fork": {
+      "description": "Hace un fork de una tarea: una copia en la misma columna con sus comentarios, secciones, criterios y casos de prueba, y worktrees que salen de su rama. La original no se toca.",
+      "params": {
+        "id": "Id de la tarea."
+      }
+    },
+    "task_ensure_pr": {
+      "description": "Abre el pull request de la tarea en cada proyecto que no tiene (Force PR). Devuelve cuántos abrió y el resultado de cada proyecto.",
+      "params": {
+        "id": "Id de la tarea."
+      }
+    },
+    "task_subtasks_order": {
+      "description": "Fija el orden de las subtareas de una tarea. ids tiene que listar cada subtarea del padre exactamente una vez.",
+      "params": {
+        "id": "Id de la tarea padre.",
+        "ids": "Todos los ids de subtarea, en el orden nuevo."
+      }
+    },
+    "task_section_delete": {
+      "description": "Saca una sección estructurada del cuerpo de la tarea por slug; las demás quedan. Desde un chat que actúa por una persona, el daemon puede retenerla hasta que esa persona apriete Confirmar en el chat; la tool responde entonces status awaiting_confirmation.",
+      "params": {
+        "id": "Id de la tarea.",
+        "slug": "Slug de la sección, de task_sections_get."
+      }
+    },
+    "task_updates": {
+      "description": "Lo que dijeron o decidieron las personas en esta tarea desde que arrancó tu corrida: comentarios y respuestas en hilos, respuestas a preguntas y los defaults que quedaron, decisiones sobre aprobaciones y otras, salteos y movimientos. Lo más nuevo al final. Llamala antes de escribir tu veredicto: alguien puede haber contestado mientras trabajabas, y lo que dijo una persona le gana a cualquier reporte viejo.",
+      "params": {
+        "id": "Id de la tarea.",
+        "since": "Fecha RFC 3339 desde la que leer (2026-12-03T14:00:00Z). Por defecto: cuando arrancó tu corrida; fuera de una corrida, las últimas 24 horas."
+      }
+    },
+    "task_comments": {
+      "description": "La discusión de la tarea agrupada por hilo: cada comentario raíz con sus respuestas (quién, cuándo, tipo, texto). Las notas de Thulu quedan afuera salvo que alguien les haya respondido. El brief corto de una columna núcleo deja afuera la discusión; leela acá cuando la necesites.",
+      "params": {
+        "id": "Id de la tarea.",
+        "thread": "Id del comentario raíz de un hilo para devolver sólo ese (el brief lo nombra como hilo `…`)."
+      }
+    },
+    "verdict_submit": {
+      "description": "Presenta el veredicto de esta etapa para tu corrida actual. Usala en vez de escribir verdict.md: Thulu lo revisa en el momento y te contesta qué está mal (un veredicto desconocido, un kick_back_to que no es una columna anterior, block sin ask, un body vacío…), así lo corregís antes de salir. Los mismos campos que el front matter de verdict.md, más body. Presentarlo de nuevo reemplaza al anterior.",
+      "params": {
+        "id": "Id de la tarea.",
+        "verdict": "continue, kick_back o block.",
+        "kick_back_to": "Con kick_back: la columna anterior a la que mandar la tarea (un id de columna de board_current). Por defecto: la columna de trabajo anterior más cercana.",
+        "return": "Con kick_back: \"here\" hace que la tarea vuelva directo a esta columna cuando termine el arreglo.",
+        "scope": "En una vuelta rápida: \"grew\" si el arreglo la superó, para que la tarea camine el tablero en vez de volver directo.",
+        "reason": "Código de motivo: gates_failed, review_blocking, qa_failed, spec_mismatch, needs_decision, other… Thulu los lista todos si das uno que no conoce.",
+        "headline": "Una línea que lee una persona en la tarjeta, hasta 90 caracteres.",
+        "next": "Lo primero que tiene que hacer la etapa siguiente, o tu próxima pasada.",
+        "delta": "Lo nuevo, lo arreglado y lo que sigue abierto, un ítem por entrada.",
+        "needs_person": "Lo que sólo puede hacer una persona: ref (un caso o ítem), ask (qué hacer) y why (real_account, data_write, device, decision, credential u other).",
+        "ask": "Con block: lo que necesitás de una persona, en una o dos oraciones.",
+        "body": "Las 3 a 15 líneas que lee la etapa siguiente: hallazgos con archivo:línea y qué revisaste."
+      }
     }
   },
   "errors": {
@@ -567,7 +938,18 @@
     "attachment_not_found": "La tarea no tiene el adjunto {id}.",
     "attachment_video": "{name} es un video y acá no se puede abrir. Leé la toma de la corrida (take_attachment_id) y sus capturas (capture_attachment_ids).",
     "attachment_unreadable": "{name} ({type}) no se puede abrir acá: sólo imágenes, texto y JSON.",
-    "attachment_too_big": "{name} pesa {size} bytes; las imágenes se abren hasta {max}."
+    "attachment_too_big": "{name} pesa {size} bytes; las imágenes se abren hasta {max}.",
+    "tool_group_named": "la tool '{name}' es del grupo '{group}', que ningún scope concede, ni siquiera write. Nombrá el grupo o la tool en la lista de tools MCP del agente (octopus-api@write+{group}, u octopus-api@…+{name}).",
+    "column_update_empty": "column_update necesita al menos una propiedad de columna para cambiar.",
+    "columns_reorder_empty": "ids tiene que listar cada columna del tablero en el orden nuevo.",
+    "types_not_array": "types tiene que ser la lista entera de tipos de tarea del tablero (un array).",
+    "enabled_not_boolean": "enabled tiene que ser true o false.",
+    "decision_note_required": "una decisión '{decision}' necesita una nota que diga por qué.",
+    "answers_empty": "answers necesita una entrada por cada pregunta que respondés.",
+    "waive_cases_empty": "cases tiene que nombrar al menos un caso de prueba (key o id).",
+    "waive_reason_required": "una dispensa necesita un motivo.",
+    "subtasks_order_empty": "ids tiene que listar cada subtarea del padre en el orden nuevo.",
+    "thread_not_found": "No hay un hilo {thread} en esta tarea."
   },
   "text": {
     "mappings_proposed_note": "Las propuestas no hacen nada hasta que una persona las aprueba en la página del proyecto. Con task_id, la tarea ya muestra la aprobación de revisión pendiente.",
@@ -582,7 +964,10 @@
     "skip_removed_back": "La tarea ya había pasado esta columna, así que volvió ahí; corre la columna y sigue hacia adelante desde ella.",
     "skip_removed_deferred": "La tarea ya había pasado esta columna. Vuelve ahí cuando tu corrida actual termine bien; terminá tu trabajo como siempre.",
     "skip_removed_not_moved": "El salto ya no está, pero la tarea no volvió a la columna. Mirá la Actividad de la tarea para ver por qué.",
-    "attachment_truncated": "[cortado: el archivo tiene {chars} caracteres]"
+    "attachment_truncated": "[cortado: el archivo tiene {chars} caracteres]",
+    "awaiting_confirmation": "Todavía no pasó: la persona por la que actúa este chat tiene que apretar Confirmar en el chat antes de que corra. No vuelvas a llamar la tool ni lo des por hecho. Contale a la persona qué pediste y por qué.",
+    "text_tail_cut": "[cortado: se muestran los últimos {shown} de {total} caracteres]",
+    "verdict_filed_note": "Veredicto presentado para esta corrida. Un verdict.md en el directorio de salida lo reemplazaría, así que no escribas uno además."
   },
   "labels": {
     "none": "(ninguno)"
@@ -591,7 +976,7 @@
     "unknown_scope": "[octopus-api] scope desconocido '{scope}', se usa 'read'",
     "listening": "servidor MCP octopus-api escuchando en :{port}",
     "octopus_api": "  OCTOPUS_API:  {url}",
-    "tools": "  Tools:        {total} (read: {read}, write: {write}, entre tableros: {cross_board}, release: {release}; estas dos últimas sólo se conceden por nombre)",
+    "tools": "  Tools:        {total} (read: {read}, write: {write}, entre tableros: {cross_board}, release: {release}, boards: {boards}, decisions: {decisions}; todas menos read y write se conceden sólo por nombre)",
     "sse_endpoint": "  Endpoint SSE: GET  /sse?scope=read|write[&tools=a,b][&task=<id>][&catalog=1]",
     "health": "  Health:       GET  /health",
     "shutting_down": "\nllegó {signal}, apagando"
@@ -601,5 +986,38 @@
   },
   "hints": {
     "batch_check_again": "La tanda sigue corriendo. Llamá a evidence_batch_get con batch_id {id} para leerla de nuevo."
+  },
+  "column_fields": {
+    "id": "Id de la columna (stage): [a-z0-9_]{1,32}, sin guiones; mention, chat, archived y queued están reservados. Inmutable.",
+    "label": "Nombre que muestra la columna.",
+    "color": "Color hex, de #rgb a #rrggbbaa.",
+    "initial": "Las tareas nuevas se crean acá; las dependencias duras retienen la tarea acá; el worktree se crea cuando la tarea sale. Exactamente una por tablero.",
+    "terminal": "Entrar termina la tarea: libera el sandbox, borra los worktrees, desbloquea a las dependientes. Al menos una por tablero.",
+    "auto_advance": "Una salida limpia del agente mueve la tarea sola a la columna siguiente.",
+    "default_agent": "Agente que recibe para esta columna cada tarea nueva del tablero, salvo que su tipo o proyecto nombre otro. Vacío: sin agente, la tarea espera acá.",
+    "required_approvals": "Aprobaciones que se abren al entrar; salir hacia adelante espera a que cada una se apruebe o se dispense. Reemplaza la lista entera.",
+    "approval_key": "Key estable de la aprobación.",
+    "approval_label": "Nombre que ve una persona.",
+    "approval_task_types": "Sólo la reciben tareas de estos tipos. Vacío: todas.",
+    "approval_reset_on_change": "Vuelve a pending cuando una corrida posterior deja commits nuevos (default true).",
+    "approval_required_checks": "Aprobar espera a que los checks obligatorios de GitHub de los pull requests estén en verde.",
+    "on_changes_requested": "Qué hace changes_requested en una de sus aprobaciones: resume (default, el agente vuelve a correr acá), kick_back (a changes_kick_back_to) o stay.",
+    "changes_kick_back_to": "Columna a la que kick_back manda la tarea.",
+    "agent_verdict": "El agente puede terminar una corrida limpia con verdict.md (continue, kick_back, block); una corrida sin uno válido deja la tarea bloqueada.",
+    "push_branch": "Una corrida limpia pushea la rama de la tarea al remoto.",
+    "open_pr": "Entrar abre el pull request (sólo tareas raíz).",
+    "pr_draft": "Entrar abre el pull request como draft.",
+    "pr_ready": "Entrar saca el pull request de draft.",
+    "merge_target": "Adonde mueve la tarea un pull request mergeado. Una como mucho, después de una columna que abre el PR.",
+    "release_resources": "Entrar libera el sandbox y los worktrees de la tarea como una columna terminal.",
+    "lock_tests": "Una corrida limpia bloquea los archivos de test que cambió; una corrida posterior que cambie uno abre una aprobación test_change.",
+    "ingest_flags": "El flags.yaml de la corrida se vuelve aprobaciones de agente y fija los flow_flags de la tarea (la columna de refinamiento).",
+    "blocked_by_flags": "Las aprobaciones de agente pendientes de flags.yaml retienen la tarea en esta columna.",
+    "skip_unless": "Auto-advance pasa de largo esta columna salvo que los flow_flags de la tarea tengan uno de estos valores (8 como mucho). Lista vacía lo borra.",
+    "no_skip": "Una tarea nunca puede saltear esta columna con sus stage_skips.",
+    "recheck": "Columna de control: antes de que la tarea entre a una columna posterior a la última de control, cada una tiene que haber visto el código actual de la tarea; si no, la tarea vuelve a la primera que no lo vio y regresa sola. No va en la columna inicial ni en una de fin.",
+    "brief_view": "core le da al agente de esta columna el brief corto (lo que cambió desde su última pasada, lo que dijeron las personas, el contrato y un índice del resto); vacío le da el brief completo.",
+    "return_max_lines": "Líneas de producción (fuera de los tests) que puede cambiar un arreglo y aun así volver directo a esta columna después de que devolvió la tarea con vuelta directa; pasado eso la tarea camina el tablero. 0 usa el default, 80. Como mucho 2000.",
+    "wip_group": "Qué contador del dashboard alimentan sus tareas: work, review o vacío."
   }
 }

@@ -76,7 +76,7 @@
     "delete_aria": "Eliminar entorno"
   },
   "testing": {
-    "title": "Evidencia",
+    "title": "Pruebas",
     "no_url": "Sin dirección para pruebas",
     "logins": {
       "one": "{count} login de prueba",
@@ -84,6 +84,6 @@
     },
     "no_logins": "Sin logins de prueba",
     "manual": "Corre cuando alguien lo arranca",
-    "edit": "Editar en Evidencia"
+    "edit": "Editar en Pruebas"
   }
 }

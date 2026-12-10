@@ -58,3 +58,19 @@ export function grantedTools(requested, granted) {
   if (!requested) return granted;
   return requested.filter((name) => granted.includes(name));
 }
+
+/**
+ * Decides a GET /live request. The live view shows the browser of the key's own sessions only, so
+ * it needs a key like a tool session does; a catalog-only server has no browser to show.
+ *
+ * @param {{key: string, requiredKey?: string, catalogOnly?: boolean, open?: number, maxViewers?: number}} req
+ *   open: the streams this key already has open
+ * @returns {{ok: true, key: string} | {ok: false, status: number, error: string}}
+ */
+export function admitLive({ key, requiredKey = "", catalogOnly = false, open = 0, maxViewers = 4 }) {
+  if (catalogOnly) return { ok: false, status: 403, error: t("errors.live_catalog_only") };
+  if (!key) return { ok: false, status: 401, error: t("errors.live_no_key") };
+  if (requiredKey && !sameKey(key, requiredKey)) return { ok: false, status: 401, error: t("errors.live_wrong_key") };
+  if (open >= maxViewers) return { ok: false, status: 429, error: t("errors.live_too_many", { max: maxViewers }) };
+  return { ok: true, key };
+}

@@ -14,6 +14,9 @@ import {
   normalizeHex,
   approvalsAddLock,
   kickBackChoices,
+  DEFAULT_RETURN_LINES,
+  MAX_RETURN_LINES,
+  parseReturnLines,
   parseSkipUnless,
   skipUnlessText,
   stagePatchLock,
@@ -137,6 +140,10 @@ const FLAG_TEXT: Record<FlagKey, { name: string; desc: string }> = {
   no_skip: {
     name: t("lib.board_editor.flags.no_skip"),
     desc: t("lib.board_editor.flags.no_skip_desc"),
+  },
+  recheck: {
+    name: t("lib.board_editor.flags.recheck"),
+    desc: t("lib.board_editor.flags.recheck_desc"),
   },
 };
 
@@ -726,6 +733,52 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     });
   }
 
+  // brief_view is a string on the board ("core" or ""), shown as a checkbox. Only a column whose agent
+  // runs reads it.
+  function briefRowHTML(st: Stage): string {
+    if (!takesAgent(st)) return "";
+    return checkHTML({
+      id: "ce-brief-core",
+      label: t("lib.board_editor.flags.brief_core"),
+      hint: t("lib.board_editor.flags.brief_core_desc"),
+      checked: st.brief_view === "core",
+      disabled: !opts.canEdit,
+      errorId: "ce-brief-core-error",
+      inputAttrs: { "data-ce-brief": "" },
+      attrs: { "data-ce-brief-row": "" },
+    });
+  }
+
+  // Any column whose agent can send a task back with a return reads it, control column or not.
+  function returnLinesRowHTML(st: Stage): string {
+    if (!takesAgent(st)) return "";
+    const value = st.return_max_lines ? String(st.return_max_lines) : "";
+    return fieldHTML({
+      label: t("lib.board_editor.return_lines.label"),
+      for: "ce-return-lines",
+      help: t("lib.board_editor.return_lines.help"),
+      errorId: "ce-return-lines-error",
+      control: `<input id="ce-return-lines" data-ce-return-lines type="number" min="0" max="${MAX_RETURN_LINES}" step="1" inputmode="numeric" placeholder="${DEFAULT_RETURN_LINES}" value="${esc(value)}" aria-describedby="ce-return-lines-help" ${opts.canEdit ? "" : "disabled"} />`,
+      attrs: { "data-ce-return-lines-row": "" },
+    });
+  }
+
+  function saveReturnLines(id: string, input: HTMLInputElement) {
+    const st = stageOf(id);
+    if (!st) return;
+    const parsed = parseReturnLines(input.value);
+    if ("problem" in parsed) {
+      setFieldError(input, parsed.problem);
+      return;
+    }
+    setFieldError(input, "");
+    if (parsed.value === (st.return_max_lines ?? 0)) return;
+    void track(
+      editor.patch(id, { return_max_lines: parsed.value }),
+      t("lib.board_editor.behavior.saved", { setting: t("lib.board_editor.return_lines.label") }),
+    );
+  }
+
   // Why the column cannot become skippable (an edge column, approvals, publishing flags, a column
   // that sends changes back to it); "" when it can. One that already is stays editable.
   function skipUnlessLock(st: Stage): string {
@@ -847,13 +900,20 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
             itemsHTML:
               FLAG_KEYS.filter(
                 (f) =>
-                  f !== "initial" && f !== "terminal" && f !== "no_skip" && !PR_FLAGS.includes(f),
+                  f !== "initial" &&
+                  f !== "terminal" &&
+                  f !== "no_skip" &&
+                  f !== "recheck" &&
+                  !PR_FLAGS.includes(f),
               )
                 .map((f) => flagRowHTML(st, f))
                 .join("") + legacy,
           })}
           ${skipUnlessRowHTML(st)}
           ${flagRowHTML(st, "no_skip")}
+          ${flagRowHTML(st, "recheck")}
+          ${briefRowHTML(st)}
+          ${returnLinesRowHTML(st)}
         </div>
       </section>
       <section class="ce-section" aria-labelledby="ce-sec-pr">
@@ -941,6 +1001,12 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     if (boardAgent && document.activeElement !== boardAgent) {
       boardAgent.value = st.default_agent ?? "";
     }
+    const brief = behaviorBody.querySelector<HTMLInputElement>("[data-ce-brief]");
+    if (brief) brief.checked = st.brief_view === "core";
+    const lines = behaviorBody.querySelector<HTMLInputElement>("[data-ce-return-lines]");
+    if (lines && document.activeElement !== lines) {
+      lines.value = st.return_max_lines ? String(st.return_max_lines) : "";
+    }
   }
 
   function saveSkipUnless(id: string, input: HTMLInputElement) {
@@ -982,6 +1048,17 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     }
     if (input.hasAttribute("data-ce-skip")) {
       saveSkipUnless(id, input);
+      return;
+    }
+    if (input.hasAttribute("data-ce-brief")) {
+      void track(
+        editor.patch(id, { brief_view: input.checked ? "core" : "" }),
+        t("lib.board_editor.behavior.saved", { setting: t("lib.board_editor.flags.brief_core") }),
+      );
+      return;
+    }
+    if (input.hasAttribute("data-ce-return-lines")) {
+      saveReturnLines(id, input);
       return;
     }
     const flag = input.dataset.flag as FlagKey | undefined;

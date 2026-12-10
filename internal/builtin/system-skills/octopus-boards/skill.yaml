@@ -1,0 +1,9 @@
+name: octopus-boards
+description: How a chat administers Thulu boards and tasks for a person with octopus-api. Read the board before changing it, create one by cloning or from scratch, what each column property does, task types and their skips versus a skip on one task, changing a task's type, automations, moving, relaunching and cancelling tasks, reading runs to answer what happened and what it cost, and which actions wait for the person to press Confirm. Use it when someone asks you to set up or change a board, a column, a type or an automation, to manage tasks in bulk, or to decide something on a task for them.
+type: knowledge
+enforcement: on_demand
+requires: []
+# Bump on every change: the daemon syncs this skill at boot only when version exceeds the stored
+# one.
+version: 2
+mcp: octopus-api

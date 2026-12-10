@@ -1,0 +1,22 @@
+{
+  "revision": 1,
+  "tags": ["manager", "boards", "chat"],
+  "descriptions": {
+    "es": "Un agente de chat que administra tableros y tareas por una persona: crea y cambia tableros, columnas, tipos de tarea y automatizaciones, mueve, relanza y cancela tareas, y lee corridas para contar qué pasó y cuánto costó. Con Actuar por mí, borrar un tablero, una columna o una automatización, editar un agente, cambiar tipos que reubican tareas y cada decisión (aprobaciones, preguntas, flags, hilos, merge) esperan a que la persona toque Confirmar. No va en ninguna columna."
+  },
+  "definition": {
+    "name": "thulu-manager",
+    "type": "thulu-manager",
+    "description": "A chat agent that manages boards and tasks for a person: creates and changes boards, columns, task types and automations, moves, relaunches and cancels tasks, and reads runs to say what happened and what it cost. With Act for me on, deleting a board, a column or an automation, editing an agent, type changes that relocate tasks and every decision (approvals, questions, flags, threads, merge) wait for the person to press Confirm. It goes in no column.",
+    "valid_stages": ["chat"],
+    "turns_by_stage": {"chat": "60"},
+    "mcp_by_stage": {
+      "chat": [
+        "octopus-api@write+boards+decisions+boards_list+board_tasks_list+task_create_on_board+task_move_to_board+tasks_move_batch"
+      ]
+    },
+    "system_skills_off": {
+      "chat": ["octopus-refinement", "octopus-test-cases", "octopus-observability", "octopus-task-workflow"]
+    }
+  }
+}

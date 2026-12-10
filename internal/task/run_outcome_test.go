@@ -247,7 +247,7 @@ func TestRelaunchAndApprovalNotesNameASeededColumnInTheReadersLanguage(t *testin
 		t.Errorf("en relaunch event = %q, want the column as In progress", got)
 	}
 
-	d.autoAdvanceStage(context.Background(), tk, tk.ID, "in_progress", 0, "")
+	d.autoAdvanceStage(context.Background(), tk, tk.ID, "in_progress", auditedRun{})
 	if got := lastCommentIn(t, store, tk.ID, "es"); !strings.Contains(got, "**En curso**") {
 		t.Errorf("es approvals note = %q, want the column as En curso", got)
 	}

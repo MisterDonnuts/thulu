@@ -4,6 +4,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { hubFor } from "../lib/screencast-hub.js";
 import { Reel } from "./reel.js";
 
 const JPEG_QUALITY = Number(process.env.EVIDENCE_JPEG_QUALITY || 88);
@@ -27,6 +28,7 @@ export class FrameCapture {
   #last = { step: 0, label: "" };
   #gaps = [];
   #pending = 0;
+  #unsubscribe = null;
 
   /**
    * @param {import('playwright').Page} page  @param {string} dir
@@ -60,11 +62,12 @@ export class FrameCapture {
     return ms;
   }
 
+  // The screencast is shared with the live view (lib/screencast-hub.js): the take asks for the full
+  // viewport, so a person watching sees the take's frames while it films.
   async start() {
-    const vp = this.#page.viewportSize() || { width: 1440, height: 900 };
-    await this.#page.screencast.start({
-      size: vp,
+    this.#unsubscribe = await hubFor(this.#page).subscribe({
       quality: JPEG_QUALITY,
+      maxWidth: null,
       onFrame: ({ data, timestamp }) => this.#onFrame(data, timestamp),
     });
     this.#started = true;
@@ -169,7 +172,9 @@ export class FrameCapture {
     this.close();
     if (this.#started) {
       this.#started = false;
-      await this.#page.screencast.stop().catch(() => {});
+      const unsubscribe = this.#unsubscribe;
+      this.#unsubscribe = null;
+      await unsubscribe?.().catch(() => {});
     }
     return new Reel(this.#segments, this.#gaps);
   }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MisterDonnuts/thulu/internal/i18n"
 	"github.com/MisterDonnuts/thulu/internal/logx"
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
@@ -230,6 +231,8 @@ func (d *Dispatcher) Attention(ctx context.Context, t *Task) (*Attention, []Upco
 		return nil, nil
 	}
 	upcoming := d.upcomingApprovals(ctx, t)
+	// The headline is written for whoever asked: the request's locale, else the daemon's.
+	loc := i18n.FromContext(ctx)
 	stages := d.stagesFor(t)
 	info, _ := stages.Get(t.Stage)
 	if info.Terminal || t.Status == StatusRunning || t.Status == StatusQueued {
@@ -238,16 +241,16 @@ func (d *Dispatcher) Attention(ctx context.Context, t *Task) (*Attention, []Upco
 	// The stop of the stage the task is in is the newest thing that needs a person: an open
 	// question, from this stage or one before, never covers it.
 	if t.Status == StatusBlocked {
-		return d.blockedAttention(ctx, t), upcoming
+		return d.blockedAttention(ctx, t, loc), upcoming
 	}
 	q := currentQuestion(t)
-	if a := d.approvalAttention(t, info); a != nil && !questionOutranks(q, t, a.ApprovalID) {
+	if a := d.approvalAttention(t, info, loc); a != nil && !questionOutranks(q, t, a.ApprovalID) {
 		return a, upcoming
 	}
 	if q != nil {
-		return questionAttention(t, q), upcoming
+		return questionAttention(t, q, loc), upcoming
 	}
-	return d.failureAttention(ctx, t), upcoming
+	return d.failureAttention(ctx, t, loc), upcoming
 }
 
 // currentQuestion is the open question of the stage the task is in, a blocking one first. A
@@ -285,7 +288,7 @@ func questionOutranks(q *Question, t *Task, approvalID string) bool {
 	return false
 }
 
-func questionAttention(t *Task, q *Question) *Attention {
+func questionAttention(t *Task, q *Question, loc string) *Attention {
 	a := &Attention{Kind: AttentionQuestion, Stage: t.Stage, RunID: q.RunID, QuestionID: q.ID,
 		ThreadID: q.CommentID, Options: []string{OptionAnswerQuestion}, Items: []AttentionItem{}}
 	first := ""
@@ -297,14 +300,14 @@ func questionAttention(t *Task, q *Question) *Attention {
 		}
 	}
 	a.Headline = NoteOf("task.attention.question", "agent", q.Agent,
-		"question", cutRunes(first, maxVerdictHeadline)).Text()
+		"question", cutRunes(first, maxVerdictHeadline)).Render(loc)
 	return a
 }
 
 // NeedsPersonWhyDecision is the why of a question or an approval: a person decides.
 const NeedsPersonWhyDecision = "decision"
 
-func (d *Dispatcher) blockedAttention(ctx context.Context, t *Task) *Attention {
+func (d *Dispatcher) blockedAttention(ctx context.Context, t *Task, loc string) *Attention {
 	v := d.stageContext(ctx, t)
 	a := &Attention{Stage: t.Stage, RunID: v.runID, VerdictLost: v.lost, Items: []AttentionItem{},
 		ThreadID: OpenStopThreadOf(t.Comments)}
@@ -323,10 +326,10 @@ func (d *Dispatcher) blockedAttention(ctx context.Context, t *Task) *Attention {
 	}
 	switch {
 	case len(a.Items) > 0:
-		decisionAttention(t, a, stage, agentHeadline)
+		decisionAttention(t, a, stage, agentHeadline, loc)
 	case v.lost:
 		a.Kind, a.Options = AttentionFailure, []string{OptionRerun, OptionSendBack}
-		a.Headline = NoteOf("task.attention.verdict_lost", "stage", stage).Text()
+		a.Headline = NoteOf("task.attention.verdict_lost", "stage", stage).Render(loc)
 	default:
 		a.Kind, a.Options = blockKind(t.Block), []string{OptionSendBack, OptionRerun}
 		a.Headline = agentHeadline
@@ -334,7 +337,7 @@ func (d *Dispatcher) blockedAttention(ctx context.Context, t *Task) *Attention {
 			a.Headline = v.verdict.headline()
 		}
 		if a.Headline == "" {
-			a.Headline = NoteOf(blockHeadlineKey(t.Block), "stage", stage).Text()
+			a.Headline = NoteOf(blockHeadlineKey(t.Block), "stage", stage).Render(loc)
 		}
 	}
 	return a
@@ -342,7 +345,7 @@ func (d *Dispatcher) blockedAttention(ctx context.Context, t *Task) *Attention {
 
 // decisionAttention fills a stop that names items for a person: its options, and a headline that is
 // the agent's (or the auditor's), else a count of the cases or items waiting.
-func decisionAttention(t *Task, a *Attention, stage any, agentHeadline string) {
+func decisionAttention(t *Task, a *Attention, stage any, agentHeadline, loc string) {
 	cases := slices.ContainsFunc(a.Items, func(it AttentionItem) bool { return findCase(t.TestCases, it.Ref) != nil })
 	a.Kind = AttentionDecision
 	if cases {
@@ -360,9 +363,9 @@ func decisionAttention(t *Task, a *Attention, stage any, agentHeadline string) {
 			}
 		}
 		a.Headline = NoteOf("task.attention.cases_need_person", "stage", stage,
-			"passed", passed, "total", len(t.TestCases), "count", len(a.Items)).Text()
+			"passed", passed, "total", len(t.TestCases), "count", len(a.Items)).Render(loc)
 	default:
-		a.Headline = NoteOf("task.attention.items_need_person", "stage", stage, "count", len(a.Items)).Text()
+		a.Headline = NoteOf("task.attention.items_need_person", "stage", stage, "count", len(a.Items)).Render(loc)
 	}
 }
 
@@ -508,7 +511,7 @@ func (d *Dispatcher) WaitingFor(t *Task) Waiting {
 	return out
 }
 
-func (d *Dispatcher) approvalAttention(t *Task, info types.StageInfo) *Attention {
+func (d *Dispatcher) approvalAttention(t *Task, info types.StageInfo, loc string) *Attention {
 	pending := approvalsHoldingStage(t, info)
 	if len(pending) == 0 {
 		return nil
@@ -523,12 +526,12 @@ func (d *Dispatcher) approvalAttention(t *Task, info types.StageInfo) *Attention
 		labels = append(labels, a.Label)
 	}
 	out.Headline = NoteOf("task.attention.approval", "stage", d.stageNote(t, t.Stage),
-		"approvals", strings.Join(labels, ", ")).Text()
+		"approvals", strings.Join(labels, ", ")).Render(loc)
 	return out
 }
 
 // A run that ended without finishing the stage's work.
-func (d *Dispatcher) failureAttention(ctx context.Context, t *Task) *Attention {
+func (d *Dispatcher) failureAttention(ctx context.Context, t *Task, loc string) *Attention {
 	key := ""
 	switch t.Status {
 	case StatusFailed, StatusResumeFailed:
@@ -545,7 +548,7 @@ func (d *Dispatcher) failureAttention(ctx context.Context, t *Task) *Attention {
 	runID, _ := d.store.lastStageRun(ctx, t.ID, t.Stage, d.store.lastStageEntry(ctx, t.ID, t.Stage))
 	return &Attention{Kind: AttentionFailure, Stage: t.Stage, RunID: runID, Items: []AttentionItem{},
 		Options:  []string{OptionRerun, OptionSendBack},
-		Headline: NoteOf(key, "stage", d.stageNote(t, t.Stage)).Text()}
+		Headline: NoteOf(key, "stage", d.stageNote(t, t.Stage)).Render(loc)}
 }
 
 // The task's own approvals that lie ahead or went stale (approved on another head), and which

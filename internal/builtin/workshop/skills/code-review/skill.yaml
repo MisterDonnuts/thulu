@@ -4,6 +4,6 @@ descriptions:
   es: Cómo revisar el diff de una tarea contra su spec, sin comentarios de estilo. Chequeo de la spec criterio por criterio, dimensiones de revisión como guía de dónde mirar, un subagente de verificación por hallazgo candidato que lee y, si puede, ejecuta el código, cero hallazgos como salida válida, severidades, hallazgos que Desarrollo puede arreglar en una vuelta, re-revisiones después de un kick_back y cómo publicar la revisión en el PR draft. Usala cuando te toca revisar el código de una tarea.
 type: knowledge
 enforcement: on_demand
-version: 3
+version: 4
 tags: [review, code, flow]
 requires: []

@@ -76,7 +76,13 @@
     "agent_verdict": "Decide el agente",
     "lock_tests": "Tests bloqueados",
     "skip_unless": "Sólo {values}",
-    "no_skip": "Nunca se saltea"
+    "no_skip": "Nunca se saltea",
+    "recheck": "Control",
+    "brief_core": "Brief corto",
+    "return_lines": {
+      "one": "Vuelta rápida hasta {count} línea",
+      "other": "Vuelta rápida hasta {count} líneas"
+    }
   },
   "types": {
     "title": "Tipos de tarea",

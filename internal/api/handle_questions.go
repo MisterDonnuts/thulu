@@ -134,7 +134,10 @@ func (s *Server) cancelQuestionsFor(r *http.Request, t *task.Task, reasonKey str
 		return
 	}
 	by := authorLabel(r)
-	closed := s.taskDispatcher.CancelOpenQuestions(context.WithoutCancel(r.Context()), t.ID, by, reasonKey)
+	s.emitCanceledQuestions(r, t, s.taskDispatcher.CancelOpenQuestions(context.WithoutCancel(r.Context()), t.ID, by, reasonKey))
+}
+
+func (s *Server) emitCanceledQuestions(r *http.Request, t *task.Task, closed []task.Question) {
 	for i := range closed {
 		q := &closed[i]
 		s.emit(r, audit.KindQuestionCanceled, webhook.EventQuestionCanceled, q.ID, "question",
@@ -179,6 +182,11 @@ func writeBriefQuestions(b *strings.Builder, r *http.Request, t *task.Task) {
 		}
 		b.WriteString("\n")
 	}
+	writeBriefHowToAsk(b, r, t)
+}
+
+// Only the stage's own run may ask, so only its brief says how.
+func writeBriefHowToAsk(b *strings.Builder, r *http.Request, t *task.Task) {
 	scope := auth.APIKeyRunScope(r.Context())
 	if scope.IsRun() && scope.ChatID == "" && scope.Agent != "" && scope.Agent != auth.AuditorAgent &&
 		scope.TaskID == t.ID && scope.Stage == string(t.Stage) {

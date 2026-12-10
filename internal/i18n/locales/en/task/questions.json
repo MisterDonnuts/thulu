@@ -15,7 +15,6 @@
   "errors": {
     "bad_index": "question_index {index} names no question of this ask",
     "bad_kind": "kind {kind:%q} is not a question kind: use question or blocker",
-    "blocker_needs_text": "a blocker is answered in words: fill in other or note",
     "count": "count the task's questions",
     "decode": "decode question {id}",
     "default_required": "a question that does not block needs a default: what the agent does if nobody answers",
@@ -45,8 +44,7 @@
     "answered": "{kind} answered",
     "asked": "{kind} asked ({count} question(s))",
     "awaiting_input": "run waits for {count} blocking question(s)",
-    "canceled": "{kind} canceled",
-    "defaulted": "{kind} closed with its default"
+    "canceled": "{kind} canceled"
   },
   "log": {
     "cancel": "cancel question {question}",
@@ -61,23 +59,23 @@
     "set_session": "stamp the session on the questions of task {task}",
     "steer": "steer the answers into run {run} of task {task}",
     "unpark": "move task {task} out of awaiting_input",
-    "decorate_counts": "count open questions",
-    "apply_default": "close question {question} with its default"
+    "decorate_counts": "count open questions"
   },
   "prompts": {
     "answer": "Answer: {answer}",
     "answered_by": "{author} answered your questions.",
     "note": "Note: {note}",
-    "question": "**{label}.** {question}"
+    "question": "**{label}.** {question}",
+    "replaces_provisional": "This answer came after the task left {stage}: {agent} asked it there, and the task went on with the default ({default}). If anything was built on that default, check it against this answer."
   },
   "reply": {
     "canceled": "Canceled by {author}, unanswered.",
     "canceled_moved": "Canceled unanswered: the task moved to another stage.",
     "canceled_relaunch": "Canceled unanswered: the stage was relaunched.",
-    "default_applied": "Nobody answered before the task left the stage, so the default stands: {default}",
     "heading": "Answer:",
     "line": "\n- **{label}:** {answer}",
     "note": "\n\n{note}",
-    "picked_and_other": "{picked}. {other}"
+    "picked_and_other": "{picked}. {other}",
+    "default_provisional": "Nobody answered before the task left the stage, so it goes on with the default for now: {default}. You can still answer here: the answer reaches the agent working on the task then."
   }
 }

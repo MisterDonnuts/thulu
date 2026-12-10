@@ -117,6 +117,11 @@ type TestCaseRun struct {
 	Author               string   `json:"author"`
 	// The task's HEAD when the run was recorded ("project@sha,..."), when known.
 	HeadRef string `json:"head_ref,omitempty"`
+	// The code the run was recorded on, by project, with each repository's tree; empty on older runs.
+	Heads map[string]RepoHead `json:"heads,omitempty"`
+	// Whether Heads is the code the task has now (same tree, so a squash or a reworded commit keeps
+	// it): never stored, filled by MarkCurrentRuns. nil when either side is unknown.
+	Current *bool `json:"current,omitempty"`
 	// What a blocked case waits for (verdict blocked only), what the agent tried instead and how it
 	// went, and whether running the case writes real data.
 	Needs       []Need `json:"needs"`
@@ -171,15 +176,15 @@ const (
 	//i18n:ignore SQL column list
 	testCaseRunCols = `r.id, r.test_case_id, r.task_id, r.verdict, r.observed, r.note,
 		r.video_attachment_id, r.take_attachment_id, r.report_id, r.comment_id, r.capture_attachment_ids::text,
-		r.author, r.head_ref, r.needs, r.tried, r.tried_result, r.writes_data, r.round, r.vtt_attachment_id, r.ran_at`
+		r.author, r.head_ref, r.heads::text, r.needs, r.tried, r.tried_result, r.writes_data, r.round, r.vtt_attachment_id, r.ran_at`
 	testCaseOrder  = ` ORDER BY c.position ASC, c.created_at ASC, c.id ASC`
 	insertTestCase = `INSERT INTO test_cases (id, task_id, key, title, description, steps, expected, covers, preconditions,
 		priority, status, covered, position, created_by, updated_by, created_at, updated_at)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 	insertTestCaseRun = `INSERT INTO test_case_runs (id, test_case_id, task_id, verdict, observed, note,
 		video_attachment_id, take_attachment_id, report_id, comment_id, capture_attachment_ids, author, head_ref,
-		needs, tried, tried_result, writes_data, round, vtt_attachment_id, ran_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,CAST(? AS jsonb),?,?,?,?,?,?,?,?,?)`
+		heads, needs, tried, tried_result, writes_data, round, vtt_attachment_id, ran_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,CAST(? AS jsonb),?,?,CAST(? AS jsonb),?,?,?,?,?,?,?)`
 )
 
 func scanTestCase(r rowScanner, extra ...any) (TestCase, error) {
@@ -203,16 +208,21 @@ func scanTestCase(r rowScanner, extra ...any) (TestCase, error) {
 
 func scanTestCaseRun(r rowScanner) (TestCaseRun, error) {
 	var run TestCaseRun
-	var captures, needs string
+	var captures, heads, needs string
 	if err := r.Scan(&run.ID, &run.TestCaseID, &run.TaskID, &run.Verdict, &run.Observed, &run.Note,
 		&run.VideoAttachmentID, &run.TakeAttachmentID, &run.ReportID, &run.CommentID, &captures,
-		&run.Author, &run.HeadRef, &needs, &run.Tried, &run.TriedResult, &run.WritesData, &run.Round,
+		&run.Author, &run.HeadRef, &heads, &needs, &run.Tried, &run.TriedResult, &run.WritesData, &run.Round,
 		&run.VTTAttachmentID, &run.RanAt); err != nil {
 		return run, err
 	}
 	if needs != "" {
 		if err := json.Unmarshal([]byte(needs), &run.Needs); err != nil {
 			return run, apperr.Wrap(err, "task.errors.decode_needs", "run", run.ID)
+		}
+	}
+	if heads != "" && heads != "{}" {
+		if err := json.Unmarshal([]byte(heads), &run.Heads); err != nil {
+			return run, apperr.Wrap(err, "task.errors.decode_heads", "run", run.ID)
 		}
 	}
 	if run.Needs == nil {
@@ -576,6 +586,20 @@ func (s *Store) DeleteTestCase(ctx context.Context, taskID, ref string) error {
 	})
 }
 
+// runJSONColumns encodes the run's JSON columns for insertTestCaseRun.
+func runJSONColumns(run *TestCaseRun) (captures, needs, heads string, err error) {
+	c, err := json.Marshal(run.CaptureAttachmentIDs)
+	if err != nil {
+		return "", "", "", apperr.Wrap(err, "task.errors.encode_captures")
+	}
+	n, err := json.Marshal(run.Needs)
+	if err != nil {
+		return "", "", "", apperr.Wrap(err, "task.errors.encode_needs")
+	}
+	heads, err = encodeHeads(run.Heads)
+	return string(c), string(n), heads, err
+}
+
 func (s *Store) RecordTestCaseRun(ctx context.Context, taskID, ref string, run TestCaseRun) (*TestCaseRun, *TestCase, error) {
 	if !ValidTestCaseVerdict(run.Verdict) {
 		return nil, nil, apperr.Wrap(ErrInvalid, "task.errors.test_case_bad_verdict", "verdict", run.Verdict)
@@ -594,14 +618,11 @@ func (s *Store) RecordTestCaseRun(ctx context.Context, taskID, ref string, run T
 	}
 	run.VTTAttachmentID = s.subtitlesFor(ctx, taskID, run.VideoAttachmentID)
 	run.Round = s.TaskRound(ctx, taskID)
-	captures, err := json.Marshal(run.CaptureAttachmentIDs)
+	captures, needs, heads, err := runJSONColumns(&run)
 	if err != nil {
-		return nil, nil, apperr.Wrap(err, "task.errors.encode_captures")
+		return nil, nil, err
 	}
-	needs, err := json.Marshal(run.Needs)
-	if err != nil {
-		return nil, nil, apperr.Wrap(err, "task.errors.encode_needs")
-	}
+	run.Current = nil
 	var caseID string
 	unblocked := false
 	err = s.testCaseTx(ctx, taskID, func(tx *sql.Tx, now time.Time) error {
@@ -617,8 +638,8 @@ func (s *Store) RecordTestCaseRun(ctx context.Context, taskID, ref string, run T
 		}
 		if _, insErr := tx.ExecContext(ctx, s.rb(insertTestCaseRun),
 			run.ID, run.TestCaseID, run.TaskID, run.Verdict, run.Observed, run.Note,
-			run.VideoAttachmentID, run.TakeAttachmentID, run.ReportID, run.CommentID, string(captures),
-			run.Author, run.HeadRef, string(needs), run.Tried, run.TriedResult, run.WritesData, run.Round,
+			run.VideoAttachmentID, run.TakeAttachmentID, run.ReportID, run.CommentID, captures,
+			run.Author, run.HeadRef, heads, needs, run.Tried, run.TriedResult, run.WritesData, run.Round,
 			run.VTTAttachmentID, run.RanAt); insErr != nil {
 			return apperr.Wrap(insErr, "task.errors.insert_test_case_run", "key", c.Key)
 		}
@@ -810,10 +831,14 @@ func (s *Store) ImportTestCaseRun(ctx context.Context, r TestCaseRun) error {
 	if err != nil {
 		return apperr.Wrap(err, "task.errors.import_test_case_run", "id", r.ID)
 	}
+	heads, err := encodeHeads(r.Heads)
+	if err != nil {
+		return err
+	}
 	if _, err = s.db.ExecContext(ctx, s.rb(insertTestCaseRun+` ON CONFLICT (id) DO NOTHING`),
 		r.ID, r.TestCaseID, r.TaskID, r.Verdict, r.Observed, r.Note,
 		r.VideoAttachmentID, r.TakeAttachmentID, r.ReportID, r.CommentID, string(captures),
-		r.Author, r.HeadRef, string(needs), r.Tried, r.TriedResult, r.WritesData, r.Round,
+		r.Author, r.HeadRef, heads, string(needs), r.Tried, r.TriedResult, r.WritesData, r.Round,
 		r.VTTAttachmentID, r.RanAt); err != nil {
 		return apperr.Wrap(err, "task.errors.import_test_case_run", "id", r.ID)
 	}

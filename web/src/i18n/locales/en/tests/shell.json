@@ -1,0 +1,37 @@
+{
+  "title": "Tests",
+  "no_project": "No project",
+  "tab_missing": "This tab is not available yet.",
+  "tabs_label": "Tests sections",
+  "crumbs": "Location",
+  "new_case": "New case",
+  "tabs": {
+    "summary": "Summary",
+    "library": "Library",
+    "collections": "Collections",
+    "review": "To review",
+    "runs": "Runs",
+    "envs": "Environments and accounts"
+  },
+  "tasks_with_tests": {
+    "one": "1 task with tests",
+    "other": "{count} tasks with tests"
+  },
+  "shares": "shares {count} with {name}",
+  "shares_more": "shares {count} with {name} and {more}",
+  "shares_extra": "{count} with {name}",
+  "leave": {
+    "title": "Leave without saving?",
+    "message": "A collection has unsaved changes. Leaving drops them.",
+    "confirm": "Leave without saving"
+  },
+  "kbd": {
+    "new_case": "New case",
+    "close": "Close the menu or clear the picks",
+    "review": "In To review",
+    "approve": "Approve",
+    "discard": "Discard",
+    "move": "Move between candidates",
+    "pick": "Pick the candidate"
+  }
+}

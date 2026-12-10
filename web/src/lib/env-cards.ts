@@ -108,6 +108,8 @@ export interface EnvCardDeps {
 
 export interface EnvTesting {
   id: string;
+  // The Pruebas project the environment belongs to; "" or absent for a workspace one.
+  project_id?: string;
   base_url: string;
   secret_names?: string[] | null;
   schedule: string;
@@ -430,7 +432,7 @@ export function envTestingHTML(e: Environment, d: EnvCardDeps): string {
     `<span>${esc(logins ? t("lib.env_cards.testing.logins", { count: logins }) : t("lib.env_cards.testing.no_logins"))}</span>`,
     `<span>${esc(ev.schedule ? scheduleLabel(ev.schedule, ev.schedule_tz) : t("lib.env_cards.testing.manual"))}</span>`,
   ];
-  const href = `/evidence/?tab=environments&env=${encodeURIComponent(ev.id)}`;
+  const href = `/tests/?project=${encodeURIComponent(ev.project_id ?? "none")}&tab=envs&env=${encodeURIComponent(ev.id)}`;
   return calloutHTML({
     icon: "i-tt-checklist",
     title: t("lib.env_cards.testing.title"),

@@ -186,6 +186,14 @@ func (l *runnerLauncher) SteerRun(ctx context.Context, runID string, payload []b
 	return steerResultErr(<-line.result)
 }
 
+// RunSteerable reads the arming from the job's spec, which the database keeps: the dispatcher's
+// arming went with the daemon that launched the job, and the machine still runs it after a restart.
+// The spec holds STEER_ENABLED only when the runner speaks the steer protocol (LaunchForStage).
+func (l *runnerLauncher) RunSteerable(ctx context.Context, runID string) bool {
+	j, err := l.store.GetJob(ctx, runner.JobIDFromRun(runID))
+	return err == nil && !j.Done() && j.Spec.Env[runner.SteerEnabledEnv] == "1"
+}
+
 // handleRunnerSteer applies the acks the runner brings and long-polls for the job's next messages.
 func (s *Server) handleRunnerSteer(w http.ResponseWriter, r *http.Request) {
 	var req runner.SteerRequest

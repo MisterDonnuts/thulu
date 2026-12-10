@@ -242,6 +242,7 @@ describe("Badge.astro and badgeHTML()", () => {
     { name: "own-colour dot", label: "Configured", tone: "ok", opts: { dot: true } },
     { name: "toned dot", label: "1 up", opts: { dot: "ok", edge: "hollow" } },
     { name: "breathing", label: "Running", tone: "info", opts: { shape: "pill", pulse: true } },
+    { name: "blue accent", label: "Merge with EV-4", tone: "primary", opts: { shape: "pill" } },
     { name: "raised over a picture", label: "Failed", tone: "danger", opts: { raised: true } },
     {
       name: "id, class and attributes",

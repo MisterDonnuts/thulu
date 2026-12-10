@@ -3,6 +3,7 @@
   "today": "Hoy",
   "yesterday": "Ayer",
   "you": "Vos",
+  "you_in_sentence": "vos",
   "an_agent": "Un agente",
   "octopus": "Thulu",
   "someone": "Alguien",
@@ -89,6 +90,7 @@
   },
   "thread": {
     "reply": "Responder",
+    "reply_resume": "Responder y reanudar",
     "resolve": "Resolver hilo",
     "reopen": "Reabrir",
     "send_to": "Mandar a {agent}",
@@ -114,7 +116,6 @@
     "send_to_never_ran": "Esta tarea todavía no corrió: no hay sesión a la que mandarle el hilo. El primer agente lo lee en su brief.",
     "apply_note_label": "Indicación para {agent}",
     "apply_note_placeholder": "Indicación (opcional): qué hacer con lo que se decidió",
-    "apply_hint": "{agent} recibe el hilo entero y lleva a cabo lo que se concluyó.",
     "see_activity": "Ver en Actividad"
   },
   "filter": {
@@ -139,12 +140,6 @@
     "asked": "preguntó el {when}",
     "no_answer": "Sin respuesta para esta",
     "options": "Opciones que ofreció"
-  },
-  "audience": {
-    "workspace": "Lo ve todo el workspace.",
-    "replies_one": "{who} le responde.",
-    "replies_many": "{who} le responden.",
-    "notified": "{agent} lo lee cuando termina el turno en curso."
   },
   "thread_event": {
     "thread": "el hilo «{title}»",

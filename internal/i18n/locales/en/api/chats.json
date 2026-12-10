@@ -26,7 +26,17 @@
     "task_other_workspace": "the task belongs to another workspace",
     "bad_mode": "mode must be queue, steer or empty",
     "queued_not_found": "that message already went out or was not queued",
-    "no_transcript": "this turn has no transcript"
+    "no_transcript": "this turn has no transcript",
+    "browser_live_not_running": "The agent is not running right now. The browser shows up when it starts working.",
+    "browser_live_key_lost": "Thulu restarted since the agent started. The browser shows up again on its next answer.",
+    "browser_live_no_shared_browser": "This install has no shared browser to show.",
+    "browser_live_per_run_docker": "With one browser per run on Docker, chats get no browser to show.",
+    "browser_live_old_image": "The agent's image is older than the live view. Update it to watch the browser.",
+    "browser_live_old_browser": "The browser tool is older than the live view. Update thulu-browser to watch it.",
+    "browser_live_no_browser": "This agent has no browser of its own.",
+    "browser_live_refused": "The browser refused this chat's key.",
+    "browser_live_busy": "Too many people are watching this browser already.",
+    "browser_live_unreachable": "The browser does not answer."
   },
   "audit": {
     "created": "Chat created with {agent}",
@@ -50,7 +60,38 @@
     "held_delete_on_task": "DELETE {route} on task «{title}»",
     "held_merge_pr": "Merge pull request #{number} in {repo} ({method})",
     "held_deployment_approved": "Approve the deployments run {run} waits on in {repo}",
-    "held_deployment_rejected": "Reject the deployments run {run} waits on in {repo}"
+    "held_deployment_rejected": "Reject the deployments run {run} waits on in {repo}",
+    "held_delete_board": "Delete board «{board}»",
+    "held_board_types": {
+      "one": "Change the task types of board «{board}», moving {count} task",
+      "other": "Change the task types of board «{board}», moving {count} tasks"
+    },
+    "held_delete_stage": "Delete column «{stage}» from board «{board}»",
+    "held_delete_automation": "Delete automation «{name}»",
+    "held_agent_create": "Create agent «{agent}»",
+    "held_agent_delete": "Delete agent «{agent}»",
+    "held_agent_file_write": "Write {path} in agent «{agent}»",
+    "held_agent_file_delete": "Delete {path} from agent «{agent}»",
+    "held_agent_settings": "Change the settings of agent «{agent}»",
+    "held_agent_prune_stages": "Remove the settings and files of agent «{agent}» for columns that no longer exist",
+    "held_agent_restore_files": "Restore revision {revision} of agent «{agent}»'s files",
+    "held_agent_restore_definition": "Restore revision {revision} of agent «{agent}»'s definition",
+    "held_approval_approve": "Approve «{approval}» on task «{title}»",
+    "held_approval_changes": "Request changes on «{approval}» on task «{title}»",
+    "held_approval_waive": "Waive «{approval}» on task «{title}»",
+    "held_approval_delete": "Withdraw the approval «{approval}» on task «{title}»",
+    "held_flag_reject": "Reject «{approval}» on task «{title}»",
+    "held_flag_update": "Edit the approval «{approval}» on task «{title}»",
+    "held_question_answer": "Answer the question {agent} asked on task «{title}»",
+    "held_question_cancel": "Cancel the question {agent} asked on task «{title}»",
+    "held_thread_apply": "Send a thread to the agent of task «{title}» to apply it",
+    "held_thread_resolve": "Resolve a thread on task «{title}»",
+    "held_thread_reopen": "Reopen a thread on task «{title}»",
+    "held_task_merge": "Merge task «{title}» into its default branch",
+    "held_task_merge_into": "Merge task «{title}» into {target}",
+    "held_criteria_approve": "Approve the acceptance criteria of task «{title}»",
+    "held_test_cases_waive": "Waive test cases {cases} on task «{title}»: {reason}",
+    "browser_live": "watching the agent's browser"
   },
   "hints": {
     "awaiting_confirmation": "{person} has to confirm this in the chat before it runs. Do not retry it: tell them what you asked for and why."

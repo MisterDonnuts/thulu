@@ -1,0 +1,112 @@
+{
+  "metrics_label": "Cómo vienen las pruebas",
+  "of": "de {total}",
+  "ratio": "{passed}/{total}",
+  "metric": {
+    "pass_rate": "Pasaron, últimos 30 días",
+    "pass_rate_sub": "Casos que pasaron sobre casos corridos de la biblioteca de este proyecto.",
+    "never_ran": "Todavía no corrió ninguna colección.",
+    "breaks": "Roturas frenadas antes del merge",
+    "breaks_how": "Casos de tareas que fallaron en los últimos 30 días antes del merge, contra los casos de la biblioteca que pasaban y fallaron después en un entorno que no es Sandbox.",
+    "escaped": {
+      "one": "1 llegó a {env}: {name} del {day}.",
+      "other": "{count} llegaron a un entorno; la última, a {env}: {name} del {day}."
+    },
+    "escaped_case": {
+      "one": "1 llegó a {env} el {day} ({key}).",
+      "other": "{count} llegaron a un entorno; la última, a {env} el {day} ({key})."
+    },
+    "none_escaped": "Ninguna llegó a un entorno después del merge.",
+    "none_escaped_to": "Ninguna llegó a {envs}.",
+    "no_breaks": "Todavía no hay roturas que contar.",
+    "critical": "Funcionalidades críticas con casos",
+    "missing_one": "Falta {list}.",
+    "missing_many": "Faltan {list}.",
+    "all_critical": "Todas tienen casos.",
+    "mark_critical": "Marcá qué funcionalidades son críticas en la Biblioteca.",
+    "with_video": "Pasaron con video",
+    "with_video_sub": {
+      "one": "Casos de la tarea de este proyecto. {waived} eximidos.",
+      "other": "Casos de las {count} tareas de este proyecto. {waived} eximidos."
+    },
+    "rounds": "Rondas que encontraron fallas",
+    "rounds_sub": "Rondas del tester con al menos un caso fallado.",
+    "blocked": "Bloqueos, por lo que faltó",
+    "blocked_part": "{kind} {count}",
+    "no_blocked": "Ninguna corrida quedó bloqueada.",
+    "no_features_here": "Las funcionalidades son de cada proyecto; estos casos no tienen."
+  },
+  "runs_title": "Corridas",
+  "rounds_title": "Rondas de prueba en tareas",
+  "no_collections": "Todavía no hay colecciones con entornos.",
+  "no_rounds": "Ninguna tarea de este proyecto tiene rondas de prueba todavía.",
+  "never_ran": "Todavía no corrió",
+  "running": "Corriendo",
+  "running_so_far": "{passed}/{total} hasta ahora",
+  "strip_label": "Corridas de {name} en {env}, la más nueva a la derecha",
+  "rounds_label": "Rondas de {key}, la más nueva a la derecha",
+  "untested": "sin probar",
+  "closed_untested_row": {
+    "one": "Se cerró sin correr su único caso",
+    "other": "Se cerró sin correr ninguno de sus {count} casos"
+  },
+  "square": {
+    "tip": "{when}: {result}",
+    "tip_keys": "{tip}. {keys}",
+    "failed_key": "{key} falló",
+    "blocked_key": "{key} bloqueado"
+  },
+  "round": {
+    "tip": "Ronda {round}: {parts} ({when})",
+    "passed": {
+      "one": "1 pasó",
+      "other": "{count} pasaron"
+    },
+    "failed": {
+      "one": "1 falló",
+      "other": "{count} fallaron"
+    },
+    "blocked": {
+      "one": "1 bloqueado",
+      "other": "{count} bloqueados"
+    },
+    "waived": {
+      "one": "1 eximido",
+      "other": "{count} eximidos"
+    }
+  },
+  "failing": {
+    "title": "No pasan ahora",
+    "empty": "Todo lo que corrió pasó.",
+    "fails_since": "falla desde {when}",
+    "flaky_since": "inestable desde {when}",
+    "blocked_since": "bloqueado desde {when}",
+    "blocked_need": "bloqueado desde {when}: {need}",
+    "not_run_since": "no se pudo correr desde {when}",
+    "see_video": "Ver video",
+    "load_account": "Cargar cuenta",
+    "see_runs": "Ver corridas",
+    "see_task": "Ver la tarea"
+  },
+  "todo": {
+    "title": "Para hacer",
+    "empty": "Nada pendiente.",
+    "critical_title": "{feature} no tiene casos",
+    "critical_meta": "Funcionalidad crítica",
+    "closed_title": "{key} se cerró sin probar",
+    "closed_meta": {
+      "one": "Está en {stage} con su caso pendiente",
+      "other": "Está en {stage} con sus {count} casos pendientes"
+    },
+    "closed_meta_plain": {
+      "one": "Se cerró con su caso pendiente",
+      "other": "Se cerró con sus {count} casos pendientes"
+    },
+    "candidates_title": {
+      "one": "1 candidato espera revisión",
+      "other": "{count} candidatos esperan revisión"
+    },
+    "candidates_from": "De {tasks}",
+    "candidates_build": "Arman la biblioteca"
+  }
+}

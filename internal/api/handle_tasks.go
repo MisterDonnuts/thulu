@@ -327,6 +327,7 @@ func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
 	// Only on single-task GET: it calls the container runtime, too costly for list endpoints.
 	if s.taskDispatcher != nil {
 		t.RunAlive, t.CanSteer = s.taskDispatcher.SteerState(t)
+		s.taskDispatcher.MarkCurrent(r.Context(), t)
 	}
 	t.OrphanAgents = s.orphanAgentsOf(r.Context(), t.ID)
 	if !t.IsSubtask() {
@@ -670,6 +671,9 @@ type taskPatchRequest struct {
 	// Why the stage changes. Required from a person moving the task back (a send-back); optional
 	// moving it forward. With one, it is posted as a decision answering the open stop.
 	Reason *string `json:"reason,omitempty"`
+	// With a move back: when the column the task goes to finishes, the task comes straight back to
+	// the one it leaves (task.ReturnLane), unless the fix grew.
+	ReturnHere bool `json:"return_here,omitempty"`
 
 	// Edited through POST /tasks/{id}/stage-skips and .../remove, which check who may add one.
 	StageSkips json.RawMessage `json:"stage_skips,omitempty"`
@@ -846,13 +850,23 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 	// Moving the task into a column it skips drops that skip in the mover's name.
 	p.By = authorLabel(r)
 
+	// Stored before the move: the run the move launches must already know it returns.
+	lane := stageChanged && req.ReturnHere && s.taskDispatcher != nil &&
+		s.taskDispatcher.OpenReturnLane(r.Context(), prev, prev.Stage, *p.Stage, p.By, reasonText(req.Reason))
+
 	updated, err := s.taskStore.Update(r.Context(), id, p)
 	if err != nil {
+		if lane {
+			s.taskStore.ClearReturnLane(r.Context(), id)
+		}
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
 	}
 
 	s.applyUpdateSideEffects(r, prev, updated, p, stageChanged, decision)
+	if lane {
+		s.taskDispatcher.AfterReturnSendBack(r.Context(), prev, *p.Stage, prev.Stage)
+	}
 
 	full, err := s.taskStore.Get(r.Context(), id)
 	logx.Warn(err, "api.tasks.log.reload_after_update", "task", id)
@@ -1090,8 +1104,13 @@ func (s *Server) handleAddComment(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Body          string   `json:"body"`
 		AttachmentIDs []string `json:"attachment_ids"`
-		NotifyAgent   bool     `json:"notify_agent"`
-		ParentID      string   `json:"parent_id"`
+		// A person's comment reaches the task's live stage run unless this says false: an answer
+		// left only in a thread is one the agent never reads.
+		NotifyAgent *bool  `json:"notify_agent"`
+		ParentID    string `json:"parent_id"`
+		// A person's reply that also resumes the stage with the whole thread: one action, so the
+		// reply never posts without the agent getting it.
+		Resume bool `json:"resume"`
 	}
 	if !decodeBody(w, r, &body) {
 		return
@@ -1105,6 +1124,9 @@ func (s *Server) handleAddComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	src := commentSource(author)
+	if body.Resume && !s.mayResumeFromReply(w, r, t, src, strings.TrimSpace(body.ParentID)) {
+		return
+	}
 	var c *task.Comment
 	var err error
 	if parent := strings.TrimSpace(body.ParentID); parent != "" {
@@ -1127,14 +1149,35 @@ func (s *Server) handleAddComment(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusCreated, c)
 		return
 	}
+	if body.Resume {
+		s.resumeFromReply(w, r, t, c, author)
+		return
+	}
 
-	go s.dispatchMentions(context.WithoutCancel(r.Context()), id, c)
+	s.deliverComment(w, r, t, c, src, body.NotifyAgent)
+}
 
-	if !body.NotifyAgent || src != task.SourceUser || s.taskDispatcher == nil {
+// deliverComment sends a person's new comment to the task's live stage run, unless notifyAgent says
+// false, launches the mention runs it calls for and answers the request.
+func (s *Server) deliverComment(w http.ResponseWriter, r *http.Request, t *task.Task, c *task.Comment, src task.Source, notifyAgent *bool) {
+	ctx := context.WithoutCancel(r.Context())
+	deliver := src == task.SourceUser && s.taskDispatcher != nil && (notifyAgent == nil || *notifyAgent)
+	if !deliver {
+		go s.dispatchMentions(ctx, t.ID, c)
 		writeJSON(w, http.StatusCreated, c)
 		return
 	}
-	notice, notifyErr := s.taskDispatcher.NotifyComment(r.Context(), t, c)
+	mentioned := s.mentionTargets(ctx, t.ID, c)
+	notice, notifyErr := s.taskDispatcher.DeliverComment(r.Context(), t, c, task.CommentRouting{
+		Explicit:     notifyAgent != nil,
+		AgentAnswers: len(mentioned) > 0,
+	})
+	// The run that read the comment answers it in its own session; a mention run of the same agent
+	// would be a second, read-only copy of it answering the same thing.
+	if notifyErr == nil && notice.Delivery == task.DeliverySteered {
+		mentioned = slices.DeleteFunc(mentioned, func(at *types.AgentType) bool { return at.Name == notice.Agent })
+	}
+	go s.launchMentions(ctx, t.ID, c, mentioned)
 	if notifyErr != nil {
 		logx.Warn(notifyErr, "api.tasks.log.notify_run", "comment", c.ID)
 		writeJSON(w, http.StatusCreated, c)
@@ -1282,20 +1325,29 @@ var mentionRe = regexp.MustCompile(`@([A-Za-z0-9][A-Za-z0-9_-]*)`)
 // An agent never falls back to the thread's last agent: that would be itself or the one it just
 // answered.
 func (s *Server) dispatchMentions(ctx context.Context, taskID string, c *task.Comment) {
+	s.launchMentions(ctx, taskID, c, s.mentionTargets(ctx, taskID, c))
+}
+
+// mentionTargets are the agents a comment launches: the ones it names, else, for a person's reply,
+// the thread's last agent when it answers mentions.
+func (s *Server) mentionTargets(ctx context.Context, taskID string, c *task.Comment) []*types.AgentType {
 	if c == nil {
-		return
+		return nil
 	}
-	var agents []*types.AgentType
 	switch c.Source {
 	case task.SourceUser:
-		if agents = s.mentionedAgents(s.taskWorkspace(ctx, taskID), c.Body); len(agents) == 0 {
-			agents = s.threadAgent(ctx, c)
+		if agents := s.mentionedAgents(s.taskWorkspace(ctx, taskID), c.Body); len(agents) > 0 {
+			return agents
 		}
+		return s.threadAgent(ctx, c)
 	case task.SourceAgent:
-		agents = s.agentMentions(ctx, c)
+		return s.agentMentions(ctx, c)
 	case task.SourceAuditor, task.SourceSystem, task.SourceAutomation:
-		return
 	}
+	return nil
+}
+
+func (s *Server) launchMentions(ctx context.Context, taskID string, c *task.Comment, agents []*types.AgentType) {
 	if len(agents) == 0 {
 		return
 	}
@@ -2138,7 +2190,16 @@ func (s *Server) handleGetTaskBrief(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if s.taskDispatcher != nil {
+		s.taskDispatcher.MarkCurrent(r.Context(), t)
+	}
 	var b strings.Builder
+	if reg := s.briefBoard(t); stageBriefView(reg, t.Stage) == types.BriefViewCore {
+		s.writeCoreBrief(r, &b, t, reg)
+		w.Header().Set("Content-Type", "text/markdown")
+		w.Write([]byte(b.String()))
+		return
+	}
 	b.WriteString(i18n.Text("api.tasks.prompts.brief_title", "title", t.Title))
 	b.WriteString(i18n.Text("api.tasks.prompts.brief_stage", "stage", t.Stage))
 	s.writeBriefBoard(&b, t)
@@ -2153,7 +2214,7 @@ func (s *Server) handleGetTaskBrief(w http.ResponseWriter, r *http.Request) {
 		b.WriteString("\n\n")
 	}
 	s.writeBriefSkips(r.Context(), &b, t, strings.TrimSpace(r.URL.Query().Get("audit")) != "")
-	s.writeBriefHandoff(r.Context(), &b, t)
+	s.writeBriefHandoff(r.Context(), &b, t, false)
 	writeBriefComments(&b, t, strings.TrimSpace(r.URL.Query().Get("thread")))
 	writeBriefApprovals(&b, t)
 	writeBriefTestCases(&b, t)
@@ -2345,6 +2406,14 @@ func writeBriefTestCases(b *strings.Builder, t *task.Task) {
 		if expected := briefLine(c.Expected); expected != "" {
 			b.WriteString(i18n.Text("api.tasks.prompts.brief_test_case_expected", "expected", expected))
 		}
+		// Same tree counts as the same code: a squash does not make the case run again.
+		if len(c.Runs) > 0 && c.Runs[0].Current != nil {
+			key := "api.tasks.prompts.brief_test_case_run_older"
+			if *c.Runs[0].Current {
+				key = "api.tasks.prompts.brief_test_case_run_current"
+			}
+			b.WriteString(i18n.Text(key))
+		}
 		b.WriteString("\n")
 	}
 	b.WriteString("\n")
@@ -2413,4 +2482,11 @@ func writeBriefApprovals(b *strings.Builder, t *task.Task) {
 		}
 	}
 	b.WriteString("\n")
+}
+
+func reasonText(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }

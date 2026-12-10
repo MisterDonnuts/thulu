@@ -163,8 +163,8 @@ func keyDenialReason(r *http.Request, minRole Role) error {
 		// placeable key and revoked the rest.
 		return apperr.Forbidden("auth.errors.key_predates_workspaces")
 	}
-	if APIKeyRunScope(ctx).IsRun() && !roleAtLeast(RoleDeveloper, effective) {
-		effective = RoleDeveloper
+	if scope := APIKeyRunScope(ctx); scope.IsRun() && !roleAtLeast(scope.RoleCeiling(), effective) {
+		effective = scope.RoleCeiling()
 	}
 	if !roleAtLeast(effective, minRole) {
 		return apperr.Forbidden("auth.errors.key_role_too_low", "role", effective, "need", minRole)
@@ -177,6 +177,11 @@ func keyDenialReason(r *http.Request, minRole Role) error {
 		return apperr.Forbidden("auth.errors.key_lacks_permission", "permission", need)
 	}
 	return nil
+}
+
+// KeyClears reports whether r carries an API key that RequireRole(minRole) lets through.
+func KeyClears(r *http.Request, minRole Role) bool {
+	return IsAPIKeyAuthed(r.Context()) && keyDenialReason(r, minRole) == nil
 }
 
 func denyKey(w http.ResponseWriter, r *http.Request, reason error) {
@@ -260,8 +265,8 @@ func PersonRole(ctx context.Context) (role Role, ok bool) {
 func CallerRole(ctx context.Context) Role {
 	if IsAPIKeyAuthed(ctx) {
 		role := APIKeyRole(ctx)
-		if role != "" && APIKeyRunScope(ctx).IsRun() && !roleAtLeast(RoleDeveloper, role) {
-			role = RoleDeveloper
+		if scope := APIKeyRunScope(ctx); role != "" && scope.IsRun() && !roleAtLeast(scope.RoleCeiling(), role) {
+			role = scope.RoleCeiling()
 		}
 		return role
 	}

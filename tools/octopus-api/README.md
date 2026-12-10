@@ -16,6 +16,61 @@ travel on their own to every run that has it wired.
 - `write` ⊃ read: create/patch/delete tasks, agents and projects, write agent
   type prompts and settings
 
+Two named groups sit outside that ladder, `boards` and `decisions` (next
+section). No scope grants them.
+
+## Groups: boards and decisions
+
+A grant can name a group inside the tool list and gets every tool of it, on
+top of whatever else the list grants:
+
+| Grant | Gets |
+|---|---|
+| `octopus-api@write+boards+decisions` | all of `write`, every board tool and every decision tool |
+| `octopus-api@read+boards` | all of `read` and the board tools, nothing of `write` |
+| `octopus-api@decisions` | only the decision tools |
+| `octopus-api@write+board_get+task_merge` | `write` plus those two tools; naming one tool of a group grants only that one |
+
+The daemon's proxy forwards a list that holds `read` or `write` without
+filtering it (`internal/mcp/servers.go`, `Restricted()`), so this server is
+the one that expands the group and refuses the rest. `?catalog=1` lists both
+groups so the picker can show them.
+
+**`boards`** (`boards.js`): administer a board, its columns, task types and
+automations.
+
+| Tool | Does |
+|---|---|
+| `board_get` | the board, every column with all its properties, its task types |
+| `board_create`, `board_update`, `board_delete` | a board; deleting one with tasks needs `move_to` |
+| `column_create`, `column_update`, `columns_reorder`, `column_delete` | columns, always with `board_id` (the daemon would otherwise edit the default board); `column_update` takes any property of `types.StageInfo` |
+| `board_types_get`, `board_types_set`, `task_type_icons` | task types; `board_types_set` replaces the whole list, and a type or skip that strands tasks is refused with the count until `move_to`/`move_to_stage` say where they go |
+| `automation_list`, `automation_get`, `automation_validate`, `automation_create`, `automation_update`, `automation_set_enabled`, `automation_delete`, `automation_run`, `automation_runs`, `automation_run_get`, `automation_run_cancel` | automations; the recipe travels as `spec`, YAML text (`docs/automations.md`) |
+
+**`decisions`** (`decisions.js`): what a person decides on a task. The daemon
+refuses these routes to an agent run; a chat acting for a person ("Act for
+me") reaches them, and the daemon holds the call until the person confirms it.
+
+| Tool | Route |
+|---|---|
+| `task_approval_decide` | `POST /tasks/{id}/approvals/{aid}/decide`; a note is required for anything but `approved` |
+| `task_question_answer`, `task_question_cancel` | `POST /tasks/{id}/questions/{qid}/answer` and `/cancel` |
+| `task_flag_decide` | `PATCH /tasks/{id}/flags/{flagId}` |
+| `task_thread_apply`, `task_thread_resolve` | `POST /tasks/{id}/threads/{threadId}/apply` and `/resolve` |
+| `task_merge` | `POST /tasks/{id}/merge` |
+| `task_criteria_approve` | `POST /tasks/{id}/criteria/approve` |
+| `task_test_cases_waive` | `POST /tasks/{id}/test-cases/waive` |
+
+## Held for confirmation
+
+When a chat acts for a person, the daemon can hold a call instead of running
+it and answer `202 {status: "awaiting_confirmation", action_id, message}`.
+Every tool relays that the same way: a normal result (not an error) with those
+three fields plus `next`, which tells the agent the person has to press
+Confirm in the chat, not to call the tool again and not to report it as done.
+`callApi` turns the 202 into a `HeldForConfirmation` it throws, so a handler
+that reshapes the daemon's answer cannot mistake the hold for a result.
+
 ## Boards: which one an agent writes to
 
 An agent **does not choose** its board. The daemon adds `?task=<id>` to the SSE
@@ -126,8 +181,9 @@ most 12 characters (characters, not bytes), 0 to 6 options with unique labels
 daemon's `instruction` as plain text; on a blocking question it tells the agent
 to end its turn, and that is what parks the run.
 
-Answering, approving, skipping or deleting have no tool: those routes are for
-people only.
+Answering and approving are the `decisions` group: an agent run gets the
+daemon's 403, and a chat acting for a person waits for that person's
+confirmation.
 
 ## Column skips
 
@@ -173,7 +229,22 @@ curl http://localhost:3013/health
 ## Tools
 
 Tasks (my board): list, get, create, update, delete, clone, relaunch,
-add_comment, add_report, subtask_create.
+add_comment, add_report, subtask_create. `task_update` also takes `type_id`,
+`priority`, `archived`, `flow_flags` (a person's call: an agent run gets 403)
+and `reason` (required when a person sends the task back).
+Task insight (`task-tools.js`, read): task_brief, task_updates, task_comments,
+task_usage, task_flags, task_approvals, task_pull_requests, inbox_list,
+task_transcript. `task_updates` lists what people said or decided since the
+caller's run started (or since `since`); `task_comments` returns the discussion
+by thread, which a core column's short brief leaves out. Runs (read):
+run_logs (the live container's log, or the stored one once it ended),
+run_tool_events, run_breakdown; they take the ids in task_usage's `run_ids`.
+Long text keeps its last 60000 characters.
+Task steering (`task-tools.js`, write): verdict_submit, task_queue_cancel,
+task_fork, task_ensure_pr, task_subtasks_order, task_section_delete.
+`verdict_submit` files the stage verdict as JSON for the caller's current run;
+the daemon refuses a malformed one with the list of what to fix, so the run
+fixes it before it exits instead of a missing `verdict.md` blocking the task.
 Sections: task_sections_get, task_section_set, task_checklist_check.
 Acceptance criteria: task_criteria_get, task_criteria_set. The list is the
 source; the daemon writes the `acceptance-criteria` section from it.
@@ -197,7 +268,7 @@ description lists the kinds of the daemon's catalog
 minutes; this server has no list of its own, and the daemon refuses an unknown
 kind.
 Boards: board_current, boards_list, board_tasks_list, task_create_on_board,
-task_move_to_board.
+task_move_to_board. Board administration is the `boards` group above.
 Agent instances: list, get, stop.
 Agent types: list, get_settings, list_prompts, list_files, read_file,
 update_settings, write_file, create, delete.

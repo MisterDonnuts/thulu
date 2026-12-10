@@ -53,6 +53,11 @@ export interface ChatComposerOptions {
   onTask?: (task: TaskPick) => void;
   onUnqueue?: (id: string) => void;
   onInput?: (text: string) => void;
+  // "steer": a message typed while a turn runs cuts the agent's action and is read first; there is
+  // no queue, no send menu and no shortcut hint (Pruebas → Nuevo caso). Idle sends plainly.
+  sendMode?: "steer";
+  // No # button and no hint line: a composer for one plain conversation.
+  plain?: boolean;
 }
 
 type Pop = { kind: "task" | "agent" | "cmd"; start: number; typed: boolean } | null;
@@ -81,16 +86,19 @@ export class ChatComposer {
     this.opts = opts;
     this.agent = opts.agent;
     const form = document.createElement("form");
-    form.className = "cx-composer";
+    form.className = opts.plain ? "cx-composer cx-composer-plain" : "cx-composer";
     form.autocomplete = "off";
     const pick = opts.pickAgent
       ? `<button type="button" class="cx-pick" data-cx="pick" aria-haspopup="listbox" aria-expanded="false" title="${esc(t("chat.composer.agent_pick"))}"></button>`
       : "";
+    const hash = opts.plain
+      ? ""
+      : `<button type="button" class="cx-ibtn" data-cx="hash" aria-label="${esc(t("chat.composer.hash"))}" title="${esc(t("chat.composer.hash"))}">${icoSvg("hash")}</button>`;
     form.innerHTML =
       `<div class="cx-composer-chips"></div>` +
       `<textarea rows="1" aria-label="${esc(t("chat.composer.label"))}"></textarea>` +
       `<div class="cx-composer-bar">${pick}` +
-      `<button type="button" class="cx-ibtn" data-cx="hash" aria-label="${esc(t("chat.composer.hash"))}" title="${esc(t("chat.composer.hash"))}">${icoSvg("hash")}</button>` +
+      hash +
       `<span class="cx-spacer"></span><span class="cx-send-slot"></span></div>` +
       `<div class="cx-pop-slot"></div>`;
     this.form = form;
@@ -115,7 +123,7 @@ export class ChatComposer {
     this.input.addEventListener("keydown", (e) => this.keydown(e));
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      void this.submit(this.live ? "queue" : "");
+      void this.submit(this.enterMode());
     });
     form.addEventListener("click", (e) => this.click(e));
     const onDoc = (e: MouseEvent) => {
@@ -178,8 +186,10 @@ export class ChatComposer {
     this.form.querySelectorAll<HTMLButtonElement>("button").forEach((b) => (b.disabled = disabled));
   }
 
+  // In steer mode nothing waits in a queue: a message typed during a turn shows as the person's
+  // bubble and goes out first, so the queue the daemon reports for that moment draws no chip.
   setQueue(items: readonly QueuedChip[]): void {
-    this.queued = [...items];
+    this.queued = this.opts.sendMode === "steer" ? [] : [...items];
     this.renderChips();
   }
 
@@ -203,12 +213,20 @@ export class ChatComposer {
   }
 
   private renderPlaceholder(): void {
+    // In steer mode a message typed during a turn goes out at once: no "sends when the turn ends".
+    const queues = this.live && this.opts.sendMode !== "steer";
     this.input.placeholder =
-      this.live && this.opts.livePlaceholder ? this.opts.livePlaceholder : this.opts.placeholder;
+      queues && this.opts.livePlaceholder ? this.opts.livePlaceholder : this.opts.placeholder;
+  }
+
+  // What a plain Enter does: send now when idle; while a turn runs, queue it or, in steer mode, cut in.
+  enterMode(): SendMode {
+    if (!this.live) return "";
+    return this.opts.sendMode === "steer" ? "steer" : "queue";
   }
 
   private renderSend(): void {
-    if (this.live) {
+    if (this.live && this.opts.sendMode !== "steer") {
       this.sendWrap.innerHTML = `<span class="cx-send cx-send-split"><button type="submit" data-cx="queue">${esc(t("chat.composer.queue"))}</button><button type="button" class="cx-send-dd" data-cx="send-menu" aria-haspopup="menu" aria-label="${esc(t("chat.composer.send_options"))}">${icoSvg("chevron-down")}</button></span>`;
     } else {
       this.sendWrap.innerHTML = `<button type="submit" class="cx-send" data-cx="send" aria-label="${esc(t("chat.composer.send"))}" title="${esc(t("chat.composer.send"))}">${icoSvg("arrow-right")}</button>`;
@@ -217,6 +235,11 @@ export class ChatComposer {
   }
 
   private renderHint(): void {
+    if (this.opts.plain || this.opts.sendMode === "steer") {
+      this.hint.innerHTML = "";
+      this.hint.hidden = true;
+      return;
+    }
     const parts = [
       `<span>${chatKbdHTML("#")} ${esc(t("chat.composer.hint_task"))}</span>`,
       `<span>${chatKbdHTML("@")} ${esc(t("chat.composer.hint_agent"))}</span>`,
@@ -415,7 +438,7 @@ export class ChatComposer {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       const steer = (e.metaKey || e.ctrlKey) && this.live;
-      void this.submit(steer ? "steer" : this.live ? "queue" : "");
+      void this.submit(steer ? "steer" : this.enterMode());
     }
   }
 

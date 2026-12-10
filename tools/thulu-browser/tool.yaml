@@ -1,7 +1,7 @@
 name: thulu-browser
 description: Headless Chromium via Playwright. Persistent sessions, interaction, scripts and filmed evidence (video with cursor, subtitles and verdicts, annotated captures, before/after).
 type: mcp
-version: "2.2.0"
+version: "2.3.0"
 tools:
   - name: screenshot
     description: PNG of a URL in a fresh context (no session).
@@ -64,6 +64,8 @@ tools:
     description: Records a test case with expected and observed. With check + target the tool measures it (and measures it again on every replay); check "perf" with a metric (ttfb, fcp, lcp, cls, inp, response) and expected as the maximum is re-measured on every replay too. In video it shows a pass/fail card.
   - name: evidence_note
     description: Held subtitle in the video; level fact or issue also lists it in the report, level think goes to its Think-aloud section.
+  - name: evidence_drop_step
+    description: Strikes a filmed step out as a detour. The live view crosses it out and the saved take and its replays leave it out.
   - name: evidence_finish
     description: Stops the recording and builds a draft (MP4 with dead time cut + contact sheet that comes back as an image). Returns render_id and take_id. Nothing reaches the task yet.
   - name: evidence_get_take
@@ -71,8 +73,8 @@ tools:
   - name: evidence_render
     description: Replays a JSON take in a clean browser and films it. Accepts the repo's library of targets and flows, secrets by name, compare_base_url for a side-by-side before/after, and network, cpu_throttle and color_scheme to override the take's.
   - name: evidence_recording
-    description: In a recording chat of the Evidence library, returns the case to record (title, steps, expected), the environment (name, base URL) and the names of its test logins.
+    description: In a recording chat of the Evidence library, returns the case to record (title, steps, expected) or what the person wants to check, the environment (name, base URL), the test logins to use, the last replay and the steps of the take being filmed.
   - name: evidence_save_case
-    description: In a recording chat, saves the take as the case's recording in the Evidence library and queues a first run in the recording's environment.
+    description: In a recording chat, saves the take as the case's recording in the Evidence library and queues a first run in the recording's environment. For a new case it takes the feature's name and waits for that agent-less replay, reporting its result, its HTTP writes and the production proposal.
   - name: evidence_publish
     description: Uploads video, captures, chapters and take to the task, publishes the report that embeds them in the task's Reports tab and records each verdict whose case is one of the task's test cases (TC-1) as a run of that case. record_runs=false skips recording them.

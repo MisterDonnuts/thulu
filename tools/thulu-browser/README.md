@@ -15,8 +15,8 @@ MCP server that exposes Chromium (through Playwright) as a tool agents can use.
 | Time | `browser_wait` | A pause of up to 10 000 ms |
 | Scripts | `browser_run_script`, `browser_list_scripts` | Runs a Playwright script (by name, path or inline code) inside this Node process |
 | Log | `browser_get_session_log`, `browser_export_script` | The session's JSON log and a reusable Playwright script generated from it |
-| Evidence | `evidence_start`, `evidence_shot`, `evidence_verify`, `evidence_note`, `evidence_finish`, `evidence_get_take`, `evidence_render`, `evidence_publish` | Filmed takes with cursor and captions, annotated captures, verdicts per test case, before/after and publishing to the task |
-| Evidence library | `evidence_recording`, `evidence_save_case` | In a recording chat: which case to record and in which environment, and saving the take as the case's recording (it queues a first run) |
+| Evidence | `evidence_start`, `evidence_shot`, `evidence_verify`, `evidence_note`, `evidence_drop_step`, `evidence_finish`, `evidence_get_take`, `evidence_render`, `evidence_publish` | Filmed takes with cursor and captions, annotated captures, verdicts per test case, before/after and publishing to the task. `evidence_drop_step` strikes a detour out of the take |
+| Evidence library | `evidence_recording`, `evidence_save_case` | In a recording chat: which case to record and in which environment, and saving the take as the case's recording (it queues a first run). For a new case, `evidence_save_case(feature, wait)` waits for the agent-less replay and reports its HTTP writes |
 
 The agent's usage manual is in `skill.md`.
 
@@ -61,6 +61,9 @@ Endpoints:
 - `POST /messages?sessionId=...`: MCP messages. Each one has to carry the same
   key as its session's handshake; otherwise, 401.
 - `GET  /health`: liveness check
+- `GET  /live?session=<id>`: the live view of the key's own browser, as
+  server-sent events (see "Live view" below). Same key as `/sse`; a
+  catalog-only server answers 403.
 
 Variables:
 
@@ -72,6 +75,33 @@ Variables:
 | `MCP_ALLOWED_TOOLS` | empty | comma-separated list of tools: the most a session can see and call; `?tools=` only shrinks it. The daemon sets it on the per-run browser when the stage grants only some tools |
 | `MCP_CATALOG_ONLY` | empty | `1`: it only opens the catalog session (`?catalog=1`) and runs no tool. For the shared server when each run has its own |
 | `OCTOPUS_API` | none | the daemon's URL, to upload captures and evidence |
+| `LIVE_MAX_VIEWERS` | `4` | live streams one key may hold open; one more answers 429 |
+| `LIVE_MAX_FPS` | `4` | frames a second each viewer gets at most (the last frame of a burst always arrives) |
+| `LIVE_JPEG_QUALITY` | `60` | JPEG quality of the live frames when no take is filming |
+| `LIVE_MAX_WIDTH` | `1024` | width the live frames are scaled to (a filming take sends its full-size frames) |
+| `LIVE_KEEPALIVE_MS` | `1200000` | while someone watches, a session stays open this long after the agent's last tool call |
+
+## Live view
+
+`GET /live` is what the dashboard's "Nuevo caso" shows next to the chat: the
+browser of the sessions the key opened, read-only, through the daemon
+(`GET /chats/{id}/browser/live`, `docs/evidence.md`). It streams
+`hello`, `session` (`waiting`, `attached`, `closed`), `snapshot` (the take
+being filmed: steps and checks), `frame` (base64 JPEG), `viewport`, `nav`,
+`activity` (each tool call: start, done, error), `take`, `step_start`, `step`,
+`step_failed`, `step_dropped` and `check`, plus `: ping` every 15 s.
+
+- A session belongs to the key that opened it: on a shared server another
+  key gets "session not found" from every tool and sees nothing on `/live`.
+- One screencast per page (`lib/screencast-hub.js`), shared by the take's
+  camera and the viewers: with nobody watching and no take filming, none runs.
+- Password fields, fields a secret was typed into (`data-thulu-secret`) and
+  the take's `redact_css` are blurred (`lib/live-redact.js`). A secret the app
+  echoes elsewhere on screen is visible.
+- `lib/requests.js` counts the page's POST/PUT/PATCH/DELETE to the take's
+  hosts (GraphQL: mutations only) by normalized path. `evidence_finish` lists
+  them and the library runner sends them as the run's `writes`: they decide
+  whether a case is proposed for production.
 
 ## Shared or per run
 

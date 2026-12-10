@@ -4,6 +4,8 @@ import Dot from "./Dot.astro";
 import Icon from "./Icon.astro";
 import Kbd from "./Kbd.astro";
 import {
+  menuBoxClasses,
+  menuBoxIcon,
   menuDotStyle,
   menuItemAttrs,
   menuItemClasses,
@@ -28,6 +30,7 @@ const {
   danger,
   disabled,
   checked,
+  box,
   role,
   href,
   keepOpen,
@@ -50,6 +53,7 @@ const item: MenuItem = {
   danger,
   disabled,
   checked,
+  box,
   role,
   href,
   keepOpen,
@@ -61,12 +65,23 @@ const item: MenuItem = {
 const Tag = menuItemTag(item);
 const cls = menuItemClasses({ danger, cls: extra });
 const own = menuItemAttrs(item);
+if (box && Astro.slots.has("lead")) {
+  throw new Error("MenuItem: a box item has no other lead"); // i18n-ignore a programming error
+}
 const lead = Astro.slots.has("lead") ? "html" : menuItemLead(item);
+const boxGlyph = menuBoxIcon(checked);
 ---
 
 <Tag class={cls} {...own} {...rest}>
   {
-    lead && (
+    lead === "box" && (
+      <span class={menuBoxClasses(checked)} aria-hidden="true">
+        {boxGlyph && <Icon name={boxGlyph} />}
+      </span>
+    )
+  }
+  {
+    lead && lead !== "box" && (
       <span class="menu-icon">
         {lead === "html" && <slot name="lead" />}
         {lead === "icon" && icon && <Icon name={icon} />}
@@ -86,5 +101,5 @@ const lead = Astro.slots.has("lead") ? "html" : menuItemLead(item);
   </span>
   {hint && <span class="menu-hint">{hint}</span>}
   {kbd && <Kbd keys={kbd} size="sm" class="menu-kbd" decorative />}
-  {checked && <Icon name="check" class="menu-check" />}
+  {checked === true && !box && <Icon name="check" class="menu-check" />}
 </Tag>

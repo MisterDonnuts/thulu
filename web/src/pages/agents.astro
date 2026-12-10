@@ -543,6 +543,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       allToolsState,
       toolGroups,
       stageGrant,
+      groupMembers,
+      splitGroupWords,
       type ToolDef,
       type MCPEntry,
     } from "../lib/mcp-entry";
@@ -683,6 +685,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         deploy: "agents.mcp.group.deploy",
         board: "agents.mcp.group.board",
         release: "agents.mcp.group.release",
+        boards: "agents.mcp.group.boards",
+        decisions: "agents.mcp.group.decisions",
         "": "agents.mcp.group.other",
       };
       const OPTIMIZER_PROBLEM_KEYS: Record<"engine" | "model", string> = {
@@ -693,6 +697,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         deploy: "agents.mcp.group_hint.deploy",
         board: "agents.mcp.group_hint.board",
         release: "agents.mcp.group_hint.release",
+        boards: "agents.mcp.group_hint.boards",
+        decisions: "agents.mcp.group_hint.decisions",
         other: "agents.mcp.group_hint.other",
       };
 
@@ -2467,9 +2473,14 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           const scope = t(STAGE_GRANT_KEYS[g.scope] ?? STAGE_GRANT_KEYS.other, {
             scope: g.scope,
           });
-          return g.extras.length
-            ? `${scope} ${t("agents.mcp.grant_stage.extras", { tools: g.extras.join(", ") })}`
-            : scope;
+          const { groups, tools: named } = splitGroupWords(def, g.extras);
+          const groupText = groups.length
+            ? ` ${t("agents.mcp.grant_stage.groups", { groups: groups.map(groupLabel).join(", ") })}`
+            : "";
+          const namedText = named.length
+            ? ` ${t("agents.mcp.grant_stage.extras", { tools: named.join(", ") })}`
+            : "";
+          return `${scope}${groupText}${namedText}`;
         }
         if (g?.kind === "list") return t("agents.mcp.grant_stage.list", { count: g.tools.length });
         const bare = t(GRANT_KEYS[bareGrantSummary(def)] ?? GRANT_KEYS.unknown, {
@@ -2479,6 +2490,10 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           .filter((g) => g.byName)
           .reduce((n, g) => n + g.tools.length, 0);
         return byName ? `${bare} ${t("agents.mcp.grant_by_name", { count: byName })}` : bare;
+      }
+
+      function groupLabel(scope: string): string {
+        return GROUP_KEYS[scope] ? t(GROUP_KEYS[scope]) : scope;
       }
 
       function deployServer(): ToolDef | undefined {
@@ -2580,11 +2595,21 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         const groups = toolGroups(def);
         $("mcp-drawer-list").innerHTML = groups
           .map((g) => {
-            const label = GROUP_KEYS[g.scope] ? t(GROUP_KEYS[g.scope]) : g.scope;
+            const label = groupLabel(g.scope);
+            // A group the server takes as one word gets a box that ticks all of it; Save then
+            // writes the word (octopus-api@write+boards).
+            const whole = groupMembers(def, g.scope).length
+              ? checkHTML({
+                  label: t("agents.mcp.group_whole"),
+                  disabled: !canAdmin,
+                  inputAttrs: { "data-mcp-group": g.scope },
+                })
+              : undefined;
             const head = g.byName
               ? groupHeadHTML({
                   title: t("agents.mcp.group_by_name", { group: label }),
                   cls: "mcp-drawer-group",
+                  extraHTML: whole,
                 }) +
                 `<div class="text-warn text-warn-hint mcp-drawer-group-hint">${esc(t(GROUP_HINT_KEYS[g.scope] ?? GROUP_HINT_KEYS.other))}</div>`
               : groupHeadHTML({ title: label, cls: "mcp-drawer-group" });
@@ -2616,6 +2641,22 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           .forEach((proxy) => {
             proxy.addEventListener("change", () => {
               setMCPTool(proxy.dataset.mcpProxy!, proxy.checked);
+              syncMCPDrawerMaster();
+            });
+          });
+
+        $("mcp-drawer-list")
+          .querySelectorAll<HTMLInputElement>("input[data-mcp-group]")
+          .forEach((box) => {
+            box.addEventListener("change", () => {
+              const members = new Set(groupMembers(def, box.dataset.mcpGroup!));
+              $("mcp-drawer-list")
+                .querySelectorAll<HTMLInputElement>("input[data-mcp-proxy]")
+                .forEach((proxy) => {
+                  if (!members.has(proxy.dataset.mcpProxy!)) return;
+                  proxy.checked = box.checked;
+                  setMCPTool(proxy.dataset.mcpProxy!, box.checked);
+                });
               syncMCPDrawerMaster();
             });
           });
@@ -2666,6 +2707,15 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         const master = $("mcp-drawer-all") as HTMLInputElement;
         master.checked = state === "all";
         master.indeterminate = state === "some";
+        const picked = new Set(selected);
+        $("mcp-drawer-list")
+          .querySelectorAll<HTMLInputElement>("input[data-mcp-group]")
+          .forEach((box) => {
+            const members = groupMembers(def, box.dataset.mcpGroup!);
+            const on = members.filter((name) => picked.has(name)).length;
+            box.checked = on === members.length;
+            box.indeterminate = on > 0 && on < members.length;
+          });
         $("mcp-drawer-count").textContent = t("agents.mcp.drawer_count", {
           selected: on,
           total: proxies.length,

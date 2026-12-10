@@ -1,0 +1,302 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Button from "../components/Button.astro";
+import Callout from "../components/Callout.astro";
+import Check from "../components/Check.astro";
+import CheckGroup from "../components/CheckGroup.astro";
+import CodeBlock from "../components/CodeBlock.astro";
+import Field from "../components/Field.astro";
+import FormError from "../components/FormError.astro";
+import FormSection from "../components/FormSection.astro";
+import KbdHelp from "../components/KbdHelp.astro";
+import Modal from "../components/Modal.astro";
+import { t } from "../i18n";
+
+// Every sheet in styles/tests/ (base.css, and the collections, review and new sheets as their
+// streams add them) loads through this one glob, so adding a sheet needs no edit here.
+const _sheets = import.meta.glob("../styles/tests/*.css", { eager: true }); // i18n-ignore build glue
+
+const SLUG_SAMPLE = "staging";
+---
+
+<Layout title={t("tests.shell.title")}>
+  <main class="page tp-page" id="tp-main" style="--page-max: 1240px">
+    <div id="tp-head"></div>
+    <div id="tp-view"></div>
+
+    <Modal
+      id="case-modal"
+      title={t("evidence.case_form.edit_title_short")}
+      icon="tt-checklist"
+      size="md"
+      closable
+      cancel
+      primary={{
+        label: t("common.buttons.save"),
+        id: "cf-save",
+        type: "submit",
+        form: "case-form",
+      }}
+    >
+      <form id="case-form" class="ev-form form-stack" novalidate>
+        <Field label={t("evidence.case_form.title")} for="cf-title" errorId="cf-title-error">
+          <input
+            id="cf-title"
+            maxlength="200"
+            required
+            placeholder={t("evidence.case_form.title_placeholder")}
+          />
+        </Field>
+        <Field
+          label={t("evidence.case_form.description")}
+          for="cf-description"
+          hint={t("evidence.case_form.description_hint")}
+        >
+          <textarea
+            id="cf-description"
+            rows="3"
+            placeholder={t("evidence.case_form.description_placeholder")}></textarea>
+        </Field>
+        <Field
+          label={t("evidence.case_form.steps")}
+          for="cf-steps"
+          hint={t("evidence.case_form.steps_hint")}
+        >
+          <textarea id="cf-steps" rows="4" placeholder={t("evidence.case_form.steps_placeholder")}
+          ></textarea>
+        </Field>
+        <Field label={t("evidence.case_form.expected")} for="cf-expected">
+          <textarea
+            id="cf-expected"
+            rows="2"
+            placeholder={t("evidence.case_form.expected_placeholder")}></textarea>
+        </Field>
+        <Check
+          id="cf-safe"
+          label={t("evidence.case_form.safe_for_prod")}
+          hint={t("evidence.case_form.safe_for_prod_hint")}
+        />
+        <FormError id="cf-error" />
+      </form>
+    </Modal>
+
+    <Modal
+      id="record-modal"
+      title={t("evidence.record.title")}
+      icon="bot"
+      size="sm"
+      closable
+      cancel
+      primary={{ label: t("evidence.record.start"), id: "rec-start" }}
+    >
+      <p class="modal-lede" id="rec-lead"></p>
+      <div class="form-stack">
+        <Field label={t("evidence.record.env")}>
+          <CheckGroup type="radio" id="rec-envs" label={t("evidence.record.env")} />
+        </Field>
+        <Field
+          label={t("evidence.record.agent")}
+          for="rec-agent"
+          hint={t("evidence.record.agent_hint")}
+        >
+          <select id="rec-agent"><option value="">{t("evidence.record.agent_auto")}</option></select
+          >
+        </Field>
+        <p id="rec-agent-note" class="ev-small ev-rec-note" aria-live="polite" hidden></p>
+        <p class="ev-dim ev-modal-note">{t("evidence.record.note")}</p>
+        <FormError id="rec-error" />
+      </div>
+    </Modal>
+
+    <Modal
+      id="env-modal"
+      title={t("evidence.env_form.new_title")}
+      icon="server"
+      size="lg"
+      closable
+      primary={{
+        label: t("common.buttons.save"),
+        id: "ef-save",
+        type: "submit",
+        form: "env-form",
+      }}
+    >
+      <form id="env-form" class="ev-form form-stack" novalidate>
+        <Callout id="ef-limit" tone="warn" bare role="note" hidden />
+        <Field label={t("evidence.env_form.kind")} id="ef-kind-row" hidden>
+          <CheckGroup type="radio" layout="grid" label={t("evidence.env_form.kind")}>
+            <Check
+              type="radio"
+              card
+              name="ef-kind"
+              value="project"
+              checked
+              label={t("evidence.env_form.kind_project")}
+              hint={t("evidence.env_form.kind_project_hint")}
+            />
+            <Check
+              type="radio"
+              card
+              name="ef-kind"
+              value="standalone"
+              label={t("evidence.env_form.kind_standalone")}
+              hint={t("evidence.env_form.kind_standalone_hint")}
+            />
+          </CheckGroup>
+        </Field>
+        <Field label={t("evidence.columns.project")} for="ef-project" id="ef-project-row">
+          <select id="ef-project"></select>
+        </Field>
+        <p id="ef-sandbox-lead" class="ev-dim ev-small" hidden>
+          {t("evidence.env_form.sandbox_lead")}
+        </p>
+        <div class="form-row" id="ef-name-row">
+          <Field label={t("evidence.env_form.name")} for="ef-name" errorId="ef-name-error" grow>
+            <input
+              id="ef-name"
+              maxlength="60"
+              required
+              placeholder={t("evidence.env_form.name_placeholder")}
+            />
+          </Field>
+          <Field
+            label={t("evidence.env_form.slug")}
+            for="ef-slug"
+            hint={t("evidence.env_form.slug_hint")}
+            errorId="ef-slug-error"
+            grow
+          >
+            <input
+              id="ef-slug"
+              class="mono"
+              maxlength="40"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder={SLUG_SAMPLE}
+            />
+          </Field>
+        </div>
+        <div id="ef-url-row" class="form-stack">
+          <Field label={t("evidence.env_form.base_url")} for="ef-url" errorId="ef-url-error">
+            <input
+              id="ef-url"
+              type="url"
+              required
+              placeholder={t("evidence.env_form.base_url_placeholder")}
+            />
+          </Field>
+          <Check id="ef-prod" label={t("evidence.env_form.production")} hint="" />
+        </div>
+        <Field
+          label={t("evidence.env_form.hosts")}
+          for="ef-hosts"
+          hint={t("evidence.env_form.hosts_hint")}
+        >
+          <textarea id="ef-hosts" rows="2" placeholder={t("evidence.env_form.hosts_placeholder")}
+          ></textarea>
+        </Field>
+
+        <FormSection legend={t("evidence.env_form.logins")} ruled>
+          <p class="ev-dim ev-small">{t("evidence.env_form.logins_hint")}</p>
+          <div id="ef-logins" class="ev-logins"></div>
+          <div class="form-actions">
+            <Button id="ef-login-add" size="sm" icon="plus"
+              >{t("evidence.env_form.login_add")}</Button
+            >
+          </div>
+        </FormSection>
+
+        <p id="ef-schedules" class="ev-dim ev-small">
+          {t("evidence.env_form.schedules_moved")}{" "}<a
+            id="ef-schedules-link"
+            class="ev-link"
+            href="/tests/">{t("evidence.env_form.schedules_link")}</a
+          >
+        </p>
+
+        <FormSection legend={t("evidence.env_form.hook")} ruled id="ef-hook-section">
+          <p id="ef-hook-new" class="ev-dim ev-small">{t("evidence.env_form.hook_after_save")}</p>
+          <p id="ef-hook-hint" class="ev-dim ev-small">{t("evidence.env_form.hook_hint")}</p>
+          <CodeBlock
+            textId="ef-hook-cmd"
+            multiline
+            copy
+            label={t("evidence.env_form.hook_copy_label")}
+          />
+          <div class="ev-hook-actions">
+            <a class="ev-link ev-small" href="/settings/#api" target="_blank" rel="noopener"
+              >{t("evidence.env_form.hook_key_link")}</a
+            >
+          </div>
+        </FormSection>
+        <p id="ef-delete-note" class="ev-dim ev-small" hidden>
+          {t("evidence.env_form.delete_on_project")}{" "}<a
+            id="ef-delete-link"
+            class="ev-link"
+            href="/projects/">{t("evidence.env_form.delete_on_project_link")}</a
+          >
+        </p>
+        <FormError id="ef-error" />
+      </form>
+      <!-- Not the Modal's `cancel` prop: the script finds #ef-cancel and renames it "Close" when read-only, which would drop the Esc hint. -->
+      <Button slot="actions" data-modal-close id="ef-cancel">{t("common.buttons.cancel")}</Button>
+    </Modal>
+
+    <Modal
+      id="shot-modal"
+      title={t("evidence.detail.captures")}
+      icon="eye"
+      variant="viewer"
+      closable
+    >
+      <span slot="head" id="shot-count" class="ev-dim ev-small"></span>
+      <div class="ev-shot-stage">
+        <Button
+          id="shot-prev"
+          iconOnly
+          size="lg"
+          icon="chevron-left"
+          label={t("evidence.detail.capture_prev")}
+        />
+        <img id="shot-img" alt="" />
+        <Button
+          id="shot-next"
+          iconOnly
+          size="lg"
+          icon="chevron-right"
+          label={t("evidence.detail.capture_next")}
+        />
+      </div>
+      <Fragment slot="foot">
+        <Button
+          id="shot-open"
+          size="md"
+          icon="arrow-up-right"
+          href="#"
+          target="_blank"
+          rel="noreferrer">{t("evidence.detail.capture_open")}</Button
+        >
+      </Fragment>
+    </Modal>
+
+    <KbdHelp
+      rows={[
+        { keys: ["/"], label: t("common.kbd.focus_search") },
+        { keys: ["N"], label: t("tests.shell.kbd.new_case") },
+        { keys: [t("common.kbd.esc")], label: t("tests.shell.kbd.close") },
+        { sep: t("tests.shell.kbd.review") },
+        { keys: ["A"], label: t("tests.shell.kbd.approve") },
+        { keys: ["D"], label: t("tests.shell.kbd.discard") },
+        { keys: ["↑", "↓"], label: t("tests.shell.kbd.move") },
+        { keys: ["J", "K"], label: t("tests.shell.kbd.move") },
+        { keys: ["X"], label: t("tests.shell.kbd.pick") },
+      ]}
+    />
+  </main>
+
+  <script>
+    import { onPage } from "../lib/page";
+    import { startTestsPage } from "../lib/tests/shell";
+    onPage("/tests", startTestsPage);
+  </script>
+</Layout>

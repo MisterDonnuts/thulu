@@ -83,7 +83,11 @@
     "scope_reset": "systemctl --user reset-failed {unit}: {out}",
     "worktree_not_saved": "el clon no guardó el HEAD del worktree en {ref}",
     "fork_watch": "abrir un kqueue para vigilar los procesos de una corrida",
-    "container_remove": "docker rm -f {id}: {out}"
+    "container_remove": "docker rm -f {id}: {out}",
+    "machine_low_disk": "el disco tenía {free} libres, menos que su piso de {floor}, así que el runner cortó esta corrida junto con todas las demás de la máquina: con el disco lleno ninguna corrida puede escribir su commit ni su log",
+    "disk_probe": "leer el disco libre en {path}",
+    "diff_snapshot_too_big": "hasta la lista de archivos cambiados pasa los {max} bytes",
+    "diff_snapshot_pack": "empaquetar los cambios para Thulu"
   },
   "log": {
     "job_started": "corrida {job}: tarea {task}, etapa {stage}, agente {agent}",
@@ -168,7 +172,13 @@
     "swept_before_boot": "la corrida {job} arrancó el {started}, antes de que esta máquina arrancara: nada de ella puede seguir vivo, así que el runner no le manda señales a ninguno de los pids que nombraba",
     "container_removed": "corrida {job}: se borró el contenedor {name} ({state}), creado durante la corrida desde {path}, que es de la corrida",
     "container_remove_failed": "borrar el contenedor {id}, que creó la corrida; queda informado en la corrida",
-    "fork_watch_close_failed": "cerrar el kqueue que vigilaba los procesos de una corrida"
+    "fork_watch_close_failed": "cerrar el kqueue que vigilaba los procesos de una corrida",
+    "heads_failed": "no se pudo leer la rama del proyecto {project} después del trabajo {job}",
+    "machine_low_disk": "el disco tiene {free} libres, menos que el piso de {floor}: cortando la corrida {job}",
+    "disk_probe_failed": "no pude leer el disco libre, así que el runner toma corridas sin controlarlo",
+    "build_cache_pruned_during": "corrida {job}: borrada la caché de build {path} ({size}) mientras corría, pasaba build_cache_max_mb ({max} MB)",
+    "admission_paused_disk": "no tomo corridas: {free} de disco libres, menos que el mínimo de {min}",
+    "admission_resumed_disk": "vuelvo a tomar corridas: el disco tiene lugar"
   },
   "warnings": {
     "checkout_changed": "El checkout en {path} cambió mientras corría el agente (su HEAD o sus archivos). Si nadie trabajó ahí, revisá qué hizo el agente.",
@@ -180,6 +190,7 @@
     "left_in_tmp": "quedó en {dir}: {path} ({size}). Nada lo ata a esta corrida con certeza, así que el runner lo dejó; borralo si nada lo usa.",
     "left_in_tmp_more": "y {count} entradas nuevas más en {dir}; el log del runner las lista.",
     "container_running": "el contenedor {name}, que arrancó durante esta corrida, sigue corriendo. Nada lo ata a la corrida (ni un proyecto compose ni un bind mount en sus carpetas), así que el runner lo dejó: `docker rm -f {name}` si lo dejó la corrida.",
-    "container_left": "el contenedor {name}, creado durante esta corrida, sigue ahí ({state}); nada lo ata a la corrida, así que el runner lo dejó."
+    "container_left": "el contenedor {name}, creado durante esta corrida, sigue ahí ({state}); nada lo ata a la corrida, así que el runner lo dejó.",
+    "diff_snapshot_failed": "Los cambios de {project} no llegaron a Thulu, así que su pestaña Cambios sigue mostrando los anteriores: {err}"
   }
 }

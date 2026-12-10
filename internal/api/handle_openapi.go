@@ -420,6 +420,8 @@ func buildOpenAPISpec(l openAPILocale) openAPISpec { //nolint:funlen,maintidx //
 					"comment_id":             {Type: "string", Description: l.msg("api.openapi.schemas.test_case_run.comment_id")},
 					"capture_attachment_ids": {Type: "array", Items: &openAPISchema{Type: "string"}},
 					"author":                 {Type: "string"},
+					"heads":                  {Type: "object", Description: l.msg("api.openapi.schemas.test_case_run.heads")},
+					"current":                {Type: "boolean", Description: l.msg("api.openapi.schemas.test_case_run.current")},
 					"ran_at":                 {Type: "string", Format: "date-time"},
 				}},
 				schemaWebhook: {Type: "object", Properties: map[string]openAPISchema{

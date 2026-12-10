@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
@@ -196,10 +197,7 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 	if !decodeBody(w, r, &p) {
 		return
 	}
-	// The profile can accept checks that never finished and relax the gates: a person decides that,
-	// never the run being gated.
-	if p.GatesProfile != nil && auth.APIKeyRunScope(r.Context()).IsRun() {
-		writeErrKey(w, r, http.StatusForbidden, "api.scope.errors.run_gates_profile")
+	if runPatchRefused(w, r, p) {
 		return
 	}
 	if p.DefaultBoardID != nil && *p.DefaultBoardID != "" &&
@@ -228,15 +226,49 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, status, err)
 		return
 	}
+	s.auditProjectPatch(r, current, proj, runnerName)
+	writeJSON(w, http.StatusOK, proj)
+}
+
+// runPatchRefused answers 403 when an agent run's key sets what only a person may set.
+func runPatchRefused(w http.ResponseWriter, r *http.Request, p project.Patch) bool {
+	if !auth.APIKeyRunScope(r.Context()).IsRun() {
+		return false
+	}
+	switch {
+	// The profile can accept checks that never finished and relax the gates: a person decides that,
+	// never the run being gated.
+	case p.GatesProfile != nil:
+		writeErrKey(w, r, http.StatusForbidden, "api.scope.errors.run_gates_profile")
+	// Whether a project's code may leave its machine is the owner's call, never a run's.
+	case p.ShowChanges != nil:
+		writeErrKey(w, r, http.StatusForbidden, "api.scope.errors.run_show_changes")
+	default:
+		return false
+	}
+	return true
+}
+
+func (s *Server) auditProjectPatch(r *http.Request, current, proj *project.Project, runnerName string) {
 	if proj.RunnerID != current.RunnerID || proj.RunnerPath != current.RunnerPath {
 		s.auditRunnerChange(r, proj, current.RunnerID, runnerName)
 	}
-	if !bytes.Equal(proj.GatesProfile, current.GatesProfile) && s.auditStore != nil {
+	if s.auditStore == nil {
+		return
+	}
+	if !bytes.Equal(proj.GatesProfile, current.GatesProfile) {
 		s.auditStore.LogRequestIn(r, proj.WorkspaceID, audit.KindProjectGatesProfileSet, proj.ID, "project",
 			i18n.Text("api.projects.audit.gates_profile_changed", "project", proj.Name),
 			map[string]string{"gates_profile": string(proj.GatesProfile), "previous": string(current.GatesProfile)})
 	}
-	writeJSON(w, http.StatusOK, proj)
+	if proj.ShowChanges != current.ShowChanges {
+		key := "api.projects.audit.show_changes_off"
+		if proj.ShowChanges {
+			key = "api.projects.audit.show_changes_on"
+		}
+		s.auditStore.LogRequestIn(r, proj.WorkspaceID, audit.KindProjectShowChangesSet, proj.ID, "project",
+			i18n.Text(key, "project", proj.Name), map[string]string{"show_changes": strconv.FormatBool(proj.ShowChanges)})
+	}
 }
 
 func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request) {

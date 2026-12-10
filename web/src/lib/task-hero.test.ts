@@ -18,11 +18,11 @@ describe("splitTitleKey", () => {
       key: "",
       rest: "Fix the login: again",
     });
-    expect(splitTitleKey("rb-1: lower case is not a key")).toEqual({
+    expect(splitTitleKey("shop-1: lower case is not a key")).toEqual({
       key: "",
-      rest: "rb-1: lower case is not a key",
+      rest: "shop-1: lower case is not a key",
     });
-    expect(splitTitleKey("RB-1:")).toEqual({ key: "", rest: "RB-1:" });
+    expect(splitTitleKey("SHOP-1:")).toEqual({ key: "", rest: "SHOP-1:" });
     expect(splitTitleKey("")).toEqual({ key: "", rest: "" });
   });
 

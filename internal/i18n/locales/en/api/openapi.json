@@ -89,7 +89,9 @@
       "tried": "On a blocked run: none, simulated or partial",
       "tried_result": "What the attempt showed",
       "vtt_attachment_id": "Subtitles or chapters (.vtt) named after the video; linked by the daemon",
-      "writes_data": "Whether the case writes real data"
+      "writes_data": "Whether the case writes real data",
+      "heads": "The code the run was recorded on: commit and tree by project id; set by the daemon",
+      "current": "Whether the run was recorded on the code the task has now (same git tree, so a squash or a reworded commit keeps it); absent when either side is unknown"
     },
     "webhook": {
       "secret": "Signing secret; returned only on creation and rotation",

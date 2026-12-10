@@ -42,6 +42,7 @@ type Flag = keyof Stage;
 const EDGE_FLAGS: readonly Flag[] = [
   "agent_verdict",
   "lock_tests",
+  "recheck",
   "release_resources",
   "pr_draft",
 ];

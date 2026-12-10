@@ -48,6 +48,22 @@ type SteerChecker interface {
 	CanSteer(env map[string]string) bool
 }
 
+// RunSteerLookup reads, from the run itself, whether it was launched to take mid-run messages. The
+// arming in d.steerable lives in memory, so a run that outlived a daemon restart needs this, or every
+// message to it would queue while it still reads its queue.
+type RunSteerLookup interface {
+	RunSteerable(ctx context.Context, runID string) bool
+}
+
+// steerArmed answers from the arming this process made at launch, else from the run.
+func (d *Dispatcher) steerArmed(ctx context.Context, runID string) bool {
+	if _, armed := d.steerable.Load(runID); armed {
+		return true
+	}
+	l, ok := d.launcher.(RunSteerLookup)
+	return ok && l.RunSteerable(ctx, runID)
+}
+
 func (d *Dispatcher) launcherSteers(env map[string]string) bool {
 	if c, ok := d.launcher.(SteerChecker); ok {
 		return c.CanSteer(env)
@@ -157,7 +173,7 @@ func (d *Dispatcher) systemMessage(ctx context.Context, taskID, body string) {
 func (d *Dispatcher) deliver(ctx context.Context, t *Task, text, author string, interrupt bool, messageID string) ConverseResult { //nolint:lll // signature
 	if t.CurrentRunID != "" && d.launcher.ContainerAlive(t.CurrentRunID) {
 		agent := t.AssignedAgent(t.Stage)
-		if _, armed := d.steerable.Load(t.CurrentRunID); armed {
+		if d.steerArmed(ctx, t.CurrentRunID) {
 			err := d.steerRun(ctx, t.CurrentRunID, steerPayload{
 				ID: messageID, Kind: "message", Text: text,
 				Author: author, Interrupt: interrupt,
@@ -263,7 +279,7 @@ func (d *Dispatcher) ContinueStage(ctx context.Context, t *Task, message string)
 	}
 	go d.launchStage(ctx, t, stage, agentName, agentType, launchOpts{
 		Kind:      LaunchContinuation,
-		Session:   t.SessionID,
+		Session:   d.resumableSession(ctx, t, agentName, stage, t.SessionID),
 		Message:   message,
 		NoAdvance: true,
 	})
@@ -400,8 +416,20 @@ func (d *Dispatcher) SteerState(t *Task) (running, steerable bool) {
 	if !d.launcher.ContainerAlive(t.CurrentRunID) {
 		return false, false
 	}
-	_, armed := d.steerable.Load(t.CurrentRunID)
-	return true, armed
+	return true, d.steerArmed(context.Background(), t.CurrentRunID)
+}
+
+// LiveStageRun reports whether the task's current run is a stage run still going. While the auditor
+// works, the current run is the auditor's, which reads no messages; a mention never becomes the
+// current run.
+func (d *Dispatcher) LiveStageRun(t *Task) bool {
+	if t == nil || t.CurrentRunID == "" {
+		return false
+	}
+	if _, _, audit := parseAuditInstanceID(t.CurrentInstance); audit {
+		return false
+	}
+	return d.launcher.ContainerAlive(t.CurrentRunID)
 }
 
 func (d *Dispatcher) CanSteer(t *Task) bool {
@@ -413,11 +441,55 @@ func commentNotice(author, body string) string {
 	if author == "" {
 		author = i18n.Text("task.prompts.someone")
 	}
+	return i18n.Text("task.prompts.comment_notice", "author", author, "quote", quoteLines(body))
+}
+
+// How much of a thread's first comment a reply's notice carries: enough to say what the reply
+// answers, not a second copy of a long report.
+const replyRootRunes = 800
+
+// replyNotice frames a reply with the comment that opened its thread: "yes, do that" means nothing
+// to an agent that cannot see what it answers.
+func replyNotice(author string, root *Comment, body string) string {
+	if author == "" {
+		author = i18n.Text("task.prompts.someone")
+	}
+	rootAuthor := root.Author
+	if rootAuthor == "" {
+		rootAuthor = i18n.Text("task.prompts.someone")
+	}
+	text := strings.TrimSpace(root.Body)
+	if clipped := clipRunes(text, replyRootRunes); clipped != text {
+		text = clipped + "…"
+	}
+	return i18n.Text("task.prompts.reply_notice", "author", author, "root_author", rootAuthor,
+		"root", quoteLines(text), "quote", quoteLines(body))
+}
+
+func quoteLines(body string) string {
 	lines := strings.Split(strings.TrimSpace(body), "\n")
 	for i, ln := range lines {
 		lines[i] = "> " + ln
 	}
-	return i18n.Text("task.prompts.comment_notice", "author", author, "quote", strings.Join(lines, "\n"))
+	return strings.Join(lines, "\n")
+}
+
+// noticeFor is the text a run receives for c: a reply carries its thread's first comment.
+func (d *Dispatcher) noticeFor(ctx context.Context, c *Comment) string {
+	if c.ParentID == "" {
+		return commentNotice(c.Author, c.Body)
+	}
+	comments, err := d.store.ListComments(ctx, c.TaskID)
+	if err != nil {
+		logx.Warn(err, "task.log.list_comments_for_notice", "task", c.TaskID)
+		return commentNotice(c.Author, c.Body)
+	}
+	for i := range comments {
+		if comments[i].ID == c.ParentID {
+			return replyNotice(c.Author, &comments[i], c.Body)
+		}
+	}
+	return commentNotice(c.Author, c.Body)
 }
 
 // Must run after the thread write so a steering failure never costs the record. Never resumes or
@@ -426,15 +498,19 @@ func (d *Dispatcher) NotifyComment(ctx context.Context, t *Task, c *Comment) (Co
 	if t == nil || c == nil {
 		return ConverseResult{}, apperr.Internal("task.errors.nil_task_or_comment")
 	}
+	return d.notifyComment(ctx, t, c, d.CanSteer(t))
+}
+
+func (d *Dispatcher) notifyComment(ctx context.Context, t *Task, c *Comment, steerable bool) (ConverseResult, error) {
 	agent := t.AssignedAgent(t.Stage)
-	if !d.CanSteer(t) {
+	if !steerable {
 		return ConverseResult{
 			Delivery: DeliveryThread, Agent: agent,
 			Detail: i18n.TCtx(ctx, "task.hints.comment_no_run"),
 		}, nil
 	}
 
-	notice := commentNotice(c.Author, c.Body)
+	notice := d.noticeFor(ctx, c)
 	msg, err := d.store.AddMessage(ctx, &Message{
 		TaskID: t.ID, Role: RoleUser, Author: c.Author, Body: notice,
 	})
@@ -470,4 +546,109 @@ func (d *Dispatcher) NotifyComment(ctx context.Context, t *Task, c *Comment) (Co
 			"line":       firstLine(c.Body),
 		}), "task.log.record_comment_notice", "task", t.ID)
 	return res, nil
+}
+
+// CommentRouting is what the API knows about a person's comment before it is delivered.
+type CommentRouting struct {
+	// The person asked for the agent to be told (notify_agent: true), not just left it on.
+	Explicit bool
+	// An agent answers the comment anyway: a mention run starts for it.
+	AgentAnswers bool
+}
+
+// The notes that tell a person the running agent will not read their comment live. Keep in step with
+// notedNotLive, which reads them back so a thread gets one per run.
+const (
+	noteNotLiveUnsteerable = "task.comments.not_live_unsteerable"
+	noteNotLiveRefused     = "task.comments.not_live_refused"
+	noteNotLiveNoRun       = "task.comments.not_live_no_run"
+)
+
+// DeliverComment hands a person's comment to the task's live stage run. When that run cannot read it
+// now, Thulu says so in the comment's own thread: a person who replied to an agent must not believe
+// the agent read the reply. The comment stays in the thread either way, and the next run reads it in
+// its brief.
+func (d *Dispatcher) DeliverComment(ctx context.Context, t *Task, c *Comment, r CommentRouting) (ConverseResult, error) {
+	if t == nil || c == nil {
+		return ConverseResult{}, apperr.Internal("task.errors.nil_task_or_comment")
+	}
+	if !d.LiveStageRun(t) {
+		res := ConverseResult{Delivery: DeliveryThread, Detail: i18n.TCtx(ctx, "task.hints.comment_no_run")}
+		// A comment on an idle task is not addressed to anybody: only one meant for an agent that no
+		// agent will answer gets the note.
+		if !r.AgentAnswers && (r.Explicit || d.repliesToAgent(ctx, c)) {
+			d.noteNotLive(ctx, t, c, NoteOf(noteNotLiveNoRun))
+		}
+		return res, nil
+	}
+	steerable := d.CanSteer(t)
+	res, err := d.notifyComment(ctx, t, c, steerable)
+	if err != nil || res.Delivery == DeliverySteered {
+		return res, err
+	}
+	key := noteNotLiveRefused
+	if !steerable {
+		key = noteNotLiveUnsteerable
+	}
+	d.noteNotLive(ctx, t, c, NoteOf(key, "agent", agentArg(res.Agent)))
+	return res, nil
+}
+
+func agentArg(name string) any {
+	if name == "" {
+		return apperr.New("task.prompts.the_agent")
+	}
+	return name
+}
+
+// repliesToAgent: c answers a thread an agent took part in.
+func (d *Dispatcher) repliesToAgent(ctx context.Context, c *Comment) bool {
+	if c.ParentID == "" {
+		return false
+	}
+	comments, err := d.store.ListComments(ctx, c.TaskID)
+	if err != nil {
+		return false
+	}
+	th, ok := FindThread(Threads(comments), c.ParentID)
+	return ok && th.LastAgent() != ""
+}
+
+// noteNotLive posts n in c's thread, once per thread and run: the run id rides in the note's meta.
+// With no live run it is the last run's id, so the next run's comments get their own note.
+func (d *Dispatcher) noteNotLive(ctx context.Context, t *Task, c *Comment, n Note) {
+	thread := c.ThreadID()
+	comments, err := d.store.ListComments(ctx, t.ID)
+	if err != nil {
+		logx.Warn(err, "task.log.list_comments_for_notice", "task", t.ID)
+		return
+	}
+	if notedNotLive(comments, thread, t.CurrentRunID) {
+		return
+	}
+	_, err = d.store.PostComment(ctx, NewComment{
+		TaskID: t.ID, ThreadID: thread, Source: SourceSystem, Author: "octopus", Note: &n,
+		Meta: &CommentMeta{RunID: t.CurrentRunID},
+	})
+	logx.Warn(err, "task.log.note_not_live", "task", t.ID, "thread", thread)
+}
+
+func notedNotLive(comments []Comment, thread, runID string) bool {
+	for i := range comments {
+		c := &comments[i]
+		if c.ParentID != thread || c.Source != SourceSystem {
+			continue
+		}
+		if c.Key != noteNotLiveUnsteerable && c.Key != noteNotLiveRefused && c.Key != noteNotLiveNoRun {
+			continue
+		}
+		noted := ""
+		if c.Meta != nil {
+			noted = c.Meta.RunID
+		}
+		if noted == runID {
+			return true
+		}
+	}
+	return false
 }

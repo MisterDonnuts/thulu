@@ -24,7 +24,10 @@ const (
 	ProtocolSteer = 2
 	// Chat turns (LaunchKindChatTurn) and ClaimRequest.Kinds.
 	ProtocolChatTurn = 2
-	ProtocolVersion  = 2
+	// The task's changes sent at a run's end (JobProject.DiffSnapshot, POST jobs/{id}/diff). Jobs do
+	// not need it: an older runner runs them and sends nothing, and the Cambios tab asks to update it.
+	ProtocolDiffSnapshot = 3
+	ProtocolVersion      = 3
 )
 
 // AcceptedProtocol reads the version a runner declares; zero when the daemon cannot serve it.
@@ -72,6 +75,11 @@ const (
 	DefaultClaimTimeout = 10 * time.Minute
 	ClaimWait           = 25 * time.Second
 )
+
+// ChatTurnHeartbeat is a chat turn's heartbeat. A cancel reaches the machine only in a heartbeat's
+// answer, and a person who presses Pausar or Frenar watches the agent: at DefaultHeartbeat it kept
+// working, and driving the browser, for up to 15 s after the chat said it had stopped.
+const ChatTurnHeartbeat = time.Second
 
 // The scripts read this value (engine_auth_check).
 const SourceRunnerLogin = engine.LLMSourceRunnerLogin
@@ -148,11 +156,18 @@ type JobSpec struct {
 	ChatID string `json:"chat_id,omitempty"`
 	// What the turn's script reads as its message. Like Env, it leaves the database with the claim.
 	Stdin string `json:"stdin,omitempty"`
+	// The daemon follows the chat turn live: the runner also sends the engine's stdout as it prints
+	// (POST jobs/{id}/stdout), so the chat shows the turn while it runs. An older runner ignores it
+	// and the daemon reads the whole turn from its outputs at the end; an older daemon never sets it.
+	StreamStdout bool `json:"stream_stdout,omitempty"`
 	// Where the runner pushes its work on the projects it fetched from the daemon: the daemon has the
 	// task branch checked out, so a push there would be refused.
 	ResultRef string `json:"result_ref,omitempty"`
 	// What to read of the task's locked tests at the run's end (testlock.go); nil reads nothing.
 	TestLock *TestLock `json:"test_lock,omitempty"`
+	// By project id, the commit a return lane started from: the run's end reports what the branch
+	// changed since (ProjectHead.ReturnDiff).
+	ReturnBase map[string]string `json:"return_base,omitempty"`
 	// The longest the run may take, from the claim; 0 for no limit. The daemon stops a run that goes
 	// over; the runner stops it on its own a little later, so a run whose daemon is gone still ends.
 	DeadlineSeconds int `json:"deadline_seconds,omitempty"`
@@ -202,7 +217,21 @@ const LaunchKindChatTurn = "chat_turn"
 // ChatTurnOutput is the file, inside a chat turn's outputs, that holds the engine's stdout.
 const ChatTurnOutput = "turn.jsonl"
 
+// StdoutOffsetParam names, on POST jobs/{id}/stdout, how many bytes of the engine's stdout the
+// runner sent before this chunk. The daemon takes a chunk only where the last one ended, so a lost
+// chunk stops the live feed instead of leaving a hole; the outputs fill in the rest.
+const StdoutOffsetParam = "offset"
+
 func (s JobSpec) ChatTurn() bool { return s.LaunchKind == LaunchKindChatTurn }
+
+// Heartbeat is how often the runner reports on the job (ClaimResponse.HeartbeatSeconds), and so how
+// late a cancel can reach it.
+func (s JobSpec) Heartbeat() time.Duration {
+	if s.ChatTurn() {
+		return ChatTurnHeartbeat
+	}
+	return DefaultHeartbeat
+}
 
 // SourceDaemon marks a project the runner fetches from the daemon's /git/ instead of a folder of its
 // machine.
@@ -225,7 +254,20 @@ type JobProject struct {
 	// The project's quality-gate profile (a JSON object), handed to thulu-gates through
 	// $THULU_GATES_PROFILE. A runner from before it ignores the field and runs the gates without it.
 	GatesProfile json.RawMessage `json:"gates_profile,omitempty"`
+	// Send the task's diff for the Cambios tab at the run's end (project.DiffSnapshot). Set only for
+	// a project whose code lives on the machine and whose show_changes is on; without it the runner
+	// reads and sends nothing.
+	DiffSnapshot bool `json:"diff_snapshot,omitempty"`
+	// Commits the task's approvals recorded (approved_at_ref), newest first: with DiffSnapshot the
+	// runner also sends the range from each one it has, for "Desde tu aprobación".
+	DiffFrom []string `json:"diff_from,omitempty"`
 }
+
+// DiffSnapshotPath is the job route a runner sends a project's diff to (POST jobs/{id}/diff).
+const DiffSnapshotPath = "diff"
+
+// MaxDiffFrom caps JobProject.DiffFrom: each one is a diff the run's end reads and uploads.
+const MaxDiffFrom = 5
 
 func (p JobProject) FromDaemon() bool { return p.Source == SourceDaemon }
 
@@ -312,8 +354,11 @@ type FinishRequest struct {
 	OutputsError string `json:"outputs_error,omitempty"`
 	// What JobSpec.TestLock asked for, one entry per project the runner could read.
 	TestFiles []TestFiles `json:"test_files,omitempty"`
+	// Each project's branch after the run's work was committed (heads.go).
+	Heads []ProjectHead `json:"heads,omitempty"`
 	// Why the runner stopped the run on its own (StopDeadline, StopDaemonLost, StopMemoryLimit,
-	// StopMachineLowMemory); empty when the run ended by itself or the daemon stopped it.
+	// StopMachineLowMemory, StopMachineLowDisk); empty when the run ended by itself or the daemon
+	// stopped it.
 	StopReason string `json:"stop_reason,omitempty"`
 }
 
@@ -327,6 +372,8 @@ const (
 	StopMemoryLimit = "memory_limit"
 	// The machine ran low on memory and this was the largest run on it.
 	StopMachineLowMemory = "machine_low_memory"
+	// The machine's disk ran under its floor, so the runner stopped every run on it.
+	StopMachineLowDisk = "machine_low_disk"
 )
 
 // The daemon's answer to an outputs upload when it left files out; 204 when it kept them all.
@@ -390,6 +437,9 @@ type Inventory struct {
 const (
 	AdmissionAccepting       = "accepting"
 	AdmissionPausedLowMemory = "paused_low_memory"
+	// Not taking runs: the disk has less free than min_free_disk_mb. AvailableMB and MinFreeMB are
+	// then the disk's.
+	AdmissionPausedLowDisk = "paused_low_disk"
 )
 
 type AdmissionState struct {

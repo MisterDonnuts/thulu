@@ -30,7 +30,7 @@ const (
 var gatesProfileKeys = []string{
 	"coverage_min", "coverage_warn", "coverage_min_lines", "dup_max", "dup_min_tokens",
 	"complexity_max", "mutation_min_efficacy", "new_package_days", "critical", "licenses_allow",
-	"semgrep", "perf", "timeouts", "commands", "coverage_files", "accept_unverified",
+	"semgrep", "perf", "timeouts", "commands", "coverage_files", "workers", "accept_unverified",
 }
 
 // The check ids of images/runtime/thulu-gates/lib/checks/index.js, the only names
@@ -91,6 +91,13 @@ func checkGatesProfileKey(key string, val json.RawMessage) error {
 			if v < 0 || math.IsNaN(v) {
 				return apperr.Invalid("project.errors.gates_profile_bad_value", "key", key+"."+name)
 			}
+		}
+	case key == "workers":
+		// thulu-gates takes a whole number of at least 1 and falls back to 2 otherwise; refusing
+		// the rest here tells the person instead of running with 2 without a word.
+		var n float64
+		if err := json.Unmarshal(val, &n); err != nil || n < 1 || n != math.Trunc(n) {
+			return apperr.Invalid("project.errors.gates_profile_bad_value", "key", key)
 		}
 	case key == "commands":
 		var m map[string]string

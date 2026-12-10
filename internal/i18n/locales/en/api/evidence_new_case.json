@@ -1,0 +1,28 @@
+{
+  "chat_title": "New case · {project}",
+  "labels": {
+    "save": "saving a new case to the library"
+  },
+  "brief": {
+    "intro": "Building a new library case on {env} ({url}) with the person watching your browser live.",
+    "what": "What the person wants to check",
+    "account": "Log in with the account «{label}». Type only these secrets, with browser_type(secret=…): {names}. Never type any other secret.",
+    "no_account": "The person gave no account: do not log in or type secrets unless they give you one in the chat.",
+    "from": "This case comes from test case {tc} of task {task}.",
+    "howto": "Follow the skill octopus-evidence-library, section New case. In short:\n1. Call evidence_recording first. Then browser_new_session, browser_navigate to the base URL and evidence_start right away: everything the person sees should be in the take. Title it in the person's words, without a key.\n2. Write step labels in the person's language (the language of this brief).\n3. A detour that led nowhere (you opened the wrong page): evidence_drop_step(index). The case panel strikes it out and the replay skips it.\n4. After a message that interrupted you, call evidence_recording: it lists the steps already in the take. Do not repeat them.\n5. evidence_finish, then evidence_save_case(take_id, feature=\"<existing or new feature name>\"). It waits for the replay on its own. Report in two lines: the result (\"Passed on its own in 38 s\" or what failed), and where the case should live: the feature, and whether it can also run in production, citing the writes the tool returned (\"PATCH /preferences changes account data\"). If the person asks for a change, film again and save again.\n6. How you write: every line in the person's language, in plain words for someone who does not test software, as plain text. While you work, one short line before each part (\"Opening the home page.\"). No ids (recording, take or render ids), no tool names, selectors, HTML or code (no h1, href, title = …, backticks), no window sizes, no take/replay/contact sheet and no PASS/FAIL: say \"the recording\", \"the tab's title\", \"it passed\", \"it failed\". Name the environment as this brief does. The person sees only your text, never your screenshots: do not point at images \"above in this chat\". Do not ask which feature the case goes in: propose one in the report and the person picks it when saving."
+  },
+  "errors": {
+    "env_not_for_project": "{env} does not run this project's cases.",
+    "what_required": "Say what you want to check.",
+    "what_too_long": "What you want to check is too long: {max} characters at most.",
+    "account_label_too_long": "The account name is too long: {max} characters at most.",
+    "account_secret_unknown": "{name} is not a secret of this environment.",
+    "feature_unknown": "That feature is not an active feature of this project.",
+    "feature_name_too_long": "The feature name is too long: {max} characters at most.",
+    "case_from_task_exists": "This test case is already in the library as {key}.",
+    "not_open": "This recording is no longer open.",
+    "not_verified": "The case can be saved once its latest take passes on its own.",
+    "not_draft": "{key} is already in the library.",
+    "sandbox_env": "{env} is a task's sandbox: library cases are filmed on the project's environments."
+  }
+}

@@ -23,6 +23,7 @@ type preferenceSpec struct {
 var preferenceSpecs = map[string]preferenceSpec{
 	"tasks.view":    {normalize: normalizeTasksView},
 	"task.comments": {normalize: normalizeTaskComments},
+	"task.diff":     {normalize: normalizeTaskDiff},
 }
 
 // A value larger than this is not a view setting.
@@ -98,6 +99,31 @@ func normalizeTaskComments(raw []byte) (any, error) {
 	if !slices.Contains(taskCommentSorts, v.Sort) {
 		return nil, apperr.Invalid("api.preferences.errors.invalid_value",
 			"field", "sort", "allowed", strings.Join(taskCommentSorts, ", "))
+	}
+	return v, nil
+}
+
+// Must match DiffPref in web/src/lib/diff/model.ts: how the Cambios tab lays out a diff when the
+// drawer is expanded.
+type taskDiffPref struct {
+	Style string `json:"style"` // "unified" | "split"
+}
+
+var taskDiffStyles = []string{"unified", "split"}
+
+func normalizeTaskDiff(raw []byte) (any, error) {
+	var v taskDiffPref
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&v); err != nil {
+		return nil, apperr.WrapKind(apperr.KindInvalid, err, "api.server.errors.invalid_body")
+	}
+	if dec.More() {
+		return nil, apperr.Invalid("api.server.errors.invalid_body")
+	}
+	if !slices.Contains(taskDiffStyles, v.Style) {
+		return nil, apperr.Invalid("api.preferences.errors.invalid_value",
+			"field", "style", "allowed", strings.Join(taskDiffStyles, ", "))
 	}
 	return v, nil
 }

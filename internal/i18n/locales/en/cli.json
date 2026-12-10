@@ -203,6 +203,9 @@
     "disk": "Disk",
     "disk_work_dir": "  The work dir {path} holds {size}: run folders, task worktrees and the runner's clone of each project.",
     "disk_build_cache": "  A task worktree's build cache over {max} goes when a run ends (build_cache_max_mb).",
-    "disk_build_cache_off": "  Build caches stay whatever their size (build_cache_max_mb is negative)."
+    "disk_build_cache_off": "  Build caches stay whatever their size (build_cache_max_mb is negative).",
+    "disk_min_free": "  Under {min} of free disk the runner takes no new run and trims build caches even while a build writes them (min_free_disk_mb).",
+    "disk_floor": "  Under {floor} of free disk it stops its runs (machine_disk_floor_mb).",
+    "disk_check_off": "  {setting} is negative, so the runner does not check it."
   }
 }

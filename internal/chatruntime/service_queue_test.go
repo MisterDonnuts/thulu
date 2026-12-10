@@ -2,6 +2,7 @@ package chatruntime
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -111,6 +112,83 @@ func TestCancelTurnStopsItAndSaysSo(t *testing.T) {
 	}
 	if svc.CancelTurn(c.ID) {
 		t.Error("CancelTurn = true with no turn running")
+	}
+}
+
+func TestAStoppedTurnKeepsTheSessionItStarted(t *testing.T) {
+	r, svc, c := queueRig(t)
+	r.docker.mu.Lock()
+	r.docker.preGate = `{"type":"system","subtype":"init","model":"opus","session_id":"sess-brief"}` + "\n"
+	r.docker.stdout = "" // killed: nothing comes after the stop
+	r.docker.mu.Unlock()
+	msg, _, err := svc.Post(t.Context(), c.ID, Post{Author: "ana@x.com", Text: "el brief de la grabación"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the engine to name its session", func() bool {
+		lines, _ := svc.Runtime().Transcript(c.ID, msg.ID)
+		return len(lines) > 0
+	})
+	if !svc.CancelTurn(c.ID) {
+		t.Fatal("CancelTurn = false with a turn running")
+	}
+	close(r.docker.gate)
+	waitFor(t, "the turn to end", func() bool { return !svc.Runtime().TurnInFlight(c.ID) })
+
+	got, err := svc.Store().GetChat(t.Context(), c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.SessionID != "sess-brief" {
+		t.Errorf("session after a stop = %q, want the one the stopped turn started: the next turn resumes it", got.SessionID)
+	}
+}
+
+// A turn stopped before the engine named its session leaves the chat with none: the next turn
+// reads the conversation so far (the brief first) before its own message, instead of a bare "Seguí".
+// A turn that resumes a session reads only its message.
+func TestATurnWithoutASessionReadsTheChatSoFar(t *testing.T) {
+	r, svc, c := queueRig(t)
+	r.docker.mu.Lock()
+	r.docker.stdout = "" // stopped before the engine printed anything
+	r.docker.mu.Unlock()
+	if _, _, err := svc.Post(t.Context(), c.ID, Post{Author: "ana@x.com", Text: "el brief: grabá la portada de example.org"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the exec", func() bool { return r.docker.turnStdin(0) != "" })
+	if !svc.CancelTurn(c.ID) {
+		t.Fatal("CancelTurn = false with a turn running")
+	}
+	close(r.docker.gate)
+	waitFor(t, "the turn to end", func() bool { return !svc.Runtime().TurnInFlight(c.ID) })
+	if got, _ := svc.Store().GetChat(t.Context(), c.ID); got.SessionID != "" {
+		t.Fatalf("session = %q, want none: the engine never named one", got.SessionID)
+	}
+
+	r.docker.mu.Lock()
+	r.docker.gate = nil
+	r.docker.stdout = okStream
+	r.docker.mu.Unlock()
+	if _, _, err := svc.Post(t.Context(), c.ID, Post{Author: "ana@x.com", Text: "Seguí desde donde estabas."}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the second turn", func() bool { return !svc.Runtime().TurnInFlight(c.ID) && len(messages(t, svc, c.ID)) == 4 })
+	second := r.docker.turnStdin(1)
+	brief := strings.Index(second, "el brief: grabá la portada")
+	now := strings.Index(second, "Seguí desde donde estabas.")
+	if brief < 0 || now < brief {
+		t.Errorf("second turn read %q, want the brief before the new message", second)
+	}
+	if strings.Contains(second, "You stopped the turn") {
+		t.Errorf("second turn read the stop notice: %q", second)
+	}
+
+	if _, _, err := svc.Post(t.Context(), c.ID, Post{Author: "ana@x.com", Text: "¿y ahora?"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the third turn", func() bool { return !svc.Runtime().TurnInFlight(c.ID) && len(messages(t, svc, c.ID)) == 6 })
+	if third := r.docker.turnStdin(2); third != "¿y ahora?" {
+		t.Errorf("third turn read %q, want only its message: it resumes sess-1", third)
 	}
 }
 

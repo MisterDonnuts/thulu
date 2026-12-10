@@ -77,7 +77,7 @@ func TestAutoAdvanceWalksCustomBoard(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	d.autoAdvanceStage(context.Background(), tk, tk.ID, "build", 0, "")
+	d.autoAdvanceStage(context.Background(), tk, tk.ID, "build", auditedRun{})
 
 	after, _ := store.Get(t.Context(), tk.ID)
 	if after.Stage != "verify" {
@@ -107,7 +107,7 @@ func TestNoAgentCommentNamesSeededColumnInMoversLanguage(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	d.autoAdvanceStage(i18n.WithLocale(context.Background(), "es"), tk, tk.ID, types.StageBacklog, 0, "")
+	d.autoAdvanceStage(i18n.WithLocale(context.Background(), "es"), tk, tk.ID, types.StageBacklog, auditedRun{})
 
 	for _, locale := range []string{"es", "en"} {
 		c := lastCommentIn(t, store, tk.ID, locale)
@@ -128,7 +128,7 @@ func TestNoAgentColumnStaysQuiet(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	d.autoAdvanceStage(context.Background(), tk, tk.ID, "build", 0, "")
+	d.autoAdvanceStage(context.Background(), tk, tk.ID, "build", auditedRun{})
 
 	after, _ := store.Get(t.Context(), tk.ID)
 	if after.Stage != "verify" {
@@ -182,7 +182,7 @@ func TestAutoAdvanceIntoTerminalCleansUp(t *testing.T) {
 		t.Fatal("downstream should be blocked while dep is in verify")
 	}
 
-	d.autoAdvanceStage(context.Background(), tk, tk.ID, "verify", 0, "")
+	d.autoAdvanceStage(context.Background(), tk, tk.ID, "verify", auditedRun{})
 
 	after, _ := store.Get(t.Context(), tk.ID)
 	if after.Stage != "shipped" {
@@ -210,7 +210,7 @@ func TestTaskInDeletedStageIsInert(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	d.autoAdvanceStage(context.Background(), tk, tk.ID, "ghost_stage", 0, "")
+	d.autoAdvanceStage(context.Background(), tk, tk.ID, "ghost_stage", auditedRun{})
 	after, _ := store.Get(t.Context(), tk.ID)
 	if after.Stage != "ghost_stage" {
 		t.Errorf("unknown stage advanced to %q, want inert", after.Stage)

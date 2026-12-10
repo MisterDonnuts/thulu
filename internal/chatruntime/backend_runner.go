@@ -2,6 +2,7 @@ package chatruntime
 
 import (
 	"context"
+	"io"
 	"maps"
 	"strings"
 	"sync"
@@ -20,6 +21,9 @@ type MachineTurn struct {
 	AgentType string
 	Env       map[string]string
 	Stdin     string
+	// Stdout, when set, gets the engine's output as the machine sends it; RunTurn writes what never
+	// came live from the turn's outputs at the end, so it always gets the whole stdout once.
+	Stdout io.Writer
 }
 
 // MachineTurns runs chat turns on registered machines. The daemon's runner launcher implements it,
@@ -109,7 +113,7 @@ func (b *runnerBackend) Exec(ctx context.Context, spec ExecSpec) (ExecOutput, er
 	}
 	return b.turns.RunTurn(ctx, MachineTurn{
 		WorkspaceID: c.workspaceID, RunnerID: c.runnerID, ChatID: c.chatID, TaskID: c.taskID,
-		AgentName: c.agentName, AgentType: c.agentType, Env: env, Stdin: spec.Stdin,
+		AgentName: c.agentName, AgentType: c.agentType, Env: env, Stdin: spec.Stdin, Stdout: spec.Stdout,
 	})
 }
 

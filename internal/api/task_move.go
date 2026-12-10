@@ -124,15 +124,21 @@ func (s *Server) auditStageChange(ctx context.Context, prev, updated *task.Task,
 	s.emitSystem(ctx, updated.WorkspaceID, audit.KindTaskStageChanged, webhook.EventTaskStageChanged, updated.ID, "task", summary, data)
 }
 
+// A non-blocking question stays open across the move: the task goes on with its default as
+// provisional, and a later answer still reaches the agent working then.
 func (s *Server) cancelQuestionsOnMove(ctx context.Context, t *task.Task, m stageMove) {
-	if m.req != nil {
-		s.cancelQuestionsFor(m.req, t, "task.questions.reply.canceled_moved")
-		return
-	}
 	if s.taskDispatcher == nil {
 		return
 	}
-	closed := s.taskDispatcher.CancelOpenQuestions(context.WithoutCancel(ctx), t.ID, m.Actor, "task.questions.reply.canceled_moved")
+	by := m.Actor
+	if m.req != nil {
+		by = authorLabel(m.req)
+	}
+	closed := s.taskDispatcher.CancelBlockingQuestions(context.WithoutCancel(ctx), t.ID, by, "task.questions.reply.canceled_moved")
+	if m.req != nil {
+		s.emitCanceledQuestions(m.req, t, closed)
+		return
+	}
 	for i := range closed {
 		q := &closed[i]
 		s.emitSystem(ctx, t.WorkspaceID, audit.KindQuestionCanceled, webhook.EventQuestionCanceled, q.ID, "question",

@@ -27,6 +27,9 @@ func (s *Server) confineRunKey(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// personOnlyWrite names the refusal for a write that is a person's call. A delegated chat's
+// decisions and merges never reach here: holdForConfirmation holds them for its person
+// (heldDecisionRoutes). Its conversation and upload writes are refused like any run's.
 func personOnlyWrite(route string) string {
 	switch {
 	case strings.HasPrefix(route, "/tasks/{id}/flags/{flagId}"),
@@ -234,9 +237,16 @@ func (s *Server) requireRunTaskAccess(w http.ResponseWriter, r *http.Request, sc
 	return false
 }
 
+// A run moves only its own agent's session on its own task, and reads its sandbox's. A delegated
+// chat reads any agent's session on a task of its workspace, as its person would; it writes none.
 func (s *Server) requireRunOwnSession(w http.ResponseWriter, r *http.Request, scope auth.RunScope, read bool) bool {
 	id := r.PathValue("id")
 	agent := r.URL.Query().Get("agent")
+	if read && scope.Delegated() && s.taskStore != nil {
+		if t, err := s.taskStore.GetRow(r.Context(), id); err == nil && s.runAnswersFor(r.Context(), scope, t) {
+			return true
+		}
+	}
 	if scope.ChatID == "" && scope.Agent != "" && scope.TaskID != "" && (agent == "" || agent == scope.Agent) {
 		if scope.TaskID == id {
 			return true

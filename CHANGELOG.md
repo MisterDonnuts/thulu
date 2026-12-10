@@ -8,6 +8,103 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-10
+
+A default Thulu flow that reviews the spec before any test is written and runs the quality gates inside Development, a Tests area with collections and candidates, a Changes tab on every task, and runs that no longer hang on background work or fill a runner's disk.
+
+### Before upgrading
+
+- **Update every image together with the daemon.** `thulu update` and the Helm chart do. An install that builds its own images rebuilds the agent images (Docker and Kubernetes), sandbox, runtime, thulu-browser (2.3.0) and octopus-api. thulu-github, thulu-cloud and thulu-figma change only their lockfiles (cross-spawn 7.1.2). With an old agent image, commits keep the engine's credit lines, a resumed run still dies at its first long output line, and runs can still schedule wake-ups that keep them alive. With an old sandbox or Kubernetes agent image, New case shows no live browser on Kubernetes. With an old sandbox or runtime image, thulu-gates still starts one test worker per core.
+- **8 migrations** (`evidence` 6–8, `project` 35–36, `stages` 9, `task` 60–61). They only add columns, tables and indexes, with defaults that leave existing boards as they were. `evidence` 7 also copies data: each environment's schedule and "run after a deploy" become collections, and each case gets its last result per environment. The old environment columns stay, so a 1.2.0 binary still starts, but it won't see collections created or edited after the upgrade.
+- **Evidence environments no longer take schedules.** `POST /evidence/environments` and `PATCH /evidence/environments/{id}` with `schedule`, `schedule_tz`, `schedule_project_id`, `schedule_tag` or `on_deploy` answer 400 `schedule_in_collections`. Create a collection instead (`POST /evidence/projects/{project}/collections`). `GET` still returns those fields, derived from the collections.
+- **A person's comment reaches the live run.** `POST /tasks/{id}/comments` on a task whose stage run is working delivers the comment to that run, unless the body sends `notify_agent: false`. A script that posts notes while agents work should send it.
+- **A non-blocking question stays open when the task changes column.** Before, a move closed it as answered by `octopus` with the agent's default. Now the question stays open, carries the default as `provisional_default`, and a later answer reaches the run working then. A move still cancels blocking questions.
+- **Delegated chats of an owner or admin act as admin.** Before, every delegated chat was capped at developer. An owner's or admin's chat now gets `flows:write` and can create and edit boards, columns, task types and automations. Deleting a board, column or automation, any write under `/types`, a type change that moves tasks, and the person's decisions (approvals, questions, threads, merge, criteria, waivers) answer 202 with an `action_id` and wait for the person's Confirm.
+- **Runs lose some Claude Code tools.** No run can use `ScheduleWakeup`, `CronCreate`, `CronDelete`, `CronList`, `RemoteTrigger`, `DesignSync` or `PushNotification`. Stage runs, mentions and auditors also lose `Workflow`; chats keep it. A custom agent that relies on them needs another path, such as an automation.
+- **Runners.** Run `thulu update` on every runner machine. The `thulu` binary carries the runner, thulu-gates and the engine scripts, so the update brings the 2-worker test cap, the disk guard, the commit hook, the background-work stops and runner protocol 3. A runner still on 1.2.0 keeps taking runs but sends no Changes snapshots, and the Changes tab asks to update it. When the runner service runs another copy of `thulu`, the update says so and prints the `thulu runner service restart` command.
+- **Existing boards keep the Thulu flow they have.** Workshop → Flows offers revision 8 as an update: it adds Spec review, removes Verification, sets `recheck` on the control columns and `brief_view: core` on the agent columns, and updates the flow's agents and skills. The update won't delete Verification while it holds tasks, so move them first. `thulu-verifier` stays in the catalog for boards that keep the column. If you edited the board, the plan says "Board edited" and lets you keep it, replace it or install a copy.
+- Workshop agents and skills you installed keep their prompts until you update them from the Workshop; updating the flow does it for the flow's agents. Old prompts don't know `task_updates`, `verdict_submit`, return lanes or Spec review.
+
+### Thulu flow
+
+- **Spec review before Test design.** `thulu-reviewer` reads the spec against the code that exists today, the real cases and what people answered, before any test exists. A feature asks for "Definition ready" when it leaves Spec review, once: a later rewrite that follows a person's decision doesn't ask again, and the merge approval still reads the final spec. Spec review can't be skipped. Chores skip it, with Test design and Agentic testing.
+- **No Verification column.** Development runs `thulu-gates` itself, attaches the report and triages each failure and security finding; its auditor checks that evidence. AI review opens the draft PR and reads the report instead of running the gates again.
+- The board is Backlog, Refinement, Spec review, Test design, Development, AI review, Agentic testing, Production readiness, Human review, Release and Done, with seven agents.
+- Test design now ends with a verdict. When a person's answer in a later column changes a criterion, the interface or the scope, the task goes back to Refinement so the spec says it, then straight back to the column that returned it. The refiner rewrites the named sections and deletes the old text.
+- A flag in `flags.yaml` is for a risk nobody decided. A contract change a person already answered no longer stops the task.
+- The flow's agents and `octopus-run` work on what changed since their last pass, take quick rounds, keep out-of-scope work from breaking what works today, check that the code they cite runs today, and list screens that copy a value once when a criterion says it changes live.
+
+### Return lanes, control columns and the short brief
+
+- **A task sent back can return straight to the column that sent it.** An agent writes `return: here` in its verdict; a person ticks "Come back here when done" when moving the task. When the column it went to finishes, the task jumps back, unless the agent wrote `scope: grew` or the fix changed more than the column's `return_max_lines` (80 production lines outside tests by default). A comment on the task says which path it took and why.
+- **Control columns** (`recheck`) must have seen the task's current code before it passes the last of them. If the code changed after one of them ran (a squash with a fix, a quick round), the task goes to that column first; it reviews only what changed and the task moves on. AI review, Agentic testing and Production readiness are control columns in the flow.
+- Each run records the commit and tree of every repository; runners report them for code on the machine. A squash or amend that leaves the same files keeps every test-case run current, so the cases don't run again.
+- **Short brief** (`brief_view: core`): the agent gets what changed since its last pass, what people said since, open questions with their default, one line per test case, and an index of what it left out. Columns without it keep the full brief. On a real task the median context a run starts with went from 79k to 46k tokens. Every agent column from Refinement to Production readiness has it in the flow.
+- `GET /tasks/{id}/updates` and the octopus-api tool `task_updates` return what people said while a run worked. `POST /tasks/{id}/verdict` and `verdict_submit` take the verdict as JSON and reject a malformed one with every problem listed. The column editor and octopus-api set `recheck`, `brief_view` and `return_max_lines`.
+
+### Tests
+
+- **Evidence is now Tests**, at `/tests/`; `/evidence/` and `/qa/` redirect there. API routes and MCP tool names keep `evidence`. The landing lists projects with tests, the ones that need attention first. Each project has Summary, Library, Collections, To review, Runs, and Environments and accounts.
+- **Results per environment.** Each case keeps its last result on each environment, so a pass on production no longer hides a failure on staging. A run that never got going (the runner went down, the app didn't answer on the first step) counts as "not run" and doesn't change the case's status.
+- **Collections** hold the schedules and deploy runs that used to live on environments: a set of a project's cases (or all of them), where they run, when (by hand, on a schedule or after a deploy) and whether a failure opens a task. Each project gets "Smoke" (after every deploy) and "Full nightly run" (03:00) the first time it lists collections. On production a collection runs only the cases marked safe for production. Names are unique per project.
+- **Candidates.** When a task merges or finishes, its passing test cases are proposed for the library. Thulu flags duplicates by their steps, replays each candidate twice on the project's Sandbox at the default branch, and a person adds, merges or discards it. A decision can be undone for 24 hours; a pending candidate expires after 30 days.
+- Summary shows the 30-day pass rate, breakages stopped before merge, critical features without cases, the runs of each collection and what doesn't pass now. The case page shows the steps with their checks and the video, with each step and check seeking to its second. Library search ignores accents.
+- **New case.** Tests → Library → New case asks what to check, the environment and a test account, then opens three panels: the chat with the agent, its browser live, and the case as it's filmed, with dropped steps crossed out. A message typed while the agent works interrupts it and is read first; Pause and Continue stop and resume the turn. When the replay without the agent passes, the case proposes a feature, whether it can run on production (from the writes the replay sent) and its collections, and "Save to the library" gives it its `EV-n` key. A case left half done waits under "Unfinished cases". The live browser also works in Kubernetes pods, through the exec agent; per-run Docker runtimes don't show it.
+- **The task's Tests tab** groups cases by result: failed, need a person, running again, untested, skipped and passed, with passed cases folded after the third. An open case leads with one message for its state: who passed it, in which round and what they saw, with the video and the checks of the take, each check jumping to its second in the video; or what was expected and seen when it failed; or what's missing, with Give access, Test it by hand or Skip with a reason when it's blocked. A More menu sets the result by hand, edits, proposes the case for the library or opens it there. Each row says whether the case is in the library.
+- **Videos open large.** Every video in a task (description, comments, activity, Tests results), on a case page and in To review opens with a click or Enter in a viewer up to 1200 px wide and 88% of the window height. It starts where the small video was and leaves it at the second where you stopped. When the recording's steps are known, a list beside the video jumps to a step and marks the current one. Two videos in one comment step with previous and next.
+
+### Changes tab
+
+- **A task's diff in the drawer**, after Tests: the `task-…` branch against its base, per project, with a file tree and filter, unified or split view (saved per account) and a Seen box per file that clears itself when the file changes again. Locked tests, generated files, whole deleted files and binaries open folded with a line that says why.
+- **Since your approval** shows only what changed after you approved something on the task, and warns when a locked test is among those changes. With an approval pending in the column, a bar at the foot approves or requests changes without leaving the tab, and the "Needs you" card adds See changes.
+- `GET /tasks/{id}/diff` serves it: 1500 lines per file, 1 MiB per response, ETag, at most two diffs computed at once.
+- **Projects whose code lives on a runner.** At the end of each run the runner computes the task's diff in its own checkout with the daemon's code and sends it. The server keeps the last 20 per task and project, and the tab says which run and commit it shows. A run that left no new commits moves the latest snapshot to its time instead of storing a copy. Each runner project has "Show changes in Thulu" (on by default when self-hosted, off in SaaS; only an admin changes it). Off, the daemon asks the runner for nothing and deletes what it stored.
+- If Thulu was updated while the page was open, the tab says so, offers Reload and shows the diff as plain text. The daemon answers 404 for a missing `/_astro/` file instead of the dashboard page with 200.
+
+### Runners
+
+- **Test suites run with 2 workers.** jest, vitest and Stryker started one worker per core minus one, each at 250 to 500 MB, so one suite on a 10-core Mac went past the 4 GB the runner gives a run, and the runner killed the run. thulu-gates now passes `--maxWorkers` to jest, Create React App and vitest (by version) and `--concurrency` to Stryker. The project's gates profile changes the number with `workers`. `octopus-run` asks agents for the same when they run tests by hand: 2 workers, one suite at a time, never two `thulu-gates run` in parallel.
+- **A run can't fill the machine's disk.** Each `ng test --include=<spec>` in an Angular app keeps its own webpack cache of up to 2.3 GB, and one run piled up 28 GB in an hour while the runner pruned only at the end. Now the runner prunes build caches over `build_cache_max_mb` every 30 s, leaving any cache written in the last 2 minutes. Under `min_free_disk_mb` free (10 GB by default) it takes no new runs, says so in the runner's row and prunes caches in use. Under `machine_disk_floor_mb` (4 GB) it stops its runs and says why. `thulu runner doctor` shows both floors.
+- On macOS the runner reads each process's memory with `proc_pid_rusage`, without starting `ps` or `top`, which died when the machine ran out of room.
+- A chat turn on a runner learns of a cancel within a second; before, it waited up to 15 s for the next heartbeat.
+
+### Runs
+
+- **Runs no longer hang on background work.** A task run waits for its subagents until they finish; before, Claude Code stopped them 10 minutes after the last turn and the run ended with no verdict. A session out of turns stops 30 s after its last result instead of waiting on a dev server it started. A turn that finished and waits only on background shell commands stops after 15 minutes without output. A run stopped this way exits with its last result's code, so finished work doesn't count as failed. Agents also stop what they left in the background before finishing. This covers Docker and runners; on Kubernetes the run limit still ends such a run.
+- **Commits without engine credit lines.** Every run, in a container or on a runner, drops `Co-Authored-By`, `Claude-Session` and "Generated with Claude Code" lines from its commit messages through a hook of its own, then runs the repository's own hooks. It changes neither the repository's config nor its hooks folder. thulu-github's commit tool drops the same lines.
+- **A resumed run no longer dies at its first long line.** Since 1.2.0, a run that resumed a session exited 1 as soon as the agent printed a line over 8 KB, with `cat: stdout: Resource temporarily unavailable` in the log. stdout and stderr now open the log pipe separately.
+- **A late message starts a fresh run.** A message after a run ended resumes the session only when the run finished less than an hour ago and its context is under 150k tokens. Otherwise the same column runs again with a new brief and the message. A resume sends the whole context again.
+- Steering survives a daemon restart. Before, every run that outlived a restart or deploy read as unsteerable and messages to it queued.
+
+### Comments, threads and chat
+
+- **Reply and resume.** In the stop that waits for you, the reply box says "Reply and resume": it posts your reply and hands the whole thread to the column's agent, which resumes. Before, you had to press "Send to" and write the same thing again. The API takes `resume: true` on `POST /tasks/{id}/comments` with `parent_id`; only a person can send it, and it's refused before the reply is saved when there is no session to resume.
+- **Answers reach the run that is working.** A person's comment or reply goes to the live stage run unless it's marked not to notify the agent. If the run can't read it, Thulu says so in the thread once and the next run reads it in its brief.
+- Every open thread has a fixed "Reply…" box at its foot, and the buttons show once you type. The hint lines under the comment, reply and Send to boxes are gone.
+- **Less required text.** Picking one of a stuck agent's options is enough. Re-run and Move forward take a reason but no longer require one. Sending back, moving to an earlier column, requesting changes, skipping an approval and waiving test cases still do.
+- **A run's chat appears whole.** Opening a task's Chat tab drew each replayed log line as it arrived, so the chat built up as if the run played again. Lines now wait until the backlog stops (150 ms without lines, 2.5 s at most) and draw together; lines the chat doesn't use are dropped before parsing. The same holds for the chat panel.
+- **One close for a run with background subagents.** Claude closed a turn each time a subagent or background command finished, and the Chat stacked a "Finished fine" footer per turn. Now a turn that ends with pending work waits, the bottom line says what it waits for ("Waiting on 2 subagents and 1 background task"), and the footer shows once with the final cost and the whole run's time. Each subagent draws folded under the call that launched it.
+
+### Delegated chat and octopus-api
+
+- **A delegated chat can run your boards.** octopus-api has two groups outside the read/write ladder, granted by name: `boards` (boards, columns, task types, automations) and `decisions` (approvals, questions, flags, threads, merge, criteria, waivers). The Workshop's `thulu-manager` chat agent ships with `octopus-api@write+boards+decisions` and the `octopus-boards` system skill. The agent page's MCP drawer has a "Whole group" box, and saving no longer drops a group from the grant.
+- Read tools for any agent with `octopus-api@read`: `task_brief`, `task_usage`, `task_flags`, `task_approvals`, `task_pull_requests`, `inbox_list`, `task_transcript`, `run_logs`, `run_tool_events` and `run_breakdown`. Write tools: `task_queue_cancel`, `task_fork`, `task_ensure_pr`, `task_subtasks_order` and `task_section_delete`. `task_update` takes `type_id`, `priority`, `archived`, `flow_flags` and `reason`; `task_create` and `task_create_on_board` take `type_id`.
+- A delegated chat batch-moves tasks on any board of its workspace, adds and removes column skips, and reads any task's session snapshot and transcript.
+
+### thulu-browser
+
+- 2.3.0 streams a session's browser live to the key that opened it, emits step and check events while filming, drops a detour step from a take with `evidence_drop_step`, and reports the HTTP writes a page sent; replays store them as the run's writes. Sessions belong to the key that opened them. Playwright 1.65.1 and axe-core 4.14.1.
+
+### Security
+
+- dompurify 3.5.0 in the dashboard (GHSA-hrxw-jjj6-2g2j) and cross-spawn 7.1.2 in every tool lockfile (CVE-2026-137199).
+
+### Fixed
+
+- The task menu offers no Re-run, and the Tests tab no Give access, in a column without an agent.
+- The "Needs you" headline follows the request's language.
+- The board list in the sidebar keeps its height, so its last rows no longer draw over the Chats header.
+
 ## [1.2.0] - 2026-11-27
 
 An eleven-column Thulu flow where agents refine, test, build, verify, review and release a task, and a redesigned task view and chat to follow it.

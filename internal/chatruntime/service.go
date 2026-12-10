@@ -529,14 +529,13 @@ func (s *Service) runTurnLocked(ctx context.Context, c *chat.Chat, text, turnID 
 		opts.Code = s.code(c.TaskID)
 	}
 
-	res, err := s.rt.ExecTurn(ctx, c, at, opts, text)
+	res, err := s.rt.ExecTurn(ctx, c, at, opts, s.turnInput(ctx, c, text, turnID))
+	if res != nil {
+		// Also for a stopped turn: Pausar or a steer must not cost the agent what it already read.
+		s.keepSession(ctx, c, res.SessionID)
+	}
 	if err != nil {
 		return s.failTurn(ctx, c, turnID, err)
-	}
-
-	if res.SessionID != "" && res.SessionID != c.SessionID {
-		logx.Warn(s.store.UpdateSessionID(ctx, c.ID, res.SessionID), "chatruntime.log.persist_session_id", "chat", c.ID)
-		c.SessionID = res.SessionID
 	}
 
 	textOut := strings.TrimSpace(res.Text)
@@ -561,6 +560,84 @@ func (s *Service) runTurnLocked(ctx context.Context, c *chat.Chat, text, turnID 
 	s.publishMessage(c, msg)
 	s.bus.Publish(chat.Event{Type: chat.EventTurnFinished, TurnID: turnID}.For(c))
 	return msg, nil
+}
+
+// recapBudget bounds, in runes, the earlier messages a turn without a session reads: the first
+// message (a recording's brief) always, then the newest ones that fit.
+const recapBudget = 24000
+
+// turnInput is what the agent reads for the turn. A chat that already talked but has no engine
+// session to resume (a turn stopped before the engine named one, on a machine that sent nothing
+// before the stop, say) would start a fresh session that reads only the newest message: a "Seguí"
+// after Pausar, with the brief gone. The conversation so far goes first then.
+func (s *Service) turnInput(ctx context.Context, c *chat.Chat, text, turnID string) string {
+	if c.SessionID != "" || turnID == "" || s.store == nil {
+		return text
+	}
+	earlier, err := s.store.ListMessages(ctx, c.ID, 0, turnID)
+	if err != nil {
+		logx.Warn(err, "chatruntime.log.recap_failed", "chat", c.ID)
+		return text
+	}
+	recap := recapOf(ctx, earlier)
+	if recap == "" {
+		return text
+	}
+	return recap + "\n\n---\n\n## " + i18n.TCtx(ctx, "chatruntime.recap.now") + "\n\n" + text
+}
+
+// recapOf writes the messages a turn's agent never read in its session, oldest first: what each
+// person and the agent said, without stops and failures. The first message stays whole; the newest
+// fill what is left of recapBudget, and a line says how many were left out between them.
+func recapOf(ctx context.Context, msgs []chat.Message) string {
+	type said struct{ who, text string }
+	var all []said
+	for i := range msgs {
+		m := &msgs[i]
+		text := strings.TrimSpace(m.Text)
+		if text == "" || m.Metadata[chat.MetaError] == "true" {
+			continue
+		}
+		switch m.Role {
+		case chat.RoleUser:
+			all = append(all, said{i18n.TCtx(ctx, "chatruntime.recap.person"), text})
+		case chat.RoleAssistant:
+			all = append(all, said{i18n.TCtx(ctx, "chatruntime.recap.agent"), text})
+		}
+	}
+	if len(all) == 0 {
+		return ""
+	}
+	entry := func(e said) string { return "**" + e.who + ":** " + e.text }
+	left := recapBudget - len([]rune(all[0].text))
+	from := len(all)
+	for from > 1 {
+		n := len([]rune(all[from-1].text))
+		if n > left {
+			break
+		}
+		left -= n
+		from--
+	}
+	var b strings.Builder
+	b.WriteString("## " + i18n.TCtx(ctx, "chatruntime.recap.heading") + "\n\n")
+	b.WriteString(i18n.TCtx(ctx, "chatruntime.recap.intro") + "\n\n")
+	b.WriteString(entry(all[0]))
+	if skipped := from - 1; skipped > 0 {
+		b.WriteString("\n\n" + i18n.TCtx(ctx, "chatruntime.recap.omitted", "count", skipped))
+	}
+	for _, e := range all[from:] {
+		b.WriteString("\n\n" + entry(e))
+	}
+	return b.String()
+}
+
+func (s *Service) keepSession(ctx context.Context, c *chat.Chat, sessionID string) {
+	if sessionID == "" || sessionID == c.SessionID {
+		return
+	}
+	logx.Warn(s.store.UpdateSessionID(ctx, c.ID, sessionID), "chatruntime.log.persist_session_id", "chat", c.ID)
+	c.SessionID = sessionID
 }
 
 func (s *Service) failTurn(ctx context.Context, c *chat.Chat, turnID string, cause error) (*chat.Message, error) {

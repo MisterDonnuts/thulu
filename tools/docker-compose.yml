@@ -82,6 +82,9 @@ services:
     volumes:
       - ./octopus-api/server.js:/app/server.js:ro
       - ./octopus-api/i18n.js:/app/i18n.js:ro
+      - ./octopus-api/boards.js:/app/boards.js:ro
+      - ./octopus-api/decisions.js:/app/decisions.js:ro
+      - ./octopus-api/task-tools.js:/app/task-tools.js:ro
       - ./octopus-api/locales:/app/locales:ro
 
   # Read-only window onto your deployed infrastructure. Resolves

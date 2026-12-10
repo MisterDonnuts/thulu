@@ -65,7 +65,7 @@
   "subtitle": "Contenedores de ejecución por tarea · se crean con el primer {cmd} y se eliminan cuando quedan inactivos.",
   "owners": {
     "prewarm": "Precalentado de {project}",
-    "evidence": "Tanda de Evidencia"
+    "evidence": "Tanda de Pruebas"
   },
   "stages": {
     "prewarm": "Precalentado"

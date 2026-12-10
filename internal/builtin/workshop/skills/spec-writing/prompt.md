@@ -1,8 +1,9 @@
 # Writing a spec
 
-The spec is for the stages that come after you. Test design writes tests from
-it, and Thulu locks them. Development implements until those tests pass and
-cannot edit them. Verification, review and agentic testing judge against the
+The spec is for the stages that come after you. Spec review reads it against
+the code before any test exists. Test design writes tests from it, and Thulu
+locks them. Development implements until those tests pass and cannot edit
+them. AI review, agentic testing and production readiness judge against the
 same text. Each of them reads only the task. A decision the spec leaves open
 gets guessed by one of them, and the guess comes back as a kick-back.
 
@@ -225,12 +226,13 @@ about 500 of the lines are the old page the spec deletes"). Development,
 its auditor and review read it and do not stop for size when it says `no`.
 
 Critical paths are the files where a surviving mutant must block: money,
-permissions, data deletion, the core rule of the task. Verification reads this
-line. Leave it out when nothing qualifies.
+permissions, data deletion, the core rule of the task. Whoever runs the
+gates reads this line. Leave it out when nothing qualifies.
 
 A change to CI or gate configuration (`.github/workflows/`, linter, coverage
-or type-check settings, a linter's version in `package.json`) stops in
-Verification until a person approves it. When the task needs one, a
+or type-check settings, a linter's version in `package.json`) stops the task
+at the quality gates (Development in the default flow) until a person
+approves it. When the task needs one, a
 dependency upgrade included, say so in `risks` so nobody reads the stop as a
 failure.
 

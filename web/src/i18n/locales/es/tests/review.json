@@ -1,0 +1,245 @@
+{
+  "intro": "{candidates} de {tasks}. Vencen a los 30 días; siguen visibles en su tarea. Puede aprobar cualquier persona con rol developer o más.",
+  "intro_candidates": {
+    "one": "1 candidato",
+    "other": "{count} candidatos"
+  },
+  "intro_tasks": {
+    "one": "1 tarea mergeada",
+    "other": "{count} tareas mergeadas"
+  },
+  "need_write": "Hace falta rol developer o más para decidir.",
+  "undo_failed": "No se pudo deshacer.",
+  "undo_stale": "Ya no se puede deshacer: la decisión tiene más de 24 horas, o su caso corrió o se grabó de nuevo.",
+  "undo_failed_why": "No se pudo deshacer: {why}.",
+  "link": {
+    "decided": "Ese candidato ya se decidió.",
+    "missing": "No hay ningún candidato pendiente con ese enlace.",
+    "showing": "Este es el siguiente pendiente."
+  },
+  "list": {
+    "pending": {
+      "one": "1 pendiente",
+      "other": "{count} pendientes"
+    },
+    "picked": {
+      "one": "1 elegido",
+      "other": "{count} elegidos"
+    },
+    "pick_all": "Elegir todos",
+    "pick_one": "Elegir {title}",
+    "pick_recommended": {
+      "one": "Elegir el recomendado",
+      "other": "Elegir los {count} recomendados"
+    },
+    "all_blocked": "Ninguno de los elegidos tiene grabación"
+  },
+  "sel": {
+    "lead": "Si aprobás:",
+    "added": {
+      "one": "1 entra nuevo",
+      "other": "{count} entran nuevos"
+    },
+    "merged": {
+      "one": "1 se fusiona con su caso parecido",
+      "other": "{count} se fusionan con su caso parecido"
+    },
+    "blocked": {
+      "one": "1 sin grabación queda afuera",
+      "other": "{count} sin grabación quedan afuera"
+    }
+  },
+  "suggestion": {
+    "add": "Sumar",
+    "merge": "Fusionar con {key}",
+    "add_merged": "Sumar fusionados",
+    "discard": "Descartar",
+    "blocked": "Sin grabación"
+  },
+  "done": {
+    "title": "Revisados ahora",
+    "undo_aria": "Deshacer la decisión sobre {title}",
+    "added": "Entró como {key}",
+    "merged": "Fusionado con {key}",
+    "discarded": "Descartado"
+  },
+  "empty": {
+    "title": "No queda nada por revisar",
+    "body": "Los candidatos nuevos llegan cuando se mergea una tarea con pruebas."
+  },
+  "detail_empty": {
+    "title": "Listo",
+    "body": "Revisaste todos los candidatos."
+  },
+  "nav": {
+    "list": "Lista",
+    "position": "{n} de {count} pendientes",
+    "prev": "Anterior",
+    "next": "Siguiente"
+  },
+  "band": {
+    "add": "El agente recomienda sumarlo",
+    "merge": "Se parece a {key} de la biblioteca",
+    "add_merged": "El agente recomienda sumarlos como uno",
+    "discard": "El agente recomienda descartarlo",
+    "blocked": "Todavía no se puede sumar"
+  },
+  "main": {
+    "passed": "Pasó en main {passed} de {total}",
+    "failed": "Falló en main {failed} de {total}",
+    "pending": "Verificando en main…",
+    "none": "Sin corridas"
+  },
+  "reason": {
+    "main_passed": "Pasó en main {passed} de {total} después del merge.",
+    "main_failed": "Falló en main {failed} de {total} después del merge.",
+    "main_failed_check": "Falló en main {failed} de {total} después del merge. El chequeo que falló: {check}.",
+    "not_run_no_sandbox": "No se pudo verificar en main: el proyecto no tiene Sandbox.",
+    "not_run_not_merged": "No se verificó en main porque la tarea todavía no está mergeada.",
+    "not_run_sandbox_failed": "No se pudo verificar en main: el Sandbox no levantó.",
+    "not_run_no_init_script": "No se pudo verificar en main: el proyecto no tiene script de inicio, así que el Sandbox no puede arrancar.",
+    "not_run_no_preview_port": "No se pudo verificar en main: el script de inicio no dice en qué puerto escucha la app.",
+    "not_run_sandbox_unavailable": "No se pudo verificar en main: el Sandbox no puede arrancar ahora.",
+    "main_pending": "Está corriendo en main para ver si sigue pasando después del merge.",
+    "same_as_library": "Tiene los mismos pasos que {key}. Si lo fusionás, {key} se queda con esta grabación, que es más nueva.",
+    "same_as_candidate": "Tiene los mismos pasos que {test_case_key} de {task_key}, que también está por revisar.",
+    "pair_same_steps": "{keys} de la tarea tienen los mismos pasos. Entran como un solo caso con todos sus chequeos.",
+    "no_recording_waived": "En la tarea se eximió, así que no tiene grabación. El agente puede grabarlo.",
+    "no_recording_blocked": "En la tarea quedó bloqueado, así que no tiene grabación. El agente puede grabarlo cuando tenga lo que le faltaba.",
+    "no_recording_no_take": "No tiene grabación. El agente puede grabarlo.",
+    "unknown": "El agente no dejó el motivo."
+  },
+  "similar": {
+    "this": "Este candidato",
+    "steps": {
+      "one": "1 paso",
+      "other": "{count} pasos"
+    },
+    "checks": {
+      "one": "1 chequeo",
+      "other": "{count} chequeos"
+    },
+    "recorded_today": "grabado hoy",
+    "recorded_yesterday": "grabado ayer",
+    "recorded_on": "grabado el {day}"
+  },
+  "how": {
+    "title": "Cómo entra a la biblioteca",
+    "hint": "lo propuso el agente, podés cambiarlo",
+    "sentence": "Entra en {feature}, se suma a {cols} y corre {where}.",
+    "sentence_no_cols": "Entra en {feature}, no se suma a {cols} y corre {where}.",
+    "no_feature": "sin funcionalidad",
+    "no_collection": "ninguna colección",
+    "no_collections": "El proyecto no tiene colecciones con casos elegidos.",
+    "all_cols_also": "También corre en {names}, donde entran todos los casos de la biblioteca.",
+    "all_cols_still": "Igual corre en {names}, donde entran todos los casos de la biblioteca.",
+    "where_only": "sólo en {envs}",
+    "where_on": "en {envs}",
+    "where_off_prod": "sólo fuera de producción",
+    "where_with_prod": "también en producción",
+    "no_off_prod_env": "ningún entorno del proyecto está fuera de producción",
+    "no_prod_env": "ningún entorno del proyecto es de producción",
+    "new_feature": "Nueva funcionalidad…",
+    "new_feature_label": "Nombre de la funcionalidad nueva, Enter para usarla",
+    "new_feature_placeholder": "Pagos con tarjeta",
+    "proposed_feature": "propuesta",
+    "menu_feature": "Funcionalidad",
+    "menu_cols": "Colecciones",
+    "menu_where": "Dónde corre",
+    "menu_off_prod": "Sólo fuera de producción",
+    "menu_with_prod": "También en producción"
+  },
+  "prod_reason": {
+    "proposed_prod": "El agente propuso que corra también en producción porque {why}.",
+    "proposed_off_prod": "El agente propuso que corra sólo fuera de producción porque {why}.",
+    "read_only": "sólo navega y mira la pantalla",
+    "writes": "manda {method} {path}",
+    "side_effect_step": "uno de los pasos cambia datos",
+    "not_verified": "no pudo confirmar que no cambie datos"
+  },
+  "merge_how": {
+    "title": "Si lo fusionás",
+    "body": "{key} se queda con esta grabación y sigue en {cols}. No se crea un caso nuevo.",
+    "body_none": "{key} se queda con esta grabación y no está en ninguna colección. No se crea un caso nuevo."
+  },
+  "novideo": {
+    "title": "Sin grabación",
+    "waived": "Se eximió en la tarea",
+    "blocked": "Quedó bloqueado en la tarea",
+    "none": "No hay toma"
+  },
+  "player": {
+    "main": "Corrida en main",
+    "main_failed": "Corrida en main que falló",
+    "task": "Corrida en la tarea"
+  },
+  "steps": {
+    "title": "Pasos",
+    "count": {
+      "one": "1 paso",
+      "other": "{count} pasos"
+    },
+    "checks": {
+      "one": "1 chequeo",
+      "other": "{count} chequeos"
+    }
+  },
+  "kbd": {
+    "approve": "aprobar",
+    "discard": "descartar",
+    "move": "moverse",
+    "pick": "elegir"
+  },
+  "act": {
+    "approve": "Aprobar",
+    "approve_anyway": "Aprobar igual",
+    "discard": "Descartar",
+    "add_new": "Sumar como caso nuevo",
+    "merge": "Fusionar con {key}",
+    "separate": "Sumar los dos por separado",
+    "approve_merged": "Sumar fusionados",
+    "record": "Grabar con el agente",
+    "approving": "Aprobando…",
+    "merging": "Fusionando…",
+    "discarding": "Descartando…"
+  },
+  "msg": {
+    "approved": "Entró a la biblioteca como {key}.",
+    "approved_merged": "Entraron a la biblioteca como un solo caso, {key}.",
+    "separated": "Entraron a la biblioteca como dos casos.",
+    "merged": "Fusionado con {key}: {key} se queda con la grabación nueva.",
+    "discarded": "Descartado. Sigue visible en su tarea.",
+    "done": "Listo.",
+    "decided_elsewhere": "Ese candidato ya se había decidido en otro lado. Ya no está en la lista.",
+    "already_undone": "Ya lo deshiciste. Volvió a la lista.",
+    "dropped_checks": {
+      "one": "1 chequeo no se pudo ubicar al fusionar: {checks}.",
+      "other": "{count} chequeos no se pudieron ubicar al fusionar: {checks}."
+    }
+  },
+  "bulk": {
+    "toast": "{list}.",
+    "added": {
+      "one": "1 entró a la biblioteca",
+      "other": "{count} entraron a la biblioteca"
+    },
+    "merged": {
+      "one": "1 se fusionó",
+      "other": "{count} se fusionaron"
+    },
+    "discarded": {
+      "one": "1 descartado",
+      "other": "{count} descartados"
+    },
+    "skipped": {
+      "one": "1 sin grabación quedó para después",
+      "other": "{count} sin grabación quedaron para después"
+    },
+    "decided_elsewhere": {
+      "one": "1 ya se había decidido en otro lado.",
+      "other": "{count} ya se habían decidido en otro lado."
+    },
+    "none": "No cambió nada.",
+    "some_failed": "Algunos no se pudieron decidir."
+  }
+}

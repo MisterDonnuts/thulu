@@ -103,7 +103,11 @@
     "release_resources": "Free the task's resources",
     "release_resources_desc": "A task entering this column stops its sandbox and drops its worktree. No column after it can push.",
     "no_skip": "Tasks can't skip this column",
-    "no_skip_desc": "The refinement agent and people can't mark this column as skipped for a task. Use it for reviews that must always happen."
+    "no_skip_desc": "The refinement agent and people can't mark this column as skipped for a task. Use it for reviews that must always happen.",
+    "recheck": "Control column",
+    "recheck_desc": "Before the task leaves the control columns, this one must have seen its final code. If it has not, the task comes back here first and then goes on.",
+    "brief_core": "Short brief",
+    "brief_core_desc": "The agent gets what changed since its last pass, what people said and an index of the rest."
   },
   "locks": {
     "initial_move": "To change it, make another column the start.",
@@ -174,5 +178,10 @@
     "placeholder": "ui, api",
     "invalid": "\"{value}\" is not valid: use lowercase letters, digits and _ (up to 32).",
     "too_many": "At most {max} values."
+  },
+  "return_lines": {
+    "label": "Quick round limit (production lines)",
+    "help": "When this column sends a task back and asks for it to come straight back, a fix that changes more lines than this outside tests walks the whole flow instead. Empty uses 80.",
+    "invalid": "Use a whole number from 1 to {max}, or leave it empty for 80."
   }
 }

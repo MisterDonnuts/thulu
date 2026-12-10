@@ -4,6 +4,6 @@ descriptions:
   es: Cómo convertir una tarea en una spec de la que se puedan escribir tests bloqueados. Explorar el repo con presupuesto, reproducir bugs, un barrido de ambigüedad sobre nueve categorías fijas, cinco preguntas como máximo con una opción recomendada, criterios de aceptación Given/When/Then con ID, la interfaz que van a usar los tests, superficie, tamaño y riesgo con flags.yaml, qué columnas posteriores saltea la tarea y por qué, partir en rebanadas verticales, persona de prueba si hay UI, plantilla según el tamaño y autochequeo de Ready. Usala cuando te toca refinar una tarea antes del diseño de pruebas y el desarrollo.
 type: knowledge
 enforcement: on_demand
-version: 6
+version: 7
 tags: [flow, spec, refinement]
 requires: []

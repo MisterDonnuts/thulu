@@ -1,0 +1,1593 @@
+/* Pruebas (/tests/): the shell, the shared pieces and S3's views. Prefix tp-. Global: the markup is
+   built at runtime. tests.astro loads every sheet in this folder through one glob, so
+   collections.css (tcol-), review.css (trv-) and new.css (tnc-) need no edit to the page. */
+
+/* Sizes of drawn things (squares, ticks, the phone): widths, not spacing. */
+.tp-page {
+  --tp-sq-w: 12px;
+  --tp-sq-h: 22px;
+  --tp-sq-mini-w: 6px;
+  --tp-sq-mini-h: 16px;
+  --tp-v-w: 6px;
+  --tp-v-h: 14px;
+  --tp-ic: 18px;
+  --tp-ic-lg: 28px;
+  --tp-phone-w: 216px;
+  --tp-phone-pad: 9px;
+  --tp-phone-r: 30px;
+  --tp-screen-r: 22px;
+  --tp-player-col: 300px;
+  --tp-bar-h: 6px;
+  --tp-tk-w: 4px;
+  --tp-tk-h: 14px;
+  --tp-play: 30px;
+  --tp-thumb: 96px;
+  --tp-sq-gap: 3px;
+  --tp-hair: 2px;
+  --tp-st-n-w: 22px;
+  --tp-sq-r: 3px;
+  --tp-sq-mini-r: 2px;
+  --tp-lgd-w: 9px;
+  --tp-lgd-h: 12px;
+  --tp-ico-sm: 12px;
+  --tp-ico-md: 13px;
+  --tp-ico-lg: 16px;
+  --tp-dot-col: 10px;
+  --tp-box-col: 16px;
+  --tp-card-min: 300px;
+  --tp-q-min: 200px;
+  --tp-q-max: 300px;
+  --tp-meter-w: 96px;
+  --tp-title-basis: 420px;
+  --tp-pause-w: 10px;
+  --tp-pause-h: 11px;
+  --tp-pause-bar: 3px;
+  --tp-sk-card: 180px;
+  --tp-sk-band: 96px;
+  --tp-sk-body: 320px;
+}
+
+/* A tab's content starts below the strip, not against its underline. */
+#tp-head:has(#tp-tabs) + #tp-view {
+  padding-top: var(--s-7);
+}
+
+/* Links written inside the views (a task key, the "mark critical" hint) take the accent colour;
+   primitives that render links carry their own class. */
+#tp-view a:not([class]) {
+  color: var(--accent);
+  text-decoration: none;
+}
+#tp-view a:not([class]):hover {
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------- shared */
+
+.tp-muted {
+  color: var(--fg-3);
+}
+.tp-small {
+  font-size: var(--t-sm);
+}
+.tp-nowrap {
+  white-space: nowrap;
+}
+.tp-mono {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.tp-key {
+  font-family: var(--font-mono);
+  font-size: var(--t-sm);
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+
+/* Meta lines: parts are separate spans; the dot between them is drawn here, never in the text.
+   Every part carries its dot and is pulled back by the dot's width, which the column gap gives
+   back: inside a line the dot sits in the gap, at the start of a line it falls outside the box and
+   the clip hides it, so a wrapped line never starts with "·". The part's own padding holds the
+   dot's place. */
+.tp-meta {
+  --tp-sep: calc(var(--s-3) * 2 + var(--s-1));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--tp-sep);
+  margin: 0;
+  overflow-x: clip;
+  font-size: var(--t-sm);
+  color: var(--fg-3);
+}
+.tp-meta > span {
+  position: relative;
+  margin-inline-start: calc(var(--tp-sep) * -1);
+  padding-inline-start: var(--tp-sep);
+}
+.tp-meta-in {
+  display: inline-flex;
+}
+.tp-runs .tp-meta-in,
+.tp-ch-eyebrow .tp-meta-in {
+  font-size: inherit;
+  color: inherit;
+}
+/* Out of the flow, so a part that wraps keeps its later lines under its text, not under the dot. */
+.tp-meta > span::before {
+  content: "·";
+  position: absolute;
+  inset-inline-start: 0;
+  width: var(--tp-sep);
+  color: var(--fg-4);
+  text-align: center;
+}
+
+.tp-head-sub {
+  margin-top: var(--s-1);
+}
+
+.tp-panel {
+  margin-top: var(--s-5);
+}
+
+.tp-panel-sub {
+  margin-inline-start: var(--s-3);
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--fg-3);
+}
+
+.tp-two {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--s-5);
+  align-items: start;
+}
+.tp-two > .tp-panel {
+  margin-top: var(--s-5);
+}
+
+.tp-stale {
+  margin-bottom: var(--s-4);
+}
+
+.tp-linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+.tp-linkbtn:hover {
+  text-decoration: underline;
+}
+.tp-linkbtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+/* The toast stack sits above the selection bar while it shows (placement only). The class is on
+   body and the stack is body's child, outside .tp-page. The library writes --tp-bar-lift on body:
+   how far the bar's top is from the window's bottom, measured, because the bar is one row or two
+   (a phone) and rides the bottom edge or rests above the page's padding at the end of the list. */
+.tp-has-bar #toast-stack {
+  bottom: max(var(--s-5), calc(var(--tp-bar-lift, 0px) + var(--s-3)));
+}
+
+/* ---------------------------------------------------------------- outcome circles */
+
+.tp-ic {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--tp-ic);
+  height: var(--tp-ic);
+  border-radius: 50%;
+  color: var(--color-text-on-accent);
+  background: var(--fg-4);
+}
+.tp-ic .ico {
+  width: var(--tp-ico-sm);
+  height: var(--tp-ico-sm);
+}
+.tp-ic-ok {
+  background: var(--ok);
+}
+.tp-ic-danger {
+  background: var(--danger);
+}
+.tp-ic-warn {
+  background: var(--warn);
+}
+.tp-ic-muted {
+  background: var(--fg-4);
+}
+.tp-ic-glyph {
+  font-size: var(--t-sm);
+  font-weight: 700;
+  line-height: 1;
+}
+.tp-ic-lg {
+  width: var(--tp-ic-lg);
+  height: var(--tp-ic-lg);
+}
+.tp-ic-lg .ico {
+  width: var(--tp-ico-lg);
+  height: var(--tp-ico-lg);
+}
+.tp-ic-lg .tp-ic-glyph {
+  font-size: var(--t-md);
+}
+
+/* ---------------------------------------------------------------- squares and ticks */
+
+.tp-sqs {
+  display: flex;
+  gap: var(--tp-sq-gap);
+  justify-content: flex-end;
+  min-width: 0;
+  overflow: hidden;
+}
+.tp-sq {
+  display: inline-block;
+  flex: none;
+  width: var(--tp-sq-w);
+  height: var(--tp-sq-h);
+  border-radius: var(--tp-sq-r);
+  background: var(--ok);
+}
+.tp-sq-bad {
+  background: var(--danger);
+}
+.tp-sq-warn {
+  background: var(--warn);
+}
+.tp-sq-none {
+  background: var(--fg-4);
+}
+.tp-sqs-mini {
+  gap: var(--tp-hair);
+}
+.tp-sqs-mini .tp-sq {
+  width: var(--tp-sq-mini-w);
+  height: var(--tp-sq-mini-h);
+  border-radius: var(--tp-sq-mini-r);
+}
+.tp-sqs-buttons {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  overflow: visible;
+}
+button.tp-sq {
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+button.tp-sq:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tp-sq-on,
+button.tp-sq-on:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.tp-vs {
+  display: flex;
+  gap: var(--tp-hair);
+}
+.tp-v {
+  width: var(--tp-v-w);
+  height: var(--tp-v-h);
+  border-radius: var(--tp-sq-mini-r);
+  background: var(--ok);
+}
+.tp-v-bad {
+  background: var(--danger);
+}
+.tp-v-warn {
+  background: var(--warn);
+}
+.tp-v-none {
+  background: var(--fg-4);
+}
+
+.tp-lgd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-4);
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--fg-3);
+}
+.tp-lgd-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  white-space: nowrap;
+}
+.tp-lgd .tp-sq {
+  width: var(--tp-lgd-w);
+  height: var(--tp-lgd-h);
+}
+
+/* ---------------------------------------------------------------- loading */
+
+.tp-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.tp-loading-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tp-card-min), 1fr));
+  gap: var(--s-5);
+}
+.tp-sk-card {
+  height: var(--tp-sk-card);
+}
+.tp-sk-band {
+  height: var(--tp-sk-band);
+}
+.tp-sk-body {
+  height: var(--tp-sk-body);
+}
+
+/* ---------------------------------------------------------------- projects */
+
+.tp-pgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tp-card-min), 1fr));
+  gap: var(--s-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tp-pc-line {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--fg-3);
+}
+.tp-pc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3);
+  margin: var(--s-4) 0 0;
+}
+.tp-pc-stats-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tp-pc-stat {
+  display: flex;
+  flex-direction: column;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--color-well);
+}
+.tp-pc-stat b {
+  font-size: var(--t-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-tight);
+}
+.tp-pc-stat span {
+  font-size: var(--t-xs);
+  color: var(--fg-3);
+}
+.tp-pc-attn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: var(--s-4);
+}
+
+/* ---------------------------------------------------------------- Resumen */
+
+.tp-of {
+  font-size: var(--t-base);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--fg-3);
+}
+.tp-nbar {
+  margin-block: var(--s-1);
+}
+
+.tp-rrs,
+.tp-fls,
+.tp-ats {
+  display: flex;
+  flex-direction: column;
+}
+/* The panel body pads 8 px and its head 16 px: rows take the other 8 so their text lines up with
+   the heading. */
+.tp-rrs,
+.tp-erows {
+  padding-inline: var(--s-3);
+}
+.tp-rr {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) 8.5em;
+  gap: var(--s-5);
+  align-items: center;
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--line);
+  color: var(--fg);
+  text-decoration: none;
+}
+.tp-rr:first-child {
+  border-top: 0;
+}
+.tp-rr:hover .tp-rn b {
+  color: var(--accent);
+}
+.tp-rr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--r-md);
+}
+.tp-rn {
+  min-width: 0;
+}
+.tp-rn b {
+  display: block;
+  font-weight: 500;
+  font-size: var(--t-base);
+}
+/* One line. The first part (a task's title, an environment) gives way with an ellipsis; the parts
+   after it (the stage, the schedule) are short and always read whole. Nothing wraps here, so the
+   dot needs no clipping trick: the first part simply has none. */
+.tp-rn .tp-meta {
+  flex-wrap: nowrap;
+  gap: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tp-rn .tp-meta > span {
+  flex: none;
+  margin-inline-start: 0;
+}
+.tp-rn .tp-meta > span:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-inline-start: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tp-rn .tp-meta > span:first-child::before {
+  content: none;
+}
+.tp-rr-sqs {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+  font-size: var(--t-sm);
+}
+.tp-rl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--tp-hair);
+  font-size: var(--t-xs);
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+
+.tp-fl {
+  display: grid;
+  grid-template-columns: var(--tp-dot-col) minmax(0, 1fr) auto auto;
+  gap: var(--s-4);
+  align-items: center;
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--line);
+}
+.tp-fl:first-child {
+  border-top: 0;
+}
+.tp-ft {
+  min-width: 0;
+}
+.tp-ft b {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: var(--t-base);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tp-ft .tp-key {
+  margin-inline-end: var(--s-1);
+}
+
+.tp-at {
+  display: grid;
+  grid-template-columns: var(--tp-dot-col) minmax(0, 1fr) auto;
+  gap: var(--s-4);
+  align-items: center;
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--line);
+  color: var(--fg);
+  text-decoration: none;
+}
+.tp-at:first-child {
+  border-top: 0;
+}
+.tp-at:hover b {
+  color: var(--accent);
+}
+.tp-at:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--r-md);
+}
+.tp-at-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tp-at-text b {
+  font-weight: 500;
+  font-size: var(--t-base);
+}
+.tp-at-text span {
+  font-size: var(--t-sm);
+  color: var(--fg-3);
+}
+.tp-at-go {
+  color: var(--fg-4);
+}
+
+/* ---------------------------------------------------------------- Biblioteca */
+
+.tp-ltool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4);
+  margin-bottom: var(--s-1);
+}
+.tp-ltool-q {
+  flex: 1 1 var(--tp-q-min);
+  max-width: var(--tp-q-max);
+}
+.tp-ltool-new {
+  margin-inline-start: auto;
+}
+
+.tp-lg {
+  margin-top: var(--s-7);
+}
+.tp-lgh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+  margin-bottom: var(--s-3);
+  padding-inline-start: var(--s-4);
+}
+.tp-lgh-name {
+  margin: 0;
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+.tp-lgh-input {
+  min-width: var(--tp-q-min);
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+.tp-lg-meter {
+  width: var(--tp-meter-w);
+}
+.tp-lgh-more {
+  margin-inline-start: auto;
+}
+
+/* One grid per feature, its rows on subgrids: the environment marks take the width the longest
+   set needs, on one line, and the squares of every row still line up. The row's start inset lives
+   in the first track: padding on a subgrid does not widen a fixed track, so it would eat the gap
+   between the box and the outcome icon. */
+.tp-lrs {
+  display: grid;
+  grid-template-columns:
+    calc(var(--s-4) + var(--tp-box-col)) var(--tp-ic) 4.2em minmax(0, 1fr)
+    auto max-content;
+  column-gap: var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+.tp-lr {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+.tp-lr:first-child {
+  border-top: 0;
+}
+.tp-lr:hover {
+  background: var(--color-tint-1);
+}
+.tp-lr:hover .tp-lt-text {
+  color: var(--accent);
+}
+.tp-lr-on,
+.tp-lr-on:hover {
+  background: var(--accent-soft);
+}
+.tp-lcb {
+  margin: 0;
+}
+.tp-lr > .tp-lcb {
+  margin-inline-start: var(--s-4);
+}
+.tp-lra {
+  display: grid;
+  grid-column: 2 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-width: 0;
+  padding: var(--s-3) var(--s-4) var(--s-3) 0;
+  color: var(--fg);
+  text-decoration: none;
+}
+.tp-lra:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--r-md);
+}
+.tp-lt {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.tp-lt-text {
+  overflow: hidden;
+  font-size: var(--t-base);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tp-ems {
+  display: flex;
+  gap: var(--s-1);
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+.tp-em-ok {
+  --tag-mark: var(--ok);
+}
+.tp-em-bad {
+  --tag-mark: var(--danger);
+}
+.tp-em-warn {
+  --tag-mark: var(--warn);
+}
+.tp-em-none {
+  --tag-mark: var(--fg-4);
+}
+.tp-lempty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: var(--s-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  color: var(--fg-3);
+}
+/* The bar's host box adds no box of its own: the sticky bar's containing block is then the whole
+   library, so it can ride the bottom of the window while the list scrolls under it. */
+#tp-lib-bar {
+  display: contents;
+}
+.tp-selbar {
+  margin-top: var(--s-5);
+}
+
+/* ---------------------------------------------------------------- case page */
+
+.tp-ch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-5);
+}
+.tp-ch-title {
+  display: flex;
+  flex: 1 1 var(--tp-title-basis);
+  align-items: flex-start;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.tp-ch-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+  margin: 0;
+  font-size: var(--t-base);
+  color: var(--fg-3);
+}
+.tp-ch-eyebrow .tp-key {
+  font-size: inherit;
+}
+.tp-ch-h1 {
+  margin: var(--tp-hair) 0 0;
+  font-size: var(--t-xl);
+  line-height: 1.3;
+}
+.tp-ch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+.tp-cmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-5);
+  margin: var(--s-4) 0 var(--s-5) calc(var(--tp-ic-lg) + var(--s-4));
+  font-size: var(--t-base);
+  color: var(--fg-3);
+}
+.tp-cmeta b {
+  font-weight: 500;
+  color: var(--fg-2);
+}
+.tp-cmeta-cols {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.tp-cpanel,
+.tp-result {
+  padding: var(--s-4) var(--s-5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+}
+.tp-result {
+  display: grid;
+  gap: var(--s-4);
+}
+.tp-cres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+.tp-hist {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.tp-band {
+  display: grid;
+  grid-template-columns: var(--tp-ic) minmax(0, 1fr);
+  gap: var(--s-3) var(--s-4);
+  padding: var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--color-well);
+}
+.tp-band-danger {
+  background: var(--danger-soft);
+}
+.tp-band-warn {
+  background: var(--warn-soft);
+}
+.tp-band-accent {
+  background: var(--accent-soft);
+}
+.tp-band-ic {
+  display: inline-grid;
+  place-items: center;
+  width: var(--tp-ic);
+  height: var(--tp-ic);
+  border-radius: 50%;
+  color: var(--color-text-on-accent);
+  background: var(--fg-4);
+}
+.tp-band-ic .ico {
+  width: var(--tp-ico-sm);
+  height: var(--tp-ico-sm);
+}
+.tp-band-ok .tp-band-ic {
+  background: var(--ok);
+}
+.tp-band-danger .tp-band-ic {
+  background: var(--danger);
+}
+.tp-band-warn .tp-band-ic {
+  background: var(--warn);
+}
+.tp-band-accent .tp-band-ic {
+  background: var(--accent);
+}
+.tp-band-glyph {
+  font-size: var(--t-sm);
+  font-weight: 700;
+  line-height: 1;
+}
+.tp-band-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.tp-band-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-4);
+}
+.tp-band-title {
+  margin: 0;
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+.tp-band-body {
+  max-width: 70ch;
+  color: var(--fg-2);
+}
+.tp-band-body p {
+  margin: 0;
+}
+.tp-band-body p + p {
+  margin-top: var(--s-3);
+}
+.tp-band-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+
+.tp-cbody {
+  display: grid;
+  grid-template-columns: var(--tp-player-col) minmax(0, 1fr);
+  gap: var(--s-5);
+  align-items: start;
+  margin-top: var(--s-5);
+}
+.tp-cbody-solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* A landscape recording takes the wider column and stays beside the steps, so picking a step
+   never scrolls the video away. Stacked under 980 px like the portrait one. */
+.tp-cbody-wide {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+.tp-cbody > .tp-panel {
+  margin-top: 0;
+}
+.tp-cplayer {
+  position: sticky;
+  top: var(--s-5);
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+}
+
+.tp-phone {
+  position: relative;
+  width: var(--tp-phone-w);
+  margin: 0 auto;
+  padding: var(--tp-phone-pad);
+  border-radius: var(--tp-phone-r);
+  background: var(--color-well-strong);
+}
+.tp-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 390 / 844;
+  object-fit: cover;
+  border-radius: var(--tp-screen-r);
+  background: var(--surface-0);
+}
+.tp-player-wide .tp-phone {
+  width: 100%;
+  padding: 0;
+  border-radius: var(--r-md);
+  background: none;
+}
+.tp-player-wide .tp-video {
+  aspect-ratio: 16 / 10;
+  object-fit: contain;
+  border-radius: var(--r-md);
+  background: var(--color-well-strong);
+}
+.tp-cap {
+  margin: 0 var(--s-1) var(--s-1);
+  padding: var(--s-1) var(--s-3);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--color-well);
+  color: var(--fg-2);
+  font-size: var(--t-xs);
+  line-height: var(--lh-snug);
+}
+.tp-cap:empty {
+  display: none;
+}
+.tp-ctl {
+  display: grid;
+  grid-template-columns: var(--tp-play) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-4);
+  margin: var(--s-4) var(--s-1) var(--s-3);
+}
+.tp-play {
+  display: inline-grid;
+  place-items: center;
+  width: var(--tp-play);
+  height: var(--tp-play);
+  padding: 0;
+  border: 1px solid var(--color-border-control);
+  border-radius: 50%;
+  background: var(--surface-1);
+  color: var(--fg);
+  cursor: pointer;
+}
+.tp-play:hover {
+  background: var(--color-tint-1);
+}
+.tp-play:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tp-pause {
+  width: var(--tp-pause-w);
+  height: var(--tp-pause-h);
+  border-inline: var(--tp-pause-bar) solid currentColor;
+}
+.tp-time {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.tp-bar2 {
+  position: relative;
+  height: var(--tp-bar-h);
+  border-radius: var(--tp-sq-r);
+  background: var(--color-tint-2);
+}
+.tp-bar2-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--at, 0%);
+  border-radius: var(--tp-sq-r);
+  background: var(--fg-3);
+  opacity: 0.5;
+}
+.tp-tk {
+  position: absolute;
+  top: calc((var(--tp-bar-h) - var(--tp-tk-h)) / 2);
+  left: var(--at, 0%);
+  width: var(--tp-tk-w);
+  height: var(--tp-tk-h);
+  margin-left: calc(var(--tp-tk-w) / -2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--tp-sq-mini-r);
+  background: var(--ok);
+  cursor: pointer;
+}
+/* A wider tap area than the 4 px tick. */
+.tp-tk::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--s-3) * -1) calc(var(--s-1) * -1);
+}
+.tp-tk-bad {
+  background: var(--danger);
+}
+.tp-tk-off {
+  background: var(--fg-4);
+}
+.tp-tk:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tp-player-note {
+  margin: var(--s-1) 0 0;
+  font-size: var(--t-xs);
+  color: var(--fg-3);
+  text-align: center;
+}
+
+.tp-steps,
+.tp-cks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tp-st-item {
+  padding: var(--s-1) 0;
+  border-top: 1px solid var(--line);
+}
+.tp-st-item:first-child {
+  border-top: 0;
+}
+.tp-st {
+  display: grid;
+  grid-template-columns: var(--tp-st-n-w) minmax(0, 1fr) auto;
+  gap: var(--s-4);
+  align-items: baseline;
+  width: 100%;
+  padding: var(--s-2) var(--s-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tp-st:hover {
+  background: var(--color-tint-1);
+}
+.tp-st:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tp-st-on,
+.tp-st-on:hover {
+  background: var(--accent-soft);
+}
+.tp-st-n {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--fg-3);
+  text-align: right;
+}
+.tp-st-l {
+  font-size: var(--t-base);
+  overflow-wrap: anywhere;
+}
+.tp-st-t {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--fg-3);
+}
+.tp-st-off .tp-st-l {
+  color: var(--fg-4);
+}
+.tp-st-bad .tp-st-l {
+  color: var(--danger);
+}
+.tp-st-under {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-3) var(--s-3) calc(var(--tp-st-n-w) + var(--s-4) + var(--s-3));
+}
+.tp-st-err {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--danger);
+}
+.tp-st-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--fg-3);
+}
+.tp-cks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+.tp-ck {
+  display: grid;
+  grid-template-columns: var(--tp-box-col) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s-3);
+  font-size: var(--t-base);
+  color: var(--fg-2);
+}
+/* As tall as the label's first line: the mark stays beside the label, above the Esperaba/Vio box. */
+.tp-ck-ic {
+  display: inline-grid;
+  height: 1lh;
+  place-items: center;
+  color: var(--ok);
+  font-weight: 700;
+}
+.tp-ck-ic .ico {
+  width: var(--tp-ico-md);
+  height: var(--tp-ico-md);
+}
+.tp-ck-bad {
+  color: var(--fg);
+}
+.tp-ck-bad .tp-ck-ic {
+  color: var(--danger);
+}
+.tp-ck-none,
+.tp-ck-none .tp-ck-ic {
+  color: var(--fg-4);
+}
+.tp-ck-note {
+  font-size: var(--t-sm);
+}
+.tp-ck-box {
+  display: block;
+  margin-top: var(--s-1);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--danger-soft);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+}
+.tp-ck-box p {
+  margin: 0;
+}
+.tp-ck-box b {
+  margin-inline-end: var(--s-1);
+  font-weight: 600;
+  color: var(--fg-2);
+}
+/* A long Esperaba / Vio shows four lines until "Ver todo" opens it; the text stays whole for a
+   screen reader, only the box clips it. */
+.tp-ck-long:has(> .tp-ck-more:not([open])) > p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+}
+.tp-ck-more summary {
+  display: inline-block;
+  margin-top: var(--s-1);
+  color: var(--accent);
+  cursor: pointer;
+  list-style: none;
+}
+.tp-ck-more summary::-webkit-details-marker {
+  display: none;
+}
+.tp-ck-more summary:hover {
+  text-decoration: underline;
+}
+.tp-ck-more summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+.tp-ck-more[open] .tp-ck-more-open,
+.tp-ck-more:not([open]) .tp-ck-more-close {
+  display: none;
+}
+
+.tp-tech {
+  margin-top: var(--s-5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+.tp-tech-body {
+  padding: 0 var(--s-5) var(--s-2);
+}
+.tp-tech-sum {
+  margin-inline-start: var(--s-3);
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--fg-3);
+}
+.tp-tech-sec {
+  margin: 0 0 var(--s-4);
+}
+.tp-tech-sec h4 {
+  margin: var(--s-4) 0 var(--s-3);
+  font-size: var(--t-base);
+}
+.tp-tech-sec p {
+  margin: 0 0 var(--s-3);
+  font-size: var(--t-base);
+  color: var(--fg-2);
+}
+.tp-errs {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tp-err {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr) auto;
+  gap: var(--s-4);
+  align-items: center;
+  font-size: var(--t-base);
+}
+.tp-err-text {
+  overflow-wrap: anywhere;
+}
+.tp-err-n {
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-3);
+}
+.tp-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+.tp-thumb {
+  width: var(--tp-thumb);
+  height: var(--tp-thumb);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--color-well);
+  cursor: zoom-in;
+}
+.tp-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tp-thumb:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tp-origin {
+  margin-top: var(--s-5);
+}
+
+/* ---------------------------------------------------------------- Corridas */
+
+.tp-runs-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4);
+  margin-bottom: var(--s-4);
+}
+
+/* ---------------------------------------------------------------- Entornos y cuentas */
+
+.tp-envs {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--s-5);
+  align-items: start;
+}
+.tp-envs > .tp-panel {
+  margin-top: 0;
+}
+.tp-erows {
+  display: flex;
+  flex-direction: column;
+}
+.tp-erow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s-3) var(--s-4);
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.tp-erow:first-child {
+  border-top: 0;
+}
+.tp-erow-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tp-hair);
+  min-width: 0;
+}
+.tp-erow-side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-3);
+}
+/* Why the row is not usable, with its fix: the full width of the row, under it. */
+.tp-erow-why {
+  grid-column: 1 / -1;
+}
+.tp-erow-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  margin-top: var(--s-1);
+}
+.tp-erow-hl {
+  animation: tp-hl calc(var(--dur-normal) * 10) var(--ease-out);
+}
+@keyframes tp-hl {
+  from {
+    background: var(--accent-soft);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+/* ---------------------------------------------------------------- kept modals (ev-) */
+
+.ev-dim {
+  color: var(--fg-3);
+}
+.ev-small {
+  font-size: var(--t-sm);
+}
+.ev-link {
+  color: var(--accent);
+  font-size: var(--t-sm);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ev-link:hover {
+  text-decoration: underline;
+}
+.ev-modal-note {
+  font-size: var(--t-sm);
+  line-height: var(--lh-snug);
+}
+/* --fg-3 is under 4.5:1 on the modal's surface in the dark theme. */
+.modal .ev-dim {
+  color: var(--fg-2);
+}
+/* A card and, under it, the callout that says how to make it usable. */
+.ev-env-opt-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+/* The address a card points at: an identifier, so monospace, broken anywhere so a long URL wraps
+   instead of widening the dialog. */
+.ev-env-url {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--fg-3);
+  overflow-wrap: anywhere;
+}
+.ev-logins {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.ev-logins:empty {
+  display: none;
+}
+.ev-login {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.8fr) minmax(0, 1.2fr) auto;
+  align-items: center;
+  gap: var(--s-2);
+}
+.ev-login-name {
+  font-family: var(--font-mono);
+  font-size: var(--t-sm);
+  color: var(--fg);
+}
+.ev-login-set {
+  font-size: var(--t-sm);
+  color: var(--ok);
+}
+.ev-login-gone .ev-login-name {
+  text-decoration: line-through;
+  color: var(--fg-2);
+}
+.ev-login-gone .ev-login-set {
+  color: var(--color-danger-strong);
+}
+.ev-login-btns {
+  display: inline-flex;
+  gap: var(--s-1);
+  justify-content: flex-end;
+}
+.ev-login input {
+  width: 100%;
+  min-width: 0;
+}
+.ev-hook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+.ev-rec-note {
+  margin: var(--s-2) 0 0;
+}
+.ev-rec-note.ev-rec-blocked {
+  color: var(--danger);
+}
+/* The viewer's body is the well; the stage fills it, the arrows either side of the capture. */
+.ev-shot-stage {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--s-3);
+}
+.ev-shot-stage img {
+  flex: 1;
+  min-width: 0;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: var(--r-md);
+}
+
+@media (pointer: coarse) {
+  .ev-sandbox-off a,
+  #ef-prod-hint a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-min);
+  }
+  .tp-tk::before {
+    inset: calc(var(--s-4) * -1) calc(var(--s-3) * -1);
+  }
+}
+
+/* ---------------------------------------------------------------- narrower screens */
+
+@media (max-width: 980px) {
+  .tp-two,
+  .tp-envs,
+  .tp-cbody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tp-cplayer {
+    position: static;
+  }
+}
+
+@media (max-width: 820px) {
+  /* On a phone the tab strip scrolls sideways. It runs to the screen's edge, so the next tab
+     shows cut ("Por revi…") and reads as more to scroll; scrolled to the end, the padding puts the
+     last tab back on the page's margin. */
+  #tp-tabs {
+    margin-inline-end: calc(-1 * var(--page-pad-x, 32px));
+    padding-inline-end: var(--page-pad-x, 32px);
+  }
+  .tp-rr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .tp-rr-sqs {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+  }
+  .tp-rr-sqs .tp-sqs {
+    justify-content: flex-start;
+  }
+  .tp-rl {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  /* The name column is too narrow for a task's title and its stage on one line: on one line the
+     title was cut to a word ("Login …") so the stage could read whole. Here the stage wraps under
+     the title instead, and the base .tp-meta trick (negative margin, clipped dot) hides the dot
+     that would start the new line. A part longer than the line still ends in an ellipsis. */
+  .tp-rn .tp-meta {
+    flex-wrap: wrap;
+    gap: 0 var(--tp-sep);
+  }
+  .tp-rn .tp-meta > span {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-inline-start: calc(var(--tp-sep) * -1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tp-rn .tp-meta > span:first-child {
+    margin-inline-start: 0;
+  }
+  .tp-fl {
+    grid-template-columns: var(--tp-dot-col) minmax(0, 1fr) auto;
+  }
+  .tp-fl .tp-vs {
+    display: none;
+  }
+  .tp-lrs {
+    display: block;
+  }
+  .tp-lr {
+    grid-template-columns: var(--tp-box-col) minmax(0, 1fr);
+    column-gap: var(--s-4);
+    padding-inline-start: var(--s-4);
+  }
+  .tp-lr > .tp-lcb {
+    margin-inline-start: 0;
+  }
+  .tp-lra {
+    grid-template-columns: var(--tp-ic) minmax(0, 1fr) auto;
+    gap: var(--tp-hair) var(--s-4);
+  }
+  /* Three tiles, one under the other, each with its top border. */
+  .tp-mets {
+    --stat-min: 100%;
+  }
+  .tp-lra > .tp-ic {
+    grid-row: 1 / 3;
+  }
+  .tp-lra > .tp-key {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .tp-lra > .tp-lt {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+  .tp-lra > .tp-lt .tp-lt-text {
+    white-space: normal;
+  }
+  .tp-lra > .tp-sqs-mini {
+    display: none;
+  }
+  .tp-lra > .tp-ems {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .tp-page {
+    --tp-phone-w: 170px;
+    --tp-phone-r: 24px;
+    --tp-screen-r: 18px;
+  }
+  .tp-pc-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tp-ch-actions {
+    width: 100%;
+  }
+  .tp-cmeta {
+    margin-inline-start: 0;
+  }
+  .tp-hist {
+    flex-wrap: wrap;
+  }
+  .tp-err {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .tp-err > :first-child {
+    grid-column: 1 / -1;
+  }
+  .tp-erow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tp-erow-side {
+    justify-content: space-between;
+  }
+  .tp-ltool-q {
+    max-width: none;
+  }
+  .ev-login {
+    grid-template-columns: 1fr auto;
+  }
+  .ev-login > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

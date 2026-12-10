@@ -1,0 +1,26 @@
+{
+  "envs_title": "Environments",
+  "envs_aside": "The same as on the project page",
+  "accounts_title": "Test accounts",
+  "accounts_aside": "They live in Credentials",
+  "url_set": "URL set",
+  "prod_only_safe": "only cases safe for production",
+  "ready": "ready",
+  "no_url_line": "No URL: agents test on their own copy",
+  "no_url": "URL missing",
+  "sandbox_line": "Starts the branch with the init script, to check on main",
+  "available": "available",
+  "unavailable": "unavailable",
+  "edit": "Edit",
+  "see": "View",
+  "new": "New environment",
+  "no_envs": "This project has no environments yet.",
+  "third_party": "Third-party account",
+  "enabled": "enabled",
+  "asked": {
+    "one": "asked for once",
+    "other": "asked for {count} times"
+  },
+  "new_account": "New test account in Credentials",
+  "no_accounts": "No case asked for a test account."
+}

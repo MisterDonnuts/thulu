@@ -74,13 +74,17 @@ func (s *Server) testCaseWriteFor(w http.ResponseWriter, r *http.Request) (t *ta
 
 func (s *Server) handleListTestCases(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if _, ok := s.taskRowForCaller(w, r, id); !ok {
+	t, ok := s.taskRowForCaller(w, r, id)
+	if !ok {
 		return
 	}
 	cases, err := s.taskStore.ListTestCases(r.Context(), id)
 	if err != nil {
 		writeTestCaseErr(w, r, err)
 		return
+	}
+	if s.taskDispatcher != nil {
+		task.MarkCurrentRuns(cases, s.taskDispatcher.CodeHeads(r.Context(), t))
 	}
 	writeJSON(w, http.StatusOK, nonNil(cases))
 }
@@ -200,12 +204,17 @@ func (s *Server) handleRecordTestCaseRun(w http.ResponseWriter, r *http.Request)
 	if body.Verdict == task.TestCaseWaived && !waiverByPerson(w, r, author) {
 		return
 	}
+	// The code the case ran on, so a squash or a reworded commit later still counts it as current.
+	var heads map[string]task.RepoHead
+	if s.taskDispatcher != nil {
+		heads = s.taskDispatcher.CodeHeads(r.Context(), t)
+	}
 	run, c, err := s.taskStore.RecordTestCaseRun(r.Context(), id, r.PathValue("case"), task.TestCaseRun{
 		Verdict: body.Verdict, Observed: body.Observed, Note: body.Note,
 		VideoAttachmentID: body.VideoAttachmentID, TakeAttachmentID: body.TakeAttachmentID,
 		ReportID: body.ReportID, CommentID: body.CommentID, CaptureAttachmentIDs: body.CaptureAttachmentIDs,
 		Needs: body.Needs, Tried: body.Tried, TriedResult: body.TriedResult, WritesData: body.WritesData,
-		Author: author,
+		Author: author, Heads: heads,
 	})
 	if err != nil {
 		writeTestCaseErr(w, r, err)

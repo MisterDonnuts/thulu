@@ -92,6 +92,55 @@ describe("menuItemHTML", () => {
     expect(off).not.toContain("menu-check");
   });
 
+  it("writes a mixed checkbox for a choice that holds some of several things", () => {
+    const html = menuItemHTML({ title: "Smoke", checked: "mixed" });
+    expect(html).toContain('role="menuitemcheckbox" aria-checked="mixed"');
+    expect(html).not.toContain("menu-check");
+    expect(() => menuItemHTML({ title: "x", checked: "mixed", role: "menuitemradio" })).toThrow(
+      /mixed/,
+    );
+  });
+
+  it("draws a leading box instead of the trailing check", () => {
+    const on = menuItemHTML({
+      title: "Inicio de sesión",
+      sub: "Ya están todos",
+      checked: true,
+      box: true,
+      role: "menuitemcheckbox",
+    });
+    expect(on).toBe(
+      '<button class="menu-item" type="button" role="menuitemcheckbox" aria-checked="true" tabindex="-1">' +
+        '<span class="menu-box menu-box-on" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>' +
+        '<span class="menu-body"><span class="menu-title">Inicio de sesión</span><span class="menu-sub">Ya están todos</span></span></button>',
+    );
+    const some = menuItemHTML({ title: "Smoke", checked: "mixed", box: true });
+    expect(some).toContain(
+      '<span class="menu-box menu-box-mixed" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#i-minus"/></svg></span>',
+    );
+    const off = menuItemHTML({
+      title: "Smoke",
+      checked: false,
+      box: true,
+      role: "menuitemcheckbox",
+    });
+    expect(off).toContain('<span class="menu-box" aria-hidden="true"></span>');
+    expect(off).not.toContain("menu-icon");
+  });
+
+  it("refuses a box on a plain item or next to another lead", () => {
+    expect(() => menuItemHTML({ title: "x", box: true })).toThrow(/box/);
+    expect(() =>
+      menuItemHTML({
+        title: "x",
+        box: true,
+        checked: true,
+        role: "menuitemcheckbox",
+        icon: "flag",
+      }),
+    ).toThrow(/box/);
+  });
+
   it("refuses a checked plain item", () => {
     expect(() => menuItemHTML({ title: "x", checked: true, role: "menuitem" })).toThrow(/checked/);
   });

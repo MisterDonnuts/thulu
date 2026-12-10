@@ -474,16 +474,21 @@ describe("evidence summary", () => {
     schedule: "0 9 * * 1-5",
     schedule_tz: "UTC",
   };
-  it("stays out until Evidence answered for the environment", () => {
+  it("stays out until Tests answered for the environment", () => {
     expect(envTestingHTML(env(), deps())).toBe("");
     expect(envTestingHTML(env(), deps({ testing: () => undefined }))).toBe("");
   });
-  it("sums up the address, logins and schedule and links to Evidence", () => {
+  it("sums up the address, logins and schedule and links to Tests", () => {
     const html = envTestingHTML(env(), deps({ testing: () => testing }));
     expect(html).toContain("https://staging.example.com");
     expect(html).toContain("1 test login");
     expect(html).toContain("Weekdays at 09:00 (UTC)");
-    expect(html).toContain('href="/evidence/?tab=environments&amp;env=ev1"');
+    expect(html).toContain('href="/tests/?project=none&amp;tab=envs&amp;env=ev1"');
+    const inProject = envTestingHTML(
+      env(),
+      deps({ testing: () => ({ ...testing, project_id: "p1" }) }),
+    );
+    expect(inProject).toContain('href="/tests/?project=p1&amp;tab=envs&amp;env=ev1"');
   });
   it("says what is missing", () => {
     const html = envTestingHTML(

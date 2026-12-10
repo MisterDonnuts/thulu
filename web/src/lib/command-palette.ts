@@ -31,7 +31,7 @@ export function pageItems(access: PageAccess): PaletteItem[] {
     ["/tasks/", t("common.nav.tasks")],
     ["/projects/", t("common.nav.projects")],
     ["/inbox/", t("nav.links.inbox")],
-    ["/evidence/", t("nav.links.evidence")],
+    ["/tests/", t("nav.links.evidence")],
     ["/agents/", t("common.nav.agents")],
     ["/skills/", t("nav.links.skills")],
     ["/automations/", t("nav.links.automations")],

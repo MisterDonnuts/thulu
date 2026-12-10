@@ -1,0 +1,614 @@
+/* The task drawer's Cambios tab (lib/diff/). Global because lib/diff/view.ts builds the markup at
+   runtime (COMPONENTS.md, "two-layer rule"). Shared primitives inside it (chip, segmented, badge,
+   button, check, callout, search, skeleton) keep their own look: rules here only place them. */
+
+.df {
+  --df-bar-h: 53px;
+  --df-fh-top: var(--df-bar-h);
+  --df-view-h: 70vh;
+  --df-approve-h: 0px;
+  /* The scroll root's (drawer body's) top and bottom padding, measured by task-tab.ts. Sticky
+     offsets count from inside that padding, so the bars subtract it to meet the drawer's edges. */
+  --df-pad-t: 18px;
+  --df-pad-b: 40px;
+  --df-tree-w: 248px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.df[data-wide] {
+  --df-tree-w: 280px;
+}
+
+.df-mono {
+  font-family: var(--font-mono);
+}
+.df-add {
+  color: var(--ok);
+}
+.df-del {
+  color: var(--danger);
+}
+.df-warn {
+  color: var(--warn);
+  font-weight: 500;
+}
+.df-sp {
+  flex: 1;
+}
+
+/* ---- project chips and range ---- */
+.df-projs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: center;
+}
+.df-projs .chip {
+  flex: none;
+}
+.df-chip-clean {
+  opacity: 0.7;
+}
+.df-range .df-range-count {
+  margin-left: var(--s-1);
+}
+
+.df-since,
+.df-notice {
+  margin-top: var(--s-4);
+}
+.df > .df-since:first-child,
+.df > .df-notice:first-child {
+  margin-top: 0;
+}
+.df-notice p {
+  margin: 0;
+  max-width: 62ch;
+}
+.df-notice p + p {
+  margin-top: var(--s-2);
+}
+
+/* Where a runner project's diff comes from: one quiet line above the summary bar. */
+.df-snap {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  margin: var(--s-4) 0 0;
+  color: var(--fg-3);
+  font-size: var(--t-sm);
+}
+.df > .df-snap:first-child {
+  margin-top: 0;
+}
+
+/* ---- summary bar (sticks to the top of the drawer body) ---- */
+.df-bar {
+  position: sticky;
+  top: calc(-1 * var(--df-pad-t));
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  padding: var(--s-5) 0 var(--s-4);
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--line);
+}
+.df-stat {
+  display: flex;
+  gap: var(--s-3);
+  align-items: baseline;
+  font-size: var(--t-base);
+  font-variant-numeric: tabular-nums;
+}
+.df-stat strong {
+  font-weight: 600;
+}
+.df-spark {
+  display: inline-flex;
+  gap: 2px;
+  align-self: center;
+}
+.df-spark i {
+  width: 7px;
+  height: 7px;
+  border-radius: 1.5px;
+  background: var(--color-well-strong);
+}
+.df-spark i.df-spark-a {
+  background: var(--ok);
+}
+.df-spark i.df-spark-d {
+  background: var(--danger);
+}
+.df-refs {
+  display: inline-flex;
+  gap: var(--s-2);
+  align-items: center;
+  color: var(--fg-3);
+  font-size: var(--t-sm);
+  white-space: nowrap;
+}
+.df-bar .segmented,
+.df-bar .btn {
+  flex: none;
+}
+
+/* ---- tree + cards ---- */
+.df-grid {
+  display: grid;
+  grid-template-columns: var(--df-tree-w) minmax(0, 1fr);
+  gap: var(--s-7);
+  padding-top: var(--s-7);
+  align-items: start;
+}
+.df[data-phone] .df-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+  padding-top: var(--s-4);
+}
+
+.df-tree {
+  position: sticky;
+  top: calc(var(--df-bar-h) - var(--df-pad-t) + 10px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+  max-height: calc(var(--df-view-h) - var(--df-bar-h) - var(--df-approve-h) - 20px);
+}
+.df-tree .search {
+  width: 100%;
+  flex: none;
+}
+.df-tree-ph {
+  position: static;
+  padding: var(--s-4) var(--s-2);
+}
+.df-tempty {
+  margin: 0;
+  padding: var(--s-2);
+  color: var(--fg-3);
+  font-size: 12.5px;
+}
+.df-tlist {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--s-3);
+}
+.df-tn {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 5px var(--s-3) 5px calc(var(--s-3) + var(--df-depth, 0) * 12px);
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg-2);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.df-tn:hover {
+  background: var(--surface-2);
+}
+.df-tn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.df-tn-dir {
+  color: var(--fg-3);
+  font-weight: 500;
+}
+.df-nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A file's name and its lock: the name truncates, the lock stays visible after it. */
+.df-nmw {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.df-nmw .df-lk {
+  flex: none;
+}
+.df-tn .df-ct {
+  display: inline-flex;
+  gap: 5px;
+  font: var(--t-xs) var(--font-mono);
+}
+.df-tn.is-cur {
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+.df-tn.is-gone .df-nm {
+  color: var(--fg-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--fg-4);
+}
+.df-tn.is-seen .df-nm {
+  color: var(--fg-4);
+}
+.df-lk {
+  width: 12px;
+  height: 12px;
+  margin-left: var(--s-1);
+  color: var(--color-special);
+  vertical-align: -1px;
+}
+.df-chev {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.df-tn.is-closed .df-chev {
+  transform: rotate(-90deg);
+}
+.df-st {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  font: 600 9px/14px var(--font-mono);
+  font-style: normal;
+  text-align: center;
+}
+.df-st[data-st="A"] {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.df-st[data-st="M"] {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.df-st[data-st="D"] {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.df-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: var(--s-4) var(--s-3) 0;
+  border-top: 1px solid var(--line);
+  color: var(--fg-3);
+  font-size: 11.5px;
+}
+.df-legend span {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.df-legend .df-lk {
+  margin-left: 0;
+}
+
+/* Phone: a button above the cards opens the tree as a sheet. It and the file headers tuck 1 px
+   under the bar above them: the measured heights are whole pixels, and a rounded-down one left a
+   strip where the code scrolling past showed. */
+.df-picker {
+  position: sticky;
+  top: calc(var(--df-bar-h) - var(--df-pad-t) - 1px);
+  z-index: 5;
+  padding: var(--s-3) 0;
+  background: var(--surface-1);
+}
+.df-picker .df-picker-btn {
+  width: 100%;
+  justify-content: flex-start;
+}
+.df-picker-btn .df-picker-chev {
+  margin-left: auto;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.df-picker.is-open .df-picker-chev {
+  transform: rotate(180deg);
+}
+.df-sheet {
+  position: absolute;
+  top: calc(100% - var(--s-1));
+  right: 0;
+  left: 0;
+  max-height: min(460px, calc(var(--df-view-h) - var(--df-bar-h) - 80px));
+  overflow-y: auto;
+  padding: var(--s-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-3);
+  box-shadow: var(--shadow-popover);
+}
+
+.df-files {
+  display: flex;
+  flex-direction: column;
+  /* Twice the card's own padding, so each file reads as its own block. */
+  gap: var(--s-8);
+  min-width: 0;
+}
+.df[data-phone] .df-files {
+  gap: var(--s-7);
+}
+/* The card clips to its rounded border, so its sticky header can keep square corners: rounded
+   ones left notches where the code scrolling under a stuck header showed. clip, unlike hidden,
+   makes no scroll container, so the header still sticks to the drawer body. */
+.df-card {
+  min-width: 0;
+  overflow: clip;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  scroll-margin-top: calc(var(--df-fh-top) + 8px);
+}
+.df-card.is-flash {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.df-fh {
+  position: sticky;
+  top: calc(var(--df-fh-top) - var(--df-pad-t) - 1px);
+  z-index: 4;
+  display: flex;
+  gap: var(--s-4);
+  align-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.df-card.is-shut .df-fh {
+  border-bottom-color: transparent;
+}
+.df-fh .btn,
+.df-fh .badge,
+.df-fh .check {
+  flex: none;
+}
+.df-fh .df-tg .ico {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.df-card.is-shut .df-tg .ico {
+  transform: rotate(-90deg);
+}
+/* Long paths keep their file name: the ellipsis eats the folders on the left. */
+.df-path {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font: 12.5px var(--font-mono);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+}
+.df-path bdi {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.df-dir {
+  color: var(--fg-3);
+}
+.df-base {
+  color: var(--fg);
+  font-weight: 500;
+}
+.df-fh .df-ct {
+  display: inline-flex;
+  flex: none;
+  gap: var(--s-2);
+  font: var(--t-sm) var(--font-mono);
+}
+.df-fh .df-sp {
+  min-width: var(--s-1);
+}
+.df-fh .df-seen {
+  margin-left: auto;
+}
+.df-card.is-seen .df-base {
+  color: var(--fg-3);
+}
+.df[data-phone] .df-fh {
+  flex-wrap: wrap;
+  row-gap: var(--s-2);
+  padding: var(--s-4);
+}
+.df[data-phone] .df-fh .df-path {
+  flex: 1 1 calc(100% - 34px);
+}
+.df[data-phone] .df-fh .df-path + .badge,
+.df[data-phone] .df-fh .df-path + .df-ct {
+  margin-left: 30px;
+}
+.df[data-phone] .df-fh .df-sp {
+  display: none;
+}
+
+.df-shutnote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-2);
+  align-items: baseline;
+  padding: var(--s-1) var(--s-5) var(--s-4) 52px;
+  color: var(--fg-3);
+  font-size: var(--t-sm);
+}
+.df-shutnote .btn {
+  flex: none;
+}
+.df-shutnote.is-warn {
+  color: var(--warn);
+}
+.df-fb {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+}
+.df-card.is-shut .df-fb {
+  display: none;
+}
+.df-why {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: var(--s-4) var(--s-5);
+  background: var(--color-tint-1);
+  color: var(--fg-3);
+  font-size: 12.5px;
+}
+.df-why-t {
+  flex: 1;
+}
+.df-why .btn,
+.df-cap .btn {
+  flex: none;
+}
+.df-cap {
+  display: flex;
+  gap: var(--s-3);
+  align-items: center;
+  padding: var(--s-4) var(--s-5);
+  border-top: 1px solid var(--warn-line);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 12.5px;
+}
+.df-cap-t {
+  flex: 1;
+}
+.df-ph {
+  padding: var(--s-5);
+}
+.df-fh .df-ph-path {
+  flex: 1;
+  max-width: 46%;
+}
+.df-ph-chev {
+  margin: 0 var(--s-1);
+  color: var(--fg-4);
+}
+/* Until a file paints, its holder keeps the height its rows will take (task-tab.ts sets
+   --df-est), so painting the cards above a jump target does not push the target away. */
+.df-diff:empty {
+  min-height: var(--df-est, 0);
+}
+.df-plain {
+  margin: 0;
+  padding: var(--s-4) var(--s-5);
+  overflow: auto;
+  font: 12px/19px var(--font-mono);
+}
+.df-libfail {
+  margin: var(--s-4) var(--s-5) 0;
+}
+
+/* @pierre/diffs: Thulu's colours through the custom properties its theme reads; they inherit
+   into the shadow root (lib/diff/render.ts explains why the theme cannot inject its own CSS). */
+.df-diff,
+.df-diff diffs-container {
+  --diffs-bg: var(--surface-1);
+  --diffs-fg: var(--syn-fg);
+  --diffs-addition-color: var(--ok);
+  --diffs-deletion-color: var(--danger);
+  --diffs-modified-color: var(--warn);
+  --diffs-font-family: var(--font-mono);
+  --diffs-header-font-family: var(--font-sans);
+  --diffs-font-size: 12px;
+  --diffs-line-height: 20px;
+  /* Air above the first and below the last line of each file. */
+  --diffs-gap-block: var(--s-4);
+  --diffs-foreground: var(--syn-fg);
+  --diffs-background: var(--surface-1);
+  --diffs-token-comment: var(--syn-comment);
+  --diffs-token-keyword: var(--syn-keyword);
+  --diffs-token-string: var(--syn-string);
+  --diffs-token-string-expression: var(--syn-string);
+  --diffs-token-constant: var(--syn-constant);
+  --diffs-token-function: var(--syn-function);
+  --diffs-token-parameter: var(--syn-param);
+  --diffs-token-punctuation: var(--syn-punct);
+  --diffs-token-link: var(--accent);
+  --diffs-token-inserted: var(--ok);
+  --diffs-token-deleted: var(--danger);
+  --diffs-bg-addition-override: color-mix(in srgb, var(--ok) 9%, var(--surface-1));
+  --diffs-bg-deletion-override: color-mix(in srgb, var(--danger) 8%, var(--surface-1));
+  --diffs-bg-addition-emphasis-override: color-mix(in srgb, var(--ok) 24%, transparent);
+  --diffs-bg-deletion-emphasis-override: color-mix(in srgb, var(--danger) 22%, transparent);
+  --diffs-bg-addition-number-override: color-mix(in srgb, var(--ok) 13%, var(--surface-1));
+  --diffs-bg-deletion-number-override: color-mix(in srgb, var(--danger) 12%, var(--surface-1));
+  --diffs-bg-separator-override: var(--color-tint-1);
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "liga" 0,
+    "calt" 0;
+}
+
+/* ---- approval bar (sticks to the bottom of the drawer body, edge to edge) ---- */
+.df-approve {
+  position: sticky;
+  bottom: calc(-1 * var(--df-pad-b));
+  z-index: 7;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  /* The negative bottom margin eats the drawer body's bottom padding, so at the end of the
+     scroll the bar still meets the drawer's edge. */
+  margin: var(--s-6) -24px calc(-1 * var(--df-pad-b));
+  padding: 10px 24px;
+  border-top: 1px solid var(--line-strong);
+  background: var(--surface-1);
+  font-size: var(--t-base);
+}
+.df-approve .badge,
+.df-approve .btn {
+  flex: none;
+}
+.df-approve-t {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-2);
+}
+.df-approve-t strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+.df-approve-seen {
+  color: var(--fg-3);
+  font-size: var(--t-sm);
+  white-space: nowrap;
+}
+.df[data-phone] .df-approve-t,
+.df[data-phone] .df-approve-seen {
+  display: none;
+}
+.df[data-phone] .df-approve {
+  flex-wrap: wrap;
+}
+.df[data-phone] .df-approve .df-approve-go {
+  margin-left: auto;
+}
+
+@container drawer (max-width: 699px) {
+  .df-approve {
+    margin-right: -16px;
+    margin-left: -16px;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .df-chev,
+  .df-picker-chev,
+  .df-fh .df-tg .ico {
+    transition: none;
+  }
+}

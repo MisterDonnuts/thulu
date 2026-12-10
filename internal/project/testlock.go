@@ -27,11 +27,25 @@ func (s *Store) WorktreeHead(ctx context.Context, projectID, taskID string) (str
 // there is no remote-tracking ref. "" when neither resolves.
 func (s *Store) WorktreeDefaultCommit(ctx context.Context, projectID, taskID string) string {
 	w, err := s.hostWorktreeGit(ctx, projectID, taskID)
-	if err != nil || ValidateBranchName(w.DefaultBranch) != nil {
+	if err != nil {
 		return ""
 	}
-	for _, ref := range []string{"refs/remotes/origin/" + w.DefaultBranch, "refs/heads/" + w.DefaultBranch} {
-		if out, err := w.Exec.Output(w.Dir, "rev-parse", "--verify", "--quiet", ref+"^{commit}"); err == nil {
+	return defaultCommit(w.Exec, w.Dir, w.DefaultBranch)
+}
+
+// What defaultCommit needs of an executor: the worktree's GitExec and the diff's deadline-bound one.
+type gitOutputter interface {
+	Output(dir string, args ...string) (string, error)
+}
+
+// The commit origin/<branch> points at, else the local <branch>; "" when neither resolves or the
+// name is not a valid branch.
+func defaultCommit(g gitOutputter, dir, branch string) string {
+	if ValidateBranchName(branch) != nil {
+		return ""
+	}
+	for _, ref := range []string{"refs/remotes/origin/" + branch, "refs/heads/" + branch} {
+		if out, err := g.Output(dir, "rev-parse", "--verify", "--quiet", ref+"^{commit}"); err == nil {
 			return strings.TrimSpace(out)
 		}
 	}

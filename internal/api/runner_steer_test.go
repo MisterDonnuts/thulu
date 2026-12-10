@@ -336,6 +336,40 @@ func TestOldRunnerRunsWithoutSteering(t *testing.T) {
 	}
 }
 
+// The dispatcher's arming lives in memory; after a restart it reads the arming from the job's spec,
+// which holds it only for a runner that speaks the steer protocol, and only while the job runs.
+func TestRunnerRunStaysSteerableAcrossARestart(t *testing.T) {
+	f := newRunnerFixture(t, "ws1")
+	fake, _ := launchercontract.NewFake()
+	route := &routedLauncher{base: fake, runner: f.launcher}
+	ctx := t.Context()
+
+	old, _ := launchOnRunner(t, f, "t1", map[string]string{runner.SteerEnabledEnv: "1"})
+	if route.RunSteerable(ctx, old) {
+		t.Error("a job on a runner older than the steer protocol reads as steerable")
+	}
+	if _, err := f.store.Authenticate(ctx, f.reg.Credential, "test", runner.ProtocolVersion); err != nil {
+		t.Fatal(err)
+	}
+	armed, job := launchOnRunner(t, f, "t2", map[string]string{runner.SteerEnabledEnv: "1"})
+	if !route.RunSteerable(ctx, armed) {
+		t.Error("a job launched with steering reads as not steerable")
+	}
+	plain, _ := launchOnRunner(t, f, "t3", nil)
+	if route.RunSteerable(ctx, plain) {
+		t.Error("a job launched without steering reads as steerable")
+	}
+	if route.RunSteerable(ctx, "ctr-1") {
+		t.Error("a container run on a base launcher that cannot tell reads as steerable")
+	}
+	if err := f.store.RequestCancel(ctx, job.ID); err != nil {
+		t.Fatal(err)
+	}
+	if route.RunSteerable(ctx, armed) {
+		t.Error("a finished job reads as steerable")
+	}
+}
+
 // Cases 34 and 38 end to end: a message sent through the routed launcher reaches the agent's queue on
 // the machine while it runs.
 func TestRunnerSteeringEndToEnd(t *testing.T) {

@@ -6,6 +6,7 @@ import { attachmentIDFromURL, extOf, mediaKind } from "./media";
 import { safeUrl, type UrlKind } from "./safe-url";
 import { sanitizeMarkdownHTML } from "./sanitize";
 import { esc } from "./ui";
+import { videoFrameHTML } from "./video-viewer";
 
 // Not safe for attribute values (quotes are left alone); use attr() there.
 export function escHtml(s: string): string {
@@ -354,5 +355,28 @@ export function md(src: string, opts?: MdOptions): string {
   let html = out.join("\n");
   html = html.replace(/�CB(\d+)�/g, (_m, i: string) => codeBlocks[parseInt(i)]);
   html = html.replace(/�TB(\d+)�/g, (_m, i: string) => tables[parseInt(i)]);
-  return sanitizeMarkdownHTML(html);
+  return framedVideos(sanitizeMarkdownHTML(html), opts);
+}
+
+// The sanitizer lets md()'s bare <video> through; the frame that opens the large viewer is built
+// after it, from the src it kept, so no button or icon has to pass the sanitizer.
+function framedVideos(html: string, opts?: MdOptions): string {
+  if (!html.includes("<video") || typeof document === "undefined") return html;
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  const videos = tpl.content.querySelectorAll<HTMLVideoElement>("video.md-media");
+  if (!videos.length) return html;
+  for (const v of videos) {
+    const src = v.getAttribute("src");
+    if (!src) continue;
+    const id = attachmentIDFromURL(src);
+    const frame = document.createElement("template");
+    frame.innerHTML = videoFrameHTML({
+      src,
+      title: (id ? opts?.attachment?.(id)?.filename : undefined) ?? "",
+      cls: "md-media",
+    });
+    v.replaceWith(frame.content);
+  }
+  return tpl.innerHTML;
 }

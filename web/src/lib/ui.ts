@@ -1,6 +1,7 @@
 export * from "./ui/dom";
 export * from "./ui/icon";
 export * from "./ui/toast";
+export * from "./ui/action-bar";
 export * from "./ui/avatar";
 export * from "./ui/badge";
 export * from "./ui/button";
@@ -41,4 +42,5 @@ export * from "./ui/table";
 export * from "./ui/tabs";
 export * from "./ui/tag";
 export * from "./ui/task-card";
+export * from "./ui/token";
 export * from "./ui/toolbar";

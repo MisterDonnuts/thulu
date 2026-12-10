@@ -16,6 +16,7 @@ import { parseGoTestJson, parseJestJson, parseJUnit } from "../parsers.js";
 import { localBin } from "../exec.js";
 import { errorLine, firstLine, relTo, tryJSON } from "../util.js";
 import { absDir, exec, fresh, newResult, notePreexisting, preexisting, skip, timedOut, use } from "./common.js";
+import { workerCount } from "../config.js";
 
 export const id = "tests";
 
@@ -236,6 +237,16 @@ function jsonReportParse(dir) {
   };
 }
 
+// vitestWorkers caps Vitest's worker pool by its major version: 0.x has --maxThreads; 1 to 3
+// have --maxWorkers and refuse a minimum above it, so the minimum goes to 1; 4 dropped the
+// minimum. An unreadable version gets the current flag.
+export function vitestWorkers(version, n) {
+  const major = Number(/(\d+)\.\d+/.exec(version || "")?.[1]);
+  if (major === 0) return [`--maxThreads=${n}`, "--minThreads=1"];
+  if (major >= 1 && major <= 3) return [`--maxWorkers=${n}`, "--minWorkers=1"];
+  return [`--maxWorkers=${n}`];
+}
+
 function vitestAdapter(ctx, p, dir) {
   const bin = ctx.toolbox.find("vitest", dir);
   if (!bin) return { missing: "vitest" };
@@ -246,10 +257,10 @@ function vitestAdapter(ctx, p, dir) {
     exclusion: "name",
     ids: true,
     progress: true,
-    prepare({ where, runDir, excluded, progress, coverage, tag }) {
+    prepare({ where, runDir, excluded, progress, coverage, tag, version }) {
       const report = join(ctx.out, "raw", `test-results-${tag}-${where}.json`);
       fresh(report);
-      const args = ["run", "--reporter=json", `--outputFile=${report}`, `--reporter=${join(HOOKS, "vitest-progress.mjs")}`];
+      const args = ["run", "--reporter=json", `--outputFile=${report}`, `--reporter=${join(HOOKS, "vitest-progress.mjs")}`, ...vitestWorkers(version, workerCount(ctx.cfg))];
       let lcov = null;
       // Vitest writes no coverage when a test fails unless told to; coverage_new still has to see
       // which new lines ran.
@@ -281,7 +292,7 @@ function jestAdapter(ctx, p, dir) {
     prepare({ where, runDir, excluded, progress, coverage, tag }) {
       const report = join(ctx.out, "raw", `test-results-${tag}-${where}.json`);
       fresh(report);
-      const args = ["--ci", "--json", `--outputFile=${report}`, "--reporters=default", `--reporters=${join(HOOKS, "jest-progress.cjs")}`];
+      const args = ["--ci", "--json", `--outputFile=${report}`, "--reporters=default", `--reporters=${join(HOOKS, "jest-progress.cjs")}`, `--maxWorkers=${workerCount(ctx.cfg)}`];
       let lcov = null;
       if (coverage) {
         const lcovDir = join(ctx.out, "coverage", `js-${tag}`);
@@ -408,7 +419,9 @@ async function nodeTestAdapter(ctx, res, p) {
 function npmScriptAdapter(ctx, p) {
   const pm = ctx.toolbox.find(p.manager) ? p.manager : "npm";
   // `ng test` watches by default and would never exit.
-  const extra = /\bng\s+test\b/.test(p.scripts.test) && !/--watch/.test(p.scripts.test) ? ["--", "--watch=false"] : [];
+  let extra = /\bng\s+test\b/.test(p.scripts.test) && !/--watch/.test(p.scripts.test) ? ["--", "--watch=false"] : [];
+  // Create React App (and craco) hand the arguments to Jest, which starts a worker per core.
+  if (/\b(react-scripts|craco)\s+test\b/.test(p.scripts.test) && !/--maxWorkers|--runInBand|(^|\s)-i(\s|$)/.test(p.scripts.test)) extra = ["--", `--maxWorkers=${workerCount(ctx.cfg)}`];
   return {
     runner: `${pm} test`,
     tool: pm,
@@ -588,7 +601,8 @@ async function runSuite(ctx, res, ad, { where, dir, runDir, excluded, tag }) {
   for (let attempt = 1; ; attempt++) {
     const progress = join(ctx.out, "raw", `tests-progress-${tag}-${where}-${attempt}.jsonl`);
     fresh(progress);
-    const spec = await ad.prepare({ where, dir, runDir, excluded: ex, progress, coverage: where === "head", tag });
+    const version = res._tools.find((x) => x.name === ad.tool)?.version || "";
+    const spec = await ad.prepare({ where, dir, runDir, excluded: ex, progress, coverage: where === "head", tag, version });
     const r = await exec(ctx, res, spec.cmd, spec.args, { cwd: runDir, env: spec.env, stallMs: stall > 0 ? stall * 1000 : 0, watchFile: ad.progress ? progress : undefined });
     const prog = readProgress(progress, runDir);
     const out = ad.parse({ r, dir: runDir, spec, prog });

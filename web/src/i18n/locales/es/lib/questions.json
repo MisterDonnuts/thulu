@@ -14,8 +14,8 @@
   "other_placeholder": "Otra…",
   "answer_placeholder": "Tu respuesta",
   "note": "Nota:",
+  "note_add": "Agregar una nota",
   "note_placeholder": "Nota para el agente (opcional)",
-  "note_placeholder_blocker": "Qué necesita el agente para seguir (obligatorio)",
   "default_label": "Si nadie contesta:",
   "submit": "Enviar respuesta",
   "cancel": "Cancelar pregunta",
@@ -25,7 +25,6 @@
   "canceled": "Cancelada",
   "errors": {
     "unanswered": "Contestá \"{question}\": elegí una opción o escribí una",
-    "blocker_text": "El agente está trabado: escribí qué necesita, en Otra o en la nota",
     "unanswered_text": "Escribí una respuesta para \"{question}\""
   },
   "delivery": {
@@ -37,5 +36,6 @@
     "resume_failed": "Quedó guardada, pero no se pudo retomar al agente con ella. Relanzá la etapa y el agente la lee."
   },
   "secret_warning": "Lo que escribas acá queda visible en el hilo. Si el agente necesita un secreto, cargalo en Credenciales en lugar de pegarlo.",
-  "secret_link": "Abrir Credenciales"
+  "secret_link": "Abrir Credenciales",
+  "provisional_label": "Provisorio, hasta que alguien conteste:"
 }

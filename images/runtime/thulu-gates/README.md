@@ -108,6 +108,7 @@ Optional `.thulu/gates.json` at the repo root. thulu-gates reads it **from the b
   "mutation_min_efficacy": 70,
   "new_package_days": 30,
   "critical": ["internal/billing/**"],
+  "workers": 2,
   "licenses_allow": ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC"],
   "semgrep": { "configs": ["p/default"], "exclude_rules": [] },
   "perf": { "threshold_pct": 10, "rounds": 10, "alpha": 0.05, "command": null },
@@ -117,7 +118,7 @@ Optional `.thulu/gates.json` at the repo root. thulu-gates reads it **from the b
 }
 ```
 
-`commands.tests` replaces the per-stack test runner with a shell command; `coverage_files` then tells `coverage_new` where that command leaves its reports. `new_package_days` is the age under which a new package is flagged as recently published (warning). Timeouts are in seconds.
+`commands.tests` replaces the per-stack test runner with a shell command; `coverage_files` then tells `coverage_new` where that command leaves its reports. `workers` is how many test processes a suite or a mutation run may start at once (default 2): jest and Create React App get `--maxWorkers`, vitest its own flag by version, Stryker `--concurrency`. Uncapped, each starts one per core but one, 250-500 MB apiece, and a suite alone passes a runner's memory limit per run (4 GB by default), which stops the run. A project's profile raises it when its machine and suite allow. `new_package_days` is the age under which a new package is flagged as recently published (warning). Timeouts are in seconds.
 
 `accept_unverified` in this file is ignored with a warning: only the project profile can accept a check.
 

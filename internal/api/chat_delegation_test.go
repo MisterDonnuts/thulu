@@ -125,7 +125,7 @@ func TestChatDelegation_OnlyTheDelegatorWrites(t *testing.T) {
 	}
 }
 
-func TestChatDelegation_KeyChangesAnyTaskButNotFlagsOrChats(t *testing.T) {
+func TestChatDelegation_KeyChangesAnyTaskButNotItsConversationOrChats(t *testing.T) {
 	t.Parallel()
 	rig := newDelegationRig(t)
 	if w := rig.delegate(t, rig.token, true); w.Code != http.StatusOK {
@@ -143,14 +143,14 @@ func TestChatDelegation_KeyChangesAnyTaskButNotFlagsOrChats(t *testing.T) {
 	}
 
 	refused := []scopedCall{
-		{http.MethodPatch, "/tasks/" + rig.a + "/flags/f1", map[string]any{"status": "resolved"}},
-		{http.MethodDelete, "/tasks/" + rig.a + "/flags/f1", nil},
-		{http.MethodPost, "/tasks/" + rig.a + "/threads/c1/resolve", nil},
 		{http.MethodPost, "/tasks/" + rig.a + "/converse", map[string]any{"text": "hi"}},
+		{http.MethodPost, "/tasks/" + rig.a + "/conversation/m1/to-comment", nil},
+		{http.MethodPost, "/projects/upload", nil},
 		{http.MethodPost, "/chats/" + rig.chatID + "/messages", map[string]any{"text": "hi"}},
 		{http.MethodPost, "/chats/" + rig.chatID + "/delegation", map[string]any{"enabled": true}},
 		{http.MethodPost, "/chats", map[string]any{"agent_type": "admin"}},
-		{http.MethodPost, "/boards", map[string]any{"name": "planted"}},
+		{http.MethodPut, "/settings/x", map[string]any{"value": "y"}},
+		{http.MethodPost, "/skills", map[string]any{"name": "planted"}},
 	}
 	for _, c := range refused {
 		if w := keyDo(t, rig.h, c.method, c.path, key, c.body); w.Code != http.StatusForbidden {

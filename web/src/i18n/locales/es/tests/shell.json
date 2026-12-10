@@ -1,0 +1,37 @@
+{
+  "title": "Pruebas",
+  "no_project": "Sin proyecto",
+  "tab_missing": "Esta pestaña todavía no está disponible.",
+  "tabs_label": "Secciones de Pruebas",
+  "crumbs": "Ubicación",
+  "new_case": "Nuevo caso",
+  "tabs": {
+    "summary": "Resumen",
+    "library": "Biblioteca",
+    "collections": "Colecciones",
+    "review": "Por revisar",
+    "runs": "Corridas",
+    "envs": "Entornos y cuentas"
+  },
+  "tasks_with_tests": {
+    "one": "1 tarea con pruebas",
+    "other": "{count} tareas con pruebas"
+  },
+  "shares": "comparte {count} con {name}",
+  "shares_more": "comparte {count} con {name} y {more}",
+  "shares_extra": "{count} con {name}",
+  "leave": {
+    "title": "¿Salir sin guardar?",
+    "message": "Tenés cambios sin guardar en una colección. Si salís, se pierden.",
+    "confirm": "Salir sin guardar"
+  },
+  "kbd": {
+    "new_case": "Nuevo caso",
+    "close": "Cerrar el menú o soltar lo elegido",
+    "review": "En Por revisar",
+    "approve": "Aprobar",
+    "discard": "Descartar",
+    "move": "Moverse entre candidatos",
+    "pick": "Elegir el candidato"
+  }
+}

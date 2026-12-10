@@ -9,7 +9,9 @@
     "call_sandbox": "execagent: no se pudo llamar al sandbox",
     "kill_group": "execagent: no se pudo matar el grupo de procesos del comando",
     "sandbox_status": "execagent: el sandbox respondió {status}: {body}",
-    "decode_result": "execagent: no se pudo decodificar el resultado"
+    "decode_result": "execagent: no se pudo decodificar el resultado",
+    "no_browser": "este pod no tiene navegador propio",
+    "browser_unreachable": "el navegador del pod no responde"
   },
   "log": {
     "token_required": "sandbox-execagent: falta OCTOPUS_EXEC_TOKEN",

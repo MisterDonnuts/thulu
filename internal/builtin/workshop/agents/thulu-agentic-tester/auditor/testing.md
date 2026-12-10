@@ -24,10 +24,12 @@ All are gates unless marked advisory.
    "nothing to test" verdict with such a file in the diff fails. A diff with
    no such file and a one-line `continue` passes every other check as N/A.
 2. **Every criterion covered.** Each acceptance criterion in the brief is
-   covered by at least one TC-n with a recorded run on this branch SHA (the
-   brief's test cases section lists each case, the criteria it covers and its
-   runs), or the report says why it cannot be tested in the browser. A
-   criterion with neither fails.
+   covered by at least one TC-n whose last run is current (on this head's git
+   tree; the brief's test cases section lists each case, the criteria it
+   covers and its runs), or the report says why it cannot be tested in the
+   browser. A rerun after a send-back or a recheck runs only the cases the
+   handoff names or the delta touches: an older passing run on the same tree
+   still counts. A criterion with neither fails.
 3. **Passes have evidence.** Pick 3 TC-n the report marks passed, at least
    one per risky criterion. Each has a run with an observation and an
    artifact (screenshot, take or video second) from the evidence report
@@ -39,7 +41,8 @@ All are gates unless marked advisory.
    tried. Advisory when the change is copy only.
 5. **Not tested is not passed.** No case, pass or charter the report left
    untested appears as passed in the verdict table or in a TC-n run. A
-   `blocked` case has `needs` and the verdict carries an `ask` naming it.
+   `blocked` case has `needs`, and a `block` verdict carries an `ask` and a
+   `needs_person` entry naming it.
 6. **Findings agree with the verdict.** A reproduced bug that breaks a
    criterion (k/3 with k >= 2), an unintended visual difference on a touched
    screen, a serious accessibility violation on a new element, or a measured

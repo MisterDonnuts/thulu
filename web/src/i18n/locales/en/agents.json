@@ -202,13 +202,18 @@
       "deploy": "Deploy",
       "board": "Other boards",
       "release": "Release",
+      "boards": "Board admin",
+      "decisions": "Decisions",
       "other": "Other"
     },
     "group_by_name": "{group} · granted by name",
+    "group_whole": "Whole group",
     "group_hint": {
       "deploy": "They merge PRs, dispatch workflows and approve deployments. No scope includes them: tick them only on the stage that has to do that.",
       "board": "They read and change tasks on the workspace's other boards. No scope includes them: tick them only if this stage works across boards.",
-      "release": "They move other tasks of the board in bulk and run Evidence batches against production. No scope includes them, and the daemon refuses them to a run that does not name them: tick them only on the release stage.",
+      "release": "They move other tasks of the board in bulk and run Tests batches against production. No scope includes them, and the daemon refuses them to a run that does not name them: tick them only on the release stage.",
+      "boards": "They create, change and delete boards, columns, task types and automations. No scope includes them: tick them only on the chat of an agent that manages boards. All of them ticked saves the group as boards, which also gets the tools added to it later.",
+      "decisions": "They decide for a person: approvals, questions, flags, threads, merge, criteria and waived test cases. No scope includes them, and in a chat each one waits for the person's Confirm. All of them ticked saves the group as decisions.",
       "other": "No scope includes them: the server grants them only when named one by one."
     },
     "deploy_template_title": "Grants thulu-github@read plus run_dispatch, run_watch and run_logs: what a stage that deploys through GitHub Actions needs",
@@ -218,6 +223,7 @@
       "admin": "On this stage it grants read, write and admin.",
       "other": "On this stage it grants the {scope} scope.",
       "extras": "Plus, by name: {tools}.",
+      "groups": "Plus the whole group: {groups}.",
       "list": {
         "one": "On this stage it grants {count} tool picked by hand.",
         "other": "On this stage it grants {count} tools picked by hand."

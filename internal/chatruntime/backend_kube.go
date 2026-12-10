@@ -169,12 +169,20 @@ func (b *kubeBackend) Exec(ctx context.Context, spec ExecSpec) (ExecOutput, erro
 	defer func() {
 		go b.reapByEnv(context.WithoutCancel(ctx), url, token, spec.ContainerID, marker, procreap.Matching(envChatTurn, marker))
 	}()
-	res, err := execagent.Exec(ctx, b.httpc, url, token, execagent.ExecRequest{
+	req := execagent.ExecRequest{
 		Command:    []string{"/workspace/snippets/chat-turn.sh"},
 		Env:        env,
 		Stdin:      spec.Stdin,
 		InheritEnv: true,
-	})
+	}
+	var res *execagent.ExecResult
+	if spec.Stdout != nil {
+		// The chat shows the turn as the engine prints it. A pod whose exec agent predates
+		// streaming answers at the end; spec.Stdout then gets nothing and the Manager reads Stdout.
+		res, err = execagent.ExecStream(ctx, b.httpc, url, token, req, spec.Stdout)
+	} else {
+		res, err = execagent.Exec(ctx, b.httpc, url, token, req)
+	}
 	if err != nil {
 		return ExecOutput{}, err
 	}
@@ -379,4 +387,23 @@ func kvSliceToMap(kv []string) map[string]string {
 		}
 	}
 	return out
+}
+
+// BrowserLive reaches the pod's browser sidecar through its exec agent (GET /browser/live): the
+// sidecar listens on the pod's loopback only. A daemon restart forgets exec tokens, so a pod it
+// holds none for has no live view until the chat gets a new pod.
+func (b *kubeBackend) BrowserLive(ctx context.Context, podName string) (LiveTarget, error) {
+	b.mu.Lock()
+	token := b.tokens[podName]
+	b.mu.Unlock()
+	if token == "" {
+		return LiveTarget{}, ErrLiveKeyLost
+	}
+	ns, err := b.rt.FindPodNamespace(ctx, podName)
+	if err != nil || ns == "" {
+		return LiveTarget{}, ErrLiveNotRunning
+	}
+	h := http.Header{}
+	h.Set("Authorization", "Bearer "+token) //i18n:ignore HTTP auth scheme
+	return LiveTarget{URL: chatExecURL(podName, ns) + "/browser/live", Header: h, ViaExec: true}, nil
 }

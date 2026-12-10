@@ -18,6 +18,7 @@ func TestNormalizeGatesProfile(t *testing.T) {
 		{` {} `, ``},
 		{`{"coverage_min": 60, "timeouts": {"tests": 2400, "test_stall": 0}}`, `{"coverage_min":60,"timeouts":{"tests":2400,"test_stall":0}}`},
 		{`{"commands": {"tests": "npx ng test --include src/app/auth"}}`, `{"commands":{"tests":"npx ng test --include src/app/auth"}}`},
+		{`{"workers": 4}`, `{"workers":4}`},
 		{`{"accept_unverified": {"tests": "Karma disconnects on base", "coverage_new": "depends on tests"}}`, `{"accept_unverified":{"tests":"Karma disconnects on base","coverage_new":"depends on tests"}}`},
 	}
 	for _, c := range ok {
@@ -39,6 +40,9 @@ func TestNormalizeGatesProfile(t *testing.T) {
 		"timeout text":    `{"timeouts": {"tests": "long"}}`,
 		"negative timer":  `{"timeouts": {"tests": -5}}`,
 		"command number":  `{"commands": {"tests": 1}}`,
+		"zero workers":    `{"workers": 0}`,
+		"half a worker":   `{"workers": 1.5}`,
+		"workers text":    `{"workers": "2"}`,
 		"too big":         `{"commands": {"tests": "` + strings.Repeat("y", maxGatesProfileBytes) + `"}}`,
 	}
 	for name, in := range bad {

@@ -161,7 +161,8 @@
     "kube_janitor_secrets_forbidden": "kube janitor: no puede listar Secrets, así que los secrets de entorno de pods borrados quedan hasta que alguien los borre a mano; actualizá el chart de Helm, que da list sobre Secrets en los namespaces de tenant: {err}",
     "kube_janitor_orphan_secrets_failed": "kube janitor: barrido de secrets de entorno sin pod: {err}",
     "kube_janitor_leftovers_done": "kube janitor: sobrantes borrados: agent_pods={agents} unscheduled_pods={unscheduled} env_secrets={secrets}",
-    "kube_janitor_note_failed": "kube janitor: nota en la tarea {task}: {err}"
+    "kube_janitor_note_failed": "kube janitor: nota en la tarea {task}: {err}",
+    "pruned_diff_snapshots": "cambio(s) de tareas guardados de runners"
   },
   "comments": {
     "worktree_parked": "El worktree de esta tarea estuvo sin uso mucho tiempo, así que Thulu liberó su disco. Los cambios pendientes quedaron commiteados en la rama de la tarea; la próxima corrida la vuelve a sacar.",

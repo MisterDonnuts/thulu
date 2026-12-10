@@ -9,7 +9,7 @@ import (
 )
 
 // chatTurnRoot lays out chat-turn.sh next to the real i18n.sh and an engine-run.sh that prints the
-// HOME it got and the message it read.
+// HOME it got, the message it read and the turn kind the adapter sees.
 func chatTurnRoot(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
@@ -21,7 +21,7 @@ func chatTurnRoot(t *testing.T) string {
 		writeFile(t, filepath.Join(root, "snippets", name), string(b))
 	}
 	writeFile(t, filepath.Join(root, "snippets", "engine-run.sh"), `#!/usr/bin/env bash
-printf '{"home":"%s","message":"%s"}\n' "$HOME" "$(tail -n 1)"
+printf '{"home":"%s","message":"%s","kind":"%s"}\n' "$HOME" "$(tail -n 1)" "${ENGINE_TURN_KIND:-}"
 `)
 	if err := os.Chmod(filepath.Join(root, "snippets", "engine-run.sh"), 0o755); err != nil {
 		t.Fatal(err)
@@ -54,7 +54,8 @@ func TestChatTurnKeepsTheMachinesHome(t *testing.T) {
 			if err != nil {
 				t.Fatalf("chat-turn.sh: %v\n%s", err, out)
 			}
-			if want := `{"home":"` + c.wantHome + `","message":"hola"}`; strings.TrimSpace(string(out)) != want {
+			// kind chat keeps Workflow for the person in the chat (claude-code.sh).
+			if want := `{"home":"` + c.wantHome + `","message":"hola","kind":"chat"}`; strings.TrimSpace(string(out)) != want {
 				t.Errorf("turn printed %q, want %q", out, want)
 			}
 		})
@@ -120,7 +121,7 @@ func TestEntrypointRunsTheRealChatTurnOnAMachine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if want := `{"home":"` + home + `","message":"hola"}`; !strings.Contains(string(out), want) ||
+	if want := `{"home":"` + home + `","message":"hola","kind":"chat"}`; !strings.Contains(string(out), want) ||
 		strings.Contains(string(out), "parked") {
 		t.Errorf("output = %q, want %s and the script to end with the turn", out, want)
 	}

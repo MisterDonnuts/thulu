@@ -44,6 +44,8 @@
   "audit": {
     "init_script_saved": "Init script of {project} saved as revision {revision}",
     "init_script_restored": "Init script of {project} restored from revision {from} as revision {revision}",
-    "gates_profile_changed": "Quality-gate profile of {project} changed"
+    "gates_profile_changed": "Quality-gate profile of {project} changed",
+    "show_changes_on": "“Show changes in Thulu” turned on for {project}",
+    "show_changes_off": "“Show changes in Thulu” turned off for {project}; its saved changes were deleted"
   }
 }

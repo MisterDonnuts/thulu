@@ -1,7 +1,8 @@
 # Quality gates
 
-The verification report is for the next stage and for the person in Human
-review. Every claim in it points at an artifact `thulu-gates` wrote: a check
+Whoever runs the gates (Development in the default Thulu flow, Verification
+on a board that still has that column) follows this skill. The gates report
+is for the next stage and for the person in Human review. Every claim in it points at an artifact `thulu-gates` wrote: a check
 without an artifact did not run, whatever you remember of it. You interpret
 the results and triage them; you do not certify anything from memory and you
 do not replace a tool that failed with "I read the code and it looks fine".
@@ -98,7 +99,7 @@ so. Quarantined tests never block; name them in the report.
 
 `report.json` lists in `not_verified` each check that did not finish, was
 skipped or depends on one that did not (`coverage_new` after an unfinished
-`tests`). A `tests` run that covered only part of the suite (Karma's
+`tests`). A `tests` run that covered only part of the suite (a browser runner's
 `Executed 18 of 3279` and a disconnect, a runner that exited without its
 report, no test run) is `error`, never a pass, even when the runner exited
 0. Every entry of `not_verified` goes in the report as "not verified", with
@@ -184,6 +185,12 @@ Triage is for the tool's findings, one by one, with the code in front of you:
 You write `verdict.md` in the output dir (format in the stage prompt). It is
 read only when you exit 0.
 
+The table below is for a column that only runs the gates (Verification).
+When Development runs them, a blocking check its change caused is not a
+`kick_back` to `in_progress`: fix it, commit and re-run with `--reuse`. The
+`block` rows and the `test_design` rows hold for both; the stage prompt's
+table decides.
+
 | Situation | `verdict` | `kick_back_to` | `reason` |
 |---|---|---|---|
 | A gate config change (`gate-config-changed` or one you found), whatever else passed or failed | `block` | | `gate_config_changed`; the body names each file and what changed in it, then the other failing checks, for after the person decides |
@@ -234,7 +241,8 @@ Re-run: thulu-gates run --only coverage_new,sast,suppressions
 
 ## The report
 
-`_index.md`, written as you go, in this order:
+`_index.md`, written as you go, in this order (in Development's report this
+is the Gates section):
 
 1. **Summary.** Verdict, the reasons with their check ids, `base` and `head`
    SHAs, duration, tools run and skipped.

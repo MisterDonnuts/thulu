@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	"github.com/MisterDonnuts/thulu/internal/auth"
@@ -229,6 +230,12 @@ func (s *Server) handleEvidenceRecording(w http.ResponseWriter, r *http.Request)
 		writeEvidenceErr(w, r, err)
 		return
 	}
+	meta, err := s.evidenceStore.RecordingMetaFor(r.Context(), rec.ID)
+	if err != nil {
+		writeEvidenceErr(w, r, err)
+		return
+	}
+	st := s.newCaseState(r.Context(), rec.WorkspaceID, rec, meta, c)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"recording": rec,
 		"case": map[string]any{"key": c.Key, "title": c.Title, "description": c.Description, "steps": c.Steps,
@@ -236,6 +243,11 @@ func (s *Server) handleEvidenceRecording(w http.ResponseWriter, r *http.Request)
 		"environment": map[string]any{"id": env.ID, "name": env.Name, "display_name": env.DisplayName,
 			"kind": env.Kind, "project_name": env.ProjectName, "is_production": env.IsProduction,
 			"base_url": env.BaseURL, "allowed_hosts": env.AllowedHosts, "secret_names": env.SecretNames},
+		"mode":     meta.Mode,
+		"what":     meta.What,
+		"account":  map[string]any{"label": meta.AccountLabel, "secrets": meta.AccountSecrets},
+		"replay":   st.Replay,
+		"proposal": st.Proposal,
 	})
 }
 
@@ -280,9 +292,15 @@ func (s *Server) handleEvidenceRecordingTake(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	var body struct {
-		Take json.RawMessage `json:"take"`
+		Take        json.RawMessage `json:"take"`
+		FeatureName string          `json:"feature_name"`
 	}
 	if !decodeBody(w, r, &body) {
+		return
+	}
+	featureName := strings.TrimSpace(body.FeatureName)
+	if utf8.RuneCountInString(featureName) > newCaseFeatureNameMax {
+		writeEvidenceErr(w, r, apperr.Invalid("api.evidence_new_case.errors.feature_name_too_long", "max", newCaseFeatureNameMax))
 		return
 	}
 	take, err := evidence.ValidateTake(body.Take)
@@ -291,13 +309,24 @@ func (s *Server) handleEvidenceRecordingTake(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	ctx := r.Context()
+	meta, err := s.evidenceStore.RecordingMetaFor(ctx, rec.ID)
+	if err != nil {
+		writeEvidenceErr(w, r, err)
+		return
+	}
 	// The agent wrote this take: a case marked safe for production goes back to unmarked.
 	c, err := s.evidenceStore.SetTake(ctx, rec.WorkspaceID, rec.CaseID, author, take, evidence.SourceAgent, false)
 	if err != nil {
 		writeEvidenceErr(w, r, err)
 		return
 	}
-	logx.Warn(s.evidenceStore.MarkRecordingSaved(ctx, rec.ID), "api.evidence.log.recording_save_failed", "recording", rec.ID)
+	newCase := meta.Mode == evidence.RecordingModeNew
+	if newCase {
+		c = s.retitleDraft(ctx, rec.WorkspaceID, author, c, take)
+	}
+	if !newCase {
+		logx.Warn(s.evidenceStore.MarkRecordingSaved(ctx, rec.ID), "api.evidence.log.recording_save_failed", "recording", rec.ID)
+	}
 	spec := evidence.BatchSpec{EnvironmentID: rec.EnvironmentID, CaseIDs: []string{c.ID},
 		Trigger: evidence.TriggerRecording, TriggerRef: author}
 	var b *evidence.Batch
@@ -310,8 +339,15 @@ func (s *Server) handleEvidenceRecordingTake(w http.ResponseWriter, r *http.Requ
 		writeEvidenceErr(w, r, err)
 		return
 	}
+	if newCase {
+		// Stays open: the person may ask for changes, and saves with Guardar after the replay passes.
+		if err := s.evidenceStore.SetRecordingReplay(ctx, rec.ID, b.ID, featureName); err != nil {
+			writeEvidenceErr(w, r, err)
+			return
+		}
+	}
 	c.Take = nil
-	out := map[string]any{"case": c, "batch": b}
+	out := map[string]any{"case": c, "batch": b, "recording_id": rec.ID}
 	if env, envErr := s.evidenceStore.GetEnvironment(ctx, rec.WorkspaceID, rec.EnvironmentID); envErr == nil {
 		out["environment"] = map[string]string{"id": env.ID, "name": env.Label()}
 	}
@@ -461,6 +497,37 @@ func (s *Server) handleEvidenceRecordingAgents(w http.ResponseWriter, r *http.Re
 	}
 	agents, auto := s.recordingAgents(r.Context(), ws)
 	writeJSON(w, http.StatusOK, map[string]any{"agents": agents, "auto": auto})
+}
+
+// retitleDraft gives a Nuevo caso draft the take's title in place of the person's first line.
+func (s *Server) retitleDraft(ctx context.Context, ws, author string, c *evidence.Case, take json.RawMessage) *evidence.Case {
+	if c.State != evidence.StateDraft {
+		return c
+	}
+	t := takeTitle(take, c.Key)
+	if t == "" || t == c.Title {
+		return c
+	}
+	renamed, err := s.evidenceStore.UpdateCase(ctx, ws, c.ID, author, evidence.CasePatch{Title: &t})
+	if err != nil {
+		return c
+	}
+	return renamed
+}
+
+// takeTitle is the take's title without a leading "<KEY> · ".
+func takeTitle(take json.RawMessage, key string) string {
+	var t struct {
+		Title string `json:"title"`
+	}
+	if json.Unmarshal(take, &t) != nil {
+		return ""
+	}
+	title := strings.TrimSpace(t.Title)
+	if key != "" {
+		title = strings.TrimSpace(strings.TrimPrefix(title, key+" · "))
+	}
+	return cutRunes(title, newCaseTitleMax)
 }
 
 func recordingInstructions(r *http.Request, c *evidence.Case, env *evidence.Environment) string {
