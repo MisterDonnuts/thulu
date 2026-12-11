@@ -103,17 +103,13 @@ describe("Biblioteca", () => {
     expect(html).toContain("3 cases picked");
     expect(html).toContain("Run now");
     expect(html).toContain('title="No env"');
-    // One caret: the action bar draws it for the menu trigger, the button adds no chevron.
     expect(html).not.toContain("#i-chevron-down");
     expect(html).toContain('aria-haspopup="menu"');
   });
 
   it("lifts the toasts by the bar's real top, wrapped or resting above the page's padding", () => {
-    // A phone: the bar wraps to two rows and rides the bottom edge.
     expect(barLift({ top: 711, bottom: 796 }, 844)).toBe(133);
-    // 1440x560 at the end of the list: the bar rests 49 px above the bottom.
     expect(barLift({ top: 455, bottom: 511 }, 560)).toBe(105);
-    // Off the window: the toasts keep their place.
     expect(barLift({ top: 934, bottom: 1019 }, 844)).toBe(0);
     expect(barLift({ top: -90, bottom: -5 }, 844)).toBe(0);
   });

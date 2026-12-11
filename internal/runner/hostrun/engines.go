@@ -18,10 +18,8 @@ import (
 	_ "github.com/MisterDonnuts/thulu/internal/engine/claudecode"
 )
 
-// A CLI that hangs (an update prompt, a keychain dialog) must not stall the inventory.
 const engineProbeTimeout = 10 * time.Second
 
-// machineEngines lists the engines whose script can run on a runner, in a stable order.
 func machineEngines() []string {
 	var out []string
 	for _, name := range engine.Known() {
@@ -42,8 +40,6 @@ func probeEngines(ctx context.Context) []runner.EngineState {
 	return out
 }
 
-// ProbeEngine reports one engine's CLI on this machine as a job would find it. An engine with no
-// machine login reads as not installed.
 func ProbeEngine(ctx context.Context, name string) runner.EngineState {
 	ml := engine.MachineLoginOf(name)
 	if ml == nil {
@@ -90,12 +86,10 @@ func runCLI(ctx context.Context, env, argv []string) ([]byte, error) {
 	return out.Bytes(), err
 }
 
-// How long Wait waits for a probe's child that keeps its output pipe once the probe is done.
 const probeWaitDelay = 2 * time.Second
 
-// runGrouped runs cmd in a process group of its own: a timeout kills the group, not the CLI alone, so
-// what the CLI started (an MCP server, a helper) does not stay behind under launchd. The group is
-// killed from Cancel, before Wait reaps the CLI, while its pid cannot belong to anyone else.
+// runGrouped kills the whole process group on timeout so what the CLI started does not stay behind.
+// The group is killed from Cancel, before Wait reaps the CLI, while its pid cannot be reused.
 func runGrouped(cmd *exec.Cmd) error {
 	setProcessGroup(cmd)
 	cmd.Cancel = func() error {
@@ -106,7 +100,6 @@ func runGrouped(cmd *exec.Cmd) error {
 	return apperr.Wrap(cmd.Run(), "hostrun.errors.run_cli", "command", filepath.Base(cmd.Path))
 }
 
-// installedEngines names the engines whose CLI this machine has on its PATH.
 func installedEngines() []string {
 	var out []string
 	for _, name := range machineEngines() {
@@ -117,7 +110,6 @@ func installedEngines() []string {
 	return out
 }
 
-// checkJobEngine refuses a job whose engine this machine cannot run, before any checkout is touched.
 func checkJobEngine(name string) error {
 	if name == "" {
 		name = engine.DefaultName
@@ -132,7 +124,6 @@ func checkJobEngine(name string) error {
 	return nil
 }
 
-// loginEnv is the person's shell as a job of engineName sees it.
 func loginEnv(engineName string) map[string]string {
 	m := map[string]string{}
 	for _, kv := range os.Environ() {

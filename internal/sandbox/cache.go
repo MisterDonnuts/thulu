@@ -16,16 +16,13 @@ import (
 )
 
 // The prewarm job and the images' /etc/profile.d/octopus-cache.sh rely on these paths and env; that
-// hook creates the subdirectories (uid 1000)
-// and re-prepends the mise shims to PATH, because Debian's /etc/profile resets PATH in a login
-// shell.
+// hook re-prepends the mise shims to PATH because Debian's /etc/profile resets it in a login shell.
 
 const (
 	CacheMountPath     = "/cache"
 	CacheSnapshotsPath = CacheMountPath + "/snapshots"
 	CacheDirEnv        = "OCTOPUS_CACHE_DIR"
-	// dockergc plans volumes with this label only on uninstall.
-	CacheVolumeLabel = sandboxid.CacheVolumeLabel
+	CacheVolumeLabel   = sandboxid.CacheVolumeLabel
 
 	cacheSnapshotsSubPath = "snapshots"
 	cacheVolumeName       = "cache"
@@ -69,8 +66,6 @@ func cacheEnvVars() []corev1.EnvVar {
 	return out
 }
 
-// Logs and falls back instead of failing: the Kubernetes config already refused a bad value at
-// startup, and Docker mode ignores the size.
 func cacheSetting(v string) (resource.Quantity, bool) {
 	size, on, err := kubeapi.ParseCacheSize(v)
 	if err != nil {
@@ -110,8 +105,6 @@ func CacheVolumeNames(workspaceID string) (cache, snapshots string) {
 	return cache, cache + "-snapshots"
 }
 
-// Docker seeds a fresh volume from the image's /cache dirs (owned by uid 1000), which is what makes
-// it writable for a rootless sandbox.
 func dockerCacheMounts(workspaceID string, snapshotsWritable bool) []mount.Mount {
 	cache, snapshots := CacheVolumeNames(workspaceID)
 	if cache == "" {
@@ -134,8 +127,6 @@ type CacheVolumeAPI interface {
 	VolumeRemove(ctx context.Context, volumeID string, force bool) error
 }
 
-// No force: a volume still in use must fail so the purge is retried after the janitor reaps the
-// container.
 func RemoveCacheVolumes(ctx context.Context, api CacheVolumeAPI, workspaceID string) error {
 	cache, snapshots := CacheVolumeNames(workspaceID)
 	if cache == "" {

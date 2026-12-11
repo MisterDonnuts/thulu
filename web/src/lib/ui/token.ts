@@ -1,6 +1,3 @@
-// A sentence token: a word inside running text that opens a menu of choices ("Corre [después de
-// cada deploy] en [Staging]"). No Astro twin yet: every token is drawn at runtime.
-
 import { attrsHTML, esc, type Attrs } from "./dom";
 
 export type TokenSize = "md" | "sm";
@@ -23,13 +20,11 @@ export function tokenClasses(look: TokenLook = {}): string {
 
 export interface TokenOptions extends TokenLook {
   label: string;
-  // The value before an unsaved change ("Antes: después de cada deploy"); only with changed.
   changedTitle?: string;
   open?: boolean;
   disabled?: boolean;
   id?: string;
   attrs?: Attrs;
-  // A non-floating menu hangs from the wrap, right after the button.
   menuHTML?: string;
 }
 

@@ -21,7 +21,6 @@ func applyThreadMessage(ctx context.Context, th task.Thread, note string) string
 	return threadMessage(ctx, "api.threads.prompts.apply_intro", th, note)
 }
 
-// The message a reply that resumes the stage hands the agent: the reply is the person's call.
 func resumeThreadMessage(ctx context.Context, th task.Thread) string {
 	return threadMessage(ctx, "api.threads.prompts.resume_intro", th, "")
 }
@@ -72,7 +71,6 @@ func (s *Server) handleApplyThread(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, res)
 }
 
-// Answers 409 when the task has no agent session to hand a thread to.
 func (s *Server) threadAgentReachable(w http.ResponseWriter, r *http.Request, t *task.Task) bool {
 	_, gone, reachable := s.taskDispatcher.ConverseTarget(t)
 	switch {
@@ -86,7 +84,6 @@ func (s *Server) threadAgentReachable(w http.ResponseWriter, r *http.Request, t 
 	return false
 }
 
-// Hands the thread to the task's agent and notes it in the thread, where the web reads that it went.
 func (s *Server) sendThread(r *http.Request, t *task.Task, th task.Thread, author auth.Author, msg string) (task.ConverseResult, error) {
 	ctx := context.WithoutCancel(r.Context())
 	res, err := s.taskDispatcher.Converse(launchCtx(r.Context()), t, msg, author.Name, false)
@@ -103,7 +100,7 @@ func (s *Server) sendThread(r *http.Request, t *task.Task, th task.Thread, autho
 	return res, nil
 }
 
-// The note's key; the web hides "Send to" while it is the thread's last word. Keep in step with
+// The web hides "Send to" while this note is the thread's last word. Keep in step with
 // web/src/lib/threads.ts.
 const threadAppliedKey = "api.threads.comments.applied"
 
@@ -155,7 +152,6 @@ func (s *Server) mayResumeFromReply(w http.ResponseWriter, r *http.Request, t *t
 		writeErrKey(w, r, http.StatusBadRequest, "api.threads.errors.resume_needs_thread")
 		return false
 	}
-	// Resuming a stage is a person's call, as applying a thread is.
 	if src != task.SourceUser || s.taskDispatcher == nil {
 		writeErrKey(w, r, http.StatusForbidden, "api.threads.errors.resume_people_only")
 		return false
@@ -167,8 +163,8 @@ func (s *Server) mayResumeFromReply(w http.ResponseWriter, r *http.Request, t *t
 	return s.threadAgentReachable(w, r, t)
 }
 
-// The reply already posted, so a failed hand-off still answers 201: the notice says what happened.
-// The thread's agent gets the reply in its session, so only other agents the reply names launch.
+// The reply already posted, so a failed hand-off still answers 201. The thread's agent gets the
+// reply in its session, so only other agents the reply names launch.
 func (s *Server) resumeFromReply(w http.ResponseWriter, r *http.Request, t *task.Task, c *task.Comment, author auth.Author) {
 	ctx := context.WithoutCancel(r.Context())
 	type reply struct {

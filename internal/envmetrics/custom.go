@@ -546,7 +546,7 @@ func scanCustomMetric(r customMetricScanner) (*Metric, error) {
 	}
 	m.Labels = []string{}
 	if lbl != "" && lbl != "[]" {
-		// Older builds stored labels as "null"; the API promises a list.
+		// Some rows store labels as "null"; the API promises a list.
 		if err := json.Unmarshal([]byte(lbl), &m.Labels); err != nil || m.Labels == nil {
 			m.Labels = []string{}
 		}

@@ -13,8 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/images"
 )
 
-// A pod's result-push.sh hands the run's result over with the final mark, so the daemon integrates it
-// without publishing it to GitHub whatever the column says.
 func TestThePodsResultPushIsMarkedFinal(t *testing.T) {
 	if _, err := backendPath(); err != nil {
 		t.Skipf("git-http-backend unavailable: %v", err)

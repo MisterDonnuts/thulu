@@ -32,9 +32,8 @@ var (
 	driverCache = map[InfoAPI]string{}
 )
 
-// Type stays empty so the operator's default driver applies. max-size/max-file are only set for
-// json-file and local:
-// any other driver fails the container create. A failed driver lookup is not cached.
+// Type stays empty so the operator's default driver applies. max-size/max-file are set only for
+// json-file and local: any other driver fails the create. A failed lookup is not cached.
 func ContainerLogConfig(ctx context.Context, api InfoAPI) container.LogConfig {
 	if api == nil {
 		return container.LogConfig{}

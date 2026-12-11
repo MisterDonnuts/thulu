@@ -231,10 +231,8 @@ func (p *Prober) post(ctx context.Context, postURL string, payload map[string]an
 	return apperr.Wrap(postRPC(ctx, p.client, postURL, "", payload), "mcp.errors.probe_post")
 }
 
-// scope=write: scoped servers (thulu-github) filter tools/list and the picker needs the full
-// catalog.
-// catalog=1: lists tools no scope grants (octopus-api cross-board writes); servers widen listing
-// only, never calls.
+// scope=write makes scoped servers list their full catalog for the picker; catalog=1 also lists
+// tools no scope grants. Both widen listing only, never calls.
 func probeURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {

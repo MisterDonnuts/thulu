@@ -30,9 +30,8 @@ export function defaultMatch(check) {
   return check === "url" ? "contains" : "equals";
 }
 
-// A perf check reads once and does not poll: LCP and CLS only grow, so waiting "until it passes"
-// would bias the result. Page metrics are read after the network goes idle (at most 8 s); response
-// is the last timed action's. No data (INP without interaction, LCP without an entry) fails.
+// A perf check reads once and does not poll: LCP and CLS only grow, so waiting until it passes
+// would bias the result. No data (INP without interaction, LCP without an entry) fails.
 async function judgePerf(page, step, { perf, lastAction } = {}) {
   const source = step.metric === "response"
     ? { action: lastAction?.() ?? null }
@@ -44,7 +43,6 @@ async function judgePerf(page, step, { perf, lastAction } = {}) {
 }
 
 /**
- * Judge a verify step. Returns { observed, pass, measured } and, for a perf check, { metric, value }.
  * @param {import('playwright').Page} page
  * @param {{ perf?: import('../lib/perf.js').PagePerf, lastAction?: () => object | null }} [ctx]
  */

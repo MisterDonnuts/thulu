@@ -1,8 +1,7 @@
 // server.port in astro.config.mjs, which is strict. On any other port the daemon serves the
-// dashboard itself: `thulu serve -addr`, a remapped publish, a port-forward, a proxy on 443.
+// dashboard itself.
 export const DEV_SERVER_PORT = "4321";
 
-// Same origin as the page in production. Only the Astro dev server needs the daemon's :8585.
 export function apiBase(): string {
   if (typeof window === "undefined") return "http://localhost:8585";
   const { protocol, hostname, port, origin } = window.location;
@@ -85,8 +84,8 @@ function refreshedByAnotherTab(): boolean {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// A 429 means "not now", not "signed out": session requests wait it out a couple of times instead
-// of reading it as a lost session and sending the browser to /login/.
+// A 429 means "not now", not "signed out": session requests wait it out instead of sending the
+// browser to /login/.
 const RATE_RETRIES = 2;
 const RATE_WAIT_MAX_MS = 5_000;
 
@@ -181,8 +180,8 @@ export function authDisabled(): Promise<boolean> {
   return authConfig().then((cfg) => cfg.dev_mode === true && cfg.dev_session === true);
 }
 
-// The redirect waits for the dev-mode check: on a no-login install an immediate redirect
-// bounces every page to a /login/ with no provider. Callers ignore the return value.
+// The redirect waits for the dev-mode check: on a no-login install an immediate redirect bounces
+// every page to a /login/ with no provider.
 export function requireAuth(): boolean {
   if (isAuthenticated()) return true;
   void authDisabled().then((open) => {
@@ -203,12 +202,10 @@ export interface SessionInfo {
   user?: { id?: string; email?: string; name?: string; created_at?: string };
   workspace_id?: string;
   role?: string;
-  // Absent from older daemons.
   operator?: boolean;
   // 0 means no cap.
   api_key_max_ttl_seconds?: number;
   identity_providers?: string[];
-  // Absent from older daemons.
   can_create_workspace?: boolean;
   create_workspace_reason?: "" | "reserved" | "cap";
   create_workspace_max?: number;
@@ -217,8 +214,8 @@ export interface SessionInfo {
 
 let sessionPromise: Promise<SessionInfo | null> | null = null;
 
-// Raw fetch, not `api`: a 401 here is an answer, not a reason to navigate.
-// The Layout.astro fetch wrapper skips it for the same reason (isSessionEndpoint).
+// Raw fetch, not `api`: a 401 here is an answer, not a reason to navigate. The Layout.astro fetch
+// wrapper skips it too (isSessionEndpoint).
 export function sessionInfo(): Promise<SessionInfo | null> {
   sessionPromise ??= (async () => {
     if (!(await hasLoginSession())) return null;
@@ -246,16 +243,13 @@ export async function logout(): Promise<string> {
       if (u.protocol === "https:" || u.protocol === "http:") return u.href;
     }
   } catch {
-    // Fire-and-forget — cookies are cleared server-side; a failed call just
-    // leaves them to expire.
+    // Fire-and-forget: cookies are cleared server-side.
   }
   return "/login/";
 }
 
-// The CSRF cookie only says a session existed once: an expired refresh, or another daemon that
-// answered on the same host name, leaves one behind. The login page asks the daemon before it
-// sends the browser on, or the dashboard sends it straight back. "unknown" is a daemon that is
-// unreachable or still rate limiting.
+// The CSRF cookie only says a session existed once, so the login page asks the daemon before
+// sending the browser on. "unknown" is a daemon that is unreachable or still rate limiting.
 export type SessionCheck = "ok" | "none" | "unknown";
 
 export async function verifySession(): Promise<SessionCheck> {
@@ -276,8 +270,8 @@ export function dropStaleCSRF(): void {
   document.cookie = `${CSRF_COOKIE}=; Max-Age=0; Path=/`;
 }
 
-// The last guard against a login ↔ dashboard loop: a tab the login page sent on three times in
-// 30 s stays on the login page.
+// The last guard against a login and dashboard loop: a tab sent on BOUNCE_MAX times within the
+// window stays on the login page.
 const BOUNCE_KEY = "octopus_login_bounces";
 const BOUNCE_WINDOW_MS = 30_000;
 const BOUNCE_MAX = 3;
@@ -293,13 +287,13 @@ export function takeLoginBounce(now = Date.now()): boolean {
       );
     }
   } catch {
-    // Without storage there is no count, and the session check above still holds.
+    // Without storage there is no count; the session check still holds.
   }
   if (recent.length >= BOUNCE_MAX) return false;
   try {
     sessionStorage.setItem(BOUNCE_KEY, JSON.stringify([...recent, now]));
   } catch {
-    // Same as above.
+    // Without storage there is no count.
   }
   return true;
 }
@@ -312,9 +306,7 @@ export async function refreshOnUnauthorized(): Promise<boolean> {
 }
 
 // The fetch wrappers return these 401s untouched: recovering from /auth/refresh or /auth/logout is
-// circular,
-// and /auth/me and /auth/config 401s are answers sessionInfo() and authDisabled() read
-// (/auth/config would wait on itself).
+// circular, and /auth/me and /auth/config 401s are answers sessionInfo() and authDisabled() read.
 const SESSION_ENDPOINTS = new Set(["/auth/refresh", "/auth/logout", "/auth/me", "/auth/config"]);
 
 export function isSessionEndpoint(url: string): boolean {
@@ -325,8 +317,8 @@ export function isSessionEndpoint(url: string): boolean {
   }
 }
 
-// On a no-login install (OCTOPUS_DEV_MODE) /login/ sends the browser straight back home,
-// so the 401 stays with the request that got it.
+// On a no-login install /login/ sends the browser straight back home, so the 401 stays with the
+// request that got it.
 export async function recoverFromUnauthorized(): Promise<boolean> {
   if (await authDisabled()) return false;
   if (await refreshOnUnauthorized()) return true;

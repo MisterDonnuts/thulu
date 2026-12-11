@@ -461,7 +461,6 @@ describe("profileFields", () => {
     expect(profileFields({ ...base, baseURL: "https://gw" }).authHeader).toBe(true);
   });
 
-  // Design case 47: a machine profile has no key, endpoint or cloud field.
   it("keeps only the machine, the model and the kind for a machine profile", () => {
     for (const provider of ["anthropic", "bedrock", "vertex"]) {
       const f = profileFields({ ...base, provider, machine: true, baseURL: "https://gw" });

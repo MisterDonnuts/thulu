@@ -19,10 +19,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// DeleteTaskPods deletes the pods a task's runs started in the tenant namespace: stage runs,
-// auditors, mentions and subtasks, found by the task label, never by a launcher's memory. Chat pods
-// are the chat runtime's. stop sees each pod before its delete and answers false for one that is
-// not the task's (the label is a lossy sanitization of the id).
+// DeleteTaskPods deletes a task's non-chat pods by task label; stop answers false for a pod that is
+// not the task's, since the label is a lossy sanitization of the id.
 func (r *Runtime) DeleteTaskPods(ctx context.Context, workspaceID, taskID string, stop func(RunningPod) bool) (int, error) {
 	if taskID == "" {
 		return 0, nil
@@ -56,9 +54,7 @@ func (r *Runtime) DeleteTaskPods(ctx context.Context, workspaceID, taskID string
 	return deleted, errors.Join(errs...)
 }
 
-// SweepOrphanAgentPods deletes the agent pods still running that orphan claims, once they are
-// older than grace: a run of a task deleted while a teardown failed half way, or by an older daemon.
-// Chat pods are the chat runtime's.
+// SweepOrphanAgentPods deletes running agent pods that orphan claims once they are older than grace.
 func (r *Runtime) SweepOrphanAgentPods(ctx context.Context, grace time.Duration, orphan func(context.Context, RunningPod) bool) (int, error) {
 	return r.sweepPods(ctx, func(ctx context.Context, pod *corev1.Pod) (string, bool) {
 		info := podInfo(pod)
@@ -69,10 +65,8 @@ func (r *Runtime) SweepOrphanAgentPods(ctx context.Context, grace time.Duration,
 	}, nil)
 }
 
-// SweepUnscheduledPods deletes the agent pods no node ever took after their run deadline plus
-// grace. activeDeadlineSeconds counts from the start a node records, so such a pod would wait
-// forever, holding quota and a Secret with credentials. A pod without a deadline gets
-// defaultDeadline. gone sees each deleted pod, for a note on its task.
+// SweepUnscheduledPods deletes agent pods no node took after their run deadline plus grace, since
+// activeDeadlineSeconds never starts for them.
 func (r *Runtime) SweepUnscheduledPods(ctx context.Context, defaultDeadline, grace time.Duration, gone func(RunningPod)) (int, error) {
 	return r.sweepPods(ctx, func(_ context.Context, pod *corev1.Pod) (string, bool) {
 		if pod.Spec.NodeName != "" || pod.Status.Phase != corev1.PodPending {
@@ -89,8 +83,6 @@ func (r *Runtime) SweepUnscheduledPods(ctx context.Context, defaultDeadline, gra
 	}, gone)
 }
 
-// sweepPods deletes, in every managed namespace, the agent pods pick chooses, and logs each with the
-// key pick returns. Chat pods and pods already being deleted are skipped.
 func (r *Runtime) sweepPods(ctx context.Context, pick func(context.Context, *corev1.Pod) (string, bool), deleted func(RunningPod)) (int, error) {
 	namespaces, err := r.ListManagedNamespaces(ctx)
 	if err != nil {
@@ -130,14 +122,10 @@ func (r *Runtime) sweepPods(ctx context.Context, pick func(context.Context, *cor
 	return n, nil
 }
 
-// envSecretSelectors pick the per-pod env Secrets: a run's or a chat's carries its pod's managed-by
-// label, a sandbox's its pod's plane label.
 var envSecretSelectors = []string{LabelManagedBy + "=" + managedByValue, LabelPlane + "=" + planeValue}
 
-// SweepOrphanEnvSecrets deletes the per-pod env Secrets (API key, LLM credentials, proxy) whose pod
-// is gone, once they are older than minAge: a daemon that died between the Secret and the pod, a
-// rollback delete that failed, a pod deleted by hand. A Secret whose pod lives but which never got
-// its owner reference gets it now, so the pod's deletion takes it along.
+// SweepOrphanEnvSecrets deletes per-pod env Secrets older than minAge whose pod is gone, and gives the
+// missing owner reference to those whose pod lives.
 func (r *Runtime) SweepOrphanEnvSecrets(ctx context.Context, minAge time.Duration) (int, error) {
 	namespaces, err := r.ListManagedNamespaces(ctx)
 	if err != nil {

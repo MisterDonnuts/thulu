@@ -36,7 +36,6 @@ function serve() {
       res.setHeader("content-type", "text/html");
       res.end(pages[req.url] ?? pages["/"]);
     });
-    // A websocket that opens and stays open, as a live app's would.
     s.on("upgrade", (req, socket) => {
       sockets.add(socket);
       const accept = createHash("sha1").update(`${req.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
@@ -147,7 +146,6 @@ test("slow-4g slows the navigation and every request after it", { skip }, async 
   const { context, page, perf } = await open({ network: "slow-4g", cpu_throttle: 2 });
   const { perf: nav } = await perf.measure(() => page.goto(base, { waitUntil: "load" }));
   assert.ok(nav.response_ms >= 550, `navigation ${nav.response_ms}`);
-  // The emulated latency is a floor per request (the 400 ms the server takes count toward it).
   const { perf: slow } = await perf.measure(() => page.click("#fetch"));
   assert.ok(slow.response_ms >= 560 && slow.response_ms > quick.response_ms, `fetch ${slow.response_ms} vs ${quick.response_ms}`);
   await context.close();

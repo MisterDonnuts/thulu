@@ -10,7 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// queueBlockedAndFresh leaves TC-1 queued after a blocked run and TC-2 queued without any run.
 func queueBlockedAndFresh(t *testing.T, s *Store, taskID string) {
 	t.Helper()
 	if _, _, err := s.RecordTestCaseRun(t.Context(), taskID, "TC-1", TestCaseRun{Verdict: TestCaseBlocked}); err != nil {
@@ -30,8 +29,6 @@ func wantStatuses(t *testing.T, s *Store, taskID string, want map[string]string)
 	}
 }
 
-// A queued case goes back to the verdict of its newest run, pending when it never ran, once the task
-// leaves the stage the access was given in. Redoing the same column keeps the queue.
 func TestReleaseQueuedTestCases(t *testing.T) {
 	s := newTestStore(t)
 	tk := newCaseTask(t, s, testWS, "release")
@@ -58,8 +55,6 @@ func TestReleaseQueuedTestCases(t *testing.T) {
 	wantStatuses(t, s, tk.ID, map[string]string{"TC-1": TestCaseBlocked})
 }
 
-// The run a person's access relaunched ends without running a queued case, or never starts: the case
-// leaves the queue instead of reading "Running again" forever.
 func TestQueuedCasesLeaveTheQueueWhenTheRunEnds(t *testing.T) {
 	t.Run("the run ended", func(t *testing.T) {
 		d, store, _ := newConvDispatcher(t)

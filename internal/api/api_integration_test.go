@@ -53,9 +53,7 @@ func integrationServerOf(t *testing.T, h http.Handler) *Server {
 }
 
 // Tests that touch process-wide state (t.Setenv, package vars, Docker, wall-clock waits) must stay
-// serial.
-// Handlers read os.Getenv per request, so a test that sets env stays serial even with its own
-// server.
+// serial: handlers read os.Getenv per request.
 func newIntegrationServer(t *testing.T) (*Server, http.Handler) {
 	t.Helper()
 	dir := t.TempDir()
@@ -168,7 +166,6 @@ const (
 	testDevCSRF  = "integration-suite-csrf"
 )
 
-// The dev token is process-wide; every test sets the same constant, so parallel tests agree on it.
 func asDevBrowser(srv *Server, next http.Handler) http.Handler {
 	auth.SetDevToken(testDevToken)
 	return &devBrowser{srv: srv, next: next}
@@ -739,8 +736,7 @@ func TestIntegration_Webhooks_CRUD(t *testing.T) {
 	t.Parallel()
 	_, h := newIntegrationServer(t)
 
-	// Check the raw body: a nil slice marshals to null and still decodes to an empty []any, but the
-	// dashboard breaks on null.
+	// Check the raw body: a nil slice marshals to null, which the dashboard breaks on.
 	lw := getJSON(t, h, "/webhooks", "")
 	if lw.Code != http.StatusOK {
 		t.Fatalf("GET /webhooks = %d, want 200", lw.Code)
@@ -1302,8 +1298,6 @@ func TestIntegration_Dashboard_UnknownPath_Falls_Back_To_Index(t *testing.T) {
 	}
 }
 
-// A real file of the embedded build is served without credentials; the asset dir itself is no
-// page, so it is a 404 like any missing asset.
 func TestIntegration_Dashboard_StaticAsset(t *testing.T) {
 	t.Parallel()
 	_, h := newIntegrationServer(t)
@@ -1392,8 +1386,6 @@ func TestIntegration_APIKeys_CRUD(t *testing.T) {
 func TestIntegration_APIKeys_CreateNoAuth(t *testing.T) {
 	_, h := newIntegrationServer(t)
 	registerUser(t, h, "ak2@test.com", "X", "SecurePassword1")
-	// In dev mode the suite sends the dev session, which may manage keys; disable it so the request
-	// is anonymous.
 	t.Setenv("OCTOPUS_DEV_MODE", "0")
 	w := postJSON(t, h, "/auth/api-keys", map[string]any{"name": "bad"})
 	if w.Code != http.StatusForbidden && w.Code != http.StatusUnauthorized {
@@ -3951,8 +3943,6 @@ func TestIntegration_ListReports_DBError(t *testing.T) {
 	taskID := createTaskViaAPI(t, h, token, "report-task")
 	srv.taskStore.DB().Close()
 	w := getJSON(t, h, "/tasks/"+taskID+"/reports", token)
-	// The workspace-scoped fetch runs first and the store maps any read failure (closed DB
-	// included) to not-found, so 404.
 	if w.Code != http.StatusNotFound {
 		t.Errorf("GET /tasks/{id}/reports DB error = %d, want 404", w.Code)
 	}
@@ -4183,16 +4173,13 @@ func TestIntegration_SessionServeFile_PathTraversal(t *testing.T) {
 	srv, h := newIntegrationServer(t)
 	token, wsID := mintWorkspaceUser(t, srv, "sesspathtr@test.com", "SP")
 
-	// The session must belong to the caller's workspace, or the handler answers 404 before reaching
-	// the path check.
 	srv.usageStore.Add(t.Context(), usage.Session{
 		ID:          "traversal-test-sess",
 		WorkspaceID: wsID,
 		OutputDir:   t.TempDir(),
 	})
 
-	// "a..b" contains ".." but is not a "../" segment, so ServeMux does not clean it and the
-	// handler must reject it.
+	// "a..b" is not a "../" segment, so ServeMux does not clean it and the handler must reject it.
 	w := getJSON(t, h, "/usage/sessions/traversal-test-sess/files/a..b", token)
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("path traversal: got %d, want 400", w.Code)
@@ -4464,11 +4451,7 @@ func TestIntegration_ServeFile_PathTraversal(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)
 	token, wid := registerUserInWorkspace(t, h, "servfiletraversal@test.com", "SFT", "SecurePassword1")
-	// Stamped with the caller's workspace: an unstamped run answers 404 to scoped callers before
-	// the path check.
 	srv.registry.Upsert(&agent.Agent{ID: "fake-agent-traverse", Name: "traverse-agent", WorkspaceID: wid})
-	// ".." embedded in a filename segment is not cleaned by ServeMux, so the handler must reject
-	// it.
 	w := getJSON(t, h, "/agents/fake-agent-traverse/files/a..b", token)
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("GET /agents/{id}/files/a..b = %d, want 400", w.Code)
@@ -5007,8 +4990,8 @@ func TestIntegration_UpdateTask_AgentWorksWithoutRepo(t *testing.T) {
 	agDir := filepath.Join(srv.agentsDir, "agents", "probe-no-repo")
 	os.MkdirAll(agDir, 0755)
 	os.WriteFile(filepath.Join(agDir, "main.md"), []byte("# Prompt\n"), 0644)
-	// thulu.stages excludes refinement so the dispatcher returns before launching; with nil Docker
-	// a launch would panic.
+	// thulu.stages excludes refinement so the dispatcher returns before launching; with nil Docker a
+	// launch would panic.
 	compose := `services:
   agent:
     image: octopus-docker
@@ -5156,8 +5139,6 @@ func TestIntegration_DispatchMentions_WithAgent(t *testing.T) {
 	token := registerUser(t, h, "mention@test.com", "MC", "SecurePassword1")
 	taskID := createTaskViaAPI(t, h, token, "mention task")
 
-	// thulu.stages excludes mention so HandleMention posts a system comment instead of launching a
-	// container (nil Docker).
 	agDir := filepath.Join(srv.agentsDir, "agents", "probe-mention-test")
 	os.MkdirAll(agDir, 0755)
 	os.WriteFile(filepath.Join(agDir, "main.md"), []byte("# Prompt\n"), 0644)
@@ -6067,8 +6048,6 @@ func TestFindLogFile_NoMatch(t *testing.T) {
 	}
 }
 
-// K8s run ids share the agent prefix in their first 8 chars; a run must never resolve to another
-// run's log file.
 func TestFindLogFile_K8sRunIDNoPrefixCollision(t *testing.T) {
 	dir := t.TempDir()
 	logsDir := filepath.Join(dir, "logs")
@@ -6127,8 +6106,6 @@ func TestToSandboxView_NilHostPorts(t *testing.T) {
 	}
 }
 
-// Introspection is stamped, not fetched: the tokens are fake and tests must not depend on
-// api.github.com.
 func seedProjectCredential(t *testing.T, srv *Server, projectID, token string) string {
 	t.Helper()
 	ctx := context.Background()

@@ -183,20 +183,18 @@ func (s *Server) handleRecordTestCaseRun(w http.ResponseWriter, r *http.Request)
 	}
 	id := t.ID
 	var body struct {
-		Verdict              string   `json:"verdict"`
-		Observed             string   `json:"observed"`
-		Note                 string   `json:"note"`
-		VideoAttachmentID    string   `json:"video_attachment_id"`
-		TakeAttachmentID     string   `json:"take_attachment_id"`
-		ReportID             string   `json:"report_id"`
-		CommentID            string   `json:"comment_id"`
-		CaptureAttachmentIDs []string `json:"capture_attachment_ids"`
-		// Only on a blocked run: what a person must bring, what the agent tried, whether the case
-		// writes real data. round and vtt_attachment_id are the daemon's.
-		Needs       []task.Need `json:"needs"`
-		Tried       string      `json:"tried"`
-		TriedResult string      `json:"tried_result"`
-		WritesData  bool        `json:"writes_data"`
+		Verdict              string      `json:"verdict"`
+		Observed             string      `json:"observed"`
+		Note                 string      `json:"note"`
+		VideoAttachmentID    string      `json:"video_attachment_id"`
+		TakeAttachmentID     string      `json:"take_attachment_id"`
+		ReportID             string      `json:"report_id"`
+		CommentID            string      `json:"comment_id"`
+		CaptureAttachmentIDs []string    `json:"capture_attachment_ids"`
+		Needs                []task.Need `json:"needs"`
+		Tried                string      `json:"tried"`
+		TriedResult          string      `json:"tried_result"`
+		WritesData           bool        `json:"writes_data"`
 	}
 	if !decodeBody(w, r, &body) {
 		return

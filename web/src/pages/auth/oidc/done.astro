@@ -12,9 +12,6 @@ import { locale, t } from "../../../i18n";
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>{t("auth.oidc.signing_in")}</title>
     <style>
-      /* This page is a redirect with a
-         line of text on it, so it takes the palette and nothing else: no
-         reset, no primitives, no webfont. */
       @import "../../../styles/tokens.css";
 
       body {
@@ -49,7 +46,7 @@ import { locale, t } from "../../../i18n";
           }, 2500);
           return;
         }
-        // Same origin only: "/\evil.com" is "//evil.com" to the browser.
+        // Same origin only: the browser reads "/\evil.com" as "//evil.com".
         window.location.replace(sameOriginPath(params.get("next"), window.location.origin));
       })();
     </script>

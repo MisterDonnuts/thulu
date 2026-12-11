@@ -8,9 +8,8 @@ import (
 	oidclib "github.com/coreos/go-oidc/v3/oidc"
 )
 
-// No id_token_hint: Thulu keeps no ID tokens; the spec allows client_id instead.
-// Off by default outside SaaS: a provider without the post-logout redirect registered exactly shows
-// an error page.
+// No id_token_hint: Thulu keeps no ID tokens; the spec allows client_id instead. Off by default
+// outside SaaS: a provider without the post-logout redirect registered exactly shows an error page.
 
 func idpLogoutEnabled() bool {
 	if v, ok := os.LookupEnv("OCTOPUS_OIDC_IDP_LOGOUT"); ok && strings.TrimSpace(v) != "" {

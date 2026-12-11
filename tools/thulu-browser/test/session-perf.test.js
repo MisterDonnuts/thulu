@@ -1,5 +1,3 @@
-// The session tools end to end over MCP: a throttled session, page errors per step and the
-// timing of each action.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import http from "node:http";

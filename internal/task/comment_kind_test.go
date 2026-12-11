@@ -62,7 +62,6 @@ func TestCommentKindAndMetaRoundTrip(t *testing.T) {
 		t.Errorf("meta = %+v, want what was posted", got.Meta)
 	}
 
-	// A row written before the column existed (no kind given) reads as conversation.
 	if _, err := store.DB().ExecContext(ctx, store.rb(
 		`INSERT INTO task_comments (id, task_id, source, author, body, created_at) VALUES (?,?,?,?,?,?)`),
 		"legacy0000000001", tk.ID, SourceUser, "ana@x", "old", time.Now().UTC()); err != nil {
@@ -115,7 +114,6 @@ func TestStopThreadsResolveWhenTheTaskLeavesTheStage(t *testing.T) {
 		t.Fatalf("open stop = %q, want %q", id, stop.ID)
 	}
 
-	// A decision answers it without reopening anything; a person's plain reply would.
 	if _, err := store.PostComment(ctx, NewComment{TaskID: tk.ID, ThreadID: stop.ID, Source: SourceUser,
 		Author: "ana@x", Body: "relaunching", Kind: CommentDecision,
 		Meta: &CommentMeta{Action: DecisionRelaunch}}); err != nil {
@@ -125,7 +123,6 @@ func TestStopThreadsResolveWhenTheTaskLeavesTheStage(t *testing.T) {
 		t.Fatal("stop resolved before the task moved")
 	}
 
-	// Re-entering the same stage (a redo) keeps it open; entering another resolves it.
 	if err := store.RecordEvent(ctx, tk.ID, EventStageEntered, "", "octopus", "",
 		map[string]string{"from": string(tk.Stage), "to": string(tk.Stage)}); err != nil {
 		t.Fatal(err)
@@ -145,7 +142,6 @@ func TestStopThreadsResolveWhenTheTaskLeavesTheStage(t *testing.T) {
 		t.Errorf("stop = %+v, want resolved by octopus", c)
 	}
 
-	// A late decision posted in the resolved stop does not reopen it.
 	if _, err := store.PostComment(ctx, NewComment{TaskID: tk.ID, ThreadID: stop.ID, Source: SourceUser,
 		Author: "ana@x", Body: "skipped", Kind: CommentDecision}); err != nil {
 		t.Fatal(err)
@@ -153,7 +149,6 @@ func TestStopThreadsResolveWhenTheTaskLeavesTheStage(t *testing.T) {
 	if id, _ := store.OpenStopThread(ctx, tk.ID); id != "" {
 		t.Error("a decision reopened the resolved stop")
 	}
-	// A person's plain reply does.
 	if _, err := store.AddReply(ctx, tk.ID, stop.ID, SourceUser, "ana@x", "wait"); err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +172,6 @@ func TestStopResolvesOnceNoCaseIsBlocked(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// A pass on a case that was never blocked is not a reason to resolve anything.
 	stop, err := store.PostComment(ctx, NewComment{TaskID: tk.ID, Source: SourceAgent, Author: "tester",
 		Body: "Two cases need a real account.", Kind: CommentBlock})
 	if err != nil {
@@ -188,7 +182,6 @@ func TestStopResolvesOnceNoCaseIsBlocked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A stop raised in another stage is not about these cases.
 	if _, err := store.DB().ExecContext(ctx, store.rb(`UPDATE task_comments SET stage = 'review' WHERE id = ?`), other.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +247,6 @@ func TestApprovalOpensAThreadAndItsDecisionAnswersIt(t *testing.T) {
 		t.Errorf("approval thread_id = %q, want %q", full.Approvals[0].ThreadID, root)
 	}
 	rc := findComment(full.Comments, root)
-	// The reason is a blockquote: it needs a paragraph of its own, or "> " shows as text.
 	if rc.Source != SourceSystem || !strings.Contains(rc.Body, "Spec ready") || !strings.Contains(rc.Body, "\n\n> check the copy") {
 		t.Errorf("thread root = %+v", rc)
 	}
@@ -288,7 +280,6 @@ func TestApprovalOpensAThreadAndItsDecisionAnswersIt(t *testing.T) {
 		t.Error("an approved approval left its thread open")
 	}
 
-	// Sent back to pending (the branch changed), the thread waits again.
 	if _, err := store.reopenWhere(ctx, `id = ?`, a.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -336,8 +327,6 @@ func eventsOfKind(t *testing.T, store *Store, taskID string, kind EventKind) []W
 	return out
 }
 
-// An agent's block verdict opens the stop thread: the ask as the body, written as the agent, with
-// the report and the run in meta. A second block replaces the first; leaving the column resolves it.
 func TestBlockVerdictOpensTheStopThread(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "release")
@@ -375,8 +364,6 @@ func TestBlockVerdictOpensTheStopThread(t *testing.T) {
 		t.Errorf("a short ask logged a warning: %+v", w)
 	}
 
-	// Relaunched, it blocks again with an ask too long: the new stop replaces the old one, its body
-	// keeps the first sentence, and the run log says it was cut.
 	if err := r.d.RelaunchStage(t.Context(), r.get(t, tk.ID), 0); err != nil {
 		t.Fatal(err)
 	}

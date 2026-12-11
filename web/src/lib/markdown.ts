@@ -24,8 +24,6 @@ function attr(escaped: string): string {
 }
 
 export interface MdOptions {
-  // Attachment URLs are stored root-relative so a body written through a tunnel still renders on
-  // localhost and vice versa.
   mediaBase?: string;
   checklist?: boolean;
   attachment?: (id: string) => { mime?: string; filename?: string } | undefined;
@@ -33,8 +31,8 @@ export interface MdOptions {
 
 const attachmentURL = /^(?:[a-z][\w+.-]*:\/\/[^/]*)?(\/task-attachments\/[A-Za-z0-9_-]+.*)$/i;
 
-// Also replaces a hardcoded origin: an http://localhost:8585 embed opened through the https tunnel
-// is blocked as mixed content.
+// Also replaces a hardcoded origin: an http://localhost embed opened through an https tunnel is
+// blocked as mixed content.
 function withMediaBase(url: string, base?: string): string {
   const m = attachmentURL.exec(url.trim());
   if (!base || !m) return url;
@@ -60,8 +58,6 @@ export function mdInline(s: string, opts?: MdOptions): string {
       return `<video class="md-media" src="${src}" controls preload="metadata" playsinline></video>`;
     if (kind === "audio")
       return `<audio class="md-media" src="${src}" controls preload="metadata"></audio>`;
-    // Link instead of <img> only when the mime or an extension says so; alt text without one is
-    // most often a screenshot.
     if (kind === "file" && (att?.mime || extOf(alt) || extOf(att?.filename ?? "") || extOf(url)))
       return `<a class="md-file" href="${src}" target="_blank" rel="noopener">${alt.trim() ? alt : esc(att?.filename ?? "file")}</a>`;
     // No loading="lazy": the drawer's transform breaks Chrome's lazy-load intersection check and
@@ -358,8 +354,8 @@ export function md(src: string, opts?: MdOptions): string {
   return framedVideos(sanitizeMarkdownHTML(html), opts);
 }
 
-// The sanitizer lets md()'s bare <video> through; the frame that opens the large viewer is built
-// after it, from the src it kept, so no button or icon has to pass the sanitizer.
+// The sanitizer lets md()'s bare <video> through; the viewer frame is built after it from the src
+// it kept, so no button or icon has to pass the sanitizer.
 function framedVideos(html: string, opts?: MdOptions): string {
   if (!html.includes("<video") || typeof document === "undefined") return html;
   const tpl = document.createElement("template");

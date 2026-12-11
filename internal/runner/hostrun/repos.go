@@ -23,8 +23,6 @@ func (c *Config) mirrorDir(projectID string) string {
 	return filepath.Join(c.WorkDir, "repos", branchDir.ReplaceAllString(projectID, "_"))
 }
 
-// Two runs of one project would otherwise race on the clone's fetches and worktree list, two turns of
-// one chat on its folder.
 func (r *Runner) lockRepo(key string) func() {
 	mu := r.repoLock(key)
 	mu.Lock()
@@ -96,8 +94,6 @@ func repoKey(u string) string {
 	return host + "/" + path
 }
 
-// Both ends are opened as roots so a listed path cannot leave either folder through ".." or a
-// symlink.
 func copyProjectFiles(checkout, wt string, files []string) error {
 	if len(files) == 0 {
 		return nil

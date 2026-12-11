@@ -41,7 +41,6 @@ describe("flow flags in the column editor", () => {
     for (const f of ["agent_verdict", "lock_tests", "release_resources", "pr_draft"] as const) {
       expect(flagState(board[0], f, board).disabled).toBe(true);
       expect(flagState(board[4], f, board).disabled).toBe(true);
-      // dev frees nothing: review after it still opens the PR (release_resources_worktree_after).
       expect(flagState(board[1], f, board).disabled).toBe(f === "release_resources");
     }
     expect(flagState(board[0], "pr_ready", board).disabled).toBe(true);
@@ -62,17 +61,14 @@ describe("flow flags in the column editor", () => {
     const skippable = col("design", { skip_unless: ["ui"] });
     expect(flagState(skippable, "push_branch", [skippable]).disabled).toBe(true);
     expect(flagState(skippable, "agent_verdict", [skippable]).disabled).toBe(false);
-    // A flag already on stays editable so it can be turned off.
     const both = col("design", { skip_unless: ["ui"], open_pr: true });
     expect(flagState(both, "open_pr", [both]).disabled).toBe(false);
   });
 
   it("lock what the daemon's flow rules refuse, and say why", () => {
-    // Turning off the only PR opener before the merge column.
     const pr = flagState(board[2], "open_pr", board);
     expect(pr.disabled).toBe(true);
     expect(pr.reason).toContain("SHIP");
-    // A merge column with no PR before it.
     const early = [
       col("backlog", { initial: true }),
       col("dev"),
@@ -81,7 +77,6 @@ describe("flow flags in the column editor", () => {
     ];
     expect(flagState(early[1], "merge_target", early).disabled).toBe(true);
     expect(flagState(early[2], "merge_target", early).disabled).toBe(true);
-    // A column after one that freed the worktree cannot push.
     const freed = [
       col("backlog", { initial: true }),
       col("ship", { release_resources: true }),
@@ -92,7 +87,6 @@ describe("flow flags in the column editor", () => {
     expect(push.disabled).toBe(true);
     expect(push.reason).toContain("SHIP");
     expect(flagState(freed[2], "agent_verdict", freed).disabled).toBe(false);
-    // A column that sends changes back cannot free resources.
     const back = [
       col("backlog", { initial: true }),
       col("dev"),
@@ -141,11 +135,9 @@ describe("board-wide rules the daemon's validateFlow enforces", () => {
   const at = (id: string): Stage => flow.find((s) => s.id === id) ?? col(id);
 
   it("keep the worktree until no later column needs it", () => {
-    // verify drafts the pull request after dev, so dev cannot free the worktree.
     const dev = flagState(at("dev"), "release_resources", flow);
     expect(dev.disabled).toBe(true);
     expect(dev.reason).toContain("VERIFY");
-    // review sends changes back to dev.
     expect(flagState(at("review"), "release_resources", flow).disabled).toBe(true);
     expect(flagState(at("after"), "release_resources", flow).disabled).toBe(false);
   });
@@ -165,7 +157,6 @@ describe("board-wide rules the daemon's validateFlow enforces", () => {
     const both = flow.map((s) => (s.id === "verify" ? { ...s, open_pr: true } : s));
     const verify = both.find((s) => s.id === "verify") ?? col("verify");
     expect(flagState(verify, "pr_draft", both).disabled).toBe(false);
-    // Becoming the start or the finish clears that pr_draft (flagPatch).
     expect(flagState(at("verify"), "terminal", flow).reason).toContain("SHIP");
     expect(flagState(at("verify"), "initial", flow).disabled).toBe(true);
     expect(flagState(at("after"), "terminal", flow).disabled).toBe(false);
@@ -183,7 +174,6 @@ describe("board-wide rules the daemon's validateFlow enforces", () => {
     const ids = (st: Stage) => kickBackChoices(board, st).map((s) => s.id);
     expect(ids(at("after"))).not.toContain("design");
     expect(ids(at("after"))).toContain("verify");
-    // A target already set stays listed, so the select shows it.
     const pinned = { ...at("after"), changes_kick_back_to: "design" };
     expect(kickBackChoices(board, pinned).map((s) => s.id)).toContain("design");
   });

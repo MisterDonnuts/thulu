@@ -13,39 +13,25 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/webhook"
 )
 
-// stageMove is one stage change made by the daemon or a person. Every move outside the
-// dispatcher goes through moveTaskStage or, for the PATCH handler that runs its own checks,
-// stageMoved, so each one leaves the same trail.
 type stageMove struct {
 	To    task.Stage
 	Cause task.GateCause
 	// Recorded as the stage_entered payload's "via"; the send-back count reads it.
-	Via string
-	// Who moved it, as the timeline shows it: "github:ana", "automation", a person's label.
-	Actor string
-	// Only a person's move resets the board's send-back count.
+	Via      string
+	Actor    string
 	ByPerson bool
-	// Merged into the stage_entered payload: merge_sha, deployed_sha, pr_url…
-	Extra map[string]any
-	// Merged into the task.stage_changed automation event: an automation's move stamps its id and
-	// chain depth there, or two recipes that move a task back and forth never stop.
+	Extra    map[string]any
+	// An automation's move stamps its id and chain depth here, or two recipes that move a task back
+	// and forth never stop.
 	EventExtra map[string]any
-	// For an administrative cause: the note on each approval the move waives. Empty uses the
-	// generic one.
-	WaiveNote string
-	// The task was just created and this move places it: like POST /tasks with a stage, it
-	// publishes no task.stage_changed and has no questions to cancel.
-	Placement bool
-	// Refuse with task.ErrRunInFlight while a run is starting or running on the task, instead of
-	// moving it out from under that run.
-	Fenced bool
-	// Set only by the PATCH handler: the audit entry and the question cancel name the caller.
-	req *http.Request
+	WaiveNote  string
+	Placement  bool
+	Fenced     bool
+	req        *http.Request
 }
 
-// moveTaskStage validates the destination, applies the stage-exit gate with m.Cause and moves the
-// task only if it is still in the stage it was read in. A closed gate is not an error: it returns
-// the task unmoved with the verdict, for the caller to report.
+// A closed gate is not an error: it returns the task unmoved with the verdict, for the caller to
+// report.
 func (s *Server) moveTaskStage(ctx context.Context, t *task.Task, m stageMove) (*task.Task, task.GateVerdict, error) {
 	pass := task.GateVerdict{Passed: true}
 	if t == nil || t.Stage == m.To {
@@ -84,8 +70,6 @@ func (s *Server) moveTaskStage(ctx context.Context, t *task.Task, m stageMove) (
 	return updated, v, nil
 }
 
-// stageMoved leaves the trail of a move already written: the timeline event, the audit entry and
-// webhook, the automation event, the canceled questions, and the next stage's launch.
 func (s *Server) stageMoved(ctx context.Context, prev, updated *task.Task, m stageMove) {
 	id := updated.ID
 	byPerson := "false"
@@ -124,8 +108,6 @@ func (s *Server) auditStageChange(ctx context.Context, prev, updated *task.Task,
 	s.emitSystem(ctx, updated.WorkspaceID, audit.KindTaskStageChanged, webhook.EventTaskStageChanged, updated.ID, "task", summary, data)
 }
 
-// A non-blocking question stays open across the move: the task goes on with its default as
-// provisional, and a later answer still reaches the agent working then.
 func (s *Server) cancelQuestionsOnMove(ctx context.Context, t *task.Task, m stageMove) {
 	if s.taskDispatcher == nil {
 		return

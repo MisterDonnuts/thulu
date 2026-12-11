@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Outside contributions sign off every commit (CONTRIBUTING.md). Maintainers' pull requests come
-  # from branches of this repository, so the job skips them.
+  # Outside contributions sign off every commit (CONTRIBUTING.md); maintainers'
+  # PRs come from branches of this repository, so the job skips them.
   dco:
     name: DCO sign-off
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork
@@ -74,10 +74,8 @@ jobs:
           cache-dependency-path: go.sum
 
       # web/embed.go uses //go:embed all:dist, so Go compilation fails unless
-      # web/dist/ exists. It's gitignored (built on demand). The production
-      # image (deploy/Dockerfile) builds the frontend first; we mirror that
-      # here so the Go build sees the same tree. About 15 s per shard, less
-      # than an artifact round trip from a separate job would cost.
+      # web/dist/ exists; it is gitignored, so build the frontend first like
+      # deploy/Dockerfile does.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
@@ -238,10 +236,9 @@ jobs:
           persist-credentials: false
 
       # Flags match the Makefile `semgrep` target; change both together.
-      # Exclusions are deliberate: octopus_csrf must be JS-readable (double-submit), OIDC redirects
-      # are allowlisted,
-      # root images drop privileges in their entrypoints, and Secure is set per request so http dev
-      # logins work.
+      # Exclusions: octopus_csrf must be JS-readable (double-submit), OIDC redirects
+      # are allowlisted, root images drop privileges in their entrypoints, Secure is
+      # set per request so http dev logins work.
       - name: Semgrep scan
         run: |
           semgrep scan \
@@ -263,7 +260,7 @@ jobs:
       # the gate.
       - name: Upload SARIF
         uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
-        if: always()  # still publish results even when the scan failed
+        if: always()
         continue-on-error: true
         with:
           sarif_file: semgrep.sarif

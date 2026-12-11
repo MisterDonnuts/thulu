@@ -70,7 +70,6 @@ function cssEscape(s) {
 }
 
 /**
- * The most stable selector that resolves to exactly this element.
  * @param {import('playwright').Page} page
  * @param {import('playwright').ElementHandle} handle
  */
@@ -90,8 +89,6 @@ export async function stableSelector(page, handle) {
 }
 
 /**
- * What the agent pointed at, as a selector: an index from browser_get_state
- * becomes a stable selector; a selector is taken as given.
  * @param {{ index?: number, selector?: string, target?: string }} ref
  */
 export async function pointAt(page, ref) {

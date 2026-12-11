@@ -1,6 +1,3 @@
-// Draft and interrupt are per task: shared state followed the user into the next task
-// and interrupted its agent unasked.
-
 interface Composer {
   draft: string;
   interrupt: boolean;

@@ -160,8 +160,6 @@ export function cardMenuHTML(items: CardMenuItem[]): string {
   return menuItemsHTML(cardMenuEntries(items));
 }
 
-// back is false when the choices open on their own (the list's stage cell): there is no menu to go
-// back to.
 function subHead(title: string, back = true): MenuEntry {
   if (!back) return { head: title };
   const btn = buttonHTML({

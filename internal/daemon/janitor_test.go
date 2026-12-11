@@ -50,8 +50,6 @@ func TestJanitorDefaults(t *testing.T) {
 	}
 }
 
-// A root whose group all reached a release_resources stage gave its sandbox up; one standing again
-// is the janitor's, unless the task is running.
 func TestReleasedGroupRoot(t *testing.T) {
 	ctx := context.Background()
 	tasks, err := task.NewStore(testpg.New(t), filepath.Join(t.TempDir(), "att"))

@@ -17,10 +17,8 @@ import (
 type Migration struct {
 	ID  int
 	SQL string
-	// Set for destructive expand/contract migrations: the release running it must follow the one
-	// whose code stopped needing what it removes.
-	// The cmd/migrations lint refuses an unreleased destructive statement without it. See
-	// docs/migrations.md.
+	// Required for destructive migrations: the release running one must follow the release whose
+	// code stopped using what it removes. The cmd/migrations lint enforces it.
 	Contract *Contract
 }
 

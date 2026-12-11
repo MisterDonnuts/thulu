@@ -33,8 +33,6 @@ func (f *fakeImages) ImageInspectWithRaw(_ context.Context, ref string) (types.I
 
 func envOf(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 
-// The sandbox image and the agent images a stored agent runs on are checked by the names the
-// launchers ask Docker for; a name with a registry is pulled on first use, so it is never "missing".
 func TestConfiguredImages(t *testing.T) {
 	got := configuredImages(envOf(map[string]string{
 		"OCTOPUS_SANDBOX_IMAGE":           "octopus-runtime:flujo-default",
@@ -86,7 +84,6 @@ func TestImageCheckListsMissingImagesWithTheirFix(t *testing.T) {
 		t.Errorf("problem message %q does not say how to fix it", msg)
 	}
 
-	// Docker going away says nothing new about the images: the last answer stays.
 	docker.mu.Lock()
 	docker.broken = true
 	docker.mu.Unlock()
@@ -95,7 +92,6 @@ func TestImageCheckListsMissingImagesWithTheirFix(t *testing.T) {
 		t.Errorf("Problems with Docker unreachable = %+v; want the last answer kept", c.Problems())
 	}
 
-	// Building it clears the problem on the next check.
 	docker.mu.Lock()
 	docker.broken = false
 	docker.present["octopus-runtime:flujo-default"] = true

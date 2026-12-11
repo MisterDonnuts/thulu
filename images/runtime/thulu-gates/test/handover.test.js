@@ -18,7 +18,6 @@ function tmp(t) {
   return dir;
 }
 
-// A home whose CLI prints its arguments and exits 7, standing in for the runner's copy.
 function fakeHome(t) {
   const home = tmp(t);
   mkdirSync(join(home, "bin"));
@@ -43,7 +42,6 @@ test("a copy that is not the job's hands the run to the job's copy, with its arg
 
 test("the job's own copy, a run already handed over, or no home runs the copy at hand", (t) => {
   const never = () => assert.fail("handed over");
-  // The home is this package, reached through a symlink: still this copy.
   const link = join(tmp(t), "gates");
   execFileSync("ln", ["-s", PKG, link]);
   assert.equal(handOver([], SELF, { env: { [HOME_ENV]: link }, spawn: never }), null);

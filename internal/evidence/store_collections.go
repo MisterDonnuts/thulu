@@ -14,34 +14,32 @@ import (
 )
 
 type Collection struct {
-	ID             string     `json:"id"`
-	WorkspaceID    string     `json:"-"`
-	ProjectID      string     `json:"project_id"`
-	Name           string     `json:"name"`
-	Version        int        `json:"version"`
-	Position       int        `json:"position"`
-	Mode           string     `json:"mode"`
-	Trigger        string     `json:"trigger"`
-	Schedule       string     `json:"schedule"`
-	ScheduleTZ     string     `json:"schedule_tz"`
-	SchedulePreset *Preset    `json:"schedule_preset"`
-	EnvironmentIDs []string   `json:"environment_ids"`
-	Environments   []EnvRef   `json:"environments"`
-	OnFail         string     `json:"on_fail"`
-	CaseIDs        []string   `json:"case_ids"`
-	CaseCount      int        `json:"case_count"`
-	SafeCount      int        `json:"safe_count"`
-	NextRunAt      *time.Time `json:"next_run_at"`
-	DeployRepos    []string   `json:"deploy_repos"`
-	Last           []EnvLast  `json:"last"`
-	Squares        []Square   `json:"squares"`
-	// Filled by the API for the caller's role.
-	Can             CollectionCan `json:"can"`
-	LastScheduledAt *time.Time    `json:"-"`
-	CreatedAt       time.Time     `json:"-"`
-	UpdatedBy       string        `json:"-"`
-	// Members, CollectionDetail only.
-	Cases []CollectionCase `json:"cases,omitempty"`
+	ID              string           `json:"id"`
+	WorkspaceID     string           `json:"-"`
+	ProjectID       string           `json:"project_id"`
+	Name            string           `json:"name"`
+	Version         int              `json:"version"`
+	Position        int              `json:"position"`
+	Mode            string           `json:"mode"`
+	Trigger         string           `json:"trigger"`
+	Schedule        string           `json:"schedule"`
+	ScheduleTZ      string           `json:"schedule_tz"`
+	SchedulePreset  *Preset          `json:"schedule_preset"`
+	EnvironmentIDs  []string         `json:"environment_ids"`
+	Environments    []EnvRef         `json:"environments"`
+	OnFail          string           `json:"on_fail"`
+	CaseIDs         []string         `json:"case_ids"`
+	CaseCount       int              `json:"case_count"`
+	SafeCount       int              `json:"safe_count"`
+	NextRunAt       *time.Time       `json:"next_run_at"`
+	DeployRepos     []string         `json:"deploy_repos"`
+	Last            []EnvLast        `json:"last"`
+	Squares         []Square         `json:"squares"`
+	Can             CollectionCan    `json:"can"`
+	LastScheduledAt *time.Time       `json:"-"`
+	CreatedAt       time.Time        `json:"-"`
+	UpdatedBy       string           `json:"-"`
+	Cases           []CollectionCase `json:"cases,omitempty"`
 }
 
 type CollectionCan struct {
@@ -78,7 +76,6 @@ type CollectionInput struct {
 	CaseIDs        []string `json:"case_ids"`
 }
 
-// Omitted fields keep their value; CaseIDs replaces the member list when set.
 type CollectionPatch struct {
 	Name           *string   `json:"name"`
 	Mode           *string   `json:"mode"`
@@ -146,7 +143,6 @@ func (s *Store) collectionsWhere(ctx context.Context, where string, args ...any)
 	return out, rows.Err()
 }
 
-// collectionRow is the stored row only, scoped to the workspace.
 func (s *Store) collectionRow(ctx context.Context, ws, id string) (*Collection, error) {
 	c, err := scanCollection(s.db.QueryRowContext(ctx, s.rb(`SELECT `+collectionCols+` FROM evidence_collections c
 		WHERE c.workspace_id = ? AND c.id = ?`), ws, id))
@@ -199,7 +195,6 @@ func (s *Store) CollectionCaseIDs(ctx context.Context, collectionID string) ([]s
 	return out, rows.Err()
 }
 
-// EnvRefs of every environment of the workspace, by id.
 func (s *Store) envRefs(ctx context.Context, ws string) (map[string]Environment, map[string]EnvRef, error) {
 	envs, err := s.envsWhere(ctx, `e.workspace_id = ?`, ws)
 	if err != nil {
@@ -248,8 +243,6 @@ func (s *Store) fillCollections(ctx context.Context, ws string, cols []Collectio
 	return nil
 }
 
-// fillCollectionEnvs sets the collection's environments and the repos its deploys come from; it says
-// whether any of the environments is production.
 func fillCollectionEnvs(c *Collection, envs map[string]Environment, refs map[string]EnvRef) bool {
 	c.Environments, c.DeployRepos, c.Last = []EnvRef{}, []string{}, []EnvLast{}
 	hasProd := false
@@ -270,8 +263,6 @@ func fillCollectionEnvs(c *Collection, envs map[string]Environment, refs map[str
 	return hasProd
 }
 
-// fillCollectionSquares sets the squares of the collection's last ten batches and its last batch on
-// each environment.
 func (s *Store) fillCollectionSquares(ctx context.Context, ws string, c *Collection, refsCache *taskRefs) error {
 	batches, err := s.collectionBatches(ctx, ws, c.ID, 10)
 	if err != nil {
@@ -369,8 +360,6 @@ func normalizeInput(in CollectionInput) (Collection, error) {
 	return c, nil
 }
 
-// checkTargets: non-sandbox environments of the collection's project, or standalone ones of the
-// workspace.
 func (s *Store) checkTargets(ctx context.Context, ws, projectID string, ids []string) ([]string, error) {
 	out := []string{}
 	for _, id := range ids {
@@ -386,7 +375,6 @@ func (s *Store) checkTargets(ctx context.Context, ws, projectID string, ids []st
 	return out, nil
 }
 
-// resolveMembers turns case ids or keys into library (or archived) case ids of the project.
 func (s *Store) resolveMembers(ctx context.Context, ws, projectID string, refs []string) ([]Case, error) {
 	if len(refs) == 0 {
 		return []Case{}, nil
@@ -405,7 +393,6 @@ func (s *Store) resolveMembers(ctx context.Context, ws, projectID string, refs [
 		if c.State != StateLibrary && c.State != StateArchived {
 			return nil, apperr.Conflict("evidence.errors.case_not_library", "key", c.Key)
 		}
-		// Cases with no project run anywhere, as in migration 7.
 		if projectID != "" && c.ProjectID != "" && c.ProjectID != projectID {
 			return nil, apperr.Invalid("evidence.errors.collection_other_project", "key", c.Key)
 		}
@@ -457,11 +444,6 @@ func (s *Store) CreateCollection(ctx context.Context, ws, author, projectID stri
 	return s.GetCollection(ctx, ws, id)
 }
 
-// claimCollectionName refuses a name another collection of the project already has, ignoring case:
-// Corridas, the Colecciones menus and the Resumen tell collections apart only by name. A save that
-// keeps the collection's own name (prev, or only its case changed) passes, so two collections that
-// shared a name before this check can still be edited. The lock serializes two saves of the same
-// project until tx ends. The seeded defaults do not go through it.
 func (s *Store) claimCollectionName(ctx context.Context, tx *sql.Tx, ws, projectID, exceptID, prev, name string) error {
 	if prev != "" && strings.EqualFold(prev, name) {
 		return nil
@@ -482,9 +464,6 @@ func (s *Store) claimCollectionName(ctx context.Context, tx *sql.Tx, ws, project
 	return apperr.Conflict("evidence.errors.collection_name_taken", "name", taken)
 }
 
-// insertCollection puts a collection a person creates first (first), where Colecciones shows the
-// draft and the copy Duplicar makes, so it does not move to the bottom on the next load; the seeded
-// defaults go after the others.
 func (s *Store) insertCollection(ctx context.Context, tx *sql.Tx, ws, projectID, author string, c Collection, first bool) (string, error) {
 	q := `SELECT MAX(position) + 1 FROM evidence_collections WHERE workspace_id = ? AND project_id = ?`
 	if first {
@@ -494,7 +473,7 @@ func (s *Store) insertCollection(ctx context.Context, tx *sql.Tx, ws, projectID,
 	if err := tx.QueryRowContext(ctx, s.rb(q), ws, projectID).Scan(&pos); err != nil {
 		return "", apperr.Wrap(err, "evidence.errors.insert_collection")
 	}
-	position := int(pos.Int64) // 0 for the project's first collection (NULL)
+	position := int(pos.Int64)
 	id, now := newID(), time.Now().UTC()
 	_, err := tx.ExecContext(ctx, s.rb(`INSERT INTO evidence_collections (id, workspace_id, project_id, name, mode, trigger,
 		schedule, schedule_tz, environment_ids, on_fail, position, version, last_scheduled_at, created_by, updated_by,
@@ -520,8 +499,6 @@ func (s *Store) setMembers(ctx context.Context, tx *sql.Tx, collectionID, author
 	return nil
 }
 
-// UpdateCollection saves a draft over the version it was read at: a stale one is a conflict, and the
-// UI reloads keeping the draft.
 func (s *Store) UpdateCollection(ctx context.Context, ws, id, author string, version int, p CollectionPatch) (*Collection, error) {
 	cur, err := s.collectionRow(ctx, ws, id)
 	if err != nil {
@@ -549,7 +526,6 @@ func (s *Store) UpdateCollection(ctx context.Context, ws, id, author string, ver
 	now := time.Now().UTC()
 	last := cur.LastScheduledAt
 	if c.Schedule != cur.Schedule || c.ScheduleTZ != cur.ScheduleTZ || c.Trigger != cur.Trigger {
-		// A new schedule counts from now, not from the last tick of the old one.
 		last = &now
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -581,7 +557,6 @@ func (s *Store) UpdateCollection(ctx context.Context, ws, id, author string, ver
 	return s.GetCollection(ctx, ws, id)
 }
 
-// patchedInput is the stored collection with the patch's fields over it.
 func patchedInput(cur *Collection, p *CollectionPatch) CollectionInput {
 	in := CollectionInput{Name: cur.Name, Mode: cur.Mode, Trigger: cur.Trigger, Schedule: cur.Schedule,
 		ScheduleTZ: cur.ScheduleTZ, EnvironmentIDs: cur.EnvironmentIDs, OnFail: cur.OnFail}
@@ -605,7 +580,6 @@ func patchedInput(cur *Collection, p *CollectionPatch) CollectionInput {
 	return in
 }
 
-// Batches keep collection_id; their collection_name then reads empty.
 func (s *Store) DeleteCollection(ctx context.Context, ws, id string) error {
 	c, err := s.collectionRow(ctx, ws, id)
 	if err != nil {
@@ -617,7 +591,6 @@ func (s *Store) DeleteCollection(ctx context.Context, ws, id string) error {
 	return nil
 }
 
-// SetMembership applies the Colecciones menu at once and returns the body that undoes it.
 func (s *Store) SetMembership(ctx context.Context, ws, author string, caseRefs, add, remove []string) (*MembershipResult, error) {
 	if len(caseRefs) == 0 {
 		return nil, apperr.Invalid("evidence.errors.membership_no_cases")
@@ -663,8 +636,6 @@ func (s *Store) SetMembership(ctx context.Context, ws, author string, caseRefs, 
 	return res, nil
 }
 
-// checkCasesProject refuses a case of another project than the collection's; a collection or case with
-// no project fits anywhere.
 func checkCasesProject(col *Collection, cases []Case) error {
 	for i := range cases {
 		if col.ProjectID != "" && cases[i].ProjectID != "" && cases[i].ProjectID != col.ProjectID {
@@ -674,8 +645,6 @@ func checkCasesProject(col *Collection, cases []Case) error {
 	return nil
 }
 
-// applyMembership adds and removes the cases in one transaction; prod says which added-to collections
-// reach production.
 func (s *Store) applyMembership(ctx context.Context, m *membershipChange, cases []Case, add, remove, order []string,
 	prod map[string]bool) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -699,8 +668,6 @@ func (s *Store) applyMembership(ctx context.Context, m *membershipChange, cases 
 	return wrapCommit(tx.Commit())
 }
 
-// membershipCollections reads each named collection once, in order; a collection in mode all has no
-// members to change.
 func (s *Store) membershipCollections(ctx context.Context, ws string, ids []string) (map[string]*Collection, []string, error) {
 	cols := map[string]*Collection{}
 	order := []string{}
@@ -721,7 +688,6 @@ func (s *Store) membershipCollections(ctx context.Context, ws string, ids []stri
 	return cols, order, nil
 }
 
-// membershipChange collects what SetMembership did: the result and the keys of the cases it moved.
 type membershipChange struct {
 	res     *MembershipResult
 	changed map[string]bool
@@ -729,8 +695,6 @@ type membershipChange struct {
 	now     time.Time
 }
 
-// addMembers adds the cases to a collection; on one that reaches production, a case not safe for it
-// is listed as staging only.
 func (s *Store) addMembers(ctx context.Context, tx *sql.Tx, m *membershipChange, id string, cases []Case, prod bool) error {
 	for i := range cases {
 		r, err := tx.ExecContext(ctx, s.rb(`INSERT INTO evidence_collection_cases (collection_id, case_id, added_by, added_at)
@@ -765,7 +729,6 @@ func (s *Store) removeMembers(ctx context.Context, tx *sql.Tx, m *membershipChan
 	return nil
 }
 
-// bumpChangedCollections moves the version of each collection whose members changed.
 func (s *Store) bumpChangedCollections(ctx context.Context, tx *sql.Tx, m *membershipChange, order []string) error {
 	for _, id := range order {
 		if len(m.res.Added[id]) == 0 && len(m.res.Removed[id]) == 0 {
@@ -779,8 +742,6 @@ func (s *Store) bumpChangedCollections(ctx context.Context, tx *sql.Tx, m *membe
 	return nil
 }
 
-// membershipUndo is the request that reverts the change: the moved cases, removed from where they
-// were added and added back where they were removed.
 func membershipUndo(res *MembershipResult, cases []Case, changed map[string]bool, order []string) MembershipRequest {
 	undo := MembershipRequest{CaseIDs: []string{}, Add: []string{}, Remove: []string{}}
 	for i := range cases {
@@ -800,8 +761,6 @@ func membershipUndo(res *MembershipResult, cases []Case, changed map[string]bool
 	return undo
 }
 
-// EnsureDefaultCollections seeds "Smoke" and "Completa de noche" once per project. Completa de noche
-// starts with no environment: nothing runs against a real one until a person picks where.
 func (s *Store) EnsureDefaultCollections(ctx context.Context, ws, projectID, tz, locale string) error {
 	if projectID == "" || projectID == ProjectNone {
 		return nil
@@ -851,13 +810,11 @@ func (s *Store) EnsureDefaultCollections(ctx context.Context, ws, projectID, tz,
 	return nil
 }
 
-// ScheduledCollections: every schedule collection with somewhere to run.
 func (s *Store) ScheduledCollections(ctx context.Context) ([]Collection, error) {
 	//i18n:ignore SQL fragment
 	return s.collectionsWhere(ctx, `c.trigger = 'schedule' AND c.schedule <> '' AND jsonb_array_length(c.environment_ids) > 0`)
 }
 
-// DeployCollections: the deploy collections of these workspaces.
 func (s *Store) DeployCollections(ctx context.Context, workspaces []string) ([]Collection, error) {
 	if len(workspaces) == 0 {
 		return nil, nil
@@ -875,8 +832,6 @@ func (s *Store) MarkCollectionScheduled(ctx context.Context, id string, t time.T
 	return err
 }
 
-// AttachCollections lists, on each environment, the collections that target it, and derives the old
-// schedule fields from them for the project page cards.
 func (s *Store) AttachCollections(ctx context.Context, ws string, envs []Environment) error {
 	cols, err := s.collectionsWhere(ctx, `c.workspace_id = ?`, ws)
 	if err != nil {
@@ -903,8 +858,6 @@ func (s *Store) AttachCollections(ctx context.Context, ws string, envs []Environ
 	return nil
 }
 
-// CollectionCases lists a collection's cases for its detail: members in pick mode, every library case
-// of the project in mode all; by feature, then key.
 func (s *Store) CollectionCases(ctx context.Context, ws string, c *Collection) ([]CollectionCase, error) {
 	var where string
 	args := []any{ws}
@@ -940,7 +893,6 @@ func (s *Store) CollectionCases(ctx context.Context, ws string, c *Collection) (
 	return out, rows.Err()
 }
 
-// caseOutcome reads Case.Status as an outcome; nil without a result.
 func caseOutcome(status string, ran bool) *string {
 	if !ran {
 		return nil
@@ -953,7 +905,6 @@ func caseOutcome(status string, ran bool) *string {
 	return &nr
 }
 
-// TargetEnvironments: where a collection of the project may run, by label.
 func (s *Store) TargetEnvironments(ctx context.Context, ws, projectID string) ([]EnvRef, error) {
 	envs, err := s.envsWhere(ctx, `e.workspace_id = ? AND ((e.kind = 'project' AND e.project_id = ?) OR e.kind = 'standalone')`,
 		ws, projectID)

@@ -1,13 +1,9 @@
-// One CDP screencast per page, shared by the take's camera (evidence/capture.js) and the people
-// watching the live view. Chromium allows a single screencast per page: a second start would
-// replace the first's callback, so every consumer subscribes here instead.
-// Settings follow the most demanding subscriber (highest quality, largest width); a change restarts
-// the screencast. The last unsubscribe stops it, so nobody watching means no screencast.
+// One CDP screencast per page, shared by the take's camera and live viewers: Chromium allows one
+// per page and a second start replaces the first's callback. The last unsubscribe stops it.
 
 const hubs = new WeakMap();
 let running = 0;
 
-/** How many screencasts run right now, across pages (GET /health reports it). */
 export function runningScreencasts() {
   return running;
 }
@@ -27,7 +23,6 @@ class ScreencastHub {
     return this.#subs.size;
   }
 
-  /** The last frame the screencast sent (kept after it stops), or null. */
   get latest() {
     return this.#latest;
   }
@@ -103,7 +98,6 @@ class ScreencastHub {
   }
 }
 
-/** The page's hub, created on first use. */
 export function hubFor(page) {
   let hub = hubs.get(page);
   if (!hub) {

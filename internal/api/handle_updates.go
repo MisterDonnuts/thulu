@@ -78,8 +78,7 @@ func (s *Server) changePackage(st updatecheck.State, rel updatecheck.Release, lo
 	mode := s.updateMode()
 	f := changepkg.Facts{From: from, Mode: mode, Source: st.Source, Notes: rel.Notes, Locale: locale}
 	// In Docker the daemon gets deploy/.env whole (env_file), so a missing variable is missing from
-	// the install.
-	// In Kubernetes the new chart may set it, so it is not checked.
+	// the install. In Kubernetes the new chart may set it, so it is not checked.
 	if mode == modeDocker {
 		f.MissingEnv = []string{}
 		for _, k := range rel.Manifest.Requires {

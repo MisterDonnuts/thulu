@@ -38,8 +38,8 @@ type Options struct {
 	Keep          []string
 	Rollback      []string
 	RollbackUntil time.Time
-	// An image newer than Running is kept: an update pulls it before the configuration naming it
-	// reaches this process, so the running daemon must not remove it mid-pull.
+	// Images newer than Running stay: an update pulls them before this process sees the configuration
+	// naming them.
 	Running         string
 	ComposeProjects []string
 	Registries      []string
@@ -168,8 +168,7 @@ func (p *planner) indexImages(images []image.Summary) {
 	}
 }
 
-// The classic builder leaves untagged intermediate images whose only link to the build is their
-// parent.
+// The classic builder leaves untagged intermediate images linked to the build only by parent.
 func (p *planner) ownedImage(img *image.Summary, depth int) bool {
 	if kind, _, _ := p.cls.image(img); kind != "" {
 		return true
@@ -275,7 +274,6 @@ func (p *planner) planImages(images []image.Summary, containers []types.Containe
 		}
 		candidates = append(candidates, candidate{img: img, item: item, family: family})
 	}
-	// Second pass: whether a family kept anything is only known once every image is seen.
 	for i := range candidates {
 		c := &candidates[i]
 		var remove bool
@@ -309,9 +307,8 @@ type retention struct {
 	rollback     map[string]bool
 	rollbackLive bool
 	claimed      map[string]bool
-	// An image built after the newest one kept in its family is a pending update or another install
-	// on the
-	// same engine (e.g. a second compose stack), never an older version to prune.
+	// An image newer than the newest kept in its family is a pending update or another install on the
+	// same engine, never an old version to prune.
 	newestKept map[string]int64
 }
 
@@ -351,7 +348,6 @@ func (r *retention) keepReason(img *image.Summary) string {
 	return ""
 }
 
-// The version label covers images pulled by digest, which have no tag.
 func imageVersion(img *image.Summary) string {
 	for _, t := range tagRefs(img) {
 		if tag := splitRef(t).tag; tag != "" {
@@ -464,9 +460,8 @@ func (p *planner) volumeReason(v *volume.Volume) (string, bool) {
 	return "", false
 }
 
-// Attachment is read from containers, stopped ones included: a network's endpoint list only names
-// running ones,
-// and removing a stopped stack's network makes its next `start` fail.
+// Read from containers, stopped ones included: a network's endpoint list names only running ones,
+// and removing a stopped stack's network breaks its next `start`.
 func (p *planner) planNetworks(ctx context.Context, containers []types.Container) error {
 	list, err := p.api.NetworkList(ctx, network.ListOptions{})
 	if err != nil {
@@ -517,9 +512,8 @@ type Result struct {
 
 func (r *Result) Err() error { return errors.Join(r.Errors...) }
 
-// Containers go first so their images and networks are free. Images are never forced, so one a
-// container
-// started using since the plan was made refuses instead of going.
+// Containers go first to free their images and networks. Images are never forced, so one a
+// container started using after planning refuses to go.
 func Apply(ctx context.Context, api API, plan *Plan) Result {
 	var res Result
 	fail := func(err, wrapped error) bool {

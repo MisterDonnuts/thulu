@@ -15,7 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testpg"
 )
 
-// runCase queues one batch of the given cases on env and finishes each run with res.
 func runCase(t *testing.T, s *evidence.Store, ws, envID string, caseIDs []string, res evidence.RunResult) *evidence.Batch {
 	t.Helper()
 	ctx := context.Background()
@@ -101,7 +100,6 @@ func TestResultsArePerEnvironment(t *testing.T) {
 	if !again.Since.Equal(first.Since) || again.LastPassRunID == "" || breaks(t, s) != 1 {
 		t.Fatalf("streak: since %v -> %v, last pass %q", first.Since, again.Since, again.LastPassRunID)
 	}
-	// A canceled run is not_run: the band changes, the case does not.
 	bc, _ := s.CreateBatch(ctx, "ws", "ana", evidence.BatchSpec{EnvironmentID: prod.ID, CaseIDs: []string{c.ID}})
 	if _, err := s.CancelBatch(ctx, "ws", bc.ID); err != nil {
 		t.Fatal(err)
@@ -222,7 +220,6 @@ func TestMembershipAndUndo(t *testing.T) {
 	if ids, _ := s.CollectionCaseIDs(ctx, col.ID); len(ids) != 0 {
 		t.Fatalf("undo left %v", ids)
 	}
-	// A production env runs only the safe cases.
 	if _, err = s.SetMembership(ctx, "ws", "ana", []string{safe.Key, unsafe.Key}, []string{col.ID}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +272,6 @@ func TestProcessClosedRunsTheHookOnce(t *testing.T) {
 	seen := 0
 	svc := &evidence.Service{Store: s, OnBatchHandled: func(context.Context, *evidence.Batch) { seen++ }}
 	svc.ProcessClosed(context.Background())
-	// A restarted daemon (a new service) does not hand it over again.
 	(&evidence.Service{Store: s, OnBatchHandled: func(context.Context, *evidence.Batch) { seen++ }}).ProcessClosed(context.Background())
 	if seen != 1 {
 		t.Fatalf("hook ran %d times", seen)
@@ -348,7 +344,6 @@ func TestCandidatesDecideAndUndo(t *testing.T) {
 	if ids, _ := s.CollectionCaseIDs(ctx, col.ID); len(ids) != 0 {
 		t.Fatalf("undo left the membership: %v", ids)
 	}
-	// Approve again, then a run of the case makes the undo stale.
 	res, err = s.DecideCandidate(ctx, "ws", first.ID, "ana@x", evidence.Decision{Action: evidence.ActionApprove})
 	if err != nil {
 		t.Fatal(err)
@@ -367,8 +362,6 @@ func TestCandidatesDecideAndUndo(t *testing.T) {
 	}
 }
 
-// next_id is the row after the decided one in Por revisar's order (task that merged last first, then
-// by position), wrapping to the first pending row at the end.
 func TestDecideCandidateNextFollowsTheList(t *testing.T) {
 	s, _ := newStores(t)
 	ctx := context.Background()
@@ -395,7 +388,6 @@ func TestDecideCandidateNextFollowsTheList(t *testing.T) {
 		}
 		return ids
 	}
-	// Created first but merged earlier: listed last.
 	old := upsert("t-old", time.Now().Add(-48*time.Hour), "cart", "pay", "refund")
 	recent := upsert("t-new", time.Now().Add(-time.Hour), "login", "logout")
 	groups, _, err := s.ListCandidates(ctx, "ws", "p1", evidence.CandidatePending, time.Time{})
@@ -428,8 +420,6 @@ func TestDecideCandidateNextFollowsTheList(t *testing.T) {
 	}
 }
 
-// A feature named in the decision ("Nueva funcionalidad…") lives and dies with it: a refused decision
-// leaves none behind and undo deletes it while no case is filed under it.
 func TestDecisionNewFeatureUndo(t *testing.T) {
 	s, _ := newStores(t)
 	ctx := context.Background()
@@ -477,7 +467,6 @@ func TestDecisionNewFeatureUndo(t *testing.T) {
 	if got := features(); len(got) != 0 {
 		t.Fatalf("undo left the feature: %v", got)
 	}
-	// A feature that holds another case by the time of the undo stays.
 	if _, err = s.DecideCandidate(ctx, "ws", created[0].ID, "ana@x", evidence.Decision{Action: evidence.ActionApprove,
 		NewFeatureName: "Help", ByPerson: true}); err != nil {
 		t.Fatal(err)
@@ -511,8 +500,6 @@ func TestCandidateMergeIntoLibraryCase(t *testing.T) {
 	if err != nil || len(created) != 1 || created[0].Suggestion != evidence.SuggestMerge || created[0].MergeIntoCaseID != lib.ID {
 		t.Fatalf("duplicate not found: %+v %v", created, err)
 	}
-	// "Si lo fusionás" names where the case runs: a whole-library collection runs it without a
-	// member row, an empty pick collection does not.
 	mustProject(t, s.DB(), "ws", "p2", "blog", "")
 	for _, in := range []struct{ project, name, mode string }{
 		{"p1", "Nightly", evidence.ModeAll}, {"p1", "Smoke", ""}, {"p2", "Other", evidence.ModeAll},
@@ -651,7 +638,6 @@ func TestMigration7MovesSchedulesIntoCollections(t *testing.T) {
 	if err = db.QueryRow(`SELECT status || outcome FROM evidence_runs WHERE id = 'r2'`).Scan(&status); err != nil || status != "fail" {
 		t.Fatalf("an old run was rewritten: %q %v", status, err)
 	}
-	// Seeding is done for a project that already has migrated collections.
 	if err = s.EnsureDefaultCollections(ctx, "ws", "p1", "UTC", "en"); err != nil {
 		t.Fatal(err)
 	}

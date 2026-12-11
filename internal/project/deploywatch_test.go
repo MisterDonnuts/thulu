@@ -55,8 +55,6 @@ func TestValidateDeployWatchMenu(t *testing.T) {
 	}
 }
 
-// One watch per project, source and target: a second set updates it and keeps what the watch already
-// observed and the automation it owns.
 func TestDeployWatchUpsertAndObservation(t *testing.T) {
 	s := newTestStore(t)
 	ctx := t.Context()
@@ -71,7 +69,6 @@ func TestDeployWatchUpsertAndObservation(t *testing.T) {
 	if got, err := s.SwapDeployWatchAutomation(ctx, first.ID, "", "auto1"); err != nil || got != "auto1" {
 		t.Fatalf("swap onto an unarmed watch = %q, %v", got, err)
 	}
-	// A second writer that read the watch unarmed loses: the watch keeps the first automation.
 	if got, err := s.SwapDeployWatchAutomation(ctx, first.ID, "", "auto2"); err != nil || got != "auto1" {
 		t.Fatalf("losing swap = %q, %v, want auto1", got, err)
 	}
@@ -93,7 +90,6 @@ func TestDeployWatchUpsertAndObservation(t *testing.T) {
 		t.Errorf("a baseline observation set last_changed_at")
 	}
 
-	// A failed read keeps the last state and version.
 	if err := s.RecordDeployObservation(ctx, first.ID, DeployObservation{Error: "timeout", At: at}, false); err != nil {
 		t.Fatal(err)
 	}

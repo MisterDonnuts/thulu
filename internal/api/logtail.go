@@ -33,8 +33,8 @@ type logSource struct {
 }
 
 // A following log stream can end while the pod still runs (API server or kubelet restart, idle
-// proxy cut).
-// On EOF, ask the pod and reopen from the last emitted line if the agent is still running.
+// proxy cut). On EOF, ask the pod and reopen from the last emitted line if the agent is still
+// running.
 type podTail struct {
 	reader io.ReadCloser
 	state  func(context.Context) (kubeapi.LogReadiness, error)

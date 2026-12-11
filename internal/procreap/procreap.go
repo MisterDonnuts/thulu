@@ -1,6 +1,3 @@
-// Package procreap kills, inside a container, the processes a run or a chat turn left behind. It
-// finds them by a variable the run's commands carry in their environment, which a detached child
-// (setsid, nohup, a double fork) inherits and keeps.
 package procreap
 
 import "strings"
@@ -15,15 +12,9 @@ const (
 // TimeoutMs bounds one reap: three seconds of grace, five kill rounds, and the scans between them.
 const TimeoutMs = 20_000
 
-// Script is the reaper. In "run" mode it kills the processes whose environment holds
-// $OCTOPUS_REAP_VAR=$OCTOPUS_REAP_VALUE; in "any" mode those that hold $OCTOPUS_REAP_VAR with any
-// value; in "all" mode every one. It spares PID 1, the container's
-// main command (sleep infinity or tail -f /dev/null under the init, or the exec agent), every
-// session a pid file under the $OCTOPUS_REAP_KEEP glob names, and its own ancestry. Each pid is
-// checked by its start time before every signal, so a reused pid is never hit. TERM first, then
-// three seconds, then STOP+KILL rounds that rescan, because a dying server can fork again. It prints
-// one "reap" line per process it signals and one "survivor" line per process alive at the end. It
-// needs bash and /proc.
+// Script needs bash and /proc. It spares PID 1, the container's main command, sessions named by pid
+// files under $OCTOPUS_REAP_KEEP and its own ancestry, checks each pid's start time before every
+// signal so a reused pid is never hit, and rescans between kill rounds: a dying server can fork.
 func Script() string {
 	//i18n:ignore shell script run in a container
 	return `mode="$OCTOPUS_REAP_MODE"; var="$OCTOPUS_REAP_VAR"; val="$OCTOPUS_REAP_VALUE"; keepglob="$OCTOPUS_REAP_KEEP"
@@ -84,7 +75,6 @@ for t in $targets; do echo "survivor pid=${t%%:*} cmd=$(cmdof "${t%%:*}")"; done
 exit 0`
 }
 
-// Matching is the environment that makes Script kill what carries name=value.
 func Matching(name, value string) map[string]string {
 	return map[string]string{envMode: "run", envVar: name, envValue: value}
 }
@@ -95,24 +85,18 @@ func Carrying(name string) map[string]string {
 	return map[string]string{envMode: "any", envVar: name}
 }
 
-// All is the environment that makes Script kill every process it does not spare. keepGlob names the
-// pid files of process groups to spare; empty spares none.
 func All(keepGlob string) map[string]string {
 	return map[string]string{envMode: "all", envKeep: keepGlob}
 }
 
-// WithKeep adds the pid files to spare to a Matching environment.
 func WithKeep(env map[string]string, keepGlob string) map[string]string {
 	env[envKeep] = keepGlob
 	return env
 }
 
-// Line is one process Script reported.
 type Line struct {
-	// Survivor is a process still alive after every kill round.
 	Survivor bool
-	// Process is "pid=<pid> rss_kb=<kB> cmd=<command line>" (survivors carry no rss).
-	Process string
+	Process  string
 }
 
 func Parse(stdout string) []Line {

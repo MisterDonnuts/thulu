@@ -119,7 +119,7 @@ func TestAStoppedTurnKeepsTheSessionItStarted(t *testing.T) {
 	r, svc, c := queueRig(t)
 	r.docker.mu.Lock()
 	r.docker.preGate = `{"type":"system","subtype":"init","model":"opus","session_id":"sess-brief"}` + "\n"
-	r.docker.stdout = "" // killed: nothing comes after the stop
+	r.docker.stdout = ""
 	r.docker.mu.Unlock()
 	msg, _, err := svc.Post(t.Context(), c.ID, Post{Author: "ana@x.com", Text: "el brief de la grabación"})
 	if err != nil {
@@ -144,13 +144,10 @@ func TestAStoppedTurnKeepsTheSessionItStarted(t *testing.T) {
 	}
 }
 
-// A turn stopped before the engine named its session leaves the chat with none: the next turn
-// reads the conversation so far (the brief first) before its own message, instead of a bare "Seguí".
-// A turn that resumes a session reads only its message.
 func TestATurnWithoutASessionReadsTheChatSoFar(t *testing.T) {
 	r, svc, c := queueRig(t)
 	r.docker.mu.Lock()
-	r.docker.stdout = "" // stopped before the engine printed anything
+	r.docker.stdout = ""
 	r.docker.mu.Unlock()
 	if _, _, err := svc.Post(t.Context(), c.ID, Post{Author: "ana@x.com", Text: "el brief: grabá la portada de example.org"}); err != nil {
 		t.Fatal(err)

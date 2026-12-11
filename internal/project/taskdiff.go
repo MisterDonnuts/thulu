@@ -12,15 +12,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// What the Cambios tab of a task reads: the task branch against its merge base with the default
-// branch, from the project's clone in the daemon (never from a worktree's agent-writable .git).
-
 type TaskDiffMode int
 
 const (
-	DiffStat TaskDiffMode = iota // counters, flags and blobs; no patches
-	DiffFull                     // patches within the caps
-	DiffPath                     // one file, only the total cap
+	DiffStat TaskDiffMode = iota
+	DiffFull
+	DiffPath
 )
 
 const (
@@ -33,7 +30,6 @@ const (
 	diffPathsPerCall = 200
 )
 
-// Why a file has no patch in a full response.
 const (
 	OmittedBinary    = "binary"
 	OmittedGenerated = "generated"
@@ -42,20 +38,15 @@ const (
 	OmittedBudget    = "budget"
 )
 
-// ErrCodeOnRunner: the project's code lives only on a runner's machine, so the daemon has no clone
-// to read a diff from. Returned with the project's name; match it with errors.Is.
 var ErrCodeOnRunner = apperr.Precondition("project.errors.runner_code_on_runner", "name", "")
 
 type TaskDiffOpts struct {
 	Mode TaskDiffMode
 	// Optional commit (full or abbreviated SHA) to diff from instead of the merge base. The caller
 	// checks it exists (CommitExists).
-	From string
-	Path string // DiffPath only
-	// path -> lock, from task_locked_files (the API fills it).
+	From   string
+	Path   string
 	Locked map[string]LockedPath
-	// Shared patch budget across the projects of one response (bytes / files left). Nil gets a
-	// fresh one.
 	Budget *DiffBudget
 }
 
@@ -63,17 +54,16 @@ type LockedPath struct{ Stage, BlobSHA string }
 
 type DiffBudget struct{ Bytes, Files int }
 
-// NewDiffBudget is the total budget of one full response.
 func NewDiffBudget() *DiffBudget {
 	return &DiffBudget{Bytes: diffTotalMaxBytes, Files: diffTotalMaxFiles}
 }
 
 type TaskDiffFile struct {
 	Path          string `json:"path"`
-	Status        string `json:"status"` // "A" | "M" | "D" | "T" (type change)
+	Status        string `json:"status"`
 	Added         int    `json:"added"`
 	Deleted       int    `json:"deleted"`
-	Blob          string `json:"blob"` // blob at head, "" when deleted; the client's "Visto" key
+	Blob          string `json:"blob"`
 	Binary        bool   `json:"binary"`
 	OldSize       int64  `json:"old_size"`
 	NewSize       int64  `json:"new_size"`
@@ -82,11 +72,9 @@ type TaskDiffFile struct {
 	LockedStage   string `json:"locked_stage,omitempty"`
 	LockedChanged bool   `json:"locked_changed"`
 	Truncated     bool   `json:"truncated"`
-	// Why there is no patch: "" (there is one, or stat mode), "binary", "generated", "deleted",
-	// "too_large", "budget".
-	Omitted    string `json:"omitted,omitempty"`
-	ShownLines int    `json:"shown_lines"`
-	Patch      string `json:"patch,omitempty"`
+	Omitted       string `json:"omitted,omitempty"`
+	ShownLines    int    `json:"shown_lines"`
+	Patch         string `json:"patch,omitempty"`
 }
 
 type TaskDiff struct {
@@ -98,16 +86,12 @@ type TaskDiff struct {
 	FromRebased    bool
 	Commits        int
 	Added, Deleted int
-	// Some file lost its patch to the total budget.
-	Truncated bool
-	Files     []TaskDiffFile
+	Truncated      bool
+	Files          []TaskDiffFile
 }
 
-// DiffRefs is what the ETag and the cache key need: the task branch's head, the default branch's
-// commit and their merge base, all full SHAs.
 type DiffRefs struct{ Head, Default, Base string }
 
-// TaskDiffRefs resolves head, default commit and merge base only (three cheap git calls).
 func (s *Store) TaskDiffRefs(ctx context.Context, projectID, rootTaskID string) (DiffRefs, error) {
 	proj, g, err := s.diffRepo(ctx, projectID, rootTaskID)
 	if err != nil {
@@ -131,7 +115,6 @@ func (s *Store) TaskDiff(ctx context.Context, projectID, rootTaskID string, refs
 	return d, nil
 }
 
-// CommitExists reports whether commit names a commit in the project's clone.
 func (s *Store) CommitExists(ctx context.Context, projectID, commit string) bool {
 	if !commitish(commit) {
 		return false
@@ -145,7 +128,6 @@ func (s *Store) CommitExists(ctx context.Context, projectID, commit string) bool
 	return err == nil
 }
 
-// RepoMergeBase is the merge base of a and b in the project's clone; "" on error.
 func (s *Store) RepoMergeBase(ctx context.Context, projectID, a, b string) string {
 	if !commitish(a) || !commitish(b) {
 		return ""
@@ -179,14 +161,10 @@ func (s *Store) diffRepo(ctx context.Context, projectID, rootTaskID string) (*Pr
 	return proj, ctxGit{ctx: ctx, g: repoGit(proj.Path)}, nil
 }
 
-// diffExec runs one git command and returns its raw output. The daemon's clone and a runner's
-// mirror both read diffs through localGitExec (repoGit), so the hardened config and the output
-// format are the same on both sides.
 type diffExec interface {
 	OutputContext(ctx context.Context, dir string, args ...string) (string, error)
 }
 
-// ctxGit binds an executor to a deadline: every git call of the diff endpoint is bounded.
 type ctxGit struct {
 	ctx context.Context
 	g   diffExec
@@ -200,8 +178,6 @@ func resolveDiffRefs(ctx context.Context, exec diffExec, dir, rootTaskID, defaul
 	return resolveBranchRefs(ctx, exec, dir, taskBranchName(rootTaskID), defaultBranch)
 }
 
-// resolveBranchRefs is resolveDiffRefs for a branch named by the caller: a runner reads the branch
-// its job names.
 func resolveBranchRefs(ctx context.Context, exec diffExec, dir, branch, defaultBranch string) (DiffRefs, error) {
 	g := ctxGit{ctx: ctx, g: exec}
 	out, err := g.Output(dir, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch+"^{commit}")
@@ -259,8 +235,6 @@ func readTaskDiff(ctx context.Context, exec diffExec, dir string, refs DiffRefs,
 	return d, nil
 }
 
-// fromRebased tells whether the branch moved onto a new base since the approval at from: their
-// merge bases with the default branch differ.
 func fromRebased(g ctxGit, dir, from string, refs DiffRefs) bool {
 	if refs.Default == "" {
 		return false
@@ -269,7 +243,6 @@ func fromRebased(g ctxGit, dir, from string, refs DiffRefs) bool {
 	return err != nil || strings.TrimSpace(fromBase) != refs.Base
 }
 
-// readHeadFacts fills the commit count of the branch and the time of its head commit.
 func readHeadFacts(g ctxGit, dir string, refs DiffRefs, d *TaskDiff) error {
 	out, err := g.Output(dir, "rev-list", "--count", refs.Base+".."+refs.Head)
 	if err != nil {
@@ -278,7 +251,6 @@ func readHeadFacts(g ctxGit, dir string, refs DiffRefs, d *TaskDiff) error {
 	if n, err := strconv.Atoi(strings.TrimSpace(out)); err == nil {
 		d.Commits = n
 	}
-	// The time is decoration: a failure leaves it zero and the tab prints no date.
 	if out, err := g.Output(dir, "show", "-s", "--format=%cI", refs.Head); err == nil {
 		if at, err := time.Parse(time.RFC3339, strings.TrimSpace(out)); err == nil {
 			d.HeadAt = at.UTC()
@@ -287,8 +259,6 @@ func readHeadFacts(g ctxGit, dir string, refs DiffRefs, d *TaskDiff) error {
 	return nil
 }
 
-// readFileStats lists the files changed from left to head with their counts, status, blob,
-// binary sizes, generated mark and lock.
 func readFileStats(g ctxGit, dir, left string, refs DiffRefs, locked map[string]LockedPath) ([]TaskDiffFile, error) {
 	raw, err := g.Output(dir, "diff", "--numstat", "-z", "--no-renames", left, refs.Head, "--")
 	if err != nil {
@@ -342,8 +312,6 @@ func readFileStats(g ctxGit, dir, left string, refs DiffRefs, locked map[string]
 	return files, nil
 }
 
-// readOnePath answers "Cargar este archivo": the file's whole patch, with the total cap only. A
-// path outside the range comes back with no files, which the API turns into a 404.
 func readOnePath(g ctxGit, dir, left, head string, opts TaskDiffOpts, d TaskDiff) (TaskDiff, error) {
 	if opts.Path == "" {
 		return d, nil
@@ -389,8 +357,6 @@ func readOnePath(g ctxGit, dir, left, head string, opts TaskDiffOpts, d TaskDiff
 	return d, nil
 }
 
-// fillPatches gives each file its capped patch, walking files in numstat order against the
-// response's shared budget. Files are always listed; only patches are dropped.
 func fillPatches(g ctxGit, dir, left, head string, d *TaskDiff, budget *DiffBudget) error {
 	if budget == nil {
 		budget = NewDiffBudget()
@@ -411,7 +377,6 @@ func fillPatches(g ctxGit, dir, left, head string, d *TaskDiff, budget *DiffBudg
 	return nil
 }
 
-// markOmitted sets why a file gets no patch in full mode and reports whether it got a reason.
 func markOmitted(f *TaskDiffFile) bool {
 	switch {
 	case f.Binary:
@@ -429,8 +394,6 @@ func markOmitted(f *TaskDiffFile) bool {
 	return true
 }
 
-// fillChunk reads the patches of the files at the indexes in chunk with one git diff and keeps
-// each while the budget lasts.
 func fillChunk(g ctxGit, dir, left, head string, d *TaskDiff, chunk []int, budget *DiffBudget) error {
 	if budget.Bytes <= 0 || budget.Files <= 0 {
 		for _, i := range chunk {
@@ -531,8 +494,6 @@ func splitPatch(raw string) []string {
 	return chunks
 }
 
-// Each chunk must name its path in the header. A quoted header (a path with special characters)
-// is accepted on order alone.
 func pairs(chunks, paths []string) bool {
 	if len(chunks) != len(paths) {
 		return false
@@ -549,10 +510,9 @@ func pairs(chunks, paths []string) bool {
 	return true
 }
 
-// capPatch keeps a file patch within maxLines changed lines and maxBytes: the header lines stay,
-// whole hunks stay while they fit, and the hunk that crosses a cap is cut with its @@ header
-// rewritten to the counts of the lines kept. "\ No newline at end of file" counts toward neither
-// side. shown is the number of changed lines kept.
+// capPatch keeps header lines and whole hunks while they fit; the hunk that crosses a cap is cut
+// and its @@ header rewritten to the kept counts. "\ No newline at end of file" counts toward
+// neither side.
 func capPatch(patch string, maxLines, maxBytes int) (out string, shown int, truncated bool) {
 	if patch == "" {
 		return "", 0, false
@@ -578,7 +538,6 @@ func capPatch(patch string, maxLines, maxBytes int) (out string, shown int, trun
 			shown += h.changes
 			continue
 		}
-		// This hunk crosses a cap: keep its lines while they fit, then stop.
 		header, kept := cutHunk(h, maxLines-shown, maxBytes-size)
 		if len(kept) > 0 {
 			writeLines(&b, []string{header})
@@ -593,7 +552,7 @@ func capPatch(patch string, maxLines, maxBytes int) (out string, shown int, trun
 type patchHunk struct {
 	header  string
 	body    []string
-	bytes   int // header and body, newlines included
+	bytes   int
 	changes int
 }
 
@@ -616,8 +575,6 @@ func splitHunks(lines []string) []patchHunk {
 	return out
 }
 
-// cutHunk keeps the head of a hunk within lineRoom changed lines and byteRoom bytes, header
-// included, and rewrites the header to the counts kept. No kept change means nothing to keep.
 func cutHunk(h patchHunk, lineRoom, byteRoom int) (header string, kept []string) {
 	oldStart, newStart, ctx, ok := parseHunkHeader(h.header)
 	if !ok {
@@ -666,7 +623,6 @@ func endOnContext(kept []string) []string {
 	return kept
 }
 
-// hunkSides counts the old and new lines of a hunk body; "\ No newline" counts toward neither.
 func hunkSides(body []string) (o, n int) {
 	for _, l := range body {
 		if l == "" || l[0] != '+' && l[0] != '\\' {
@@ -706,7 +662,6 @@ func writeLines(b *strings.Builder, lines []string) {
 
 func isChange(l string) bool { return l != "" && (l[0] == '+' || l[0] == '-') }
 
-// "@@ -a[,o] +b[,n] @@ ctx": the starts and the trailing context text.
 func parseHunkHeader(h string) (oldStart, newStart int, ctx string, ok bool) {
 	rest, found := strings.CutPrefix(h, "@@ -")
 	if !found {
@@ -732,7 +687,6 @@ func parseHunkHeader(h string) (oldStart, newStart int, ctx string, ok bool) {
 	return oldStart, newStart, ctx, true
 }
 
-// parseNameStatus reads `git diff --name-status -z --no-renames`: "<status>\0<path>\0" pairs.
 func parseNameStatus(raw string) map[string]string {
 	out := map[string]string{}
 	parts := strings.Split(raw, "\x00")
@@ -751,7 +705,6 @@ type treeEntry struct {
 	size int64
 }
 
-// lsTreeSizes reads blob and size of each path at commit (`ls-tree -r -l -z --full-tree`).
 func lsTreeSizes(g ctxGit, dir, commit string, paths []string) (map[string]treeEntry, error) {
 	out := map[string]treeEntry{}
 	for start := 0; start < len(paths); start += diffPathsPerCall {
@@ -762,7 +715,6 @@ func lsTreeSizes(g ctxGit, dir, commit string, paths []string) (map[string]treeE
 			return nil, err
 		}
 		for _, entry := range strings.Split(raw, "\x00") {
-			// "<mode> <type> <sha> <size>\t<path>"
 			meta, p, ok := strings.Cut(entry, "\t")
 			if !ok {
 				continue
@@ -782,7 +734,6 @@ func lsTreeSizes(g ctxGit, dir, commit string, paths []string) (map[string]treeE
 	return out, nil
 }
 
-// Lockfiles and minified bundles nobody reads in a review.
 var generatedNames = map[string]bool{
 	"package-lock.json": true, "npm-shrinkwrap.json": true, "yarn.lock": true, "pnpm-lock.yaml": true,
 	"bun.lock": true, "go.sum": true, "Cargo.lock": true, "poetry.lock": true, "uv.lock": true,
@@ -794,10 +745,9 @@ func generatedByName(p string) bool {
 	return generatedNames[base] || strings.HasSuffix(base, ".min.js") || strings.HasSuffix(base, ".min.css")
 }
 
-// generatedPaths marks a file generated by name or by linguist-generated in the .gitattributes of
-// base (the default branch's side), never of head: an agent could otherwise fold its own source
-// files away from the reviewer. check-attr --source needs git >= 2.40; an older git falls back to
-// the names alone.
+// linguist-generated is read from base's .gitattributes, never head's: an agent could otherwise
+// hide its own files from the reviewer. check-attr --source needs git >= 2.40; older git falls back
+// to the names alone.
 func generatedPaths(g ctxGit, dir, base string, paths []string) map[string]bool {
 	out := map[string]bool{}
 	for _, p := range paths {
@@ -812,7 +762,6 @@ func generatedPaths(g ctxGit, dir, base string, paths []string) map[string]bool 
 		if err != nil {
 			return out
 		}
-		// "<path>\0<attribute>\0<info>\0" per path.
 		parts := strings.Split(raw, "\x00")
 		for i := 0; i+2 < len(parts); i += 3 {
 			if v := parts[i+2]; v == "set" || v == "true" {

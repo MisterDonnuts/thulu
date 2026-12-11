@@ -1,20 +1,10 @@
-# SaaS mode on one dedicated node: k3s with its bundled Traefik, Kata
-# (kata-clh) for every agent, sandbox and chat pod, Postgres in-cluster, and
-# sign-in through an OIDC provider. The requests and limits below are an
-# example sizing; scale them to your node.
-#
-#   helm upgrade --install octopus deploy/helm/octopus -n octopus \
-#     -f deploy/helm/octopus/values-saas.example.yaml -f my-overrides.yaml
-#
-# No secret lives in this file. The chart reads them from two Secrets you
-# create before installing:
-#   octopus-secrets   OCTOPUS_JWT_SECRET, OCTOPUS_SECRETBOX_KEY,
-#                     OCTOPUS_METRICS_TOKEN, OCTOPUS_OIDC_ISSUER,
-#                     OCTOPUS_OIDC_CLIENT_ID, OCTOPUS_OIDC_CLIENT_SECRET,
-#                     OCTOPUS_OIDC_NAME
-#   octopus-database  OCTOPUS_DATABASE_URL
-#
-# Replace every thulu.example.com with your host.
+# SaaS mode on one dedicated node: k3s with its bundled Traefik, Kata for every
+# agent, sandbox and chat pod, Postgres in-cluster, OIDC sign-in. Requests and
+# limits are an example sizing. No secret lives here; create before installing:
+# octopus-secrets   OCTOPUS_JWT_SECRET, OCTOPUS_SECRETBOX_KEY, OCTOPUS_METRICS_TOKEN,
+#                   OCTOPUS_OIDC_ISSUER, OCTOPUS_OIDC_CLIENT_ID, OCTOPUS_OIDC_CLIENT_SECRET,
+#                   OCTOPUS_OIDC_NAME
+# octopus-database  OCTOPUS_DATABASE_URL
 
 image:
   # For images imported into containerd. Never "latest": the kubelet would try
@@ -26,14 +16,10 @@ image:
 
 config:
   domain: thulu.example.com
-  # With Traefik on the host network, its connections to the daemon pod come from the node's cni0 bridge address.
-  # Check it with `ip -4 addr show cni0`; on a single k3s node it is 10.42.0.1.
-  # Trusting that one address is safe: agent pods cannot use the host network
-  # (admission policy + restricted Pod Security) and a TCP source address
-  # cannot be forged. Never expose the daemon through a NodePort or a
-  # LoadBalancer Service: that traffic is masqueraded and also arrives from
-  # 10.42.0.1, so a client could then set its own X-Forwarded-For.
-  # "private" would trust every pod, agents included.
+  # Traefik on the host network reaches the daemon from the node's cni0 address
+  # (`ip -4 addr show cni0`). Trusting it is safe only because agent pods cannot use
+  # the host network. Never expose the daemon through a NodePort or LoadBalancer:
+  # that traffic is masqueraded to the same address and could forge X-Forwarded-For.
   trustedProxies: "10.42.0.1/32"
   sso:
     # Each person founds a workspace of their own. Who gets in at all is the
@@ -145,28 +131,17 @@ extraEnv:
   OCTOPUS_TENANT_EGRESS_MODE: open
   OCTOPUS_TENANT_PRIVATE_CIDRS: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10"
 
-  # Per workspace. The quota budgets what pods reserve (their requests), not
-  # their ceilings: a pod rarely runs at its limit. What one pod reserves under
-  # Kata:
-  #   agent or chat with its browser  1 CPU, 1.7 GiB  (ceiling 3.25 CPU, 7.7 GiB)
-  #   sandbox                         0.5 CPU, 0.7 GiB (ceiling 2.25 CPU, 6.2 GiB)
-  # (the browser sidecar adds 0.5 CPU / 1 GiB, Kata's microVM 0.25 CPU / 160 MiB.)
-  # 6 CPU and 16 GiB reserved fit a chat plus three tasks with their sandboxes.
-  # CPU ceilings are not summed: CPU is throttled, never killed, and Kata
-  # sizes each microVM from its pod's own limit. Memory ceilings are, as an
-  # overcommit cap below the node's memory. A pod the quota has no room for
-  # waits in the workspace's line and starts when another pod ends
-  # (agent.max_queue_minutes). Any one container tops out at 2 CPU and 6 GiB.
+  # Per workspace. The quota budgets what pods reserve (requests), not their
+  # ceilings. CPU ceilings are not summed (CPU is throttled, never killed); memory
+  # ceilings are, as an overcommit cap below the node's memory. A pod with no room
+  # waits in the workspace's line until another pod ends (agent.max_queue_minutes).
   OCTOPUS_TENANT_QUOTA_PODS: "10"
   OCTOPUS_TENANT_QUOTA_CPU_REQUESTS: "6"
   OCTOPUS_TENANT_QUOTA_MEMORY_REQUESTS: 16Gi
   OCTOPUS_TENANT_QUOTA_MEMORY: 24Gi  # keep it below the node's memory
-  # Storage is the task worktrees' budget, 10Gi per task. A task keeps its
-  # claim until it is done, even while its sandbox is evicted, so a workspace
-  # holds more claims than pods: 60Gi is six tasks in flight. The 20Gi
-  # dependency cache (OCTOPUS_SANDBOX_CACHE_SIZE) is added on top, so the
-  # namespace's requests.storage ends up at 80Gi. local-path does not enforce
-  # claim sizes; this is accounting, the node's disk is the real limit.
+  # Storage is the task worktrees' budget. A task keeps its claim until it is done,
+  # even while its sandbox is evicted. OCTOPUS_SANDBOX_CACHE_SIZE adds to the
+  # namespace's requests.storage. local-path does not enforce claim sizes.
   OCTOPUS_TENANT_QUOTA_STORAGE: 60Gi
   OCTOPUS_SANDBOX_CACHE_SIZE: 20Gi
   OCTOPUS_TENANT_LIMIT_MAX_CPU: "2"

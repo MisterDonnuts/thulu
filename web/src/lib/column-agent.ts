@@ -74,7 +74,6 @@ export function columnAgentText(stage: Stage, state: ColumnAgent): string {
   });
 }
 
-// A column's own default agent covers it even when no project template names one.
 export function waitsForPerson(
   state: ColumnAgent,
   stage: Pick<Stage, "default_agent"> = {},

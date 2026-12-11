@@ -64,8 +64,6 @@ export interface TaskQuestion {
   answered_at?: string;
   delivery?: string;
   created_at?: string;
-  // The daemon sets it on an open non-blocking question whose stage the task left: the task goes on
-  // with this default until somebody answers.
   provisional_default?: string;
 }
 
@@ -92,7 +90,6 @@ export interface QuestionDraft {
   selected: string[][];
   other: string[];
   note: string;
-  // The note box starts folded behind "Add a note"; this keeps it open across re-renders.
   noteOpen?: boolean;
 }
 
@@ -188,7 +185,6 @@ export function recordedAnswer(q: TaskQuestion): AnswerBody {
 }
 
 export function questionSig(q: TaskQuestion): string {
-  // The default turns provisional when the task leaves the stage: the card must redraw then too.
   return `${q.id}:${q.status}:${q.answered_at ?? ""}:${q.delivery ?? ""}:${q.provisional_default ? "p" : ""}`;
 }
 

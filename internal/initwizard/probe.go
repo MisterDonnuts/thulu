@@ -147,9 +147,8 @@ func ImagePresent(ctx context.Context, ref string) bool {
 	return exec.CommandContext(ctx, "docker", "image", "inspect", ref).Run() == nil
 }
 
-// The socket's group differs per host (991 Colima, 999 most Linux) and on macOS lives inside the
-// VM,
-// so only a container mounting it can read it; a wrong GID crash-loops the unprivileged daemon.
+// The socket's group differs per host and on macOS lives inside the VM, so only a container
+// mounting it can read it; a wrong GID crash-loops the unprivileged daemon.
 func DockerSocketGID(ctx context.Context, image string) string {
 	if strings.TrimSpace(image) == "" {
 		return ""

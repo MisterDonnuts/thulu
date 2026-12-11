@@ -8,10 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// An install writes the flow's names in the installer's locale. A stored name that still equals
-// what the flow ships in some locale reads in the viewer's; one a person renamed stays as written.
-
-// LocalizeBoard renders the board's label and description in locale when they are the flow's own.
 func (f *FlowItem) LocalizeBoard(b stagepkg.BoardInfo, locale string) stagepkg.BoardInfo {
 	b.Label = relabel(b.Label, locale, func(l string) string { return pick(f.Labels, l, f.Label) })
 	b.Description = relabel(b.Description, locale, func(l string) string {
@@ -20,7 +16,6 @@ func (f *FlowItem) LocalizeBoard(b stagepkg.BoardInfo, locale string) stagepkg.B
 	return b
 }
 
-// LocalizeStages returns a copy of stages with the flow's column and approval names in locale.
 func (f *FlowItem) LocalizeStages(stages []types.StageInfo, locale string) []types.StageInfo {
 	out := make([]types.StageInfo, len(stages))
 	copy(out, stages)
@@ -37,7 +32,6 @@ func (f *FlowItem) LocalizeStages(stages []types.StageInfo, locale string) []typ
 	return out
 }
 
-// LocalizeTypes renders the flow's task type names in locale, in place.
 func (f *FlowItem) LocalizeTypes(tt []stagepkg.TaskTypeInfo, locale string) {
 	for i := range tt {
 		ft := f.taskType(tt[i].ID)
@@ -68,7 +62,6 @@ func localizeApprovals(stored []types.ApprovalRequirement, shipped []FlowApprova
 	return out
 }
 
-// relabel returns render(locale) when stored equals render(l) for some locale l, else stored.
 func relabel(stored, locale string, render func(locale string) string) string {
 	if stored == "" {
 		return stored

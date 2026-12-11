@@ -1,5 +1,3 @@
-// Nuevo caso's calls: the recording of a new case, its chat turn and the live view's URL.
-
 import { api } from "../api";
 import { apiBase } from "../auth";
 import type {

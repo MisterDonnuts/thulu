@@ -11,10 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// resolveAssignments layers who runs each stage of a new task, lowest first: the column's default
-// agent, the projects' stage templates, the task type's agent on that board (an empty name clears
-// the stage), and what the request names. The type beats the project so a feature does not inherit
-// the release agent a project template puts on the release column.
 func resolveAssignments(b stagepkg.Boards, boardID, typeID string, templates, request map[task.Stage]string) map[task.Stage]string {
 	columns, byType := stagepkg.BoardAgents(b, boardID, typeID)
 	out := map[task.Stage]string{}
@@ -35,8 +31,8 @@ func resolveAssignments(b stagepkg.Boards, boardID, typeID string, templates, re
 	return out
 }
 
-// First project wins on a stage both name. The second result names a project the caller cannot
-// see, reported exactly like a missing one.
+// First project wins on a stage both name. The second result names a project the caller cannot see,
+// reported exactly like a missing one.
 func (s *Server) projectStageTemplates(r *http.Request, projectIDs []string) (map[task.Stage]string, string) {
 	wid, unrestricted := s.callerWorkspace(r)
 	out := map[task.Stage]string{}
@@ -58,7 +54,6 @@ func addTemplate(out map[task.Stage]string, template map[string]string) {
 	}
 }
 
-// For a task that already exists: its projects were checked when they were attached.
 func (s *Server) taskStageTemplates(ctx context.Context, projectIDs []string) map[task.Stage]string {
 	out := map[task.Stage]string{}
 	if s.projectStore == nil {
@@ -72,10 +67,6 @@ func (s *Server) taskStageTemplates(ctx context.Context, projectIDs []string) ma
 	return out
 }
 
-// retypeAssignments swaps a task's agents when its type changes on the same board: each stage where
-// some type of the board sets its own agent, and where the task still has what the old type gave
-// it, gets what the new type gives. An assignment someone changed by hand stays. A request that
-// sends its own stage_assignments decides alone.
 func (s *Server) retypeAssignments(ctx context.Context, prev *task.Task, p *task.Patch) {
 	if p.TypeID == nil || *p.TypeID == prev.TypeID || p.StageAssignments != nil {
 		return
@@ -112,8 +103,6 @@ func (s *Server) retypeAssignments(ctx context.Context, prev *task.Task, p *task
 	}
 }
 
-// checkColumnAgent refuses a default agent the board's workspace does not have, or one that does
-// not run in that stage. Empty clears the default and always passes.
 func (s *Server) checkColumnAgent(workspaceID string, stage types.Stage, agent string) error {
 	if agent == "" {
 		return nil
@@ -128,8 +117,6 @@ func (s *Server) checkColumnAgent(workspaceID string, stage types.Stage, agent s
 	return nil
 }
 
-// checkTypeAgents checks the agents a type list sets that differ from what the board has now, so
-// an agent deleted since does not block saving an unrelated change.
 func (s *Server) checkTypeAgents(workspaceID string, incoming, current []stagepkg.TaskTypeInfo) error {
 	had := make(map[string]map[types.Stage]string, len(current))
 	for i := range current {
@@ -149,7 +136,6 @@ func (s *Server) checkTypeAgents(workspaceID string, incoming, current []stagepk
 	return nil
 }
 
-// checkStageAgents checks the default agents a stage list sets that differ from the board's.
 func (s *Server) checkStageAgents(workspaceID string, incoming, current []types.StageInfo) error {
 	had := make(map[types.Stage]string, len(current))
 	for i := range current {

@@ -40,8 +40,6 @@ type Flag struct {
 	ResolvedAt   *time.Time      `json:"resolved_at,omitempty"`
 }
 
-// The flags API is a compatibility alias over task_approvals for two minors (see approvals.go).
-
 func flagFromApproval(a *Approval) Flag {
 	f := Flag{
 		ID: a.ID, TaskID: a.TaskID, Kind: FlagKind(a.Key), Label: a.Label, Payload: a.Payload,
@@ -144,8 +142,6 @@ type FlagPatch struct {
 	ResolvedNote *string `json:"resolved_note,omitempty"`
 }
 
-// Does not run what a decision triggers; callers that can move the task must use
-// Dispatcher.DecideApproval.
 func (s *Store) UpdateFlag(ctx context.Context, id string, p FlagPatch) (*Flag, error) {
 	a, err := s.GetApproval(ctx, id)
 	if err != nil {

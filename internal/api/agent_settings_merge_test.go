@@ -12,9 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testpg"
 )
 
-// A PUT that names only mcp_by_stage once reset the refiner's turns from 80 to the default 20 and
-// dropped its skills and auditor. A key the body leaves out keeps its stored value; a key it sends
-// empty still clears it.
 func TestPutAgentSettingsKeepsWhatTheBodyLeavesOut(t *testing.T) {
 	store, err := agentstore.New(testpg.New(t))
 	if err != nil {
@@ -138,7 +135,6 @@ func TestMergeSettingsBodyReplacesNamedKeysWhole(t *testing.T) {
 	}
 }
 
-// The compose path (no agent store) merges the same way.
 func TestIntegration_AgentSettings_PartialPutKeepsComposeLabels(t *testing.T) {
 	srv, h := newIntegrationServer(t)
 	token := registerCatalogOperator(t, h, "agsmerge@test.com", "AM", "SecurePassword1")

@@ -1,13 +1,3 @@
-// Package logx provides small helpers for the project's error-handling policy.
-//
-// Thulu treats most ignored errors as a code smell. When an operation's
-// failure is genuinely non-actionable but still worth a trace — best-effort
-// cleanup in an error path, a fire-and-forget metadata update — use [Warn]
-// instead of discarding the error with a blank assignment. This keeps a signal
-// in the logs without forcing callers to handle something they cannot act on,
-// and avoids scattering //nolint:errcheck directives across the codebase.
-//
-// If a caller can do something useful with the error, return it instead.
 package logx
 
 import (

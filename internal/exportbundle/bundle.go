@@ -61,7 +61,7 @@ type BoardSection struct {
 type ProjectSection struct {
 	Project      project.Project `json:"project"`
 	Environments []EnvSection    `json:"environments"`
-	// Current revision only. Absent from older bundles, which is not a version change.
+	// Absent from older bundles; that is not a version change.
 	InitScript  *project.InitScript `json:"init_script,omitempty"`
 	CodeTarPath string              `json:"code_tar_path,omitempty"`
 }
@@ -82,12 +82,10 @@ type TaskSection struct {
 	Dependencies []TaskDep            `json:"dependencies"`
 	Attachments  []AttachmentSection  `json:"attachments"`
 	TestCases    []task.TestCase      `json:"test_cases"`
-	// Absent from bundles older than approvals, which is not a version change.
-	Approvals []task.Approval `json:"approvals,omitempty"`
-	// Absent from bundles older than locked tests, which is not a version change.
-	LockedFiles []task.LockedFile `json:"locked_files,omitempty"`
-	// Absent from bundles older than task_criteria, which is not a version change: the import
-	// reads the criteria from the body's acceptance-criteria section instead.
+	Approvals    []task.Approval      `json:"approvals,omitempty"`
+	LockedFiles  []task.LockedFile    `json:"locked_files,omitempty"`
+	// Absent from older bundles; the import then reads the criteria from the body's
+	// acceptance-criteria section.
 	Criteria []task.Criterion `json:"criteria,omitempty"`
 }
 

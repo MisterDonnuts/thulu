@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// A run whose agent launches background work: several Claude results in one log, subagent lines
-// tagged with the Agent call that launched them. Fixtures are synthetic stream-json.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { chatCost, chatDuration, chatTokens } from "../ui";
@@ -99,7 +97,6 @@ const AGENT_A = "Verify finding A";
 const AGENT_B = "Verify finding B";
 const BUILD = "Build and lint a copy";
 
-// First turn: one command, two background subagents and a background build, then a result.
 const turn1 = [
   init(),
   bash("b1", "git diff"),
@@ -130,7 +127,6 @@ const turn1 = [
   result({ cost: 3.39, ms: FIRST_MS, at: T1, out: 27_000, text: "still going" }),
 ];
 
-// The first subagent ends and wakes a turn; it ends while the rest still runs.
 const turn2 = [
   notified("a1", "ag1", "**CONFIRMED.** The callback never reads the store."),
   tasks(["a2", "local_agent", AGENT_B], ["bk", "local_bash", BUILD]),
@@ -150,7 +146,6 @@ const turn3 = [
   result({ cost: 4.35, ms: 5000, at: T3, out: 150 }),
 ];
 
-// The build ends and the last turn writes the verdict.
 const turn4 = [
   notified("bk", "bb", "build ok"),
   tasks(),
@@ -197,7 +192,6 @@ describe("LiveTurn with background work", () => {
     expect(working(turn)).toBe(t("chat.live.wait.both", { a: agents(2), b: bgTasks(1) }));
     expect(workingNow(turn)).toBe([AGENT_A, AGENT_B, BUILD].join(" · "));
     expect(answer(turn)).toBe("<p>The verifiers and the build are still going.</p>");
-    // The background build's step keeps running until its task ends.
     const steps = [...turn.el.querySelectorAll(".cx-steps-body > .cx-step")];
     const build = steps.find((s) => s.textContent.includes("npm run build"));
     expect(build?.getAttribute("data-state")).toBe("run");
@@ -217,7 +211,6 @@ describe("LiveTurn with background work", () => {
     const turn = liveRun();
     turn.lines(turn1);
 
-    // b1, ag1, ag2, bb: the agent's own four calls.
     expect(turn.stepCount()).toBe(4);
     const a = sub(turn, AGENT_A);
     const b = sub(turn, AGENT_B);
@@ -227,7 +220,6 @@ describe("LiveTurn with background work", () => {
     expect(a?.querySelector(".cx-sub-sum")?.textContent).toContain(
       t("chat.steps.kinds.cmd", { count: 1 }),
     );
-    // The subagent's answer is its own, not a note of the agent.
     expect(a?.querySelector(".cx-sub-answer")?.innerHTML).toContain("CONFIRMED");
     expect(mainNotes(turn).some((n) => n.includes("CONFIRMED"))).toBe(false);
     expect(answer(turn)).not.toContain("CONFIRMED");
@@ -254,7 +246,6 @@ describe("LiveTurn with background work", () => {
     expect(turn.el.querySelector(".cx-steps-sum")?.textContent).toContain(chatDuration(WHOLE_MS));
     expect(turn.result?.ms).toBe(WHOLE_MS);
     expect(answer(turn)).toBe("<p>Verdict: two findings, build green.</p>");
-    // Each turn's closing text stays inside the box as a note.
     expect(mainNotes(turn)).toEqual([
       "Launching the verifiers.",
       "The verifiers and the build are still going.",
@@ -265,7 +256,6 @@ describe("LiveTurn with background work", () => {
       "Verdict: PLAUSIBLE.",
     );
     expect(turn.el.querySelector('.cx-step[data-state="run"]')).toBeNull();
-    // The end of the log draws it again, still once.
     turn.finishReplay();
     expect(foots(turn)).toHaveLength(1);
   });
@@ -379,7 +369,6 @@ describe("LiveTurn with one result", () => {
       text("One."),
       result({ cost: 1, ms: 1000 }),
       result({ cost: 1.25, ms: 1000 }),
-      // A new process resumes the session: its running total starts over.
       result({ cost: 0.5, ms: 1000 }),
     ]);
     expect(turn.result?.cost).toBe(1.75);

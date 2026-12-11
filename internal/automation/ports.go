@@ -55,12 +55,9 @@ type MoveRequest struct {
 	Note         string
 	AutomationID string
 	ChainDepth   int
-	// Called before a move that wakes the destination stage's agent, with its name; an error
-	// refuses the move. The engine checks max_agent_runs_per_day here.
-	BeforeAgent func(agent string) error
+	BeforeAgent  func(agent string) error
 }
 
-// A gated move is an answer, not an error: the task stays where it was and Approvals says why.
 type MoveResult struct {
 	TaskID    string   `json:"task_id"`
 	Title     string   `json:"title"`
@@ -69,8 +66,7 @@ type MoveResult struct {
 	Moved     bool     `json:"moved"`
 	Gated     bool     `json:"gated"`
 	Approvals []string `json:"approvals,omitempty"`
-	// The agent the move woke in the destination stage, if any.
-	Agent string `json:"agent,omitempty"`
+	Agent     string   `json:"agent,omitempty"`
 }
 
 type TaskOps interface {
@@ -110,8 +106,6 @@ type ScriptRunner interface {
 	ReleaseSandbox(ctx context.Context, owner string) error
 }
 
-// A missing or foreign-workspace environment must be an error, never "no data", or a typo'd id
-// reads as a quiet system forever.
 type MetricReader interface {
 	Aggregate(ctx context.Context, workspaceID, envID, metric string, window time.Duration, agg string) (value float64, ok bool, err error)
 }
@@ -125,9 +119,6 @@ type KeyMinter interface {
 	RevokeAPIKey(ctx context.Context, keyID string) error
 }
 
-// DeployWatchObserver reads a polled deploy source once for the watch, records what it saw and says
-// whether it changed since the previous observation. The first observation is a baseline and never
-// counts as a change. Same workspace rule as TaskOps.CommentTask.
 type DeployWatchObserver interface {
 	Observe(ctx context.Context, workspaceID, watchID string) (map[string]any, error)
 }

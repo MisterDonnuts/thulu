@@ -72,8 +72,6 @@ func (s *Server) handleEvidenceJobNext(w http.ResponseWriter, r *http.Request) {
 		writeEvidenceErr(w, r, err)
 		return
 	}
-	// Batches queued before BaseURL was frozen on the batch have none; fall back to the
-	// environment's.
 	baseURL := env.BaseURL
 	sandboxed := false
 	if b, err := s.evidenceStore.BatchHeader(r.Context(), ws, batch); err == nil {
@@ -251,8 +249,6 @@ func (s *Server) handleEvidenceRecording(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-// A recording chat reads the secrets of its recording's environment. A task run reads only the
-// secrets a person gave its task with "Give the agent access" (taskRunSecretEnv).
 func (s *Server) handleEvidenceRecordingSecret(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	var ws, envID string
@@ -314,7 +310,7 @@ func (s *Server) handleEvidenceRecordingTake(w http.ResponseWriter, r *http.Requ
 		writeEvidenceErr(w, r, err)
 		return
 	}
-	// The agent wrote this take: a case marked safe for production goes back to unmarked.
+	// The agent wrote this take, so a case marked safe for production goes back to unmarked.
 	c, err := s.evidenceStore.SetTake(ctx, rec.WorkspaceID, rec.CaseID, author, take, evidence.SourceAgent, false)
 	if err != nil {
 		writeEvidenceErr(w, r, err)
@@ -340,7 +336,6 @@ func (s *Server) handleEvidenceRecordingTake(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if newCase {
-		// Stays open: the person may ask for changes, and saves with Guardar after the replay passes.
 		if err := s.evidenceStore.SetRecordingReplay(ctx, rec.ID, b.ID, featureName); err != nil {
 			writeEvidenceErr(w, r, err)
 			return
@@ -396,8 +391,8 @@ func (s *Server) handleRecordEvidenceCase(w http.ResponseWriter, r *http.Request
 		writeErrKey(w, r, http.StatusPreconditionFailed, "api.evidence.errors.no_agent")
 		return
 	}
-	// Check credential and chat prompt before CreateChat: otherwise the first message fails and an
-	// empty chat is left behind on every try.
+	// Check credential and chat prompt before CreateChat, or each failed try leaves an empty chat
+	// behind.
 	if at := s.lookupAgentType(ws, agentType); at != nil {
 		if readyErr := s.taskDispatcher.LLMReady(ctx, ws, at, at.Name); readyErr != nil {
 			writeError(w, r, http.StatusPreconditionFailed, readyErr)
@@ -499,7 +494,6 @@ func (s *Server) handleEvidenceRecordingAgents(w http.ResponseWriter, r *http.Re
 	writeJSON(w, http.StatusOK, map[string]any{"agents": agents, "auto": auto})
 }
 
-// retitleDraft gives a Nuevo caso draft the take's title in place of the person's first line.
 func (s *Server) retitleDraft(ctx context.Context, ws, author string, c *evidence.Case, take json.RawMessage) *evidence.Case {
 	if c.State != evidence.StateDraft {
 		return c
@@ -515,7 +509,6 @@ func (s *Server) retitleDraft(ctx context.Context, ws, author string, c *evidenc
 	return renamed
 }
 
-// takeTitle is the take's title without a leading "<KEY> · ".
 func takeTitle(take json.RawMessage, key string) string {
 	var t struct {
 		Title string `json:"title"`

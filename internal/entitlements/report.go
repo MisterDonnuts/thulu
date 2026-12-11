@@ -9,13 +9,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// ExtraHoursReport is one closed month of extra hours for the billing provider to charge.
 type ExtraHoursReport struct {
 	WorkspaceID string
 	Customer    string
 	Period      string
-	// Whole hours, rounded down and never past what the workspace's spending cap pays for.
-	Hours int
+	Hours       int
 	// The last second of the month, so the provider bills it in that month's invoice.
 	At time.Time
 	// Stable per workspace and month: sending the same report twice charges once.
@@ -26,8 +24,6 @@ type ExtraHoursReporter interface {
 	ReportExtraHours(ctx context.Context, r ExtraHoursReport) error
 }
 
-// ExtraHoursReporterFromEnv is set by ee/billing. It returns nil when no billing provider is
-// configured, and then extra hours are only shown, never charged.
 var ExtraHoursReporterFromEnv func(getenv func(string) string) ExtraHoursReporter
 
 type closedMonth struct {
@@ -36,8 +32,6 @@ type closedMonth struct {
 	terms                         monthTerms
 }
 
-// ReportClosedMonths sends the extra hours of every month that already ended and was not sent yet.
-// A month with no extra hours is marked as sent without calling the provider.
 func (s *Store) ReportClosedMonths(ctx context.Context, r ExtraHoursReporter) error {
 	months, err := s.closedMonths(ctx)
 	if err != nil {
@@ -79,7 +73,6 @@ func (s *Store) closedMonths(ctx context.Context) ([]closedMonth, error) {
 func (s *Store) reportMonth(ctx context.Context, r ExtraHoursReporter, m closedMonth) error {
 	terms := m.terms
 	if terms.includedHours < 0 {
-		// Counted before the terms were stored: the plan the workspace has now is the best guess.
 		ent, err := s.Get(m.workspaceID)
 		if err != nil {
 			return err
@@ -109,7 +102,6 @@ func (s *Store) reportMonth(ctx context.Context, r ExtraHoursReporter, m closedM
 	return err
 }
 
-// The spending cap stops new runs; a run already going finishes past it, and that overrun is on us.
 func billableExtraHours(t monthTerms, seconds int64) int {
 	if t.includedHours <= 0 || t.capCents <= 0 {
 		return 0

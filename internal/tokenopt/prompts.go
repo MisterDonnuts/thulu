@@ -29,7 +29,6 @@ func UserMessage(req Request) string {
 	return b.String()
 }
 
-// File content is deliberately not escaped: the worker reads code as code.
 func escapeAttr(s string) string {
 	return strings.NewReplacer(`&`, "&amp;", `"`, "&quot;", `<`, "&lt;", `>`, "&gt;").Replace(s)
 }

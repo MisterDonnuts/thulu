@@ -25,8 +25,6 @@ func TestChatRootStaysOneFolderUnderChats(t *testing.T) {
 	}
 }
 
-// A chat with no turn for 30 days goes with its engine session; a recent one stays, and so does one
-// taking a turn right now.
 func TestSweepChatsRemovesIdleChatsAndTheirSessions(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	r := New(&Config{WorkDir: t.TempDir()}, "test")
@@ -75,8 +73,6 @@ func TestSweepChatsRemovesIdleChatsAndTheirSessions(t *testing.T) {
 	}
 }
 
-// After a turn the chat's folder keeps only what outlives it: the code, the message, the outputs and
-// the scripts' own log under runs/ and output all go.
 func TestCleanupChatKeepsOnlyTheChatsFolder(t *testing.T) {
 	r := New(&Config{WorkDir: t.TempDir()}, "test")
 	j := &job{r: r, root: r.cfg.chatRoot("chat-1"), spec: &runner.JobSpec{ID: "job1", InstanceID: "job1",
@@ -113,8 +109,6 @@ func TestCleanupChatKeepsOnlyTheChatsFolder(t *testing.T) {
 	}
 }
 
-// A turn refused before it took the chat (an engine the machine lacks) leaves the folder alone and
-// logs nothing about it.
 func TestCleanupChatOfATurnThatNeverStarted(t *testing.T) {
 	var logs bytes.Buffer
 	log.SetOutput(&logs)

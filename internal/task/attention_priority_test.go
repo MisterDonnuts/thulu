@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// What the developer wrote when it finished: a summary of its run, not a question for a person.
 const developerContinueVerdict = `---
 verdict: continue
 headline: I changed no code this run; the fixes from the review are in
@@ -30,8 +29,6 @@ func askIn(t *testing.T, store *Store, tk *Task, stage Stage, runID string, bloc
 	return q
 }
 
-// The auditor of testing blocked after the developer's run: its feedback lands as a report of the
-// audit instance, which names the stage.
 func auditorBlocks(t *testing.T, d *Dispatcher, store *Store, tk *Task, feedback string) *Task {
 	t.Helper()
 	ctx := t.Context()
@@ -45,8 +42,6 @@ func auditorBlocks(t *testing.T, d *Dispatcher, store *Store, tk *Task, feedback
 	return mustGet(t, store, tk.ID)
 }
 
-// On a real task, with Development's block active, "Needs you" showed the refiner's non-blocking question,
-// still open from an earlier stage. The current block wins.
 func TestAttentionTheCurrentBlockWinsOverAQuestionOfAnEarlierStage(t *testing.T) {
 	body := strings.Replace(needsPersonVerdict, "reason: needs_decision", "reason: needs_decision\nheadline: Two payment cases need a real card", 1)
 	d, store, tk := blockedTesting(t, body)
@@ -61,7 +56,6 @@ func TestAttentionTheCurrentBlockWinsOverAQuestionOfAnEarlierStage(t *testing.T)
 	}
 }
 
-// A question of the current stage asked before the block does not cover it either.
 func TestAttentionTheCurrentBlockWinsOverAnOlderQuestionOfTheSameStage(t *testing.T) {
 	d, store := newStageTestDispatcher(t, attentionBoard())
 	ctx := t.Context()
@@ -75,8 +69,6 @@ func TestAttentionTheCurrentBlockWinsOverAnOlderQuestionOfTheSameStage(t *testin
 	}
 }
 
-// A stale non-blocking question from another stage never becomes the headline, even with nothing
-// else pending.
 func TestAttentionNeverHeadlinesAQuestionOfAnotherStage(t *testing.T) {
 	d, store := newStageTestDispatcher(t, attentionBoard())
 	tk := createIn(t, store, "readiness", "")
@@ -93,8 +85,6 @@ func TestAttentionNeverHeadlinesAQuestionOfAnotherStage(t *testing.T) {
 	}
 }
 
-// The approval the stage waits on wins over a question asked before it and over any non-blocking
-// one; a blocking question asked after it, whose run waits, comes first.
 func TestAttentionTheStagesApprovalWinsOverAnOlderQuestion(t *testing.T) {
 	d, store := newStageTestDispatcher(t, attentionBoard())
 	ctx := t.Context()
@@ -104,7 +94,6 @@ func TestAttentionTheStagesApprovalWinsOverAnOlderQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	older := askIn(t, store, tk, "review", "ctr-1", true)
-	// Asked an hour before the sign-off was opened.
 	if _, err := store.DB().ExecContext(ctx, store.rb(
 		`UPDATE task_questions SET created_at = created_at - interval '1 hour' WHERE id = ?`), older.ID); err != nil {
 		t.Fatal(err)
@@ -126,8 +115,6 @@ func TestAttentionTheStagesApprovalWinsOverAnOlderQuestion(t *testing.T) {
 	}
 }
 
-// On a real task, with the auditor's block active, the headline was the developer's run summary. The card
-// speaks with the auditor's ask.
 func TestAttentionOfAnAuditorBlockUsesTheAuditorsAsk(t *testing.T) {
 	d, store, tk := blockedTesting(t, developerContinueVerdict)
 	tk = auditorBlocks(t, d, store, tk, `---
@@ -157,7 +144,6 @@ Most of the diff is deleted code.
 	}
 }
 
-// An auditor that lists needs_person items: those are the items, its headline the headline.
 func TestAttentionOfAnAuditorBlockListsItsNeedsPerson(t *testing.T) {
 	d, store, tk := blockedTesting(t, developerContinueVerdict)
 	tk = auditorBlocks(t, d, store, tk, `---
@@ -176,7 +162,6 @@ needs_person:
 	}
 }
 
-// An auditor verdict with no ask: the comment it left for a person says what it needs.
 func TestAttentionOfAnAuditorBlockFallsBackToItsComment(t *testing.T) {
 	d, store, tk := blockedTesting(t, developerContinueVerdict)
 	if _, err := store.AddComment(t.Context(), tk.ID, SourceAuditor, "auditor",
@@ -193,7 +178,6 @@ func TestAttentionOfAnAuditorBlockFallsBackToItsComment(t *testing.T) {
 	}
 }
 
-// An auditor that failed stopped the task, not the developer's verdict.
 func TestAttentionOfAFailedAuditorIgnoresTheAgentsSummary(t *testing.T) {
 	d, store, tk := blockedTesting(t, developerContinueVerdict)
 	d.block(t.Context(), tk.ID, "testing", BlockInfo{Cause: BlockAuditorFailed, Agent: "tester"})

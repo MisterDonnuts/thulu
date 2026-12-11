@@ -15,8 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Tasks checked per report. A deploy that carries more than this is rare, and each one costs a
-// compare against GitHub.
 const deployContentsMax = 50
 
 const (
@@ -27,15 +25,10 @@ const (
 type deployContentsResp struct {
 	deploycontents.Report
 	ProjectID string `json:"project_id"`
-	// github (compare API) or git (the daemon's clone).
-	Source string `json:"source"`
-	// More tasks waited in the stage than were checked.
-	Truncated bool `json:"truncated,omitempty"`
+	Source    string `json:"source"`
+	Truncated bool   `json:"truncated,omitempty"`
 }
 
-// GET /projects/{id}/deploy-contents?sha=&prev=&stage=
-//
-// Which tasks waiting in the merge_target stage (or in ?stage=) a deployed commit carries.
 func (s *Server) handleDeployContents(w http.ResponseWriter, r *http.Request) {
 	proj, ok := s.projectForCaller(w, r, r.PathValue("id"))
 	if !ok {
@@ -65,15 +58,12 @@ func (s *Server) handleDeployContents(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, deployContentsResp{Report: rep, ProjectID: proj.ID, Source: source, Truncated: truncated})
 }
 
-// deployCandidates lists the project's tasks in stage, or, without one, in each board's merge_target
-// stage.
 func (s *Server) deployCandidates(ctx context.Context, proj *project.Project, stage task.Stage) ([]deploycontents.Candidate, bool, error) {
 	stages := []task.Stage{stage}
 	if stage == "" {
 		stages = s.mergeTargetStages()
 	}
-	// Without ?stage= the board filter below drops tasks, so the query cannot apply the cap: a stage
-	// of the same name on other boards would fill it with tasks that never count.
+	// Without ?stage= the board filter below drops tasks, so the query cannot apply the cap.
 	limit := deployContentsMax + 1
 	if stage == "" {
 		limit = 0
@@ -87,7 +77,6 @@ func (s *Server) deployCandidates(ctx context.Context, proj *project.Project, st
 		}
 		for i := range tasks {
 			t := &tasks[i]
-			// Two boards can name a stage alike; only the board where it is the merge_target counts.
 			if stage == "" && !s.isMergeTarget(t) {
 				continue
 			}
@@ -118,9 +107,6 @@ func (s *Server) isMergeTarget(t *task.Task) bool {
 	return ok && info.MergeTarget
 }
 
-// deployRepo picks where the history is read: GitHub's compare API when the project's remote is on
-// GitHub and a credential reaches it, else the daemon's clone. A runner project's code lives on the
-// customer's machine, so GitHub is its only source.
 func (s *Server) deployRepo(ctx context.Context, proj *project.Project) (deploycontents.Repo, string, error) {
 	owner, name, onGitHub := ghrest.ParseRemote(proj.RepoURL)
 	if onGitHub && !proj.Hosted() {
@@ -135,7 +121,6 @@ func (s *Server) deployRepo(ctx context.Context, proj *project.Project) (deployc
 	if proj.RunnerID != "" {
 		return nil, "", apperr.Conflict("api.deploy_contents.errors.runner_needs_github", "project", proj.Name)
 	}
-	// Without a credential the fetch only reaches a public remote; the clone answers either way.
 	h, err := s.projectStore.History(ctx, proj.ID, "")
 	if err != nil {
 		return nil, "", err

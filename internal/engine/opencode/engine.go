@@ -1,5 +1,5 @@
-// Written against opencode-ai 1.18.35, the version images/kube-agent/Dockerfile pins; the stream
-// parser follows that version, so bump both together.
+// Written against the opencode-ai version images/kube-agent/Dockerfile pins; the stream parser
+// follows that version, so bump both together.
 package opencode
 
 import (
@@ -52,13 +52,11 @@ func (o *opencode) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 	return engine.Capabilities{
 		ResumableSessions: true,
 		StreamJSON:        true,
-		// --variant values differ per provider ("high", "max", "minimal"); low|medium|high doesn't
-		// map onto every model.
-		EffortFlag:   false,
-		MCP:          true,
-		Skills:       true,
-		Models:       []string{"deepseek-chat", "deepseek-reasoner"},
-		DefaultModel: DefaultModel,
+		EffortFlag:        false,
+		MCP:               true,
+		Skills:            true,
+		Models:            []string{"deepseek-chat", "deepseek-reasoner"},
+		DefaultModel:      DefaultModel,
 		// A `steps` cap ends with a normal answer the stream can't distinguish, so MAX_TURNS is not
 		// passed on.
 		TurnBudget: false,

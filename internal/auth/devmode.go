@@ -12,8 +12,8 @@ import (
 )
 
 // Dev mode inside a container can bind all interfaces, since a loopback bind is unreachable through
-// a published port.
-// Safe only because `thulu init` publishes on 127.0.0.1 and inContainer() cannot be faked by env.
+// a published port. Safe only because `thulu init` publishes on 127.0.0.1 and inContainer() cannot
+// be faked by env.
 const DevModeContainerEnv = "OCTOPUS_DEV_MODE_CONTAINER"
 
 // Always false in Kubernetes: the pod is reachable cluster-wide through its Service.

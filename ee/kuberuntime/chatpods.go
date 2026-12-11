@@ -46,8 +46,8 @@ func (r *Runtime) ListChatPods(ctx context.Context) ([]ChatPodRef, error) {
 	return out, nil
 }
 
-// The daemon dials http://<pod>.<ns>.svc:<port>, so the Service name must equal the pod name.
-// Owned by the pod so GC removes it even if explicit teardown is missed.
+// EnsureChatExecService creates the pod-owned Service the daemon dials at
+// http://<pod>.<ns>.svc:<port>, so its name equals the pod name.
 func (r *Runtime) EnsureChatExecService(ctx context.Context, podName, namespace string, port int32) error {
 	pod, err := r.client.CoreV1().Pods(namespace).Get(ctx, podName, metav1.GetOptions{})
 	if err != nil {

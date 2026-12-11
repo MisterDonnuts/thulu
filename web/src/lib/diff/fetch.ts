@@ -1,6 +1,5 @@
-// GET /tasks/{id}/diff with the ETag the daemon sends: the tab revalidates every time and a 304
-// costs the daemon three rev-parse calls instead of a diff. lib/api.ts has no ETag support, so this
-// talks to fetch directly and retries a 401 once the way api.ts does.
+// lib/api.ts has no ETag support, so this talks to fetch directly and retries a 401 once the way
+// api.ts does.
 
 import { ApiError } from "../api";
 import { apiBase, recoverFromUnauthorized } from "../auth";
@@ -10,7 +9,6 @@ export interface DiffQuery {
   stat?: boolean;
   project?: string;
   path?: string;
-  // An approval id or "mine".
   from?: string;
 }
 
@@ -53,7 +51,7 @@ export async function fetchDiff(
       const e = body as { error?: string; message?: string };
       msg = e.error ?? e.message ?? msg;
     } catch {
-      // deliberate: the body may not be JSON
+      // The body may not be JSON.
     }
     throw new ApiError(resp.status, msg, body);
   }
@@ -64,7 +62,6 @@ export async function fetchDiff(
   };
 }
 
-// One {etag, body} per (task, query), in memory: a 304 answers with the body kept here.
 export class DiffCache {
   private entries = new Map<string, { etag: string; body: DiffResponse }>();
 

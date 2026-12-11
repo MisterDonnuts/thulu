@@ -1,7 +1,5 @@
-// Regressions found running the gates against sample repos with the real tools installed. Every
-// fixture under fixtures/real/ is output captured from the tool named in its file name; only
-// absolute paths, a hostname, a planted fake key and Surefire's JVM properties were replaced or
-// cut. Captured Python files end in .txt so linters and scanners leave them alone.
+// Fixtures under fixtures/real/ are captured tool output; captured Python files end in .txt so
+// linters and scanners skip them.
 
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -45,8 +43,6 @@ const lines = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1)).join("\n")
 test("jscpd 5 runs without --gitignore, which it rejects, and its report is read", async (t) => {
   const repo = makeRepo({ "src/math.ts": lines(30, (i) => `export const m${i} = ${i};`) }, t);
   repo.commit({ "src/stats.ts": lines(30, (i) => `export const s${i} = ${i};`) });
-  // What jscpd 5.4.3 does: it refuses --gitignore (exit 2, no report) and writes
-  // jscpd-report.json into --output otherwise.
   const jscpd = (args) => {
     if (args.includes("--version")) return { stdout: "jscpd 5.4.3\n" };
     if (args.includes("--gitignore")) return { code: 2, stderr: fixture("jscpd5-gitignore.err") };
@@ -57,15 +53,12 @@ test("jscpd 5 runs without --gitignore, which it rejects, and its report is read
   const dup = r.check("duplication");
   assert.equal(dup.metrics.jscpd_error, undefined);
   assert.equal(dup.tool, "jscpd");
-  // The clone of src/math.ts:11-22 at src/stats.ts:14-25; the package-lock.json one touches no
-  // changed file.
   const f = dup.findings.find((x) => x.file === "src/stats.ts");
   assert.ok(f, JSON.stringify(dup.findings));
   assert.equal(f.line, 14);
   assert.match(f.message, /src\/math\.ts/);
   assert.ok(!dup.findings.some((x) => x.file === "package-lock.json"));
 
-  // jscpd 4 still gets the flag: without it 3.x and 4.x scan ignored files.
   const four = await gates(repo, t, {
     args: ["--only", "duplication"],
     handlers: { jscpd: (args) => (args.includes("--version") ? { stdout: "4.0.5\n" } : jscpd(args.filter((a) => a !== "--gitignore"))) },
@@ -102,8 +95,6 @@ test("mutmut 3: only the changed module, killed mutants counted, each mutant on 
   assert.deepEqual(run.args, ["run", "calc.stats.x_*", "calc.stats.xǁ*"]);
   assert.ok(r.calls.some((c) => c.cmd === "mutmut" && c.args.join(" ") === "results --all true"));
   const m = r.check("mutation");
-  // 54 mutants of calc/stats.py ran: 5 killed, 11 survived, 38 no test reached; the 18 of
-  // calc/core.py are "not checked" and the file did not change.
   assert.equal(m.metrics.mutants, 54);
   assert.equal(m.metrics.killed, 5);
   assert.equal(m.metrics.survived, 11);
@@ -141,7 +132,6 @@ test("mutmut 3 names: module of a file, results parsing and line mapping", () =>
     put(join(dir, "mutants/calc/stats.py.spans"), fixture("mutmut3-mutants-stats.py.spans"));
     const got = parseMutmut3(fixture("mutmut3-results-all.txt"), ["calc/stats.py"], mutmutLines(dir, ["calc/stats.py"]));
     assert.equal(got.length, 54);
-    // The mutated line holds what the mutant changed: x_half__mutmut_1 turns "x / 2" into "x * 2".
     const half = got.find((x) => x.mutator === "mutmut x_half__mutmut_1");
     assert.equal(fixture("mutmut3-source-stats.py.txt").split("\n")[half.line - 1].trim(), "return x / 2");
   } finally {
@@ -170,7 +160,6 @@ test("checkstyle through Maven: one finding per violation, blocking when the goa
   assert.equal(got[0].file, "src/main/java/com/example/calc/Stats.java");
   assert.equal(got[0].line, 39);
   assert.equal(got[0].blocking, true);
-  // Same output from a build that did not fail (violationSeverity above warning): advisory.
   assert.equal(parseCheckstyle(fixture("mvn-checkstyle.txt"), false)[0].blocking, false);
 });
 
@@ -213,15 +202,12 @@ test("cargo subcommand binaries are asked their version as cargo runs them", asy
   const tb = createToolbox({ run, which: fakeWhich(["cargo-mutants", "cargo-llvm-cov", "mvn"]), root: "/" });
   assert.equal(await tb.version("cargo-mutants", "/fake/bin/cargo-mutants"), "27.1.0");
   assert.equal(await tb.version("cargo-llvm-cov", "/fake/bin/cargo-llvm-cov"), "0.9.1");
-  // A check that names what it ran ("mvn checkstyle") still gets the binary's version.
   assert.equal(await tb.version("mvn checkstyle", "/fake/bin/mvn"), "3.10.1");
   assert.ok(seen.includes("/fake/bin/cargo-mutants mutants --version"));
 });
 
 test("summaries quote the line that names the error", () => {
-  // mutmut 3 with nothing to mutate: a traceback whose last line is the reason.
   assert.match(firstLine(fixture("mutmut3-run-nomatch.txt")), /^AssertionError: Filtered for specific mutants, but nothing matches/);
-  // cargo-llvm-cov prints a note and cargo's progress before the error.
   assert.equal(errorLine(fixture("cargo-llvm-cov-phantom.err")), "error: no matching package named `quantum-left-pad-zz9` found");
   assert.match(errorLine(fixture("mvn-phantom.txt")), /^\[ERROR\] Failed to execute goal on project calc: Could not resolve dependencies/);
 });
@@ -251,7 +237,6 @@ test("failed tests carry file and line: pytest xunit2, Surefire and libtest", ()
 });
 
 test("hyperfine 2: the shell is chosen explicitly and schema 2 run times are read", async (t) => {
-  // 2 runs of 0.082 s and 0.088 s, as measurements[].time_wall_clock in seconds.
   const times = parseHyperfine(JSON.parse(fixture("hyperfine2-export.json")));
   assert.equal(times.length, 2);
   assert.ok(times.every((ns) => ns > 5e7 && ns < 2e8), String(times));
@@ -262,7 +247,6 @@ test("hyperfine 2: the shell is chosen explicitly and schema 2 run times are rea
   const doc = JSON.parse(fixture("hyperfine2-export.json"));
   const hyperfine = (args) => {
     if (args.includes("--version")) return { stdout: "hyperfine 2.0.0\n" };
-    // What hyperfine 2.0.0 does with "cd ... && cmd" and no shell chosen.
     if (!args.includes("--shell")) return { code: 1, stderr: fixture("hyperfine2-shell-syntax.err") };
     const side = args[args.indexOf("-n") + 1];
     const scale = side === "head" ? 2 : 1;
@@ -281,7 +265,6 @@ test("Maven: a failing test still reaches jacoco:report, and a broken build is n
   const pom = "<project><build><plugins><plugin><artifactId>jacoco-maven-plugin</artifactId></plugin></plugins></build></project>\n";
   const repo = makeRepo({ "pom.xml": pom, ".gitignore": "target/\n", "src/main/java/com/example/calc/Calc.java": "class Calc {}\n" }, t);
   repo.commit({ "src/main/java/com/example/calc/Stats.java": "class Stats {}\n" });
-  // A previous run left a failing report behind.
   put(join(repo.dir, "target/surefire-reports/TEST-com.example.calc.StatsTest.xml"), fixture("surefire-StatsTest.xml"));
   const mvn = (args) => {
     if (args.includes("--version")) return { stdout: "Apache Maven 3.10.1\n" };

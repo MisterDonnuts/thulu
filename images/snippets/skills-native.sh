@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-: "${OCTOPUS_ROOT:=/workspace}" # a runner on a host points it at its run dir
+: "${OCTOPUS_ROOT:=/workspace}"
 
 if [ -z "${MERGED:-}" ] || [ ! -f "$MERGED" ]; then
   echo "WARN: $(msg_en agent.log.skills_native_needs_merged)" >&2
@@ -23,8 +23,8 @@ fi
 
 mkdir -p "$NATIVE_DIR"
 
-# .skill-meta (key=value) is written by the daemon when it builds the bundle; skill.yaml is the
-# fallback for bundles from older daemons.
+# The daemon writes .skill-meta when it builds the bundle; skill.yaml is the fallback for bundles
+# from older daemons.
 _skill_field() {
   local dir="$1" key="$2"
   if [ -f "$dir/.skill-meta" ]; then
@@ -60,7 +60,6 @@ _materialize() {
     [ -n "$declared" ] && enforcement="$declared"
   fi
 
-  # enforcement: always must stay in the prompt; the model may never open a native skill.
   if [ "$enforcement" = "always" ]; then
     _inline_names="${_inline_names:+$_inline_names,}$name"
     return
@@ -72,8 +71,7 @@ _materialize() {
   {
     printf -- '---\n'
     printf 'name: %s\n' "$name" # i18n-ignore SKILL.md frontmatter
-    # Quote: descriptions contain ':' and the engine silently skips invalid YAML. Escape backslashes
-    # before quotes.
+    # Quote: descriptions contain ':' and the engine silently skips invalid YAML.
     # i18n-ignore SKILL.md frontmatter
     printf 'description: "%s"\n' "$(printf '%s' "$desc" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
     printf -- '---\n\n'

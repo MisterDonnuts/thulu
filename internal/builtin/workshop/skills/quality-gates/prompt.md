@@ -100,7 +100,7 @@ so. Quarantined tests never block; name them in the report.
 `report.json` lists in `not_verified` each check that did not finish, was
 skipped or depends on one that did not (`coverage_new` after an unfinished
 `tests`). A `tests` run that covered only part of the suite (a browser runner's
-`Executed 18 of 3279` and a disconnect, a runner that exited without its
+`Executed 18 of 2140` and a disconnect, a runner that exited without its
 report, no test run) is `error`, never a pass, even when the runner exited
 0. Every entry of `not_verified` goes in the report as "not verified", with
 its reason.

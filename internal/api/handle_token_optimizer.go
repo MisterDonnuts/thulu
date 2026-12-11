@@ -239,8 +239,7 @@ type delegateResponse struct {
 }
 
 // Policy is resolved again here, not trusted from the run's env, so turning the optimizer off stops
-// a run already going.
-// Every well-formed call leaves a delegations row, refused or not.
+// a run already going. Every well-formed call leaves a delegations row, refused or not.
 func (s *Server) handleTokenOptimizerDelegate(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	scope, ws, ok := s.delegatingRun(w, r)

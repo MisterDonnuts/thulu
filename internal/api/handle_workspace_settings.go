@@ -19,12 +19,9 @@ func (s *Server) gatedSettings(h http.HandlerFunc) http.HandlerFunc {
 
 type workspaceSettingsView map[string]settings.RunLimit
 
-// workspaceSetting is one value a workspace admin may set: how to read its current view and the
-// error a value out of 1..ceiling answers.
 type workspaceSetting struct {
-	read     func(s *Server, r *http.Request, wid string) (settings.RunLimit, error)
-	rangeKey string
-	// The audit entries for a value set and cleared, and how they spell the value in effect.
+	read                   func(s *Server, r *http.Request, wid string) (settings.RunLimit, error)
+	rangeKey               string
 	auditSet, auditCleared string
 	text                   func(n int) string
 }

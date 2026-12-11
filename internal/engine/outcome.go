@@ -21,9 +21,8 @@ const (
 
 const SessionLineType = "octopus.session"
 
-// preferred can be wrong (a profile may route to another engine); parsers only recognize their own
-// wire format,
-// so the first that finds a result is right.
+// preferred can be wrong (a profile may route to another engine); parsers recognize only their own
+// wire format, so the first that finds a result is right.
 func ResultOutcome(stream []byte, preferred string) string {
 	ev, ok := LastResult(stream, preferred)
 	if !ok {

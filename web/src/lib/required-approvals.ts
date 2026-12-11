@@ -6,7 +6,6 @@ export interface RequiredApproval {
   label: string;
   task_types?: string[];
   reset_on_change?: boolean;
-  // Approving waits for the pull request's required checks on GitHub.
   required_checks?: boolean;
 }
 
@@ -139,7 +138,6 @@ export function approvalRowEl(r: RequiredApproval, types: Named[]): HTMLElement 
   return tpl.content.firstElementChild as HTMLElement;
 }
 
-// addLock: why no approval can be added to the column (it may be skipped); "" when one can.
 export function approvalsEditorHTML(
   st: StageApprovals,
   types: Named[],

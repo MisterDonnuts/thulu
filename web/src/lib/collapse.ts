@@ -1,11 +1,5 @@
-// Folding long blocks of the task view: a clamp for a body of text (a few lines, a fade, and a
-// Show more button that exists only when something is really hidden), and the open/close of a
-// section or a row whose body is a separate element.
-
 export const CLAMP_LINES = 8;
 
-// Elements a person can tab to. Anything in this list that sits below the cut of a clamped block
-// gets `inert`, so Tab never lands on text the person cannot see.
 export const FOCUSABLE =
   'a[href], button, input, select, textarea, summary, iframe, audio[controls], video[controls], [contenteditable="true"], [tabindex]:not([tabindex="-1"])'; // i18n-ignore a selector
 
@@ -24,7 +18,6 @@ export function clampLimit(lines: number, lineHeight: number): number {
   return Math.round(lines * lineHeight);
 }
 
-// The slack is one line: a button that reveals a single line costs more than the line.
 export function overflows(contentHeight: number, limit: number, slack = 0): boolean {
   return contentHeight > limit + slack;
 }
@@ -57,8 +50,6 @@ function motionMs(): number {
   }
 }
 
-// Plays the shared expand motion on a body that just opened. The class comes off when it ends, so
-// a later repaint of the same element does not play it again.
 export function revealIn(el: HTMLElement | null | undefined): void {
   if (!el || prefersReducedMotion()) return;
   el.classList.remove("expand-in");
@@ -67,8 +58,6 @@ export function revealIn(el: HTMLElement | null | undefined): void {
   el.addEventListener("animationend", () => el.classList.remove("expand-in"), { once: true });
 }
 
-// Opens or closes a body controlled by a button with aria-expanded. A closed body is `hidden`, so
-// nothing inside it is reachable by Tab.
 export function setDisclosed(
   button: Element | null | undefined,
   body: HTMLElement | null | undefined,
@@ -95,9 +84,7 @@ function setButtonText(button: HTMLElement, text: string): void {
 export type ClampState = "off" | "shut" | "open";
 
 export interface ClampOptions {
-  // The element that clips: it gets data-clamp and the --clamp-h custom property.
   box: HTMLElement;
-  // The content inside the box, never height-limited itself, so its height is the full height.
   content: HTMLElement;
   toggle: HTMLButtonElement;
   labels: { more: string; less: string };

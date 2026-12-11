@@ -32,20 +32,13 @@ type runnerLauncher struct {
 	logsDir  string
 	baseCtx  context.Context
 
-	logSink   func(ctx context.Context, a *agent.Agent, fullLogs string)
-	report    func(ctx context.Context, taskID string, rep task.RunnerReport)
-	reconcile func(ctx context.Context)
-	// Reads a chat's task for its code; nil leaves task chats without it.
-	task func(ctx context.Context, id string) (*task.Task, error)
-	// What a stage run reads of the task's locked tests at its end; nil asks nothing.
-	testLock func(ctx context.Context, t *task.Task, stage task.Stage) *runner.TestLock
-	// The commits a return lane started from, by project; nil asks for no return diff.
-	returnBase func(ctx context.Context, t *task.Task, stage task.Stage) map[string]string
-	// The commits the task's approvals recorded, by project, newest first; nil sends no ranges with
-	// the snapshots (runner.JobProject.DiffFrom).
-	diffFrom func(ctx context.Context, t *task.Task) map[string][]string
-	// The workspace's run time limit, sent with each job so the machine enforces it too; nil sends
-	// none.
+	logSink     func(ctx context.Context, a *agent.Agent, fullLogs string)
+	report      func(ctx context.Context, taskID string, rep task.RunnerReport)
+	reconcile   func(ctx context.Context)
+	task        func(ctx context.Context, id string) (*task.Task, error)
+	testLock    func(ctx context.Context, t *task.Task, stage task.Stage) *runner.TestLock
+	returnBase  func(ctx context.Context, t *task.Task, stage task.Stage) map[string]string
+	diffFrom    func(ctx context.Context, t *task.Task) map[string][]string
 	runDeadline func(workspaceID string) time.Duration
 
 	claimTimeout time.Duration
@@ -53,9 +46,8 @@ type runnerLauncher struct {
 
 	mu        sync.Mutex
 	callbacks map[string]func(int, string, string)
-	// Chat turns followed live, by job id (runner_chat.go).
-	streams map[string]*turnStream
-	steer   *steerHub
+	streams   map[string]*turnStream
+	steer     *steerHub
 }
 
 var (
@@ -101,9 +93,6 @@ func (l *runnerLauncher) start(ctx context.Context) {
 	}()
 }
 
-// runnerFor builds the job's projects for the machine the dispatcher placed the run on. A task may
-// have no project (a machine profile alone sends it). A project kept by Thulu travels by the daemon's
-// /git/; one on a machine must be on this machine.
 func (l *runnerLauncher) runnerFor(ctx context.Context, t *task.Task, runnerID string, readOnly bool) ([]runner.JobProject, error) {
 	srcs, err := task.CodeSources(ctx, t, l.projects, readOnly)
 	if err != nil {
@@ -179,7 +168,6 @@ func (l *runnerLauncher) LaunchForStage(
 		LaunchKind: env[task.EnvLaunchKind], ReadOnly: workspaceReadOnly,
 		Env: copyEnv(env), Projects: projects, ResultRef: project.ResultBranchName(t.SandboxRootID()),
 	}
-	// An audit or a mention reads the code without writing it: nothing to lock or check.
 	if l.testLock != nil && !workspaceReadOnly {
 		spec.TestLock = l.testLock(ctx, t, stage)
 	}
@@ -206,8 +194,6 @@ func (l *runnerLauncher) LaunchForStage(
 	return job.RunID(), instanceID, outputDir, nil
 }
 
-// addDiffFrom names, for each project that sends its changes, the commits of the task's approvals,
-// so the run's end also sends "Desde tu aprobación".
 func (l *runnerLauncher) addDiffFrom(ctx context.Context, t *task.Task, projects []runner.JobProject) {
 	if l.diffFrom == nil || !slices.ContainsFunc(projects, func(p runner.JobProject) bool { return p.DiffSnapshot }) {
 		return
@@ -227,7 +213,6 @@ func machineEngine(env map[string]string) error {
 	return nil
 }
 
-// liveRunner is the machine a job may be queued for: the workspace's, and not revoked.
 func (l *runnerLauncher) liveRunner(ctx context.Context, workspaceID, runnerID string) (*runner.Runner, error) {
 	r, err := l.store.Get(ctx, workspaceID, runnerID)
 	if err != nil {
@@ -240,7 +225,7 @@ func (l *runnerLauncher) liveRunner(ctx context.Context, workspaceID, runnerID s
 }
 
 // Checked here, not when placing: only the finished job knows what it needs. Every job passes here,
-// so this is also where a key is kept off the machine, whatever placed the run.
+// so this is also where a key is kept off the machine.
 func (l *runnerLauncher) enqueue(ctx context.Context, r *runner.Runner, job *runner.Job) error {
 	if need := job.Spec.MinProtocol(); r.Protocol < need {
 		return apperr.Precondition("api.runners.errors.runner_outdated", "runner", r.Name, "got", r.Protocol, "want", need)
@@ -250,9 +235,6 @@ func (l *runnerLauncher) enqueue(ctx context.Context, r *runner.Runner, job *run
 	return l.store.Enqueue(ctx, job)
 }
 
-// claimProject is the project Claim matches against the runner's mapped ones: a machine project
-// without a folder, which only the runner's config lays out. A Thulu project is never mapped, so it
-// only names a job that needs no mapping (Claim takes a self-contained job whatever its project).
 func claimProject(projects []runner.JobProject) string {
 	for i := range projects {
 		if p := &projects[i]; p.Path == "" && !p.FromDaemon() {
@@ -313,14 +295,12 @@ func (l *runnerLauncher) hasCallback(jobID string) bool {
 	return ok
 }
 
-// adoptGrace is how long a runner has, after the daemon starts, to heartbeat a run a previous daemon
-// handed it. Four heartbeats fit in it, so one lost to a slow restart does not cost the run.
+// Long enough for several heartbeats, so one lost to a slow restart does not cost the run.
 const adoptGrace = runner.DefaultLease
 
-// adoptRunning keeps the runs a previous daemon left on the machines. The runner goes on with the
-// process through a restart and keeps calling; its next heartbeat renews the job here, and the run
-// ends through Reconcile like any orphan (settle). A chat turn is canceled instead
-// (cancelOrphanTurns): its waiter went with the old daemon.
+// The runner keeps the process through a daemon restart; its next heartbeat renews the job here,
+// and the run ends through Reconcile like any orphan. Chat turns are canceled instead
+// (cancelOrphanTurns).
 func (l *runnerLauncher) adoptRunning(ctx context.Context) {
 	n, err := l.store.AdoptRunning(ctx, adoptGrace)
 	if err != nil {
@@ -332,9 +312,8 @@ func (l *runnerLauncher) adoptRunning(ctx context.Context) {
 	}
 }
 
-// cancelOrphanTurns stops the chat turns a previous daemon left queued or running: their waiter went
-// with it, and a machine that ran one would bill its login and write into the chat's session for an
-// answer nobody reads. settle reaps them once they end.
+// Their waiter went with the previous daemon, and a machine that ran one would bill its login for
+// an answer nobody reads.
 func (l *runnerLauncher) cancelOrphanTurns(ctx context.Context) {
 	ids, err := l.store.PendingChatTurns(ctx, l.started)
 	if err != nil {
@@ -347,8 +326,8 @@ func (l *runnerLauncher) cancelOrphanTurns(ctx context.Context) {
 }
 
 // A job created by this process gets its callback right after launch, so it must never go to
-// Reconcile:
-// its callback releases the run's slot and key. Only jobs created before start are orphans.
+// Reconcile: its callback releases the run's slot and key. Only jobs created before start are
+// orphans.
 func (l *runnerLauncher) settle(ctx context.Context) {
 	if n, err := l.store.Expire(ctx, l.claimTimeout); err != nil {
 		log.Printf("[runner] %s", i18n.Log("api.runners.log.expire_failed", "err", err))
@@ -369,7 +348,6 @@ func (l *runnerLauncher) settle(ctx context.Context) {
 		l.mu.Unlock()
 		switch {
 		case !ok && j.ChatTurn():
-			// Its waiter went with a daemon restart.
 			l.finalize(ctx, j)
 			l.dropTurn(j)
 			continue
@@ -401,7 +379,6 @@ func (l *runnerLauncher) finalize(ctx context.Context, j *runner.Job) int {
 	if j.State == runner.StateLost {
 		l.appendLog(j, []byte(i18n.Log("api.runners.log.lost", "runner", runnerName)+"\n"))
 	}
-	// A chat turn answers its chat alone: nothing reaches the task or the recorded runs.
 	if j.ChatTurn() {
 		return code
 	}

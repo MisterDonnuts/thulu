@@ -12,8 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// The default flow's per-task state in one migration. flow_flags stays NULL until a refinement
-// sets it: NULL runs every conditional stage, '[]' skips them all.
 var flowStateMigration = migrate.Migration{ID: 51, SQL: `ALTER TABLE tasks
 			ADD COLUMN IF NOT EXISTS flow_flags TEXT,
 			ADD COLUMN IF NOT EXISTS merge_shas TEXT NOT NULL DEFAULT '{}';
@@ -28,7 +26,6 @@ var flowStateMigration = migrate.Migration{ID: 51, SQL: `ALTER TABLE tasks
 			PRIMARY KEY (task_id, project_id, path)
 		)`}
 
-// nil stays nil (never set); an empty list stays an empty list, never JSON null.
 func copyFlowFlags(p *[]string) []string {
 	if p == nil {
 		return nil
@@ -36,23 +33,16 @@ func copyFlowFlags(p *[]string) []string {
 	return append([]string{}, *p...)
 }
 
-// A test file a lock_tests stage wrote, with the git blob it had when that stage closed. A later
-// stage that changes the blob needs a person's approval.
 type LockedFile struct {
-	TaskID    string `json:"task_id"`
-	ProjectID string `json:"project_id"`
-	Path      string `json:"path"`
-	// Empty when the stage deleted the file: bringing it back is a change too.
+	TaskID    string    `json:"task_id"`
+	ProjectID string    `json:"project_id"`
+	Path      string    `json:"path"`
 	BlobSHA   string    `json:"blob_sha"`
 	Stage     Stage     `json:"stage"`
 	LockedRef string    `json:"locked_ref,omitempty"`
 	LockedAt  time.Time `json:"locked_at"`
 }
 
-// Whether a repo-relative path is a test file by the contract's globs: *_test.go,
-// *.test.{ts,tsx,js,jsx}, *.spec.*, test_*.py, *_test.py, *Test.java, and anything under a tests/,
-// __tests__/ or src/test/ directory. The directory globs match at any depth, so a monorepo's
-// packages/x/tests/ counts too.
 func IsTestPath(p string) bool {
 	p = strings.TrimPrefix(path.Clean(strings.ReplaceAll(p, `\`, "/")), "/")
 	base := path.Base(p)
@@ -82,7 +72,6 @@ func IsTestPath(p string) bool {
 	return false
 }
 
-// "a.spec.ts" → ("a.spec", "ts"); a leading dot (".env") is not an extension.
 func cutLastDot(s string) (stem, ext string, ok bool) {
 	i := strings.LastIndex(s, ".")
 	if i <= 0 || i == len(s)-1 {
@@ -91,10 +80,8 @@ func cutLastDot(s string) (stem, ext string, ok bool) {
 	return s[:i], s[i+1:], true
 }
 
-// One repo-relative path from locked-tests.txt, cleaned; the runner reads the file by the same rule.
 func cleanLockedPath(line string) string { return runner.CleanLockedPath(line) }
 
-// The paths of locked-tests.txt, cleaned and deduplicated; the rest are reported back as refused.
 func parseLockedList(body string) (paths, refused []string) {
 	for _, line := range strings.Split(body, "\n") {
 		p := cleanLockedPath(line)
@@ -130,15 +117,12 @@ func (s *Store) ListLockedFiles(ctx context.Context, taskID string) ([]LockedFil
 	return out, rows.Err()
 }
 
-// Upsert: a stage that writes a locked file again moves its baseline.
 func (s *Store) PutLockedFile(ctx context.Context, f LockedFile) error {
 	return s.putLockedFile(ctx, f, `DO UPDATE SET
 		    blob_sha = excluded.blob_sha, stage = excluded.stage,
 		    locked_ref = excluded.locked_ref, locked_at = excluded.locked_at`)
 }
 
-// An export bundle's row never replaces one already there, like every other row an import brings:
-// re-importing an older bundle must not move the baseline back.
 func (s *Store) ImportLockedFile(ctx context.Context, f LockedFile) error {
 	return s.putLockedFile(ctx, f, `DO NOTHING`)
 }

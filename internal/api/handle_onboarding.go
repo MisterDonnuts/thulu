@@ -43,7 +43,6 @@ func (s *Server) handleOnboarding(w http.ResponseWriter, r *http.Request) {
 	}
 	operator := s.callerIsOperator(r)
 	var steps []onboardingStep
-	// Install steps are operator-only: their details expose the IdP issuer and the workspace count.
 	if operator {
 		steps = append(steps, s.stepIdentity(r.Context()), s.stepWorkspace(r))
 	}
@@ -64,8 +63,6 @@ func (s *Server) handleOnboarding(w http.ResponseWriter, r *http.Request) {
 		if !steps[i].Done {
 			status.Complete = false
 		}
-		// Store errors can name host paths or DB addresses; redact them outside the operator
-		// workspace.
 		if !operator && steps[i].readErr != nil {
 			log.Printf("[onboarding] %s", i18n.Log("api.onboarding.log.step_failed",
 				"step", steps[i].ID, "err", steps[i].readErr))
@@ -198,8 +195,8 @@ func (s *Server) githubAppInstallation(ctx context.Context, wsID string) (string
 	if s.gh.app == nil || s.gh.store == nil || !s.gh.app.Configured(ctx) {
 		return "", false
 	}
-	// Filter by hand: unstamped installations have workspace_id "" and the resolver still mints with
-	// them; other workspaces' rows are dropped here.
+	// Filter by hand: unstamped installations have workspace_id "" and the resolver still mints
+	// with them; other workspaces' rows are dropped here.
 	installs, err := s.gh.store.ListInstallations(ctx, wsID, true)
 	if err != nil {
 		return "", false
@@ -243,11 +240,9 @@ func (s *Server) stepLLMKey(ctx context.Context, wsID string) onboardingStep {
 		step.Done = true
 		step.Detail = i18n.TCtx(ctx, "api.onboarding.steps.llm_key.machine", "engine", status.Engine)
 	case s.allProjectsOnRunners(ctx, wsID):
-		// Runner runs use the claude login on the runner's machine and never read the key.
 		step.Done = true
 		step.Detail = i18n.TCtx(ctx, "api.onboarding.steps.llm_key.no_key_runner", "engine", status.Engine)
 	case s.personalLogins != nil && engine.PersonalLoginOf(status.Engine) != nil:
-		// The person's own sign-in covers only the runs they start, so the step stays open.
 		step.Detail = i18n.TCtx(ctx, "api.onboarding.steps.llm_key.no_key_personal", "engine", status.Engine)
 	default:
 		step.Detail = i18n.TCtx(ctx, "api.onboarding.steps.llm_key.no_key", "engine", status.Engine)

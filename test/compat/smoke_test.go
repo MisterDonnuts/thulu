@@ -62,8 +62,6 @@ func TestVerify(t *testing.T) {
 			if rep["ok"] != true {
 				t.Errorf("audit chain does not verify: %v", rep)
 			}
-		// After a downgrade past the chain (0.1.0 ⇄ 0.2.0), the old release writes unhashed rows,
-		// so verify must report exactly that break.
 		case rep["ok"] != false || !strings.HasPrefix(str(rep, "reason"), "row without a hash after the chain started"):
 			t.Errorf("after a downgrade past the audit chain, verify = %v; want the unhashed-row break", rep)
 		}
@@ -82,8 +80,6 @@ func downgradedPastChain(steps []step) bool {
 	return false
 }
 
-// Features are decided by version, not by answer shape, so a regression that drops a field cannot
-// pass as the old release.
 type features struct {
 	threads    bool
 	auditChain bool
@@ -111,7 +107,6 @@ func TestWrite(t *testing.T) {
 
 var stepNameRe = regexp.MustCompile(`^[a-z][a-z0-9]{0,15}$`)
 
-// The step name becomes part of board and stage ids, which only take [a-z0-9_].
 func stepName(t *testing.T, fallback string) string {
 	t.Helper()
 	name := strings.TrimSpace(os.Getenv("COMPAT_STEP"))
@@ -140,7 +135,6 @@ func writeStep(t *testing.T, s *state, name string) {
 		saveState(t, s)
 	}()
 
-	// No column needs an agent, so nothing here starts a run.
 	st.BoardID = "compat_" + name
 	st.BoardLabel = "Compat " + name
 	st.Stages = []string{name + "_todo", name + "_done"}
@@ -183,7 +177,6 @@ func writeStep(t *testing.T, s *state, name string) {
 			if c.ID = str(created, "id"); c.ID == "" {
 				t.Fatalf("POST /tasks/%s/comments answered without an id: %v", ts.ID, out)
 			}
-			// 0.1.0 has no threads and drops parent_id; record what it stored.
 			c.ParentID = str(created, "parent_id")
 			if c.ParentID != parent && c.ParentID != "" {
 				t.Errorf("comment %s stored parent %q, sent %q", c.ID, c.ParentID, parent)
@@ -194,14 +187,12 @@ func writeStep(t *testing.T, s *state, name string) {
 		st.Tasks = append(st.Tasks, ts)
 	}
 
-	// Settings are install-wide and belong to the operator, so they go through the dev session, not
-	// a workspace key.
 	setting := settingState{Key: "chat.turn_timeout_seconds", Value: 600 + len(s.Steps) + 1}
 	dev.must(http.MethodPut, "/settings/"+setting.Key, setting.Value, nil)
 	s.Setting = &setting
 
-	// Placeholder key: the suite must never hold a real credential. 0.1.0 requires the sk-ant-
-	// prefix; .invalid never resolves (RFC 2606).
+	// Placeholder key: the suite must never hold a real credential. The oldest supported release
+	// requires the sk-ant prefix; .invalid never resolves (RFC 2606).
 	var engines struct {
 		Engines []map[string]any `json:"engines"`
 	}
@@ -223,7 +214,6 @@ func writeStep(t *testing.T, s *state, name string) {
 		t.Fatalf("POST /llm-profiles answered without an id: %v", prof)
 	}
 
-	// Disabled and manual so the scheduler never runs it. 0.1.0 has no automations.
 	var auto map[string]any
 	if admin.optional(http.MethodPost, "/automations", map[string]any{
 		"spec": "name: compat-" + name + "\n" +

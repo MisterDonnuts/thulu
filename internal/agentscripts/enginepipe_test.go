@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-// pipeRun sources engine-pipe.sh and runs engine through _thulu_engine_pipe, as the entrypoint
-// does. It answers the combined output, the exit code and how long the call took.
 func pipeRun(t *testing.T, engine string) (string, int, time.Duration, string) {
 	t.Helper()
 	log := filepath.Join(t.TempDir(), "session.log")
@@ -36,8 +34,6 @@ func pipeRun(t *testing.T, engine string) (string, int, time.Duration, string) {
 	return string(out), code, took, string(b)
 }
 
-// uniqueSleep is a sleep command line no other process on the machine runs, so the test can find
-// and kill what it left even when it fails.
 func uniqueSleep(t *testing.T) string {
 	t.Helper()
 	line := fmt.Sprintf("sleep %d", 700000+time.Now().UnixNano()%100000)
@@ -49,10 +45,6 @@ func running(line string) bool {
 	return exec.Command("pgrep", "-f", "^"+line+"$").Run() == nil
 }
 
-// K8S-7: a fake engine leaves `sleep` running in the background with the pipe as its stdout, then
-// exits. With `engine | tee` the entrypoint waited for that sleep, and the pod ran until its
-// deadline. Now the call returns at once with the engine's code, the output is in the log, and the
-// sleep is gone.
 func TestEnginePipeReturnsWhenTheEngineExitsAndKillsWhatItLeft(t *testing.T) {
 	sleep := uniqueSleep(t)
 	out, code, took, log := pipeRun(t, "echo before; "+sleep+" & echo after; exit 3")
@@ -77,8 +69,6 @@ func TestEnginePipeReturnsWhenTheEngineExitsAndKillsWhatItLeft(t *testing.T) {
 	}
 }
 
-// A child that left the engine's process group (its own session) is out of reach of the group
-// kill, but it no longer holds the run: the copy stops after its grace.
 func TestEnginePipeDoesNotWaitForAChildThatLeftTheGroup(t *testing.T) {
 	sleep := uniqueSleep(t)
 	detach := "perl -e 'use POSIX; POSIX::setsid(); exec @ARGV' --"
@@ -110,11 +100,6 @@ func TestEntrypointRunsTheEngineThroughThePipe(t *testing.T) {
 	}
 }
 
-// A resumed claude-code run copies the engine's stdout with `cat` (engine_session_guard), while
-// node (steer-driver, claude) writes its stderr to the same pipe. Node puts its stderr in
-// non-blocking mode, and with one open of the fifo for both streams that flag reached cat's stdout:
-// on a line longer than the fifo holds, cat got EAGAIN ("Resource temporarily unavailable") and
-// quit, steer-driver died of EPIPE and the run ended with exit 1 at its first long line.
 func TestEnginePipeKeepsStdoutBlockingWhenNodeOwnsStderr(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("needs node")

@@ -60,9 +60,9 @@ func git(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// IsolateHostConfig keeps the host's system git config out of the tests, for a TestMain to call
-// before m.Run. Xcode's ships credential.helper=osxkeychain, which would hand the credentials a test
-// pushes with to the person's keychain. CI (Linux, no system config) already runs this way.
+// IsolateHostConfig keeps the host's system git config out of the tests; call it from TestMain
+// before m.Run. Xcode's system config sets credential.helper=osxkeychain, which would store test
+// push credentials in the keychain.
 func IsolateHostConfig() error {
 	for k, v := range map[string]string{"GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"} {
 		if err := os.Setenv(k, v); err != nil {

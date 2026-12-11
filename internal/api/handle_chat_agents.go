@@ -9,11 +9,9 @@ import (
 )
 
 type chatAgentView struct {
-	Type        string `json:"type"`
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
-	// False when the agent has neither prompts/chat.md nor prompts/main.md; a chat turn refuses
-	// that up front.
+	Type        string   `json:"type"`
+	Name        string   `json:"name"`
+	Description string   `json:"description,omitempty"`
 	PromptReady bool     `json:"prompt_ready"`
 	LLMReady    bool     `json:"llm_ready"`
 	LLMError    string   `json:"llm_error,omitempty"`

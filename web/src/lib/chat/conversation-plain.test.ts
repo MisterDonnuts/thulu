@@ -175,8 +175,6 @@ describe("ChatConversation, plain variant", () => {
   });
 
   it("keeps the narration when the turn's lines and its message come back to back", async () => {
-    // A machine that sends a turn's lines only when it ends sends them right before the message:
-    // the notes must not leave with the live turn before they were drawn.
     msgs.list = [msg("m1", "user", "Probá la portada")];
     const host = await mount("plain", { ...chat, status: "running" });
     await new Promise((r) => setTimeout(r, 3100)); // the live turn stops waiting for a backlog
@@ -239,7 +237,6 @@ describe("ChatConversation, plain variant", () => {
         ? [...e.querySelectorAll(".cx-note")].map((n) => n.textContent).join(" | ")
         : (e.dataset.id ?? ""),
     );
-    // The stopped turn's last line is narration too; the finished turn's last line is its message.
     expect(notes).toEqual([
       "m1",
       "Abro la portada. | Se cortó acá.",
@@ -274,7 +271,6 @@ describe("ChatConversation, plain variant", () => {
     msgs.post = { queued: { id: "q-1", text: "después", author: "ana" } };
     const api = (await import("../api")).api;
     vi.mocked(api.post).mockImplementationOnce(() => {
-      // The turn took the message before the answer got here.
       chatEvent("queue_changed", { chat_id: "c1", queue: [] });
       return Promise.resolve(msgs.post);
     });

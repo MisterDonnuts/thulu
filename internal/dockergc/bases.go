@@ -48,7 +48,6 @@ func ParseFromLines(dockerfile []byte) []string {
 
 type BaseOptions struct {
 	From []string
-	// Set only when no kind cluster is running.
 	Kind bool
 }
 

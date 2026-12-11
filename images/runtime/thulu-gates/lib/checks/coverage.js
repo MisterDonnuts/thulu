@@ -1,6 +1,3 @@
-// coverage_new: share of new executable lines the tests ran, crossing the diff with the coverage
-// reports the tests check left. Blocks under coverage_min (80) once there are at least
-// coverage_min_lines (20) new executable lines; warns under coverage_warn (90).
 
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, normalize } from "node:path";
@@ -12,7 +9,6 @@ import { newResult, skip } from "./common.js";
 
 export const id = "coverage_new";
 
-// loadCoverage merges every report into repo path -> line -> hits.
 export function loadCoverage(ctx, entries) {
   const merged = new Map();
   const changed = [...ctx.diff.keys()];
@@ -62,8 +58,6 @@ export async function run(ctx) {
   const res = newResult(id);
   res.tool = "thulu-gates/coverage";
   const tests = ctx.results.get("tests");
-  // A tests run that was cut or stopped short leaves coverage of the part that ran: reading it
-  // would certify lines the rest of the suite might have covered or not.
   if (tests && (tests.status === "error" || tests.metrics?.not_verified)) {
     skip(res, t("coverage.tests_not_finished"));
     res.metrics.not_verified = true;
@@ -85,8 +79,6 @@ export async function run(ctx) {
     if (!isSourceFile(file) || isTestFile(file)) continue;
     const lines = cov.get(file);
     if (!lines) {
-      // Only files of a project the tests ran for; a shell script or a stack with no runner has
-      // no report to be missing from.
       if (d.addedCount && (!ctx.projects.length || ctx.projects.some((p) => p.files.includes(file)))) withoutData.push(file);
       continue;
     }
@@ -129,9 +121,6 @@ export async function run(ctx) {
     res.status = "pass";
     res.summary = t("coverage.ok", { pct, covered, total: newLines });
   }
-  // A file no report mentions (a new module no test imports, under a runner that only reports
-  // loaded files) stays out of the percentage, which cannot tell its lines from comments; it is
-  // listed so the reader sees it, and a pass turns into a warning.
   for (const file of withoutData) {
     res.findings.push({ rule: "no-coverage-data", severity: "low", file, line: 0, message: t("coverage.file_no_data"), blocking: false });
   }

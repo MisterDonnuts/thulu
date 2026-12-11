@@ -16,14 +16,9 @@ import {
   type TableSort,
 } from "./ui";
 
-// ── The person's choice ─────────────────────────────────────────────────────────────────────────
-// Kept with the account (PUT /me/preferences/tasks.view) and mirrored in this browser, so the page
-// opens in the right layout even when the daemon answers late or not at all.
-
 export type TasksLayout = "board" | "list";
 export type ListGroup = "stage" | "none";
 export type ListSortKey = "title" | "stage" | "status" | "priority" | "updated";
-// "" is the board's own order: stage by stage, each column as the board stacks it.
 export type ListSort = "" | ListSortKey;
 export type SortDir = "asc" | "desc";
 
@@ -41,7 +36,6 @@ export const TASKS_VIEW_CACHE = "octopus.tasks.view";
 const SORT_KEYS: readonly ListSortKey[] = ["title", "stage", "status", "priority", "updated"];
 
 export function defaultTasksView(): TasksViewPref {
-  // Flat, like an issue list: grouping by stage repeats what the stage column already says.
   return { layout: "board", group: "none", sort: "", dir: "asc" };
 }
 
@@ -71,7 +65,7 @@ export function cacheTasksView(storage: Pick<Storage, "setItem"> | null, v: Task
   try {
     storage?.setItem(TASKS_VIEW_CACHE, JSON.stringify(v));
   } catch {
-    // deliberate: the account still has it; this browser just opens on the daemon's answer
+    // The account keeps the preference; this browser opens on the daemon's answer.
   }
 }
 
@@ -79,11 +73,6 @@ export function sameTasksView(a: TasksViewPref, b: TasksViewPref): boolean {
   return a.layout === b.layout && a.group === b.group && a.sort === b.sort && a.dir === b.dir;
 }
 
-// ── Sorting ─────────────────────────────────────────────────────────────────────────────────────
-
-// The first click sorts the way a person reads the column: A to Z, the board's flow, what needs
-// them first, urgent first, newest first. The second reverses it; the third goes back to the
-// board's order.
 const FIRST_DIR: Record<ListSortKey, SortDir> = {
   title: "asc",
   stage: "asc",
@@ -125,7 +114,6 @@ export function priorityRank(p: string | undefined): number {
   return PRIORITY_RANK[p ?? ""] ?? 0;
 }
 
-// Lower first: waiting on a person, then working, then queued, then idle, then done.
 export function statusRank(x: SortableTask, terminal: boolean): number {
   if (terminal) return 4;
   if (needsYou(x)) return 0;
@@ -135,7 +123,7 @@ export function statusRank(x: SortableTask, terminal: boolean): number {
 }
 
 function timeOf(x: SortableTask): number {
-  // An empty updated_at falls back to created_at, so this is a truthiness test, not a nullish one.
+  // Truthy, not ??: an empty updated_at falls back to created_at.
   const stamp = [x.updated_at, x.created_at].find((v) => !!v) ?? "";
   const ms = Date.parse(stamp);
   return Number.isNaN(ms) ? 0 : ms;
@@ -143,7 +131,6 @@ function timeOf(x: SortableTask): number {
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
-// Stable: rows that tie keep the board's order, so a sort never shuffles equal rows between polls.
 export function sortTasks<T extends SortableTask>(
   rows: readonly T[],
   pref: Pick<TasksViewPref, "sort" | "dir">,
@@ -178,8 +165,6 @@ export function sortTasks<T extends SortableTask>(
     .map((e) => e.x);
 }
 
-// ── Groups and rows ─────────────────────────────────────────────────────────────────────────────
-
 export interface ListStage {
   id: string;
   label: string;
@@ -188,7 +173,6 @@ export interface ListStage {
 }
 
 export interface ListGroupModel<T> {
-  // The stage id, or ALL_GROUP when the list is not grouped.
   id: string;
   stage: ListStage | null;
   tasks: T[];
@@ -196,9 +180,6 @@ export interface ListGroupModel<T> {
 
 export const ALL_GROUP = "*";
 
-// cards is what the board shows (parents only when subtasks nest); a task on a stage the board does
-// not have is not on the board either, so it is left out here too. Empty groups are left out: the
-// list shows what there is, and the board is where the empty columns live.
 export function listGroups<T extends SortableTask>(
   cards: readonly T[],
   stages: readonly ListStage[],
@@ -210,7 +191,6 @@ export function listGroups<T extends SortableTask>(
   const visible = cards.filter((x) => known.has(x.stage) && shown(x));
   const byStage = stages.map((s) => ({ s, tasks: visible.filter((x) => x.stage === s.id) }));
   if (pref.group === "none") {
-    // The board's own order, read left to right: each column in turn, as it stacks its cards.
     const tasks = pref.sort ? sortTasks(visible, pref, ctx) : byStage.flatMap((b) => b.tasks);
     return tasks.length ? [{ id: ALL_GROUP, stage: null, tasks }] : [];
   }
@@ -222,8 +202,6 @@ export function listGroups<T extends SortableTask>(
   return out;
 }
 
-// A stage that ends the flow starts folded: it fills up, and what is done needs no attention. A
-// person's own choice wins.
 export function groupFolded(folded: Record<string, boolean>, g: ListGroupModel<unknown>): boolean {
   return folded[g.id] ?? !!g.stage?.terminal;
 }
@@ -236,8 +214,6 @@ export interface ListRowModel<T> {
   match: boolean;
 }
 
-// With nested subtasks a parent's children follow it, indented, while it is open; a search or a
-// filter that hits a child opens its parent, as the board's cards do.
 export function listRows<T extends { id: string }>(
   tasks: readonly T[],
   children: ReadonlyMap<string, readonly T[]>,
@@ -261,8 +237,6 @@ export function listRows<T extends { id: string }>(
 export function rowKey(r: { task: { id: string }; depth: number }): string {
   return `${r.depth}:${r.task.id}`;
 }
-
-// ── Markup ──────────────────────────────────────────────────────────────────────────────────────
 
 export type ListColumnID =
   | "task"
@@ -299,7 +273,6 @@ export const LIST_COLUMNS: readonly ListColumn[] = [
   { id: "actions", label: () => t("tasks.list.columns.actions"), hideLabel: true },
 ];
 
-// Grouped by stage, every row of a group shares its stage: sorting by it would change nothing.
 function sortable(c: ListColumn, pref: Pick<TasksViewPref, "group">): boolean {
   return !!c.sort && !(c.sort === "stage" && pref.group === "stage");
 }
@@ -360,7 +333,6 @@ export interface ListRowView {
   partOf: string;
   blocked: string;
   stage: ListStage;
-  // Whether this person may move the task: the stage cell is then the way to change it.
   canMove: boolean;
   stateHTML: string;
   priority?: string;
@@ -373,7 +345,6 @@ export interface ListRowView {
   lifted?: boolean;
 }
 
-// Like an issue tracker's status: the stage is a button that opens the stage choices in place.
 function stageCellHTML(id: string, s: ListStage, canMove: boolean): string {
   const name = s.label || s.id;
   const tag = tagHTML(name, {
@@ -410,8 +381,6 @@ function cell(id: ListColumnID, inner: string): string {
   return `<td class="tl-c-${id}">${inner || NONE}</td>`;
 }
 
-// The title is a real link to the task, so it opens in a new tab and reads as one to a screen
-// reader; the page opens the drawer on a plain click.
 export function listRowCellsHTML(r: ListRowView): string {
   const toggle =
     r.kids > 0
@@ -472,8 +441,6 @@ export function listRowClasses(r: Pick<ListRowView, "depth" | "match" | "lifted"
     .filter(Boolean)
     .join(" ");
 }
-
-// ── Keyboard ────────────────────────────────────────────────────────────────────────────────────
 
 export function neighborRow(ids: readonly string[], id: string, key: string): string | null {
   const at = ids.indexOf(id);

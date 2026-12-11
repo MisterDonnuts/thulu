@@ -13,10 +13,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// The process table is readable here: a runner may take runs.
 const procTableSupported = true
 
-// macOS's p_stat for a process that exited and waits for its parent to reap it.
 const darwinZombie = 5
 
 func listProcs() ([]procInfo, error) {
@@ -51,8 +49,6 @@ func fromKinfo(kp *unix.KinfoProc) procInfo {
 	}
 }
 
-// procEnv reads kern.procargs2, which holds a process's arguments and environment as it was
-// started. See procOS.env for what it cannot see.
 func procEnv(pid int) ([]string, error) {
 	b, err := unix.SysctlRaw("kern.procargs2", pid)
 	if err != nil {
@@ -62,8 +58,6 @@ func procEnv(pid int) ([]string, error) {
 	return env, err
 }
 
-// procCwds asks lsof once for the working directory of every pid: macOS has no /proc, and
-// proc_pidinfo needs cgo.
 func procCwds(ctx context.Context, pids []int) map[int]string {
 	if len(pids) == 0 {
 		return nil
@@ -76,7 +70,7 @@ func procCwds(ctx context.Context, pids []int) map[int]string {
 	}
 	args := []string{"-a", "-d", "cwd", "-Fn", "-p", strings.Join(list, ",")}
 	out, err := exec.CommandContext(ctx, "lsof", args...).Output() //nolint:gosec // G204: fixed flags and numeric pids
-	// lsof exits 1 when one of the pids is gone; what it printed still holds for the rest.
+	// lsof exits 1 when one of the pids is gone; its output still holds for the rest.
 	if err != nil && len(out) == 0 {
 		return nil
 	}
@@ -89,7 +83,6 @@ func procCwds(ctx context.Context, pids []int) map[int]string {
 	return cwds
 }
 
-// machineBootTime reads kern.boottime.
 func machineBootTime() (time.Time, bool) {
 	tv, err := unix.SysctlTimeval("kern.boottime")
 	if err != nil || tv.Sec <= 0 {
@@ -98,5 +91,4 @@ func machineBootTime() (time.Time, bool) {
 	return time.Unix(tv.Sec, int64(tv.Usec)*1000), true
 }
 
-// startUnits is t in procInfo.Start's unit here: microseconds since the epoch.
 func startUnits(t time.Time) int64 { return t.UnixMicro() }

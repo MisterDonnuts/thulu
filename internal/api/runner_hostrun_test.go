@@ -8,10 +8,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner/hostrun"
 )
 
-// runHostRunner runs a real hostrun runner until the test ends and returns the context it runs on.
-// The cleanup cancels it and waits for Run to return: a runner stopped mid-run still kills that
-// run, saves its leftovers into cfg.WorkDir and reports the finish to the daemon, so it must be
-// done before the test's temp dirs are removed and its daemon closed (both registered earlier).
+// The cleanup waits for Run to return: a runner stopped mid-run still saves leftovers into
+// cfg.WorkDir and reports to the daemon, so it must finish before the temp dirs and the daemon go.
 func runHostRunner(t *testing.T, cfg *hostrun.Config) context.Context {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())

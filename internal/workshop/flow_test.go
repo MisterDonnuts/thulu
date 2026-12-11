@@ -23,8 +23,6 @@ func flowStage(id string, extra map[string]any) map[string]any {
 	return st
 }
 
-// A small flow on top of catalogFS: writer runs in_progress, shipper runs ship only for release
-// tasks, which skip in_progress.
 func flowFS(t *testing.T, flowRev int, stages []map[string]any) fstest.MapFS {
 	t.Helper()
 	fsys := catalogFS(1, 1, "v1")
@@ -64,10 +62,9 @@ func flowFS(t *testing.T, flowRev int, stages []map[string]any) fstest.MapFS {
 }
 
 type flowRig struct {
-	st     StoreState
-	boards *stagepkg.Store
-	held   map[string]int
-	// Tasks per "board/type/stage"; "board/type/" counts the type on the whole board.
+	st       StoreState
+	boards   *stagepkg.Store
+	held     map[string]int
 	heldType map[string]int
 }
 
@@ -250,7 +247,6 @@ func TestUntouchedFlowUpdatesAndKeepsLabels(t *testing.T) {
 	set, p := r.plan(t, ctx, mustCatalog(t, flowFS(t, 1, nil)), Choices{})
 	r.apply(t, ctx, set, p)
 
-	// A renamed column is not an edit: the label stays out of the hash.
 	board := r.boards.Board("mini").List()
 	board[1].Label = "Coding"
 	if err := r.boards.SaveBoard(ctx, "mini", board); err != nil {
@@ -312,7 +308,6 @@ func TestEditedFlowBoardIsAConflictThatKeepsByDefault(t *testing.T) {
 func TestFlowCopyAndTakenIDGetSuffixes(t *testing.T) {
 	r, ctx := newFlowRig(t)
 	c := mustCatalog(t, flowFS(t, 1, nil))
-	// Another workspace already holds the id.
 	other := StageBoards{Store: r.boards, Tenant: "ws-other"}
 	if err := r.boards.CreateBoard(ctx, stagepkg.BoardInfo{ID: "mini", Label: "Theirs", WorkspaceID: other.Tenant},
 		stagepkg.Defaults()); err != nil {
@@ -325,7 +320,6 @@ func TestFlowCopyAndTakenIDGetSuffixes(t *testing.T) {
 	}
 	r.apply(t, ctx, set, p)
 
-	// Copy is offered on an update or a conflict, never on a board that matches the flow.
 	board := r.boards.Board("mini_ws_test").List()
 	board[1].AutoAdvance = false
 	if err := r.boards.SaveBoard(ctx, "mini_ws_test", board); err != nil {
@@ -361,8 +355,6 @@ func TestFlowWithSkippedAgentWarnsAndLeavesTheColumnEmpty(t *testing.T) {
 	}
 }
 
-// The board an install wrote reads as installed, not as edited, even though it differs from the
-// catalog's flow: the person skipped one of its agents.
 func TestFlowInstalledWithoutAnAgentReadsAsInstalled(t *testing.T) {
 	r, ctx := newFlowRig(t)
 	c := mustCatalog(t, flowFS(t, 1, nil))
@@ -382,7 +374,6 @@ func TestFlowInstalledWithoutAnAgentReadsAsInstalled(t *testing.T) {
 			t.Errorf("flow lists as %s right after its install", e.Status)
 		}
 	}
-	// A later revision still reads as an update, and an edit still as a conflict.
 	if _, p = r.plan(t, ctx, mustCatalog(t, flowFS(t, 2, nil)), Choices{}); itemOf(t, p, KindFlow, "mini").Action != ActionUpdate {
 		t.Errorf("revision 2 reads %s", itemOf(t, p, KindFlow, "mini").Action)
 	}
@@ -396,8 +387,6 @@ func TestFlowInstalledWithoutAnAgentReadsAsInstalled(t *testing.T) {
 	}
 }
 
-// A replace must not strand tasks the board's own type editor would refuse to strand: a type the
-// flow does not have, or a column a type skips again.
 func TestFlowReplaceBlockedByTypeWithTasks(t *testing.T) {
 	r, ctx := newFlowRig(t)
 	c := mustCatalog(t, flowFS(t, 1, nil))
@@ -405,7 +394,7 @@ func TestFlowReplaceBlockedByTypeWithTasks(t *testing.T) {
 	r.apply(t, ctx, set, p)
 
 	tt := r.boards.BoardTypes("mini")
-	tt[1].Skips = []types.Stage{} // release tasks now walk in_progress
+	tt[1].Skips = []types.Stage{}
 	tt = append(tt, stagepkg.TaskTypeInfo{ID: "spike", Label: "Spike", Skips: []types.Stage{}})
 	if err := r.boards.SaveBoardTypes(ctx, "mini", tt); err != nil {
 		t.Fatal(err)
@@ -414,7 +403,7 @@ func TestFlowReplaceBlockedByTypeWithTasks(t *testing.T) {
 
 	r.heldType["mini/spike/"] = 1
 	r.heldType["mini/release/in_progress"] = 2
-	r.heldType["mini/task/in_progress"] = 5 // task never skips in_progress: not stranded
+	r.heldType["mini/task/in_progress"] = 5
 	set, p = r.plan(t, ctx, c, replace)
 	var refs []string
 	for _, n := range p.Notices {
@@ -468,7 +457,6 @@ func TestFlowUpdateBlockedByStageWithTasks(t *testing.T) {
 		flowStage("done", map[string]any{"terminal": true}),
 	}
 	fsys := flowFS(t, 2, noShip)
-	// The release type's skip and agent live on ship; without it the type keeps nothing to skip.
 	raw := fsys["flows/mini/flow.json"].Data
 	var m map[string]any
 	_ = json.Unmarshal(raw, &m)
@@ -554,8 +542,6 @@ func TestFlowHashIgnoresLabelsAndColors(t *testing.T) {
 	}
 }
 
-// The shipped flow, checked against the plan's table: eleven columns, their flags and agents, the
-// kick-back cap and the four task types with what each skips.
 func TestThuluFlowMatchesThePlan(t *testing.T) {
 	c, err := LoadCatalog(builtin.Workshop())
 	if err != nil {
@@ -618,8 +604,6 @@ func TestThuluFlowMatchesThePlan(t *testing.T) {
 	approvals := map[types.Stage][]types.ApprovalRequirement{
 		"spec_review": byID["spec_review"].RequiredApprovals, "review": byID["review"].RequiredApprovals,
 	}
-	// A person approves the spec once, after its review; a rewrite that follows their decision does not
-	// ask again.
 	if a := approvals["spec_review"]; len(a) != 1 || a[0].Key != "definition_ready" || !slices.Equal(a[0].TaskTypes, []string{"feature"}) || a[0].ResetOnChange {
 		t.Errorf("spec_review approvals = %+v", a)
 	}
@@ -650,8 +634,6 @@ func TestThuluFlowMatchesThePlan(t *testing.T) {
 		t.Errorf("default type = %q", def)
 	}
 
-	// Per-task skips: the reviews (spec, AI, human) are marked never skipped, and what a task may skip is exactly the
-	// four work columns the refiner's prompt and spec-writing talk about.
 	if !byID["spec_review"].NoSkip || !byID["ai_review"].NoSkip || !byID["review"].NoSkip {
 		t.Errorf("no_skip: ai_review %v, review %v; both must be never skipped", byID["ai_review"].NoSkip, byID["review"].NoSkip)
 	}
@@ -666,9 +648,6 @@ func TestThuluFlowMatchesThePlan(t *testing.T) {
 	}
 }
 
-// The setup's "minimal start": the factory board's four columns (stage.DefaultsIn), one generic
-// agent in In progress and none in Review, which is for a person. In progress does not push: the
-// agent commits and the person decides about the branch and the PR.
 func TestMinimalFlowIsTheFactoryBoardWithOneAgent(t *testing.T) {
 	c, err := LoadCatalog(builtin.Workshop())
 	if err != nil {

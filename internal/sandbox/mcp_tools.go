@@ -102,11 +102,8 @@ type execArgs struct {
 	Env       map[string]string `json:"env"`
 }
 
-// execEnv stamps the session's run and its task on the command, over whatever the agent passed
-// under those names: the run's end kills by the run, a subtask's delete by the task.
-// withGatesProfile gives the command the task's gate profile, written at SandboxGatesProfilePath
-// and named in $THULU_GATES_PROFILE. A profile the caller names in env is dropped, whether the task
-// has one or not: the profile decides what the run's own gates accept, so it comes from Thulu.
+// A profile the caller names in env is dropped, whether the task has one or not: the profile decides
+// what the run's own gates accept, so it comes from Thulu.
 func (h *MCPHandler) withGatesProfile(ctx context.Context, taskID string, exec *ExecOpts) {
 	delete(exec.Env, gatesprofile.Env)
 	if h.gates == nil {
@@ -247,8 +244,7 @@ func (h *MCPHandler) appPorts() []int {
 	return h.mgr.AppPorts()
 }
 
-// Base64 of 64 KiB (~87KB) stays under the docker exec output cap (100KB) and the kube execagent
-// cap (10MB).
+// Its base64 stays under the docker exec output cap and the kube execagent cap.
 const attachChunkBytes = 65536
 
 // Must match the REST attachment upload endpoint's 50MB limit.

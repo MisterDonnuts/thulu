@@ -1,6 +1,3 @@
-// The repo's i18n guards scan Go and the MCP servers under tools/; this tool lives elsewhere, so
-// it checks its own catalogs: same keys and placeholders in every language, and every key the
-// code asks for exists.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";

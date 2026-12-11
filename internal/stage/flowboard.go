@@ -9,8 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// FreeBoardID answers base when no board holds it, then base_<workspace>, then that with _2.._9.
-// Board ids are install-wide, so a second workspace installing the same flow needs another id.
 func (s *Store) FreeBoardID(base, wid string) (string, error) {
 	if !ValidBoardID(base) {
 		return "", apperr.Invalid("stage.errors.invalid_board_id", "id", base)
@@ -39,8 +37,6 @@ func (s *Store) freeIDLocked(base, wid string) (string, error) {
 	return "", apperr.Conflict("stage.errors.no_free_board_id", "workspace", wid)
 }
 
-// InstallFlowBoard creates a board with its stages and task types in one transaction, so a
-// refused type list leaves no half-made board behind.
 func (s *Store) InstallFlowBoard(ctx context.Context, info BoardInfo, board []types.StageInfo, tt []TaskTypeInfo) error {
 	stages, typeList, err := normalizeFlowBoard(info, board, tt)
 	if err != nil {
@@ -65,9 +61,6 @@ func (s *Store) InstallFlowBoard(ctx context.Context, info BoardInfo, board []ty
 	})
 }
 
-// UpdateFlowBoard rewrites a flow board's columns, task types and flow origin. Stages and types
-// already on the board keep their label, color and icon: a person renaming a column is not an
-// edit the flow should undo. The board's own label and description stay too.
 func (s *Store) UpdateFlowBoard(ctx context.Context, info BoardInfo, board []types.StageInfo, tt []TaskTypeInfo) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -151,7 +144,7 @@ func keepTypeIdentity(tt, current []TaskTypeInfo) []TaskTypeInfo {
 	return out
 }
 
-// Caller holds s.mu. Reloads the read state after a commit.
+// Caller holds s.mu.
 func (s *Store) inTxLocked(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -167,8 +160,8 @@ func (s *Store) inTxLocked(ctx context.Context, fn func(tx *sql.Tx) error) error
 	return s.reloadLocked(ctx)
 }
 
-// Caller holds s.mu. A workspace's first board must be its default, or its fallbacks land on
-// another tenant's flow.
+// Caller holds s.mu. A workspace's first board must be its default, or its fallbacks land on another
+// tenant's flow.
 func (s *Store) insertBoardRowTx(ctx context.Context, tx *sql.Tx, info BoardInfo) error {
 	isDefault := boolInt(s.workspaceBoardCountLocked(info.WorkspaceID) == 0)
 	flowName, flowRevision, flowHash := info.flowColumns()
@@ -185,9 +178,6 @@ func (s *Store) insertBoardRowTx(ctx context.Context, tx *sql.Tx, info BoardInfo
 	return nil
 }
 
-// BoardAgents splits what a board says about the agent of each stage for a task of typeID: the
-// column's default_agent, and the type's own agents (an empty name clears the column's). Stages the
-// type skips are left out. Callers layer the project template between the two.
 func BoardAgents(b Boards, boardID, typeID string) (columns, byType map[types.Stage]string) {
 	columns = map[types.Stage]string{}
 	byType = map[types.Stage]string{}
@@ -219,8 +209,6 @@ func BoardAgents(b Boards, boardID, typeID string) (columns, byType map[types.St
 	return columns, byType
 }
 
-// TypeAgentStages lists the stages where at least one task type of the board sets its own agent.
-// Only there does a task's type change which agent the column expects.
 func TypeAgentStages(b Boards, boardID string) map[types.Stage]bool {
 	out := map[types.Stage]bool{}
 	if b == nil {

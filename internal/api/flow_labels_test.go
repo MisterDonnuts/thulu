@@ -9,8 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Installed by an English reader, the board reads in Spanish for a Spanish one; a column a person
-// renamed keeps the name they gave it.
 func TestIntegration_ThuluFlowReadsInTheReadersLanguage(t *testing.T) {
 	t.Parallel()
 	_, h, token := newFlowServer(t)

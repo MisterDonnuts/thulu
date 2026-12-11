@@ -240,8 +240,6 @@ func TestReapIdleSkipsSandboxBeingAcquired(t *testing.T) {
 	}
 }
 
-// 0 used to turn idle eviction off and left sandboxes running forever. The setting refuses it now;
-// a 0 stored by an older version means the default.
 func TestReapIdleTreatsAStoredZeroAsTheDefault(t *testing.T) {
 	m, st, sett, _ := newFakeManager(t)
 	ctx := context.Background()

@@ -9,7 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/automation"
 )
 
-// fakeWatches answers Observe from a queue of observations, one per call.
 type fakeWatches struct {
 	mu    sync.Mutex
 	queue []map[string]any
@@ -73,8 +72,6 @@ func TestDeployWatchStepParses(t *testing.T) {
 	}
 }
 
-// The task step runs only when the observation changed, and the fingerprint keeps one task per
-// observed version.
 func TestDeployWatchStepOpensTaskOnlyOnChange(t *testing.T) {
 	h := newHarness(t)
 	watches := &fakeWatches{queue: []map[string]any{

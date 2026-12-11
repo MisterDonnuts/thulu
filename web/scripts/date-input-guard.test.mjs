@@ -3,9 +3,6 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// A DateInput's id lands on the visible text field, which holds the moment the way the UI's
-// language writes it ("05/10/2026, 13:14"). new Date() reads that as month/day, so pages go
-// through readDateInput(), which returns the ISO value kept in the hidden input.
 const src = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 
 function walk(dir, keep) {

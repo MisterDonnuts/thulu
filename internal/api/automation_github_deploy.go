@@ -20,9 +20,6 @@ type githubWorkflowRunEvent struct {
 	} `json:"workflow_run"`
 }
 
-// addGithubEventFields adds to an automation payload what deployment_status and workflow_run carry
-// beyond the common fields, and returns the dedupe key for them ("" for any other event): one
-// deployment or one workflow run, so a debounce folds its state changes together.
 func addGithubEventFields(event string, raw []byte, batchIDs []string, payload map[string]any) string {
 	switch event {
 	case "deployment_status":

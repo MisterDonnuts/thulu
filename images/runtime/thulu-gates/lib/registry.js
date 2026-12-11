@@ -1,7 +1,3 @@
-// Package registry lookups over HTTPS (egress 443): does a package exist, when was it first
-// published, and under which license. fetch is injectable so tests never touch the network.
-// Results: exists true/false, or null when the registry could not answer (offline, 5xx,
-// private package).
 
 const UA = "thulu-gates (+https://thulu.dev)";
 const TIMEOUT_MS = 10_000;
@@ -22,7 +18,6 @@ async function getJSON(fetchFn, url) {
   }
 }
 
-// goEscape applies the module proxy's case encoding: an upper-case letter becomes "!" + lower.
 export function goEscape(path) {
   return path.replace(/[A-Z]/g, (c) => "!" + c.toLowerCase());
 }
@@ -59,7 +54,6 @@ function spdxFromClassifiers(classifiers = []) {
   return null;
 }
 
-// lookup answers {exists, created, versionExists, license, note, error} for one dependency.
 export async function lookup(dep, { fetchFn = globalThis.fetch, env = process.env } = {}) {
   const { ecosystem: eco, name } = dep;
   const version = dep.exact || null;
@@ -124,8 +118,6 @@ export async function lookup(dep, { fetchFn = globalThis.fetch, env = process.en
 
 const DEPS_DEV_SYSTEM = { npm: "npm", go: "go", pypi: "pypi", cargo: "cargo", maven: "maven" };
 
-// depsDevLicense asks deps.dev (Open Source Insights) for a version's licenses; it covers the
-// registries that publish none (Go, Maven).
 export async function depsDevLicense(dep, version, { fetchFn = globalThis.fetch } = {}) {
   const sys = DEPS_DEV_SYSTEM[dep.ecosystem];
   if (!sys || !version) return null;

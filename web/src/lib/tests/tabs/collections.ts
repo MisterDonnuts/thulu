@@ -1,7 +1,3 @@
-// Colecciones: one card per collection. Closed, it says when and where it runs and how its last
-// runs went; open, "Cuándo corre" is a sentence of tokens and "Casos" the member list. Every edit
-// stays in a draft (orange edge, "Sin guardar") until Guardar cambios.
-
 import { SLOT, t, tParts } from "../../../i18n";
 import { reasonLabel } from "../../evidence-view";
 import { listOf } from "../../format";
@@ -97,13 +93,10 @@ interface CardState {
   saving?: boolean;
   conflict?: boolean;
   saveError?: string;
-  // Why the name cannot be saved: empty, or another collection of the project has it.
   nameError?: "required" | "taken";
   running?: boolean;
-  // Borrar la colección asks in the card's foot before it deletes.
   confirmDelete?: boolean;
   deleting?: boolean;
-  // Batches the last Correr ahora queued, until they finish.
   started?: string[];
   saved?: boolean;
 }
@@ -116,7 +109,6 @@ interface CaseInfo {
   featureName: string;
   outcome: Outcome | null;
   safe: boolean;
-  /** An archived member stays in a picked list but is skipped at run time. */
   archived: boolean;
 }
 
@@ -128,8 +120,6 @@ interface PickerState {
 
 export const tab: TabDef = { id: "collections", mount };
 
-// ---------------------------------------------------------------- pure helpers (tested)
-
 const SQUARE_TONE: Record<SquareKind, BadgeTone> = {
   ok: "ok",
   bad: "danger",
@@ -137,7 +127,6 @@ const SQUARE_TONE: Record<SquareKind, BadgeTone> = {
   none: "neutral",
 };
 
-// "Staging 6/6", "Prod 4/4"; one environment reads just "6/6". Null when nothing ran.
 export function lastBadges(
   c: Collection,
 ): Array<{ label: string; tone: BadgeTone; title: string }> {
@@ -162,7 +151,6 @@ export function lastBadges(
   });
 }
 
-// The card's sentence for a set of fields: tokens in the order the language puts them.
 export function sentenceParts(f: Fields): string[] {
   if (f.trigger === "deploy")
     return tParts("tests.collections.sentence.deploy", { when: SLOT, where: SLOT, fail: SLOT });
@@ -188,22 +176,17 @@ function joinParts(parts: string[], slots: Record<string, string>): string {
   return parts.map((p, i) => (i % 2 ? (slots[p] ?? "") : esc(p))).join("");
 }
 
-// The count after a mode change: "(de 6 a 34 casos)", or "(los mismos 6 casos)" when the pick
-// starts from what the whole library ran.
 export function modeCountsText(from: number, to: number): string {
   return from === to
     ? t("tests.collections.draft.mode_counts_same", { count: to })
     : t("tests.collections.draft.mode_counts", { from, to });
 }
 
-// A token that reads as a question ("¿dónde?", "where?") ends the clause itself: the sentence's
-// period right after it would read "¿dónde?.".
 export function tidyAfterQuestion(parts: string[], slot: string, label: string): string[] {
   if (!label.trimEnd().endsWith("?")) return parts;
   return parts.map((p, i) => (i % 2 === 0 && parts[i - 1] === slot ? p.replace(/^\./, "") : p));
 }
 
-// "hoy 23:20: 1/2. EV-5 falló", as the Resumen strips say it.
 export function squareTip(sq: Square, now?: Date): string {
   const tip = t("tests.collections.card.square_tip", {
     when: whenShort(sq.at, now),
@@ -223,8 +206,6 @@ function nameKey(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLocaleLowerCase();
 }
 
-// Another collection of the project already has this name, ignoring case and spacing (the daemon
-// refuses it with a 409 too).
 export function nameTaken(
   name: string,
   cols: ReadonlyArray<Pick<Collection, "id" | "name">>,
@@ -233,8 +214,6 @@ export function nameTaken(
   return takenBy(name, cols, selfId) !== "";
 }
 
-// The name of the collection that already has this one, as it is written there ("Smoke" for a
-// typed "smoke"); "" when none has it.
 export function takenBy(
   name: string,
   cols: ReadonlyArray<Pick<Collection, "id" | "name">>,
@@ -244,8 +223,6 @@ export function takenBy(
   return cols.find((c) => c.id !== selfId && nameKey(c.name) === k)?.name ?? "";
 }
 
-// "Ya hay una colección llamada Smoke en este proyecto…", naming the collection that has it. A
-// 409 can come before the list shows that collection: then it repeats what the person typed.
 export function nameTakenText(
   name: string,
   cols: ReadonlyArray<Pick<Collection, "id" | "name">>,
@@ -260,9 +237,6 @@ function escRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// "Smoke (copia)", then "Smoke (copia 2)", "Smoke (copia 3)"…: the first name no collection has.
-// A copy of a copy counts from the original name, so it reads "Smoke (copia 2)", not
-// "Smoke (copia) (copia)". The base is cut so the name fits NAME_MAX.
 export function copyName(name: string, taken: readonly string[]): string {
   const make = (base: string, n: number) =>
     n === 1
@@ -282,9 +256,6 @@ export function copyName(name: string, taken: readonly string[]): string {
   }
 }
 
-// The line under the sentence: when it runs next. An unsaved change that moves the next run (the
-// trigger, the days, the time, or picking where for a collection that had nowhere to run) reads
-// "Si guardás, próxima: …", computed from the draft.
 export function nextLine(
   base: Collection,
   f: Fields,
@@ -320,14 +291,12 @@ export function nextLine(
     : t("tests.collections.next.line", { when });
 }
 
-// "La colección no tiene casos" / "Elegí dónde corre": why Correr ahora is off, or "" when it can run.
 export function runBlockedWhy(c: Pick<Collection, "case_count" | "environment_ids">): string {
   if (c.case_count === 0) return t("tests.collections.run.no_cases");
   if (c.environment_ids.length === 0) return t("tests.collections.run.no_env");
   return "";
 }
 
-// A batch of this collection started here is still running: its latest squares are not results yet.
 export function runningNow(
   c: Pick<Collection, "last" | "squares">,
   live: ReadonlySet<string>,
@@ -356,9 +325,6 @@ export function prodSafeCount(
   return baseHasProd ? base.safe_count : null;
 }
 
-// The picks when the mode changes. A saved whole-library collection keeps no picks, so going
-// back to "los casos que elijas" starts from what it ran instead of an empty list; picks the
-// draft still holds (pick → all → pick before saving) stay as they were.
 export function pickSeed(
   f: Pick<Fields, "mode" | "caseIds">,
   to: CollectionMode,
@@ -368,8 +334,6 @@ export function pickSeed(
   return f.caseIds;
 }
 
-// The dirty foot's first line. "Sigue corriendo como antes" only fits a collection that runs: one
-// with no cases or nowhere to run (the seeded nightly) does not run yet.
 export function draftChangedText(
   base: Pick<Collection, "case_count" | "environment_ids">,
   count: number,
@@ -379,8 +343,6 @@ export function draftChangedText(
     : t("tests.collections.draft.changed", { count });
 }
 
-// Correr ahora stays off while a run started here has not ended: its batches, before the list
-// shows them, or its squares once it does. A second press would queue one more batch per env.
 export function runBusy(
   c: Pick<Collection, "last" | "squares">,
   live: ReadonlySet<string>,
@@ -389,14 +351,11 @@ export function runBusy(
   return started.some((id) => live.has(id)) || runningNow(c, live);
 }
 
-// Server order, with the collections created in this visit first, in the order their drafts were.
 export function orderedCols(cols: readonly Collection[], top: readonly string[]): Collection[] {
   const first = top.map((id) => cols.find((c) => c.id === id)).filter((c): c is Collection => !!c);
   return [...first, ...cols.filter((c) => !top.includes(c.id))];
 }
 
-// The new draft's foot: "Va a correr después de cada deploy en Staging, con 3 casos.", or, with
-// nowhere picked, that it will not run until someone picks where (not "en ¿dónde?").
 export function newBodyText(f: Fields, envs: readonly EnvRef[], count: number): string {
   if (!f.envIds.some((id) => envs.some((e) => e.id === id)))
     return t("tests.collections.draft.new_body_no_env", { count });
@@ -404,7 +363,6 @@ export function newBodyText(f: Fields, envs: readonly EnvRef[], count: number): 
   return t("tests.collections.draft.new_body", { when, count });
 }
 
-// A collection belongs to a project: Sin proyecto ("none") lists the old ones but makes none.
 export function canCreate(projectId: string): boolean {
   return projectId !== "none";
 }
@@ -422,20 +380,15 @@ export function emptyText(projectId: string): { title: string; body: string } {
       };
 }
 
-// The Dónde menu with nothing to pick: a project loads its environments in Entornos y cuentas;
-// Sin proyecto has none to load.
 export function noEnvsText(projectId: string): string {
   return canCreate(projectId)
     ? t("tests.collections.where.no_envs")
     : t("tests.collections.where.no_envs_none");
 }
 
-// A collection shows "Ver corridas" only once it has run somewhere.
 export function hasRuns(c: Pick<Collection, "squares" | "last">): boolean {
   return c.squares.length > 0 || c.last.some((l) => l.square !== null);
 }
-
-// ---------------------------------------------------------------- mount
 
 function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   let cols: Collection[] = [];
@@ -456,12 +409,8 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   let reopen: { tok: string; value: string } | null = null;
   const savedTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const runToast = makeToast(6000);
-  // Batches started here that have not finished: their squares say "corriendo", not "0/3".
   const live = new Set<string>();
-  // Collections created in this visit: on top, where the draft was, also before the list reloads
-  // (the daemon stores a created collection first, so the reload keeps them there).
   const createdTop: string[] = [];
-  // A card to scroll into view once it is drawn (a duplicate lands on top, maybe above the fold).
   let reveal: string | null = null;
 
   ctx.signal.addEventListener("abort", () => {
@@ -477,8 +426,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     }
     return st;
   }
-
-  // ---------------------------------------------------------------- data
 
   async function load(): Promise<void> {
     try {
@@ -504,14 +451,11 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       }
     }
     for (const id of open) if (!isNewId(id)) void loadDetail(id, true);
-    // A library loaded earlier may be stale (a case archived or added since): what a
-    // whole-library collection counts and lists follows the fresh one.
     if (library) void loadLibrary(true);
     const hand = ctx.takeHandoff("newCollection");
     const fresh =
       hand && phase === "ready" && canCreate(ctx.projectId) ? addNew(hand.caseIds) : null;
     render();
-    // As with Nueva colección: the person names the draft first.
     if (fresh) focusName(fresh);
   }
 
@@ -553,8 +497,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     if (!ctx.signal.aborted) render();
   }
 
-  // Every case the tab knows: library rows first (they carry the feature order), then the
-  // collection details.
   function infos(): Map<string, CaseInfo> {
     const out = new Map<string, CaseInfo>();
     if (library) {
@@ -587,8 +529,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     return out;
   }
 
-  // What a whole-library collection runs: the library rows, or the saved collection's cases
-  // until the library loads.
   function allModeIds(st: CardState, base: Collection | undefined): string[] {
     if (library) return libraryIds();
     return base?.mode === "all" ? (st.detail?.cases ?? []).map((c) => c.id) : [];
@@ -611,8 +551,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     };
   }
 
-  // An archived pick stays a member but does not run, so it counts nowhere (the daemon's
-  // case_count leaves it out too).
   function countOf(st: CardState, mode: CollectionMode, ids: string[]): number {
     if (mode === "pick") {
       const info = infos();
@@ -623,8 +561,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     if (base?.mode === "all") return base.case_count;
     return ctx.project?.library_cases ?? 0;
   }
-
-  // ---------------------------------------------------------------- drafts
 
   function isNewId(id: string): boolean {
     return id.startsWith("new-");
@@ -682,9 +618,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     if (picker?.id === id) picker = null;
   }
 
-  // Esc in the name field: a rename closes with the saved name back (the card's other unsaved
-  // edits stay) and the focus returns to the card's header; a new draft gets its first name back,
-  // selected. Either way the name error goes.
   function cancelName(id: string): void {
     const st = card(id);
     const d = st.draft;
@@ -708,8 +641,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     for (const st of cards.values()) if (isDirty(st.draft)) return true;
     return false;
   }
-
-  // ---------------------------------------------------------------- actions
 
   async function save(id: string): Promise<void> {
     const st = card(id);
@@ -759,7 +690,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         }
         ctx.collections.invalidate();
       } else if (errorCode(err) === ERR.collectionNameTaken) {
-        // Someone else took the name since the list loaded: same inline error, the list refreshes.
         st.saving = false;
         ctx.collections.invalidate();
         return nameRefused(id, "taken");
@@ -776,7 +706,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     return d.isNew || nameKey(d.cur.name) !== nameKey(d.base.name);
   }
 
-  // The name field shows why and takes the focus; a rename opens it if it was closed.
   function nameRefused(id: string, why: "required" | "taken"): void {
     const st = card(id);
     st.nameError = why;
@@ -785,7 +714,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     host.querySelector<HTMLInputElement>(`[data-tcol-name="${cssEsc(id)}"]`)?.focus();
   }
 
-  // The saved collection with the member rows the tab already knows, until the detail reloads.
   function savedDetail(saved: Collection, old: CollectionDetail | undefined): CollectionDetail {
     const info = infos();
     const cases: CollectionCase[] =
@@ -870,13 +798,10 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     if (!src) return;
     const f = fieldsOf(src);
     const taken = cols.map((c) => c.name);
-    // The list may be stale (a copy made in another tab): a 409 on the name tries the next number.
     for (let tries = 0; tries < 5; tries++) {
       f.name = copyName(src.name, taken);
       try {
         const created = await createCollection(ctx.projectId, inputOf(f, ctx.tz));
-        // Placed like a new collection, on top, and brought into view once drawn: the person
-        // sees the copy, and the focus goes to its header.
         createdTop.unshift(created.id);
         open.add(created.id);
         reveal = created.id;
@@ -895,7 +820,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     ctx.toast(t("tests.collections.name_taken", { name: f.name }), "err");
   }
 
-  // Más → Borrar la colección: the foot turns into the question, with the focus on Cancelar.
   function askDelete(id: string): void {
     card(id).confirmDelete = true;
     render();
@@ -912,8 +836,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     const c = cols.find((x) => x.id === id);
     const st = card(id);
     if (!c || st.deleting) return;
-    // Where the focus goes once the card is gone: the next card, else the one before, else
-    // Nueva colección.
     const order = [...news, ...orderedCols(cols, createdTop).map((x) => x.id)];
     const at = order.indexOf(id);
     const after = at + 1 < order.length ? order[at + 1] : at > 0 ? order[at - 1] : "";
@@ -967,8 +889,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     render();
   }
 
-  // ---------------------------------------------------------------- render
-
   function render(): void {
     if (ctx.signal.aborted) return;
     const focus = focusOf(host);
@@ -1001,9 +921,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     }
   }
 
-  // The copy lands on top of the list, maybe above the fold: its header takes the focus and,
-  // unless it is already in view, scrolls to the top edge (below the sticky bar, through the
-  // card's scroll-margin). "nearest" did nothing while any part of a tall open card showed.
   function revealCard(el: HTMLElement): void {
     const head = el.querySelector<HTMLElement>(".tcol-head") ?? el;
     head.focus({ preventScroll: true });
@@ -1018,8 +935,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   function pageHTML(): string {
     if (phase === "loading") return loadingHTML("cards");
     if (phase === "error") return loadErrorHTML(loadErr, "data-tcol-retry");
-    // Sin proyecto keeps the collections that belong to none (migrated schedules); a new one
-    // needs a project to own it and its environments, so there is no Nueva colección here.
     const intro =
       `<div class="tcol-intro"><p class="tcol-intro-text">${esc(introText(ctx.projectId))}</p>` +
       (canCreate(ctx.projectId)
@@ -1072,7 +987,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
           { shape: "pill", size: "sm" },
         )
       : "";
-    // A new draft in "toda la biblioteca" runs the library, not its (empty) pick list.
     const newCount = newF ? countOf(st, newF.mode, newF.caseIds) : 0;
     const summary = newF ? summaryParts(newF, newCount) : closedSummary(base);
     const right = newF ? newRightHTML(newCount) : closedRightHTML(base);
@@ -1365,8 +1279,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     ];
   }
 
-  // ---------------------------------------------------------------- cases
-
   function shownCases(
     st: CardState,
     base: Collection,
@@ -1457,7 +1369,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     const prodCol = prods.length > 0;
     let prodNote = "";
     if (prodCol && count > 0) {
-      // A picked list knows its cases; the whole library needs the library rows.
       const listed =
         f.mode === "pick" || library
           ? inList.filter((x) => !x.info.archived).map((x) => x.info)
@@ -1580,8 +1491,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       { dashed: true, size: "sm", title: t("tests.collections.cases.staging_only_title") },
     );
   }
-
-  // ---------------------------------------------------------------- picker
 
   interface PickGroup {
     key: string;
@@ -1729,8 +1638,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     applyIndeterminate(box);
   }
 
-  // ---------------------------------------------------------------- feet
-
   function changeLineHTML(ch: Change): string {
     const LABEL: Record<Change["field"], () => string> = {
       name: () => t("tests.collections.draft.label.name"),
@@ -1813,7 +1720,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     );
   }
 
-  // Borrar la colección, asked in place: what goes away, what stays, Cancelar and Borrar.
   function deleteFootHTML(id: string, c: Collection, st: CardState): string {
     const titleId = `tcol-del-${id}`;
     return (
@@ -1842,7 +1748,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     if (!c) return "";
     if (st.confirmDelete) return deleteFootHTML(id, c, st);
     const runPerm: Permission = !ctx.canWrite ? { allowed: false, reason: "role" } : c.can.run;
-    // No cases, or nowhere to run (the seeded nightly): off with the reason, before the API says so.
     const why = runBlockedWhy(c);
     const busy = Boolean(st.running) || runBusy(c, live, st.started);
     const runBtn = buttonHTML({
@@ -1921,8 +1826,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       : "";
     return `<div class="tcol-foot">${runBtn}${runs}${more}${saved}</div>`;
   }
-
-  // ---------------------------------------------------------------- menus
 
   function bindTokens(signal: AbortSignal): void {
     for (const trigger of host.querySelectorAll<HTMLElement>("[data-tcol-tok]")) {
@@ -2039,8 +1942,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     }
     render();
   }
-
-  // ---------------------------------------------------------------- events
 
   function caseTarget(attr: string, el: Element): { id: string; caseId: string } {
     const raw = el.getAttribute(attr) ?? "";
@@ -2184,7 +2085,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     { signal: ctx.signal },
   );
 
-  // Enter in the name field saves and Esc backs out, as the library's rename does.
   host.addEventListener(
     "keydown",
     (e) => {
@@ -2199,7 +2099,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       e.preventDefault();
       const id = el.getAttribute("data-tcol-name") ?? "";
       if (isDirty(card(id).draft)) return void save(id);
-      // A rename that changed nothing just closes the field.
       discard(id);
       render();
       host.querySelector<HTMLElement>(`[data-tcol-toggle="${cssEsc(id)}"]`)?.focus();
@@ -2208,7 +2107,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   );
 
   function repaintPickerAndFoot(id: string): void {
-    // The foot's count and button follow the selection; the list keeps its scroll.
     const list = host.querySelector<HTMLElement>(`[data-tcol-pick-list="${cssEsc(id)}"]`);
     const top = list?.scrollTop ?? 0;
     render();
@@ -2269,8 +2167,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     },
   };
 }
-
-// ---------------------------------------------------------------- module helpers
 
 const TOK_MENU_LABEL: Record<Tok, () => string> = {
   when: () => t("tests.collections.menu.when"),

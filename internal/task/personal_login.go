@@ -36,8 +36,6 @@ func (d *Dispatcher) WithPersonalLogins(p PersonalLogins) *Dispatcher {
 	return d
 }
 
-// The Docker launcher mounts this volume at the engine's ConfigDir and drops the var; the
-// Kubernetes launcher refuses runs carrying it.
 const EnvPersonalLoginVolume = "OCTOPUS_PERSONAL_LOGIN_VOLUME"
 
 type personalRun struct {
@@ -97,7 +95,6 @@ func applyPersonalLogin(env map[string]string, p personalRun) error {
 	return nil
 }
 
-// applyRunLLM is applyLLMAuth for a stage run, which the triggering person's own login may pay.
 func (d *Dispatcher) applyRunLLM(ctx context.Context, env map[string]string, t *Task,
 	agentType *types.AgentType, agentName string,
 ) error {

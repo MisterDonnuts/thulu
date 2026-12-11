@@ -69,8 +69,6 @@ func TestBackupKeep(t *testing.T) {
 	}
 }
 
-// deploy/backup.sh must prune like PruneBackups: spare the last update's snapshot, kept/pinned
-// versions' and those .env lists.
 func TestBackupScriptPrunesByCountAndSparesKeptSnapshots(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash not installed")

@@ -94,8 +94,7 @@ export function mountInitScript(o: InitPanelOpts): InitPanel {
   let dirty = false;
   let nextRow = 0;
   let nextFile = 0;
-  // UI-only gate; the server enforces Admin on writes. roleWithin allows editing until /auth/me
-  // answers, and always on no-login installs.
+  // UI-only gate; the server enforces Admin on writes.
   let readOnly = false;
   let prewarmTimer: ReturnType<typeof setTimeout> | undefined;
   let rootFiles: string[] | null = null;
@@ -139,7 +138,6 @@ export function mountInitScript(o: InitPanelOpts): InitPanel {
       return;
     }
     o.toast(t("lib.init_script.prewarm.started"), "ok", 2500);
-    // The prewarm row appears only after it fetches the default branch.
     setTimeout(() => void refreshPrewarm(), 1500);
   };
 

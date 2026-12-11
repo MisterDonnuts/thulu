@@ -9,7 +9,6 @@ export interface BoardView {
   mode: SubtaskMode;
   expanded: string[];
   collapsed: Record<string, boolean>;
-  // The list layout's stage groups a person folded or unfolded, by stage id (see groupFolded).
   listFolded: Record<string, boolean>;
 }
 
@@ -178,8 +177,6 @@ export interface CollapseInput {
   tight: boolean;
 }
 
-// A folded column stays folded during a drag: its strip takes the drop and lights up, and opening it
-// would shift every column under the pointer.
 export function columnCollapsed(c: CollapseInput): boolean {
   if (c.manual !== undefined) return c.manual;
   if (c.visible === 0) return true;

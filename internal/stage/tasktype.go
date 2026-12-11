@@ -6,8 +6,7 @@ import (
 )
 
 // A type only removes stages, never changes their flags, so terminality stays per board: the SQL
-// predicate in
-// internal/task/deps.go must never need to know about types.
+// predicate in internal/task/deps.go must never need to know about types.
 
 const (
 	MaxBoardTypes = 16
@@ -17,17 +16,14 @@ type TaskTypeInfo struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
 	// Injected into markup as <use href="#i-tt-<icon>">; must stay validated against TaskTypeIcons.
-	Icon        string `json:"icon,omitempty"`
-	Color       string `json:"color,omitempty"`
-	WorkspaceID string `json:"workspace_id,omitempty"`
-	Position    int    `json:"position"`
-	Default     bool   `json:"default,omitempty"`
-	// Stored as skips, not an enabled list, so a stage added to the board later joins every type.
-	Skips []types.Stage `json:"skips"`
-	// Per-stage agent for tasks of this type, over the column's default_agent. An empty name clears
-	// the column's agent for the type.
-	Agents    map[types.Stage]string `json:"agents,omitempty"`
-	TaskCount int                    `json:"task_count,omitempty"`
+	Icon        string                 `json:"icon,omitempty"`
+	Color       string                 `json:"color,omitempty"`
+	WorkspaceID string                 `json:"workspace_id,omitempty"`
+	Position    int                    `json:"position"`
+	Default     bool                   `json:"default,omitempty"`
+	Skips       []types.Stage          `json:"skips"`
+	Agents      map[types.Stage]string `json:"agents,omitempty"`
+	TaskCount   int                    `json:"task_count,omitempty"`
 }
 
 func ValidTaskTypeID(s string) bool { return boardIDRe.MatchString(s) }

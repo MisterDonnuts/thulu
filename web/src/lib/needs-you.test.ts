@@ -25,7 +25,6 @@ import {
   type TaskAttention,
 } from "./needs-you";
 
-// A real task as the daemon describes it: Testing passed 5 cases, 7 need a person, verdict lost.
 const rb3043: TaskAttention = {
   kind: "decision",
   headline: "Testing passed 5 of 12 cases; 7 need a person to test them or skip them.",
@@ -180,7 +179,7 @@ describe("waive form", () => {
 describe("action forms", () => {
   const flow = [
     { id: "refinement", label: "Spec" },
-    { id: "in_progress", label: "Fix local" },
+    { id: "in_progress", label: "Rework" },
     { id: "testing", label: "Testing" },
     { id: "review", label: "Human review" },
   ];

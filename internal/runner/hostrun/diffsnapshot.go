@@ -14,21 +14,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// The task's changes for the Cambios tab of a project whose code lives on this machine
-// (project.DiffSnapshot). Read after the run's work is committed, from the project's mirror, where
-// the task branch and the default branch both live, with the daemon's own diff code. Sent only for
-// the projects the job marks (runner.JobProject.DiffSnapshot): a project whose owner turned it off
-// never leaves the machine. Nothing here fails the run; a snapshot that could not be read or sent
-// is a warning on the run.
-
 var (
 	diffReadTimeout   = 2 * time.Minute
 	diffUploadTimeout = 2 * time.Minute
 	diffUploadTries   = 3
 )
 
-// diffSnapshots sends each marked project's diff, and the range from each approval the job names,
-// and returns the warnings for what did not reach the daemon.
 func (j *job) diffSnapshots(ctx context.Context) []string {
 	var warnings []string
 	for i := range j.spec.Projects {
@@ -43,8 +34,6 @@ func (j *job) diffSnapshots(ctx context.Context) []string {
 		}
 		for _, from := range froms {
 			if err := j.sendDiff(ctx, repo, p, from); err != nil {
-				// A range whose commit the machine lost (a rebase since the approval) has nothing to send;
-				// the tab says so.
 				if from != "" && apperr.Code(err) == "project.errors.snapshot_from_missing" {
 					continue
 				}
@@ -84,8 +73,6 @@ func (j *job) sendDiff(ctx context.Context, repo string, p *runner.JobProject, f
 		err = j.r.client.DiffSnapshot(uctx, j.spec.ID, body.Bytes())
 		cancel()
 		var ce *callError
-		// A refusal (the owner turned it off since the job was queued, a body the daemon rejects) is
-		// final; a dropped connection or a busy daemon is worth another try.
 		if err == nil || try >= diffUploadTries || asCallError(err, &ce) && ce.Status < http.StatusInternalServerError {
 			break
 		}

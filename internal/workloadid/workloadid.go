@@ -30,7 +30,6 @@ const RetiredKeyGrace = MaxTokenTTL + time.Hour
 
 const MaxTokenTTL = 24 * time.Hour
 
-// Bounds staleness so a rotation made by another replica reaches this one.
 const keyCacheTTL = time.Minute
 
 type Key struct {

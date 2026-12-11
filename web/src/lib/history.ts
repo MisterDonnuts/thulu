@@ -62,9 +62,8 @@ function credentialBlockedText(faults: unknown): string {
   }
 }
 
-// A stage_skip_removed event in words, by its cause (internal/task/stage_skips.go SkipCause*). The
-// daemon writes the reason of a system cause in its own language, so those lines come from the
-// cause alone.
+// Causes from internal/task/stage_skips.go SkipCause*. The daemon writes a system cause's reason in
+// its own language, so those lines come from the cause alone.
 function skipRemovedText(p: Record<string, unknown>, stage: string): string {
   const who = historyActor(str(p.by));
   const reason = str(p.reason);
@@ -85,8 +84,6 @@ function skipRemovedText(p: Record<string, unknown>, stage: string): string {
   return t("lib.history.skip.removed", { who, stage, reason });
 }
 
-// The checks the daemon ran before it skipped an audit (internal/task/audit_signals.go); an id this
-// build does not know shows as itself.
 const AUDIT_CHECKS: Record<string, string> = {
   exit: "lib.history.audit_checks.exit",
   out_of_turns: "lib.history.audit_checks.out_of_turns",

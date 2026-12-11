@@ -1,13 +1,7 @@
 // Stands in for @pierre/diffs' utils/hostTheme.js (astro.config.mjs points the library's import
-// here). The original appends a <style data-theme-css> to each file's shadow root, which the
-// daemon's CSP (style-src-elem 'self') refuses: one console error and one
-// securitypolicyviolation per painted file. This version never inserts a <style>: it hands the
-// library a detached node whose text lives in a constructable sheet adopted by the same shadow
-// root, which the CSP allows.
-//
-// FileDiff only reads and writes the node's textContent, compares its parentNode with the shadow
-// root (to skip rewriting unchanged CSS) and calls remove() on clean-up, so that is all the node
-// implements.
+// here): the original appends a <style> to each shadow root, which the daemon's CSP refuses. This
+// hands the library a detached node backed by an adopted constructable sheet. FileDiff only uses
+// textContent, parentNode and remove(), so that is all the node implements.
 
 export class AdoptedThemeStyle {
   readonly sheet = new CSSStyleSheet();

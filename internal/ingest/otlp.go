@@ -33,10 +33,9 @@ type aggKey struct {
 
 type agg struct {
 	durations []float64
-	// Counts every span, including those past the sample cap, so throughput stays exact.
-	seen   int64
-	errors int64
-	gauges map[envmetrics.Signal]float64
+	seen      int64
+	errors    int64
+	gauges    map[envmetrics.Signal]float64
 }
 
 type PointWriter interface {
@@ -179,8 +178,8 @@ func (d *OTLPDecoder) bucketLocked(envID, service string, ts time.Time) *agg {
 	return a
 }
 
-// Lists both current and older semconv names, since SDKs in the wild emit either. Utilization
-// arrives as a 0..1 ratio; scale is to percent.
+// Lists current and older semconv names, since SDKs emit either. Utilization arrives as a 0..1
+// ratio; scale is to percent.
 var gaugeInstruments = map[string]struct {
 	signal envmetrics.Signal
 	scale  float64

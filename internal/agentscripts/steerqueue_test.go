@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// steerQueueBlock is the entrypoint's queue setup, from the STEER_QUEUE line to the end of its if.
 func steerQueueBlock(t *testing.T) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(filepath.Dir(snippetsDir(t)), "entrypoint-base.sh"))
@@ -27,8 +26,6 @@ func steerQueueBlock(t *testing.T) string {
 	return src[start : start+end+len("\nfi\n")]
 }
 
-// Case 36: a message that lands before the engine starts stays in the queue, and a missing queue is
-// created empty.
 func TestEntrypointCreatesTheSteerQueueWithoutTruncating(t *testing.T) {
 	block := "msg_en() { :; }\n" + steerQueueBlock(t)
 	for _, c := range []struct {

@@ -25,7 +25,7 @@ func newStore(t *testing.T) *evidence.Store {
 	return s
 }
 
-// Open the project store first, as the daemon does: evidence migration 2 reads the project tables.
+// Open the project store first: evidence migration 2 reads the project tables.
 func newStores(t *testing.T) (*evidence.Store, *project.Store) {
 	t.Helper()
 	db := testpg.New(t)
@@ -359,7 +359,6 @@ func TestRunnerFlow(t *testing.T) {
 	if b.Status != evidence.BatchDone || b.Passed != 1 || b.Errored != 1 || b.FinishedAt == nil {
 		t.Fatalf("closed batch: %+v", b)
 	}
-	// A lost run is not_run: the band says it could not run, the case keeps its status.
 	all, _, _ := s.ListCases(ctx, evidence.CaseFilter{WorkspaceID: "ws"})
 	for _, k := range all {
 		if k.ID == cases[1].ID && (k.Status != evidence.CaseReady || k.Results[e.ID].Outcome != evidence.OutcomeNotRun) {
@@ -420,7 +419,6 @@ func TestRunKeepsMetricsAndFindings(t *testing.T) {
 		t.Fatalf("metrics: %s %v", done.Metrics, err)
 	}
 
-	// A runner from before these fields sends neither: the run reads as empty, not null.
 	old, _ := s.ClaimNextRun(ctx, "ws", b.ID)
 	if done, err = s.FinishRun(ctx, "ws", b.ID, old.ID, evidence.RunResult{Status: evidence.RunPass}); err != nil {
 		t.Fatal(err)
@@ -429,7 +427,6 @@ func TestRunKeepsMetricsAndFindings(t *testing.T) {
 		t.Fatalf("old runner: metrics %s findings %+v", done.Metrics, done.Findings)
 	}
 
-	// Too many findings are cut to the cap; oversized metrics lose their steps, never the run.
 	big, _ := s.ClaimNextRun(ctx, "ws", b.ID)
 	if _, err = s.FinishRun(ctx, "ws", b.ID, big.ID, evidence.RunResult{Status: evidence.RunPass,
 		Metrics: json.RawMessage(`[1,2]`)}); apperr.KindOf(err) != apperr.KindInvalid {
@@ -493,8 +490,6 @@ func TestSafeForProdNarrowsABatch(t *testing.T) {
 	}
 }
 
-// A release agent looks for the batch a deploy already queued, by trigger and a piece of its ref,
-// or for the batches its own task queued.
 func TestFindBatchesByTriggerRefAndTask(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
@@ -541,8 +536,6 @@ func TestFindBatchesByTriggerRefAndTask(t *testing.T) {
 	}
 }
 
-// safe_for_prod judged one take. A take an agent writes afterwards must not ride on that judgment into
-// a safe_only batch against production; a take a person writes keeps it.
 func TestNewTakeFromAnAgentClearsSafeForProd(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
@@ -1076,8 +1069,6 @@ func TestCasesRunOnlyWhereTheirProjectIs(t *testing.T) {
 	}
 }
 
-// The library lists cases by key, EV-1 first, as a saved collection does: a draft built from it keeps
-// its order after saving. The case list still shows the newest first.
 func TestLibraryOrdersByKey(t *testing.T) {
 	s, _ := newStores(t)
 	ctx := context.Background()

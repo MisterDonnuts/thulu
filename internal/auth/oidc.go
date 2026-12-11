@@ -303,8 +303,7 @@ func (h *Handler) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 // The origin in the signed state came from the request Host at flow start, so Host-header injection
-// can poison it.
-// Check it against the allowlist before redirecting.
+// can poison it. Check it against the allowlist before redirecting.
 func (h *Handler) completeSSOLogin(w http.ResponseWriter, r *http.Request, user *User, wsID string, role Role,
 	providerName, origin, next string) {
 	tokens, err := h.issueTokenPair(r.Context(), user, wsID, role, clientDevice(r))
@@ -572,8 +571,6 @@ func (h *Handler) provisionSSOUser(r *http.Request, provider string, id ssoIdent
 		return nil, "", "", err
 	}
 
-	// With OCTOPUS_OIDC_GROUP_ROLE_MAP set, the mapped role is applied on every login, so removing
-	// someone from an IdP group downgrades them.
 	groupRole := mapGroupsToRole(id.Groups)
 
 	if linked != nil {
@@ -581,8 +578,8 @@ func (h *Handler) provisionSSOUser(r *http.Request, provider string, id ssoIdent
 	}
 
 	// Linking by email lets any trusted IdP take over an account: require
-	// OCTOPUS_ALLOW_SSO_AUTOLINK=1 and a provider-verified email.
-	// GetUserByEmail returns (nil, nil) for not found.
+	// OCTOPUS_ALLOW_SSO_AUTOLINK=1 and a provider-verified email. GetUserByEmail returns (nil, nil)
+	// for not found.
 	user, err := h.store.GetUserByEmail(ctx, id.Email)
 	if err == nil && user != nil {
 		if os.Getenv("OCTOPUS_ALLOW_SSO_AUTOLINK") != "1" {
@@ -644,8 +641,7 @@ func (h *Handler) landExistingUser(r *http.Request, user *User, groupRole Role) 
 	return user, ws, role, nil
 }
 
-// Never fall back to the oldest workspace: in a multi-tenant deployment that is the first
-// tenant's.
+// Never fall back to the oldest workspace: in a multi-tenant deployment that is the first tenant's.
 func (h *Handler) assignWorkspace(r *http.Request, user *User, groupRole Role) (*User, string, Role, error) {
 	if first, ok := h.acceptInvitations(r, user); ok {
 		return user, first.WorkspaceID, first.Role, nil
@@ -737,8 +733,7 @@ func isAllowedFrontendOrigin(r *http.Request, origin string) bool {
 }
 
 // The scheme comes from requestIsSecure, not r.TLS: behind a TLS-terminating proxy, "http" would
-// not match the registered redirect_uri.
-// The proxy must be listed in OCTOPUS_TRUSTED_PROXIES.
+// not match the registered redirect_uri. The proxy must be listed in OCTOPUS_TRUSTED_PROXIES.
 func ssoCallbackURL(r *http.Request) string {
 	if override := os.Getenv("OCTOPUS_OIDC_REDIRECT_URI"); override != "" {
 		return override

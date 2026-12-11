@@ -11,7 +11,6 @@ export interface HourUsage {
   ratio: number;
   resets_at: string;
   trial_ends_at?: string;
-  // The trial's hours cover its 30 days and never renew.
   trial?: boolean;
 }
 
@@ -67,7 +66,6 @@ export function hoursValue(used: number, limit: number): string {
   });
 }
 
-// Full means new runs wait: past the included hours with no extra hours allowed, or at the cap.
 export function hourQuota(e: Entitlements | null | undefined): HourQuota | null {
   const h = e?.hours;
   if (!h || !(h.included_hours > 0)) return null;
@@ -132,8 +130,6 @@ export function unlimited(e: Entitlements): boolean {
   );
 }
 
-// Plans whose admins may choose a cap: the trial and an inactive plan never have extra hours, and a
-// plan without an hour quota has nothing to cap.
 export function extraCapEditable(e: Entitlements | null | undefined): boolean {
   if (!e || !(e.hour_quota_monthly > 0)) return false;
   return !["trial", "free", "inactive", "self-hosted"].includes(e.plan);

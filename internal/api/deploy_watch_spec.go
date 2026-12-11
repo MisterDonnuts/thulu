@@ -15,12 +15,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// The fixed template a deploy watch becomes. Nothing in it comes from a prompt: the source and the
-// target passed the closed menu (project.ValidateDeployWatch), the repo comes from the project and
-// the board, type and stage from the task that registered the watch.
+// Nothing in the template comes from a prompt: source and target passed project.ValidateDeployWatch,
+// the repo comes from the project and board, type and stage from the task.
 
-// A deploy fires once per deployment or run; the debounce folds its state changes together, as the
-// watch deploy templates of the automations page do.
 const (
 	deployWatchDebounce   = 2 * time.Minute
 	deployWatchTimeout    = 5 * time.Minute
@@ -28,7 +25,6 @@ const (
 	deployWatchPollTimout = 2 * time.Minute
 )
 
-// Template expressions, not messages.
 const (
 	//i18n:ignore automation template expression
 	exprSHA = "{{ trigger.payload.sha }}"
@@ -120,9 +116,6 @@ func (s *Server) deployWatchSpec(w *project.DeployWatch, proj *project.Project, 
 	return string(out), nil
 }
 
-// The workflow is matched by path when the target is a file under .github/workflows, else by name.
-// Only completed runs on the default branch (when the event names it) that ended in success or
-// failure open a task.
 func workflowFilter(repo, target string) string {
 	field := "trigger.payload.workflow_name"
 	if strings.HasPrefix(target, ".github/workflows/") {
@@ -144,7 +137,6 @@ func deploymentFilter(repo, environment string) string {
 		` || trigger.payload.deploy_state == "error")`
 }
 
-// everySchedule writes the interval in its shortest form ("@every 15m", "@every 2h").
 func everySchedule(d time.Duration) string {
 	if d%time.Hour == 0 {
 		return "@every " + strconv.Itoa(int(d/time.Hour)) + "h"
@@ -152,7 +144,7 @@ func everySchedule(d time.Duration) string {
 	return "@every " + strconv.Itoa(int(d/time.Minute)) + "m"
 }
 
-// templateSafe keeps a name from opening a template expression in a title or body.
+// Keeps a name from opening a template expression in a title or body.
 func templateSafe(s string) string {
 	return strings.NewReplacer("{", "(", "}", ")").Replace(s)
 }

@@ -88,7 +88,6 @@ func (s *Server) pullRequestRow(r *http.Request, t *task.Task, projectID string)
 		p, err := s.projectStore.Get(ctx, projectID)
 		if err == nil && p != nil {
 			row.ProjectName = p.Name
-			// Never spend one workspace's credential on a PR URL another workspace's task carries.
 			if p.WorkspaceID != "" && t.WorkspaceID != "" && p.WorkspaceID != t.WorkspaceID {
 				return fail(apperr.Forbidden("api.pull_requests.errors.project_other_workspace"))
 			}

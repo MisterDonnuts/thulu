@@ -10,8 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// The hook is written even when the stage is not on the user's board, so no configuration is lost;
-// the orphan is visible and prunable in the UI.
 var legacyCmdStages = []struct {
 	column string
 	stage  string

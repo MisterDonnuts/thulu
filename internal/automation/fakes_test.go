@@ -26,10 +26,8 @@ type fakeTasks struct {
 	stageAgents map[string]string
 	quietAgents map[string]bool
 	moves       []automation.MoveRequest
-	// Tasks whose next move a pending approval holds, with its label.
-	held map[string]string
-	// Tasks whose move wakes an agent in the destination stage.
-	moveAgents map[string]string
+	held        map[string]string
+	moveAgents  map[string]string
 }
 
 func newFakeTasks() *fakeTasks {

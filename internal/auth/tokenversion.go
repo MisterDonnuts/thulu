@@ -10,13 +10,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// 5s absorbs a page load's burst of authenticated requests (poll, SSE, clicks) in one read
-// while staying below the lag a person would notice on a revocation.
 const tokenVersionTTL = 5 * time.Second
 
 // Another daemon sharing the DB honors a bumped version for up to tokenVersionTTL; refresh tokens
-// are not cached.
-// Never cache errors: a transient DB failure must not be remembered as a valid token.
+// are not cached. Never cache errors: a transient DB failure must not be remembered as a valid
+// token.
 type tokenVersionCache struct {
 	ttl  time.Duration
 	load func(ctx context.Context, userID string) (int, error)
@@ -59,8 +57,7 @@ func (c *tokenVersionCache) get(ctx context.Context, userID string) (int, error)
 		c.mu.Unlock()
 
 		// The read is shared by every waiter on this user; one client hanging up must not fail the
-		// others' auth.
-		// The DSN's statement_timeout still bounds it.
+		// others' auth. The DSN's statement_timeout still bounds it.
 		version, loadErr := c.load(context.WithoutCancel(ctx), userID)
 		if loadErr != nil {
 			return 0, loadErr
@@ -90,7 +87,6 @@ func (c *tokenVersionCache) cached(userID string) (int, bool) {
 		return 0, false
 	}
 	if !c.now().Before(e.expires) {
-		// Delete on expiry, or the map grows with every user the process has ever seen.
 		delete(c.entries, userID)
 		return 0, false
 	}

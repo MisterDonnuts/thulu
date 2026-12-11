@@ -153,9 +153,8 @@ func (b *imageBuilder) jobSpec(s ImageBuildStatus) *batchv1.Job {
 	}
 }
 
-// build runs the Job for s and waits for it. A Job left over from an earlier daemon is reused while
-// it runs and replaced once it has finished, since the registry check already said the image is
-// missing.
+// A Job left over from an earlier daemon is reused while it runs and replaced
+// once finished, since the registry check already said the image is missing.
 func (b *imageBuilder) build(ctx context.Context, s ImageBuildStatus) error {
 	ctx, cancel := context.WithTimeout(ctx, imageBuildTimeout+5*time.Minute)
 	defer cancel()
@@ -230,7 +229,6 @@ func (b *imageBuilder) deleteJob(ctx context.Context, name string) error {
 	}
 }
 
-// Complete, Failed, or "" while the Job still runs.
 func jobFinished(job *batchv1.Job) batchv1.JobConditionType {
 	for _, c := range job.Status.Conditions {
 		if c.Status == corev1.ConditionTrue && (c.Type == batchv1.JobComplete || c.Type == batchv1.JobFailed) {
@@ -260,7 +258,7 @@ func (b *imageBuilder) wait(ctx context.Context, s ImageBuildStatus) error {
 	}
 }
 
-// The last lines the build printed (FallbackToLogsOnError puts them in the termination message).
+// FallbackToLogsOnError puts the build's last lines in the termination message.
 func (b *imageBuilder) failureDetail(ctx context.Context, job string) string {
 	pods, err := b.rt.client.CoreV1().Pods(b.cfg.Namespace).List(ctx, metav1.ListOptions{LabelSelector: "job-name=" + job})
 	if err != nil {

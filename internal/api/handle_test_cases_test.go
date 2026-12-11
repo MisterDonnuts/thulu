@@ -330,7 +330,6 @@ func TestIntegration_CloneCopiesTestCases(t *testing.T) {
 	}
 }
 
-// A person skips cases with a reason; each gets a waived run in their name, counted apart from pass.
 func TestIntegration_WaiveTestCases(t *testing.T) {
 	t.Parallel()
 	_, h := newIntegrationServer(t)
@@ -378,7 +377,6 @@ func TestIntegration_WaiveTestCases(t *testing.T) {
 	}
 }
 
-// An agent never records a waiver: it would skip the cases it was asked to test.
 func TestRunKey_CannotWaive(t *testing.T) {
 	t.Parallel()
 	rig := newRunScopeRig(t)

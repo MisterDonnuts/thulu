@@ -13,9 +13,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/kept"
 )
 
-// apply rewrites the managed block of deploy/.env whole; the rest is the operator's.
-// Compose reads image refs from it and env_file passes it to the daemon, whose janitor keeps the
-// images listed.
+// apply rewrites the managed block of deploy/.env whole; the rest is the operator's. Compose reads
+// image refs from it and the daemon's janitor keeps the images it lists.
 const (
 	// Match these markers by prefix: the header text after blockStart is written in the daemon's
 	// locale.
@@ -23,8 +22,8 @@ const (
 	blockEnd   = "# <<< octopus apply" //i18n:ignore file marker parsed back by readBlock
 )
 
-// OCTOPUS_AGENT_IMAGE must stay unmanaged: it is the operator's image for every engine. Older
-// releases pinned it inside the block; rewriting the block drops that pin.
+// OCTOPUS_AGENT_IMAGE must stay unmanaged: it is the operator's image for every engine, and
+// rewriting the block would drop it.
 const (
 	envDaemonImage   = "OCTOPUS_IMAGE"
 	envSandboxImage  = "OCTOPUS_SANDBOX_IMAGE"
@@ -47,7 +46,6 @@ func managedKeys() []string {
 		envKeptVersions, envKeptSnapshots, envKeptImages)
 }
 
-// The old updater's rollback window; left live, the janitor would keep honoring a stale image.
 var supersededKeys = []string{dockergc.EnvRollbackImage, dockergc.EnvRollbackUntil}
 
 var assignment = regexp.MustCompile(`^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=`)

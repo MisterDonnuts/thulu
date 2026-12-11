@@ -74,8 +74,7 @@ function trim(v: number): string {
   return String(Number(v.toFixed(v >= 100 ? 0 : 1)));
 }
 
-// OTLP writes dimensionless as "1", which would show as "20 1" on an axis. UCUM annotations like
-// "{requests}" name the thing counted and belong in the title.
+// OTLP writes dimensionless as "1"; UCUM annotations like "{requests}" belong in the title.
 function unitLabel(unit: string): string {
   if (unit === "1" || unit === "count") return "";
   if (unit.startsWith("{") && unit.endsWith("}")) return "";
@@ -173,7 +172,6 @@ export function statDelta(s: SeriesData): string {
 }
 
 function renderStat(p: PanelData, cls: string | undefined, attrs: Attrs): string {
-  // Only called with at least one series: renderPanel sends empty panels to the empty state first.
   const s = p.series[0];
   const sub = [statDelta(s), rangeLabel(p), p.note ?? ""].filter(Boolean).join(" · ");
   return statTileHTML({

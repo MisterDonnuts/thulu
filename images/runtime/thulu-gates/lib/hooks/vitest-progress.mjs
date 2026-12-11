@@ -1,7 +1,3 @@
-// Vitest reporter that thulu-gates adds next to the project's own: one JSON line per test that
-// starts or ends, appended to $THULU_GATES_PROGRESS, so a run cut short by a hang still says which
-// test never finished. Vitest 3 and later call onTestCaseReady/onTestCaseResult; 1 and 2 only
-// onTaskUpdate. The name is the suites and the test joined by spaces, which is what -t matches.
 
 import { appendFileSync } from "node:fs";
 
@@ -12,7 +8,7 @@ function write(line) {
   try {
     appendFileSync(out, JSON.stringify(line) + "\n");
   } catch {
-    // the gate reads what it can
+    // The gate reads what it can.
   }
 }
 

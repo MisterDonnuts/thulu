@@ -14,8 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// fakeCLI puts a `claude` on a PATH of its own that prints a version and the given status JSON,
-// exiting with code.
 func fakeCLI(t *testing.T, status string, code int) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -44,7 +42,6 @@ func claudeState(t *testing.T) runner.EngineState {
 	return runner.EngineState{}
 }
 
-// Case 26: the runner reports which engines are installed and logged in.
 func TestProbeReportsInstalledAndSignedInEngines(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -92,8 +89,6 @@ func TestProbeReportsAMissingCLIAndAnUnreadableStatus(t *testing.T) {
 	}
 }
 
-// Case 59 at the probe: a key exported in the shell does not make the machine look signed in, since
-// the job runs without it.
 func TestProbeIgnoresTheShellsCredentials(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("shell script CLI")
@@ -114,7 +109,6 @@ func TestProbeIgnoresTheShellsCredentials(t *testing.T) {
 	}
 }
 
-// Case 30: a job for an engine the machine does not have fails naming it.
 func TestJobForAMissingEngineFailsNamingIt(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	err := checkJobEngine(engine.DefaultName)
@@ -130,7 +124,6 @@ func TestJobForAMissingEngineFailsNamingIt(t *testing.T) {
 	}
 }
 
-// stubTools returns a directory holding executables named after the runner's required tools.
 func stubTools(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -173,7 +166,6 @@ func jobEnv(t *testing.T, spec map[string]string) map[string]string {
 	return out
 }
 
-// Case 31: OCTOPUS_LLM_SOURCE comes from the job; a job that names none runs on the machine's login.
 func TestJobEnvTakesTheLLMSourceFromTheJob(t *testing.T) {
 	t.Setenv(engine.LLMSourceEnv, "host")
 	if got := jobEnv(t, map[string]string{engine.LLMSourceEnv: "binding"})[engine.LLMSourceEnv]; got != "binding" {
@@ -184,7 +176,6 @@ func TestJobEnvTakesTheLLMSourceFromTheJob(t *testing.T) {
 	}
 }
 
-// Case 59: a key exported in the person's shell never reaches the engine.
 func TestJobEnvDropsTheShellsCredentials(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-api-shell")
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat-shell")

@@ -17,7 +17,7 @@ import (
 func (s *Server) SetInfra(c *infra.Collector) { s.infra = c }
 
 // Figures are install-wide (every tenant's containers), so infraGate's operator check is required
-// on top of RoleAdmin: tenant owners must get 403.
+// on top of RoleAdmin.
 func (s *Server) registerInfraRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("GET /infra/overview", rr(auth.RoleAdmin, s.infraGate(s.handleInfraOverview)))
 	mux.HandleFunc("GET /infra/history", rr(auth.RoleAdmin, s.infraGate(s.handleInfraHistory)))
@@ -73,7 +73,7 @@ func (s *Server) handleInfraOverview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, snap)
 }
 
-// The collector keeps only two hours of history; nothing longer is accepted.
+// The collector keeps only two hours of history.
 var infraRanges = map[string]time.Duration{
 	"15m": 15 * time.Minute,
 	"1h":  time.Hour,
@@ -107,7 +107,6 @@ func (s *Server) handleInfraContainers(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Another workspace's container keeps only its id: the task title is the other tenant's content.
 func (s *Server) withOwnerNames(ctx context.Context, cs []infra.Container, wid string, unrestricted bool) []infra.Container {
 	var ids []string
 	for i := range cs {
@@ -188,8 +187,6 @@ func (s *Server) handleInfraStopContainer(w http.ResponseWriter, r *http.Request
 			err = s.sandbox.mgr.Release(r.Context(), owner)
 			break
 		}
-		// No row owns it: a daemon died between creating it and recording it. Nothing releases it,
-		// so stopping removes it.
 		err = s.sandbox.mgr.RemoveContainer(r.Context(), infraRunID(c, s.kube != nil))
 		if err == nil {
 			s.infra.Forget(c.ID)
@@ -238,7 +235,7 @@ func (s *Server) stopAgentOrChat(r *http.Request, c *infra.Container) error {
 }
 
 // Must match the id the dispatcher keys runs by: the pod name on Kubernetes, the 12-char short
-// container id the launcher returns on Docker.
+// container id on Docker.
 func infraRunID(c *infra.Container, kube bool) string {
 	if kube {
 		return c.Name

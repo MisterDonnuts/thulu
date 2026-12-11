@@ -290,7 +290,6 @@ func TestPostStageRunSaysTheEngineRejectedTheCredential(t *testing.T) {
 				}
 			}
 			if tc.exit == 0 {
-				// A clean exit is the agent_run_finished event alone.
 				if all := systemComments(t, store, tk.ID); len(all) != 0 {
 					t.Fatalf("a clean exit posted %q", all)
 				}

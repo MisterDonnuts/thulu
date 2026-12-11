@@ -128,7 +128,7 @@ function normalizeCodexItem(it: CodexItem): LiveEvent | null {
       };
     }
     case "error": {
-      // codex item errors are non-fatal notices (e.g. unknown model metadata), not run failures.
+      // codex item errors are non-fatal notices, not run failures.
       const message = it.message ?? "";
       return { type: "warning", text: message || t("lib.liveview.codex_error") };
     }

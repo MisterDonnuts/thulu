@@ -1,7 +1,3 @@
-// A collection being edited in Colecciones. Nothing here touches the DOM or the API: the tab keeps a
-// Draft per card, asks what changed to write the foot ("Cambiaste 2 cosas…"), builds the PATCH
-// from it and, after a 409, lays the person's edits over the copy someone else saved.
-
 import { locale, t } from "../../i18n";
 import { listOf } from "../format";
 import type {
@@ -22,7 +18,6 @@ export interface Fields {
   trigger: CollectionTrigger;
   days: PresetDays;
   time: string;
-  // The raw cron of a schedule that is not a preset, kept until the person picks a preset.
   cron: string;
   envIds: string[];
   onFail: OnFail;
@@ -40,18 +35,14 @@ export type ChangeField =
 
 export interface Change {
   field: ChangeField;
-  // Labels as the sentence writes them; empty for members.
   before: string;
   after: string;
   added?: string[];
   removed?: string[];
-  // Mode changes: how many cases ran before and will run after.
   from?: number;
   to?: number;
 }
 
-// What changes() needs from the tab: the envs a collection may target, the key of a case id and
-// how many cases a mode/member list runs.
 export interface Lexicon {
   envs: EnvRef[];
   keyOf(id: string): string;
@@ -92,14 +83,12 @@ export function validTime(s: string): boolean {
 
 const CRON_DAYS: Record<PresetDays, string> = { daily: "*", weekdays: "1-5", mondays: "1" };
 
-// The cron a preset stands for, or the kept raw cron: "0 3 * * *".
 export function presetCron(f: Pick<Fields, "cron" | "days" | "time">): string {
   if (f.cron) return f.cron;
   const [h, m] = (validTime(f.time) ? f.time : DEFAULT_TIME).split(":").map(Number);
   return `${m} ${h} * * ${CRON_DAYS[f.days]}`;
 }
 
-// "HH:MM" of a cron whose minute and hour are plain numbers ("30 2 * * 0,6" → "02:30").
 export function cronTime(cron: string): string {
   const m = /^(\d{1,2}) (\d{1,2}) /.exec(cron.trim().replace(/\s+/g, " "));
   if (!m || Number(m[1]) > 59 || Number(m[2]) > 23) return DEFAULT_TIME;
@@ -125,7 +114,6 @@ export function draftOf(c: Collection): Draft {
   return { base: c, cur: fieldsOf(c), isNew: false };
 }
 
-// A collection that does not exist yet: the base mirrors it so nothing reads as changed.
 export function newDraft(o: {
   projectId: string;
   name: string;
@@ -171,9 +159,6 @@ function minus(a: readonly string[], b: readonly string[]): string[] {
   return a.filter((x) => !s.has(x));
 }
 
-// The fields that differ from the saved copy, in the order the foot lists them. Days and time only
-// count while the collection runs on a schedule (the sentence hides them otherwise); a mode change
-// swallows the member list (one change, as the prototype counts it).
 export function changedFields(d: Draft): ChangeField[] {
   if (d.isNew) return [];
   const b = fieldsOf(d.base);
@@ -218,9 +203,6 @@ const CRON_DAY: ReadonlyArray<() => string> = [
 ];
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-// The days and time of a cron with a plain minute, a plain hour and a weekday field the header
-// reads too ("15 4 * * 2,4" → "los martes y jueves", "04:15"); null for anything else
-// ("*/15 * * * *", "0 3 1 * *").
 export function cronParts(cron: string): { days: string; time: string } | null {
   const c = cron.trim().replace(/\s+/g, " ");
   const m = /^(\d{1,2}) (\d{1,2}) \* \* (\S+)$/.exec(c);
@@ -234,14 +216,11 @@ export function cronParts(cron: string): { days: string; time: string } | null {
   return { days: t("tests.collections.cron_days", { days: listOf(names) }), time };
 }
 
-// A cron that is not a preset, as the sentence writes it: "los martes y jueves a las 04:15", the
-// way the card's header says it; one this cannot read stays as itself ("*/15 * * * *").
 export function cronLabel(cron: string): string {
   const p = cronParts(cron);
   return p ? t("tests.collections.draft.preset", p) : cron;
 }
 
-// "EV-3, EV-4, EV-5" or, past four, "EV-3, EV-4, EV-5 y 2 más".
 export function keyList(keys: readonly string[]): string {
   if (keys.length <= 4) return keys.join(", ");
   return t("tests.collections.draft.keys_more", {
@@ -301,8 +280,6 @@ export function changes(d: Draft, lx: Lexicon): Change[] {
 
 export type SaveBody = CollectionPatch & { version: number };
 
-// Only what the person changed, plus the version the edit started from. A schedule is sent as a
-// preset (the API converts it to cron); case_ids carries the whole member list when it changed.
 export function patchOf(d: Draft, tz: string): SaveBody {
   const out: SaveBody = { version: d.base.version };
   const c = d.cur;
@@ -329,7 +306,6 @@ export function patchOf(d: Draft, tz: string): SaveBody {
   return out;
 }
 
-// The POST body of "Crear colección" and "Duplicar".
 export function inputOf(f: Fields, tz: string): CollectionInput {
   const out: CollectionInput = {
     name: f.name.trim(),
@@ -347,8 +323,6 @@ export function inputOf(f: Fields, tz: string): CollectionInput {
   return out;
 }
 
-// After a 409 (or a store change): the fresh copy, with every field the person touched laid on
-// top. Members merge as set operations, so a case someone else added stays.
 export function rebase(d: Draft, fresh: Collection): Draft {
   const old = fieldsOf(d.base);
   const mine = d.cur;
@@ -372,15 +346,12 @@ export function rebase(d: Draft, fresh: Collection): Draft {
   return { base: fresh, cur: out, isNew: d.isNew };
 }
 
-// ---------------------------------------------------------------- next run
-
 const WEEKDAY_OK: Record<PresetDays, (day: number) => boolean> = {
   daily: () => true,
   weekdays: (day) => day >= 1 && day <= 5,
   mondays: (day) => day === 1,
 };
 
-// The next local time a preset fires after `now`.
 export function nextPresetRun(days: PresetDays, time: string, now: Date): Date {
   const [h, m] = (validTime(time) ? time : DEFAULT_TIME).split(":").map(Number);
   for (let i = 0; i < 8; i++) {
@@ -394,7 +365,6 @@ function startOfDay(d: Date): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
-// "hoy a las 22:00", "mañana a las 03:00", "el lunes a las 03:00", "el 28/12 a las 03:00".
 export function nextWhenText(at: Date, now: Date): string {
   const hh = String(at.getHours()).padStart(2, "0");
   const mm = String(at.getMinutes()).padStart(2, "0");

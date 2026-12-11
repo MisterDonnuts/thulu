@@ -1,5 +1,3 @@
-// First load, a first load that failed, and a refresh that failed after a good one.
-
 import { t } from "../../i18n";
 import { ApiError } from "../api";
 import { errorCode } from "../tests-api";
@@ -27,7 +25,6 @@ const SHAPES: Record<"cards" | "rows" | "case", () => string> = {
     skeletonHTML({ shape: "block", tag: "div", cls: "tp-sk-body" }),
 };
 
-// Skeletons for the first load; screen readers hear "Cargando…".
 export function loadingHTML(kind: "cards" | "rows" | "case"): string {
   return (
     `<div${attrsHTML({ class: `tp-loading tp-loading-${kind}`, role: "status" })}>` +
@@ -35,8 +32,8 @@ export function loadingHTML(kind: "cards" | "rows" | "case"): string {
   );
 }
 
-// A project id that does not exist (or is not the caller's). The daemon answers 404 with the
-// project store's "project.errors.not_found"; older handlers used a "…project_not_found" code.
+// The daemon answers 404 with "project.errors.not_found"; older handlers use a
+// "…project_not_found" code.
 export function projectMissing(err: unknown): boolean {
   return (
     err instanceof ApiError &&
@@ -45,7 +42,6 @@ export function projectMissing(err: unknown): boolean {
   );
 }
 
-// "That project doesn't exist." and the way back to the landing.
 export function projectMissingHTML(): string {
   return emptyStateHTML({
     size: "block",
@@ -55,8 +51,6 @@ export function projectMissingHTML(): string {
   });
 }
 
-// The first load failed: what failed and a way to try again. The button carries retryAttr. A
-// project that does not exist gets a way back instead, since trying again cannot help.
 export function loadErrorHTML(err: unknown, retryAttr: string): string {
   if (projectMissing(err)) return projectMissingHTML();
   return emptyStateHTML({
@@ -69,7 +63,6 @@ export function loadErrorHTML(err: unknown, retryAttr: string): string {
   });
 }
 
-// A refresh failed: the data on screen stays, with this above it.
 export function staleHTML(): string {
   return calloutHTML({ tone: "warn", body: t("tests.common.stale"), cls: "tp-stale" });
 }

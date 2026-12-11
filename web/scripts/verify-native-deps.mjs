@@ -1,5 +1,5 @@
-// npm treats a failed download of an optional native dependency (lightningcss, esbuild, rolldown)
-// as success; this postinstall fails the install instead.
+// npm treats a failed download of an optional native dependency as success; this postinstall fails
+// the install instead.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,7 +24,6 @@ function parentOf(key) {
 }
 
 /**
- * Optional packages the lockfile says this platform gets but are not on disk.
  * @param {{ packages: Record<string, any> }} lock  parsed package-lock.json
  * @param {{ os: string, cpu: string, libc?: string, omitDev?: boolean }} platform
  * @param {(key: string) => boolean} installed  whether node_modules holds key

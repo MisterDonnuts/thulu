@@ -41,9 +41,6 @@ func (c *Config) chatRoot(chatID string) string {
 
 func chatLockKey(root string) string { return "chat:" + filepath.Base(root) }
 
-// prepareChat holds the chat for the whole job (cleanup lets it go) and clears what the last turn may
-// have left after a crash: an engine still writing the session, and the code, laid out again on every
-// turn.
 func (j *job) prepareChat(ctx context.Context) error {
 	j.unlock = j.r.lockRepo(chatLockKey(j.root))
 	j.r.killChatLeftovers(ctx, j.root)
@@ -57,7 +54,6 @@ func (j *job) prepareChat(ctx context.Context) error {
 			return apperr.Wrap(err, "hostrun.errors.run_dir", "path", j.root)
 		}
 	}
-	// A turn that died left its read-only worktrees registered in the mirrors.
 	if statErr == nil {
 		j.pruneProjectMirrors(ctx)
 	}
@@ -95,10 +91,6 @@ func (j *job) writeChatInput() error {
 	return nil
 }
 
-// runTurn runs the turn with the engine's stdout in the turn's outputs, which the daemon reads as
-// the answer; the scripts' stderr goes to the job's log, as a container exec's would. When the
-// daemon follows the turn live, the stdout also goes to it as it prints; the outputs stay the
-// whole answer.
 func (j *job) runTurn(ctx context.Context, ship io.Writer) (int, error) {
 	f, err := os.OpenFile(j.turnOutputPath(), os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
@@ -119,7 +111,6 @@ func (j *job) runTurn(ctx context.Context, ship io.Writer) (int, error) {
 // its message, runs/ and output, where the turn's outputs and the scripts' own log land, the turn's
 // TMPDIR and Claude Code's folder in /tmp. The session lives in ~/.claude/projects, not in either.
 func (j *job) cleanupChat() {
-	// prepare stopped before it took the chat: this turn left nothing in the folder.
 	if j.unlock == nil {
 		return
 	}
@@ -139,7 +130,6 @@ func (j *job) cleanupChat() {
 	}
 }
 
-// emptyDir removes what dir holds and keeps dir itself.
 func emptyDir(dir string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -156,8 +146,6 @@ func touch(path string) {
 	logx.Warn(os.Chtimes(path, now, now), "hostrun.log.touch_failed", "path", path)
 }
 
-// sweepChats removes the chats with no turn for chatIdleSweep, with their sessions. A chat taking a
-// turn right now is left for the next sweep.
 func (r *Runner) sweepChats(now time.Time) {
 	entries, err := os.ReadDir(r.cfg.chatsDir())
 	if err != nil {

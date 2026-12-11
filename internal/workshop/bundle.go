@@ -26,7 +26,6 @@ const (
 	FormatVersion = 1
 )
 
-// The largest real prompt is tens of kilobytes; these bound mistakes and abuse, not real catalogs.
 const (
 	MaxAgents = 50
 	MaxSkills = 200
@@ -109,9 +108,8 @@ type SkillItem struct {
 }
 
 type Set struct {
-	Agents []AgentItem
-	Skills []SkillItem
-	// Only the catalog carries flows; a bundle import never does.
+	Agents       []AgentItem
+	Skills       []SkillItem
 	Flows        []FlowItem
 	Rejected     []Rejected
 	SkippedTools int
@@ -154,7 +152,7 @@ func Parse(raw []byte) (*Set, error) {
 	if len(raw) > MaxBytes*2 {
 		return nil, apperr.TooLarge("workshop.errors.bundle_too_large")
 	}
-	raw = agentstore.RenameLegacy(raw) // definitions and plain-text files; base64 bodies in decode
+	raw = agentstore.RenameLegacy(raw)
 	var probe struct {
 		Format  string          `json:"format"`
 		Version int             `json:"version"`
@@ -282,7 +280,6 @@ func newAgentItem(def types.AgentType, rev int, tags []string, files map[string]
 	if def.Type == "" {
 		def.Type = def.Name
 	}
-	// Old-shape policies (a level without a worker) load as off, the way the store loads them.
 	def.TokenOptimizer = def.TokenOptimizer.OrOff()
 	if err := def.TokenOptimizer.Validate(engineRegistered); err != nil {
 		return AgentItem{}, apperr.Wrap(err, "workshop.errors.bad_agent_token_optimizer", "name", def.Name)
@@ -440,7 +437,6 @@ func filesHash(files map[string][]byte) string {
 func defHash(def types.AgentType) string {
 	def.Dir = ""
 	def.SystemSkills = nil
-	// The store writes the default skills mode out; "" must hash the same.
 	if def.SkillsMode == types.SkillsModeAuto {
 		def.SkillsMode = ""
 	}

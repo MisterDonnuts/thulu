@@ -20,16 +20,14 @@ const (
 )
 
 type Runtime struct {
-	ChatID         string
-	WorkspaceID    string
-	AgentType      string
-	ContainerID    string
-	Status         Status
-	CreatedAt      time.Time
-	LastActivityAt time.Time
-	ReleasedAt     *time.Time
-	// Persisted, not in memory, so after a daemon restart we still know which containers hold a
-	// delegated key.
+	ChatID            string
+	WorkspaceID       string
+	AgentType         string
+	ContainerID       string
+	Status            Status
+	CreatedAt         time.Time
+	LastActivityAt    time.Time
+	ReleasedAt        *time.Time
 	KeyDelegatedUntil *time.Time
 }
 
@@ -45,8 +43,6 @@ func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 // migration.
 const MigrationComponent = "chatruntime"
 
-// internal/schema reads this for the migrations lock and lint. Never edit a published migration;
-// append a new one.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: `

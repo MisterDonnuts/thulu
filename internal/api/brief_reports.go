@@ -9,13 +9,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// One report in the brief stays under this many characters; the Reports tab has the rest.
 const maxBriefReport = 8000
 
-// A stage whose agent gives a verdict reads what the earlier verdict stages reported: the reviewer
-// reads Verification, the tester both, production readiness all of them. The latest agent report of
-// each earlier agent_verdict column on the task's flow, oldest column first. Agents have no tool that
-// reads reports, so without this a gate could only trust the one-paragraph comments.
 func (s *Server) writeBriefEarlierReports(ctx context.Context, b *strings.Builder, t *task.Task) {
 	boardID := t.BoardID
 	if boardID == "" {

@@ -1,7 +1,6 @@
-# Default values for the Thulu self-hosted chart.
-# Read the comments before changing a security value: the network policy is off
-# by default (networkPolicy.enabled) and is the first thing to turn on. Two values are required: a JWT secret (auth fails closed without it)
-# and a Postgres DSN (database.url or database.existingSecret).
+# Default values for the Thulu self-hosted chart. networkPolicy.enabled is off by
+# default and is the first thing to turn on. Required: a JWT secret and a Postgres
+# DSN (database.url or database.existingSecret).
 
 image:
   repository: ghcr.io/misterdonnuts/octopus
@@ -20,7 +19,6 @@ imagePullSecrets: []
 # writer, so a second replica would split-brain.
 replicaCount: 1
 
-# ── Required configuration ────────────────────────────────────────────────────
 config:
   # Public domain the dashboard is served on (used for cookies / redirects).
   domain: thulu.example.com
@@ -29,23 +27,15 @@ config:
   # Comma-separated CORS / post-login redirect allowlist. Defaults to
   # https://<domain> when empty.
   allowedOrigins: ""
-  # Peers whose X-Forwarded-For and X-Forwarded-Proto the daemon believes, so
-  # rate limits and audit entries see the real client IP and the session
-  # cookies get Secure behind the TLS-terminating ingress (the chart pins the
-  # SSO callback and frontend origin to https://<domain> either way; override
-  # with extraEnv.OCTOPUS_OIDC_REDIRECT_URI / OCTOPUS_FRONTEND_ORIGIN, or set
-  # both to "" to derive them per request again, e.g. a LAN address and a
-  # tunnel side by side, which then needs the tunnel's peer listed here):
-  # comma-separated IPs or CIDRs of the ingress
-  # controller pods, e.g. "10.42.0.0/24" (the pod CIDR of the nodes that run
-  # it) or the controller's pod IPs. Empty = trust nobody: every request is
-  # attributed to the controller's address, which is wrong but not forgeable.
-  # Avoid "private" (loopback + RFC1918): in a cluster that is every pod,
-  # agent pods included, and any of them could then forge the client address.
+  # Peers whose X-Forwarded-For and X-Forwarded-Proto the daemon believes (real
+  # client IP, Secure cookies behind TLS ingress): comma-separated IPs or CIDRs of
+  # the ingress controller pods. Empty = trust nobody. Avoid "private": in a
+  # cluster that is every pod, and an agent pod could forge the client address.
+  # The chart pins the SSO callback and frontend origin to https://<domain>;
+  # override with extraEnv.OCTOPUS_OIDC_REDIRECT_URI / OCTOPUS_FRONTEND_ORIGIN.
   trustedProxies: ""
   # NEVER enable in production — disables all auth. Loopback-only guard in code.
   devMode: false
-  # ── Sign-in policy (SSO) ─────────────────────────────────────────────────────
   # Empty values leave the daemon's defaults in place.
   sso:
     # Comma-separated email domains allowed to sign in, e.g. "acme.com".
@@ -69,36 +59,25 @@ config:
   # ("2160h") or a day count ("90d"). Empty = 90d; "0" removes the cap.
   apiKeyMaxTTL: ""
 
-# ── GitHub Enterprise Server ──────────────────────────────────────────────────
-# Leave both empty for github.com. url is the web base
-# (https://ghe.acme.example); apiUrl defaults to <url>/api/v3. The daemon uses
-# them for login, App tokens and git, forwards them to agents, and thulu-github
-# gets GITHUB_API_URL. A GHES behind an internal CA also needs caBundle below.
+# GitHub Enterprise Server. Leave both empty for github.com. url is the web base
+# (https://ghe.acme.example); apiUrl defaults to <url>/api/v3. A GHES behind an
+# internal CA also needs caBundle below.
 github:
   url: ""
   apiUrl: ""
 
-# ── Daemon TLS (in-cluster) ───────────────────────────────────────────────────
-# Off by default: the ingress terminates TLS and talks plain HTTP to the pod.
-# enabled=true makes the daemon serve HTTPS on 8585 with the kubernetes.io/tls
-# Secret secretName (tls.crt / tls.key, reloaded when it rotates), switches the
-# probes to HTTPS, and hands agents and MCP servers https:// URLs. Then:
-#   - the certificate must name <release>-octopus.<namespace>.svc (and
-#     .svc.cluster.local), because that is the host agents dial;
-#   - its CA must be in caBundle, so agents, sandboxes and MCP servers trust it;
-#   - the ingress must speak HTTPS to the backend, e.g. for ingress-nginx
-#     nginx.ingress.kubernetes.io/backend-protocol: "HTTPS" under
-#     ingress.annotations.
-# The LLM gateway port (agentRuntime.gatewayPort) stays plain HTTP inside the
-# cluster; the NetworkPolicy limits it to tenant namespaces.
+# Daemon TLS in-cluster. Off by default: the ingress terminates TLS. enabled=true
+# serves HTTPS on 8585 from the kubernetes.io/tls Secret secretName and hands agents
+# and MCP servers https:// URLs. Then the certificate must name
+# <release>-octopus.<namespace>.svc, its CA must be in caBundle, and the ingress
+# must speak HTTPS to the backend (ingress-nginx: backend-protocol "HTTPS").
+# The LLM gateway port stays plain HTTP; the NetworkPolicy limits it to tenant namespaces.
 tls:
   enabled: false
   secretName: ""
 
-# ── Secrets ───────────────────────────────────────────────────────────────────
 # By default the chart creates a Secret from the values below. For GitOps, set
-# existingSecret to a Secret you manage out-of-band (e.g. sealed-secrets / vault)
-# and leave the inline values empty — they will be ignored.
+# existingSecret to a Secret you manage and leave the inline values empty.
 secrets:
   # Reference an existing Secret instead of creating one. It must contain the
   # keys: OCTOPUS_JWT_SECRET (required), OCTOPUS_SECRETBOX_KEY (recommended)
@@ -132,24 +111,18 @@ secrets:
     clientId: ""
     clientSecret: ""
 
-# ── Database (required) ───────────────────────────────────────────────────────
-# The daemon keeps all state in Postgres and refuses to start without
-# OCTOPUS_DATABASE_URL. Give it ONE of:
-#   url            — inline DSN; the chart stores it in its own Secret
-#                    (<release>-octopus-database), never in the pod spec.
-#   existingSecret — a Secret you manage (sealed-secrets / Vault / ESO) holding
-#                    the DSN under existingSecretKey. Preferred for production.
-# If neither is set, the DSN must be the OCTOPUS_DATABASE_URL key of
-# secrets.existingSecret (loaded with the rest of that Secret).
+# Postgres is required. Give ONE of:
+# url            inline DSN; the chart stores it in its own Secret, never in the pod spec.
+# existingSecret a Secret you manage holding the DSN under existingSecretKey (preferred).
+# If neither is set, the DSN must be the OCTOPUS_DATABASE_URL key of secrets.existingSecret.
 # DSN form: postgres://user:pass@host:5432/octopus?sslmode=verify-full
 database:
   url: ""
   existingSecret: ""
   existingSecretKey: OCTOPUS_DATABASE_URL
 
-# ── Update notices (Settings → Updates) ──────────────────────────────────────
-# The daemon only reads which releases exist; it never changes its own
-# version. The operator moves it with `helm upgrade` or `thulu update`.
+# Update notices: the daemon only reads which releases exist; the operator moves
+# it with `helm upgrade` or `thulu update`.
 updates:
   # Where to look for releases: "github" (the public releases), an https://
   # mirror of them (air-gapped installs), or "off" for no network call at all.
@@ -171,7 +144,7 @@ updates:
 # values-saas.example.yaml.
 extraEnv: {}
 
-# ── Persistence (project worktrees, logs and attachments at /data) ────────────
+# Project worktrees, logs and attachments at /data.
 persistence:
   enabled: true
   existingClaim: ""
@@ -179,17 +152,10 @@ persistence:
   accessMode: ReadWriteOnce
   size: 10Gi
 
-# ── Agent runtime mode ────────────────────────────────────────────────────────
-# kubernetes (default): launches each agent, sandbox and chat as a pod through
-#   the Kubernetes API. Creates a LEAST-PRIVILEGE ClusterRole for the daemon
-#   (namespaces + pods + services + quotas + network policies; explicitly NO
-#   pods/exec, NO secrets, NO cluster-admin), fenced by the admission policy
-#   below, mounts its ServiceAccount token, and sets OCTOPUS_AGENT_*.
-# docker: the compose-style runtime — each agent is a container on a Docker
-#   endpoint. Needs dockerSocket.enabled=true or DOCKER_HOST in extraEnv; the
-#   chart refuses to render docker mode with neither.
-# The SAME image serves both modes; only this switch and its RBAC differ.
-# kubernetes is an Enterprise feature: set secrets.licenseKey, or use docker.
+# kubernetes (default, Enterprise): each agent, sandbox and chat is a pod, with a
+# least-privilege ClusterRole (no pods/exec, no secrets) fenced by the admission
+# policy below. docker: each agent is a container on a Docker endpoint; needs
+# dockerSocket.enabled=true or DOCKER_HOST in extraEnv.
 agentRuntime:
   mode: kubernetes # kubernetes | docker
   # Registry-pullable agent images (pods can't build locally), one per engine:
@@ -240,18 +206,11 @@ agentRuntime:
     allowedRuntimeClasses:
       - kata-clh
       - gvisor
-  # Builds, once per install, an agent image with Claude Code already in it, so
-  # agent pods stop downloading it on every start. The published images carry
-  # no copy of Claude Code (they install it on first use, in the pod's own
-  # home), and Kubernetes gives every pod a new home. On start the daemon
-  # checks the registry for <repo>:<daemon version>-cc<Claude Code
-  # version>-<base digest>; if it is missing, it runs a rootless BuildKit Job
-  # in its own namespace, FROM the published image by digest, and points
-  # agent pods at the result once pushed. Until then, or when the build fails,
-  # pods keep the published image. The daemon does nothing for an image that
-  # already carries Claude Code (built with CLAUDE_CODE_INSTALL=build), one it
-  # cannot read from its registry, or an install whose agents use a proxy or
-  # an extra CA. State: Infrastructure > Runtime, and the daemon's log.
+  # Builds, once per install, an agent image with Claude Code in it, so agent pods
+  # stop downloading it on every start. Until the rootless BuildKit Job pushes it,
+  # or when it fails, pods keep the published image. Skipped for an image that
+  # already carries Claude Code, an unreadable registry, or agents behind a proxy or
+  # extra CA. State: Infrastructure > Runtime, and the daemon's log.
   imageBuild:
     enabled: true
     # Namespace for the BuildKit Job and the bundled registry. BuildKit needs
@@ -303,41 +262,26 @@ agentRuntime:
       # e.g. an external registry on a private address.
       extraEgress: []
 
-# ── Extra CA bundle ───────────────────────────────────────────────────────────
-# A corporate / TLS-inspecting proxy CA that agents and sandboxes must trust
-# (internal registry, GHES, egress proxy). Name a ConfigMap in the release
-# namespace holding the PEM bundle under `key`. The chart mounts it into the
-# daemon at /etc/octopus-ca, sets OCTOPUS_EXTRA_CA_BUNDLE (the daemon copies it
-# into each tenant namespace and mounts it into agent and sandbox pods; docker
-# mode copies it into each container) and adds the directory to SSL_CERT_DIR
-# so the daemon's own HTTPS clients trust it too. The MCP servers get it as
-# NODE_EXTRA_CA_CERTS. Empty = no extra CA.
+# Extra CA bundle (corporate or TLS-inspecting proxy) that agents and sandboxes
+# must trust: a ConfigMap in the release namespace holding the PEM under `key`.
+# The daemon, agent and sandbox pods and the MCP servers all trust it. Empty = none.
 # e.g. kubectl -n octopus create configmap corp-ca --from-file=ca.crt=corp-root.pem
 caBundle:
   configMap: ""
   key: ca.crt
 
-# ── Agent runtime (Docker access, docker mode only) ───────────────────────────
-# Off by default: the kubernetes runtime needs no Docker endpoint. In docker
-# mode the daemon needs one. Two ways:
-#   dockerSocket.enabled=true  → hostPath-mount the node's /var/run/docker.sock.
-#     Simplest, matches the compose deployment, but grants the pod root-level
-#     control of the node — pin to a dedicated node and read the SECURITY note
-#     in the chart README. The daemon also needs the socket's group
-#     (podSecurityContext.supplementalGroups).
-#   DOCKER_HOST via extraEnv → a Docker endpoint you control (e.g. a
-#     sysbox/DinD service). Recommended for stronger isolation.
+# Docker access, docker mode only. Two ways:
+# dockerSocket.enabled=true  hostPath-mounts the node's /var/run/docker.sock: root-level
+#   control of the node, so pin to a dedicated node; needs the socket's group in
+#   podSecurityContext.supplementalGroups.
+# DOCKER_HOST via extraEnv  a Docker endpoint you control (sysbox/DinD). Stronger isolation.
 dockerSocket:
   enabled: false
   hostPath: /var/run/docker.sock
 
-# ── MCP servers ───────────────────────────────────────────────────────────────
-# The native MCP servers agents call during a run. Each enabled one is a
-# Deployment + ClusterIP Service in the release namespace (templates/mcp.yaml),
-# and the daemon gets MCP_<NAME>_URL pointing at it — forwarded to every agent
-# pod — plus OCTOPUS_MCP_FORWARD_CREDENTIAL naming it, so the server acts with
-# the calling run's own key. thulu-sandbox is not here: the daemon serves it.
-# `thulu init` writes the enabled flags from its MCP checklist.
+# Native MCP servers: each enabled one is a Deployment + ClusterIP Service, and
+# the daemon forwards its MCP_<NAME>_URL to agents and hands it the calling run's
+# key. thulu-sandbox is not here: the daemon serves it.
 mcp:
   # Registry prefix; each image is <imageRegistry>/octopus-mcp-<name>. Point it
   # at your mirror for an air-gapped cluster.
@@ -447,7 +391,6 @@ mcp:
       limits: { memory: 256Mi }
     extraEnv: {}
 
-# ── Service / Ingress / TLS ───────────────────────────────────────────────────
 service:
   type: ClusterIP
   port: 8585
@@ -474,12 +417,9 @@ ingress:
     - secretName: octopus-tls
       hosts:
         - thulu.example.com
-  # A second Ingress that refuses, at the edge, the paths only agents and MCP
-  # servers use (they reach the daemon on the in-cluster Service): the LLM
-  # gateway, /internal/*, /git/*, the sandbox MCP transport, /run/bundle and,
-  # by default, /metrics, /openapi.json, GitHub's public callbacks and the
-  # telemetry intake (templates/ingress-blocked.yaml). Off here so existing
-  # installs keep their routes; values-saas.example.yaml turns it on.
+  # A second Ingress that refuses at the edge the paths only agents and MCP servers
+  # use (templates/ingress-blocked.yaml). Off here so existing installs keep their
+  # routes; values-saas.example.yaml turns it on.
   blockedPaths:
     enabled: false
     # Keep routing these from outside:
@@ -498,12 +438,9 @@ ingress:
     #   nginx.ingress.kubernetes.io/whitelist-source-range: 127.0.0.1/32
     annotations: {}
 
-# ── Pod security ──────────────────────────────────────────────────────────────
-# Hardened defaults. The image runs as uid/gid 10001 (numeric USER in
-# deploy/Dockerfile); pinning the same ids here lets the kubelet verify
-# runAsNonRoot and makes fsGroup give the daemon write access to /data.
-# The root filesystem is read-only; the daemon writes only to /data (the PVC)
-# and /tmp (an emptyDir).
+# The image runs as uid/gid 10001 (deploy/Dockerfile); pinning them here lets
+# the kubelet verify runAsNonRoot and fsGroup give write access to /data. The root
+# filesystem is read-only; the daemon writes only to /data and /tmp.
 podSecurityContext:
   runAsNonRoot: true
   runAsUser: 10001
@@ -568,9 +505,8 @@ networkPolicy:
 nodeSelector: {}
 tolerations: []
 
-# PriorityClass for the daemon's pod. On a cluster of several nodes set it to
-# one above the tenant pods (for example octopus-control), so a burst of runs never keeps the daemon from being
-# scheduled on the surviving node.
+# PriorityClass for the daemon's pod. On a multi-node cluster set one above the
+# tenant pods so a burst of runs never keeps the daemon from being scheduled.
 priorityClassName: ""
 affinity: {}
 

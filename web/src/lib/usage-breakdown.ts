@@ -233,9 +233,8 @@ export function topCallRows(calls: TopCall[] | null | undefined): TableRow[] {
     }));
 }
 
-// sessions counts only the runs that reported tokens; run_ids lists every run the task started.
-// A run still booting, or one whose engine never reported usage, has an id and no session, so
-// "no runs yet" goes by run_ids and such a run shows no usage block at all.
+// sessions counts only runs that reported tokens; run_ids lists every run, so "no runs yet"
+// goes by run_ids and a run without usage shows no usage block.
 export type TaskUsageView = "no_runs" | "no_usage" | "usage";
 
 export function taskUsageView(u: {

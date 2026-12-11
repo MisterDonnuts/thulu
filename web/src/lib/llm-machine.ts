@@ -3,9 +3,6 @@ import type { KeyBadge, LLMProfile } from "./llm-profiles";
 import { runnerLabel, runnerStatus, type EngineState, type Runner } from "./runners";
 import { esc } from "./ui";
 
-// A machine profile runs its agents on a registered machine, paid by the login of the engine's CLI
-// there. These helpers back that profile kind in Settings → AI engines.
-
 export const MACHINE_KIND = "machine";
 
 export interface CredentialKind {
@@ -16,8 +13,6 @@ export interface CredentialKind {
   machine?: boolean;
 }
 
-// What the credential select of the profile modal offers. A profile never changes kind, so editing
-// one offers only its own side. runners is null when this daemon runs nothing on machines.
 export function credentialKinds(
   keyKinds: CredentialKind[],
   machineLogin: boolean | undefined,
@@ -38,8 +33,6 @@ export function engineStateText(st: EngineState, engineLabel: string): string {
     : t("lib.llm_machine.state.logged_in");
 }
 
-// The machine only reports engine state to the daemon; the page sees it through the profiles
-// already on that machine.
 function engineStateOn(runnerID: string, engine: string, profiles: LLMProfile[]) {
   return profiles.find((p) => p.runner_id === runnerID && p.engine === engine && p.engine_state)
     ?.engine_state;
@@ -50,8 +43,6 @@ export interface MachineChoice {
   label: string;
 }
 
-// The machines a profile can run on, each with its connection and, when known, its login. A
-// profile keeps its current machine in the list even when it was revoked, so the select shows it.
 export function machineChoices(
   runners: Runner[] | null,
   engine: string,
@@ -86,19 +77,14 @@ interface Note {
 
 export interface MachineRow {
   badge: KeyBadge;
-  // HTML, escaped like profileMeta().
   meta: string[];
   trouble: Note | null;
 }
 
-// What the row knows besides the profile.
 export interface MachineContext {
-  // undefined when the runner list could not be read.
   runner?: Runner;
-  // This daemon runs nothing on machines: every run with the profile is refused.
   runnersOff?: boolean;
   engineLabel: string;
-  // GET /engines' machine_login_command; empty when the engine names none.
   loginCommand?: string;
 }
 
@@ -113,11 +99,8 @@ function loginNote(machine: string, ctx: MachineContext): string {
     : esc(t("lib.llm_machine.note.not_logged_in", { engine, runner: machine }));
 }
 
-// The first runner protocol that reports its engines' CLI.
 const ENGINE_REPORT_PROTOCOL = 2;
 
-// A runner older than the engine report never sends one, so only an update helps; a current one
-// reports on start, so it has not started yet or is about to report.
 function notReportedText(machine: string, ctx: MachineContext): string {
   const r = ctx.runner;
   const outdated = !!r?.last_seen_at && (r.protocol ?? 0) < ENGINE_REPORT_PROTOCOL;
@@ -127,7 +110,6 @@ function notReportedText(machine: string, ctx: MachineContext): string {
   return t(key, { engine: ctx.engineLabel, runner: machine });
 }
 
-// The badge and, when it cannot run, the note for the engine's CLI on the machine.
 function engineHealth(
   p: LLMProfile,
   machine: string,
@@ -169,8 +151,6 @@ function blocked(label: string, text: string, meta: string[]): MachineRow {
   };
 }
 
-// What a machine profile's row says in place of the key: the machine, its connection, and the
-// engine's login there.
 export function machineRow(p: LLMProfile, ctx: MachineContext, now = Date.now()): MachineRow {
   const { runner } = ctx;
   const machine = runner?.name ?? p.runner_name ?? p.runner_id ?? "";

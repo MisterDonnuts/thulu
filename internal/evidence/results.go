@@ -10,8 +10,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// RunOutcomeSQL reads a run's outcome, mapping runs from before the outcome column from their
-// status. NULL while the run is queued or running.
+// Runs without an outcome fall back to their status. NULL while the run is queued or running.
 func RunOutcomeSQL(alias string) string {
 	a := alias + "."
 	//i18n:ignore SQL fragment
@@ -19,7 +18,6 @@ func RunOutcomeSQL(alias string) string {
 		WHEN 'blocked' THEN 'blocked' WHEN 'error' THEN 'not_run' WHEN 'canceled' THEN 'not_run' END)`
 }
 
-// legacyOutcome is RunOutcomeSQL for a scanned run: ” while it is open.
 func legacyOutcome(status string) string {
 	switch status {
 	case RunPass, RunFail, RunBlocked:
@@ -30,8 +28,6 @@ func legacyOutcome(status string) string {
 	return ""
 }
 
-// Kinds that only set the stage: a failure on them or before the first other step means the app
-// never answered.
 var setupKinds = map[string]bool{"goto": true, "viewport": true, "beat": true, "hold": true, "note": true}
 
 type takeSteps struct {
@@ -53,8 +49,6 @@ func parseTakeSteps(take json.RawMessage) takeSteps {
 	return t
 }
 
-// RunOutcome says what a finished run means for its case. A fail that measured nothing and stopped at
-// or before the take's first interaction is the app not answering: not_run, app_unavailable.
 func RunOutcome(r *Run, take json.RawMessage) (outcome, cause string) {
 	switch r.Status {
 	case RunPass:
@@ -92,7 +86,6 @@ func RunOutcome(r *Run, take json.RawMessage) (outcome, cause string) {
 	return OutcomeFail, ""
 }
 
-// BatchKind is a batch's square: none when nothing could run, bad on a failure, warn on a block.
 func BatchKind(b Batch) string {
 	switch {
 	case b.Passed+b.Failed+b.Blocked == 0:
@@ -110,8 +103,6 @@ type queryer interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// resultOfRun records a finished run as its case's last result on the environment and recomputes
-// the case's status.
 func (s *Store) resultOfRun(ctx context.Context, tx queryer, runID string) error {
 	var caseID, envID, batchID, ws, status, outcome, envKind, branch, defBranch, caseState, caseProject string
 	var finished sql.NullTime
@@ -203,8 +194,6 @@ func (s *Store) writeCaseResult(ctx context.Context, tx queryer, n caseResultRow
 
 var outcomeRank = map[string]int{OutcomePass: 1, OutcomeFlaky: 2, OutcomeBlocked: 3, OutcomeFail: 4}
 
-// recomputeCaseStatus: the worst outcome across the case's environments, not_run ignored. When every
-// environment says not_run the status stays as it was.
 func (s *Store) recomputeCaseStatus(ctx context.Context, tx queryer, caseID string) error {
 	var worst sql.NullString
 	var last sql.NullTime

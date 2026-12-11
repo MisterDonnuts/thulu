@@ -73,7 +73,6 @@ describe("column locks follow the daemon's flow rules", () => {
     const st = flagState(board[2], "open_pr", board);
     expect(st.disabled).toBe(true);
     expect(st.reason).toContain("SHIP");
-    // A draft PR earlier keeps the merge column fed.
     const draft = board.map((s) => (s.id === "dev" ? { ...s, pr_draft: true } : s));
     expect(flagState(draft[2], "open_pr", draft).disabled).toBe(false);
   });
@@ -81,7 +80,6 @@ describe("column locks follow the daemon's flow rules", () => {
   it("lock a skip list on a column with approvals, a publishing flag or a kick-back to it", () => {
     expect(stagePatchLock(board, "dev", { skip_unless: ["ui"] })).not.toBe("");
     const quiet = board.map((s) => (s.id === "dev" ? { ...s, push_branch: false } : s));
-    // review sends changes back to dev.
     expect(stagePatchLock(quiet, "dev", { skip_unless: ["ui"] })).toContain("REVIEW");
     const gated = quiet.map((s) =>
       s.id === "ship" ? { ...s, required_approvals: [{ key: "qa", label: "QA" }] } : s,
@@ -91,7 +89,6 @@ describe("column locks follow the daemon's flow rules", () => {
   });
 
   it("lock approvals that would break the flow", () => {
-    // A kick-back from a column that frees resources.
     const freeing = board.map((s) => (s.id === "ship" ? { ...s, release_resources: true } : s));
     expect(
       stagePatchLock(freeing, "ship", {
@@ -99,7 +96,6 @@ describe("column locks follow the daemon's flow rules", () => {
         changes_kick_back_to: "dev",
       }),
     ).not.toBe("");
-    // Required checks before the PR opens.
     expect(
       stagePatchLock(board, "dev", {
         required_approvals: [{ key: "merge", label: "Merge", required_checks: true }],

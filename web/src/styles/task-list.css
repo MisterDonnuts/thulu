@@ -1,7 +1,3 @@
-/* The board's list layout (lib/task-list.ts). The table is .list-table; this sheet places it in the
-   page, styles the pieces the list adds (group heads, the task cell) and decides which columns give
-   way as the list narrows. */
-
 .task-list {
   flex: 1;
   min-height: 0;
@@ -154,7 +150,6 @@
   color: var(--warn);
 }
 
-/* The stage opens its choices in place, like an issue tracker's status. */
 .tl-stage {
   display: inline-flex;
   align-items: center;
@@ -180,7 +175,6 @@
   outline: 2px solid var(--accent);
   outline-offset: 0;
 }
-/* The tag ellipsizes a long name; in the button it keeps its width so the column fits it. */
 .tl-stage > *,
 .tl-stage-ico {
   flex: none;
@@ -232,7 +226,6 @@
   }
 }
 @container (max-width: 560px) {
-  /* Grouped by stage, the group head already names it. */
   .tl-grouped .tl-c-stage {
     display: none;
   }

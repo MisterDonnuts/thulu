@@ -2,7 +2,6 @@ package runner
 
 import "testing"
 
-// Steering needs the steer loop, so only a runner that speaks its protocol may take the job.
 func TestMinProtocolCountsSteering(t *testing.T) {
 	cases := []struct {
 		name string

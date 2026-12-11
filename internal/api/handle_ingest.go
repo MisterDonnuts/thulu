@@ -12,8 +12,8 @@ import (
 // Every route resolves the environment through requireEnv, project access first; never accept a
 // bare environment id here.
 
-// Read the handler per request: routes register before SetIngest runs.
-// No ingest store refuses exactly like a bad token, so strangers cannot tell it is unconfigured.
+// Read the handler per request: routes register before SetIngest runs. No ingest store refuses
+// exactly like a bad token, so strangers cannot tell it is unconfigured.
 func (s *Server) ingestRoute(kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		h := s.ingest.handler
@@ -48,8 +48,7 @@ func (s *Server) handleCreateIngestToken(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	var body struct {
-		Name string `json:"name"`
-		// Optional on purpose: autoscaled collectors have no known, stable egress address.
+		Name       string   `json:"name"`
 		AllowCIDRs []string `json:"allow_cidrs"`
 	}
 	if !decodeOptionalBody(w, r, &body) {

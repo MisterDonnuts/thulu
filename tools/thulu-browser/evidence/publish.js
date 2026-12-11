@@ -17,10 +17,6 @@ export function slug(text, fallback = "evidence") {
 }
 
 /**
- * Upload every file of a render through `upload`, in a fixed order (captures,
- * video, chapters, take), and return what the report links to. Shared by a
- * task publish and a library run (evidence/job.js), which differ only in
- * where the bytes go.
  * @param {Awaited<ReturnType<import('./bundle.js').makeBundle>>} b
  * @param {(file: { kind: "shot"|"clean"|"video"|"chapters"|"take"|"metrics", filename: string, body: Buffer, mime: string })
  *          => Promise<{ id: string, filename: string } | undefined>} upload  undefined leaves the file out
@@ -58,8 +54,6 @@ export async function uploadBundle(b, upload, { clean = true } = {}) {
     ? await upload({ kind: "take", filename: `${base}.take.json`, body: Buffer.from(JSON.stringify(b.take, null, 2)),
       mime: "application/json" })
     : undefined;
-  // Timing goes up only when the report shows it (a throttled take or a perf check), with the page
-  // errors and the waits cut next to it.
   const metrics = timingWanted(b.runs)
     ? await upload({ kind: "metrics", filename: `${base}.metrics.json`, body: Buffer.from(JSON.stringify(metricsFile(b), null, 2)),
       mime: "application/json" })
@@ -67,7 +61,6 @@ export async function uploadBundle(b, upload, { clean = true } = {}) {
   return { attachments: { video, chapters, take, shots, metrics }, captures };
 }
 
-/** Every run's timing, page errors and waits, as the metrics file carries them. */
 export function metricsFile(b) {
   return {
     schema: 1,

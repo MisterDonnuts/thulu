@@ -1,5 +1,4 @@
-// SECURITY: the Figma token is resolved server-side via /internal/credentials/resolve with the
-// caller's run key and must never reach the agent.
+// The Figma token is resolved server-side with the caller's run key and must never reach the agent.
 // Every tool is a GET; define nothing that writes to Figma.
 
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -499,13 +498,12 @@ function buildServer({ taskId, scope, allowedTools, catalog = false, listOnly = 
   return server;
 }
 
-// The dashboard sends "+", mcp-config.sh sends commas, and a stale image may send a raw "+" that
+// Accept "+" and commas as separators: stale agent images still send "+", which query parsing
 // decodes as a space.
 const TOOL_LIST_SEP = /[\s,+]+/;
 
 const app = express();
-// Do NOT app.use(express.json()): SSEServerTransport.handlePostMessage reads the raw request stream
-// and a body parser would consume it first.
+// Do not use express.json(): SSEServerTransport.handlePostMessage reads the raw request stream.
 const transports = new Map();
 
 app.get("/health", (_req, res) => res.json({ ok: true, tools: TOOLS.length }));

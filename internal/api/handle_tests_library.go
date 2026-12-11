@@ -9,8 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Biblioteca, case page, accounts and the task tab's links.
-
 func (s *Server) handleTestsLibrary(w http.ResponseWriter, r *http.Request) {
 	ws, projectID, ok := s.testsProject(w, r)
 	if !ok {
@@ -39,7 +37,6 @@ func (s *Server) handleTestsCasePage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, page)
 }
 
-// accountRequestTask: Key is the task's name as testsTaskName writes it, its key else its title.
 type accountRequestTask struct {
 	ID      string `json:"id"`
 	Key     string `json:"key"`
@@ -91,8 +88,6 @@ func (s *Server) accountRequest(ctx context.Context, n *task.AccountNeed, envs [
 	return a
 }
 
-// envsWithSecrets: ids of the environments that have every secret named; a Sandbox with no secrets
-// does not count. Empty when no secret is named.
 func envsWithSecrets(envs []evidence.Environment, secrets []string) []string {
 	out := []string{}
 	if len(secrets) == 0 {

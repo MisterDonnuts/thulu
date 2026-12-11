@@ -27,7 +27,6 @@ type KeyMinter interface {
 	RevokeAPIKey(ctx context.Context, keyID string) error
 }
 
-// Caps a run key's life if the revoke-on-exit callback is lost (daemon crash mid-run).
 const runKeyTTL = 24 * time.Hour
 
 type tokenLookup interface {
@@ -82,8 +81,6 @@ type Dispatcher struct {
 	slots    *agentSlots
 	boards   stagepkg.Boards
 
-	// Separate from slots on purpose: conversations must not queue behind stage runs,
-	// and a burst of mentions must not take the capacity stage runs wait for.
 	convSlots      *agentSlots
 	personalLogins PersonalLogins
 	mentions       *mentionLane
@@ -101,7 +98,6 @@ type Dispatcher struct {
 
 	agentPushesResults bool
 
-	// Shared with the chat runtime (WithMCPForwarder) so /mcps registrations reach both.
 	mcpFwd *mcp.Forwarder
 
 	browser browserrun.Config
@@ -123,24 +119,17 @@ type Dispatcher struct {
 	queueMinutes func() int
 	slotWaits    sync.Map
 	stoppedBy    sync.Map
-	// Sandbox roots whose free waits for their last run to end.
 	freeDeferred sync.Map
 
-	// Serializes Reconcile (startup and every K8s janitor sweep): concurrent passes would replay
-	// the same orphan twice.
 	reconcileMu sync.Mutex
 
 	sessionsDir string
-	// A profile can route a run to another engine than its label; the session id must be parsed
-	// with the engine the run actually got.
 	runEngines  sync.Map
 	runProfiles sync.Map
 
-	// What runners read of the locked tests, by run instance, until the run's post-run takes it.
 	runnerTests runnerTestStash
 	runnerHeads runStash[[]runner.ProjectHead]
 
-	// onDone runs when a task enters a terminal stage from a non-terminal one.
 	onDone func(t *Task)
 }
 
@@ -148,8 +137,6 @@ type CredentialGate func(ctx context.Context, t *Task) ([]credentials.Fault, err
 
 type BranchPusher func(ctx context.Context, t *Task, projectID string) (bool, error)
 
-// Covers fetch, rebase onto the default branch and push, possibly after waiting for a sandbox to be
-// provisioned.
 const branchPushTimeout = 15 * time.Minute
 
 // host.docker.internal works on Docker Desktop and Colima; on Linux with network_mode: host it
@@ -258,7 +245,6 @@ func (d *Dispatcher) DeleteMCPURL(key string) { d.mcpFwd.Delete(key) }
 
 func (d *Dispatcher) MCPURLs() map[string]string { return d.mcpFwd.Snapshot() }
 
-// Call after the run is placed.
 func (d *Dispatcher) applyMCPURLs(ctx context.Context, env map[string]string) {
 	if onMachine(env) && mcp.PrepareMachineEnv(env, d.browser.PerRun()) {
 		log.Printf("[task] %s", i18n.Log("task.log.runner_no_per_run_browser", "task", env["TASK_ID"]))
@@ -327,8 +313,6 @@ func (d *Dispatcher) HandleStageEntered(ctx context.Context, t *Task, prev Stage
 			return
 		}
 		if !d.cleanupDoneTask(ctx, t) {
-			// The rest of the group may wait in a release_resources stage, done with the code as
-			// well: none of them enters that stage again to free it.
 			d.releaseGroupOnDone(ctx, t)
 		}
 		return
@@ -336,7 +320,6 @@ func (d *Dispatcher) HandleStageEntered(ctx context.Context, t *Task, prev Stage
 
 	switch {
 	case info.ReleaseResources:
-		// Entering from another such stage finds nothing left to free.
 		if !prevInfo.ReleaseResources && !d.deferFreeForLiveRun(ctx, t) {
 			d.releaseStageResources(ctx, t)
 		}
@@ -348,7 +331,6 @@ func (d *Dispatcher) HandleStageEntered(ctx context.Context, t *Task, prev Stage
 	d.launchAssignedAgent(ctx, t)
 }
 
-// launchAssignedAgent launches the agent assigned to the task's stage, or says why none runs.
 func (d *Dispatcher) launchAssignedAgent(ctx context.Context, t *Task) {
 	info, _ := d.stagesFor(t).Get(t.Stage)
 	agentName := t.AssignedAgent(t.Stage)
@@ -435,9 +417,6 @@ func (d *Dispatcher) RelaunchTurns(ctx context.Context, t *Task) int {
 
 const relaunchWait = 20 * time.Second
 
-// The board decides first: the task type's own agent for the stage (an empty one means the stage
-// runs no agent for that type), then the column's default. Without either, a project template or
-// another task of the board with an agent there says one was expected.
 func (d *Dispatcher) missingAgent(ctx context.Context, t *Task, info types.StageInfo) bool {
 	if info.Terminal || info.Virtual {
 		return false
@@ -482,8 +461,6 @@ func (d *Dispatcher) RelaunchStage(ctx context.Context, t *Task, turnsOverride i
 	if t == nil {
 		return apperr.Internal("task.errors.nil_task")
 	}
-	// Status==running can survive a daemon restart; only refuse if the recorded container is
-	// actually alive.
 	if t.Status == StatusRunning && t.CurrentRunID != "" && d.launcher.ContainerAlive(t.CurrentRunID) {
 		return apperr.Conflict("task.errors.run_in_flight")
 	}
@@ -501,8 +478,6 @@ func (d *Dispatcher) RelaunchStage(ctx context.Context, t *Task, turnsOverride i
 	if len(agentType.ValidStages) > 0 && !agentType.SupportsStage(t.Stage) {
 		return apperr.Invalid("task.errors.agent_lacks_stage", "agent", agentName, "stage", t.Stage)
 	}
-	// A relaunch can hit a task whose worktree was never created (dispatch skipped, project linked
-	// later); the mounts need a real source.
 	if d.needsWorktree(t, t.Stage) {
 		t = d.ensureWorktrees(ctx, t)
 	}
@@ -555,7 +530,6 @@ func (d *Dispatcher) setStatus(ctx context.Context, taskID string, status RunSta
 	}
 }
 
-// WithDoneHook registers fn for tasks that enter a terminal stage. fn must not block.
 func (d *Dispatcher) WithDoneHook(fn func(t *Task)) *Dispatcher {
 	d.onDone = fn
 	return d
@@ -583,8 +557,8 @@ func (d *Dispatcher) systemComment(ctx context.Context, taskID string, n Note) {
 	}
 }
 
-// Call before stopping the run so its exit reads as stopped, not failed.
-// In memory only: a stop across a daemon restart reads as a failure.
+// Call before stopping the run so its exit reads as stopped, not failed. In memory only: a stop
+// across a daemon restart reads as a failure.
 func (d *Dispatcher) MarkStopped(runID, who string) {
 	if runID != "" {
 		d.stoppedBy.Store(runID, who)

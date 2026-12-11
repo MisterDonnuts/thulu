@@ -16,7 +16,8 @@
   border-collapse: collapse;
   font-size: var(--t-sm);
 }
-/* position: relative keeps an absolute .visually-hidden label inside .table-wrap instead of widening the page. */
+/* position: relative keeps an absolute .visually-hidden label inside .table-wrap instead of
+   widening the page. */
 .list-table th {
   position: relative;
   text-align: start;

@@ -1,7 +1,5 @@
-// Board administration: boards, their columns, task types and automations. Every tool here sits in
-// the `boards` group, outside the read/write ladder: no scope grants it, a grant names the group
-// (octopus-api@write+boards) or the tool. Reshaping a flow changes what every task on it does
-// next, so it is granted on purpose, never by riding on `write`.
+// Board administration tools, all in the `boards` group outside the read/write ladder: a grant
+// names the group (octopus-api@write+boards) or the tool, never rides on `write`.
 
 import { t } from "./i18n.js";
 
@@ -12,8 +10,6 @@ const str = (description) => ({ type: "string", description });
 const bool = (description) => ({ type: "boolean", description });
 const strList = (description) => ({ type: "array", items: { type: "string" }, description });
 
-// Every property a column has (types.StageInfo), described once for column_create and
-// column_update. The daemon validates the combination; these say what each one does.
 function columnFields() {
   return {
     label: str(t("column_fields.label")),

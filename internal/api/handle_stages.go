@@ -24,8 +24,6 @@ func (s *Server) stageAdminOK(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// Reject an unknown or foreign board id instead of falling back: a typo must not edit the wrong
-// flow.
 func (s *Server) boardParam(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := r.URL.Query().Get("board")
 	if id == "" {
@@ -42,8 +40,6 @@ func (s *Server) emitStagesChanged(r *http.Request, kind audit.EventKind, boardI
 		map[string]any{"board": boardID, "stages": s.boards.Board(boardID).List()})
 }
 
-// Editors display this response as the board, so seeded names must be localized here; the webhook
-// keeps stored names.
 func (s *Server) boardStages(r *http.Request, boardID string) []types.StageInfo {
 	info, _ := s.boardInfo(boardID)
 	return localizeColumns(info, s.boards.Board(boardID).List(), i18n.RequestLocale(r))

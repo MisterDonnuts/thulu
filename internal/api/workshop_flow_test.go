@@ -73,8 +73,6 @@ func createFlowTask(t *testing.T, h http.Handler, token, board, typeID string, a
 	return decodeAs[flowTask](t, postJSONAuth(t, h, "/tasks", token, body), "POST /tasks "+typeID)
 }
 
-// The thulu flow on an empty workspace: one apply leaves an eleven-column board, its agents and its
-// task types; tasks get their agents by type; a second apply changes nothing.
 func TestIntegration_ThuluFlowAppliesToAnEmptyWorkspace(t *testing.T) {
 	t.Parallel()
 	_, h, token := newFlowServer(t)
@@ -164,10 +162,6 @@ func TestIntegration_ThuluFlowAppliesToAnEmptyWorkspace(t *testing.T) {
 	}
 }
 
-// The setup's minimal start: thulu init applies the thulu-minimal flow with flow_default. It
-// installs as a board of its own and becomes the default; the board the workspace already had, and
-// the task on it, stay as they were; a new task lands on the flow's board with thulu-agent in In
-// progress.
 func TestIntegration_MinimalFlowBecomesTheDefaultBoard(t *testing.T) {
 	t.Parallel()
 	_, h, token := newFlowServer(t)
@@ -211,8 +205,6 @@ func TestIntegration_MinimalFlowBecomesTheDefaultBoard(t *testing.T) {
 	}
 }
 
-// Precedence column < type < request, a retype that follows the new type, and the checks on the
-// agents a column or a type names.
 func TestIntegration_FlowAssignmentsPrecedenceAndChecks(t *testing.T) {
 	t.Parallel()
 	_, h, token := newFlowServer(t)
@@ -320,8 +312,6 @@ func TestResolveAssignmentsPrecedence(t *testing.T) {
 	}
 }
 
-// thulu-sandbox runs inside the daemon, so no container or registration lists it: the plan must
-// still count it as installed when the daemon has a sandbox manager, and as missing without one.
 func TestIntegration_WorkshopEnvKnowsTheDaemonServedSandbox(t *testing.T) {
 	srv, _, _ := newFlowServer(t)
 	env, err := srv.workshopEnv(t.Context())

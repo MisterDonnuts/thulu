@@ -1,10 +1,3 @@
-// The Pruebas shell: one page, /tests/, that reads its state from the URL, draws the head (crumbs,
-// title, tabs) and mounts one tab or view under it. Tabs live in ./tabs/<id>.ts and views in
-// ./views/<id>.ts; the shell finds them through import.meta.glob, so adding one needs no edit here.
-//
-// A new history entry goes through navigate() (the router swaps the page and this runs again); an
-// in-place change through replaceURL(). Module state (projects, a pending handoff) survives the swap.
-
 import { navigate } from "astro:transitions/client";
 import { t } from "../../i18n";
 import { api, ApiError } from "../api";
@@ -49,9 +42,8 @@ import { mountProjects } from "./views/projects";
 
 type Modules<T> = Record<string, T | undefined>;
 
-// Tests sit next to their modules, so the glob skips them. The glob loads whole modules and picks
-// the export here: with `import: "view"` the production build refuses a file that does not export
-// it (views/projects.ts is mounted by the shell itself and exports no `view`).
+// With `import: "view"` the production build refuses a module without that export
+// (views/projects.ts has none), so the glob loads whole modules and picks the export here.
 const tabModules = import.meta.glob<{ tab?: TabDef }>(["./tabs/*.ts", "!./tabs/*.test.ts"], {
   eager: true,
 });
@@ -66,7 +58,6 @@ export function exportOf<K extends string, T>(
   return Object.fromEntries(Object.entries(mods).map(([path, mod]) => [path, mod[name]]));
 }
 
-// Keyed by the module's own id; a file that exports no `tab`/`view`, or a test file, is skipped.
 export function registryOf<T extends { id: string }>(mods: Modules<T>): Map<string, T> {
   const out = new Map<string, T>();
   for (const [path, mod] of Object.entries(mods)) {
@@ -81,7 +72,6 @@ export const VIEWS = registryOf(exportOf(viewModules, "view"));
 
 export const UNDO_MS = 6000;
 
-// Aborts when either signal does.
 function eitherSignal(a: AbortSignal, b?: AbortSignal): AbortSignal {
   if (!b) return a;
   const ctl = new AbortController();
@@ -93,9 +83,6 @@ function eitherSignal(a: AbortSignal, b?: AbortSignal): AbortSignal {
   return ctl.signal;
 }
 
-// ctx.toast and ctx.undoToast: the app's ToastStack (bottom right). Deshacer stays 6 s; a failed
-// undo says why in an error toast. The toast closes with the tab, or when the caller's dismiss
-// signal says the decision was undone some other way.
 export function testsToasts(signal: AbortSignal): Pick<TestsCtx, "toast" | "undoToast"> {
   const plain = makeToast(4000);
   const undoable = makeToast(UNDO_MS);
@@ -131,7 +118,6 @@ export function projectName(p: ProjectEntry | null, id: string): string {
   return id === "none" ? t("tests.shell.no_project") : id;
 }
 
-// "5 tareas con pruebas" and "comparte 3 con auth-api y 1 con otro", as separate spans.
 export function projectSubHTML(p: ProjectEntry | null): string {
   if (!p) return "";
   const parts = [t("tests.shell.tasks_with_tests", { count: p.tasks_with_tests })];
@@ -171,7 +157,6 @@ export function crumbsFor(r: TestsRoute, name: string, viewLabel = ""): Crumb[] 
 
 type Unassigned = ProjectsResponse["unassigned"];
 
-// "Sin proyecto" has no entry of its own: its counts are the landing's unassigned block.
 export function tabCounts(
   p: ProjectEntry | null,
   none: Unassigned | null = null,
@@ -182,7 +167,6 @@ export function tabCounts(
   return none ? { library: none.library_cases, collections: none.collections } : {};
 }
 
-// The head of a project tab: crumbs, the project's name, its line, and the tab strip.
 export function projectHeadHTML(
   r: TestsRoute,
   p: ProjectEntry | null,
@@ -212,7 +196,6 @@ export function projectHeadHTML(
   return head + tabs;
 }
 
-// The tab strip hides a zero count; Pruebas shows it ("Biblioteca 0"), as the prototype does.
 export function showZeroCounts(root: ParentNode, counts: Partial<Record<TabId, number>>): void {
   for (const [id, n] of Object.entries(counts)) {
     if (n !== 0) continue;
@@ -232,16 +215,12 @@ export function revealActiveTab(list: HTMLElement): void {
   list.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
 }
 
-// How go() changes the URL. A change inside the mounted module replaces the entry unless the
-// caller asks for one of its own (replace: false), as Por revisar does when a phone opens a
-// candidate so Back returns to the list; anything else is a new entry through the router.
 export function goMode(sameMount: boolean, replace: boolean | undefined): "replace" | "push" {
   if (replace === true) return "replace";
   if (replace === false) return "push";
   return sameMount ? "replace" : "push";
 }
 
-// Case page and Nuevo caso: the crumbs only; the view writes its own h1.
 export function viewHeadHTML(r: TestsRoute, p: ProjectEntry | null, viewLabel = ""): string {
   return crumbsHTML(crumbsFor(r, projectName(p, r.project), viewLabel), {
     label: t("tests.shell.crumbs"),
@@ -249,9 +228,6 @@ export function viewHeadHTML(r: TestsRoute, p: ProjectEntry | null, viewLabel = 
   });
 }
 
-// Whether a project route can mount. The landing lists only projects with tests, so an id not in
-// it may still be a project without any: the shell asks the daemon once ("probe") and remembers.
-// The case page skips this: it finds the case's own project and moves there.
 export type ProjectGate = "ok" | "missing" | "probe";
 export function projectGate(
   r: TestsRoute,
@@ -266,7 +242,6 @@ export function projectKnown(list: ReadonlyArray<{ id: string }> | null, id: str
   return (list ?? []).some((p) => p.id === id);
 }
 
-// A project that does not exist: the crumbs back to Pruebas, no title of its own, no tabs.
 export function missingHeadHTML(): string {
   return pageHeadHTML({
     title: t("tests.shell.title"),
@@ -279,10 +254,8 @@ export function landingHeadHTML(): string {
   return pageHeadHTML({ title: t("tests.shell.title"), subtitle: t("tests.projects.sub") });
 }
 
-// What forces a remount; anything else is a param change the mounted module takes in onRoute.
 function mountKey(r: TestsRoute): string {
   if (!r.project) return "landing";
-  // The run is not part of it: picking another run keeps the case page and its env tab.
   if (r.view === "case") return `${r.project}|case|${r.caseRef}`;
   if (r.view === "new") return `${r.project}|new|${r.recordingId}`;
   return `${r.project}|tab|${r.tab}`;
@@ -290,7 +263,6 @@ function mountKey(r: TestsRoute): string {
 
 const STALE_MS = 30_000;
 
-// Survive the router's swap between two showings of /tests/.
 let projectsCache: ProjectsResponse | null = null;
 let pendingHandoff: Handoff = {};
 
@@ -308,7 +280,6 @@ export function startTestsPage(signal: AbortSignal): void {
   const headEl = document.getElementById("tp-head");
   const hostEl = document.getElementById("tp-view");
   if (!mainEl || !headEl || !hostEl) return;
-  // Typed once here so the closures below need no assertions.
   const main: HTMLElement = mainEl;
   const head: HTMLElement = headEl;
   const host: HTMLElement = hostEl;
@@ -338,12 +309,9 @@ export function startTestsPage(signal: AbortSignal): void {
   const entry = (): ProjectEntry | null =>
     projects?.projects.find((p) => p.id === route.project) ?? null;
 
-  // Project ids the daemon confirmed or refused (see projectGate).
   const probed = new Map<string, "ok" | "missing">();
   const gate = (): ProjectGate => projectGate(route, entry() !== null, probed.get(route.project));
 
-  // The workspace's project list answers both ways with a 200, so an unknown id logs no failed
-  // request in the console. A list that fails to load lets the tab mount and report it.
   async function probeProject(id: string): Promise<void> {
     try {
       const list = await api.get<Array<{ id: string }> | null>("/projects");
@@ -437,8 +405,6 @@ export function startTestsPage(signal: AbortSignal): void {
     else setCount(el, n, { pill: true });
   }
 
-  // A decision elsewhere changed what the project holds (a candidate entered the library): read
-  // the counts again and repaint the strip.
   function refreshCounts(): void {
     void loadProjects()
       .then(() => {
@@ -474,7 +440,6 @@ export function startTestsPage(signal: AbortSignal): void {
     }
   }
 
-  // The case page tells the shell its key once it knows it (a link may carry the id).
   let viewLabel = "";
   main.addEventListener(
     "tp:view-label",
@@ -557,7 +522,6 @@ export function startTestsPage(signal: AbortSignal): void {
     projectsCache = res;
   }
 
-  // Old Evidence links (and /qa/ ones) land here first.
   async function settleLegacy(): Promise<void> {
     const legacy = legacyRedirect(location);
     if (!legacy) {
@@ -587,7 +551,6 @@ export function startTestsPage(signal: AbortSignal): void {
           return null;
         })
       : null;
-    // The landing, with why: a key that exists nowhere, or the lookup that failed.
     if (!page) {
       const gone = !listed || (lookupErr instanceof ApiError && lookupErr.status === 404);
       toasts.toast(
@@ -631,7 +594,6 @@ export function startTestsPage(signal: AbortSignal): void {
     if (signal.aborted) return;
     route = parseRoute(location);
     render();
-    // A cached list was shown at once; the fresh one repaints the head and the counts.
     if (projectsCache === projects && projects) {
       loadProjects()
         .then(() => {
@@ -651,7 +613,6 @@ export function startTestsPage(signal: AbortSignal): void {
     { signal },
   );
 
-  // Same search, another hash (a #case- link on the same URL): the router stays on the page.
   window.addEventListener(
     "hashchange",
     (e) => {
@@ -673,7 +634,6 @@ export function startTestsPage(signal: AbortSignal): void {
     { signal },
   );
 
-  // Links inside the page while a draft is unsaved: ask first.
   main.addEventListener(
     "click",
     (e) => {
@@ -728,7 +688,6 @@ export function startTestsPage(signal: AbortSignal): void {
     { signal },
   );
 
-  // Keys are ignored inside a modal or a confirm; a focused checkbox still takes them.
   const blocked = (): boolean => Boolean(topModal()) || isConfirmOpen();
   const plainKey = (e: KeyboardEvent): boolean => !e.metaKey && !e.ctrlKey && !e.altKey;
   initKeyboard({

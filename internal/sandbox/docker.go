@@ -54,28 +54,22 @@ func RuntimeImageFromEnv(getenv func(string) string) string {
 
 const ExecOutputCap = 100 * 1024
 
-// The watcher finds sandbox containers by these labels.
 const SandboxLabel = sandboxid.ContainerLabel
 const SandboxTaskLabel = "thulu.sandbox.task"
 
 type Docker struct {
-	cli    *client.Client
-	image  string
-	limits dockerLimits
-	cache  bool
-	// Memory of the Docker host (the VM under Colima or Docker Desktop), read once; 0 while unknown.
+	cli     *client.Client
+	image   string
+	limits  dockerLimits
+	cache   bool
 	hostMem atomic.Int64
 }
 
 const (
-	// Default 127.0.0.1: agent-network peers reach the sandbox by name, so only a person on the
-	// Docker host needs the published port.
 	EnvSandboxPublishIP = "OCTOPUS_SANDBOX_PUBLISH_IP"
 	EnvSandboxPidsLimit = "OCTOPUS_SANDBOX_PIDS_LIMIT"
 	EnvSandboxCPUs      = "OCTOPUS_SANDBOX_CPUS"
-	// Size of the sandbox's /tmp, a tmpfs: by default 2g or less (see defaultTmpfsSize), a size such
-	// as "1g" used as given, "off" for the image's disk-backed one.
-	EnvSandboxTmpSize = "OCTOPUS_SANDBOX_TMP_SIZE"
+	EnvSandboxTmpSize   = "OCTOPUS_SANDBOX_TMP_SIZE"
 )
 
 const (
@@ -85,17 +79,15 @@ const (
 	defaultSandboxTmpSize   = "2g"
 )
 
-// Dropped from Docker's default set: NET_RAW (packet spoofing), MKNOD, SETFCAP, SETPCAP,
-// SYS_CHROOT, AUDIT_WRITE.
+// Dropped from Docker's default set: NET_RAW (packet spoofing), MKNOD, SETFCAP, SETPCAP, SYS_CHROOT,
+// AUDIT_WRITE.
 var sandboxRootCaps = []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "SETUID", "SETGID", "KILL", "NET_BIND_SERVICE"}
 
 type dockerLimits struct {
-	publishIP string
-	pids      int64
-	nanoCPUs  int64
-	// Empty leaves /tmp on the container's disk, where nothing bounds it.
-	tmpSize string
-	// The operator set tmpSize: it is used as given. The default shrinks to fit the memory.
+	publishIP   string
+	pids        int64
+	nanoCPUs    int64
+	tmpSize     string
 	tmpExplicit bool
 }
 
@@ -141,9 +133,6 @@ func limitsFromEnv(getenv func(string) string) dockerLimits {
 
 var tmpSizeRe = regexp.MustCompile(`^[1-9]\d*[kmg]?$`)
 
-// A tmpfs lives in memory, and the sandbox's memory cap does not protect a Docker host that has
-// less than it (a 3 GB Colima VM under the 6 GB default): the default /tmp takes at most a quarter
-// of the cap and an eighth of the host, so a repo copied to /tmp fills /tmp, not the host's RAM.
 const (
 	tmpfsCapShare  = 4
 	tmpfsHostShare = 8
@@ -169,8 +158,6 @@ func defaultTmpfsSize(memoryBytes, hostMem int64) string {
 	return strconv.FormatInt(size>>20, 10) + "m"
 }
 
-// learnHostMemory reads the Docker host's memory once; a failed read is tried again on the next
-// create.
 func (d *Docker) learnHostMemory(ctx context.Context) {
 	if d.cli == nil || d.hostMem.Load() > 0 {
 		return
@@ -193,21 +180,16 @@ func (d *Docker) Image() string { return d.image }
 func (d *Docker) MountsHostPaths() bool { return true }
 
 type CreateOpts struct {
-	TaskID        string
-	WorkspaceID   string
-	WorkspacePath string
-	ProjectsPaths map[string]string
-	ExposePorts   []int
-	ExtraLabels   map[string]string
-	ExtraEnv      []string
-	// Values below 256 MB are ignored: such a container cannot even boot Node.
-	MemoryBytes int64
-	// Daemon-in-container: host paths do not exist on the Docker host, so they become subpaths of
-	// DataVolume relative to DataRoot.
-	// Mirrors the same handling in types.LaunchParams.
-	DataVolume string
-	DataRoot   string
-	// Only the prewarm job may set SnapshotsWritable.
+	TaskID            string
+	WorkspaceID       string
+	WorkspacePath     string
+	ProjectsPaths     map[string]string
+	ExposePorts       []int
+	ExtraLabels       map[string]string
+	ExtraEnv          []string
+	MemoryBytes       int64
+	DataVolume        string
+	DataRoot          string
 	SnapshotsWritable bool
 }
 
@@ -258,8 +240,6 @@ func (d *Docker) Create(ctx context.Context, opts CreateOpts) (*CreateResult, er
 	dockerx.StampInstall(labels)
 
 	containerName := ContainerName(opts.TaskID)
-	// A container under this name has no row (the caller checked): a daemon that died between create
-	// and record, or a Release whose remove failed. Left there it fails this create on the name.
 	if rmErr := d.cli.ContainerRemove(ctx, containerName, container.RemoveOptions{Force: true, RemoveVolumes: true}); rmErr == nil {
 		log.Printf("[sandbox] %s", i18n.Log("sandbox.log.replaced_stale_container", "task", opts.TaskID, "name", containerName))
 	} else if !client.IsErrNotFound(rmErr) {
@@ -309,7 +289,6 @@ func (d *Docker) Create(ctx context.Context, opts CreateOpts) (*CreateResult, er
 
 func ContainerName(ownerID string) string { return "octopus-sb-" + sanitizeTaskID(ownerID) }
 
-// ListedContainer is a sandbox container (a pod in Kubernetes) as the runtime lists it, row or not.
 type ListedContainer struct {
 	ID      string
 	Name    string
@@ -318,7 +297,6 @@ type ListedContainer struct {
 	Created time.Time
 }
 
-// ListSandboxes lists this install's sandbox containers in any state.
 func (d *Docker) ListSandboxes(ctx context.Context) ([]ListedContainer, error) {
 	list, err := d.cli.ContainerList(ctx, container.ListOptions{All: true, Filters: filters.NewArgs(
 		filters.Arg("label", SandboxLabel+"=true"),
@@ -385,7 +363,6 @@ func (d *Docker) sandboxHostConfig(
 	if !rootless {
 		host.CapAdd = append([]string(nil), sandboxRootCaps...)
 	}
-	// Swap pinned to the memory cap so a runaway build cannot bleed into host swap.
 	if memoryBytes >= 256*1024*1024 {
 		host.Memory = memoryBytes
 		host.MemorySwap = memoryBytes
@@ -395,8 +372,6 @@ func (d *Docker) sandboxHostConfig(
 		host.PidsLimit = &pids
 	}
 	host.NanoCPUs = d.limits.nanoCPUs
-	// A sized tmpfs: copies of the repo, logs and caches written to /tmp end at the cap instead of
-	// filling the Docker host's disk. Mode 1777 and exec keep builds and the rootless user working.
 	if size := d.tmpfsSize(memoryBytes); size != "" {
 		//i18n:ignore Docker tmpfs mount options
 		host.Tmpfs = map[string]string{"/tmp": "rw,exec,nosuid,nodev,mode=1777,size=" + size}
@@ -404,8 +379,6 @@ func (d *Docker) sandboxHostConfig(
 	return host
 }
 
-// Node reads NODE_EXTRA_CA_CERTS only at startup; other tools get the CA from the profile hook
-// every `bash -lc` exec sources.
 func sandboxEnv(extra []string, ca bool) []string {
 	env := withSandboxDefaults(extra)
 	have := map[string]bool{}
@@ -453,8 +426,6 @@ func (d *Docker) PeerAddress(ctx context.Context, containerID string, port int) 
 	return fmt.Sprintf("http://%s:%d", strings.TrimPrefix(info.Name, "/"), port), true
 }
 
-// 4 GB old-space (V8 default ~2 GB) so Angular/webpack/vite/next builds don't die with "JavaScript
-// heap out of memory" inside the 6 GB cgroup.
 var sandboxDefaultEnv = []string{
 	"NODE_OPTIONS=--max-old-space-size=4096",
 }
@@ -508,10 +479,8 @@ type ExecOpts struct {
 	Cwd       string
 	Env       map[string]string
 	TimeoutMs int
-	// Bulk data (a prewarm's source archive) goes through Stdin to avoid the argument length limit.
-	Stdin string
-	// Written by Manager.Exec before the command; the runtimes never see them.
-	Files []ExecFile
+	Stdin     string
+	Files     []ExecFile
 }
 
 // JSON tags must match the schema documented in the MCP exec tool description.
@@ -570,8 +539,6 @@ func (d *Docker) Exec(ctx context.Context, containerID string, opts ExecOpts) (*
 		return nil, apperr.Wrap(err, "sandbox.errors.exec_attach")
 	}
 	defer attach.Close()
-	// Stdin is written concurrently with reading output so neither side blocks; CloseWrite gives
-	// the command EOF.
 	stdinDone := make(chan error, 1)
 	if opts.Stdin != "" {
 		go func() {
@@ -749,8 +716,6 @@ func buildSandboxMounts(opts CreateOpts) []mount.Mount {
 	return mounts
 }
 
-// Shared with the agent and chat launchers; see types/worktreegit.go for why the mount is
-// read-only.
 func sandboxWorktreeGit(opts CreateOpts) ([]mount.Mount, []string) {
 	extra, names := types.WorktreeGitMounts("sandbox", opts.ProjectsPaths, opts.DataVolume != "", opts.DataRoot)
 	mounts := make([]mount.Mount, 0, len(extra))

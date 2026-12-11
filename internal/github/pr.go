@@ -119,9 +119,8 @@ var ErrAlreadyExists error = apperr.Conflict("github.errors.pr_already_exists")
 // Private repositories on some plans take no drafts; the caller opens a regular pull request.
 var ErrDraftUnsupported error = apperr.Unprocessable("github.errors.draft_unsupported")
 
-// GitHub's 422 never says which PR exists. The head filter wants owner:branch; only same-repo
-// heads, since
-// Thulu pushes task branches to the project's own remote.
+// GitHub's 422 never says which PR exists. The head filter wants owner:branch; only same-repo heads,
+// since task branches go to the project's own remote.
 func FindPRByHead(ctx context.Context, token, owner, repo, head string) (*OpenPRResp, error) {
 	if token == "" {
 		return nil, apperr.Invalid("github.errors.token_required")

@@ -1,6 +1,3 @@
-// The case page: what a library case checks, where it runs, how its runs went, and one run in
-// detail (band, video, steps with their checks, technical details).
-
 import { t } from "../../../i18n";
 import { apiBase } from "../../auth";
 import { isRecorded } from "../../evidence-view";
@@ -57,7 +54,6 @@ export const artifactURL = (id: string): string =>
 
 const RANK: Record<Outcome, number> = { fail: 4, blocked: 3, flaky: 2, pass: 1, not_run: 0 };
 
-// The case's worst latest outcome across its environments, ignoring not_run unless it is all.
 export function worstOutcome(results: CaseEnvResults[]): Outcome | null {
   let worst: Outcome | null = null;
   for (const r of results) {
@@ -78,8 +74,6 @@ export interface CaseView {
   running: boolean;
   now?: Date;
 }
-
-// ---------------------------------------------------------------- head
 
 function runBlock(v: CaseView): { disabled: boolean; why?: string } {
   if (!v.canWrite) return { disabled: true, why: t("tests.common.viewer") };
@@ -162,7 +156,6 @@ export function moreEntries(v: CaseView): MenuEntry[] {
       attrs: { "data-tp-more": "feature" },
     },
   ];
-  // The run on screen carries its take even when the case's own flag is not set yet.
   const takeId = v.data.selected?.take_id ?? "";
   if (c.has_take || takeId) {
     entries.push({
@@ -214,8 +207,6 @@ export function metaLineHTML(v: CaseView): string {
   );
 }
 
-// ---------------------------------------------------------------- result panel
-
 function runTip(o: Outcome, at: string, now?: Date): string {
   return t("tests.case.run_tip", { when: whenShort(at, now), result: outcomePast(o) });
 }
@@ -235,7 +226,6 @@ export function resultBarHTML(v: CaseView): string {
       { size: "md", attr: "tp-env", label: t("tests.case.envs_label") },
     );
   } else if (results.length === 1) {
-    // runs_on says where it runs from now on; with none, the one env is only where it ran.
     const env = results[0].environment.label;
     envs = `<span class="tp-muted">${esc(v.data.runs_on.length ? t("tests.case.only_env", { env }) : t("tests.case.only_ran", { env }))}</span>`;
   } else envs = `<span class="tp-muted">${esc(t("tests.case.runs_nowhere"))}</span>`;
@@ -255,8 +245,6 @@ export function resultBarHTML(v: CaseView): string {
     : "";
   return `<div class="tp-cres">${envs}${squares}</div>`;
 }
-
-// ---------------------------------------------------------------- band
 
 const CAUSE_KEYS: Record<string, () => string> = {
   app_unavailable: () => t("tests.case.cause.app_unavailable"),
@@ -302,7 +290,6 @@ function checksPart(s: SelectedRun): string {
   });
 }
 
-// Passes in a row right before the selected run, on the same environment.
 export function passesBefore(history: CaseEnvResults["history"], runId: string): number {
   const at = history.findIndex((h) => h.run_id === runId);
   const before = at < 0 ? history : history.slice(0, at);
@@ -328,7 +315,6 @@ export function bandFor(v: CaseView): BandInput {
   const s = v.data.selected;
   const env = v.data.results.find((r) => r.environment.id === v.envId);
   const envLabel = env?.environment.label ?? "";
-  // Nothing to run here: say why on the band, not only in the disabled button's tooltip.
   if (!s && env?.environment.is_production && !v.data.case.safe_for_prod) {
     return {
       tone: "muted",
@@ -509,8 +495,6 @@ export function bandFor(v: CaseView): BandInput {
   }
 }
 
-// ---------------------------------------------------------------- body
-
 function stepsOf(d: CasePage): StepView[] {
   return d.selected?.steps ?? d.steps ?? [];
 }
@@ -612,8 +596,6 @@ export function casePageHTML(v: CaseView, current: number): string {
   );
 }
 
-// The project a case lives in when the URL names another one (a link that kept the old project,
-// a key typed under the wrong project), so the crumbs lead to the library that has it.
 export function caseHome(page: CasePage, routeProject: string): string | null {
   const home = page.case.project_id || "none";
   return home === routeProject ? null : home;
@@ -629,8 +611,6 @@ export function notFoundHTML(projectId: string, ref: string): string {
     }),
   });
 }
-
-// ---------------------------------------------------------------- mount
 
 function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   const ref = ctx.route.caseRef;
@@ -674,7 +654,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   async function load(o: { keepEnv?: boolean } = {}): Promise<void> {
     const mine = ++seq;
     try {
-      // A key that exists nowhere: say so without asking for its page, which would log a 404.
       if (!data && isLibraryKey(ref) && !(await caseListed(ref))) {
         if (mine !== seq || ctx.signal.aborted) return;
         host.innerHTML = notFoundHTML(ctx.projectId, ref);

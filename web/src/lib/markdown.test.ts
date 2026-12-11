@@ -135,7 +135,6 @@ describe("md() keeps what it is meant to render", () => {
     expect(frame?.dataset.vvTitle).toBe("clip.mp4");
     const video = frame?.querySelector("video");
     expect(video?.getAttribute("src")).toBe("/task-attachments/xyz");
-    // A click opens the viewer: no inline controls to toggle play.
     expect(video?.hasAttribute("controls")).toBe(false);
     expect(frame?.querySelector(".vv-expand svg use")?.getAttribute("href")).toBe("#i-maximize");
   });

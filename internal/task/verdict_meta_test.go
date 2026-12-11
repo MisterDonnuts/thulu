@@ -43,8 +43,6 @@ Body line.
 	}
 }
 
-// Format never blocks: only verdict is required, and a field of the wrong shape is read as far as
-// it goes instead of failing the front matter.
 func TestVerdictMetaToleratesOddShapes(t *testing.T) {
 	cases := map[string]struct {
 		body string

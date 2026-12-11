@@ -13,7 +13,6 @@ interface Props {
 
 const { rows = [], id = "kbd-help" } = Astro.props;
 const all: KbdRow[] = [...rows, ...globalRows()];
-// Without page rows, drop the leading separator of globalRows() and add the generic Esc line.
 if (rows.length === 0) {
   all.shift();
   all.push({ keys: [t("common.kbd.esc")], label: t("common.kbd.close_modal") });

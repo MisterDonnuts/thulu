@@ -1,7 +1,5 @@
 // Runner runs browse through this proxy so loopback hosts reach HOST_GATEWAY while the page keeps
-// its localhost origin
-// (cookies, CORS, OAuth redirects, websockets). ?host_loopback=1 is set by
-// internal/api/handle_mcp_proxy.go.
+// its localhost origin (cookies, CORS, OAuth redirects, websockets).
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import http from "node:http";

@@ -28,16 +28,15 @@ type streamEvent struct {
 	NumTurns   int     `json:"num_turns"`
 	CostUSD    float64 `json:"total_cost_usd"`
 	StopReason string  `json:"stop_reason"`
-	// Older CLIs omit both and only write "API Error: 529 …" in result.
-	// Kept raw because the status may be a string or null, which would drop the whole line.
+	// Some CLIs omit both and only write "API Error: 529 …" in result. Raw because the status may be a
+	// string or null, which would drop the whole line.
 	TerminalReason string          `json:"terminal_reason"`
 	APIErrorStatus json.RawMessage `json:"api_error_status"`
 
 	Usage *rawUsage `json:"usage"`
 
-	// Claude Code puts usage both here and at top level depending on the event.
-	// Content stays raw: a user message carries a string or an array of blocks, and a fixed shape
-	// would drop the line.
+	// Claude Code puts usage here or at top level depending on the event. Content stays raw: a user
+	// message carries a string or an array of blocks.
 	Message *struct {
 		ID    string          `json:"id"`
 		Model string          `json:"model"`
@@ -147,7 +146,6 @@ func (r *rawRateLimit) normalize() *engine.RateLimit {
 	}
 }
 
-// 16 MiB: a single result line can carry embedded artifacts.
 func parseStream(r io.Reader) iter.Seq[engine.Event] {
 	return func(yield func(engine.Event) bool) {
 		sc := bufio.NewScanner(r)
@@ -186,9 +184,8 @@ func parseStream(r io.Reader) iter.Seq[engine.Event] {
 	}
 }
 
-// total_cost_usd is the process's running total, repeated on each result (one per answered message,
-// again when a background subagent finishes).
-// Return only the delta; a total below the last one is a new process resuming the session.
+// total_cost_usd is the process's running total, repeated on each result. Return only the delta; a
+// total below the last one is a new process resuming the session.
 func costSince(spent map[string]float64, sessionID string, total float64) float64 {
 	last, seen := spent[sessionID]
 	spent[sessionID] = total
@@ -256,8 +253,7 @@ func resultAPIError(ev *streamEvent) (bool, int) {
 	return ev.TerminalReason == "api_error" || status != 0, status
 }
 
-// is_error flags an API failure even under subtype "success", so it counts as an error regardless
-// of subtype.
+// is_error flags an API failure even under subtype "success".
 func resultOutcome(ev *streamEvent) string {
 	switch {
 	case ev.Subtype == "error_max_turns":
@@ -269,8 +265,6 @@ func resultOutcome(ev *streamEvent) string {
 	}
 }
 
-// Claude Code prints one line per content block and repeats the message's usage on each; consumers
-// summing usage must dedupe on MessageID.
 func yieldAssistantEvents(ev *streamEvent, yield func(engine.Event) bool) bool {
 	blocks := contentBlocks(ev.Message.Cont)
 	out := 0
@@ -357,7 +351,6 @@ func contentBlocks(raw json.RawMessage) []rawContent {
 	return blocks
 }
 
-// Signatures are excluded: the API reads them back but does not bill them as prompt text.
 func outputBytes(c *rawContent) int {
 	switch c.Type {
 	case "text":
@@ -383,8 +376,6 @@ func inputBytes(in map[string]any) int {
 	return len(b)
 }
 
-// Images are billed by pixels, not base64 size: a screenshot is ~1,500 tokens, ~6,000 bytes at four
-// bytes a token.
 const imageBytes = 6000
 
 func resultText(raw json.RawMessage) (size int, head, tail string) {

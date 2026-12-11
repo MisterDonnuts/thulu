@@ -19,11 +19,8 @@ var legacyNames = []struct {
 	{regexp.MustCompile(`\.argus\b`), []byte(".thulu")},
 }
 
-// Names used before 1.0. A bundle a 0.x release exported (workshop export, octopus export, an
-// agents pack) names the MCP servers argus-<x>, label keys argus.* and the project directory
-// .argus. Imports pass what they read through here, which rewrites them as the data migration
-// agentstore 18 (rename_migration.go) rewrote stored rows. Bytes that are not UTF-8 come back
-// unchanged.
+// Rewrites pre-1.0 names in imported bundles (argus-<x> MCP servers, argus.* labels, .argus) the
+// same way rename_migration.go rewrites stored rows. Non-UTF-8 bytes come back unchanged.
 func RenameLegacy(b []byte) []byte {
 	if !utf8.Valid(b) {
 		return b

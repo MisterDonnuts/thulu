@@ -12,8 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// An unreachable Postgres fails after st.db is set; the deferred close must not panic and hide this
-// error.
 func TestOpenStores_ReturnsTheStoreError(t *testing.T) {
 	t.Setenv("OCTOPUS_DATABASE_URL", "postgres://octopus:x@127.0.0.1:1/octopus?sslmode=disable&connect_timeout=1")
 	saved := dbWait
@@ -154,8 +152,6 @@ func TestWorkspaceIDBackfill_MultiWorkspaceIsNoOp(t *testing.T) {
 	}
 }
 
-// The Docker install's only daemon waits out a slow database; a Kubernetes pod still stops so the
-// next one takes over.
 func TestLeaseOptionsByInstall(t *testing.T) {
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 	if o := leaseOptions(env(nil)); !o.SingleReplica {

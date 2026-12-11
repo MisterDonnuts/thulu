@@ -109,8 +109,8 @@ func newRoutedLauncher(base task.AgentLauncher, projects *project.Store) *routed
 	return &routedLauncher{base: base, projects: projects}
 }
 
-// CanSteer answers per run: a machine takes mid-run messages even when the base launcher cannot
-// (Kubernetes has no pods/exec).
+// A machine takes mid-run messages even when the base launcher cannot (Kubernetes has no
+// pods/exec).
 func (l *routedLauncher) CanSteer(env map[string]string) bool {
 	if env[runner.RunnerIDEnv] != "" {
 		return l.runner != nil

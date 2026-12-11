@@ -38,8 +38,7 @@ USER 1000:1000
 
 EXPOSE 3000
 
-# tini as PID 1 reaps Chromium's reparented child processes; node as PID 1 does not.
-# No -g: server.js handles SIGTERM to close browsers and let ffmpeg finish. No -s: tini is always
-# PID 1 here.
+# tini as PID 1 reaps Chromium's reparented children; node as PID 1 does not. No -g: server.js
+# handles SIGTERM to close browsers and let ffmpeg finish.
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "server.js"]

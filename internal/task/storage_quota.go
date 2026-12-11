@@ -11,10 +11,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// 0 or less means unlimited.
 type StorageQuotaFunc func(workspaceID string) int64
 
-// Behind a pointer so Store stays copyable by value in tests.
 type storageQuota struct {
 	quota StorageQuotaFunc
 	extra func(ctx context.Context, workspaceID string) (int64, error)
@@ -53,9 +51,8 @@ func (s *Store) WithExtraStorage(extra func(ctx context.Context, workspaceID str
 }
 
 type StorageUsage struct {
-	UsedBytes  int64 `json:"used_bytes"`
-	QuotaBytes int64 `json:"quota_bytes"` // 0 = unlimited
-	// -1 = unlimited.
+	UsedBytes      int64 `json:"used_bytes"`
+	QuotaBytes     int64 `json:"quota_bytes"`
 	RemainingBytes int64 `json:"remaining_bytes"`
 }
 
@@ -106,14 +103,12 @@ func storageQuotaExceeded(u StorageUsage) error {
 }
 
 // Writes for a workspace are serialized from Reserve to Done, so parallel uploads can't share the
-// same remaining space.
-// Always call Done, or the workspace's uploads block.
+// same remaining space. Always call Done, or the workspace's uploads block.
 type AttachmentWriter struct {
 	usage StorageUsage
 	held  *sync.Mutex
 }
 
-// A task not found is treated as unlimited; callers must check the task exists first.
 func (s *Store) ReserveAttachment(ctx context.Context, taskID string) (*AttachmentWriter, error) {
 	var workspaceID string
 	err := s.db.QueryRowContext(ctx, s.rb(`SELECT workspace_id FROM tasks WHERE id = ?`), taskID).Scan(&workspaceID)
@@ -146,7 +141,6 @@ func (s *Store) ReserveWorkspaceStorage(ctx context.Context, workspaceID string)
 	return w, nil
 }
 
-// One byte past the room left lets Check detect overflow without writing the whole overflow.
 func (w *AttachmentWriter) Limit(src io.Reader) io.Reader {
 	if w.usage.RemainingBytes < 0 {
 		return src

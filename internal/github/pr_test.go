@@ -248,8 +248,6 @@ func TestFindPRByHead_Found(t *testing.T) {
 	if got == nil || got.Number != 53 || got.HTMLURL != "https://github.com/owner/repo/pull/53" {
 		t.Fatalf("got %+v, want PR 53", got)
 	}
-	// Without the owner: prefix GitHub ignores head= and returns every open PR, attaching an
-	// unrelated PR to the task.
 	if !strings.Contains(gotQuery, "head=owner%3Afeature") {
 		t.Errorf("query = %q, want head=owner:feature (url-encoded)", gotQuery)
 	}

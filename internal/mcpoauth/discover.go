@@ -148,7 +148,6 @@ func bearerParams(header string) map[string]string {
 	return out
 }
 
-// No document is not an error: older servers publish none.
 func (s *Service) resourceMetadata(ctx context.Context, serverURL, hinted string) (*resourceMetadata, string, error) {
 	candidates := []string{}
 	if hinted != "" {

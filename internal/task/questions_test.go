@@ -118,8 +118,6 @@ func TestNormalizeAnswers(t *testing.T) {
 	if _, err := normalizeAnswers(q, QuestionAnswers{Note: "do what you think"}); err != nil {
 		t.Errorf("note only: %v", err)
 	}
-	// The options a blocked agent offers are answers on their own: picking "Done, access restored"
-	// needs no words on top.
 	q.Kind = QuestionKindBlocker
 	if _, err := normalizeAnswers(q, QuestionAnswers{Answers: []QuestionAnswer{
 		{QuestionIndex: 0, Selected: []string{"A"}}, {QuestionIndex: 1, Selected: []string{"X"}},
@@ -539,9 +537,6 @@ func TestStageChangeCancelsTheQuestionsLeftBehind(t *testing.T) {
 	}
 }
 
-// The run that asked went on with its default. When the task leaves that stage the question stays
-// open: the default is provisional, a person can still answer, and the note under the question says
-// so once however many moves follow. A blocking one is still canceled.
 func TestLeavingTheStageKeepsNonBlockingQuestionsOpenWithAProvisionalDefault(t *testing.T) {
 	_, store, _ := newConvDispatcher(t)
 	ctx := t.Context()
@@ -604,8 +599,6 @@ func TestLeavingTheStageKeepsNonBlockingQuestionsOpenWithAProvisionalDefault(t *
 	}
 }
 
-// An answer that comes after the task left the stage reaches the run working then, and says it
-// replaces the default the task went on with.
 func TestALateAnswerToAProvisionalQuestionReachesTheLiveRun(t *testing.T) {
 	d, store, l := newConvDispatcher(t)
 	ctx := t.Context()
@@ -639,8 +632,6 @@ func TestALateAnswerToAProvisionalQuestionReachesTheLiveRun(t *testing.T) {
 	}
 }
 
-// A provisional question no longer waits on anybody: it must not use up the open-question cap of the
-// stages after.
 func TestProvisionalQuestionsLeaveTheOpenCap(t *testing.T) {
 	_, store, _ := newConvDispatcher(t)
 	ctx := t.Context()
@@ -663,7 +654,6 @@ func TestProvisionalQuestionsLeaveTheOpenCap(t *testing.T) {
 	}
 }
 
-// A move cancels the blocking questions and leaves the non-blocking ones open.
 func TestCancelBlockingQuestionsLeavesNonBlockingOpen(t *testing.T) {
 	d, store, _ := newConvDispatcher(t)
 	tk := questionTask(t, store)
@@ -680,7 +670,6 @@ func TestCancelBlockingQuestionsLeavesNonBlockingOpen(t *testing.T) {
 	}
 }
 
-// A question of the stage the task is still in keeps waiting, whatever else moves.
 func TestNonBlockingQuestionOfTheCurrentStageStaysOpen(t *testing.T) {
 	_, store, _ := newConvDispatcher(t)
 	tk := questionTask(t, store)

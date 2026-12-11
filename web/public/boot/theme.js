@@ -1,6 +1,6 @@
 // lib/theme.ts repeats these rules (theme.test.ts keeps them in step). The ClientRouter copies the
-// new page's <html> attributes, so apply before and after the swap.
-// A file, not inline, because the CSP refuses inline script.
+// new page's <html> attributes, so apply before and after the swap. A file because the CSP refuses
+// inline script.
 (function () {
   var KEY = "octopus.theme";
   // --color-bg of each theme in tokens.css.

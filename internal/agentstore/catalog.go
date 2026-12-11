@@ -55,10 +55,9 @@ type SystemSkill struct {
 }
 
 type Origin struct {
-	Origin   string    `json:"origin"`
-	Revision int       `json:"origin_revision"`
-	CopiedAt time.Time `json:"copied_at"`
-	// Empty for origins recorded before the column existed; those fall back to timestamps.
+	Origin       string            `json:"origin"`
+	Revision     int               `json:"origin_revision"`
+	CopiedAt     time.Time         `json:"copied_at"`
 	Hash         string            `json:"content_hash,omitempty"`
 	SkillRenames map[string]string `json:"skill_renames,omitempty"`
 }
@@ -100,8 +99,7 @@ func catalogMigrations() []string {
 			copied_at       TIMESTAMPTZ NOT NULL,
 			PRIMARY KEY (tenant_id, kind, owner)
 		)`,
-		// New columns with defaults so a release that does not know them keeps inserting without
-		// them.
+		// New columns get defaults so a release that does not know them can still insert.
 		`ALTER TABLE content_origins ADD COLUMN IF NOT EXISTS content_hash TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE content_origins ADD COLUMN IF NOT EXISTS skill_renames JSONB NOT NULL DEFAULT '{}'`,
 		`CREATE TABLE IF NOT EXISTS agent_def_revisions (
@@ -115,8 +113,7 @@ func catalogMigrations() []string {
 		)`,
 		`CREATE INDEX IF NOT EXISTS agent_def_revisions_target
 			ON agent_def_revisions (tenant_id, name, id DESC)`,
-		// New columns with defaults so a release that does not know them keeps inserting without
-		// them.
+		// New columns get defaults so a release that does not know them can still insert.
 		`ALTER TABLE agents ADD COLUMN IF NOT EXISTS token_optimizer JSONB NOT NULL DEFAULT '{}'`,
 		`ALTER TABLE system_skills ADD COLUMN IF NOT EXISTS applies_when TEXT NOT NULL DEFAULT ''`,
 	}
@@ -126,8 +123,6 @@ func IsReservedTenant(tenant string) bool {
 	return tenant == SystemTenant || tenant == StarterTenant || tenant == GlobalTenant
 }
 
-// The seed is recorded rather than inferred from content, so a workspace that deletes what the
-// pack gave it does not get it back.
 func (s *Store) EnsureSeeded(ctx context.Context, ws string) error {
 	if IsReservedTenant(ws) {
 		return nil
@@ -217,8 +212,7 @@ func (s *Store) copyTenant(ctx context.Context, tx *sql.Tx, from, to, origin str
 	return nil
 }
 
-// The originals stay under GlobalTenant: a rollback to a release that reads GlobalTenant needs
-// them.
+// The originals stay under GlobalTenant: a rollback to a release that reads GlobalTenant needs them.
 func (s *Store) AdoptLegacy(ctx context.Context, workspaces []string) (int, error) {
 	done, err := s.markerSet(ctx, packLegacyAdoption)
 	if err != nil || done {
@@ -416,8 +410,8 @@ func (s *Store) GetSystemSkill(ctx context.Context, name string) (SystemSkill, e
 	return sk, nil
 }
 
-// Compares versions, not bytes, so an operator's hotfix (which keeps the version) survives restarts
-// of the same release and is replaced only by a release that bumps it.
+// Compares versions, not bytes, so an operator's hotfix (same version) survives restarts and is
+// replaced only by a release that bumps it.
 func (s *Store) SyncSystemSkills(ctx context.Context, fsys fs.FS, actor string) ([]string, error) {
 	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {

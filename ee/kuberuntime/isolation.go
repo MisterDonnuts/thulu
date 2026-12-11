@@ -28,9 +28,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Mirrors deploy/k8s-data-plane/tenant-namespace.template.yaml; the octopus- name prefix keeps a
-// pipeline
-// applying that template from fighting the daemon over the same objects.
+// Mirrors deploy/k8s-data-plane/tenant-namespace.template.yaml; the octopus- name
+// prefix keeps a pipeline applying that template from fighting the daemon.
 
 const (
 	PodSecurityRestricted = "restricted"
@@ -102,10 +101,7 @@ type EgressAllow struct {
 	Port int32
 }
 
-// The quota budgets requests: summed limits (each Kata microVM's size) would refuse pods on an idle
-// node.
-// CPU limits are not summed by default since CPU is compressible; limits.memory stays as the
-// overcommit ceiling.
+// TenantQuota budgets pod requests, keeping limits.memory as the overcommit ceiling.
 type TenantQuota struct {
 	Disabled       bool
 	Pods           string
@@ -348,7 +344,8 @@ func splitList(s string) []string {
 	})
 }
 
-// Fails closed: never launch into a namespace whose isolation could not be applied.
+// EnsureNamespace applies tenant isolation and fails closed: never launch into a namespace whose
+// isolation could not be applied.
 func (r *Runtime) EnsureNamespace(ctx context.Context, name, tenant string) error {
 	if err := r.ensureNamespaceObject(ctx, name, tenant); err != nil {
 		return err
@@ -699,7 +696,8 @@ func validatePodSelector(sel map[string]string) error {
 	return nil
 }
 
-// Shares slices and maps with the runtime config; callers must not mutate them.
+// Isolation returns the tenant isolation config; it shares slices and maps with the runtime, so
+// callers must not mutate them.
 func (r *Runtime) Isolation() TenantIsolation {
 	return r.cfg.Isolation
 }

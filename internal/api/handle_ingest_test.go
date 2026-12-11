@@ -49,8 +49,6 @@ func postOTLP(t *testing.T, h http.Handler, kind, rawToken, body string) *httpte
 	return w
 }
 
-// Routes register before SetIngest; a handler captured at registration is nil and the door silently
-// 404s.
 func TestIntegration_IngestDoorIsMounted(t *testing.T) {
 	t.Parallel()
 	_, h := newIntegrationServer(t)
@@ -66,8 +64,6 @@ func TestIntegration_IngestDoorIsMounted(t *testing.T) {
 	}
 }
 
-// /ingest must stay in isPublic: collectors send only a telemetry token, and the API-key gate would
-// refuse first.
 func TestIntegration_IngestDoorBypassesTheAPIKeyGate(t *testing.T) {
 	t.Parallel()
 	_, h := newIntegrationServer(t)

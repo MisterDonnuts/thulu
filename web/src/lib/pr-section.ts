@@ -31,12 +31,10 @@ export interface PRCI {
 
 export type RequiredState = "none" | "passed" | "pending" | "failing" | "unknown";
 
-// The checks the PR's base branch requires on GitHub (branch protection and rulesets).
 export interface RequiredChecks {
   state: RequiredState;
   required?: string[];
   failing?: string[];
-  // Running, queued or not reported; missing repeats the ones not reported at all.
   pending?: string[];
   missing?: string[];
   behind?: boolean;
@@ -104,13 +102,12 @@ export function prMergeReady(pr: PullRequestStatus): boolean {
   );
 }
 
-// Mirrors the daemon's RequiredStatus.Holds: what keeps an approval that waits for checks pending.
+// Mirrors the daemon's RequiredStatus.Holds.
 export function requiredChecksHold(r?: RequiredChecks): boolean {
   if (!r) return false;
   return r.state === "pending" || r.state === "failing" || r.state === "unknown" || !!r.behind;
 }
 
-// "build failed; e2e still running" — what the daemon's refusal says, read from the PR row.
 export function requiredChecksText(r: RequiredChecks): string {
   if (r.state === "unknown") return t("lib.pr_section.required.unknown");
   const missing = new Set(r.missing ?? []);
@@ -129,7 +126,7 @@ export function requiredChecksText(r: RequiredChecks): string {
 }
 
 // Mirrors the daemon's ChecksHold.Blocks: a check failed, the branch is behind, or the state is
-// unknown. Checks that only run leave room to approve ahead of them.
+// unknown.
 export function requiredChecksBlock(r?: RequiredChecks): boolean {
   if (!r || !requiredChecksHold(r)) return false;
   return r.state !== "pending" || !!r.behind || !!r.failing?.length;
@@ -150,15 +147,12 @@ function holdingRows(rows?: PullRequestStatus[]): PullRequestStatus[] {
   return (rows ?? []).filter((pr) => !pr.error && requiredChecksHold(pr.required_checks));
 }
 
-// Why an approval that waits for required checks cannot be approved yet; "" when no PR blocks it.
 export function checksHoldText(rows?: PullRequestStatus[]): string {
   const holding = holdingRows(rows);
   if (!holding.some((pr) => requiredChecksBlock(pr.required_checks))) return "";
   return holdLines(holding);
 }
 
-// Which checks an approval goes ahead of when approved now: they still run, nothing failed. "" when
-// nothing runs, or when something blocks the approval (checksHoldText says that).
 export function checksWaitText(rows?: PullRequestStatus[]): string {
   const holding = holdingRows(rows);
   if (holding.some((pr) => requiredChecksBlock(pr.required_checks))) return "";

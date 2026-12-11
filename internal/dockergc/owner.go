@@ -18,9 +18,7 @@ import (
 )
 
 const (
-	// Set by internal/mcp on the MCP containers it creates outside compose.
-	labelMCP = "octopus.mcp"
-	// Must equal browserrun.LabelBrowser (a test holds them together).
+	labelMCP     = "octopus.mcp"
 	LabelBrowser = "thulu.browser"
 
 	labelSandboxCache = sandboxid.CacheVolumeLabel
@@ -32,15 +30,13 @@ const (
 	labelComposeWorkingDir = "com.docker.compose.project.working_dir"
 	labelComposeVolume     = "com.docker.compose.volume"
 
-	// Set by deploy/Dockerfile; it survives on a build that lost its tag, which is how a dangling
-	// daemon build is told apart.
-	labelImageSource = "org.opencontainers.image.source"
-	sourceRepo       = "github.com/misterdonnuts/thulu"
-	// Stamped by deploy/Dockerfile from VERSION.
+	// Set by deploy/Dockerfile; it survives on a build that lost its tag, which identifies a dangling
+	// daemon build.
+	labelImageSource  = "org.opencontainers.image.source"
+	sourceRepo        = "github.com/misterdonnuts/thulu"
 	labelImageVersion = "org.opencontainers.image.version"
 )
 
-// Where the release workflow pushes every image.
 const DefaultRegistry = "ghcr.io/misterdonnuts"
 
 type ContainerKind string
@@ -88,7 +84,6 @@ const (
 
 const daemonFamily = "daemon"
 
-// Local names are what the Makefile and tools/docker-compose.yml tag on a dev machine.
 var (
 	publishedComponents = func() map[string]bool {
 		m := map[string]bool{
@@ -109,12 +104,10 @@ var (
 
 const mcpImagePrefix = "octopus-mcp-"
 
-// Mirrors initwizard.NativeMCPServers (a test holds them together) so the daemon does not import
-// the wizard.
 var NativeMCPServers = []string{"octopus-api", "thulu-github", "thulu-browser", "thulu-cloud", "thulu-figma"}
 
-// Data volumes are removed only by `uninstall -purge-data`; only list in cacheVolumes what the next
-// `up` rebuilds.
+// Data volumes go only with `uninstall -purge-data`; list in cacheVolumes only what the next `up`
+// rebuilds.
 var (
 	dataVolumes = map[string]bool{
 		"octopus-data": true, "octopus-pg": true, "caddy-data": true, "caddy-config": true,
@@ -128,7 +121,7 @@ var (
 type classifier struct {
 	registries map[string]bool
 	projects   map[string]bool
-	// Compose names an image built for a service with no `image:` <project>-<service>.
+	// Compose names an image built for a service without `image:` as <project>-<service>.
 	composeBuilt map[string]bool
 }
 
@@ -206,7 +199,6 @@ func hasOctopusSource(labels map[string]string) bool {
 func (c *classifier) container(ctr *types.Container, ownedImage func(id string) bool) ContainerKind {
 	l := ctr.Labels
 	switch {
-	// Another install on the same engine made it: never reap or count it.
 	case dockerx.ForeignInstall(l):
 		return ""
 	case l[agent.LabelManaged] == "true":
@@ -233,8 +225,6 @@ func ClassifyContainer(ctr *types.Container, composeProjects []string) Container
 	return newClassifier(&Options{ComposeProjects: composeProjects}).container(ctr, func(string) bool { return false })
 }
 
-// A network the operator created by hand under the agent network's name has no managed label and is
-// left alone.
 func (c *classifier) network(name string, labels map[string]string, agentNetwork string) bool {
 	if name == agentNetwork && labels[agentnet.ManagedLabel] != "" {
 		return true
@@ -297,7 +287,6 @@ func trimDockerHub(repo string) string {
 	return repo
 }
 
-// The classic image store lists "<none>:<none>" for an untagged image.
 func tagRefs(img *image.Summary) []string {
 	out := make([]string, 0, len(img.RepoTags))
 	for _, t := range img.RepoTags {

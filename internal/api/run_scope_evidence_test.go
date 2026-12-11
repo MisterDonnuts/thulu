@@ -27,7 +27,6 @@ func TestRunKey_CannotWriteEvidence(t *testing.T) {
 		return raw
 	}
 	taskKey := mint(auth.RunScope{TaskID: taskID, Agent: "developer", Stage: "in_progress"})
-	// A chat opened on a task carries tasks:write too, but it is not recording.
 	taskChatKey := mint(auth.RunScope{TaskID: taskID, ChatID: "chat-on-task", Agent: "developer", Stage: "chat"})
 
 	writes := []scopedCall{
@@ -46,7 +45,7 @@ func TestRunKey_CannotWriteEvidence(t *testing.T) {
 	for name, key := range map[string]string{"task run": taskKey, "chat on a task": taskChatKey} {
 		for _, call := range writes {
 			if call.path == "/evidence/recording/take" && name == "chat on a task" {
-				continue // a chat key passes the gate; the handler answers that it is not recording
+				continue
 			}
 			w := keyDo(t, h, call.method, call.path, key, call.body)
 			if w.Code != http.StatusForbidden || errCode(t, w) != "api.scope.errors.run_evidence_scope" {

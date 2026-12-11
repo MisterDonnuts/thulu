@@ -93,7 +93,6 @@ func lastStageEntered(t *testing.T, h http.Handler, token, id string) (string, m
 	return "", nil
 }
 
-// Only a person's move resets the send-back count, so the event must say who moved the task.
 func TestStageMove_RecordsWhetherAPersonMovedIt(t *testing.T) {
 	t.Parallel()
 	rig := newRunScopeRig(t)
@@ -106,7 +105,6 @@ func TestStageMove_RecordsWhetherAPersonMovedIt(t *testing.T) {
 		t.Errorf("person move recorded as %s %v", actor, p)
 	}
 
-	// A run moves one of its subtasks, never the task it works on (run_moves_own_task).
 	if w := keyDo(t, rig.h, http.MethodPatch, "/tasks/"+rig.a1, rig.keyA, map[string]string{"stage": "review"}); w.Code != http.StatusOK {
 		t.Fatalf("agent move = %d: %s", w.Code, w.Body.String())
 	}
@@ -120,7 +118,6 @@ func TestStagePatch_FlowFields(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)
 
-	// A column's default agent must exist and run in that column.
 	if w := patchJSONAuth(t, h, "/stages/review", "", map[string]any{"default_agent": "reviewer"}); w.Code != http.StatusBadRequest {
 		t.Fatalf("PATCH with an unknown agent = %d: %s", w.Code, w.Body.String())
 	}
@@ -151,7 +148,6 @@ func TestStagePatch_FlowFields(t *testing.T) {
 		t.Errorf("review after PATCH = %+v", review)
 	}
 
-	// An empty list clears skip_unless; omitting a field leaves it alone.
 	if w := patchJSONAuth(t, h, "/stages/review", "", map[string]any{"skip_unless": []string{}, "pr_ready": true}); w.Code != http.StatusOK {
 		t.Fatalf("clear skip_unless = %d: %s", w.Code, w.Body.String())
 	}
@@ -231,8 +227,6 @@ func TestBrief_SaysWhenTheStageTakesAVerdict(t *testing.T) {
 	}
 }
 
-// A verdict stage's brief carries the latest agent report of each earlier verdict stage: agents
-// have no tool that reads reports, and a gate checks the gates before it.
 func TestBrief_CarriesTheEarlierVerdictStagesReports(t *testing.T) {
 	t.Parallel()
 	rig := newRunScopeRig(t)
@@ -282,8 +276,6 @@ func TestBrief_CarriesTheEarlierVerdictStagesReports(t *testing.T) {
 	}
 }
 
-// The handoff between stages travels in the brief: the verdict of the stage that sent the task back,
-// this stage's own last block, and the delta and next of the earlier stages. System notes stay out.
 func TestBrief_CarriesTheHandoffAndNoSystemNotes(t *testing.T) {
 	t.Parallel()
 	rig := newRunScopeRig(t)
@@ -343,7 +335,6 @@ func TestBrief_CarriesTheHandoffAndNoSystemNotes(t *testing.T) {
 	}
 }
 
-// An auditor that sends the task back to its own stage hands its notes to the new run in the brief.
 func TestBrief_CarriesTheAuditorsSendBack(t *testing.T) {
 	t.Parallel()
 	rig := newRunScopeRig(t)

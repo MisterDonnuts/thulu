@@ -1,6 +1,3 @@
-// Block only on what the change makes worse: findings base already had are reported as
-// pre-existing, tests that fail or hang on base go to a quarantine outside the repo, base results
-// are cached per base commit, and a run that did not cover the suite never reads as a pass.
 
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -151,7 +148,6 @@ test("--skip tests is listed as not verified, and so is coverage_new", async (t)
   );
 });
 
-// A JS project with a local binary in node_modules/.bin (gitignored, as installs are).
 function jsRepo(t, pkg, extra = {}) {
   const repo = makeRepo({ "package.json": JSON.stringify(pkg), ".gitignore": "node_modules/\n", "src/a.js": "export const a = 1;\n", ...extra }, t);
   return repo;
@@ -337,7 +333,6 @@ test("eslint: an old finding on an edited line is pre-existing; a second copy of
 test("eslint: a repo with only an .eslintrc runs eslint 9 in legacy-config mode, on head and on base", async (t) => {
   delete process.env.ESLINT_USE_FLAT_CONFIG;
   const seen = [];
-  // eslint 9 aborts on an .eslintrc unless ESLINT_USE_FLAT_CONFIG=false.
   const eslint = (args, opts) => {
     if (args[0] === "--version") return { stdout: "v9.39.4\n" };
     seen.push(opts.env?.ESLINT_USE_FLAT_CONFIG);
@@ -384,7 +379,6 @@ test("complexity: a function whose complexity went down is never flagged, even a
   const csv = (file, rows) => rows.map(([ccn, start, end]) => `10,${ccn},50,1,${end - start + 1},"(anonymous)@${start}-${end}@${file}","${file}","(anonymous)","(anonymous)( x )",${start},${end}`).join("\n") + "\n";
   const lizard = (args, opts) => {
     if (args[0] === "--version") return { stdout: "1.17.10\n" };
-    // Base: the edited function (lines 2-20) at 30, a small one after it at 3. Head: 27.
     return { stdout: /thulu-gates-lizard-/.test(opts.cwd) ? csv("src/a.ts", [[30, 2, 20], [3, 30, 35]]) : csv("src/a.ts", [[27, 2, 20], [3, 30, 35]]) };
   };
   const r = await gates(repo, t, { args: ["--only", "lint"], handlers: { lizard }, tools: ["lizard"] });

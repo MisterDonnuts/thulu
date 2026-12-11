@@ -16,9 +16,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A runner never hears that a task ended or was deleted; it removes a task's worktree once the
-// daemon stops naming the branch here. A branch stays open while any task of its group is outside a
-// terminal stage, and the answer covers only this runner's workspace.
 func TestRunnerWorktreesListsOpenTaskBranches(t *testing.T) {
 	db := testpg.New(t)
 	dir := t.TempDir()

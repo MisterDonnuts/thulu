@@ -8,7 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/evidence"
 )
 
-// Resumen draws a queued or running batch apart from a result: its square carries the status.
 func TestSummarySquareCarriesBatchStatus(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
@@ -59,7 +58,6 @@ func TestSummarySquareCarriesBatchStatus(t *testing.T) {
 	if _, err = s.FinishRun(ctx, "ws", b.ID, run.ID, pass); err != nil {
 		t.Fatal(err)
 	}
-	// One of two passed so far: the count reads like a partial pass unless the status says running.
 	if sq := last(); sq.Status != evidence.BatchRunning || sq.Passed != 1 || sq.Total != 2 {
 		t.Fatalf("running batch square: %+v", sq)
 	}

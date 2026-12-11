@@ -10,15 +10,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Recording modes: a re-recording of a library case, or a new case filmed with the person watching
-// ("Nuevo caso"), whose case is a draft until the person saves it.
 const (
 	RecordingModeRerecord = "rerecord"
 	RecordingModeNew      = "new"
 )
 
-// migration8 gives recordings what Nuevo caso needs: what the person asked, which account the agent
-// may use (secret names only), the agent's feature proposal and the replay that verifies the take.
 const migration8 = `ALTER TABLE evidence_recordings
   ADD COLUMN IF NOT EXISTS mode            TEXT NOT NULL DEFAULT 'rerecord',
   ADD COLUMN IF NOT EXISTS what            TEXT NOT NULL DEFAULT '',
@@ -61,8 +57,6 @@ func scanRecordingWithMeta(r rowScanner) (Recording, RecordingMeta, error) {
 	return rec, m, nil
 }
 
-// CreateNewCaseRecording opens a mode=new recording; like CreateRecording it closes any other open
-// recording of the case first.
 func (s *Store) CreateNewCaseRecording(ctx context.Context, ws, caseID, envID, chatID, author string, m RecordingMeta) (*Recording, error) {
 	if _, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_recordings SET status = 'closed'
 		WHERE workspace_id = ? AND case_id = ? AND status = 'open'`), ws, caseID); err != nil {
@@ -101,8 +95,6 @@ func (s *Store) RecordingMetaFor(ctx context.Context, id string) (*RecordingMeta
 	return &m, nil
 }
 
-// SetRecordingReplay records the batch that replays the latest take without the agent. An empty
-// featureName keeps the previous proposal.
 func (s *Store) SetRecordingReplay(ctx context.Context, id, batchID, featureName string) error {
 	_, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_recordings
 		SET replay_batch_id = ?, feature_name = CASE WHEN ? = '' THEN feature_name ELSE ? END WHERE id = ?`),
@@ -113,8 +105,6 @@ func (s *Store) SetRecordingReplay(ctx context.Context, id, batchID, featureName
 	return nil
 }
 
-// ListOpenNewRecordings lists the author's open Nuevo caso recordings, newest first; projectID ""
-// lists every project.
 func (s *Store) ListOpenNewRecordings(ctx context.Context, ws, projectID, author string) ([]Recording, []RecordingMeta, error) {
 	q := `SELECT ` + prefixCols("r.", recordingCols) + `, ` + prefixCols("r.", recordingMetaCols) + `
 		FROM evidence_recordings r JOIN evidence_cases c ON c.id = r.case_id
@@ -157,8 +147,6 @@ func prefixCols(prefix, cols string) string {
 	return strings.Join(parts, ", ")
 }
 
-// LibraryCaseFromTestCase finds the library (or archived) case made from a task's test case. Drafts
-// and candidate staging cases do not count: they are what a new recording replaces.
 func (s *Store) LibraryCaseFromTestCase(ctx context.Context, ws, testCaseID string) (string, bool) {
 	var key string
 	err := s.db.QueryRowContext(ctx, s.rb(`SELECT key FROM evidence_cases

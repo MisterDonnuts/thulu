@@ -36,8 +36,6 @@ type automationTasks struct{ s *Server }
 func (a *automationTasks) CreateTask(ctx context.Context, req automation.NewTask) (string, string, error) {
 	id, agent, err := a.createTask(ctx, req)
 	if id != "" {
-		// Published after the stage move so the payload names the landing stage; a task whose move
-		// was refused still exists and is still published.
 		if t, getErr := a.s.taskStore.Get(ctx, id); getErr == nil {
 			a.s.publishTaskAutomationEvent(context.WithoutCancel(ctx), automation.EventTaskCreated, t, map[string]any{
 				"source":                       "automation",
@@ -75,8 +73,7 @@ func (a *automationTasks) resolveNewTask(ctx context.Context, req automation.New
 	return boardID, resolveAssignments(a.s.boards, boardID, req.TypeID, templates, request), nil
 }
 
-// Must agree with the agent createTask returns: the engine checks the recipe's budget with it
-// before creating.
+// Must agree with the agent createTask picks: the engine checks the recipe's budget with it first.
 func (a *automationTasks) PlannedAgent(ctx context.Context, req automation.NewTask) (string, error) {
 	boardID, assigns, err := a.resolveNewTask(ctx, req)
 	if err != nil {
@@ -223,7 +220,7 @@ func (s *Server) findAgentByHandle(ws, handle string) *types.AgentType {
 func (a *automationTasks) TaskOpen(ctx context.Context, taskID string) (bool, error) {
 	t, err := a.s.taskStore.GetRow(ctx, taskID)
 	if err != nil || t == nil {
-		return false, nil // deleted counts as closed, not as an error
+		return false, nil
 	}
 	info, _ := a.s.stagesFor(t).Get(t.Stage)
 	return !info.Terminal, nil
@@ -325,8 +322,8 @@ func wiredServerNames(urls map[string]string) []string {
 
 type automationScripts struct{ s *Server }
 
-// owner is `auto:<run id>`, not a task id; this relies on the sandbox table keying on an opaque
-// string with no foreign key to tasks.
+// owner is `auto:<run id>`, not a task id; the sandbox table keys on an opaque string with no
+// foreign key to tasks.
 func (a *automationScripts) RunScript(ctx context.Context, owner string, req automation.ScriptRequest) (automation.ScriptResult, error) {
 	if a.s.sandbox.mgr == nil {
 		return automation.ScriptResult{}, apperr.Unavailable("api.automations.errors.no_sandbox_manager")
@@ -348,7 +345,7 @@ func (a *automationScripts) RunScript(ctx context.Context, owner string, req aut
 		return automation.ScriptResult{}, err
 	}
 	if res == nil {
-		// nil result with no error means queued at the install's sandbox cap, not empty output.
+		// A nil result with no error means queued at the sandbox cap, not empty output.
 		return automation.ScriptResult{}, apperr.Unavailable("api.automations.errors.sandbox_queue_full", "position", acquire.QueuePosition)
 	}
 	return automation.ScriptResult{Stdout: res.Stdout, Stderr: res.Stderr, ExitCode: res.ExitCode}, nil

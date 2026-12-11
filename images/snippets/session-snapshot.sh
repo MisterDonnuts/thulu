@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-: "${OCTOPUS_ROOT:=/workspace}" # a runner on a host points it at its run dir
+: "${OCTOPUS_ROOT:=/workspace}"
 
 SESSION_STATE_DIR="${SESSION_STATE_DIR:-${OCTOPUS_ROOT}/.engine-session}"
 CONVERSATION_FILE="${CONVERSATION_FILE:-${OCTOPUS_ROOT}/.conversation.md}"
@@ -8,7 +8,6 @@ CONVERSATION_FILE="${CONVERSATION_FILE:-${OCTOPUS_ROOT}/.conversation.md}"
 _octopus_session_get() {
   local -a auth_hdr=()
   [ -n "${OCTOPUS_API_KEY:-}" ] && auth_hdr=(-H "X-API-Key: ${OCTOPUS_API_KEY}")
-  # --retry-connrefused: a new pod's NetworkPolicy is programmed asynchronously (see run-bundle.sh).
   curl -sSL --connect-timeout 3 --max-time 60 --retry 1 --retry-connrefused -w '%{http_code}' \
     ${auth_hdr[@]+"${auth_hdr[@]}"} -o "$2" "$OCTOPUS_API$1" 2>/dev/null || true
 }

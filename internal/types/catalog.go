@@ -24,7 +24,6 @@ func NewCatalog(baseDir string) *Catalog { return &Catalog{dir: baseDir} }
 
 func (c *Catalog) Dir() string { return c.dir }
 
-// Returns a copy: callers mutate what they get, and that must not reach the cache.
 func (c *Catalog) All() ([]AgentType, error) {
 	if c == nil {
 		return nil, apperr.Unavailable("types.errors.catalog_not_configured")

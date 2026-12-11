@@ -231,18 +231,18 @@ echo "==> $(msg cloud_credentials.gcp.service_account email "$SA_EMAIL")"
 
 # CORE_PERMS must match what internal/credentials/catalog.go declares for thulu-cloud's tools.
 CORE_PERMS=(
-  monitoring.timeSeries.list   # metrics_query — the dashboard's collector
-  logging.logEntries.list      # logs_search, error_groups
-  run.services.list            # deploys, and Cloud Run discovery
+  monitoring.timeSeries.list
+  logging.logEntries.list
+  run.services.list
 )
 
 DISCOVERY_PERMS=(
-  logging.logs.list            # which log names exist
-  errorreporting.groups.list   # error_groups' preferred source
-  run.revisions.list           # deploy markers are revision creations
-  compute.urlMaps.list         # HTTP(S) load balancers
-  container.clusters.list      # GKE
-  cloudsql.instances.list      # Cloud SQL
+  logging.logs.list
+  errorreporting.groups.list
+  run.revisions.list
+  compute.urlMaps.list
+  container.clusters.list
+  cloudsql.instances.list
   cloudfunctions.functions.list
 )
 
@@ -255,7 +255,6 @@ PERM_CSV="$(IFS=,; echo "${PERMS[*]}")"
 
 # cloudresourcemanager is required: capability discovery calls testIamPermissions on it, and an
 # undiscovered key is treated as capable of everything.
-# Discovery-only APIs stay off on purpose; an off API shows as a gap in discover_resources.
 if [ "$ENABLE_APIS" = 1 ]; then
   APIS=(cloudresourcemanager.googleapis.com iam.googleapis.com monitoring.googleapis.com)
   if [ "$METRICS_ONLY" != 1 ]; then

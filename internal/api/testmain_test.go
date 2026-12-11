@@ -13,8 +13,6 @@ func TestMain(m *testing.M) {
 	// role gates are tested in the auth package.
 	os.Setenv("OCTOPUS_DEV_MODE", "1")
 	os.Setenv("OCTOPUS_GIT_ALLOW_LOCAL_REMOTES", "1")
-	// The SaaS, billing and multi-workspace paths run here; the Community gates are tested in auth
-	// and audit.
 	editiontest.EnableAll()
 	if err := testgit.IsolateHostConfig(); err != nil {
 		panic(err)

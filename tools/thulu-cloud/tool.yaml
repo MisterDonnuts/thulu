@@ -14,8 +14,6 @@ description: |
   a different shape on each cloud.
 type: mcp
 default_scope: read
-# internal/credentials/catalog.go is the runtime source of truth for `requires`; a test checks the
-# two agree.
 tools:
   - name: environments_list
     description: Deployed environments of a project (dev/staging/prod) with provider, region, selectors and whether a credential is configured.

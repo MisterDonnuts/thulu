@@ -18,10 +18,9 @@ type containerInspector interface {
 	ContainerInspect(ctx context.Context, containerID string) (dtypes.ContainerJSON, error)
 }
 
-// A daemon in a container hands agents subpaths of the volume behind its data dir; its own paths mean
-// nothing to the Docker host, and every agent fails with "bind source path does not exist". Compose
-// prefixes the volume with the project name, so the daemon reads the real name from its own container.
-// The rest of the daemon reads the env var.
+// A daemon in a container hands agents subpaths of the volume behind its data dir; its own paths
+// mean nothing to the Docker host. Compose prefixes the volume with the project name, so the daemon
+// reads the real name from its own container.
 func adoptDataVolume(ctx context.Context, docker containerInspector, dataDir string) {
 	if strings.TrimSpace(os.Getenv(dataVolumeEnv)) != "" {
 		return
@@ -41,8 +40,6 @@ func adoptDataVolume(ctx context.Context, docker containerInspector, dataDir str
 	}
 }
 
-// mounted says the daemon is in a container with dataDir mounted but not as a named volume. An error
-// from inspect means no such container: a daemon on the host, whose paths agents can bind.
 func dataVolumeOf(ctx context.Context, docker containerInspector, hostname, dataDir string) (name string, mounted bool) {
 	info, err := docker.ContainerInspect(ctx, hostname)
 	if err != nil || info.Config == nil || info.Config.Hostname != hostname {

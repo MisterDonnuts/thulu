@@ -83,8 +83,6 @@ func (s *Server) handleListAgentPrompts(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	// Use only the caller's boards: another tenant's column labels must not leak. mention and chat
-	// are on no board but load prompts/mention.md and prompts/chat.md.
 	board := s.visibleCatalog(r)
 	ws := tenant
 	if store == nil {

@@ -208,7 +208,6 @@ describe("sentenceParts", () => {
       "fail",
       ".",
     ]);
-    // A manual collection says what a failure does too: Correr ahora can fail like the others.
     expect(sentenceParts({ ...f, trigger: "manual" })).toEqual([
       "Runs ",
       "when",
@@ -269,7 +268,6 @@ describe("collection state helpers", () => {
 
   it("keeps Correr ahora off until the batches it queued end", () => {
     const c = col();
-    // Queued here, not in the list yet: the batch ids it got back keep the button off.
     expect(runBusy(c, new Set(["b1", "b2"]), ["b1", "b2"])).toBe(true);
     expect(runBusy(c, new Set(), ["b1", "b2"])).toBe(false);
     const listed = col({ squares: [sq(0, 3, "b9")] });
@@ -279,7 +277,6 @@ describe("collection state helpers", () => {
   it("counts production-safe cases of a whole-library collection from the library", () => {
     const envs = [staging, prod];
     const noProd = col({ mode: "all", environment_ids: ["env-stg"], safe_count: 0 });
-    // The daemon zeroes safe_count without a production env: wait for the library rows.
     expect(prodSafeCount("all", noProd, envs, null)).toBeNull();
     expect(
       prodSafeCount("all", noProd, envs, [{ safe: true }, { safe: false }, { safe: true }]),
@@ -290,7 +287,6 @@ describe("collection state helpers", () => {
 
   it("starts a pick from what a saved whole-library collection ran", () => {
     expect(pickSeed({ mode: "all", caseIds: [] }, "pick", ["c1", "c2"])).toEqual(["c1", "c2"]);
-    // An unsaved pick → all → pick keeps the picks.
     expect(pickSeed({ mode: "all", caseIds: ["c3"] }, "pick", ["c1", "c2"])).toEqual(["c3"]);
     expect(pickSeed({ mode: "pick", caseIds: ["c3"] }, "all", ["c1"])).toEqual(["c3"]);
   });
@@ -365,7 +361,6 @@ describe("sentence and name helpers", () => {
     expect(nameTakenText("zz a (COPY)", list, "b")).toBe(
       "This project already has a collection called ZZ A (copy). Pick another name.",
     );
-    // A 409 before the list shows the other collection repeats the typed name.
     expect(nameTakenText(" Smoke web ", list)).toContain("called Smoke web.");
   });
 
@@ -389,7 +384,6 @@ describe("sentence and name helpers", () => {
     expect(copyName("Smoke", ["Smoke"])).toBe("Smoke (copy)");
     expect(copyName("Smoke", ["Smoke", "smoke (copy)"])).toBe("Smoke (copy 2)");
     expect(copyName("Smoke", ["Smoke", "Smoke (copy)", "Smoke (copy 2)"])).toBe("Smoke (copy 3)");
-    // A copy of a copy counts from the original name.
     expect(copyName("Smoke (copy)", ["Smoke", "Smoke (copy)"])).toBe("Smoke (copy 2)");
     expect(copyName("Smoke (copy 2)", ["Smoke (copy 2)"])).toBe("Smoke (copy)");
     const long = "x".repeat(NAME_MAX);
@@ -453,7 +447,6 @@ describe("Collections tab", () => {
     );
     expect(host.querySelectorAll("[data-tcol-tok]").length).toBeGreaterThanOrEqual(3);
     expect(q(host, ".tcol-card")?.classList.contains("tcol-open")).toBe(true);
-    // The closed summary is a shared meta line: the same "·" as the other tabs.
     expect(q(host, ".tcol-sum.tp-meta")).not.toBeNull();
     ctl.abort();
   });
@@ -469,7 +462,6 @@ describe("Collections tab", () => {
       ],
     };
     const { host, ctl } = await mountWith(col(), [caseOf(1), caseOf(2), caseOf(3)]);
-    // The library loads when the picker opens.
     vi.mocked(api.getLibrary).mockResolvedValue(lib);
     q(host, '[data-tcol-pick-open="col-1"]')?.click();
     await flush();
@@ -527,7 +519,6 @@ describe("Collections tab", () => {
     q(host, '[data-tcol-menu="col-1:more"] [data-v="duplicate"]')?.click();
     await flush();
     expect(vi.mocked(api.createCollection).mock.calls[0][1].name).toBe("Smoke (copy 2)");
-    // The list's onChange is mocked: the shell would reload it; do what it does.
     const reload = ctx.collections.onChange.mock.calls[0][0] as () => void;
     reload();
     await flush();
@@ -585,12 +576,10 @@ describe("Collections tab", () => {
     enter();
     await flush();
     expect(api.saveCollection).not.toHaveBeenCalled();
-    // It names the collection that has the name, as that one writes it.
     expect(q(host, ".field-error")?.textContent).toBe(
       "This project already has a collection called Nightly. Pick another name.",
     );
     expect(document.activeElement?.getAttribute("data-tcol-name")).toBe("col-1");
-    // Someone took the name meanwhile: the daemon's 409 shows the same way.
     vi.mocked(api.saveCollection).mockRejectedValueOnce(
       new ApiError(409, "taken", { code: "evidence.errors.collection_name_taken" }),
     );
@@ -628,7 +617,6 @@ describe("Collections tab", () => {
     expect(q(host, ".tcol-del")?.textContent).toContain("Delete the collection Smoke?");
     expect(document.activeElement?.getAttribute("data-tcol-del-cancel")).toBe("col-1");
     expect(api.deleteCollection).not.toHaveBeenCalled();
-    // Esc backs out, the focus returns to More.
     expect(m.onEscape?.()).toBe(true);
     expect(q(host, ".tcol-del")).toBeNull();
     expect(document.activeElement?.getAttribute("data-tcol-tok")).toBe("col-1:more");
@@ -692,7 +680,6 @@ describe("Collections tab", () => {
     expect(q(host, '[data-tcol-name="col-1"]')).toBeNull();
     expect(q(host, ".tcol-title")?.textContent).toBe("Smoke");
     expect(document.activeElement?.getAttribute("data-tcol-toggle")).toBe("col-1");
-    // After a clash, Esc takes the bad name and the error away too.
     rename();
     type("nightly");
     key("Enter");
@@ -701,7 +688,6 @@ describe("Collections tab", () => {
     key("Escape");
     expect(q(host, ".field-error")).toBeNull();
     expect(q(host, ".tcol-title")?.textContent).toBe("Smoke");
-    // Other unsaved edits stay: only the name goes back.
     rename();
     type("Other");
     pick(host, "fail", "warn");

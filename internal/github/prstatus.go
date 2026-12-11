@@ -12,7 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// A page of check runs or Actions jobs exceeds call's 256 KiB limit.
 const readLimit = 2 << 20
 
 const maxPages = 3
@@ -110,8 +109,8 @@ const (
 	MergeableUnknown   = "unknown"
 )
 
-// GitHub still merges "unstable" (non-required check failed) and "has_hooks", so they map to ready.
-// GitHub computes mergeable_state lazily and answers "unknown" until it has.
+// GitHub still merges "unstable" and "has_hooks", so they map to ready. mergeable_state is
+// computed lazily and reads "unknown" until then.
 func MergeableOf(pr *PullRequest) string {
 	if pr.Merged || pr.State == "closed" {
 		return MergeableUnknown
@@ -201,16 +200,14 @@ const (
 	CIStateFailed  = "failed"
 )
 
-// Total can exceed Passed+Failed+Running: unknown conclusions are counted but not sorted.
 type CIStatus struct {
-	Source  string `json:"source"`
-	Total   int    `json:"total"`
-	Passed  int    `json:"passed"`
-	Failed  int    `json:"failed"`
-	Running int    `json:"running"`
-	State   string `json:"state"`
-	// Each run or job by name, for the checks a branch requires.
-	Checks []CheckResult `json:"checks,omitempty"`
+	Source  string        `json:"source"`
+	Total   int           `json:"total"`
+	Passed  int           `json:"passed"`
+	Failed  int           `json:"failed"`
+	Running int           `json:"running"`
+	State   string        `json:"state"`
+	Checks  []CheckResult `json:"checks,omitempty"`
 }
 
 func (c *CIStatus) add(r CheckResult) {
@@ -275,8 +272,7 @@ func CheckRunsCI(ctx context.Context, token, owner, repo, sha string) (CIStatus,
 	return ci, nil
 }
 
-// A run with no jobs yet counts as one running job, so a freshly queued workflow does not read as
-// no CI.
+// A run with no jobs yet counts as one running job, so a queued workflow does not read as no CI.
 func ActionsCI(ctx context.Context, token, owner, repo, sha string) (CIStatus, error) {
 	ci := CIStatus{Source: CISourceActions}
 	var runs struct {
@@ -318,15 +314,14 @@ func ActionsCI(ctx context.Context, token, owner, repo, sha string) (CIStatus, e
 }
 
 type PRStatus struct {
-	Number   int      `json:"number"`
-	Title    string   `json:"title"`
-	State    string   `json:"state"`
-	Head     string   `json:"head"`
-	Base     string   `json:"base"`
-	HeadSHA  string   `json:"-"`
-	MergeSHA string   `json:"merge_sha,omitempty"`
-	CI       CIStatus `json:"ci"`
-	// The checks the base branch requires, from branch protection and rulesets.
+	Number       int            `json:"number"`
+	Title        string         `json:"title"`
+	State        string         `json:"state"`
+	Head         string         `json:"head"`
+	Base         string         `json:"base"`
+	HeadSHA      string         `json:"-"`
+	MergeSHA     string         `json:"merge_sha,omitempty"`
+	CI           CIStatus       `json:"ci"`
 	Required     RequiredStatus `json:"required_checks"`
 	Review       string         `json:"review"`
 	Mergeable    string         `json:"mergeable"`

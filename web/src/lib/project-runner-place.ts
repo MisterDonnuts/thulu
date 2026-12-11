@@ -3,10 +3,6 @@ import { activeRunners, loadRunnerRepos, loadRunners, runnerLabel, type Runner }
 import { calloutHTML, clearFormErrors, esc, makeToast, setFieldError } from "./ui";
 import { t } from "../i18n";
 
-// "Where agents run" on a project's settings: in Thulu, or on a registered machine from a folder on
-// it. A project created from a folder on a machine has no code in Thulu, so it can only move to
-// another machine.
-
 export interface PlacedProject {
   id: string;
   name: string;
@@ -32,7 +28,6 @@ export function codeOnlyOnRunner(p: PlacedProject): boolean {
   return p.source === "runner";
 }
 
-// The body a save sends: an empty runner moves the project back to Thulu and drops the folder.
 export function placeBody(
   runnerID: string,
   path: string,
@@ -88,7 +83,6 @@ export function runnerPlace(els: RunnerPlaceEls, onSaved: (p: PlacedProject) => 
     if (!project) return;
     const active = activeRunners(runners);
     const current = project.runner_id ?? "";
-    // A revoked runner still shows, so the select does not pretend the project moved.
     const shown = runners.filter((r) => !r.revoked_at || r.id === current);
     const thulu = `<option value="${THULU}"${current ? "" : " selected"}${codeOnlyOnRunner(project) ? " disabled" : ""}>${esc(t("lib.runner_place.in_thulu"))}</option>`;
     els.where.innerHTML =

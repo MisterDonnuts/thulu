@@ -309,7 +309,7 @@
         "secrets_name": "Nombre del secreto, p. ej. 'GOOGLE_TEST_EMAIL': letras, dígitos y guiones bajos.",
         "secrets_label": "Para qué sirve, p. ej. 'Email de la cuenta de prueba de Google'.",
         "tried": "Con verdict blocked: qué probaste sin lo que falta. none: nada; simulated: simulaste la parte que falta (un login falso, una URL abierta directo); partial: corriste los pasos hasta donde se frenó.",
-        "tried_result": "Qué mostró eso, en una frase (280 caracteres como máximo), p. ej. 'Con un login falso, /signup-email muestra el email cargado y deshabilitado'.",
+        "tried_result": "Qué mostró eso, en una frase (280 caracteres como máximo), p. ej. 'Con un login falso, /signup muestra el email cargado y deshabilitado'.",
         "writes_data": "true cuando correr el caso crea o cambia datos reales (usuarios, órdenes, emails): se avisa a las personas antes de dejarlo correr."
       }
     },

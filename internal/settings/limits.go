@@ -24,7 +24,6 @@ const (
 const (
 	SaaSDefaultMaxRunMinutes = 60
 
-	// A hung engine would otherwise hold its slot and burn CPU until someone stops it.
 	SelfHostedDefaultMaxRunMinutes = 240
 
 	SaaSDefaultMaxRunMinutesCeiling = 240
@@ -32,7 +31,6 @@ const (
 	// A run's API key lives 24 hours; a run allowed longer would lose its key midway.
 	MaxRunMinutesCeiling = 24 * 60
 
-	// MaxQueueMinutes keeps a wait inside the 24-hour life of the run key minted before it.
 	DefaultMaxQueueMinutes = 120
 	MaxQueueMinutes        = 720
 

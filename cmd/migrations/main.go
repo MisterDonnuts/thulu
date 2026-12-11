@@ -1,20 +1,6 @@
-// Command migrations reads every component's migration list (internal/schema)
-// without a database, and keeps internal/schema/migrations.lock: the record of
-// which migrations shipped in which release, so none of them ever changes.
-//
-//	go run ./cmd/migrations list [-json]
-//	go run ./cmd/migrations lock                    refresh unreleased lines
-//	go run ./cmd/migrations check [-base-stdin]     CI gate 1 (immutability)
-//	go run ./cmd/migrations lint [-enforce]         CI gate 2 (expand/contract)
-//	go run ./cmd/migrations release -version X      mark everything shipped in X
-//	go run ./cmd/migrations ready -version X        `make release` precondition
-//	go run ./cmd/migrations mode                    "enforcing" or "report"
-//
-// It lives apart from the octopus binary so CI runs it without building the
-// dashboard the binary embeds. The Makefile targets are the interface; see
-// docs/migrations.md. It always works on the checked-in lock
-// (schema.LockPath, relative to the repository root it runs from); the base
-// branch's lock, which check compares against, arrives on stdin.
+// Command migrations keeps internal/schema/migrations.lock, the record of which
+// migrations shipped in which release so none of them ever changes. It lives
+// apart from the octopus binary so CI runs it without building the dashboard.
 package main
 
 import (

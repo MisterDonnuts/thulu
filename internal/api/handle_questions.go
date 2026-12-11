@@ -185,7 +185,6 @@ func writeBriefQuestions(b *strings.Builder, r *http.Request, t *task.Task) {
 	writeBriefHowToAsk(b, r, t)
 }
 
-// Only the stage's own run may ask, so only its brief says how.
 func writeBriefHowToAsk(b *strings.Builder, r *http.Request, t *task.Task) {
 	scope := auth.APIKeyRunScope(r.Context())
 	if scope.IsRun() && scope.ChatID == "" && scope.Agent != "" && scope.Agent != auth.AuditorAgent &&

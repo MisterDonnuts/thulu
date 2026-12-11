@@ -332,8 +332,6 @@ func (s *Server) handleTaskMerge(w http.ResponseWriter, r *http.Request) {
 		}
 		logx.Warn(s.taskStore.RecordEvent(ctx, t.ID, task.EventBranchMerged, proj.ID, author.Label(), summary, resp),
 			"api.tasks.log.merge_event", "task", t.ID)
-		// Only the default branch is what gets deployed. A subtask's branch is part of its parent's
-		// work, which moves when the parent merges.
 		if target == proj.DefaultBranch && res.Commit != "" && !t.IsSubtask() {
 			s.onPRMerged(context.WithoutCancel(ctx), t, prMerge{
 				ProjectID: proj.ID, SHA: res.Commit, Base: target, By: author.Label(), Source: mergeSourceHosted, Recorded: true,
@@ -343,11 +341,6 @@ func (s *Server) handleTaskMerge(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-// mergeWaitsForChecks answers 409 to a merge into the default branch while the task's pull requests
-// on GitHub have required checks that are not green and its flow asks for them before a merge. Only
-// a task with an uploaded project and a GitHub one reaches this: the uploaded half waits for the
-// GitHub half's checks. That merge never moves the task by itself, since the open pull request
-// still has to merge (advanceMerged). Another target, or a subtask's branch, moves nothing on.
 func (s *Server) mergeWaitsForChecks(w http.ResponseWriter, r *http.Request, t *task.Task, intoDefault bool) bool {
 	if !intoDefault || t.IsSubtask() {
 		return false
@@ -389,8 +382,7 @@ func (s *Server) publishTaskBranch(w http.ResponseWriter, r *http.Request, t *ta
 	return true
 }
 
-// agentCanResolve is true only on Kubernetes: in Docker the agent's .git is read-only, so it cannot
-// merge the target and commit.
+// agentCanResolve is true only on Kubernetes: in Docker the agent's .git is read-only.
 func writeMergeConflict(w http.ResponseWriter, msg string, files []string, agentCanResolve bool) {
 	writeJSON(w, http.StatusConflict, map[string]any{
 		"error":             msg,

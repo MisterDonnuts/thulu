@@ -72,7 +72,6 @@ func TestChatDelegation_OnlyTheCreatorTurnsItOn(t *testing.T) {
 	t.Parallel()
 	rig := newDelegationRig(t)
 
-	// The chat is personal: other members and keys don't even see it.
 	if w := rig.delegate(t, rig.devToken, true); w.Code != http.StatusNotFound {
 		t.Errorf("another member delegating = %d, want 404: %s", w.Code, w.Body.String())
 	}

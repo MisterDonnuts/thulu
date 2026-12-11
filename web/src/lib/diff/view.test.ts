@@ -199,7 +199,6 @@ describe("cards", () => {
     );
   });
 
-  // The open card showed only the badge; the note saying the task stopped was on the fold only.
   it("tells why the task stopped on the open card of a locked test that changed", () => {
     const f = file("a", { locked: true, locked_changed: true, locked_stage: "tests" });
     const note = esc(t("tasks.diff.notes.locked_changed", { stage: "Diseño de tests" }));
@@ -435,7 +434,6 @@ describe("tree", () => {
     expect(treeHTML(root, opts)).not.toMatch(/\+0/);
   });
 
-  // Inside the truncating name the lock fell past the ellipsis on every locked file at 248 px.
   it("puts a locked file's lock after its name, outside the part that truncates", () => {
     const root = buildTree([file("src/deep-link-handler.spec.ts", { locked: true })]);
     const html = treeHTML(root, opts);

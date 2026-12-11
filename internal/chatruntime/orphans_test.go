@@ -13,9 +13,6 @@ func (d *fakeDocker) removedIDs() []string {
 	return slices.Clone(d.removed)
 }
 
-// The GC sweeps for chat containers no live row claims on its own schedule, not only at boot: a
-// container whose row was released while its remove failed is gone within one sweep, and the
-// container of a live chat stays.
 func TestStartGCSweepsOrphanChatContainersPeriodically(t *testing.T) {
 	r := newRig(t, 5)
 	c := testChat("chat-orphans")
@@ -42,7 +39,6 @@ func TestStartGCSweepsOrphanChatContainersPeriodically(t *testing.T) {
 	}
 }
 
-// A create in flight has its container before its row: the sweep stands down until it is done.
 func TestReapOrphansStandsDownWhileACreateIsInFlight(t *testing.T) {
 	r := newRig(t, 5)
 	r.docker.setRunning("ctr-creating", true)

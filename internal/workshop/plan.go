@@ -54,8 +54,7 @@ type Item struct {
 	UsedBy       []string          `json:"used_by,omitempty"`
 	AsCopy       bool              `json:"as_copy,omitempty"`
 	SkillRenames map[string]string `json:"skill_renames,omitempty"`
-	// Flows that write: each column the board ends up with, plus the ones an update drops.
-	Stages []FlowStageChange `json:"stages,omitempty"`
+	Stages       []FlowStageChange `json:"stages,omitempty"`
 }
 
 func (it Item) Key() string { return it.Kind + "/" + it.Name }
@@ -96,8 +95,7 @@ type Plan struct {
 
 	locale  string
 	dropped map[string][]string
-	// Per flow: catalog agent → the copy its board already uses (keptCopies).
-	kept map[string]map[string]string
+	kept    map[string]map[string]string
 }
 
 type State interface {
@@ -113,9 +111,7 @@ type Env struct {
 	StageKnown func(id string) bool
 	SaaS       bool
 	Locale     string
-	// The workspace's boards, for flows. Nil plans list flows as not installed and refuse to
-	// write one.
-	Boards BoardState
+	Boards     BoardState
 }
 
 const baseSkill = "_base"
@@ -411,7 +407,6 @@ func withoutRefs(byStage map[string][]string, drop []string) map[string][]string
 	return out
 }
 
-// Imports update whenever the file differs: files carry no revision anyone keeps.
 func classify(ctx context.Context, st State, it Item, origin agentstore.Origin, found, same bool, cur, source string) (Item, error) {
 	tracked := found && (origin.Origin == SourceWorkshop || origin.Origin == SourceImport)
 	if tracked {
@@ -436,7 +431,6 @@ func classify(ctx context.Context, st State, it Item, origin agentstore.Origin, 
 	return it, nil
 }
 
-// Origins recorded before Hash existed have it empty; fall back to write timestamps.
 func editedSince(ctx context.Context, st State, kind, name string, origin agentstore.Origin, cur string) (bool, error) {
 	if origin.Hash != "" {
 		return origin.Hash != cur, nil
@@ -455,7 +449,6 @@ func choose(it *Item, picked Resolution) {
 	case ActionConflict:
 		it.Options = []Resolution{ResolveKeep, ResolveReplace, ResolveCopy}
 		if it.AsCopy {
-			// A second copy would leave the agents on this copy.
 			it.Options = []Resolution{ResolveKeep, ResolveReplace}
 		}
 	case ActionReserved:
@@ -573,7 +566,6 @@ func reservedSkill(kind, name string) bool {
 	return kind == KindSkill && (name == baseSkill || strings.HasPrefix(name, systemSkillPrefix))
 }
 
-// A disabled agent still holds its name: tasks keep pointing at it.
 func nameFree(ctx context.Context, st State, kind, name string) (bool, error) {
 	if kind == KindAgent {
 		_, exists, err := st.Agent(ctx, name)
@@ -852,8 +844,6 @@ func (w *applier) skill(tx *agentstore.Tx, sk *SkillItem) error {
 		}
 		files = withFile(files, agentstore.SkillMetaFile, meta)
 	}
-	// The origin hash is of the localized files actually written; sameSkill matches that in any
-	// locale the skill carries.
 	files, err := skillFilesIn(files, it.Target, w.plan.locale)
 	if err != nil {
 		return err
@@ -877,7 +867,6 @@ func (w *applier) agent(tx *agentstore.Tx, a *AgentItem) error {
 	renames := usedRenames(a.Def, agentRenames(it, w.renames))
 	def := dropSkillRefs(writtenDef(renamedAgent(a.Def, it.Target, renames), w.plan.Source),
 		w.plan.dropped[a.Def.Name])
-	// Hash with the source description (see sourceDescription), then localize the row.
 	hash := agentHash(def, a.Files)
 	def.Description = localized(def.Description, a.Descriptions, w.plan.locale)
 	if err := tx.SnapshotAgent(w.tenant, it.Target, agentstore.DefReasonWorkshop, w.actor); err != nil {
@@ -909,7 +898,6 @@ func usedRenames(def types.AgentType, renames map[string]string) map[string]stri
 	return out
 }
 
-// Wrote reports whether the apply wrote the item installed, updated, replaced or copied as target.
 func (r *Result) Wrote(kind, target string) bool {
 	for _, list := range [][]Ref{r.Installed, r.Updated, r.Replaced} {
 		if slices.Contains(list, Ref{Kind: kind, Name: target}) {
@@ -992,7 +980,6 @@ func withFile(files map[string][]byte, path string, body []byte) map[string][]by
 	return out
 }
 
-// A file must not choose what image the daemon starts; see checkImage.
 func writtenDef(def types.AgentType, source string) types.AgentType {
 	if source != SourceWorkshop {
 		def.Image = ""

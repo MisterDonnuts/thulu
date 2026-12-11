@@ -51,7 +51,7 @@ func (s *Server) NewEvidenceService(store *evidence.Store, maxRunners int) *evid
 			return func(after time.Time) time.Time {
 				next, err := sch.Next(after)
 				if err != nil {
-					return time.Time{} // zero time: never fires
+					return time.Time{}
 				}
 				return next
 			}, nil
@@ -223,8 +223,8 @@ func (ev githubDeployEvent) environment() string {
 	return ev.Deployment.Environment
 }
 
-// evidenceDeployHook queues the smoke batches a successful deploy fires and returns their ids; the
-// github.deployment_status automation event carries them, so a recipe never queues a second one.
+// The github.deployment_status automation event carries these ids, so a recipe never queues a
+// second batch.
 func (s *Server) evidenceDeployHook(ctx context.Context, event string, payload []byte) []string {
 	if s.evidenceSvc == nil || event != "deployment_status" {
 		return nil

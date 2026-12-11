@@ -47,7 +47,6 @@ func (rig *checksRig) approve(t *testing.T) {
 	}
 }
 
-// install attributes the webhooks of installation 100 to the rig's workspace.
 func (rig *checksRig) install(t *testing.T) {
 	t.Helper()
 	if err := rig.srv.gh.store.UpsertInstallation(t.Context(), githubapp.Installation{
@@ -90,8 +89,6 @@ func deliverOK(t *testing.T, h http.Handler, event string, payload any) {
 	}
 }
 
-// Approving while build still runs is taken, with a note; the task cannot be dragged on until the
-// checks pass.
 func TestChecksGate_ApproveAheadOfRunningChecks(t *testing.T) {
 	rig := newChecksRig(t)
 	rig.gh.running.Store(true)
@@ -123,7 +120,6 @@ func TestChecksGate_ApproveAheadOfRunningChecks(t *testing.T) {
 	}
 }
 
-// Checks that fail after the approval hold the move too, and say which check failed.
 func TestChecksGate_MoveRefusedWhenChecksFailAfterApproval(t *testing.T) {
 	rig := newChecksRig(t)
 	rig.gh.green.Store(true)
@@ -162,8 +158,6 @@ func TestChecksGate_DeveloperCannotWaiveRunningChecks(t *testing.T) {
 	}
 }
 
-// A task parked in an auto-advancing stage moves on when the webhook reports the checks finished
-// green, once, however many deliveries arrive.
 func TestChecksGate_WebhookReleasesParkedTaskOnce(t *testing.T) {
 	rig := newChecksRig(t)
 	rig.install(t)
@@ -177,7 +171,6 @@ func TestChecksGate_WebhookReleasesParkedTaskOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// lint finished; build still runs.
 	deliverOK(t, rig.h, "check_suite", checkSuiteCompleted(7))
 	if got, _ := rig.srv.taskStore.Get(t.Context(), rig.task); got.Stage != types.StageHandoff || got.Status != task.StatusAwaitingApproval {
 		t.Fatalf("with build running: %s/%s, want handoff/awaiting_approval", got.Stage, got.Status)
@@ -211,7 +204,6 @@ func TestChecksGate_WebhookReleasesParkedTaskOnce(t *testing.T) {
 	}
 }
 
-// A check_suite of another workspace's installation, or for a PR no task carries, moves nothing.
 func TestChecksGate_WebhookOfAnotherInstallationMovesNothing(t *testing.T) {
 	rig := newChecksRig(t)
 	rig.install(t)
@@ -238,14 +230,11 @@ func TestChecksGate_WebhookOfAnotherInstallationMovesNothing(t *testing.T) {
 	}
 }
 
-// New commits on the PR send the approved merge back to pending with a note naming the new head;
-// the same delivery again, or one that arrives after the person approved again, changes nothing.
 func TestChecksGate_PushResetsApprovedMerge(t *testing.T) {
 	rig := newChecksRig(t)
 	rig.install(t)
 	rig.gh.green.Store(true)
 	rig.approve(t)
-	// Date the approval an hour back, so the push below falls after it.
 	if _, err := rig.srv.taskStore.DB().ExecContext(t.Context(),
 		`UPDATE task_approvals SET decided_at = $1 WHERE id = $2`, time.Now().Add(-time.Hour), rig.merge); err != nil {
 		t.Fatal(err)
@@ -297,7 +286,6 @@ func TestChecksGate_PushResetsApprovedMerge(t *testing.T) {
 	}
 }
 
-// An admin's waiver past the checks is the admin's call: a push leaves it alone.
 func TestChecksGate_PushLeavesAWaiverAlone(t *testing.T) {
 	rig := newChecksRig(t)
 	rig.install(t)
@@ -310,8 +298,6 @@ func TestChecksGate_PushLeavesAWaiverAlone(t *testing.T) {
 	}
 }
 
-// In a task with an uploaded project and a GitHub one, merging the uploaded half from Thulu waits
-// for the required checks of the GitHub half's pull request.
 func TestTaskMerge_RefusedWhileRequiredChecksHold(t *testing.T) {
 	rig := newChecksRig(t)
 	w := postUpload(t, rig.h, "/projects/upload", rig.token, map[string]any{"name": "Folder App"},
@@ -345,7 +331,6 @@ func TestTaskMerge_RefusedWhileRequiredChecksHold(t *testing.T) {
 	if strings.Contains(w.Body.String(), "merge_required_checks") {
 		t.Fatalf("merge with checks green still waits for them = %d: %s", w.Code, w.Body.String())
 	}
-	// The pull request is still open: the task moves when it merges, not on the uploaded half.
 	if got, _ := rig.srv.taskStore.Get(t.Context(), rig.task); got.Stage != types.StageHandoff {
 		t.Errorf("after the uploaded half merged: stage %s, want handoff", got.Stage)
 	}
@@ -365,9 +350,6 @@ func TestHeldMerge_RefusedWhileRequiredChecksRun(t *testing.T) {
 	}
 }
 
-// GitHub dates a push to the second. An approval decided earlier within that same second came
-// before the push (here at 12:00:00.300, the push at 12:00:00.700 reads 12:00:00Z) and approved
-// code that is no longer the head.
 func TestChecksGate_PushInTheSameSecondResetsTheApproval(t *testing.T) {
 	rig := newChecksRig(t)
 	rig.install(t)

@@ -15,22 +15,21 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// "octodmon" in ASCII; every daemon version must use the same key or two can run at once.
-// Advisory locks are per database, so installs sharing a Postgres server do not block each other.
+// "octodmon" in ASCII; every daemon version must use the same key or two can run at once. Advisory
+// locks are per database, so installs sharing a Postgres server do not block each other.
 const lockKey int64 = 0x6f63746f646d6f6e
 
 type Options struct {
 	Poll      time.Duration
 	Notice    time.Duration
 	Heartbeat time.Duration
-	// Deadline plus Heartbeat must stay below IdleTimeout so the old holder gives up before
-	// Postgres frees the lock for a new one.
+	// Deadline plus Heartbeat must stay below IdleTimeout so the old holder gives up before Postgres
+	// frees the lock for a new one.
 	Deadline    time.Duration
 	IdleTimeout time.Duration
-	// SingleReplica is an install with one daemon and nobody to take over (Docker compose). There a
-	// database too slow to confirm the lease must not stop the only daemon: past Deadline the lease
-	// asks Postgres who holds the lock, takes it back on a new session when nobody does, and is
-	// lost only when another daemon holds it. Retries back off up to MaxBackoff.
+	// SingleReplica is an install with one daemon and nobody to take over: past Deadline the lease asks
+	// Postgres who holds the lock, takes it back on a new session when nobody does, and is lost only
+	// when another daemon holds it.
 	SingleReplica bool
 	MaxBackoff    time.Duration
 }
@@ -69,8 +68,6 @@ func (o Options) withDefaults() Options {
 type Lease struct {
 	db   *sql.DB
 	conn *sql.Conn
-	// The backend that holds the lock, so a lease that cannot confirm tells its own session from
-	// another daemon's.
 	pid  int
 	opts Options
 	lost chan struct{}
@@ -100,14 +97,14 @@ func Acquire(ctx context.Context, db *sql.DB, opts Options) (*Lease, error) {
 	}
 	l := &Lease{db: db, conn: conn, pid: pid, opts: opts,
 		lost: make(chan struct{}), stop: make(chan struct{}), done: make(chan struct{})}
-	// Uncanceled on purpose: the lease is held through orderly shutdown until Release, not until
-	// the signal that starts it.
+	// Uncanceled on purpose: the lease is held through orderly shutdown until Release, not until the
+	// signal that starts it.
 	go l.heartbeat(context.WithoutCancel(ctx))
 	return l, nil
 }
 
 // Try the lock instead of waiting in Postgres: the pool's lock_timeout (internal/db) would end the
-// wait after 10 s.
+// wait.
 func waitForLock(ctx context.Context, conn *sql.Conn, opts Options) error {
 	if err := configure(ctx, conn, opts); err != nil {
 		return err
@@ -138,7 +135,6 @@ func waitForLock(ctx context.Context, conn *sql.Conn, opts Options) error {
 }
 
 func configure(ctx context.Context, conn *sql.Conn, opts Options) error {
-	// SET does not take bind parameters.
 	idle := fmt.Sprintf("SET idle_session_timeout = %d", opts.IdleTimeout.Milliseconds())
 	if _, err := conn.ExecContext(ctx, idle); err != nil {
 		return apperr.Wrap(err, "singleton.errors.configure")
@@ -146,7 +142,6 @@ func configure(ctx context.Context, conn *sql.Conn, opts Options) error {
 	return nil
 }
 
-// What the heartbeat sends; a test swaps it for a query that outlasts the heartbeat.
 var pingSQL = `SELECT 1`
 
 func (l *Lease) heartbeat(base context.Context) {
@@ -197,8 +192,6 @@ func (l *Lease) heartbeat(base context.Context) {
 	}
 }
 
-// retryState paces a single-replica lease's checks while the database does not confirm it: the
-// first one at Deadline, then each wait doubling up to MaxBackoff.
 type retryState struct {
 	since time.Time
 	next  time.Time
@@ -215,7 +208,6 @@ func (r *retryState) due(lastOK time.Time, opts Options) bool {
 
 func (r *retryState) backOff(opts Options, silent time.Duration, err error) {
 	if !r.told {
-		// Said once per silence: the backoff goes on quietly until the database answers.
 		r.told = true
 		log.Printf("[singleton] %s", i18n.Log("singleton.log.unconfirmed", "since", silent.Round(time.Second).String(), "err", err))
 	}
@@ -226,16 +218,11 @@ func (r *retryState) backOff(opts Options, silent time.Duration, err error) {
 type holder int
 
 const (
-	// Postgres did not answer, or still shows this lease's own session holding the lock.
 	holderUnknown holder = iota
 	holderReclaimed
 	holderOther
 )
 
-// recover asks a fresh session who holds the lock. This lease's own session still holding it means
-// only the pings are slow. Nobody holding it means the session ended (a canceled ping closes it):
-// the lease takes the lock on the fresh session and keeps going. Another backend holding it means
-// another daemon took over.
 func (l *Lease) recover(base context.Context) holder {
 	ctx, cancel := context.WithTimeout(base, l.opts.MaxBackoff)
 	defer cancel()
@@ -291,9 +278,8 @@ func (l *Lease) Release() {
 // Close the session instead of pooling it: ending it frees the lock even if unlock fails, and its
 // idle_session_timeout must not reach a pooled connection.
 func discard(conn *sql.Conn) {
-	// Returning driver.ErrBadConn from Raw makes database/sql drop the connection; any other error
-	// is worth logging. A connection database/sql already dropped (a canceled ping closes it) has
-	// nothing left to close.
+	// Returning driver.ErrBadConn from Raw makes database/sql drop the connection. A connection
+	// database/sql already dropped (a canceled ping closes it) has nothing left to close.
 	err := conn.Raw(func(any) error { return driver.ErrBadConn })
 	if errors.Is(err, sql.ErrConnDone) {
 		return

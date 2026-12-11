@@ -11,8 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// OCTOPUS_IMAGE comes from deploy/.env in Docker (digest-pinned by `thulu apply`) and from the
-// Helm chart's Deployment.
 func recordVersion(ctx context.Context, store *audit.Store) {
 	if store == nil {
 		return

@@ -231,7 +231,8 @@
   font-style: italic;
 }
 
-/* Must stay last and at least this specific (heading margins use :where()) so first/last child lose their outer margin. */
+/* Must stay last and at least this specific (heading margins use :where()) so first/last
+   child lose their outer margin. */
 .md > :first-child {
   margin-top: 0;
 }

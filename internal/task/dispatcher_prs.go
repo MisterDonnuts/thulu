@@ -34,11 +34,9 @@ type ForcePRResult struct {
 	Status      ForcePRStatus `json:"status"`
 	Message     string        `json:"message,omitempty"`
 	PRURL       string        `json:"pr_url,omitempty"`
-	// Opened as a draft (pr_draft); false when the repository refused drafts and it went regular.
-	Draft bool `json:"draft,omitempty"`
+	Draft       bool          `json:"draft,omitempty"`
 }
 
-// recordPROutcome's trigger for a pr_draft stage.
 const prTriggerDraft = "draft"
 
 func (d *Dispatcher) EnsurePRs(ctx context.Context, t *Task) (*Task, []ForcePRResult) {
@@ -115,9 +113,8 @@ func (d *Dispatcher) recordPROutcome(ctx context.Context, t *Task, projectID str
 	return false
 }
 
-// The caller is an agent and webhook automations find a PR's card through pr_urls, so only a PR on
-// one of the task's linked repos is accepted:
-// a card claiming a stranger's PR would receive its review comments.
+// Only a PR on one of the task's linked repos is accepted: webhook automations find a card through
+// pr_urls, so a card claiming a stranger's PR would receive its review comments.
 func (d *Dispatcher) RecordAgentPR(ctx context.Context, t *Task, repoFullName, prURL string) (*Task, string, error) {
 	if t == nil {
 		return nil, "", apperr.Invalid("task.errors.task_required")
@@ -307,9 +304,6 @@ func forcePRComment(res ForcePRResult) Note {
 	return Note{}
 }
 
-// What a stage's PR flags do on entry: open_pr opens the PR, pr_draft opens it as a draft so the
-// project's CI runs before review, pr_ready takes it out of draft. A subtask shares the root's
-// branch and PR, so only the root acts.
 func (d *Dispatcher) stagePullRequests(ctx context.Context, t *Task, info types.StageInfo) *Task {
 	if t.IsSubtask() || len(t.ProjectIDs) == 0 {
 		return t
@@ -354,7 +348,6 @@ func (d *Dispatcher) ensurePullRequests(ctx context.Context, t *Task, stageLabel
 	return t
 }
 
-// A PR that is no longer a draft (a person did it, or it never was) is left alone and says nothing.
 func (d *Dispatcher) markPullRequestsReady(ctx context.Context, t *Task) {
 	for _, projectID := range t.ProjectIDs {
 		url := t.PRURLs[projectID]

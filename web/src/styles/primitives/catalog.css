@@ -54,7 +54,8 @@
   font-size: var(--t-xs);
 }
 
-/* overflow: clip, not hidden: a scroll container would stop the save foot sticking to the screen bottom. */
+/* overflow: clip, not hidden: a scroll container would stop the save foot sticking to the
+   screen bottom. */
 @media (max-width: 760px) {
   .catalog-page {
     height: auto;

@@ -1,5 +1,3 @@
-// Package kubeapi holds the names Thulu puts on what it launches in Kubernetes. They live in the
-// core because the infrastructure view reads them with or without the Kubernetes runtime in ee/.
 package kubeapi
 
 import (
@@ -40,7 +38,6 @@ const (
 	LogsDone
 )
 
-// SanitizeLabel lowercases s and keeps it a valid DNS-1123 label of at most 63 characters.
 func SanitizeLabel(s string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(s) {

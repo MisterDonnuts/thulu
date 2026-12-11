@@ -10,9 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Task-side numbers for Pruebas. Tasks are restricted with EXISTS on
-// task_projects, never a JOIN: a task on two projects must count once.
-
 //i18n:ignore SQL fragment
 const projectTaskFilter = `t.workspace_id = ? AND t.archived_at IS NULL
 	AND EXISTS (SELECT 1 FROM task_projects tp WHERE tp.task_id = t.id AND tp.project_id = ?)`
@@ -30,9 +27,7 @@ type ProjectTestStats struct {
 	RunTasks        int
 	Stopped30d      int
 	TasksWithTests  int
-	// Distinct blocked runs. BlockedByKind can add up to more: a run that lacked two things counts
-	// under both kinds.
-	BlockedRuns int
+	BlockedRuns     int
 }
 
 func (s *Store) ProjectTestStats(ctx context.Context, ws, projectID string, since time.Time) (ProjectTestStats, error) {
@@ -49,7 +44,6 @@ func (s *Store) ProjectTestStats(ctx context.Context, ws, projectID string, sinc
 		&st.Cases, &st.PassedWithVideo, &st.Waived, &st.TasksWithTests); err != nil {
 		return wrap(err)
 	}
-	// Runs from before rounds were stamped carry round 0: together they are one round of their task.
 	if err := s.db.QueryRowContext(ctx, s.rb(`SELECT COUNT(*), COUNT(*) FILTER (WHERE fails > 0), COUNT(DISTINCT task_id)
 		FROM (SELECT r.task_id, r.round, COUNT(*) FILTER (WHERE r.verdict = 'fail') AS fails
 			FROM test_case_runs r JOIN tasks t ON t.id = r.task_id WHERE `+projectTaskFilter+`
@@ -69,8 +63,6 @@ func (s *Store) ProjectTestStats(ctx context.Context, ws, projectID string, sinc
 	return st, nil
 }
 
-// blockedByKind counts blocked runs per need kind; a run with no needs counts as "other" and a run
-// with two kinds counts under both.
 func (s *Store) blockedByKind(ctx context.Context, ws, projectID string, st *ProjectTestStats) error {
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT n.kind, COUNT(DISTINCT r.id)
 		FROM test_case_runs r JOIN tasks t ON t.id = r.task_id,
@@ -126,8 +118,6 @@ func roundKind(r TestRound) string {
 	return "none"
 }
 
-// ProjectTestRounds: every task of the project with test cases, with its rounds, newest task first.
-// Round 0 holds the runs from before rounds were stamped and sorts first.
 func (s *Store) ProjectTestRounds(ctx context.Context, ws, projectID string) ([]TestRoundsOfTask, error) {
 	out, err := s.tasksWithTestCases(ctx, ws, projectID)
 	if err != nil {
@@ -160,7 +150,6 @@ func (s *Store) ProjectTestRounds(ctx context.Context, ws, projectID string) ([]
 	return out, rr.Err()
 }
 
-// tasksWithTestCases: the newest 100 tasks of the project that have test cases, with no rounds yet.
 func (s *Store) tasksWithTestCases(ctx context.Context, ws, projectID string) ([]TestRoundsOfTask, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT t.id, t.board_id, t.title, t.stage, t.updated_at,
 			(SELECT COUNT(*) FROM test_cases c WHERE c.task_id = t.id),
@@ -196,8 +185,6 @@ type FailingTestCase struct {
 	History    []string
 }
 
-// ProjectFailingTestCases: test cases failing or blocked, newest first; the caller drops tasks in a
-// terminal stage.
 func (s *Store) ProjectFailingTestCases(ctx context.Context, ws, projectID string, limit int) ([]FailingTestCase, error) {
 	out, err := s.failingTestCases(ctx, ws, projectID, limit)
 	if err != nil {
@@ -231,8 +218,6 @@ func (s *Store) failingTestCases(ctx context.Context, ws, projectID string, limi
 	return out, rows.Err()
 }
 
-// fillFailingHistory reads the case's last ten runs: History oldest first, Since and NeedKind from the
-// streak of runs that share the current outcome.
 func (s *Store) fillFailingHistory(ctx context.Context, f *FailingTestCase) error {
 	hr, err := s.db.QueryContext(ctx, s.rb(`SELECT verdict, ran_at, needs FROM test_case_runs WHERE test_case_id = ?
 		ORDER BY ran_at DESC LIMIT 10`), f.TestCaseID)
@@ -268,8 +253,6 @@ func (s *Store) fillFailingHistory(ctx context.Context, f *FailingTestCase) erro
 	return nil
 }
 
-// firstNeedKind: the kind of the first need in a run's needs JSON, "" when there is none or it does not
-// parse.
 func firstNeedKind(needs string) string {
 	var ns []Need
 	if json.Unmarshal([]byte(needs), &ns) != nil || len(ns) == 0 {
@@ -293,7 +276,6 @@ type AccountNeed struct {
 	Secrets []string
 }
 
-// add counts one more blocked run that needed this account.
 func (a *AccountNeed) add(n *Need, at time.Time, tk AccountNeedTask) {
 	a.Times++
 	if at.After(a.LastAt) {
@@ -313,7 +295,6 @@ func (a *AccountNeed) add(n *Need, at time.Time, tk AccountNeedTask) {
 	}
 }
 
-// ProjectAccountNeeds groups the account needs of blocked runs by their label.
 func (s *Store) ProjectAccountNeeds(ctx context.Context, ws, projectID string) ([]AccountNeed, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT r.needs, r.ran_at, t.id, t.board_id, t.title
 		FROM test_case_runs r JOIN tasks t ON t.id = r.task_id
@@ -365,7 +346,6 @@ func (s *Store) ProjectAccountNeeds(ctx context.Context, ws, projectID string) (
 	return out, nil
 }
 
-// SharedTestProjects: other projects that share tasks with test cases with this one, most first.
 func (s *Store) SharedTestProjects(ctx context.Context, ws, projectID string, limit int) (map[string]int, []string, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT tp.project_id, COUNT(DISTINCT t.id) FROM tasks t
 		JOIN task_projects tp ON tp.task_id = t.id
@@ -389,7 +369,6 @@ func (s *Store) SharedTestProjects(ctx context.Context, ws, projectID string, li
 	return counts, order, rows.Err()
 }
 
-// ProjectsWithTaskTests: projects of the workspace with at least one task test case.
 func (s *Store) ProjectsWithTaskTests(ctx context.Context, ws string) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT DISTINCT tp.project_id FROM task_projects tp
 		JOIN tasks t ON t.id = tp.task_id

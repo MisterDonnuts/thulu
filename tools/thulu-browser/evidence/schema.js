@@ -8,7 +8,6 @@ import { IMPACTS } from "../lib/a11y.js";
 import { METRICS } from "../lib/perf.js";
 import { COLOR_SCHEMES, CPU_MAX, NETWORKS } from "../lib/throttle.js";
 
-// think: what a blind tester says while working the page out, for the think-aloud section.
 export const NOTE_LEVELS = ["step", "fact", "issue", "think"];
 export { IMPACTS };
 
@@ -153,7 +152,6 @@ export const takeSchema = z.object({
   cpu_throttle: z.number().min(1).max(CPU_MAX).optional(),
   color_scheme: z.enum(COLOR_SCHEMES).optional(),
   ignore_errors: z.array(pattern).max(20).optional(),
-  // false films the app's waits in real time (a UX take); by default they are cut and marked.
   cut_waits: z.boolean().optional(),
   steps: z.array(stepSchema).min(1).max(500),
 }).strict();

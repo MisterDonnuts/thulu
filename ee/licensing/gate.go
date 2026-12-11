@@ -18,7 +18,8 @@ type Decision struct {
 	Reason   string
 }
 
-// Never stops the daemon: a missing, tampered or expired license leaves it running as Community.
+// Resolve decides the license state and never stops the daemon: a missing, tampered or expired license
+// leaves it running as Community.
 func Resolve(pubHex, token string, now time.Time, grace time.Duration) Decision {
 	if token == "" {
 		return Decision{State: StateInvalid, Reason: i18n.Log("licensing.log.community_edition")}

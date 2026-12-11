@@ -70,7 +70,6 @@ func TestRecordRun_StructuredFields(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "note") {
 		t.Errorf("observed error = %v, want it to point at note", err)
 	}
-	// 280 characters of any script fit.
 	if _, _, err := s.RecordTestCaseRun(t.Context(), tk.ID, "TC-1", TestCaseRun{Verdict: TestCaseFail, Observed: strings.Repeat("ñ", MaxObservedRunes)}); err != nil {
 		t.Errorf("280 runes refused: %v", err)
 	}
@@ -135,7 +134,6 @@ func TestQueueTestCases(t *testing.T) {
 	if c, _ := s.GetTestCase(t.Context(), tk.ID, "TC-1"); c.Status != TestCaseBlocked {
 		t.Errorf("restore left %s", c.Status)
 	}
-	// A new run takes the case out of the queue.
 	if _, _, err := s.QueueTestCases(t.Context(), tk.ID, []string{"TC-1"}, "alice"); err != nil {
 		t.Fatal(err)
 	}

@@ -353,8 +353,6 @@ describe("toolGroups", () => {
   });
 });
 
-// octopus-api's boards and decisions groups sit outside the ladder like deploy, but the server
-// also takes them as one word: octopus-api@write+boards+decisions is write plus both groups whole.
 const manager: ToolDef = {
   name: "octopus-api",
   default_scope: "read",

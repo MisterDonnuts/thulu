@@ -39,7 +39,6 @@ export interface EvCase {
   created_at: string;
   updated_at: string;
   latest?: Record<string, LatestResult>;
-  // Set by a person: the case does nothing harmful when replayed against production.
   safe_for_prod?: boolean;
 }
 
@@ -55,7 +54,6 @@ export interface EvCheck {
   value?: number;
 }
 
-// Something the page complained about during a run, under the step that was running.
 export interface EvFinding {
   step: number;
   kind: "console" | "pageerror" | "http" | "failed" | string;
@@ -83,7 +81,6 @@ export interface EvGap {
   cut: boolean;
 }
 
-// What the runner measured in a run: the throttling profile, each step's timing and the waits.
 export interface EvMetrics {
   profile?: { network?: string; cpu_throttle?: number; color_scheme?: string };
   steps?: EvStepMetric[];
@@ -132,7 +129,6 @@ export interface EvRun {
   case_title?: string;
   trigger?: Trigger;
   trigger_ref?: string;
-  // Only on a single run.
   metrics?: EvMetrics;
   findings?: EvFinding[];
 }
@@ -621,14 +617,12 @@ export function metricName(m: EvMetric): string {
   return METRIC_NAMES[m] || t("evidence.timing.response");
 }
 
-/** A metric's value as the report writes it: "420 ms", "1.8 s", or a bare CLS score. */
 export function metricValue(m: EvMetric | "", v: number | null | undefined): string {
   if (v === null || v === undefined || !isFinite(v)) return "—";
   if (m === "cls") return v.toFixed(2);
   return v === 0 ? unitShort(0, "millisecond") : fmtMs(v);
 }
 
-/** One page error in words: "500 POST /api/pay ×2", "Console: total is NaN". */
 export function findingLabel(f: EvFinding): string {
   const times = f.count > 1 ? ` ×${f.count}` : "";
   switch (f.kind) {
@@ -643,14 +637,12 @@ export function findingLabel(f: EvFinding): string {
   }
 }
 
-/** The waits the runner cut from the video: total and how many, or null when none or filmed. */
 export function waitsCut(m: EvMetrics | undefined): { ms: number; count: number } | null {
   const cut = (m?.waits?.gaps ?? []).filter((g) => g.cut);
   if (!cut.length) return null;
   return { ms: cut.reduce((s, g) => s + g.ms, 0), count: cut.length };
 }
 
-/** "slow-4g · CPU 4x · dark", empty without a profile. */
 export function profileLabel(m: EvMetrics | undefined): string {
   const p = m?.profile ?? {};
   const parts: string[] = [];

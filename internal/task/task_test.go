@@ -196,8 +196,6 @@ func TestParseTaskInstanceID(t *testing.T) {
 			wantOK:     false,
 		},
 		{
-			// A run for a stage deleted mid-flight must still parse so its post-run side effects
-			// are processed.
 			name:       "unknown but well-formed stage",
 			instanceID: "probe-task-abc-not_a_stage-1234567890",
 			wantTask:   "abc",

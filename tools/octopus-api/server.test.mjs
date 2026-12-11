@@ -34,7 +34,6 @@ const TASKS = {
   },
 };
 
-// What GET /tasks?stage= answers: the release flow's view of one stage.
 const THREE_DAYS_AGO = new Date(Date.now() - 3 * 86400000 - 60000).toISOString();
 const STAGE_TASKS = [
   {
@@ -45,7 +44,6 @@ const STAGE_TASKS = [
   { id: "t_84", title: "Never merged", stage: "acme_doing", board_id: "acme", project_ids: ["p1"], updated_at: "junk" },
 ];
 
-// Batch b_1 finishes on its second read; b_slow never does.
 let batchReads = 0;
 const runningBatch = (id) => ({
   id, environment_id: "env_prod", status: "running", total: 3, passed: 1, failed: 0, errored: 0, blocked: 0,
@@ -60,7 +58,6 @@ const doneBatch = (id) => ({
   ],
 });
 
-// What GET /test-cases/need-kinds answers: the daemon's catalog, hardest to get first.
 const NEED_KINDS = [
   { kind: "device", title: "Physical device", help: "A real phone." },
   { kind: "account", title: "Account in the app", help: "A login to the app under test." },
@@ -69,7 +66,6 @@ const NEED_KINDS = [
 
 const ASK_INSTRUCTION = "Question posted. End your turn now with a one-line summary; the run resumes with the answer.";
 
-// Oldest first, as the daemon lists them; the long one stands for a 20 KB agent report.
 const REPORTS = [
   { id: "rep_rev1", stage: "ai_review", author: "thulu-reviewer", kind: "agent_index", title: "",
     body: "# AI review round 1\n" + "x".repeat(5000), created_at: "2026-11-25T22:58:12Z" },
@@ -114,7 +110,6 @@ function fakeDaemon() {
         res.end(JSON.stringify(v));
       };
 
-      // t_held plays a delegated chat's call the daemon holds for the person's confirmation.
       if (url.pathname.startsWith("/tasks/t_held") || url.pathname === "/boards/held") {
         return json(202, { status: "awaiting_confirmation", action_id: "act_9", message: "Ana has to confirm this in the chat." });
       }
@@ -181,7 +176,6 @@ function fakeDaemon() {
           items: [{ at: "2026-12-03T10:00:00Z", kind: "answer", author: "p@x", text: "Which currency? Answer: euros", thread_id: "c1", ref: "q1" }],
         });
       }
-      // t_bad plays a verdict the daemon refuses, with the list of what to fix.
       const verdictMatch = url.pathname.match(/^\/tasks\/([^/]+)\/verdict$/);
       if (req.method === "POST" && verdictMatch) {
         if (verdictMatch[1] === "t_bad") {
@@ -220,7 +214,6 @@ function fakeDaemon() {
         if (askMatch[1] === "t_quiet") return json(201, { question, comment_id: "cm_q" });
         return json(201, { question, comment_id: "cm_q", instruction: ASK_INSTRUCTION });
       }
-      // t_dev plays a developer's run key: the daemon refuses the add and changes nothing.
       const skipAdd = url.pathname.match(/^\/tasks\/([^/]+)\/stage-skips$/);
       if (req.method === "POST" && skipAdd) {
         if (skipAdd[1] === "t_dev") {
@@ -229,7 +222,6 @@ function fakeDaemon() {
         const skip = { stage: rec.body.stage, reason: rec.body.reason, by: "agent:thulu-refiner", at: "2026-11-25T10:00:00Z" };
         return json(200, { task_id: skipAdd[1], skip, stage_skips: [skip] });
       }
-      // The stage id picks the outcome: ahead, passed and moved back, or passed while the caller's run is on.
       const skipRemove = url.pathname.match(/^\/tasks\/([^/]+)\/stage-skips\/([^/]+)\/remove$/);
       if (req.method === "POST" && skipRemove) {
         const stage = decodeURIComponent(skipRemove[2]);
@@ -797,7 +789,7 @@ test("task_test_case_run sends what a blocked case needs", async () => {
       secrets: [{ name: "GOOGLE_TEST_EMAIL", label: "Email of the account" }],
     }],
     tried: "simulated",
-    tried_result: "With a faked login, /signup-email shows the email filled and disabled.",
+    tried_result: "With a faked login, /signup shows the email filled and disabled.",
     writes_data: true,
   };
   const req = await onlyRequest("task_test_case_run", { id: "t_acme", case: "TC-4", ...run });
@@ -815,7 +807,6 @@ test("task_test_case_run refuses an observed over 280 characters and names the f
   assert.match(r.text, /detail in note/);
   assert.equal(calls.length, 0);
 
-  // 280 code points pass, even when they take more UTF-16 units.
   const ok = await call(c, "task_test_case_run", { id: "t_acme", case: "TC-1", verdict: "fail", observed: "😀".repeat(280) });
   assert.equal(ok.isError, false, ok.text);
   await c.close();
@@ -839,8 +830,6 @@ test("the keyless catalog probe gets the need kinds description without a list",
   const tool = (await client.listTools()).tools.find((t) => t.name === "task_test_case_run");
   await client.close();
   const desc = tool.inputSchema.properties.needs.items.properties.kind.description;
-  // The server process may already hold the list from an earlier session; either text is fine, a
-  // made-up list is not.
   assert.ok(/GET \/test-cases\/need-kinds/.test(desc) || /device \(Physical device\)/.test(desc), desc);
 });
 

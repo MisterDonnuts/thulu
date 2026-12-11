@@ -172,8 +172,6 @@ export function triggerBlock(spec: string): string | null {
   return r ? spec.slice(r.start, r.end).trimEnd() : null;
 }
 
-// Locks when nothing parsed so the form never overwrites YAML it did not read, except the block
-// it wrote itself (an Event trigger with no event picked yet does not parse).
 export function shouldLockGuide(
   parsedTrigger: boolean,
   spec: string,
@@ -214,7 +212,6 @@ export interface PayloadSource {
 
 const PR_URL = "https://github.com/acme/web/pull/42";
 
-// A deploy or a workflow run is not about a pull request.
 const NO_PR = { pr_url: "", pr_number: 0, pr_title: "", branch: "", base_ref: "" };
 
 // Must match the flattened GitHub payload in internal/api/automation_events.go; every key present,
@@ -427,8 +424,8 @@ function parseOutput(output?: string): Record<string, unknown> | null {
     const v: unknown = JSON.parse(output);
     return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
   } catch {
-    // Step output is truncated to a fixed length; the daemon writes keys sorted, so the counters
-    // precede the bulky `json`/`stdout` and survive the cut.
+    // Step output is truncated; the daemon writes keys sorted, so the counters precede the bulky
+    // json/stdout and survive the cut.
     const o: Record<string, unknown> = {};
     for (const key of ["count", "exit_code", "status_code"]) {
       const m = output.match(new RegExp(`"${key}":(-?\\d+(?:\\.\\d+)?)`));

@@ -8,8 +8,7 @@ import (
 )
 
 // The gate runs the same Authorize as tool calls so the two cannot disagree. Only expired/invalid
-// block;
-// disabling a credential is the operator's way to run without it, so it must never block.
+// block; disabling a credential is the operator's way to run without it, so it must never block.
 
 type Fault struct {
 	CredentialID string   `json:"credential_id"`
@@ -94,8 +93,7 @@ func blocksDispatch(r Reason) bool {
 }
 
 // A suffix is a tool list only if every segment is a cataloged tool of that server; otherwise it is
-// a scope (e.g. `write`) and the whole server stays in play.
-// When in doubt, include: dropping a tool would bring back the mid-run failure.
+// a scope (e.g. `write`) and the whole server stays in play. When in doubt, include.
 func (a *Authorizer) stageFilter(entries []string) func(server, tool string) bool {
 	if entries == nil {
 		return func(string, string) bool { return true }

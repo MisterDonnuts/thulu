@@ -102,8 +102,8 @@ func (s *Server) handleRemoveTaskDependency(w http.ResponseWriter, r *http.Reque
 	}
 	s.recordEvent(r.Context(), id, task.EventDepRemoved, depID, "user",
 		i18n.Text("api.tasks.timeline.dependency_removed", "task", depID), nil)
-	// depID is unchecked: skip the mirror event for a task the caller cannot see, so other
-	// workspaces' timelines stay untouched and the answer matches a nonexistent id.
+	// depID is unchecked: skip the mirror event for a task the caller cannot see, so the answer
+	// matches a nonexistent id.
 	if s.depVisible(r, depID) {
 		s.recordEvent(r.Context(), depID, task.EventDepRemoved, id, "user",
 			i18n.Text("api.tasks.timeline.dependent_removed", "task", id), nil)

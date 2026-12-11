@@ -8,14 +8,9 @@ description: |
   (run_rerun, run_cancel), and three that no scope grants and an operator has to
   name tool by tool — run_dispatch, deployment_approve and pr_merge.
 type: mcp
-# The dashboard's per-tool picker reads default_scope; without it a bare `thulu-github` ticks every
-# box,
-# including run_dispatch, deployment_approve and pr_merge, which no scope grants.
+# The picker reads default_scope; without it a bare `thulu-github` ticks every box, including
+# run_dispatch, deployment_approve and pr_merge, which no scope grants.
 default_scope: write
-# `requires` lists the minimum credential permissions per tool; internal/credentials/catalog.go is
-# the runtime
-# source of truth and a test checks the two agree. A tool that degrades without a permission lists
-# nothing.
 tools:
   - name: pr_view
     description: PR metadata (title, body, state, head/base, mergeable, counts).
@@ -57,9 +52,8 @@ tools:
     description: The repository's labels, to pick from before labelling.
     scope: read
     requires: {github: [github:repo:read]}
-  # commit and branch_status need no `requires` (Thulu runs git, no GitHub token), but must stay
-  # listed:
-  # a tool missing here is absent from the picker and silently dropped from explicit lists.
+  # commit and branch_status need no `requires` but must stay listed: a tool missing here is absent
+  # from the picker and dropped from explicit lists.
   - name: commit
     description: Ask Thulu to commit the task's worktree. Idempotent.
     scope: write
@@ -174,12 +168,9 @@ tools:
     description: Cancel a queued or in-progress run. Stops the jobs still running; not a rollback.
     scope: write
     requires: {github: [github:actions:write]}
-  # No scope grants these three; they must be named in the agent's tool list
-  # (thulu-github@run_view+run_dispatch),
-  # the same rule as octopus-api's cross-board tools.
-  # requires_approval: the daemon mints run_dispatch's Actions: write for a task run only once a
-  # person approved that approval on the run's task (githubToolApprovals keeps a copy; a test checks
-  # the two agree).
+  # No scope grants these three; they must be named in the agent's tool list. requires_approval: the
+  # daemon mints run_dispatch's Actions: write only after a person approved it on the task
+  # (githubToolApprovals mirrors this; a test checks they agree).
   - name: run_dispatch
     description: Trigger a workflow_dispatch and return the run it created. In a task run, only after a person approves deploy_prod on the task.
     scope: deploy

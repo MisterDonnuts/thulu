@@ -11,9 +11,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/usage"
 )
 
-// <input type=datetime-local> omits seconds ("2026-07-30T17:46"); without that layout the parse
-// fails and silently falls back to the 30-day default.
-// Offset-less bounds parse as UTC; the dashboard converts to an absolute instant client-side.
+// <input type=datetime-local> omits seconds (YYYY-MM-DDTHH:MM); without that layout the parse
+// silently falls back to the 30-day default. Offset-less bounds parse as UTC; the dashboard
+// converts client-side.
 var dashboardTimeLayouts = []string{
 	time.RFC3339,
 	"2006-01-02T15:04:05",
@@ -104,7 +104,6 @@ func (s *Server) handleUsageByDimension(col string) http.HandlerFunc {
 	}
 }
 
-// Unscoped project Get is safe: rows are already confined to the caller's workspace.
 func (s *Server) labelProjectRows(ctx context.Context, rows []usage.DimensionRow) {
 	if s.projectStore == nil {
 		return
@@ -210,7 +209,6 @@ func (s *Server) handleUsageFilteredSessions(w http.ResponseWriter, r *http.Requ
 	respondRows(w, r, rows, err)
 }
 
-// Unscoped on purpose: prices are install-wide configuration, not tenant data.
 func (s *Server) handleUsagePricing(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.usageStore.AllPricing(r.Context())
 	respondRows(w, r, rows, err)

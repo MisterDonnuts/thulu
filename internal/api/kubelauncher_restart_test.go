@@ -39,9 +39,6 @@ func launchContractRun(t *testing.T, l *kubeLauncher, drv *kubeContractDriver, t
 	return cid
 }
 
-// A restarted daemon has an empty byPod. Before, ContainerAlive said false for every run still
-// going, KillRun answered NotFound and no exit callback could be armed: the run went on unwatched
-// until its deadline. Now the launcher finds the pod by name and adopts it.
 func TestKubeLauncherAfterARestartFindsItsLiveRuns(t *testing.T) {
 	rt, client, drv, agentsDir := restartRig(t)
 	agents := types.AllWorkspaces(types.NewCatalog(agentsDir))
@@ -97,8 +94,6 @@ func sortedCopy(s []string) []string {
 	return out
 }
 
-// Deleting a task deletes its run pods by label, without the launcher's memory, and marks each
-// stopped first so its exit reads as a stop.
 func TestRemoveTaskPodsDeletesTheTasksPods(t *testing.T) {
 	rt, client, drv, agentsDir := restartRig(t)
 	l := newKubeLauncher(context.Background(), rt, t.TempDir(), "", types.AllWorkspaces(types.NewCatalog(agentsDir)))

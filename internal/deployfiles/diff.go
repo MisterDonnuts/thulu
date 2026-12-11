@@ -8,7 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Bounds the quadratic LCS diff; past this the diff only says the files differ.
 const maxDiffLines = 4000
 
 const contextLines = 3

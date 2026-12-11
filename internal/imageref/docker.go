@@ -30,9 +30,8 @@ func (e *MissingError) Unwrap() error {
 	return apperr.New("imageref.errors.image_missing", "ref", e.Ref, "env", RegistryEnv)
 }
 
-// A bare name such as "octopus-docker-agent:latest" is never pulled: Docker would fetch it from Docker Hub,
-// where anyone can publish under a name Thulu builds locally. Pulls are anonymous; pre-pull for
-// authed registries.
+// A bare name is never pulled: Docker would fetch it from Docker Hub, where anyone can publish under
+// a name Thulu builds locally. Pulls are anonymous; pre-pull for authed registries.
 func EnsureLocal(ctx context.Context, api DockerImages, ref string) error {
 	_, _, err := api.ImageInspectWithRaw(ctx, ref)
 	if err == nil {

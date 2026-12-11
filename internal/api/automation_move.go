@@ -9,11 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// MoveTask is the automation move step. It follows the rules of a release batch: the stage's exit
-// gate holds (GateAutomation is not administrative), a move that would jump a stage asking for an
-// approval is held the same way, and a running, archived or other-board task is refused. A move that
-// wakes the destination stage's agent asks req.BeforeAgent first (the recipe's daily budget), and
-// the task.stage_changed it causes carries the automation and its chain depth.
 func (a *automationTasks) MoveTask(ctx context.Context, req automation.MoveRequest) (automation.MoveResult, error) {
 	t, err := a.taskInWorkspace(ctx, req.WorkspaceID, req.TaskID)
 	if err != nil {
@@ -72,8 +67,6 @@ func (a *automationTasks) MoveTask(ctx context.Context, req automation.MoveReque
 	return res, nil
 }
 
-// wakes is the agent the dispatcher launches when t enters stage: its assignment there, unless the
-// stage is terminal (HandleStageEntered).
 func (a *automationTasks) wakes(t *task.Task, stage task.Stage) string {
 	if info, ok := a.s.stagesFor(t).Get(stage); !ok || info.Terminal {
 		return ""
@@ -86,7 +79,6 @@ func movable(t *task.Task) error {
 	case t.ArchivedAt != nil:
 		return apperr.Conflict("api.automations.errors.move_archived", "task", t.ID)
 	case t.Status == task.StatusRunning:
-		// Moving it would orphan the agent working on it.
 		return apperr.Conflict("api.automations.errors.move_running", "task", t.ID)
 	}
 	return nil

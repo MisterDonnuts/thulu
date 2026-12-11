@@ -1,8 +1,7 @@
 package api
 
-// The callback is public and authenticated only by state plus the binder cookie of the browser that
-// started the flow,
-// so a copied link cannot land one account's tokens in another workspace.
+// The OAuth callback is public and authenticated only by state plus the binder cookie of the
+// browser that started the flow, so a copied link cannot land tokens in another workspace.
 
 import (
 	"errors"
@@ -61,12 +60,11 @@ func mcpOAuthClientURL(r *http.Request) string {
 }
 
 type oauthServerView struct {
-	Name          string `json:"name"`
-	Transport     string `json:"transport"`
-	CredentialRef string `json:"credential_ref"`
-	// URL only for the operator, like /mcps.
-	URL        string                  `json:"url,omitempty"`
-	Credential *credentials.Credential `json:"credential,omitempty"`
+	Name          string                  `json:"name"`
+	Transport     string                  `json:"transport"`
+	CredentialRef string                  `json:"credential_ref"`
+	URL           string                  `json:"url,omitempty"`
+	Credential    *credentials.Credential `json:"credential,omitempty"`
 }
 
 func (s *Server) handleListOAuthServers(w http.ResponseWriter, r *http.Request) {
@@ -193,7 +191,6 @@ func (s *Server) oauthConnectionServer(r *http.Request, wid, id string) string {
 	return credentials.ParseOAuthConnection(p).Server
 }
 
-// Only RFC 6749-shaped error codes are echoed into the redirect.
 var oauthErrorWord = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
 
 func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {

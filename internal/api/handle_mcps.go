@@ -55,8 +55,6 @@ func (s *Server) handleListMCPs(w http.ResponseWriter, r *http.Request) {
 
 	merged := mergeMCPList(envMCPServices(s.mcp.env, s.mcp.envForward), runtime, regs)
 	if !s.callerIsOperator(r) {
-		// Tenant admins must not see URLs, ports or images (the install's private network), nor
-		// make the daemon dial every address per page load.
 		for i := range merged {
 			merged[i] = tenantMCPView(merged[i])
 		}
@@ -100,7 +98,7 @@ func envMCPServices(env map[string]string, forward map[string]bool) []mcp.Servic
 }
 
 // Precedence env < runtime < registered mirrors the forwarding table (SetMCPRegistry seeds after
-// env; writes go through SetMCPURL), so each row shows the URL agents get.
+// env; writes go through SetMCPURL).
 func mergeMCPList(env, runtime []mcp.Service, regs []mcp.Registration) []mcp.Service {
 	byName := make(map[string]int, len(runtime)+len(env))
 	out := make([]mcp.Service, 0, len(runtime)+len(env)+len(regs))
@@ -209,8 +207,6 @@ func (s *Server) forwardRegistration(reg *mcp.Registration) {
 	s.taskDispatcher.SetMCPTransport(reg.Name, reg.Transport)
 }
 
-// The registry is install-wide and its URLs (plus run keys with forwards_credential) go to every
-// tenant's agents; only the operator may change it.
 func (s *Server) requireMCPOperator(w http.ResponseWriter, r *http.Request) bool {
 	return s.requireOperator(w, r, "api.scope.operator_surfaces.mcp_registry", "api.scope.operator_verbs.change")
 }
@@ -309,8 +305,6 @@ func (s *Server) handleUpdateMCP(w http.ResponseWriter, r *http.Request) {
 		URL: body.URL, Description: body.Description, ForwardsCredential: body.ForwardsCredential,
 		Transport: body.Transport, Auth: body.Auth, CredentialRef: body.CredentialRef, HeaderTemplate: body.HeaderTemplate,
 	}
-	// Validate the post-patch registration: a new URL on a secret-sending server, or a secret
-	// enabled on the existing URL.
 	if current, err := s.mcp.registry.Get(r.Context(), name); err == nil {
 		if next, perr := patch.Apply(current); perr == nil && sendsSecret(next) {
 			if msg := credentialForwardingURLError(next.URL); msg != "" {
@@ -447,7 +441,6 @@ type probeMCPBody struct {
 	URL string `json:"url"`
 }
 
-// Operator-only: it makes the daemon call a URL of the caller's choosing.
 func (s *Server) handleProbeMCP(w http.ResponseWriter, r *http.Request) {
 	if !s.requireMCPOperator(w, r) {
 		return

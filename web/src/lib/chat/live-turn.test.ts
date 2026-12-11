@@ -60,7 +60,6 @@ describe("LiveTurn queue", () => {
     expect(turn.el.classList.contains("cx-turn-loading")).toBe(false);
     expect(turn.stepCount()).toBe(50);
     expect(turn.el.querySelector(".cx-answer")?.innerHTML).toBe("<p>listo</p>");
-    // One scroll for the whole backlog, not one per line.
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
@@ -125,7 +124,6 @@ describe("LiveTurn queue", () => {
     const turn = new LiveTurn({ agent: "dev", live: true, answer: true, notes: true, md });
     turn.queue(assistantText("Sigo grabando."));
     vi.advanceTimersByTime(200);
-    // The latest line shows at once, as the answer so far.
     expect(turn.el.classList.contains("cx-turn-loading")).toBe(false);
     expect(turn.el.querySelector(":scope > .cx-answer")?.innerHTML).toBe("<p>Sigo grabando.</p>");
     turn.queue(toolUse("a"));

@@ -23,10 +23,8 @@ import (
 const strandedPodGrace = 10 * time.Minute
 
 const (
-	// orphanEnvSecretAge covers a launch in flight: the env Secret exists a moment before its pod.
-	orphanEnvSecretAge = 10 * time.Minute
-	// A pod no node took is deleted this long after its run deadline. One with no deadline gets
-	// unscheduledDefaultDeadline, the default run deadline.
+	// Covers a launch in flight: the env Secret exists a moment before its pod.
+	orphanEnvSecretAge         = 10 * time.Minute
 	unscheduledPodGrace        = 10 * time.Minute
 	unscheduledDefaultDeadline = 4 * time.Hour
 )
@@ -60,8 +58,6 @@ func newKubeJanitor(rt *kuberuntime.Runtime, s *sandbox.Manager, t *task.Store, 
 	}
 }
 
-// The 2-minute warmup keeps the first sweep clear of the startup reconcile. The fast sweep runs
-// at boot and every minute: what it finds runs code or holds credentials.
 func (j *kubeJanitor) Start(ctx context.Context) {
 	go func() {
 		j.SweepLeftovers(ctx)
@@ -118,8 +114,6 @@ func (j *kubeJanitor) Sweep(ctx context.Context) {
 		"elapsed", time.Since(start).Round(time.Second), "agents", agents, "sandboxes", sandboxes, "claims", claims))
 }
 
-// SweepLeftovers deletes what a run left that still runs or still holds its credentials: the pods
-// of deleted tasks, the env Secrets of pods that are gone, and the pods no node ever took.
 func (j *kubeJanitor) SweepLeftovers(ctx context.Context) {
 	agents, err := j.rt.SweepOrphanAgentPods(ctx, deletedTaskAgentGrace, j.taskGone)
 	if err != nil {
@@ -176,8 +170,7 @@ func (j *kubeJanitor) exitSettled(ctx context.Context, pod kuberuntime.ExitedPod
 }
 
 // An owner with no task row may be an automation sandbox ("auto:<run>") the automation engine
-// releases itself.
-// Its claim may go, but releasing its sandbox could kill an automation mid-run.
+// releases itself: its claim may go, but releasing its sandbox could kill an automation mid-run.
 func (j *kubeJanitor) claimReleasable(ctx context.Context, ownerID string) (bool, error) {
 	root, err := j.tasks.GetRow(ctx, ownerID)
 	if errors.Is(err, task.ErrNotFound) {
@@ -190,8 +183,8 @@ func (j *kubeJanitor) claimReleasable(ctx context.Context, ownerID string) (bool
 	if err != nil || !finished {
 		return false, err
 	}
-	// A release_resources stage still runs its release agent, and pulling the sandbox from under
-	// it mid-run only makes its next call rebuild it. The next sweep looks again.
+	// A release_resources stage still runs its release agent, and pulling the sandbox from under it
+	// mid-run only makes its next call rebuild it. The next sweep looks again.
 	if running, err := j.groupRunning(ctx, root); err != nil || running {
 		return false, err
 	}
@@ -243,8 +236,6 @@ func (j *kubeJanitor) groupFinished(ctx context.Context, root *task.Task) (bool,
 		if stale(&children[i]) {
 			continue
 		}
-		// A subtask has no children, so AllInGroupReleased on it asks whether it sits in a terminal
-		// stage or one that frees the worktree (release_resources).
 		if childDone, err := j.tasks.AllInGroupReleased(ctx, children[i].ID); err != nil || !childDone {
 			return false, err
 		}

@@ -84,7 +84,6 @@ func TestInfra_OperatorReads(t *testing.T) {
 	}
 }
 
-// The runtime card names the agent image the install built, or why it did not, in words.
 func TestInfra_AgentImageBuildsAreLocalized(t *testing.T) {
 	rig := newOperatorRig(t)
 	failed := apperr.Unprocessable("kuberuntime.image_build.job_failed", "job", "octopus-builder/agent-image-1", "detail", "npm 503")

@@ -136,10 +136,6 @@ func TestSPAHandler_FallbackIsNotCached(t *testing.T) {
 	}
 }
 
-// /.well-known/security.txt ships in web/public and has to come back as the
-// file itself, from the real embedded build: a dot-directory is dropped by a
-// plain //go:embed pattern (web/embed.go uses all:dist for this reason) and
-// would otherwise fall through to the dashboard shell.
 func TestSPAHandler_ServesSecurityTxt(t *testing.T) {
 	h := newSPAHandler(web.DistFS)
 	w := httptest.NewRecorder()
@@ -214,8 +210,6 @@ func TestLegalPages_ServedWithoutCredentials(t *testing.T) {
 	}
 }
 
-// A tab opened before a deploy asks for chunks the new build no longer has; the HTML shell with
-// 200 would surface as a MIME error on the dynamic import.
 func TestSPAHandler_MissingHashedAssetIs404(t *testing.T) {
 	h := newSPAHandler(fstest.MapFS{
 		"dist/index.html":     {Data: []byte("ROOT_DASHBOARD")},

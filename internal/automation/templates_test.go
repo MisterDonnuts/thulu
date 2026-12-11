@@ -29,7 +29,6 @@ func TestShippedTemplatesParse(t *testing.T) {
 		if parsed.Name == "" {
 			t.Errorf("template %q has no name", firstLine(spec))
 		}
-		// Save runs the same check: a filter must read only fields its event publishes.
 		if err := CheckFilterFields(&parsed.Trigger); err != nil {
 			t.Errorf("template %q filter: %v", firstLine(spec), err)
 		}

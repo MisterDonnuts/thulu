@@ -1,4 +1,4 @@
-/* Depends only on tokens.css and base.css so pages without Layout (login) can import it alone. */
+/* Depends only on tokens.css and base.css so pages without Layout (login) can import it. */
 
 .callout {
   padding: var(--s-3) var(--s-4);

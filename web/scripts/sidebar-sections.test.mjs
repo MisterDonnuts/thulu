@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-// How the app rail shares its height between the boards and the chats, read
-// in jsdom against the global sheet in components/Sidebar.astro. On a
-// 1440x900 window the boards section used to shrink below its rows (it had
-// min-height: 0 and the default flex-shrink), and the last boards were drawn
-// over the Chats header. jsdom lays nothing out, so this checks the rules that
-// prevent it; the heights themselves are left to the browser.
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -60,7 +54,6 @@ describe("Sidebar.astro, boards and chats in a short rail", () => {
     const { chats } = rail();
     expect(css(chats, "flex-shrink")).toBe("1");
     expect(css(chats, "flex-grow")).toBe("1");
-    // jsdom resolves rem against a 16px root.
     expect(css(chats, "min-height")).toBe("176px");
   });
 

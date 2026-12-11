@@ -1,7 +1,5 @@
 // browser_run_script runs caller JS in this process, so every POST /messages must present the
 // session's key: the session id is not a credential.
-// per-run (MCP_REQUIRED_KEY): only that key. shared: any run key, keyless only for ?catalog=1
-// list-only. MCP_CATALOG_ONLY: only ?catalog=1, list-only.
 
 import { timingSafeEqual } from "node:crypto";
 
@@ -15,8 +13,6 @@ export function sameKey(a, b) {
 }
 
 /**
- * Decides an SSE handshake.
- *
  * @param {{key: string, catalog: boolean, requiredKey?: string, catalogOnly?: boolean}} hs
  * @returns {{ok: true, key: string, listOnly: boolean} | {ok: false, status: number, error: string}}
  */
@@ -41,13 +37,8 @@ export function admitMessage(sessionKey, key) {
 }
 
 /**
- * The tools a session may see and call. `requested` is the handshake's
- * ?tools= (null when absent), which the caller writes itself; `granted` is
- * MCP_ALLOWED_TOOLS, which the daemon sets on a per-run browser to the tools
- * the run's stage grants (null when the stage grants the whole server). A
- * request can narrow the grant and never widen it: an agent that edits its own
- * .mcp.json still cannot reach browser_run_script when the stage only granted
- * screenshots.
+ * The tools a session may see and call: `requested` (?tools=, written by the caller) can narrow
+ * `granted` (MCP_ALLOWED_TOOLS, set by the daemon from the stage) but never widen it.
  *
  * @param {string[] | null} requested
  * @param {string[] | null} granted
@@ -60,9 +51,6 @@ export function grantedTools(requested, granted) {
 }
 
 /**
- * Decides a GET /live request. The live view shows the browser of the key's own sessions only, so
- * it needs a key like a tool session does; a catalog-only server has no browser to show.
- *
  * @param {{key: string, requiredKey?: string, catalogOnly?: boolean, open?: number, maxViewers?: number}} req
  *   open: the streams this key already has open
  * @returns {{ok: true, key: string} | {ok: false, status: number, error: string}}

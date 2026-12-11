@@ -34,25 +34,18 @@ func (d *Dispatcher) projectRunsOnRunner(ctx context.Context, projectID string) 
 }
 
 type RunnerReport struct {
-	Runner string
-	// The run the job carried (runner.Job.RunID) and its instance, for the events the report
-	// records (runner_warning).
-	RunID    string
-	Instance string
-	Pushed   []RunnerPush
-	Lost     bool
-	Error    string
-	Warnings []string
-	// Output files that did not fit the upload; the rest reached the daemon.
+	Runner         string
+	RunID          string
+	Instance       string
+	Pushed         []RunnerPush
+	Lost           bool
+	Error          string
+	Warnings       []string
 	OutputsSkipped []string
-	// Why the outputs upload failed: none of the run's files reached the daemon.
-	OutputsError string
-	// What the runner read of the locked tests (JobSpec.TestLock); the run's post-run takes it.
-	TestFiles []runner.TestFiles
-	// Each project's branch at the run's end; the run's post-run keeps it in its stage pass.
-	Heads []runner.ProjectHead
-	// Why the runner stopped the run on its own (runner.StopDeadline, runner.StopDaemonLost).
-	StopReason string
+	OutputsError   string
+	TestFiles      []runner.TestFiles
+	Heads          []runner.ProjectHead
+	StopReason     string
 }
 
 type RunnerPush struct {
@@ -63,8 +56,6 @@ type RunnerPush struct {
 
 func (d *Dispatcher) RecordRunnerReport(ctx context.Context, taskID string, rep RunnerReport) {
 	for _, p := range rep.Pushed {
-		// The result branch is the daemon's inbox, integrated and deleted after the run; the task's
-		// branch is what the person sees.
 		if strings.HasPrefix(p.Branch, project.ResultBranchName("")) {
 			continue
 		}
@@ -85,7 +76,6 @@ func (d *Dispatcher) RecordRunnerReport(ctx context.Context, taskID string, rep 
 	case runner.StopDaemonLost:
 		d.systemComment(ctx, taskID, NoteOf("task.comments.runner_stopped_daemon_lost", "runner", rep.Runner))
 	}
-	// A warning did not stop the run: it belongs on the run card, not in the discussion.
 	for _, w := range rep.Warnings {
 		logx.Warn(d.store.RecordEvent(ctx, taskID, EventRunnerWarning, rep.RunID, "runner:"+rep.Runner,
 			NoteOf("task.comments.runner_warning", "runner", rep.Runner, "warning", w).Text(),
@@ -101,14 +91,11 @@ func (d *Dispatcher) RecordRunnerReport(ctx context.Context, taskID string, rep 
 	}
 }
 
-// Outputs delivery values of a runner_warning payload.
 const (
 	OutputsPartial = "partial"
 	OutputsFailed  = "failed"
 )
 
-// A run whose outputs did not all arrive leaves a runner_warning: the run card shows it, and a
-// missing verdict.md then reads as lost in delivery instead of never written.
 func (d *Dispatcher) recordOutputsDelivery(ctx context.Context, taskID string, rep RunnerReport) {
 	var delivery, msg string
 	switch {

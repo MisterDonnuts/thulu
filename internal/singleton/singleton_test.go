@@ -138,9 +138,6 @@ func singleReplica() Options {
 	return o
 }
 
-// Kubernetes keeps the old safety: a lease that cannot confirm is lost, so the replacement pod takes
-// over. The Docker install has no replacement: the only daemon takes the lock back on a new session
-// when its own ended, and keeps running.
 func TestSingleReplicaTakesTheLockBackWhenItsSessionEnds(t *testing.T) {
 	db := testpg.New(t)
 	l, err := Acquire(t.Context(), db, singleReplica())
@@ -173,8 +170,6 @@ func TestSingleReplicaTakesTheLockBackWhenItsSessionEnds(t *testing.T) {
 	}
 }
 
-// Pings that time out under load close their session; the lease keeps taking the lock back instead
-// of stopping the daemon.
 func TestSingleReplicaSurvivesPingsThatTimeOut(t *testing.T) {
 	db := testpg.New(t)
 	pingSQL = `SELECT pg_sleep(0.5)`
@@ -194,7 +189,6 @@ func TestSingleReplicaSurvivesPingsThatTimeOut(t *testing.T) {
 	}
 }
 
-// Only another daemon holding the lock ends a single-replica lease.
 func TestSingleReplicaStopsWhenAnotherDaemonTookTheLock(t *testing.T) {
 	db := testpg.New(t)
 	l, err := Acquire(t.Context(), db, singleReplica())
@@ -205,7 +199,6 @@ func TestSingleReplicaStopsWhenAnotherDaemonTookTheLock(t *testing.T) {
 	if _, err := db.Exec(`SELECT pg_terminate_backend($1)`, holderPID(t, db)); err != nil {
 		t.Fatal(err)
 	}
-	// The newcomer polls faster than the lease's deadline, so it wins the freed lock.
 	other, err := Acquire(t.Context(), db, fast)
 	if err != nil {
 		t.Fatal(err)

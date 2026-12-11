@@ -28,7 +28,6 @@ import (
 // Must match the sandbox execagent and the EXPOSE in images/kube-agent/Dockerfile.
 const chatExecPort = 8587
 
-// Generous because a cold node may pull the agent image first.
 const chatPodStartTimeout = 120 * time.Second
 
 // Turns go over HTTP to the in-pod exec agent, not pods/exec: the daemon's ClusterRole withholds
@@ -73,8 +72,7 @@ func (b *kubeBackend) Create(ctx context.Context, spec CreateSpec) (string, erro
 		return "", err
 	}
 	// The exec agent refuses to start without OCTOPUS_EXEC_TOKEN, and its presence makes the chat
-	// entrypoint
-	// run the agent instead of parking (images/entrypoint-base.sh chat mode).
+	// entrypoint run the agent instead of parking (images/entrypoint-base.sh chat mode).
 	env := spec.Env
 	env["OCTOPUS_EXEC_TOKEN"] = token
 	env["OCTOPUS_EXEC_ADDR"] = fmt.Sprintf(":%d", chatExecPort)
@@ -114,12 +112,6 @@ func (b *kubeBackend) Create(ctx context.Context, spec CreateSpec) (string, erro
 	return podName, nil
 }
 
-// The git remote serves /git/<task>/<project> only to a key scoped to that task
-// (Manager.applyRunKey);
-// a chat with no task or no key gets no code.
-// chatPodDeadlineSeconds is the backstop on a chat pod's life (24 h): whatever a lost row or a
-// failed remove leaves behind, Kubernetes ends it. A chat still in use gets a new pod on its next
-// turn.
 const chatPodDeadlineSeconds = 24 * 60 * 60
 
 func (b *kubeBackend) codeMounts(c *chat.Chat, code map[string]types.CodeView, env map[string]string) []kuberuntime.WorktreeMount {
@@ -160,9 +152,8 @@ func (b *kubeBackend) Exec(ctx context.Context, spec ExecSpec) (ExecOutput, erro
 	}
 
 	url := chatExecURL(spec.ContainerID, ns)
-	// The exec agent kills the turn's process group only when the turn times out or is cancelled;
-	// what the turn started in the background, in its own session or not, carries the marker and
-	// dies after the turn, however it ended.
+	// The exec agent kills the turn's process group only on timeout or cancel; background processes
+	// carry the marker and die after the turn, however it ended.
 	marker := newTurnMarker()
 	env := kvSliceToMap(spec.Env)
 	env[envChatTurn] = marker
@@ -177,8 +168,6 @@ func (b *kubeBackend) Exec(ctx context.Context, spec ExecSpec) (ExecOutput, erro
 	}
 	var res *execagent.ExecResult
 	if spec.Stdout != nil {
-		// The chat shows the turn as the engine prints it. A pod whose exec agent predates
-		// streaming answers at the end; spec.Stdout then gets nothing and the Manager reads Stdout.
 		res, err = execagent.ExecStream(ctx, b.httpc, url, token, req, spec.Stdout)
 	} else {
 		res, err = execagent.Exec(ctx, b.httpc, url, token, req)
@@ -197,10 +186,8 @@ func chatExecURL(podName, ns string) string {
 	return fmt.Sprintf("http://%s.%s.svc:%d", podName, ns, chatExecPort)
 }
 
-// SweepStaleTurns runs at boot. Exec tokens live only in memory, so a pod this daemon holds no
-// token for cannot be driven or reaped: whatever a turn of the daemon before left running there
-// would live until the chat sat idle. Such a pod goes now, the way its next turn would remove it;
-// a pod with a token gets every turn's leftovers killed. It reports whether the pod stays.
+// Exec tokens live only in memory, so a pod this daemon holds no token for cannot be driven or
+// reaped: it goes now. It reports whether the pod stays.
 func (b *kubeBackend) SweepStaleTurns(ctx context.Context, podName string) bool {
 	ns, err := b.rt.FindPodNamespace(ctx, podName)
 	if err != nil || ns == "" {
@@ -389,9 +376,6 @@ func kvSliceToMap(kv []string) map[string]string {
 	return out
 }
 
-// BrowserLive reaches the pod's browser sidecar through its exec agent (GET /browser/live): the
-// sidecar listens on the pod's loopback only. A daemon restart forgets exec tokens, so a pod it
-// holds none for has no live view until the chat gets a new pod.
 func (b *kubeBackend) BrowserLive(ctx context.Context, podName string) (LiveTarget, error) {
 	b.mu.Lock()
 	token := b.tokens[podName]

@@ -1,7 +1,3 @@
-/* The chat: one feed and one composer shared by the chat panel and a task's Chat tab
-   (lib/ui/chat.ts writes the markup, lib/chat/ drives it). */
-
-/* ── pane: header, context bar, feed, composer ── */
 .cx-pane {
   line-height: 1.5;
   display: flex;
@@ -88,7 +84,6 @@
   display: none;
 }
 
-/* ── chips: a task, an option, a queued message ── */
 .cx-chip {
   display: inline-flex;
   align-items: center;
@@ -152,7 +147,6 @@ button.cx-chip {
   width: 12px;
   height: 12px;
 }
-/* A task id the agent wrote, made a link inside an answer. */
 .cx-it {
   display: inline-flex;
   gap: var(--s-1);
@@ -172,7 +166,6 @@ button.cx-chip {
   opacity: 0.85;
 }
 
-/* ── feed ── */
 .cx-feed {
   flex: 1 1 auto;
   min-height: 0;
@@ -244,7 +237,6 @@ button.cx-chip {
   font-size: var(--t-sm);
 }
 
-/* What the agent did during a turn, folded. */
 .cx-steps {
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
@@ -356,7 +348,6 @@ button.cx-chip {
   color: var(--fg-3);
 }
 
-/* A subagent among the steps: one row like a step, its own steps and answer folded under it. */
 .cx-sub {
   min-width: 0;
 }
@@ -492,7 +483,6 @@ button.cx-chip {
   border-radius: var(--r-md);
 }
 
-/* What the turn changed in Thulu, from its octopus-api calls. */
 .cx-fx {
   display: flex;
   flex-direction: column;
@@ -541,8 +531,6 @@ button.cx-chip {
   height: 26px;
 }
 
-/* A run whose log is still arriving: its steps and answer wait, "Loading" stands in. A live turn
-   keeps its working line, which already says the agent is busy. */
 .cx-turn-loading > .cx-steps,
 .cx-turn-loading > .cx-answer,
 .cx-turn:has(> .cx-working) > .cx-loading {
@@ -558,7 +546,6 @@ button.cx-chip {
   font-size: var(--t-sm);
 }
 
-/* The line under a live turn: what it is doing now, how long, and Stop. */
 .cx-working {
   display: flex;
   align-items: center;
@@ -646,7 +633,6 @@ button.cx-chip {
   border-color: transparent;
 }
 
-/* A deletion waiting on the person, and a turn that failed. */
 .cx-ask,
 .cx-fail {
   border: 1px solid var(--warn-line);
@@ -785,7 +771,6 @@ button.cx-chip {
   text-decoration: none;
 }
 
-/* ── composer ── */
 .cx-composer {
   margin: 0 var(--s-4) var(--s-4);
   border: 1px solid var(--color-border-control);
@@ -829,8 +814,6 @@ button.cx-chip {
 .cx-composer textarea::placeholder {
   color: var(--fg-4);
 }
-/* Plain composer (one plain conversation, no agent picker or # button): one line with the send
-   button beside the text. */
 .cx-composer-plain {
   display: flex;
   flex-wrap: wrap;
@@ -969,7 +952,6 @@ button.cx-chip {
   background: var(--surface-1);
 }
 
-/* The lists # @ / open over the composer, and the send menu. */
 .cx-pop {
   position: absolute;
   left: var(--s-3);
@@ -1115,7 +1097,6 @@ button.cx-chip {
   color: var(--fg-3);
 }
 
-/* ── state badges (sidebar rows, task list) ── */
 .cx-state {
   font-size: 10.5px;
   font-weight: 600;
@@ -1140,7 +1121,6 @@ button.cx-chip {
   color: var(--fg-3);
 }
 
-/* ── sidebar: new chat and the chat rows ── */
 .cx-new {
   display: flex;
   align-items: center;
@@ -1253,7 +1233,6 @@ button.cx-chip {
   color: var(--fg);
 }
 
-/* ── a task's Chat tab: which conversation is showing ── */
 .cx-convbar {
   display: flex;
   gap: var(--s-2);

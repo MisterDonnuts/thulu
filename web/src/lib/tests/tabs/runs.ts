@@ -1,6 +1,3 @@
-// Corridas: the project's batches, newest first, filtered by where they ran. Rows are neither links
-// nor expandable; the way into one run is the case page.
-
 import { t } from "../../../i18n";
 import { DEV_MODE_AUTHOR } from "../../activity";
 import { envLabel } from "../../evidence-view";
@@ -69,16 +66,12 @@ export function collectionCell(b: Batch): { text?: string; html?: string } {
   return { html: `<b>${esc(b.collection_name)}</b>` };
 }
 
-// The task and the branch for a sandbox batch, the environment's name otherwise.
 export function whereCell(b: Batch): string[] {
   if (b.environment_kind === "sandbox" && b.source_branch)
     return [b.task_key, t("tests.runs.branch", { branch: b.source_branch })].filter(Boolean);
   return [b.environment_label];
 }
 
-// created_by is the credential's signature: an email, "user:<id>", "key:<name>", "agent:<name>",
-// or the dev token's bare "user". A person reads a name; a signature that names nobody reads
-// "una persona".
 export function byPerson(raw: string): string {
   const a = raw.trim();
   if (a.startsWith("agent:")) return a.slice("agent:".length) || t("tests.runs.by.someone");
@@ -87,8 +80,6 @@ export function byPerson(raw: string): string {
   return a;
 }
 
-// When a batch ran: its end, or its start while it runs. Resumen's squares and the case band use
-// the same moment, so one batch reads one time everywhere.
 export function batchAt(b: Batch): string {
   return b.finished_at ?? b.created_at;
 }
@@ -149,7 +140,6 @@ export function runRow(b: Batch, now?: Date): TableRow {
   };
 }
 
-// The table sits in a bordered card, as in the prototype.
 export function runsTableHTML(batches: Batch[], now?: Date): string {
   return panelHTML({
     tag: "div",
@@ -163,22 +153,15 @@ export function runsTableHTML(batches: Batch[], now?: Date): string {
   });
 }
 
-// Names for the filter tag that do not depend on a batch row existing: the project's collections
-// and environments.
 export interface FilterNames {
-  /** Absent when the list could not be read: then a missing id says nothing. */
   collections?: ReadonlyMap<string, string>;
   environments: ReadonlyMap<string, string>;
 }
 
-// The first name that is set; a deleted collection's empty name does not count.
 function firstName(...names: Array<string | undefined>): string | undefined {
   return names.find((n) => n !== undefined && n !== "");
 }
 
-// The removable tag a Resumen row or a failing case leaves: "Smoke · Staging ✕". A collection
-// that has not run has no batch row, so the names come from the lists first. One the list does
-// not have, or whose batches lost their name, was deleted: the tag says so, as the rows do.
 export function filterTagHTML(p: URLSearchParams, batches: Batch[], names?: FilterNames): string {
   const col = p.get("collection_id");
   const env = p.get("environment_id");
@@ -261,7 +244,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     });
   }
 
-  // Collection and environment names for the filter tag; a failure leaves the generic words.
   async function loadNames(): Promise<void> {
     const [cols, envs] = await Promise.all([
       ctx.collections.list().catch(() => null),

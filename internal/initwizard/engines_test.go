@@ -133,12 +133,9 @@ func TestRunnerStepMachineProfileQuestion(t *testing.T) {
 		asked   bool
 		want    bool
 	}{
-		// quick, engines, key skipped, runner yes, machine profile Enter, no folder, service
 		{"no Claude key: yes by default", "1\n\n\n2\n\n\n\n", installed, true, true, true},
 		{"declined", "1\n\n\n2\nn\n\n\n", installed, true, true, false},
-		// a Claude key keeps the default unless the person opts in
 		{"with a Claude key: no by default", "1\n\nsk-ant-api03-abc\n2\n\n\n\n", installed, true, true, false},
-		// claude missing and no npm to install it: nothing would answer on this machine
 		{"no claude, no npm: not asked", "1\n\n\n2\n\n\n", []hostTool{{name: "git", present: true}, {name: "claude"}}, false, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -358,7 +355,7 @@ func TestAddMachineProfileCreatesTheDefaultOnce(t *testing.T) {
 	client := NewAPIClient(srv.URL, "k")
 	runner := &hostrun.Config{RunnerID: "r_1", Name: "mac"}
 	w.addMachineProfile(context.Background(), client, runner)
-	w.addMachineProfile(context.Background(), client, runner) // a rerun keeps the first one
+	w.addMachineProfile(context.Background(), client, runner)
 
 	if len(created) != 1 {
 		t.Fatalf("created %d profiles, want 1", len(created))

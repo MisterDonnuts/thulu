@@ -11,10 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// openStopThread posts the stop a stage's agent raised with verdict block: a comment of kind block,
-// written as the agent, whose body is what the agent asked of a person (its ask, else the first
-// sentence of its verdict). The full report stays in Reports; meta points at it. A stop still open
-// from an earlier run is resolved first: the new one replaces it.
 func (d *Dispatcher) openStopThread(ctx context.Context, taskID string, v stageVerdict) {
 	text, cut := stopAsk(string(v.Ask), v.Body)
 	reportID := d.store.verdictReportID(ctx, taskID, v.instance)
@@ -40,7 +36,6 @@ func (d *Dispatcher) openStopThread(ctx context.Context, taskID string, v stageV
 	logx.Warn(err, "task.log.open_stop_thread", "task", taskID)
 }
 
-// verdictReportID is the newest stage_verdict report the run instance left; "" when none.
 func (s *Store) verdictReportID(ctx context.Context, taskID, instance string) string {
 	if instance == "" {
 		return ""
@@ -55,8 +50,6 @@ func (s *Store) verdictReportID(ctx context.Context, taskID, instance string) st
 	return id
 }
 
-// runContainerOf is the container (the run id the task view uses) of the run instance, read from
-// its agent_run_finished event; "" when the event is missing.
 func (s *Store) runContainerOf(ctx context.Context, taskID, instance string) string {
 	if instance == "" {
 		return ""

@@ -1,5 +1,4 @@
-// Older daemons send `flags` (the /tasks/{id}/flags alias) instead of `approvals`; read both until
-// the alias is removed.
+// Older daemons send `flags` instead of `approvals`; read both.
 
 import { t } from "../i18n";
 import { historyActor, historyActorKind } from "./history";
@@ -131,12 +130,8 @@ export interface PaneView {
   menuFor?: string | null;
   stageLabel?: (id: string) => string;
   effectOf?: (a: Approval) => string;
-  // Why approving waits for required checks on GitHub; "" lets it be approved.
   checksHoldOf?: (a: Approval) => string;
-  // The required checks that still run: approving goes ahead of them and the task waits in its
-  // column until they pass; "" when none run.
   checksWaitOf?: (a: Approval) => string;
-  // The label of the stage the approval waits for when the task has not reached it yet; "" otherwise.
   aheadOf?: (a: Approval) => string;
   readOnly?: boolean;
 }
@@ -164,8 +159,7 @@ export function kickBackTarget(stages: ChangesStage[], from: ChangesStage): Chan
   return behind(from.changes_kick_back_to) ?? behind(fallback?.id) ?? null;
 }
 
-// Mirrors the daemon's Dispatcher.stageAhead: an approval held in a later stage of the board, which
-// refuses changes requested until the task gets there.
+// Mirrors the daemon's Dispatcher.stageAhead.
 export function stageAhead(
   a: Pick<Approval, "stage">,
   taskStage: string,
@@ -177,15 +171,12 @@ export function stageAhead(
   return to && from && to.position > from.position ? to : null;
 }
 
-// The daemon names its own test_change approval in its locale when it opens it; the reader gets it in
-// theirs.
 export function approvalLabel(a: Pick<Approval, "key" | "source" | "label">): string {
   return a.key === "test_change" && a.source === "system"
     ? t("lib.approvals.labels.test_change")
     : a.label;
 }
 
-// The files a system test_change approval names: what a person is asked to accept.
 export function testChangeFiles(a: Pick<Approval, "key" | "source" | "payload">): string[] {
   if (a.key !== "test_change" || a.source !== "system") return [];
   const files = (a.payload as { files?: unknown } | null | undefined)?.files;
@@ -253,7 +244,6 @@ export interface ChecksStage {
   required_approvals?: ChecksRequirement[] | null;
 }
 
-// A stage's approval whose definition waits for the PR's required checks.
 export function waitsForChecks(a: Approval, stages: readonly ChecksStage[]): boolean {
   if (a.source !== "stage" || !a.stage || !a.key) return false;
   const st = stages.find((s) => s.id === a.stage);
@@ -373,7 +363,6 @@ function approvalHTML(a: Approval, noting: NoteForm | null, view: PaneView): str
     danger,
     attrs: { "data-ap": action, "data-id": a.id },
   });
-  // The daemon refuses changes requested on a stage the task has not reached.
   const ahead = view.aheadOf?.(a) ?? "";
   const others = (["approved", "changes_requested", "waived"] as Decision[]).filter(
     (d) => d !== a.status && !(ahead && d === "changes_requested"),

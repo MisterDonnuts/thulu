@@ -18,12 +18,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// The published agent images carry no copy of Claude Code (images/snippets/claude-first-run.sh
-// installs it on first use), and in Kubernetes every agent pod has its own home, so every pod would
-// download it again. The image builder derives, once per install, an image that installs Claude
-// Code at build time: a BuildKit Job in its own namespace builds FROM the published image and pushes
-// to a registry the nodes pull from. Until that image is in the registry, or when the build fails,
-// pods keep the published image and its first-run install.
+// Env vars of the agent image builder, which bakes Claude Code into the published agent image once per
+// install.
 const (
 	EnvImageBuild             = "OCTOPUS_AGENT_IMAGE_BUILD"
 	EnvImageBuildNamespace    = "OCTOPUS_AGENT_IMAGE_BUILD_NAMESPACE"
@@ -55,16 +51,12 @@ const (
 )
 
 type ImageBuildConfig struct {
-	Namespace string
-	// Where the Job pushes and the daemon checks for the image, e.g.
-	// registry.octopus-builder.svc.cluster.local:5000.
+	Namespace    string
 	PushRegistry string
-	// What agent pods name: localhost:<port> for the bundled registry's node mirror, the push
-	// registry otherwise.
+	// What agent pods name: localhost:<port> for the bundled registry's node mirror,
+	// the push registry otherwise.
 	PullRegistry string
-	// Plain HTTP to PushRegistry (the bundled registry).
-	Insecure bool
-	// A kubernetes.io/dockerconfigjson Secret in Namespace, for pushing and reading the registry.
+	Insecure     bool
 	AuthSecret   string
 	BuilderImage string
 }
@@ -91,8 +83,7 @@ func imageBuildFromEnv(env func(string) string) ImageBuildConfig {
 	return c
 }
 
-// ImageBuildStatus is one base image and what became of it. Err carries the reason for failed and
-// skipped; Image is the ref agent pods use once ready.
+// ImageBuildStatus is one base image and what became of it.
 type ImageBuildStatus struct {
 	Base  string
 	Image string
@@ -102,8 +93,7 @@ type ImageBuildStatus struct {
 	Since time.Time
 	// Where the Job pushes; Image is the same image as agent pods name it.
 	Target string
-	// The base pinned by digest, the build's FROM.
-	from string
+	from   string
 }
 
 type imageBuilder struct {
@@ -135,8 +125,6 @@ func insecureHost(cfg ImageBuildConfig) string {
 	return host
 }
 
-// The images an agent pod runs Claude Code from: the combined override, or the claude-code
-// engine's image.
 func (b *imageBuilder) bases() []string {
 	imgs := agentimage.Images{Override: b.rt.cfg.Image, ByEngine: b.rt.cfg.EngineImages}
 	out := []string{}
@@ -176,7 +164,6 @@ func (b *imageBuilder) snapshot() []ImageBuildStatus {
 	return out
 }
 
-// run settles every base image, then retries the failed ones every imageBuildRetry until ctx ends.
 func (b *imageBuilder) run(ctx context.Context) {
 	bases := b.bases()
 	for _, base := range bases {
@@ -238,8 +225,6 @@ func (b *imageBuilder) finish(s ImageBuildStatus) {
 	}
 }
 
-// plan decides what to do with base: skip it, use an image already built, or build one (state
-// building, with Target and Job filled in).
 func (b *imageBuilder) plan(ctx context.Context, base string) ImageBuildStatus {
 	s := ImageBuildStatus{Base: base}
 	if len(b.rt.cfg.ForwardEnv) > 0 || len(b.rt.cfg.CABundle) > 0 {
@@ -282,9 +267,9 @@ func (b *imageBuilder) plan(ctx context.Context, base string) ImageBuildStatus {
 	return s
 }
 
-// readRef is where the daemon and BuildKit read base from. A base kept in the bundled registry is
-// named through the node mirror (localhost:<hostPort>/...), which only the nodes reach; the daemon
-// and the Job read the same image through the registry's Service.
+// A base kept in the bundled registry is named through the node mirror
+// (localhost:<hostPort>), which only the nodes reach; the daemon and the Job read
+// it through the registry's Service.
 func (b *imageBuilder) readRef(base string) string {
 	pull, push := b.cfg.PullRegistry, b.cfg.PushRegistry
 	if pull == "" || pull == push || !strings.HasPrefix(base, pull+"/") {
@@ -318,15 +303,15 @@ func targetName(base string, info baseImage) string {
 	return path.Base(repo) + ":" + tag
 }
 
-// StartImageBuild builds the agent image in the background; a no-op when the build is off. Call it
-// once, from the daemon holding the singleton lease.
+// StartImageBuild builds the agent image in the background; call it once, from the daemon holding the
+// singleton lease.
 func (r *Runtime) StartImageBuild(ctx context.Context) {
 	if r.images != nil {
 		go r.images.run(ctx)
 	}
 }
 
-// ImageBuilds is nil when the build is off.
+// ImageBuilds returns the status of each base image, nil when the build is off.
 func (r *Runtime) ImageBuilds() []ImageBuildStatus {
 	if r.images == nil {
 		return nil

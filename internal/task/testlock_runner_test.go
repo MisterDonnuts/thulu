@@ -10,7 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// A task whose only project lives on a runner, on the lock board.
 func newRunnerLockRig(t *testing.T) *lockRig {
 	t.Helper()
 	d, store := newStageTestDispatcher(t, lockBoard())
@@ -30,7 +29,6 @@ func newRunnerLockRig(t *testing.T) *lockRig {
 	return &lockRig{d: d, store: store, projects: projects, pid: proj.ID, tk: tk}
 }
 
-// What the runner sent with the run's end, as the runner launcher hands it over.
 func (r *lockRig) report(inst string, files runner.TestFiles) {
 	files.ProjectID = r.pid
 	r.d.RecordRunnerReport(context.Background(), r.tk.ID,
@@ -64,8 +62,6 @@ func TestRunnerTestLockAsksWhatTheStageNeeds(t *testing.T) {
 	}
 }
 
-// The runner's report stands in for the daemon's worktree: the lock stage locks the tests it wrote
-// and the files its locked-tests.txt names, and a later stage that changes one opens test_change.
 func TestLockedTestsOnARunnerAreEnforcedFromItsReport(t *testing.T) {
 	r := newRunnerLockRig(t)
 	ctx := t.Context()
@@ -75,10 +71,8 @@ func TestLockedTestsOnARunnerAreEnforcedFromItsReport(t *testing.T) {
 		Head:    "c0ffee",
 		Changed: []string{"pkg/a_test.go", "pkg/a.go", "pkg/up_test.go", "pkg/gone_test.go"},
 		Blobs:   map[string]string{"pkg/a_test.go": "blobA", "pkg/a.go": "blobGo", "pkg/up_test.go": "blobUp"},
-		// up_test.go only came along with a rebase onto main: main has the same blob.
-		Base: map[string]string{"pkg/up_test.go": "blobUp", "pkg/gone_test.go": "blobGone"},
-		// The runner read more than the daemon accepts from the list.
-		Listed: map[string]string{"README.md": "blobReadme", "escape": "blobEscape"},
+		Base:    map[string]string{"pkg/up_test.go": "blobUp", "pkg/gone_test.go": "blobGone"},
+		Listed:  map[string]string{"README.md": "blobReadme", "escape": "blobEscape"},
 	})
 	r.d.lockedTestsAfterRun(ctx, r.tk, "test_design", "tester-task-x-test_design-1", out, 0)
 
@@ -108,7 +102,6 @@ func TestLockedTestsOnARunnerAreEnforcedFromItsReport(t *testing.T) {
 		t.Fatalf("test_change = %+v; want one pending in code", a)
 	}
 
-	// The next run puts the test back: the approval is moot.
 	r.report("dev-task-x-code-3", runner.TestFiles{Head: "f00d", Checked: checked,
 		Blobs: map[string]string{"pkg/a_test.go": "blobA", "README.md": "blobReadme"}})
 	r.d.lockedTestsAfterRun(ctx, tk, "code", "dev-task-x-code-3", "", 0)
@@ -116,7 +109,6 @@ func TestLockedTestsOnARunnerAreEnforcedFromItsReport(t *testing.T) {
 		t.Errorf("test_change still pending after the test came back: %+v", a)
 	}
 
-	// A path the runner was not asked about proves nothing: no approval, and none waived.
 	r.report("dev-task-x-code-4", runner.TestFiles{Head: "f00d", Checked: []string{"pkg/a_test.go"},
 		Blobs: map[string]string{"pkg/a_test.go": "blobA"}})
 	if res := r.d.lockedTestsAfterRun(ctx, tk, "code", "dev-task-x-code-4", "", 0); !res.Unchecked || res.Touched {
@@ -126,7 +118,6 @@ func TestLockedTestsOnARunnerAreEnforcedFromItsReport(t *testing.T) {
 		t.Errorf("an unread path opened %+v", a)
 	}
 
-	// A runner that sent nothing (an old one) leaves the lock unchecked, said once.
 	if res := r.d.lockedTestsAfterRun(ctx, tk, "code", "dev-task-x-code-5", "", 0); !res.Unchecked {
 		t.Errorf("result = %+v for a runner that sent nothing, want unchecked", res)
 	}

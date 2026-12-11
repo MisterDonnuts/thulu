@@ -1,6 +1,3 @@
-// The top of the task drawer: the ticket key over the title, and the stepper with the columns the
-// task goes through. Built as strings because the page repaints them on every poll.
-
 import { t } from "../i18n";
 import { historyActor } from "./history";
 import { esc, icoSvg } from "./ui";
@@ -10,8 +7,6 @@ export interface TitleParts {
   rest: string;
 }
 
-// "ABC-123: Remove the screen" reads as the key ABC-123 over "Remove the screen". A title without
-// a leading ticket key stays whole.
 const KEY = /^([A-Z][A-Z0-9]*-\d+)\s*[:–—-]\s*(\S[\s\S]*)$/;
 
 export function splitTitleKey(title: string): TitleParts {
@@ -28,7 +23,6 @@ export interface PathStage {
   label: string;
   initial?: boolean;
   terminal?: boolean;
-  // The task skips this column (stage_skips): who set it and why.
   skip?: { reason: string; by: string } | null;
 }
 
@@ -37,7 +31,6 @@ export interface PathOptions {
   current: string;
   agents?: Record<string, string>;
   running?: boolean;
-  // Approvals still ahead of the task, by the stage where they hold it.
   locks?: ReadonlyArray<{ stage?: string; label?: string; key?: string }>;
   compact?: boolean;
 }
@@ -47,11 +40,9 @@ export interface PathStep {
   label: string;
   state: "done" | "now" | "todo";
   lock: string;
-  // The tooltip of a column the task skips; "" when it runs. Never set on the current step.
   skipped: string;
 }
 
-// The columns between the first and the last, plus the current one when the task sits in either.
 export function pathSteps(o: PathOptions): PathStep[] {
   const list = o.stages.filter((s) => (!s.initial && !s.terminal) || s.id === o.current);
   const at = list.findIndex((s) => s.id === o.current);
@@ -78,7 +69,6 @@ export function pathSteps(o: PathOptions): PathStep[] {
   });
 }
 
-// The current step is a button: it opens the stage picker, as the stage pill did.
 export function stagePathHTML(o: PathOptions): string {
   const steps = pathSteps(o);
   const html = steps.map((s, i) => {
@@ -89,7 +79,6 @@ export function stagePathHTML(o: PathOptions): string {
     const lock = s.lock
       ? `<span class="tv-step-lock" title="${esc(t("tasks.drawer.header.path_lock", { label: s.lock }))}">${icoSvg("lock", { label: t("tasks.drawer.header.path_lock", { label: s.lock }) })}</span>`
       : "";
-    // The strike-through is not read out: a hidden word says the column is skipped.
     const skipped = s.skipped
       ? `<span class="visually-hidden">${esc(t("tasks.drawer.header.path_skipped_label"))}</span>`
       : "";

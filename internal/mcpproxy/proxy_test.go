@@ -167,8 +167,6 @@ func TestStreamable(t *testing.T) {
 		}
 	})
 
-	// The upstream's JSON.parse reads each of these as a call to pr_merge (or the check cannot read
-	// it); none may reach the upstream.
 	for _, tc := range []struct{ name, body string }{
 		{"a case-variant method key", `{"jsonrpc":"2.0","id":1,"method":"tools/call","METHOD":"x","params":{"name":"pr_merge"}}`},
 		{"a case-variant name key", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pr_merge","Name":"pr_view"}}`},

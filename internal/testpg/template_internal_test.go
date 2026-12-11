@@ -55,8 +55,6 @@ func TestEnsureTemplatePrunesOnlyStaleLeftovers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Closed by a Cleanup, not a defer: the later Cleanup that drops the databases needs admin
-	// open.
 	t.Cleanup(func() { admin.Close() })
 	if err := admin.PingContext(ctx); err != nil {
 		t.Skipf("postgres unreachable: %v", err)
@@ -66,8 +64,6 @@ func TestEnsureTemplatePrunesOnlyStaleLeftovers(t *testing.T) {
 	stale := templatePrefix + "prunetest_" + suffix + "_old"
 	fresh := templatePrefix + "prunetest_" + suffix + "_new"
 	orphan := buildPrefix + suffix
-	// Set up under the template lock: until the COMMENT lands these look stale, and another
-	// package's ensureTemplate would drop them.
 	conn, err := admin.Conn(ctx)
 	if err != nil {
 		t.Fatal(err)

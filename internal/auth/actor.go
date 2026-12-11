@@ -18,12 +18,10 @@ const (
 )
 
 type Actor struct {
-	Type  string
-	ID    string
-	Label string
-	Email string
-	// Empty for dev mode and for per-run keys minted before keys recorded a workspace; callers
-	// resolve those from the task.
+	Type        string
+	ID          string
+	Label       string
+	Email       string
 	WorkspaceID string
 }
 

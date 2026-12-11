@@ -12,9 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// collectionAlert opens a task when a collection with on_fail=task fails on an environment, or notes
-// the failure on the task it opened before while that task is still open. App-unavailable runs are
-// not_run, not fail, so they never open one.
 func (s *Server) collectionAlert(ctx context.Context, b *evidence.Batch) {
 	if b.Failed == 0 || s.taskStore == nil || s.boards == nil {
 		return

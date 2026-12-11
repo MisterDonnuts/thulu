@@ -1,8 +1,5 @@
-// A person's decisions on a task: approvals, questions, flags, comment threads, the merge, the
-// acceptance criteria and test-case waivers. Every tool here sits in the `decisions` group, outside
-// the read/write ladder: a grant names the group (octopus-api@write+decisions) or the tool.
-// The daemon refuses these routes to an agent run; a chat acting for a person reaches them, and the
-// daemon may hold the call until that person confirms it in the chat.
+// A person's decisions on a task, all in the `decisions` group outside the read/write ladder: a
+// grant names the group or the tool. The daemon refuses these routes to an agent run.
 
 import { t } from "./i18n.js";
 
@@ -160,7 +157,6 @@ export function decisionsModule({ callApi, ok, enc }) {
   const isText = (v) => typeof v === "string" && v.trim() !== "";
 
   const handlers = {
-    // The note is required for anything but approved; refusing here names the fix before the trip.
     task_approval_decide: async ({ id, approval_id, decision, note }) => {
       if (decision !== "approved" && !isText(note)) {
         throw new Error(t("errors.decision_note_required", { decision: String(decision) }));

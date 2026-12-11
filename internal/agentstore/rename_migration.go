@@ -2,19 +2,9 @@ package agentstore
 
 import "github.com/MisterDonnuts/thulu/internal/migrate"
 
-// Data migration, 1.0.0: stored references to the names used before 1.0 become the current ones.
-// The MCP servers argus-<x> are thulu-<x> (also inside "argus-github@write+tool" entries and
-// mcp__argus-github__<tool> tool names), label keys argus.* are thulu.*, and the project sidecar
-// directory .argus is .thulu. Only the five servers Thulu ships are renamed: an operator's own
-// server keeps its name.
-//
-// It runs in agentstore but reaches tables of other stores, so every statement checks the table
-// exists: on a fresh install those stores may migrate later, and have nothing to rewrite. Every
-// statement only replaces old spellings, so a second run changes nothing. Agent image names are
-// left alone: an image tag on disk does not change with this release.
-//
-// Rows hold the new names after this; 1.0.0 reads only those. A 0.x binary never runs on the result
-// because rollback does not cross a major version (cmd/release-manifest rollbackTo).
+// Renames pre-1.0 references (argus-<x> servers, argus.* labels, .argus) to thulu; only the five
+// servers Thulu ships, so an operator's own server keeps its name. Every statement checks its table
+// exists (other stores may migrate later) and only replaces old spellings, so a rerun is a no-op.
 const renameMigrationSQL = `
 SET LOCAL statement_timeout = '15min';
 

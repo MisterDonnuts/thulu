@@ -1,10 +1,6 @@
-// What "shiki/langs" resolves to in this build (alias in astro.config.mjs). @pierre/diffs imports
-// shiki's whole bundledLanguages, which would put a chunk per grammar (~230) into web/dist and the
-// daemon binary. These are the languages a Thulu task usually touches; any other file renders as
-// plain text (render.ts checks the set before it hands a file to the library).
-//
-// Keys are the names @pierre/diffs's getFiletypeFromFileName returns, aliases included (it says
-// "zsh" for .sh, "yml" for .yml, "makefile" for Makefile).
+// What "shiki/langs" resolves to (alias in astro.config.mjs), so the build does not ship every
+// grammar; render.ts renders other files as plain text. Keys are the names @pierre/diffs's
+// getFiletypeFromFileName returns, aliases included ("zsh" for .sh, "yml", "makefile").
 
 type LangModule = Promise<{ default: unknown }>;
 

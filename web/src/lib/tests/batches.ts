@@ -1,6 +1,3 @@
-// Polls a batch every 5 s while it is queued or running; stops when it finishes or the signal
-// aborts. A failed poll waits for the next tick.
-
 import { getBatch, type Batch } from "../tests-api";
 
 export const BATCH_POLL_MS = 5000;

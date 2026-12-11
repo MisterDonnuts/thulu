@@ -1,7 +1,3 @@
-// What a page complained about while the agent drove it: console errors, uncaught exceptions,
-// responses with status >= 400 and requests that never got an answer. Each entry carries the time
-// it arrived; callers attribute it to the step that was running then (from that step's start to the
-// next one's), so a 500 that lands late stays with the click that asked for it.
 
 import { t } from "../i18n.js";
 import { scrubber } from "./scrub.js";
@@ -39,7 +35,6 @@ function isFavicon(url) {
   try { return new URL(url).pathname.endsWith("/favicon.ico"); } catch { return false; }
 }
 
-/** Compile ignore patterns, refusing the ones that are not valid regular expressions. */
 export function ignorePatterns(list = []) {
   return list.map((p) => {
     try {
@@ -51,7 +46,6 @@ export function ignorePatterns(list = []) {
 }
 
 /**
- * Turn a raw event into a finding, or null when it is noise or ignored.
  * @param {{ kind: string, text?: string, url?: string, status?: number, method?: string, resource?: string }} raw
  * @param {{ ignore?: RegExp[], scrub?: (s: string) => string }} opts
  */
@@ -81,8 +75,6 @@ const sameAs = (a, b) => a.kind === b.kind && a.text === b.text && a.url === b.u
   a.method === b.method;
 
 /**
- * Attribute findings to steps and fold repeats. A finding belongs to the last step that started
- * before it arrived; one that arrived before the first step belongs to none and is dropped.
  * @param {{ at: number }[]} entries in arrival order
  * @param {{ step: number, start: number }[]} windows in start order
  * @returns {{ findings: object[], dropped: number }}  findings carry step and count
@@ -107,7 +99,6 @@ export function groupFindings(entries, windows, { perStep = PER_STEP, perRun = P
   return { findings, dropped };
 }
 
-/** One line for a finding, as the agent and the report read it. */
 export function describeFinding(f) {
   const times = f.count > 1 ? t("text.finding_times", { count: f.count }) : "";
   switch (f.kind) {
@@ -118,7 +109,6 @@ export function describeFinding(f) {
   }
 }
 
-/** Count of findings by kind (counting repeats). */
 export function countByKind(findings) {
   const out = Object.fromEntries(FINDING_KINDS.map((k) => [k, 0]));
   for (const f of findings) out[f.kind] = (out[f.kind] ?? 0) + (f.count ?? 1);
@@ -149,12 +139,10 @@ export class PageFindings {
     });
   }
 
-  /** Keep a value (a typed secret, the caller's key) out of every finding from now on. */
   protect(value) {
     if (typeof value === "string" && value) this.#secrets.add(value);
   }
 
-  /** Add ignore patterns (regular expressions matched against status, method, URL and text). */
   ignore(patterns = []) {
     this.#ignore.push(...ignorePatterns(patterns));
   }
@@ -166,7 +154,6 @@ export class PageFindings {
     if (this.#entries.length > MAX_RAW) this.#entries.splice(0, this.#entries.length - MAX_RAW);
   }
 
-  /** Raw findings that arrived at or after `since` (epoch ms). */
   since(since = 0) {
     return this.#entries.filter((e) => e.at >= since);
   }
@@ -177,7 +164,6 @@ export class PageFindings {
   }
 }
 
-/** The page's collector, created on first use so every caller shares one set of listeners. */
 export function findingsFor(page) {
   let f = instances.get(page);
   if (!f) {

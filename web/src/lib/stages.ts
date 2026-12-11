@@ -23,19 +23,15 @@ export interface Stage {
   agent_verdict?: boolean;
   lock_tests?: boolean;
   skip_unless?: string[] | null;
-  // Tasks may not skip this column (internal/types StageInfo.NoSkip).
   no_skip?: boolean;
-  // A control column: before the task leaves the last one, each must have seen its code.
   recheck?: boolean;
-  // "core" gives the column's agent the short brief; "" the full one.
   brief_view?: string;
-  // Production lines a quick round sent back from here may change; 0 is the daemon's 80.
+  // Production lines a quick round sent back from here may change; 0 means the daemon default.
   return_max_lines?: number;
   release_resources?: boolean;
   merge_target?: boolean;
   pr_draft?: boolean;
   pr_ready?: boolean;
-  // Per board: every new task gets it unless its project or its type names another.
   default_agent?: string;
 }
 
@@ -49,9 +45,7 @@ export interface Board {
   stage_count?: number;
   task_count?: number;
   open_count?: number;
-  // Send-backs a task gets before it blocks for a person; 0 or absent is no cap.
   max_kick_backs?: number;
-  // The Workshop flow the board came from; edited once its columns or types changed since.
   flow?: { name: string; revision: number; edited?: boolean };
 }
 
@@ -68,7 +62,6 @@ export interface TaskType {
   position: number;
   default?: boolean;
   skips: string[];
-  // Per column, the agent tasks of this type run instead of the column's; "" is none.
   agents?: Record<string, string> | null;
   task_count?: number;
 }
@@ -129,9 +122,6 @@ export function stagePillHTML(
   return tagHTML(label === "" ? stageID : label, { ...opts, color: stage?.color, dot: true });
 }
 
-// Whether moving a task from one column to another goes back on its board, as the daemon reads it
-// (a person must give a reason then). A column the board does not know, or a virtual one, is never
-// back.
 export function movesBack(stages: readonly Stage[], from: string, to: string): boolean {
   const f = stages.find((s) => s.id === from);
   const t = stages.find((s) => s.id === to);

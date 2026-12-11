@@ -2,8 +2,6 @@ package sandbox
 
 import "strings"
 
-// sanitizeDNS is the form a Kubernetes sandbox pod's name and labels take of an owner id. Capped at
-// 55 so the "sandbox-" prefix keeps the name within 63 chars.
 func sanitizeDNS(s string) string {
 	s = strings.ToLower(s)
 	var b strings.Builder

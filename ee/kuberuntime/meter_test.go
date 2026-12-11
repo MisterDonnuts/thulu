@@ -40,7 +40,6 @@ func TestPodSample(t *testing.T) {
 		t.Fatalf("running pod = %+v ok=%v", s, ok)
 	}
 
-	// One container done and the other still going: the pod is still running.
 	s, _ = podSample(meteredPod("b", ws, done(t0, t0.Add(time.Hour)), running(t0)), "")
 	if !s.EndedAt.IsZero() {
 		t.Fatalf("half-finished pod ended at %s", s.EndedAt)
@@ -51,7 +50,6 @@ func TestPodSample(t *testing.T) {
 		t.Fatalf("finished pod ended at %s, want the last container's end", s.EndedAt)
 	}
 
-	// Still pulling its image: nothing to bill yet.
 	waiting := corev1.ContainerStatus{State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{}}}
 	if _, ok = podSample(meteredPod("d", ws, waiting), ""); ok {
 		t.Fatal("a pod that never started was sampled")

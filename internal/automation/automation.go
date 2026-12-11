@@ -40,8 +40,8 @@ const (
 	StepTask      = "task"
 	StepMention   = "mention"
 	StepMove      = "move"
-	// StepDeployWatch reads a project's deploy watch: only automations the daemon generates for a
-	// watch carry it (api refuses it in a recipe a person wrote).
+	// Only automations the daemon generates for a deploy watch carry it; api refuses it in a recipe
+	// a person wrote.
 	StepDeployWatch = "deploy_watch"
 )
 
@@ -130,16 +130,15 @@ type Step struct {
 	When            string `yaml:"when,omitempty" json:"when,omitempty"`
 	ContinueOnError bool   `yaml:"continue_on_error,omitempty" json:"continue_on_error,omitempty"`
 
-	Condition string       `yaml:"condition,omitempty" json:"condition,omitempty"`
-	MCP       *MCPStep     `yaml:"mcp,omitempty" json:"mcp,omitempty"`
-	HTTP      *HTTPStep    `yaml:"http,omitempty" json:"http,omitempty"`
-	Script    *ScriptStep  `yaml:"script,omitempty" json:"script,omitempty"`
-	Query     *QueryStep   `yaml:"query,omitempty" json:"query,omitempty"`
-	Task      *TaskStep    `yaml:"task,omitempty" json:"task,omitempty"`
-	Mention   *MentionStep `yaml:"mention,omitempty" json:"mention,omitempty"`
-	Move      *MoveStep    `yaml:"move,omitempty" json:"move,omitempty"`
-	Fanout    *FanoutStep  `yaml:"fanout,omitempty" json:"fanout,omitempty"`
-	// DeployWatch observes a polled deploy source (cloud or http) once and says whether it changed.
+	Condition   string           `yaml:"condition,omitempty" json:"condition,omitempty"`
+	MCP         *MCPStep         `yaml:"mcp,omitempty" json:"mcp,omitempty"`
+	HTTP        *HTTPStep        `yaml:"http,omitempty" json:"http,omitempty"`
+	Script      *ScriptStep      `yaml:"script,omitempty" json:"script,omitempty"`
+	Query       *QueryStep       `yaml:"query,omitempty" json:"query,omitempty"`
+	Task        *TaskStep        `yaml:"task,omitempty" json:"task,omitempty"`
+	Mention     *MentionStep     `yaml:"mention,omitempty" json:"mention,omitempty"`
+	Move        *MoveStep        `yaml:"move,omitempty" json:"move,omitempty"`
+	Fanout      *FanoutStep      `yaml:"fanout,omitempty" json:"fanout,omitempty"`
 	DeployWatch *DeployWatchStep `yaml:"deploy_watch,omitempty" json:"deploy_watch,omitempty"`
 	Steps       []Step           `yaml:"steps,omitempty" json:"steps,omitempty"`
 }
@@ -228,9 +227,6 @@ type MentionStep struct {
 	Body   string `yaml:"body" json:"body"`
 }
 
-// MoveStep moves one task to a stage of its board, through the stage's exit gate: a pending
-// approval holds it (the step reports gated, it does not fail) and a move that would jump a stage
-// asking for an approval is refused. Board, when set, is the board the task must be on.
 type MoveStep struct {
 	TaskID string `yaml:"task_id" json:"task_id"`
 	Stage  string `yaml:"stage" json:"stage"`
@@ -238,8 +234,6 @@ type MoveStep struct {
 	Note   string `yaml:"note,omitempty" json:"note,omitempty"`
 }
 
-// DeployWatchStep names the deploy watch to observe. The step's result carries changed, state,
-// version, previous_state, previous_version, fingerprint, detail and url.
 type DeployWatchStep struct {
 	Watch string `yaml:"watch" json:"watch"`
 }
@@ -324,8 +318,6 @@ type Automation struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 
-	// ManagedBy names what owns this automation ("deploy_watch:<id>"); empty for a recipe a person
-	// wrote. A managed automation is changed and deleted through its owner, never by hand.
 	ManagedBy string `json:"managed_by,omitempty"`
 
 	Parsed *Spec `json:"parsed,omitempty"`
@@ -707,7 +699,6 @@ func validateDeployWatchStep(st *Step) error {
 	return nil
 }
 
-// HasDeployWatchStep reports whether any step, fanout children included, observes a deploy watch.
 func HasDeployWatchStep(steps []Step) bool {
 	for i := range steps {
 		if steps[i].DeployWatch != nil || HasDeployWatchStep(steps[i].Steps) {

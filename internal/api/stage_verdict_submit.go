@@ -9,10 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// The stage agent files its verdict as JSON for its current run (octopus-api's verdict_submit). It
-// lands as the same stage_verdict report a pod's upload of verdict.md does, so the post-run reads it
-// the same way; what differs is that a malformed verdict is refused here, while the run can still
-// fix it, instead of blocking the task after the run ended.
 func (s *Server) handleSubmitStageVerdict(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	t, ok := s.taskForCaller(w, r, id)
@@ -27,8 +23,8 @@ func (s *Server) handleSubmitStageVerdict(w http.ResponseWriter, r *http.Request
 		writeErrKey(w, r, http.StatusForbidden, "api.tasks.errors.stage_verdict_agent_only")
 		return
 	}
-	// The run the key was minted for must be the stage's current run: a verdict for an older run
-	// of the stage, or from a run of another stage, would decide a run it did not see.
+	// The key's run must be the stage's current run: a verdict for an older run or another stage's
+	// run would decide a run it did not see.
 	scope := auth.APIKeyRunScope(r.Context())
 	if scope.TaskID != t.ID || scope.Stage != string(t.Stage) ||
 		!task.IsStageInstanceFor(t.CurrentInstance, t.ID, scope.Stage) ||

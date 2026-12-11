@@ -4,7 +4,6 @@ description: |
   tests and dev servers outside the agent's container. Includes the per-project
   startup scripts: the agent reads them, runs them and fixes them.
 type: mcp
-# internal/sandbox/init_test.go compares this list with the one the daemon serves.
 tools:
   - name: exec
     description: |

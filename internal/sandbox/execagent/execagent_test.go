@@ -111,7 +111,6 @@ func TestExecKeepsBackgroundChildrenOnSuccess(t *testing.T) {
 	}
 }
 
-// lineSignal is a live writer that says when a piece of stdout has come.
 type lineSignal struct {
 	mu   sync.Mutex
 	buf  bytes.Buffer
@@ -133,14 +132,11 @@ func (l *lineSignal) String() string {
 	return l.buf.String()
 }
 
-// A streamed exec hands stdout over while the command still runs, bytes intact even when a piece
-// ends inside a character, and the result still carries the whole stdout.
 func TestExecStreamHandsStdoutOverAsItPrints(t *testing.T) {
 	const token = "t"
 	srv := httptest.NewServer(mux(NewServer(token)))
 	defer srv.Close()
 	gate := filepath.Join(t.TempDir(), "go")
-	// "ó" is two bytes; the first goes out alone, before the command waits.
 	script := `printf 'Sigo grabando: la portada\303'; while [ ! -e ` + gate + ` ]; do sleep 0.05; done; printf '\263\n{"type":"result"}\n'`
 	live := &lineSignal{seen: make(chan struct{})}
 	type answer struct {
@@ -173,7 +169,6 @@ func TestExecStreamHandsStdoutOverAsItPrints(t *testing.T) {
 	}
 }
 
-// An exec agent from before streaming ignores the flag and answers JSON: the result carries it all.
 func TestExecStreamReadsAnOldAgentsAnswer(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

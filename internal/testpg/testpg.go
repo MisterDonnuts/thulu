@@ -14,10 +14,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib" // pgx stdlib driver
 )
 
-// Postgres of the container stack on :5433 (`make up` or `make dev`); the credential is a
-// well-known dev placeholder, not a secret.
-//
-//nolint:gosec // G101: known dev/CI credential, documented above.
+//nolint:gosec // G101: well-known dev placeholder for the local stack, not a secret.
 const DefaultDSN = "postgres://octopus:octopus@localhost:5433/octopus?sslmode=disable" //i18n:ignore DSN, not a message
 
 func New(t *testing.T) *sql.DB {
@@ -61,8 +58,6 @@ func provision(t *testing.T, tpl *Template) *sql.DB {
 			t.Fatalf("testpg: template: %v", tplErr)
 		}
 		create += " TEMPLATE " + tplName
-		// The first caller may have spent minutes building the template; the copy gets its own
-		// deadline.
 		var copyCancel context.CancelFunc
 		ctx, copyCancel = context.WithTimeout(context.Background(), 30*time.Second)
 		defer copyCancel()
@@ -83,8 +78,6 @@ func provision(t *testing.T, tpl *Template) *sql.DB {
 		//i18n:ignore test helper output
 		t.Fatalf("testpg: open test db: %v", err)
 	}
-	// 25 is the daemon's pool limit (internal/db); unbounded, racing tests run the server out of
-	// max_connections.
 	maxOpen := 25
 	if tpl != nil {
 		maxOpen = templateMaxOpenConns

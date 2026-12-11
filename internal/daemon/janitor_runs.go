@@ -21,9 +21,6 @@ import (
 // task the janitor reads before its commit.
 const deletedTaskAgentGrace = 2 * time.Minute
 
-// reapDeletedTaskAgents removes the agents still running for a task that no longer exists: deleting
-// a task stops its agents, but a delete that failed half way, or one from an older daemon, left them
-// spending tokens with a revoked key until their deadline.
 func (j *Janitor) reapDeletedTaskAgents(ctx context.Context, now time.Time) int {
 	if j.tasks == nil {
 		return 0
@@ -67,8 +64,6 @@ func (j *Janitor) reapDeletedTaskAgents(ctx context.Context, now time.Time) int 
 	return removed
 }
 
-// reapStaleLogins removes the personal-login containers created before cutoff. A flow lives at most
-// personallogin.StaleAfter, and only in the memory of the daemon that started it.
 func (j *Janitor) reapStaleLogins(ctx context.Context, cutoff time.Time) {
 	list, err := j.docker.ContainerList(ctx, container.ListOptions{All: true, Filters: filters.NewArgs(
 		filters.Arg("label", personallogin.ContainerLabel),

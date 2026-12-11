@@ -432,8 +432,6 @@ func TestApprovals_StageDeletionWaivesWhatItSkips(t *testing.T) {
 	}
 }
 
-// An agent in one stage asks for a decision a person takes in a later one (the tester's UX review,
-// decided in human review): the approval holds that later stage, not the one asking.
 func TestApprovals_RequestForALaterStage(t *testing.T) {
 	t.Parallel()
 	_, h := newIntegrationServer(t)
@@ -454,7 +452,6 @@ func TestApprovals_RequestForALaterStage(t *testing.T) {
 	if a.Stage != "review" {
 		t.Fatalf("approval holds %q, want review", a.Stage)
 	}
-	// The stage that asked is not held; the named one is.
 	if w := moveTask(t, h, token, id, "review"); w.Code != http.StatusOK {
 		t.Fatalf("refinement → review with the approval pending = %d: %s", w.Code, w.Body.String())
 	}
@@ -481,9 +478,6 @@ func TestApprovals_RequestForALaterStage(t *testing.T) {
 	}
 }
 
-// Changes requested on an approval of a stage the task has not reached would do nothing, and
-// entering that stage would reopen it with the note gone: the API refuses them. Approving ahead
-// is fine, and once the task is there changes can be requested.
 func TestApprovals_ChangesOnALaterStageWaitForIt(t *testing.T) {
 	t.Parallel()
 	_, h := newIntegrationServer(t)

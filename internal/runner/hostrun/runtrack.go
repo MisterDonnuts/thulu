@@ -17,20 +17,14 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// How often a run's tracker reads the process table. Claude Code starts every Bash command as the
-// leader of a new session, so a server the agent starts in the background leaves the run's process
-// group at once; the tracker keeps it by its parent while that one lives.
+// Claude Code runs every Bash command as a new session leader, so a background server leaves the
+// run's process group at once; the tracker keeps it by its parent.
 var trackEvery = 500 * time.Millisecond
 
-// How often at most the tracker rewrites its record.
 const trackSaveEvery = time.Second
 
-// The folder, under the work dir, that holds one record per running job. It sits outside the run's
-// folder, so a removal cut short cannot lose the record of what the run started.
 const activeDir = "active"
 
-// runRecord is what <WorkDir>/active/<job>.json says about a run: enough to find its processes
-// again after the runner dies.
 type runRecord struct {
 	Job     string    `json:"job"`
 	Kind    string    `json:"kind"`
@@ -48,10 +42,6 @@ type procRef struct {
 
 func refOf(p procInfo) procRef { return procRef{PID: p.PID, Start: p.Start, Comm: p.Comm} }
 
-// runTracker keeps the set of processes a run started, keyed by pid and start time. A process joins
-// when it is the leader, when its parent is a member, when its group or session is led by a member
-// and it started after the run, or when its environment names the run. A member stays a member after
-// its parent dies and launchd or init adopts it.
 type runTracker struct {
 	procs     procOS
 	every     time.Duration
@@ -60,16 +50,13 @@ type runTracker struct {
 	root      string
 	self      int
 	selfGroup int
-	// Rules a process out; a leftover's tracker uses it to keep off the runs still running.
-	skip func(procInfo) bool
+	skip      func(procInfo) bool
 
 	mu      sync.Mutex
 	rec     runRecord
 	leader  procInfo
 	members map[procKey]procInfo
-	// The members the last read of the table found running.
-	alive map[procKey]procInfo
-	// Processes whose environment was read already.
+	alive   map[procKey]procInfo
 	checked map[procKey]bool
 	dirty   bool
 	saved   time.Time
@@ -82,8 +69,6 @@ type runTracker struct {
 func newRunTracker(procs procOS, job, kind, root, file string, leaderPID int) *runTracker {
 	leader, ok := procs.lookup(leaderPID)
 	if !ok {
-		// Not reaped yet, so the table should have it; without its start time every process counts
-		// as started after the run, and the tree and the markers alone decide.
 		leader = procInfo{PID: leaderPID}
 	}
 	t := &runTracker{
@@ -101,10 +86,6 @@ func newRunTracker(procs procOS, job, kind, root, file string, leaderPID int) *r
 	return t
 }
 
-// newLeftoverTracker rebuilds the tracker of a run that is no longer running, from its record or
-// from what its folder and markers say, for the sweep to kill what is left of it. Its members count
-// only by pid and start time. With markRoot false, only the job id marks a process: a chat's folder
-// is shared by all its turns.
 func newLeftoverTracker(procs procOS, rec runRecord, file string, markRoot bool, skip func(procInfo) bool) *runTracker {
 	leader := procInfo{PID: rec.Leader.PID, Start: rec.Leader.Start, Comm: rec.Leader.Comm}
 	root := rec.Root
@@ -132,7 +113,6 @@ func newLeftoverTracker(procs procOS, rec runRecord, file string, markRoot bool,
 	return t
 }
 
-// memberKeys returns every member the tracker holds, running or not.
 func (t *runTracker) memberKeys() []procKey {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -143,7 +123,6 @@ func (t *runTracker) memberKeys() []procKey {
 	return out
 }
 
-// start polls the table until halt, and reads it again whenever a member forks.
 func (t *runTracker) start() {
 	forks := t.forkWatch()
 	go func() {
@@ -187,11 +166,8 @@ func (t *runTracker) forkWatch() forkWatch {
 	return w
 }
 
-// How many times in a row the tracker reads the table again for members it just started watching.
 const forkRereads = 5
 
-// watchForks watches the members that joined. A member may have forked between the read that found
-// it and the watch; the table is read again until a read adds no member.
 func (t *runTracker) watchForks(forks forkWatch) {
 	if forks == nil {
 		return
@@ -204,15 +180,12 @@ func (t *runTracker) watchForks(forks forkWatch) {
 	}
 }
 
-// halt stops the polling and writes the record as it stands.
 func (t *runTracker) halt() {
 	t.stopOnce.Do(func() { close(t.stop) })
 	<-t.done
 	t.save()
 }
 
-// refresh reads the table and takes in the processes that joined since. Every process started after
-// the run has its environment read once; with markers, read again.
 func (t *runTracker) refresh(markers bool) {
 	procs, err := t.procs.list()
 	if err != nil {
@@ -228,8 +201,6 @@ func (t *runTracker) refresh(markers bool) {
 	t.prune(procs)
 }
 
-// candidate rules out what can never be the run's: pid 1, the runner and its direct children (its
-// own git calls), and anything older than the run. A zombie is one only through its parent (adopt).
 func (t *runTracker) candidate(p procInfo) bool {
 	if p.key() == t.leader.key() && p.PID > 0 {
 		return true
@@ -240,10 +211,6 @@ func (t *runTracker) candidate(p procInfo) bool {
 	return t.skip == nil || !t.skip(p)
 }
 
-// adopt adds, until nothing changes, every process whose parent, group or session belongs to the run.
-// A member's child that already exited joins too while its parent has not reaped it: the session
-// leader of a `nohup cmd &` is gone in milliseconds, and its pid is what ties the group it leaves
-// behind to the run (prune keeps it while that group lives).
 func (t *runTracker) adopt(procs []procInfo) {
 	byPID := make(map[int]procInfo, len(procs))
 	for _, p := range procs {
@@ -254,7 +221,6 @@ func (t *runTracker) adopt(procs []procInfo) {
 		for _, p := range procs {
 			k := p.key()
 			if _, ok := t.members[k]; ok {
-				// Its parent and group change when it is adopted or calls setsid.
 				t.members[k] = p
 				continue
 			}
@@ -282,9 +248,6 @@ func (t *runTracker) childOfMember(p procInfo, byPID map[int]procInfo) bool {
 	return member
 }
 
-// leads tells whether id, a group or session id, is a member's pid. While a process holds that pid it
-// must be the member itself; once the member is gone, the system gives its pid to no one while its
-// group or session lives.
 func (t *runTracker) leads(id int, byPID map[int]procInfo) bool {
 	if id <= 1 || id == t.selfGroup {
 		return false
@@ -301,8 +264,6 @@ func (t *runTracker) leads(id int, byPID map[int]procInfo) bool {
 	return false
 }
 
-// scanMarkers adds the processes whose environment names the run: ones that left the tree before a
-// poll saw their parent (a double fork, nohup, setsid).
 func (t *runTracker) scanMarkers(procs []procInfo, all bool) bool {
 	added := false
 	for _, p := range procs {
@@ -332,8 +293,6 @@ func (t *runTracker) marked(pid int) bool {
 	return (t.job != "" && envHas(env, runner.RunIDEnv, t.job)) || (t.root != "" && envHas(env, "OCTOPUS_ROOT", t.root))
 }
 
-// prune drops the members that exited, except the leader and any member whose pid still names a live
-// group or session: the processes left in it are still to be adopted.
 func (t *runTracker) prune(procs []procInfo) {
 	seen := make(map[procKey]bool, len(procs))
 	groups := map[int]bool{}
@@ -349,7 +308,7 @@ func (t *runTracker) prune(procs []procInfo) {
 		case seen[k] && !m.Zombie:
 			t.alive[k] = m
 		case k == t.leader.key() || groups[k.PID]:
-			// Kept: see above.
+			// Its pid still names a live group or session whose processes are still to be adopted.
 		default:
 			delete(t.members, k)
 			t.dirty = true
@@ -362,7 +321,6 @@ func (t *runTracker) prune(procs []procInfo) {
 	}
 }
 
-// Members returns the members the last read of the table found running, by pid.
 func (t *runTracker) Members() []procInfo {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -374,7 +332,6 @@ func (t *runTracker) Members() []procInfo {
 	return out
 }
 
-// Snapshot returns the record as it would be written now.
 func (t *runTracker) Snapshot() runRecord {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -416,7 +373,6 @@ func (t *runTracker) saveLocked() {
 	t.dirty = false
 }
 
-// removeRecord drops the record once nothing of the run is left.
 func (t *runTracker) removeRecord() {
 	if t.file == "" {
 		return
@@ -426,7 +382,6 @@ func (t *runTracker) removeRecord() {
 	}
 }
 
-// survivorList names the processes a kill left, for the run's warning.
 func survivorList(left []procInfo) string {
 	parts := make([]string, 0, len(left))
 	for _, p := range left {

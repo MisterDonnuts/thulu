@@ -1,8 +1,7 @@
 package envmetrics
 
-// Restores preserve IDs and review status verbatim; the create paths mint IDs and force
-// proposed/discovered.
-// Reuse the create paths' column constants so a new column breaks compilation here.
+// Restores keep IDs and review status verbatim. Reuse the create paths' column constants so a new
+// column breaks compilation here.
 
 import (
 	"context"
@@ -63,8 +62,6 @@ func (s *Store) ImportCustomMetric(ctx context.Context, m Metric) error {
 	return nil
 }
 
-// Panels are written verbatim, not through fillPanelIDs, so restored panels keep their exported
-// ids.
 func (s *Store) ImportDashboard(ctx context.Context, d Dashboard) error {
 	if d.ID == "" || d.EnvironmentID == "" {
 		return apperr.Invalid("envmetrics.errors.import_dashboard_ids_required")

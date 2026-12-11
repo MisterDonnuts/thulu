@@ -11,9 +11,9 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-# linux/arm64 runs under QEMU on the amd64 runners, about 18 extra minutes on the images job. It is
-# published because amd64 images on Apple Silicon need Rosetta: under QEMU, the emulator Docker falls
-# back to, Claude Code crashes or hangs. internal/initwizard/execute.go keeps the same list.
+# arm64 is published because amd64 images on Apple Silicon need Rosetta: under
+# QEMU, which Docker falls back to, Claude Code crashes or hangs.
+# internal/initwizard/execute.go keeps the same list.
 env:
   IMAGE_PLATFORMS: linux/amd64,linux/arm64
 
@@ -42,7 +42,7 @@ jobs:
           seen_deadline=$(( $(date +%s) + 10*60 ))
           seen=""
           want_tree=""
-          declare -A rejected=()   # PR run id → why it does not count
+          declare -A rejected=()
 
           # A failed lookup rejects that run for good: falling back to the push run is slower but
           # never wrong, and avoids a retry storm on the API rate limit.
@@ -489,9 +489,11 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          role-to-assume: ${{ vars.AWS_RELEASE_ROLE_ARN }}
+          # A secret, not a variable: the log prints a step's inputs, and the ARN holds the account id.
+          role-to-assume: ${{ secrets.AWS_RELEASE_ROLE_ARN }}
           role-session-name: octopus-release-${{ github.run_id }}
           aws-region: us-east-1
+          mask-aws-account-id: true
 
       - name: Log in to GitHub Container Registry
         env:
@@ -629,10 +631,7 @@ jobs:
           awk "/^## \[${VERSION}\]/{found=1; next} found && /^## \[/{exit} found{print}" CHANGELOG.md > release-notes.md
           test -s release-notes.md || { echo "::error::CHANGELOG.md has no entry for ${VERSION}"; exit 1; }
 
-      # Software Bill of Materials (SPDX JSON) for the source tree, with the
-      # same syft version the Makefile pins. Each image's own SBOM comes from
-      # its job (sbom-* artifacts) and is also attached to the image as a
-      # signed attestation.
+      # Source-tree SBOM, with the same syft version the Makefile pins.
       - name: Generate source SBOM (SPDX JSON)
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
@@ -644,9 +643,8 @@ jobs:
           upload-release-assets: false
 
       # One checksums file over every binary and archive, signed keylessly.
-      # install.sh verifies this signature (identity: this workflow at a v*
-      # tag) and then the line of the file it downloads. The per-binary .sha256
-      # files are published too.
+      # install.sh verifies this signature (identity: this workflow at a v* tag),
+      # then the line of the file it downloads.
       - name: Checksums + signature
         id: sums
         run: |

@@ -81,21 +81,11 @@ import Menu from "./Menu.astro";
 </aside>
 
 <style is:global>
-  /* ════════════════════════════════════════════════════════════════════
-   AGENT CHATS PANEL — the feed and composer are lib/chat/ over
-   styles/primitives/chat.css; this file only docks the panel.
-   ════════════════════════════════════════════════════════════════════ */
-  /* How much this panel adds to the page offset the sidebar computes. Driven
-     by `data-chat` on <html> (set by openDrawer/closeDrawer) rather than
-     `:root:has(…)`, to match the mechanism the rail already uses. Expanded,
-     the panel covers the page instead of pushing it. */
   @media (min-width: 1100px) {
     html[data-chat="open"] {
       --drawer-push: 400px;
     }
   }
-  /* The top bar spans the whole viewport, above both the rail and this panel:
-     the negative margin cancels exactly what the body pads by. */
   .header {
     margin-left: calc(-1 * (var(--sb-cur) + var(--drawer-push)));
     transition: margin-left var(--dur-normal) var(--ease-out);
@@ -137,7 +127,6 @@ import Menu from "./Menu.astro";
     max-width: calc(100vw - var(--s-8));
   }
 
-  /* ── chat list rows (rendered into the sidebar's slot) ── */
   .chat-rows {
     flex: 1;
     min-height: 0;
@@ -190,8 +179,8 @@ import Menu from "./Menu.astro";
   const toast = makeToast(4000);
 
   (function () {
-    // chat-rows, chat-new-btn and #sb-chat-badge are rendered by Sidebar.astro; the layout mounts
-    // it before this script runs.
+    // chat-rows, chat-new-btn and #sb-chat-badge are rendered by Sidebar.astro, mounted before this
+    // script runs.
     const unreadBadge = document.getElementById("sb-chat-badge") as HTMLElement | null;
     const drawer = document.getElementById("chat-drawer") as HTMLElement;
     const pane = document.getElementById("chat-pane") as HTMLElement;
@@ -233,7 +222,6 @@ import Menu from "./Menu.astro";
       unread: new ChatUnread(store),
       showArchived: false,
       conv: null as ChatConversation | null,
-      // A new chat before its first message: the agent picked and the task it will carry.
       draft: null as null | {
         agent: string;
         taskId: string;
@@ -265,16 +253,14 @@ import Menu from "./Menu.astro";
       return !!c?.delegated_by && !!c.delegated_until && Date.parse(c.delegated_until) > Date.now();
     }
 
-    // Task and thread chats take turns from other people's comments, so they never act for
-    // anyone (the daemon refuses it too). Only a person's own chat may change its task.
+    // Task and thread chats take turns from other people's comments, so they never act for anyone
+    // (the daemon refuses it too).
     function looseChat(c: ChatInfo): boolean {
       return !c.task_id && !c.thread_id;
     }
     function relinkable(c: ChatInfo): boolean {
       return c.created_by !== "system" && !c.thread_id;
     }
-
-    // ── sidebar rows ──
 
     function shortTime(iso: string): string {
       if (!iso) return "";
@@ -323,7 +309,6 @@ import Menu from "./Menu.astro";
       return now.getTime() - d.getTime() < 7 * 86400_000 ? 1 : 2;
     }
 
-    // The sidebar's search keeps the rows whose title, agent or last message hold every word.
     function matches(c: ChatInfo): boolean {
       const words = state.query.toLowerCase().split(/\s+/).filter(Boolean);
       if (!words.length) return true;
@@ -430,8 +415,6 @@ import Menu from "./Menu.astro";
       }
     }
 
-    // ── header and context bar ──
-
     function renderHead() {
       const c = activeChat();
       titleBtn.textContent = c ? chatTitle(c) : t("chat.new.title");
@@ -481,7 +464,6 @@ import Menu from "./Menu.astro";
           );
         }
       } else if (state.draft?.taskId) {
-        // A blank draft shows no bar: the task gets linked once the chat exists, or by a #.
         parts.push(taskChipFor(state.draft.taskId, undefined, true));
       }
       ctxEl.innerHTML = parts.join("");
@@ -551,7 +533,6 @@ import Menu from "./Menu.astro";
       }
     }
 
-    // A # with the chat still free of a task makes that task the chat's.
     function onTaskPicked(task: TaskPick) {
       const c = activeChat();
       if (c) {
@@ -564,9 +545,6 @@ import Menu from "./Menu.astro";
       }
     }
 
-    // ── commands ──
-
-    // A draft has no chat to reset, archive or delegate yet; asking for a task creates it first.
     function commands(c: ChatInfo | undefined): ComposerCommand[] {
       const task: ComposerCommand = {
         id: "task",
@@ -607,8 +585,6 @@ import Menu from "./Menu.astro";
       if (id === "reset") return void resetChat();
       if (id === "archive") return void archiveChat();
     }
-
-    // ── mounting a conversation ──
 
     function leaveConversation() {
       if (state.activeChatId && state.conv)
@@ -682,11 +658,9 @@ import Menu from "./Menu.astro";
       renderRows();
     }
 
-    // Suggestions carry the task as #id, so a click writes text the agent can resolve.
     async function suggestions(): Promise<string[]> {
       const picks = await loadTaskPicks();
       const blocked = picks.filter((p) => p.status === "blocked").slice(0, 2);
-      // The task shows as the chip a # makes; a click writes the plain #id back (data-ref).
       const withTask = (key: string, p: TaskPick) => {
         const id = "#" + chatShortID(p.id);
         const chip = `<span class="cx-it" data-ref="${esc(id)}" title="${esc(p.title)}"><span class="cx-it-id">${esc(id)}</span>${esc(chatShortTitle(p.title))}</span>`;
@@ -707,7 +681,6 @@ import Menu from "./Menu.astro";
       } = {},
     ) {
       const agents = await loadChatAgents();
-      // Without a remembered agent, the one the person talked to last is the likeliest next.
       const recent = [...state.chats]
         .filter((c) => !c.archived)
         .sort((a, b) =>
@@ -770,8 +743,6 @@ import Menu from "./Menu.astro";
         return null;
       }
     }
-
-    // ── list events ──
 
     function handleEvent(type: string, ev: any) {
       if (!ev) return;
@@ -858,8 +829,6 @@ import Menu from "./Menu.astro";
         state.pollTimer = 0;
       }
     }
-
-    // ── menu: rename, delegate, reset, archive, delete ──
 
     titleBtn.addEventListener("click", async () => {
       const c = activeChat();
@@ -1007,10 +976,7 @@ import Menu from "./Menu.astro";
       closeDrawer();
     }
 
-    // ── open, close, expand ──
-
-    // The drawer persists across navigation, but the router replaces <html>'s attributes; carry
-    // data-chat over or the page loses its padding.
+    // The router replaces <html>'s attributes; carry data-chat over or the page loses its padding.
     document.addEventListener("astro:before-swap", (e: Event) => {
       const next = (e as Event & { newDocument: Document }).newDocument.documentElement;
       const chat = document.documentElement.dataset.chat;
@@ -1068,8 +1034,7 @@ import Menu from "./Menu.astro";
       void openNew();
     });
 
-    // 1100px must match the --drawer-push media query: wider, this panel pushes the page;
-    // narrower, it overlays and would cover the task drawer.
+    // 1100px must match the --drawer-push media query.
     const pushesPage = window.matchMedia("(min-width: 1100px)");
     const wouldCoverTask = () => !pushesPage.matches && !!document.querySelector("#drawer.open");
     document.addEventListener("octopus:task-drawer-open", () => {
@@ -1081,7 +1046,6 @@ import Menu from "./Menu.astro";
       closeDrawer();
     });
 
-    // A view that shows a chat outside the panel (Nuevo caso) reads it: its dot and count go.
     onReadingChat((id) => {
       if (!state.unread.clear(id)) return;
       updateUnreadBadge();

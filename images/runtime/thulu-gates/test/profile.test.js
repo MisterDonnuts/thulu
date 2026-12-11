@@ -1,6 +1,3 @@
-// The project's gate profile (THULU_GATES_PROFILE / --profile): settings Thulu keeps outside the
-// client repo, merged over .thulu/gates.json, and accept_unverified, which turns a check a person
-// accepted into "accepted" instead of an error.
 
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -57,7 +54,6 @@ test("loadProfile reads a plain profile, or the entry named like the repo's dire
   assert.equal(none.profile, null);
   assert.deepEqual(none.warnings.map((w) => w.key), ["profile_no_entry"]);
 
-  // A single entry is the run's only project, wherever the agent cloned it.
   const one = tmpFile(t, "o.json", { projects: { app: { dup_max: 2 } } });
   assert.deepEqual(loadProfile({ flag: one, root: "/tmp/elsewhere" }).profile, { dup_max: 2 });
 

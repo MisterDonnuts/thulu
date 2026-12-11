@@ -19,7 +19,6 @@ import (
 // Same name as sandbox.EnvRunInstance; the sandbox package imports this one.
 const runInstanceEnv = "OCTOPUS_RUN_INSTANCE"
 
-// carrying counts the live processes whose environment holds runInstanceEnv=inst.
 func carrying(inst string) int {
 	want := []byte(runInstanceEnv + "=" + inst)
 	n := 0
@@ -42,9 +41,6 @@ func carrying(inst string) int {
 	return n
 }
 
-// Two runs exec a detached `sleep 600` each through the exec agent, the way a run's sandbox exec
-// reaches a Kubernetes sandbox pod. Reaping run A, with the same script the daemon sends at a run's
-// end, kills A's sleep and leaves B's.
 func TestReapByRunInstanceThroughTheExecAgent(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("needs bash")
@@ -65,7 +61,6 @@ func TestReapByRunInstanceThroughTheExecAgent(t *testing.T) {
 		}, nil)
 	}
 	t.Cleanup(func() {
-		// Whatever a failing run of this test left, by its marker.
 		reap(a)
 		reap(b)
 	})
@@ -103,8 +98,6 @@ func TestReapByRunInstanceThroughTheExecAgent(t *testing.T) {
 	}
 }
 
-// After a daemon restart nobody knows which turn or run was the last: Carrying kills what carries
-// the marker under any value, and nothing that lacks it.
 func TestReapCarryingKillsEveryValueOfTheMarker(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("needs bash")
@@ -116,7 +109,6 @@ func TestReapCarryingKillsEveryValueOfTheMarker(t *testing.T) {
 	ctx := context.Background()
 	tag := fmt.Sprintf("%d-%d", os.Getpid(), time.Now().UnixNano())
 	a, b := "carry-a-"+tag, "carry-b-"+tag
-	// The bystander carries a different variable, so it can be found and cleaned up by its own.
 	const otherEnv = "OCTOPUS_REAP_TEST_BYSTANDER"
 	reap := func(env map[string]string) ExecResult {
 		return s.runCommand(ctx, ExecRequest{

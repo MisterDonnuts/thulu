@@ -13,7 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// No stage auto-advances, so a test drives every move itself.
 func kickBoard() stagepkg.Registry {
 	return stagepkg.NewSnapshot([]types.StageInfo{
 		{ID: "intake", Label: "Intake", Position: 10, Initial: true},
@@ -28,7 +27,6 @@ func kickBoard() stagepkg.Registry {
 	})
 }
 
-// The board settings the dispatcher reads (max_kick_backs) come from BoardList.
 type cappedBoards struct {
 	stagepkg.Boards
 	max int
@@ -93,16 +91,16 @@ func TestKickBackTarget(t *testing.T) {
 		from, requested, want Stage
 	}{
 		{"verify", "spec", "spec"},
-		{"verify", "intake", "intake"}, // an explicit request may name the initial stage
-		{"verify", "review", "code"},   // forward: nearest earlier work stage
-		{"verify", "verify", "code"},   // itself
-		{"verify", "shipped", "code"},  // terminal
-		{"verify", "nowhere", "code"},  // unknown
-		{"review", "", "code"},         // nearest work stage, not the nearest stage
-		{"code", "", "spec"},           // no work stage behind: KickbackDefault
-		{"spec", "", ""},               // only the initial stage behind
-		{"intake", "", ""},             // nothing behind
-		{"ghost", "code", ""},          // unknown origin
+		{"verify", "intake", "intake"},
+		{"verify", "review", "code"},
+		{"verify", "verify", "code"},
+		{"verify", "shipped", "code"},
+		{"verify", "nowhere", "code"},
+		{"review", "", "code"},
+		{"code", "", "spec"},
+		{"spec", "", ""},
+		{"intake", "", ""},
+		{"ghost", "code", ""},
 	}
 	for _, c := range cases {
 		if got := kickBackTarget(reg, c.from, c.requested); got != c.want {
@@ -110,7 +108,6 @@ func TestKickBackTarget(t *testing.T) {
 		}
 	}
 
-	// A stage that may be skipped is never a fallback.
 	skippy := stagepkg.NewSnapshot([]types.StageInfo{
 		{ID: "intake", Label: "Intake", Position: 10, Initial: true},
 		{ID: "code", Label: "Code", Position: 20},
@@ -181,7 +178,6 @@ func TestKickBackLimitCountsChangesRequested(t *testing.T) {
 		t.Errorf("auditor after one auditor and one change request: %q/%q, want verify/blocked", after.Stage, after.Status)
 	}
 
-	// Over the cap, a change request blocks in place too.
 	d2, store2 := newKickDispatcher(t, 1)
 	tk2 := createIn(t, store2, "verify", "")
 	auditorKickBack(t, d2, store2, tk2, "code")
@@ -285,12 +281,10 @@ func TestStageVerdictKickBackSkipsAuditorAndCounts(t *testing.T) {
 	if n := len(eventsOf(t, store, tk.ID, EventAuditorVerdict)); n != 0 {
 		t.Errorf("%d auditor_verdict events, want none", n)
 	}
-	// One line for people; the target stage reads the body in its brief.
 	if c := lastComment(t, store, tk.ID); strings.Contains(c, "TC-2 fails") || !strings.Contains(c, "gates_failed") {
 		t.Errorf("kick-back note = %q, want the reason without the quoted body", c)
 	}
 
-	// The verdict's send-back counts against max_kick_backs.
 	tk = moveTo(t, store, tk.ID, "verify")
 	run.Instance = "qa-task-" + tk.ID + "-verify-2"
 	if again := runVerdict(t, d, store, tk, run); again.Stage != "verify" || again.Status != StatusBlocked {
@@ -298,9 +292,6 @@ func TestStageVerdictKickBackSkipsAuditorAndCounts(t *testing.T) {
 	}
 }
 
-// A single-round reason (branch_behind) sends the task back once; the same stage sending it back
-// again for the same reason blocks it there instead, under a board cap that would allow it. Another
-// reason, and gates_failed twice, still move. A person's relaunch resets the count.
 func TestStageVerdictSameSingleRoundReasonTwiceBlocks(t *testing.T) {
 	d, store := newKickDispatcher(t, 5)
 	tk := createIn(t, store, "verify", "")
@@ -346,7 +337,6 @@ func TestStageVerdictSameSingleRoundReasonTwiceBlocks(t *testing.T) {
 	}
 }
 
-// The block note is one line; the body stays in the stage_verdict report and the brief.
 func TestStageVerdictBlockNamesTheReason(t *testing.T) {
 	d, store := newKickDispatcher(t, 0)
 	tk := createIn(t, store, "verify", "")
@@ -356,8 +346,6 @@ func TestStageVerdictBlockNamesTheReason(t *testing.T) {
 		t.Fatalf("block verdict: %q/%q", after.Stage, after.Status)
 	}
 	got, _ := store.Get(t.Context(), tk.ID)
-	// The system's block note names the reason; the stop thread carries what the agent asks (here,
-	// with no ask, the verdict's first sentence), written as the agent.
 	var note, stop *Comment
 	for i := range got.Comments {
 		switch c := &got.Comments[i]; {
@@ -392,7 +380,6 @@ func TestStageVerdictContinueAndIgnored(t *testing.T) {
 		t.Errorf("continue not recorded: %v", v)
 	}
 
-	// A failed run, a continuation and a stage without agent_verdict ignore the file.
 	failed := auditedRun{Agent: "qa", Instance: "i4", Exit: 1, OutputDir: writeVerdict(t, verdictKickBackBody)}
 	cont2 := auditedRun{Agent: "qa", Instance: "i5", NoAdvance: true, OutputDir: failed.OutputDir}
 	for _, run := range []auditedRun{failed, cont2} {
@@ -410,8 +397,6 @@ func TestStageVerdictContinueAndIgnored(t *testing.T) {
 	}
 }
 
-// A clean exit with no verdict, an unreadable one or a verdict a stage agent may not give (asking for
-// more turns) blocks the task where it is: in a stage whose agent decides, no decision is not a pass.
 func TestStageVerdictMissingOrMalformedBlocks(t *testing.T) {
 	cases := map[string]string{
 		"missing":          "",
@@ -445,8 +430,6 @@ func TestStageVerdictMissingOrMalformedBlocks(t *testing.T) {
 	}
 }
 
-// On a real task the runner's outputs upload failed, so verdict.md never reached the daemon. The block
-// says the verdict was lost in delivery instead of blaming the agent for not writing it.
 func TestStageVerdictLostInDeliveryBlocksWithoutBlamingTheAgent(t *testing.T) {
 	for name, rep := range map[string]RunnerReport{
 		"upload failed":  {OutputsError: "413 Request Entity Too Large"},
@@ -472,7 +455,6 @@ func TestStageVerdictLostInDeliveryBlocksWithoutBlamingTheAgent(t *testing.T) {
 			}
 		})
 	}
-	// Another run's delivery problem does not excuse this one.
 	d, store := newKickDispatcher(t, 0)
 	tk := createIn(t, store, "verify", "")
 	d.RecordRunnerReport(t.Context(), tk.ID, RunnerReport{Runner: "mac", RunID: "runner-j0", Instance: "older", OutputsError: "boom"})
@@ -482,7 +464,6 @@ func TestStageVerdictLostInDeliveryBlocksWithoutBlamingTheAgent(t *testing.T) {
 	}
 }
 
-// Through postStageRun: the auditor does not run and the stage does not advance.
 func TestStageVerdictMissingDoesNotAdvance(t *testing.T) {
 	reg := stagepkg.NewSnapshot([]types.StageInfo{
 		{ID: "intake", Label: "Intake", Position: 10, Initial: true},
@@ -561,7 +542,6 @@ func TestNeedsMoreTurnsCountsPerStageEntry(t *testing.T) {
 		t.Fatalf("three runs in this entry should hit the limit: %q", c)
 	}
 
-	// Sent back and returned: the stage gets its relaunches again.
 	_ = store.RecordEvent(ctx, tk.ID, EventStageEntered, "", "auditor", "",
 		map[string]string{"from": "review", "to": "verify", "via": ViaKickBack})
 	_ = store.RecordEvent(ctx, tk.ID, EventAgentRunStarted, "r", "agent:qa", "", started)

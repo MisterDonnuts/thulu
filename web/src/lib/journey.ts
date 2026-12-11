@@ -1,10 +1,3 @@
-// The journey chart at the top of Activity, drawn as the Task View Lab draws it: one node per board
-// column with how many times the task went there, the column it is in now with a halo and a Now
-// badge, forward hops as arrows (a hop that skipped columns as a dashed arc underneath), returns as
-// half-circles underneath (warn when an agent sent it back, violet when a person did) labelled with
-// the rounds they opened, and badges over a column for its questions, stops and failed runs. Every
-// node and arrow carries a native tooltip.
-
 import { t } from "../i18n";
 import type { RunInfo } from "./activity";
 import type { Visit } from "./rounds";
@@ -27,15 +20,11 @@ export interface JourneyInput {
   visits: readonly Visit[];
   runs: readonly RunInfo[];
   questions: readonly JourneyQuestion[];
-  // The stage each stop for a person happened in (task_blocked events).
   stops: readonly string[];
-  // The column the task is in now, and whether an agent runs there.
   current: string;
   running: boolean;
   now: number;
-  // The drawer's width: the chart is as wide as the drawer leaves, never under 780px.
   width: number;
-  // Why each round after the first started, by round: "who · reason".
   whys?: ReadonlyMap<number, string>;
 }
 
@@ -91,7 +80,6 @@ const Y = 92;
 const R = 13;
 const FAILED = new Set(["failed", "not_started", "out_of_turns"]);
 
-// A column's label in lines of at most 13 characters, broken at spaces.
 export function labelLines(label: string): string[] {
   const lines: string[] = [];
   for (const w of label.split(" ").filter(Boolean)) {
@@ -102,8 +90,6 @@ export function labelLines(label: string): string[] {
   return lines;
 }
 
-// What happened in one column: visits, time, questions (and how many held the task), stops,
-// failed runs and moves a person made out of it.
 function tally() {
   return { visits: 0, ms: 0, questions: 0, waited: 0, stops: 0, fails: 0, moved: 0 };
 }
@@ -143,7 +129,6 @@ export function journeyModel(input: JourneyInput): JourneyModel | null {
     if (p && FAILED.has(r.state)) p.fails++;
   }
 
-  // Transitions between consecutive visits, merged by their ends and by who made a return.
   const byKey = new Map<string, JourneyHop>();
   input.visits.forEach((v, i) => {
     if (!i) return;
@@ -191,7 +176,6 @@ export function journeyModel(input: JourneyInput): JourneyModel | null {
   return { W, running: input.running, height, Y, R, nodes, hops, x, idx };
 }
 
-// "15 min" under an hour, "2 h 05" above.
 export function spanText(ms: number): string {
   const m = Math.round(ms / 60000);
   return m < 60
@@ -252,7 +236,6 @@ export function journeySvgHTML(m: JourneyModel): string {
       svg += `<g class="hop fwd skip"><title>${esc(`${tip} · ${t("lib.journey.tip.skipped", { stages: skipped })}`)}</title><path d="M ${n2(x1 + 3)} ${Y + R + 2} A ${n2(rx)} ${ry} 0 0 0 ${n2(x2 - 3)} ${Y + R + 2}" marker-end="url(#ah-fwd)"/><text x="${n2((x1 + x2) / 2)}" y="${Y + R + ry + 14}" class="cnt">${esc(t("lib.journey.skipped", { count: h.rounds.length }))}</text></g>`;
     }
   }
-  // Returns, widest first so the narrow ones draw on top.
   const seen = new Map<string, number>();
   const span = (h: JourneyHop) => m.idx(h.from) - m.idx(h.to);
   for (const h of m.hops.filter((h) => h.back).sort((a, b) => span(b) - span(a))) {
@@ -312,7 +295,6 @@ function legendHTML(): string {
   return `<div class="ar-legend ar-jl"><span><b class="ar-lg-n">7</b> ${esc(t("lib.journey.legend.times"))}</span><span><span class="ar-lg-line agent"></span> ${esc(t("lib.journey.legend.agent_back"))}</span><span><span class="ar-lg-line person"></span> ${esc(t("lib.journey.legend.person_back"))}</span><span>${bi("q", "help")} ${esc(t("lib.journey.legend.questions"))}</span><span>${bi("blk", "stop")} ${esc(t("lib.journey.legend.stops"))}</span><span>${bi("fail", "x")} ${esc(t("lib.journey.legend.fails"))}</span><span>${esc(t("lib.journey.legend.round"))}</span></div>`;
 }
 
-// The chart in its card, with the legend under it. Empty when the board has no columns to draw.
 export function journeyHTML(input: JourneyInput): string {
   const m = journeyModel(input);
   if (!m) return "";

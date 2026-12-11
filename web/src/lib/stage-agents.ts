@@ -95,7 +95,6 @@ export function newTaskAgentsText(
   return t("lib.stage_agents.new_copies", { list: list.join(" · ") });
 }
 
-// A blocked card is sent at once so the daemon's refusal shows now, not after an Undo window.
 export function holdsForUndo(agent: string, blocked: boolean): boolean {
   return agent !== "" && !blocked;
 }

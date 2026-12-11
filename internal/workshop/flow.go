@@ -15,12 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A flow installs a board: its columns with their flags, the task types with the stages each
-// skips, and the agent of each column and of each type. The agents and skills it names install
-// with it. The board remembers the flow, its revision and the hash of what was written, so a later
-// catalog revision reads as an update and a board edited since reads as a conflict, the same as
-// agents and skills.
-
 const KindFlow = "flow"
 
 const flowFile = "flow.json"
@@ -36,8 +30,7 @@ type FlowItem struct {
 	Board        FlowBoardDef
 	Stages       []FlowStage
 	Types        []FlowType
-	// flow.json as shipped, for the Workshop's detail view.
-	Raw []byte
+	Raw          []byte
 }
 
 type FlowBoardDef struct {
@@ -45,13 +38,10 @@ type FlowBoardDef struct {
 	MaxKickBacks int    `json:"max_kick_backs,omitempty"`
 }
 
-// A column. The label comes from labels[locale], then labels["en"], then the stage catalog
-// (stagepkg.labels.<id>), so ids the daemon already names need no labels here.
 type FlowStage struct {
 	types.StageInfo
-	Labels map[string]string `json:"labels,omitempty"`
-	// Shadows StageInfo's field so each approval can carry its labels per locale.
-	RequiredApprovals []FlowApproval `json:"required_approvals,omitempty"`
+	Labels            map[string]string `json:"labels,omitempty"`
+	RequiredApprovals []FlowApproval    `json:"required_approvals,omitempty"`
 }
 
 // Not types.ApprovalRequirement: its UnmarshalJSON would swallow the labels.
@@ -104,7 +94,6 @@ func loadFlow(fsys fs.FS, name string) (FlowItem, error) {
 	return f, nil
 }
 
-// The shape only; whether the agents exist is checked against the whole catalog (checkFlows).
 func (f *FlowItem) validate() error {
 	spec := f.Spec(i18n.SourceLocale, nil, nil)
 	info := spec.Info
@@ -118,7 +107,6 @@ func (f *FlowItem) validate() error {
 	return stagepkg.ValidateBoardTypes(spec.Stages, spec.Types)
 }
 
-// AgentNames lists every agent the flow assigns, columns first, without repeats.
 func (f *FlowItem) AgentNames() []string {
 	var out []string
 	add := func(name string) {
@@ -145,7 +133,6 @@ func (f *FlowItem) StageIDs() []string {
 	return out
 }
 
-// Every agent a flow assigns must ship in the catalog and accept the stage it gets.
 func (s *Set) checkFlows() error {
 	for i := range s.Flows {
 		f := &s.Flows[i]
@@ -193,15 +180,12 @@ func sortedStages(m map[types.Stage]string) []types.Stage {
 	return out
 }
 
-// FlowSpec is the board a flow writes, in one locale.
 type FlowSpec struct {
 	Info   stagepkg.BoardInfo
 	Stages []types.StageInfo
 	Types  []stagepkg.TaskTypeInfo
 }
 
-// Spec renders the flow in locale. renames maps a catalog agent to the name it was installed as
-// (a copy); an agent in missing is not in the workspace, so its columns and types get none.
 func (f *FlowItem) Spec(locale string, renames map[string]string, missing map[string]bool) FlowSpec {
 	agent := func(name string) string {
 		if missing[name] {
@@ -253,8 +237,6 @@ func (ft *FlowType) render(locale string, agent func(string) string, missing map
 	t.Skips = append([]types.Stage{}, t.Skips...)
 	t.Agents = nil
 	for st, name := range ft.Agents {
-		// A type that names a missing agent leaves the column to its default rather than
-		// clearing it: the person skipped installing the agent, not the column.
 		if name != "" && missing[name] {
 			continue
 		}
@@ -286,9 +268,6 @@ func stageLabel(byLocale map[string]string, locale string, id types.Stage) strin
 	return string(id)
 }
 
-// FlowHash covers what decides how tasks flow: column ids and order, flags, approvals, default
-// agents, the kick-back cap, task types with their skips and agents. Labels, colors and icons are
-// left out, so renaming a column is not an edit that blocks the next update.
 func FlowHash(maxKickBacks int, stages []types.StageInfo, tt []stagepkg.TaskTypeInfo) string {
 	type typeShape struct {
 		ID      string                 `json:"id"`
@@ -317,7 +296,6 @@ func FlowHash(maxKickBacks int, stages []types.StageInfo, tt []stagepkg.TaskType
 		}
 		shape.Types = append(shape.Types, typeShape{ID: ty.ID, Default: ty.Default, Skips: skips, Agents: agents})
 	}
-	// Same fallback as defHash: these types always marshal.
 	raw, err := json.Marshal(shape)
 	if err != nil {
 		return ""
@@ -326,7 +304,6 @@ func FlowHash(maxKickBacks int, stages []types.StageInfo, tt []stagepkg.TaskType
 	return hex.EncodeToString(sum[:])
 }
 
-// What of a column decides how tasks flow: the column without its label, color and position.
 func stageShape(st types.StageInfo) types.StageInfo {
 	st.Label, st.Color, st.Position, st.Virtual = "", "", 0, false
 	approvals := make([]types.ApprovalRequirement, 0, len(st.RequiredApprovals))

@@ -5,7 +5,6 @@ import { t } from "../i18n.js";
 /** @typedef {{ file: string, duration: number, step: number }} Entry  duration in ms */
 /** @typedef {{ step: number, ms: number, reason: string, cut: boolean }} Gap  a wait of the app */
 
-/** Waiting cut out of the video, by step. @param {Gap[]} gaps @returns {Map<number, number>} */
 export function cutByStep(gaps = []) {
   const out = new Map();
   for (const g of gaps) if (g.cut) out.set(g.step, (out.get(g.step) || 0) + g.ms);
@@ -19,7 +18,6 @@ export class Reel {
     this.gaps = gaps;
   }
 
-  /** Total waiting cut out of the video, in ms, and in how many places. */
   get cut() {
     const cut = this.gaps.filter((g) => g.cut);
     return { ms: cut.reduce((s, g) => s + g.ms, 0), count: cut.length };
@@ -33,7 +31,6 @@ export class Reel {
     return this.segments.reduce((sum, s) => sum + (s.end - s.start), 0);
   }
 
-  /** Each frame with how long it stays on screen, in output order. @returns {Entry[]} */
   entries() {
     const out = [];
     for (const seg of this.segments) {
@@ -47,7 +44,6 @@ export class Reel {
     return out;
   }
 
-  /** Chapters by step; a step that had waiting cut carries waitMs on its first chapter. */
   chapters() {
     const out = [];
     let at = 0;
@@ -67,7 +63,6 @@ export class Reel {
     return out;
   }
 
-  /** Output ms spent on each step. @returns {Map<number, number>} */
   stepDurations() {
     const out = new Map();
     for (const seg of this.segments) out.set(seg.step, (out.get(seg.step) || 0) + (seg.end - seg.start));
@@ -83,7 +78,6 @@ export class Reel {
   }
 }
 
-/** The frame on screen at output time t (ms) in a list of entries. @param {Entry[]} entries */
 export function frameAt(entries, t) {
   let at = 0;
   for (const e of entries) {
@@ -94,9 +88,7 @@ export function frameAt(entries, t) {
 }
 
 /**
- * ffmpeg concat-demuxer script for a list of entries. Each image is shown for
- * its duration; the last line is repeated because the demuxer ignores the
- * duration of the final entry.
+ * The last line is repeated because the concat demuxer ignores the duration of the final entry.
  * @param {Entry[]} entries
  */
 export function concatScript(entries) {
@@ -109,9 +101,6 @@ export function concatScript(entries) {
 }
 
 /**
- * Two reels of the same take, played side by side, stay in step: for every
- * step, the shorter side holds its last frame until the longer one finishes.
- * A step one side never reached shows that side frozen where it stopped.
  * @returns {{ left: Entry[], right: Entry[], chapters: {step:number,label:string,start:number,end:number}[] }}
  */
 export function align(leftReel, rightReel) {
@@ -140,7 +129,6 @@ export function align(leftReel, rightReel) {
     lastL = out.left.at(-1).file;
     lastR = out.right.at(-1).file;
     const chapter = { step, label: labels.get(step) || `step ${step + 1}`, start: at, end: at + target };
-    // Each side says how long it waited, so the reviewer sees which side was slow.
     if (waitL.has(step) || waitR.has(step)) Object.assign(chapter, { waitLeft: waitL.get(step) ?? 0, waitRight: waitR.get(step) ?? 0 });
     out.chapters.push(chapter);
     at += target;

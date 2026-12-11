@@ -1,4 +1,5 @@
-/* Global, not component-scoped: markup rendered at runtime via innerHTML never carries Astro's data-astro-cid-* attribute. */
+/* Global: markup rendered at runtime via innerHTML never carries Astro's data-astro-cid-*
+   attribute. */
 
 @import "./primitives/button.css";
 @import "./primitives/kbd.css";

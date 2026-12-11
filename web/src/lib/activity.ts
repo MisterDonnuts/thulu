@@ -3,7 +3,6 @@ import { DEV_AUTHOR } from "./person";
 import { formatSeconds } from "./time";
 import { groupThreads, type Thread, type ThreadComment } from "./threads";
 
-// No "system" filter: those rows live in the History tab. A stored "system" reads as "all".
 export type ActivityFilter = "all" | "comments" | "runs";
 export const ACTIVITY_FILTERS: readonly ActivityFilter[] = ["all", "comments", "runs"];
 export const FILTER_KEY = "octopus.activity.filter";
@@ -251,8 +250,6 @@ export function classifyEvent(kind: string): SystemKind | null {
     case "stage_skip_added":
     case "stage_skip_removed":
       return "other";
-    // stage_skipped stays out: the daemon writes a note for every column it passes over, and the
-    // note already says why.
     default:
       return null;
   }
@@ -356,9 +353,6 @@ export function isOpenThread<C extends StreamComment>(th: Thread<C>): boolean {
   return th.replies.length > 0 && !th.root.resolved_at;
 }
 
-// Open threads, leaving out the ones rooted at an agent question: those live in the Questions
-// block, which counts the ones still waiting on its own. Counting them here showed "5 open" on a
-// task whose five questions were all answered.
 export function openThreadCount<C extends StreamComment>(
   comments: C[],
   isQuestion: (rootID: string) => boolean = () => false,
@@ -371,8 +365,6 @@ export interface RoundGroup<T> {
   items: T[];
 }
 
-// The stream cut into rounds, oldest first. Items keep their order; an item belongs to the round
-// that was open when it started.
 export function groupByRound<T extends { at: string }>(
   items: readonly T[],
   roundAt: (at: string) => number,
@@ -590,24 +582,21 @@ export function isViewer(signature: string | undefined, viewer?: Viewer | null):
   return !!a && !!viewer && [viewer.name, viewer.email, viewer.id].some((v) => v && v === a);
 }
 
-// inSentence: the label goes inside a sentence ("last run … by you"), so the viewer reads in
-// lower case where the language asks for it.
 export function authorLabel(
   c: { author?: string; source?: string },
   viewer?: Viewer | null,
   opts: { inSentence?: boolean } = {},
 ): string {
   const raw = (c.author ?? "").trim();
-  // An operator API key signs as "key:<name>"; the person reads the key's name. The prefix keeps a
-  // key named after a person or an agent from reading as them, so it is never "you".
+  // An operator API key signs as "key:<name>". The prefix keeps a key named after a person or an
+  // agent from reading as them, so it is never "you".
   if (raw.startsWith("key:")) return raw.slice("key:".length).trim() || t("lib.activity.someone");
-  // A test case run records an agent as "agent:<name>"; the person reads the name.
   const a = raw.startsWith("agent:") ? raw.slice("agent:".length) : raw;
   if (isViewer(a, viewer))
     return opts.inSentence ? t("lib.activity.you_in_sentence") : t("lib.activity.you");
   if (raw.startsWith("agent:")) return a || t("lib.activity.an_agent");
   if (c.source === "automation" && (!a || a === "automation")) return t("lib.activity.automation");
-  // The daemon signs its own comments "octopus" (approval threads, agent pauses): the product's name.
+  // The daemon signs its own comments "octopus".
   if (c.source === "system" && (!a || a === "octopus" || a === "system"))
     return t("lib.activity.octopus");
   if (a && !(a === DEV_MODE_AUTHOR && c.source === "user")) return a;

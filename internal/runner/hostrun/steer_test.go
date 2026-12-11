@@ -27,7 +27,6 @@ func queueOf(t *testing.T, root string) string {
 	return string(b)
 }
 
-// Case 35: the append follows the driver's protocol.
 func TestAppendSteer(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -68,7 +67,6 @@ func TestAppendSteer(t *testing.T) {
 	}
 }
 
-// A lock nobody releases gives up after the same 5 s as the Docker launcher.
 func TestAppendSteerGivesUpOnAStuckLock(t *testing.T) {
 	t.Parallel()
 	root := steerRoot(t)
@@ -83,7 +81,6 @@ func TestAppendSteerGivesUpOnAStuckLock(t *testing.T) {
 	}
 }
 
-// A job whose folder is gone has ended: the message is refused and nothing is recreated.
 func TestAppendSteerNeverCreatesTheQueue(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join(t.TempDir(), "gone")

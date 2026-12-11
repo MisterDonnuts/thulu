@@ -1,7 +1,3 @@
-// On a project whose credential is a stored PAT the daemon never hands a run a token: it answers
-// 409 api.github.errors.use_proxy, and every GitHub call goes through /internal/github-proxy with
-// the caller's own key. The daemon forwards only what github-proxy.json lists, so these tests also
-// keep that file in step with the calls server.js makes.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -213,8 +209,6 @@ test("a 409 that is not the proxy signal is an error, not a switch", async () =>
   });
 });
 
-// Every octokit method server.js calls must be in github-proxy.json with the same method and path,
-// or it works with an App token and fails on every PAT project.
 test("github-proxy.json lists every REST call server.js makes, with octokit's own route", () => {
   const used = new Set();
   for (const m of SOURCE.matchAll(/octokit\.([a-z]+)\.([a-zA-Z]+)/g)) {

@@ -27,10 +27,8 @@ const (
 	// goroutine or a log tail.
 	maxQueue = 16384
 
-	defaultMaxStreams = 1024
-	defaultMaxTopics  = 64
-	// Per-owner cap: without it one user can exhaust the global stream cap and lock every other
-	// tenant out of live updates.
+	defaultMaxStreams  = 1024
+	defaultMaxTopics   = 64
 	defaultMaxPerOwner = 32
 )
 
@@ -364,8 +362,7 @@ func (s *source) retainLocked(f Frame) {
 	if s.replay <= 0 {
 		return
 	}
-	// TypeEnd is rebuilt from s.ended at replay time; buffering it would send a late subscriber
-	// two.
+	// TypeEnd is rebuilt from s.ended at replay time; buffering it would send a late subscriber two.
 	if f.Type == TypeEnd {
 		return
 	}

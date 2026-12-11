@@ -1,5 +1,4 @@
-// Every server under tools/ carries an identical copy of this file (each Docker build sees only its
-// own dir);
+// Identical in every server under tools/ (each Docker build sees only its own dir);
 // web/scripts/i18n-tools-guard.test.mjs fails when the copies drift.
 
 import { AsyncLocalStorage } from "node:async_hooks";

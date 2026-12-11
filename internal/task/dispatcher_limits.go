@@ -12,13 +12,10 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// HourQuota decides whether a workspace may start one more agent run. It counts nothing: the hour
-// meter counts pod time while pods run, so a failed launch needs no refund.
 type HourQuota interface {
 	AdmitRun(ctx context.Context, workspaceID string) (entitlements.Admission, error)
 }
 
-// Stopping must make the launcher's OnExit callback fire as for any other exit.
 type RunKiller interface {
 	KillRun(ctx context.Context, runID string) error
 }
@@ -34,7 +31,7 @@ func (d *Dispatcher) WithRunDeadline(fn func(workspaceID string) time.Duration) 
 }
 
 // A quota that cannot be read lets the run through: a database hiccup in a billing check must not
-// stop every board. The first launch past 80% or 100% of the included hours tells people on the task.
+// stop every board.
 func (d *Dispatcher) admitRun(ctx context.Context, t *Task) (entitlements.Admission, bool) {
 	if d.quota == nil {
 		return entitlements.Admission{OK: true}, true
@@ -66,7 +63,6 @@ func hoursNotice(a entitlements.Admission) Note {
 	}
 }
 
-// The keys are spelled out so the catalog guard can see every one of them.
 func refusalNote(a entitlements.Admission) Note {
 	key := "task.comments.hours_spent"
 	switch a.Refusal {

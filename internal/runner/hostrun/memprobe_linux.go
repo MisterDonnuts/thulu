@@ -8,8 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// hostMemory reads MemAvailable from /proc/meminfo: the kernel's estimate of what it can give without
-// swapping.
 type hostMemory struct{}
 
 func (hostMemory) AvailableMB() (int64, error) {
@@ -24,8 +22,6 @@ func (hostMemory) AvailableMB() (int64, error) {
 	return kb / 1024, nil
 }
 
-// linuxSampler takes VmRSS plus VmSwap from /proc/<pid>/status: what the process holds in memory and
-// what the kernel moved to swap. It is the watcher when the run has no systemd scope.
 type linuxSampler struct{}
 
 func newHostSampler() memSampler { return linuxSampler{} }

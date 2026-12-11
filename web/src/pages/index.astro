@@ -50,7 +50,6 @@ import { t } from "../i18n";
           value="0"
           sub="—"
         />
-        <!-- Not a link: it counts agent containers, and /agents/ lists definitions, not runs. -->
         <StatTile
           id="m-agents"
           icon="bot"
@@ -113,7 +112,6 @@ import { t } from "../i18n";
   </main>
 
   <style is:global>
-    /* ── Grid ───────────────────────────────────────────────────── */
     .grid {
       display: grid;
       gap: var(--s-4);
@@ -338,8 +336,6 @@ import { t } from "../i18n";
           const ct = $("agents");
           const empty = ct.querySelector<HTMLElement>(":scope > .empty-state");
           if (agents.length === 0) {
-            // Replace any other placeholder (Loading…, offline); keeping it left the panel stuck on
-            // "Loading…".
             if (empty?.dataset.empty !== "none") {
               empty?.remove();
               ct.insertAdjacentHTML(
@@ -513,8 +509,8 @@ import { t } from "../i18n";
           });
           markStale(["m-cost", "m-rate"], fresh.usage);
           paintRate(u.rate_limit);
-          // all_time comes from the daily rollup, which retention never prunes; totals only covers
-          // kept sessions (90 days by default).
+          // all_time comes from the daily rollup, which retention never prunes; totals covers only
+          // retained sessions.
           const totals = u.all_time ?? u.totals;
           if (!totals || !totals.sessions) {
             const ct = $("usage");
@@ -644,8 +640,6 @@ import { t } from "../i18n";
         );
       }
 
-      // Skip only when this exact placeholder is the sole child: checking for any placeholder left
-      // the first "Loading…" forever.
       function showPlaceholder(ct: HTMLElement, kind: string, html: string) {
         const only = ct.childElementCount === 1 ? ct.firstElementChild : null;
         if (only instanceof HTMLElement && only.dataset.empty === kind) return;

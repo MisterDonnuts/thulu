@@ -134,8 +134,6 @@ func TestRecordAgentPRRejectsBadInput(t *testing.T) {
 	}
 }
 
-// Accepting a PR from a repo the task does not touch would route a stranger's PR review comments
-// into this tenant's automations.
 func TestRecordAgentPRRefusesAPullRequestOutsideTheTask(t *testing.T) {
 	d, store := newAgentPRDispatcher(t)
 	tk := newAgentPRTask(t, store, "proj-1")

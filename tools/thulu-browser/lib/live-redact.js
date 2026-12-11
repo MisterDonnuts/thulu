@@ -1,7 +1,3 @@
-// Blur in the live view what a person watching should not read: password fields, fields that hold a
-// secret the agent typed (data-thulu-secret, set by browser_type) and the take's redact_css.
-// The style goes in through an init script (every new document) and once into the current page, so
-// it survives navigations. A take's own blur (overlays.js installCinema) does the same while it films.
 
 const installed = new WeakMap();
 
@@ -25,8 +21,6 @@ function applyRedaction(selectors) {
 }
 
 /**
- * Idempotent per page: a second call with the same selectors does nothing; new selectors are
- * added to the page's list.
  * @param {import('playwright').Page} page
  * @param {string[]} css  extra selectors (a take's redact_css)
  */
@@ -39,7 +33,6 @@ export async function installLiveRedaction(page, css = []) {
   await page.evaluate(applyRedaction, selectors).catch(() => {});
 }
 
-/** Mark the element a secret is typed into, so the live view, screenshots and the take's video blur it. */
 export async function markSecretField(locatorOrHandle) {
   await locatorOrHandle.evaluate((el) => el.setAttribute("data-thulu-secret", "1")).catch(() => {});
 }

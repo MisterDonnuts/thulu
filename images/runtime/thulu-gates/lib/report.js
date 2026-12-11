@@ -1,19 +1,14 @@
-// report.json (contract schema 1, read by the verifier agent and the auditor) and report.md (the
-// same result for a person: one table of checks and only the findings that matter).
+// report.json is contract schema 1, read by the verifier agent and the auditor.
 
 import { t } from "./i18n.js";
 
 const MAX_BLOCKING_PER_CHECK = 30;
 const MAX_WARN_PER_CHECK = 10;
 
-// publicCheck leaves out the working fields a check keeps under a leading underscore.
 export function publicCheck(res) {
   return Object.fromEntries(Object.entries(res).filter(([k]) => !k.startsWith("_")));
 }
 
-// notVerified lists the checks whose result proves nothing: they did not finish, were skipped with
-// --skip, or depend on one that did not (coverage_new without a finished tests run). Checks left
-// out by --only and the opt-in ones nobody asked for are not listed.
 export function notVerified(checks, selection) {
   const out = [];
   for (const c of checks) {
@@ -23,15 +18,10 @@ export function notVerified(checks, selection) {
   return out;
 }
 
-// isUnverified is a check that ended without a result: it did not finish, or it was skipped because
-// what it depends on did not.
 export function isUnverified(c) {
   return c.status === "error" || (c.status === "skip" && Boolean(c.metrics?.not_verified));
 }
 
-// applyAcceptance turns the unverified checks a person accepted in the project's profile into
-// "accepted": they keep their summary, carry the reason, never block and do not fail the verdict.
-// A check with blocking findings is never accepted: those findings are real. It returns copies.
 export function applyAcceptance(checks, accepted = {}) {
   return checks.map((c) => {
     const reason = accepted[c.id];
@@ -215,7 +205,6 @@ export function renderMarkdown(report) {
   const cmds = report.checks.filter((c) => c.command);
   if (cmds.length) {
     L.push("", `## ${t("report.reproduce")}`, "", "```sh");
-    // report.json keeps every command in order (perf runs the same ones round after round).
     for (const c of cmds) L.push(`# ${c.id}`, ...new Set(c.command.split(" ; ")));
     L.push("```");
   }

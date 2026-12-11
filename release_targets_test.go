@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// A RELEASE_IMAGES spec contains `|`; unquoted, bash reads it as a pipe and the release target dies
-// on its first line.
 func TestReleaseTargetsParseInBash(t *testing.T) {
 	makeBin, err := exec.LookPath("make")
 	if err != nil {

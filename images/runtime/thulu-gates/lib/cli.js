@@ -1,7 +1,4 @@
-// thulu-gates CLI: `run` computes base and diff, runs the checks and writes report.json,
-// report.md and sarif/<tool>.sarif; `doctor` lists the tools each stack wants. Exit codes for
-// run: 0 pass, 1 blocking findings, 2 the tool itself failed (or a check could not run to the
-// end).
+// Exit codes of run: 0 pass, 1 blocking findings, 2 the tool failed or a check did not finish.
 
 import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -117,7 +114,6 @@ export function parseArgs(argv) {
 
 class UsageError extends Error {}
 
-// realish resolves symlinks in the part of p that exists and keeps the rest as written.
 function realish(p) {
   try {
     return realpathSync(p);
@@ -127,8 +123,6 @@ function realish(p) {
   }
 }
 
-// defaultOut is where a run without --out writes: under the temp folder TMPDIR names, which is the
-// run's own on a runner machine and /tmp in a container, so a host run's reports go away with it.
 export function defaultOut(startedAt) {
   return join(tmpdir(), "thulu-gates", stamp(new Date(startedAt)));
 }
@@ -145,7 +139,6 @@ function toolSlug(tool, id) {
   return s || id;
 }
 
-// selected decides which checks run and, for the rest, why not.
 export function selection(flags) {
   const out = new Map();
   for (const id of CHECK_IDS) {
@@ -202,15 +195,14 @@ async function runDoctor({ run, which, cwd, flags, stdout }) {
   try {
     root = await repoRoot(run, cwd);
   } catch {
-    // outside a repo: list every stack's tools
+    // Outside a repo: list every stack's tools.
   }
   const names = ["go.mod", "package.json", "pyproject.toml", "requirements.txt", "setup.py", "Cargo.toml", "pom.xml", "build.gradle", "build.gradle.kts"];
-  // The root and one level down, where monorepos keep their packages (web/, api/).
   const dirs = [""];
   try {
     for (const d of readdirSync(root, { withFileTypes: true })) if (d.isDirectory() && !d.name.startsWith(".") && d.name !== "node_modules") dirs.push(d.name);
   } catch {
-    // unreadable root: only the root markers
+    // Unreadable root: only the root markers.
   }
   const markers = dirs.flatMap((d) => names.map((n) => (d ? `${d}/${n}` : n))).filter((m) => existsSync(join(root, m)));
   const projects = detectProjects(root, markers).map((p) => ({ ...p, absDir: join(root, p.dir) }));
@@ -242,8 +234,6 @@ async function runGates({ run, which, cwd, env, flags, stdout, stderr, fetchFn, 
     base = await revParse(run, root, flags.base);
     if (!base) throw new Error(t("cli.bad_base", { ref: flags.base }));
   } else {
-    // A pod's clone holds only the task branch: without either ref, say what to pass instead of
-    // failing inside git merge-base.
     let ref = null;
     if (await revParse(run, root, `refs/remotes/origin/${branch}`)) ref = `origin/${branch}`;
     else if (await revParse(run, root, `refs/heads/${branch}`)) ref = branch;
@@ -253,23 +243,20 @@ async function runGates({ run, which, cwd, env, flags, stdout, stderr, fetchFn, 
   const head = await headSha(run, root);
   const dirty = await isDirty(run, root);
   const out = resolve(cwd, flags.out || defaultOut(startedAt));
-  // Compared through real paths: git answers the root resolved (/private/var on macOS) while
-  // --out keeps whatever symlinks the caller typed.
+  // git answers the resolved root (/private/var on macOS) while --out keeps the caller's symlinks.
   const outReal = realish(out);
   if (outReal === root || !relative(outReal, root).startsWith("..")) throw new Error(t("cli.out_contains_repo", { out }));
   mkdirSync(join(out, "sarif"), { recursive: true });
   mkdirSync(join(out, "raw"), { recursive: true });
 
   const diff = await diffAgainst(run, root, base);
-  // An --out inside the repo holds the previous run's report, SARIF and coverage as untracked
-  // files: they are this tool's output, not the task's code.
   const outRel = relative(root, outReal);
   if (!outRel.startsWith("..") && !isAbsolute(outRel)) {
     for (const f of [...diff.keys()]) if (f.startsWith(outRel + "/")) diff.delete(f);
   }
   for (const f of await dirtyFiles(run, root)) if (diff.has(f)) diff.get(f).dirty = true;
 
-  // The project's profile comes from Thulu (THULU_GATES_PROFILE), never from the client repo.
+  // The profile comes from Thulu (THULU_GATES_PROFILE), never from the client repo.
   const prof = loadProfile({ flag: flags.profile, env, root, resolvePath: (p) => resolve(cwd, p) });
   for (const w of prof.warnings) log(`thulu-gates: ${t(`cli.${w.key}`, w.vars)}`);
   const { cfg, warnings } = loadConfig({
@@ -285,7 +272,6 @@ async function runGates({ run, which, cwd, env, flags, stdout, stderr, fetchFn, 
   const projects = detectProjects(root, [...diff.keys()]);
   const stacks = [...new Set(projects.map((p) => p.stack))];
   const toolbox = createToolbox({ run, which, root });
-  // Base results and the quarantine live outside the client repo, per repo.
   const cacheDir = resolveCacheDir(flags.cacheDir, env, cwd);
   const key = await projectKey(run, root);
   const cache = createBaseCache({ dir: join(cacheDir, key), base, log });
@@ -328,10 +314,6 @@ async function runGates({ run, which, cwd, env, flags, stdout, stderr, fetchFn, 
       }
       return baseWorktree;
     },
-    // baseProjectDir is a project's directory in the base checkout, with the head's installed
-    // packages linked in (node_modules, a Python virtualenv): without them a base run fails on
-    // imports and every finding base has would count as new. null when base could not be checked
-    // out.
     async baseProjectDir(p) {
       const baseRoot = await this.baseWorktree();
       if (!baseRoot) return null;
@@ -347,8 +329,7 @@ async function runGates({ run, which, cwd, env, flags, stdout, stderr, fetchFn, 
 
   log(t("cli.start", { base: base.slice(0, 12), head: head.slice(0, 12), files: diff.size, stacks: stacks.join(", ") || "-" }));
   const sel = selection(ctx.flags);
-  // Reuse needs a clean tree: uncommitted files are not in the key, so their results would be
-  // someone else's.
+  // Reuse needs a clean tree: uncommitted files are not in the key.
   const clean = !dirty && ![...diff.values()].some((d) => d.untracked);
   const reports = createReportStore({ dir: join(cacheDir, key, "reports"), log });
   const keyOf = () => reuseKey({ head, base, version: VERSION, cfg, quarantinePath });
@@ -410,10 +391,7 @@ async function runGates({ run, which, cwd, env, flags, stdout, stderr, fetchFn, 
 
   const raw = results.map(publicCheck);
   const rerun = ran.filter((id) => !reusedIds.includes(id));
-  // A run that measured nothing new keeps the stored entry's time and folder: that is where the
-  // results came from.
   const fromStore = Boolean(entry) && !rerun.length;
-  // The tests the quarantine took in belong to the tests result they came with.
   const quarantineAdded = reusedIds.includes("tests")
     ? entry.quarantine_added || []
     : (quarantine.added || []).map((e) => ({ id: e.id, project: e.project || ".", reason: e.reason }));
@@ -457,7 +435,6 @@ async function runGates({ run, which, cwd, env, flags, stdout, stderr, fetchFn, 
   return 0;
 }
 
-// restore brings back a stored check result and writes its SARIF into this run's --out.
 function restore(ctx, stored, entry) {
   const res = { ...JSON.parse(JSON.stringify(stored)), _tools: [], _commands: [], _exitCodes: [] };
   if (res.sarif && entry.sarif?.[res.sarif] !== undefined) {
@@ -467,7 +444,6 @@ function restore(ctx, stored, entry) {
   return res;
 }
 
-// finalize fills the contract fields from what the check recorded and writes its SARIF.
 function finalize(ctx, res) {
   if (res._tools.length && !res.tool) res.tool = res._tools.map((x) => x.name).join(", ");
   if (!res.version) res.version = res._tools.map((x) => x.version).filter(Boolean).join(", ");

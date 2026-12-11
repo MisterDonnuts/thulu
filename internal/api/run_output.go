@@ -11,9 +11,8 @@ import (
 )
 
 // Returns "" rather than a relative path: filepath.Join("", id) would resolve against the daemon's
-// cwd.
-// instanceID comes from container labels, so it must be a single path element.
-// The janitor retention sweep and task teardown clean this same root.
+// cwd. instanceID comes from container labels, so it must be a single path element. The janitor
+// sweep and task teardown clean this same root.
 func runOutputDir(runsRoot, instanceID string) string {
 	if runsRoot == "" || !filepath.IsAbs(runsRoot) || !isRunInstanceName(instanceID) {
 		return ""
@@ -31,7 +30,7 @@ func (s *Server) runOutputDirOf(instanceID string) string {
 	return runOutputDir(s.runsDir, instanceID)
 }
 
-// Containers launched while the thulu.instance label was missing carry only the env and the name.
+// Containers without the thulu.instance label carry only the env and the name.
 func containerInstanceID(info dtypes.ContainerJSON) string {
 	if info.Config != nil {
 		if inst := info.Config.Labels[agent.LabelInstance]; inst != "" {

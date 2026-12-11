@@ -1,7 +1,7 @@
 package api
 
-// Only workspace admins install: every run of an agent using a skill is told its text.
-// Apply recomputes the plan against the workspace as it is then, so a stale screen cannot overwrite
+// Only workspace admins install: every run of an agent using a skill is told its text. Apply
+// recomputes the plan against the workspace as it is then, so a stale screen cannot overwrite
 // anything not picked.
 
 import (
@@ -34,8 +34,7 @@ type workshopRequest struct {
 	Bundle      json.RawMessage                `json:"bundle"`
 	Resolutions map[string]workshop.Resolution `json:"resolutions"`
 	Names       map[string]string              `json:"names"`
-	// Make the board a flow installs the workspace's default.
-	FlowDefault bool `json:"flow_default,omitempty"`
+	FlowDefault bool                           `json:"flow_default,omitempty"`
 }
 
 type workshopExportRequest struct {
@@ -148,7 +147,6 @@ func (s *Server) handleWorkshopApply(w http.ResponseWriter, r *http.Request) {
 	}
 	s.invalidateCatalog(st.Tenant)
 	if err := s.applyWorkshopFlows(r, st.Tenant, set, plan, &res, req.FlowDefault); err != nil {
-		// The agents and skills are already written: the log keeps them, and the flows that failed.
 		s.auditWorkshop(r, st.Tenant, plan, res, err)
 		writeError(w, r, statusForStoreErr(err), err)
 		return
@@ -229,7 +227,6 @@ func (s *Server) workshopEnv(ctx context.Context) (workshop.Env, error) {
 	}, nil
 }
 
-// Nil without a board store: flows then list as available and refuse to install.
 func (s *Server) flowBoards(tenant string) workshop.BoardState {
 	if s.stageAdmin == nil {
 		return nil
@@ -297,9 +294,6 @@ func (s *Server) applyWorkshopFlows(r *http.Request, tenant string, set *worksho
 	return nil
 }
 
-// auditWorkshop logs what an apply wrote. With flowErr set, a flow board failed after the agents
-// and skills were written: the flows that did not land are listed as "failed" and the entry carries
-// the error.
 func (s *Server) auditWorkshop(r *http.Request, tenant string, plan *workshop.Plan, res workshop.Result, flowErr error) {
 	if s.auditStore == nil {
 		return
@@ -326,8 +320,7 @@ func (s *Server) auditWorkshop(r *http.Request, tenant string, plan *workshop.Pl
 		i18n.Text(summaryKey, "count", count), meta)
 }
 
-// workshopAuditKey names every summary key literally so the i18n guard sees
-// them in code.
+// Every summary key is named literally so the i18n guard sees them in code.
 func workshopAuditKey(imported, partial bool) string {
 	switch {
 	case imported && partial:

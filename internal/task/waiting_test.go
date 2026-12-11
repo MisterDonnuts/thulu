@@ -8,8 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A real task in review: the refiner's flags and its question stayed open while the task went through
-// four columns. Only the review sign-off and the question review asked wait for a person.
 func TestWaitingKeepsOnlyWhatHoldsTheStageTheTaskIsIn(t *testing.T) {
 	d, store := newStageTestDispatcher(t, attentionBoard())
 	ctx := t.Context()
@@ -41,7 +39,6 @@ func TestWaitingKeepsOnlyWhatHoldsTheStageTheTaskIsIn(t *testing.T) {
 	}
 }
 
-// A stage gated by flags waits on the agent's flags: they hold the move out of it.
 func TestWaitingCountsTheFlagsWhereTheStageIsGatedByThem(t *testing.T) {
 	board := stagepkg.NewSnapshot([]types.StageInfo{
 		{ID: "intake", Label: "Intake", Position: 10, Initial: true},

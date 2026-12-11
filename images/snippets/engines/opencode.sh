@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Checked against opencode-ai 1.18.35, the pin in images/kube-agent/Dockerfile.
-# OpenCode deep-merges many config layers (auth.json orgs, global and project dirs,
-# OPENCODE_CONFIG*); oc_isolate and oc_env shut all but OPENCODE_CONFIG_CONTENT.
+# Matches the opencode-ai pin in images/kube-agent/Dockerfile. OpenCode deep-merges many config
+# layers; oc_isolate and oc_env shut all but OPENCODE_CONFIG_CONTENT.
 
 ENGINE_BIN=opencode
 
@@ -34,8 +33,8 @@ oc_model() {
 
 engine_skills_dir() { printf '%s/.octopus/opencode-skills\n' "${HOME:-/home/node}"; }
 
-# Leave the global dir read-only: writable, OpenCode writes opencode.jsonc and .gitignore and runs
-# `npm install @opencode-ai/plugin` every run (opencode-ai 1.18.35).
+# Leave the global dir read-only: writable, OpenCode writes config files there and runs
+# `npm install @opencode-ai/plugin` every run.
 oc_isolate() {
   local global="${XDG_CONFIG_HOME:-${HOME:-/home/node}/.config}/opencode" d f
   for d in "$global" "${HOME:-/home/node}/.opencode"; do
@@ -59,8 +58,7 @@ oc_isolate() {
   unset OPENCODE_CONFIG OPENCODE_CONFIG_DIR
 }
 
-# Nonessential-traffic switches duplicate the Go engine's NonessentialTrafficEnv so a hand-run
-# adapter stays quiet.
+# Must match the Go engine's NonessentialTrafficEnv so a hand-run adapter stays quiet.
 oc_env() {
   OPENCODE_AUTH_CONTENT='{}' \
     OPENCODE_DISABLE_PROJECT_CONFIG=1 \
@@ -83,8 +81,6 @@ oc_config() {
 
 oc_data_dir() { printf '%s/opencode\n' "${XDG_DATA_HOME:-${HOME:-/home/node}/.local/share}"; }
 
-# `opencode import` of the export restores full history and `run --session` continues it
-# (opencode-ai 1.18.35); the newest session is the run's.
 engine_session_save() {
   local dir="$1" sid
   [ -f "$(oc_data_dir)/opencode.db" ] || return 0
@@ -115,8 +111,7 @@ oc_resume_failed() {
 }
 
 # --auto: without it a non-interactive run rejects every permission request; the container is the
-# boundary.
-# --title saves OpenCode a model call to title the session.
+# boundary. --title saves a model call.
 oc_cli() {
   local model config
   model=$(oc_model) || return 1

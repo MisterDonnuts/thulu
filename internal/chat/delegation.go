@@ -10,7 +10,7 @@ import (
 )
 
 // A delegated chat's deletions are held as Actions until the delegator confirms with their own
-// session. The API rules are in docs/api-reference.md.
+// session.
 
 const DelegationTTL = 8 * time.Hour
 
@@ -19,8 +19,7 @@ func (c *Chat) Delegated(now time.Time) bool {
 }
 
 // Setting or clearing a delegation cancels its pending actions, so an old request (possibly planted
-// by a
-// poisoned task) cannot become confirmable again.
+// by a poisoned task) cannot become confirmable again.
 func (s *Store) SetDelegation(ctx context.Context, id, by string, until time.Time) error {
 	return s.changeDelegation(ctx, id,
 		`UPDATE chats SET delegated_by = ?, delegated_until = ?, updated_at = ? WHERE id = ?`,

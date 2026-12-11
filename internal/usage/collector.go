@@ -47,8 +47,7 @@ func (c *Collector) Collect(ctx context.Context, a *agent.Agent) {
 
 // Must not touch c.docker: the K8s daemon builds the Collector with a nil Docker client.
 func (c *Collector) RecordRun(ctx context.Context, a *agent.Agent, fullLogs string) {
-	// Use the full run id, never a prefix: K8s pod names share their first 8 chars per agent, so a
-	// prefix collides log names.
+	// Use the full run id, never a prefix: K8s pod names share their first 8 chars per agent.
 	// containerIDFromLogName relies on run ids never containing '_'.
 	logFileName := fmt.Sprintf("%s_%s_%s.log",
 		a.Name,

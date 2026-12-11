@@ -17,8 +17,6 @@ const GO_BASE = {
 
 const SUB = "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int {\n\tif a > b {\n\t\treturn a - b\n\t}\n\treturn -(b - a)\n}\n";
 
-// goHandler fakes `go`: `go test` writes a coverprofile where every line up to `lines` has the
-// given count, and reports a passing package; build and vet succeed.
 function goHandler({ count = 1, lines = 40, file = "example.com/g1/calc/calc.go", testResult } = {}) {
   return (args) => {
     if (args[0] === "test") {
@@ -116,7 +114,6 @@ test("a failing test blocks and names the test file", async (t) => {
     { Action: "fail", Package: "example.com/g1/calc" },
   ];
   const testResult = { code: 1, stdout: lines.map((l) => JSON.stringify(l)).join("\n") + "\n" };
-  // It fails on the branch and passes on base: the change broke it.
   const head = goHandler({ testResult });
   const base = goHandler();
   const r = await runGates(repo, t, { args: ["--only", "tests"], handlers: { go: (args, opts) => (isBase(opts) ? base(args, opts) : head(args, opts)) }, tools: ["go"] });
@@ -317,8 +314,6 @@ test("duplication blocks over dup_max and only lists clones under it", async (t)
   assert.equal(r2.check("duplication").findings[0].blocking, false);
 });
 
-// A host run's TMPDIR is its own folder: a run without --out must write there, not to the shared
-// /tmp of the person's machine.
 test("the default out dir is under TMPDIR", () => {
   const prev = process.env.TMPDIR;
   process.env.TMPDIR = "/var/run-root/tmp";

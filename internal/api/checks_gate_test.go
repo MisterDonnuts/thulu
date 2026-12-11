@@ -15,8 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// checksGitHub answers one open PR whose base requires "build" and "lint". build fails until green
-// is set, and runs while running is set; protection off leaves main without requirements.
 type checksGitHub struct {
 	green      atomic.Bool
 	running    atomic.Bool
@@ -71,8 +69,6 @@ type checksRig struct {
 	merge string
 }
 
-// newChecksRig puts a task with a GitHub PR in handoff, whose "merge" approval waits for the
-// required checks.
 func newChecksRig(t *testing.T) *checksRig {
 	t.Helper()
 	gh := &checksGitHub{}
@@ -139,7 +135,6 @@ func TestChecksGate_ApproveWaitsForGreenRequiredChecks(t *testing.T) {
 		t.Errorf("a refused approval became %s", a.Status)
 	}
 
-	// The PR panel shows the same state the gate read.
 	code, rows := getPullRequests(t, rig.h, rig.task, rig.token)
 	if code != http.StatusOK || len(rows) != 1 {
 		t.Fatalf("GET pull-requests = %d, %d rows", code, len(rows))
@@ -233,8 +228,6 @@ func TestChecksGate_StageNeedsAPullRequestFirst(t *testing.T) {
 	}
 }
 
-// A confirmed pr_merge from a delegated chat answers 409 while the required checks are red, and
-// GitHub never sees the merge.
 func TestDelegatedChatGithub_MergeRefusedWhileRequiredChecksAreRed(t *testing.T) {
 	gh := &checksGitHub{}
 	gh.protection.Store(true)

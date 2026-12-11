@@ -9,7 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/project"
 )
 
-// runSpec queues one batch and finishes each of its runs with res.
 func runSpec(t *testing.T, s *evidence.Store, ws string, spec evidence.BatchSpec, res evidence.RunResult) {
 	t.Helper()
 	ctx := context.Background()
@@ -37,9 +36,6 @@ func runSpec(t *testing.T, s *evidence.Store, ws string, spec evidence.BatchSpec
 	}
 }
 
-// "Pasaron, últimos 30 días" counts the runs Resumen lists as failing: a library Correr ahora
-// (no collection), a collection deleted since ("Sus corridas quedan en Corridas"), and a
-// project's case on a workspace environment. Another project's runs stay out.
 func TestPassRateCountsEveryLibraryRunOfTheProject(t *testing.T) {
 	s, ps := newStores(t)
 	ctx := context.Background()
@@ -69,14 +65,12 @@ func TestPassRateCountsEveryLibraryRunOfTheProject(t *testing.T) {
 		return sum.PassRate30d
 	}
 
-	// Correr ahora from the Biblioteca: no collection.
 	runSpec(t, s, "ws", evidence.BatchSpec{EnvironmentID: staging.ID, CaseIDs: []string{login.ID}}, pass)
 	runSpec(t, s, "ws", evidence.BatchSpec{EnvironmentID: staging.ID, CaseIDs: []string{cart.ID}}, fail)
 	if got := rate(); got.Passed != 1 || got.Total != 2 {
 		t.Fatalf("library runs: %+v", got)
 	}
 
-	// A collection's run keeps counting after the collection is deleted.
 	col, err := s.CreateCollection(ctx, "ws", "ana", "p1", evidence.CollectionInput{Name: "Tmp",
 		CaseIDs: []string{login.ID}, EnvironmentIDs: []string{staging.ID}})
 	if err != nil {
@@ -93,7 +87,6 @@ func TestPassRateCountsEveryLibraryRunOfTheProject(t *testing.T) {
 		t.Fatalf("after deleting the collection: %+v", got)
 	}
 
-	// The project's case on a workspace environment counts; another project's run does not.
 	runSpec(t, s, "ws", evidence.BatchSpec{EnvironmentID: legacy.ID, CaseIDs: []string{cart.ID}}, pass)
 	runSpec(t, s, "ws", evidence.BatchSpec{EnvironmentID: other.ID, CaseIDs: []string{blog.ID}}, fail)
 	if got := rate(); got.Passed != 2 || got.Total != 4 {
@@ -101,8 +94,6 @@ func TestPassRateCountsEveryLibraryRunOfTheProject(t *testing.T) {
 	}
 }
 
-// The projects card and the Biblioteca tab count the same cases: an archived case keeps its project
-// listed but counts neither as a library case nor as a passing one.
 func TestProjectLibraryStatsLeaveArchivedCasesOut(t *testing.T) {
 	s, _ := newStores(t)
 	ctx := context.Background()

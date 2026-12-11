@@ -34,8 +34,6 @@ func TestStorageQuota_PlanDefaultsAndOverride(t *testing.T) {
 	}
 }
 
-// Rows written before agent hours carry no hour quota: they get their plan's hours for the agents
-// they already allow.
 func TestLegacyRowFallsBackToPlan(t *testing.T) {
 	db := testpg.New(t)
 	s, err := entitlements.NewStore(db, entitlements.PlanTrial)
@@ -205,7 +203,6 @@ func TestAdmitRun_ExtraHoursUntilTheCap(t *testing.T) {
 	if !a.OK || a.Notice != 100 {
 		t.Fatalf("200 h = %+v, want admitted with the 100 notice", a)
 	}
-	// Starter's default cap is $5 per agent, $10 for its 2: 200 extra hours at $0.05.
 	addHours(t, s, "ws-s", "2026-12", 199)
 	if a = admit(t, s, "ws-s"); !a.OK {
 		t.Fatalf("199 extra hours = %+v, want admitted", a)
@@ -275,7 +272,6 @@ func TestAdmitRun_InactiveAndSelfHosted(t *testing.T) {
 	}
 }
 
-// 130 launches cross 80% together: exactly one carries the notice.
 func TestAdmitRun_NoticeOnceUnderConcurrency(t *testing.T) {
 	s, _ := storeAt(t, entitlements.PlanTrial, time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC))
 	if err := s.ApplyPlan("ws-c", entitlements.PlanTeam, 2, 0); err != nil {

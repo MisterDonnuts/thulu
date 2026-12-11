@@ -38,8 +38,6 @@ const (
 // ("<agent>-task-<id>-<stage>-<ts>"), filenames, Docker labels and Prometheus labels.
 var stageIDRe = regexp.MustCompile(`^[a-z0-9_]{1,32}$`)
 
-// Shape only: label parsers keep well-formed ids of stages not yet in the registry, so per-stage
-// config survives stage recreation.
 func ValidStageID(s string) bool { return stageIDRe.MatchString(s) }
 
 // Flow behavior must come from these flags, never from a stage's name, so user-defined stages
@@ -63,40 +61,22 @@ type StageInfo struct {
 	OnChangesRequested string                `json:"on_changes_requested,omitempty"`
 	ChangesKickBackTo  Stage                 `json:"changes_kick_back_to,omitempty"`
 
-	// The stage's agent may end its run with a verdict.md that sends the task back or blocks it.
-	AgentVerdict bool `json:"agent_verdict,omitempty"`
-	// Test files this stage writes are locked: a later stage changing one opens a test_change
-	// approval.
-	LockTests bool `json:"lock_tests,omitempty"`
-	// Run only when the task's flow flags hold one of these values; nil flow flags run everything.
-	SkipUnless []string `json:"skip_unless,omitempty"`
-	// Tasks may not skip this column (task stage_skips). Initial, terminal, gate and PR columns are
-	// never skippable whatever this says.
-	NoSkip bool `json:"no_skip,omitempty"`
-	// A control column: before the task enters a column past the last of them, each must have seen
-	// the code the task now has, or the task goes back to the first that did not and returns on its
-	// own (Dispatcher.recheckTarget).
-	Recheck bool `json:"recheck,omitempty"`
-	// BriefViewCore gives the column's agent the short brief: what changed since its last pass, what
-	// people said, the contract and an index of the rest. "" is the full brief.
-	BriefView string `json:"brief_view,omitempty"`
-	// The production lines a fix may change and still return straight here after this column sent
-	// the task back with a return lane; 0 is DefaultReturnMaxLines.
-	ReturnMaxLines int `json:"return_max_lines,omitempty"`
-	// Entering the stage frees the task's sandbox and worktrees, as a terminal stage does.
-	ReleaseResources bool `json:"release_resources,omitempty"`
-	// Where a merged pull request moves the task.
-	MergeTarget bool `json:"merge_target,omitempty"`
-	PRDraft     bool `json:"pr_draft,omitempty"`
-	PRReady     bool `json:"pr_ready,omitempty"`
-	// Per board only: the shared stages catalog never carries it, since an agent name belongs to a
-	// workspace.
-	DefaultAgent string `json:"default_agent,omitempty"`
+	AgentVerdict     bool     `json:"agent_verdict,omitempty"`
+	LockTests        bool     `json:"lock_tests,omitempty"`
+	SkipUnless       []string `json:"skip_unless,omitempty"`
+	NoSkip           bool     `json:"no_skip,omitempty"`
+	Recheck          bool     `json:"recheck,omitempty"`
+	BriefView        string   `json:"brief_view,omitempty"`
+	ReturnMaxLines   int      `json:"return_max_lines,omitempty"`
+	ReleaseResources bool     `json:"release_resources,omitempty"`
+	MergeTarget      bool     `json:"merge_target,omitempty"`
+	PRDraft          bool     `json:"pr_draft,omitempty"`
+	PRReady          bool     `json:"pr_ready,omitempty"`
+	DefaultAgent     string   `json:"default_agent,omitempty"`
 }
 
 const (
-	BriefViewCore = "core"
-	// Past it a return lane walks the board instead of jumping back.
+	BriefViewCore         = "core"
 	DefaultReturnMaxLines = 80
 )
 
@@ -107,13 +87,11 @@ const (
 )
 
 type ApprovalRequirement struct {
-	Key           string   `json:"key"`
-	Label         string   `json:"label"`
-	TaskTypes     []string `json:"task_types,omitempty"`
-	ResetOnChange bool     `json:"reset_on_change"`
-	// Approving it waits until the checks the task's pull requests must pass on GitHub (branch
-	// protection or rulesets) are green.
-	RequiredChecks bool `json:"required_checks,omitempty"`
+	Key            string   `json:"key"`
+	Label          string   `json:"label"`
+	TaskTypes      []string `json:"task_types,omitempty"`
+	ResetOnChange  bool     `json:"reset_on_change"`
+	RequiredChecks bool     `json:"required_checks,omitempty"`
 }
 
 func (r *ApprovalRequirement) UnmarshalJSON(b []byte) error {
@@ -141,17 +119,12 @@ type ParamDef struct {
 }
 
 type AuditorSpec struct {
-	Stages []string `json:"stages,omitempty"`
-	// AuditorModeAlways or AuditorModeSignals; empty reads as always, so a spec stored before modes
-	// existed keeps running after every stage.
-	Mode string `json:"mode,omitempty"`
-	// The production diff budget the signals mode checks; 0 takes DefaultAuditMaxDiffLines and
-	// DefaultAuditMaxDiffFiles, the budget the Thulu developer prompt states.
-	MaxDiffLines int               `json:"max_diff_lines,omitempty"`
-	MaxDiffFiles int               `json:"max_diff_files,omitempty"`
-	TurnsByStage map[string]string `json:"turns_by_stage,omitempty"`
-	ModelByStage map[string]string `json:"model_by_stage,omitempty"`
-	// Empty for a stage: the auditor runs on the agent's engine.
+	Stages        []string            `json:"stages,omitempty"`
+	Mode          string              `json:"mode,omitempty"`
+	MaxDiffLines  int                 `json:"max_diff_lines,omitempty"`
+	MaxDiffFiles  int                 `json:"max_diff_files,omitempty"`
+	TurnsByStage  map[string]string   `json:"turns_by_stage,omitempty"`
+	ModelByStage  map[string]string   `json:"model_by_stage,omitempty"`
 	EngineByStage map[string]string   `json:"engine_by_stage,omitempty"`
 	SkillsByStage map[string][]string `json:"skills_by_stage,omitempty"`
 }
@@ -169,22 +142,17 @@ func (a *AuditorSpec) RunsForStage(stage string) bool {
 }
 
 const (
-	// The auditor runs after every run of its stages.
-	AuditorModeAlways = "always"
-	// The auditor runs only when the finished run shows a signal (task.auditSignals); otherwise the
-	// stage advances as if it had said continue.
+	AuditorModeAlways  = "always"
 	AuditorModeSignals = "signals"
 
 	DefaultAuditMaxDiffLines = 400
 	DefaultAuditMaxDiffFiles = 20
 )
 
-// ValidAuditorMode accepts the stored values; empty is the legacy "always".
 func ValidAuditorMode(m string) bool {
 	return m == "" || m == AuditorModeAlways || m == AuditorModeSignals
 }
 
-// EffectiveMode is the mode the dispatcher applies: anything but signals runs every time.
 func (a *AuditorSpec) EffectiveMode() string {
 	if a != nil && a.Mode == AuditorModeSignals {
 		return AuditorModeSignals
@@ -192,7 +160,6 @@ func (a *AuditorSpec) EffectiveMode() string {
 	return AuditorModeAlways
 }
 
-// DiffBudget is the production lines and files a run may change before the signals mode audits it.
 func (a *AuditorSpec) DiffBudget() (lines, files int) {
 	lines, files = DefaultAuditMaxDiffLines, DefaultAuditMaxDiffFiles
 	if a == nil {
@@ -253,9 +220,7 @@ type AgentType struct {
 	SkillsByStage    map[string][]string `json:"skills_by_stage,omitempty"`
 	MCPByStage       map[string][]string `json:"mcp_by_stage,omitempty"`
 	Auditor          *AuditorSpec        `json:"auditor,omitempty"`
-	// Set on the copy an auditor on another engine runs as: its key is that engine's default, never
-	// the profile the agent is bound to. Never stored.
-	IgnoreLLMBinding bool `json:"-"`
+	IgnoreLLMBinding bool                `json:"-"`
 	// omitzero, not omitempty: an agent without a policy must serialize as before, since the
 	// Workshop hashes definitions and a new key reads as an edit.
 	TokenOptimizer TokenOptimizer `json:"token_optimizer,omitzero"`
@@ -307,10 +272,6 @@ func (at *AgentType) DefaultSkills(stage string) string {
 	return strings.Join(at.StageSkills(stage), ",")
 }
 
-// The one place the system-skill opt-out is applied: $SKILLS, chat containers and the run bundle
-// (and its ETag) all read this.
-// The bundle serves a same-named grant from the system copy, so turning a system skill off drops
-// the grant too.
 func (at *AgentType) StageSkills(stage string) []string {
 	var out []string
 	seen := map[string]bool{}
@@ -442,7 +403,6 @@ func parseAuditorLabels(labels map[string]string, validStages []Stage) *AuditorS
 	return spec
 }
 
-// 0 for a label that is missing or not a positive integer.
 func positiveLabel(v string) int {
 	n, err := strconv.Atoi(strings.TrimSpace(v))
 	if err != nil || n < 0 {
@@ -661,8 +621,7 @@ func parseStagesLabel(label string) []Stage {
 	return out
 }
 
-// A missing agents/ dir is a normal install (agents live in Postgres); erroring made GET /types 500
-// and the board think the daemon was down.
+// A missing agents/ dir is a normal install (agents live in Postgres), not an error.
 func Discover(baseDir string) ([]AgentType, error) {
 	agentsDir := filepath.Join(baseDir, "agents")
 	entries, err := os.ReadDir(agentsDir)
@@ -807,8 +766,6 @@ type LaunchParams struct {
 	StagePaths        map[string]string `json:"stage_paths,omitempty"` //nolint:lll // sanitized project name → sidecar host path; mounted at /workspace/projects/<name>/.thulu
 	WorkspaceReadOnly bool              `json:"workspace_read_only,omitempty"`
 
-	// Required when the daemon runs inside a container: its paths do not exist on the Docker host,
-	// so bind mounts would resolve to nothing.
 	UseCopyMode bool `json:"use_copy_mode,omitempty"`
 
 	DataVolume string `json:"data_volume,omitempty"`
@@ -819,11 +776,8 @@ type LaunchParams struct {
 
 	ExtraMounts []ExtraMount `json:"extra_mounts,omitempty"`
 
-	NamedVolumes []ExtraMount `json:"named_volumes,omitempty"`
-	// EngineCacheScope mounts that scope's engine volume (internal/enginecache) and points
-	// OCTOPUS_ENGINE_DIR at it, so engines installed on first use survive the container. Empty: the
-	// container installs into its own home.
-	EngineCacheScope string `json:"engine_cache_scope,omitempty"`
+	NamedVolumes     []ExtraMount `json:"named_volumes,omitempty"`
+	EngineCacheScope string       `json:"engine_cache_scope,omitempty"`
 
 	Resources ResourceCaps `json:"resources,omitempty"`
 }

@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// A pod clones only the task branch, so the brief names the commit the branch forks from: tools
-// there compare against it instead of origin/<default>.
 func TestIntegration_BriefGivesEachRepoItsBaseCommit(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)

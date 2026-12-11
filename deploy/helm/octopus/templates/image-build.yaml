@@ -1,18 +1,9 @@
 {{- /*
-Agent image build (agentRuntime.imageBuild, ee/kuberuntime/imagebuild.go).
-
-The daemon runs a rootless BuildKit Job here that builds FROM the published
-agent image and installs Claude Code at build time. BuildKit needs seccomp and
-AppArmor unconfined, so this namespace is PSA privileged; the admission policy
-(admission-policy.yaml) holds every Job the daemon writes here to one shape.
-
-Bundled registry: `registry` holds the built image on a PVC. Port 5000 takes
-pushes, behind htpasswd; port 5001 serves the same storage read-only and
-without auth, because registry:2's pull-through mode can only log in to an
-upstream that hands out tokens. `registry-mirror` runs on every node's host
-network, on 127.0.0.1:<hostPort> only, as a pull-through cache of 5001.
-containerd pulls localhost:<hostPort>/... over plain HTTP with no node
-configuration, and nothing off the node reaches that port.
+BuildKit needs seccomp and AppArmor unconfined, so this namespace is PSA
+privileged; admission-policy.yaml holds every Job the daemon writes here to one shape.
+Port 5001 serves the registry read-only without auth because registry:2's
+pull-through can only log in to token upstreams; `registry-mirror` caches it on
+each node's 127.0.0.1:<hostPort>, which containerd pulls over plain HTTP.
 */ -}}
 {{- if include "octopus.imageBuild.enabled" . -}}
 {{- $ib := .Values.agentRuntime.imageBuild -}}
@@ -32,8 +23,6 @@ metadata:
     pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/warn: privileged
 ---
-# The daemon starts and watches build Jobs and reads the registry credentials;
-# nothing else in this namespace.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

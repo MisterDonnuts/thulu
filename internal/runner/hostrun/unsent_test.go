@@ -26,9 +26,6 @@ func writeFile(t *testing.T, path, body string) {
 	}
 }
 
-// A result push that fails (the daemon restarting, the tunnel down, a revoked key) leaves the work in
-// the mirror; the task's next job hands it to the daemon before it fetches. The agent's own push goes
-// unmarked and the result push marked, so the daemon publishes only the first.
 func TestWorkThatMissesTheDaemonWaitsInTheMirrorForTheNextJob(t *testing.T) {
 	d := newDaemonFake(t)
 	ctx := context.Background()
@@ -76,7 +73,6 @@ func TestWorkThatMissesTheDaemonWaitsInTheMirrorForTheNextJob(t *testing.T) {
 	}
 }
 
-// A clone whose work could not be committed holds it alone: the job's folder stays.
 func TestAJobKeepsItsFolderWhenItsWorkIsNowhereElse(t *testing.T) {
 	d := newDaemonFake(t)
 	ctx := context.Background()
@@ -96,7 +92,6 @@ func TestAJobKeepsItsFolderWhenItsWorkIsNowhereElse(t *testing.T) {
 	}
 }
 
-// A run canceled from the daemon still pushes its work, and a push that fails is reported.
 func TestACanceledRunReportsWorkThatMissedTheDaemon(t *testing.T) {
 	d := newDaemonFake(t)
 	bin := t.TempDir()
@@ -129,8 +124,6 @@ func TestACanceledRunReportsWorkThatMissedTheDaemon(t *testing.T) {
 	}
 }
 
-// After a crash the next start saves what a Thulu project's clone holds, committed or not, before it
-// removes the run's folder; a folder it cannot save stays.
 func TestSweepSavesTheWorkACrashLeftInAClone(t *testing.T) {
 	d := newDaemonFake(t)
 	ctx := context.Background()
@@ -167,7 +160,6 @@ func TestSweepSavesTheWorkACrashLeftInAClone(t *testing.T) {
 	}
 }
 
-// Thulu's clone commits even on a machine with no git identity and a signer that cannot sign.
 func TestAThuluCloneCommitsWithoutTheMachinesIdentityOrSigner(t *testing.T) {
 	d := newDaemonFake(t)
 	ctx := context.Background()
@@ -194,7 +186,6 @@ func TestAThuluCloneCommitsWithoutTheMachinesIdentityOrSigner(t *testing.T) {
 	}
 }
 
-// A signer nobody answers fails the commit instead of holding the run.
 func TestACommitDoesNotWaitForeverOnTheSigner(t *testing.T) {
 	ctx := context.Background()
 	tmp := t.TempDir()
@@ -222,8 +213,6 @@ func TestACommitDoesNotWaitForeverOnTheSigner(t *testing.T) {
 	}
 }
 
-// A first fetch of a large project outlasts the minute an incremental fetch gets, and still goes on
-// while data keeps coming.
 func TestTheFetchOfAThuluProjectHasNoFixedDeadline(t *testing.T) {
 	d := newDaemonFake(t)
 	d.slowPacks.Store(int64(2 * time.Second))
@@ -235,8 +224,6 @@ func TestTheFetchOfAThuluProjectHasNoFixedDeadline(t *testing.T) {
 	}
 }
 
-// A runner that crashed mid-turn left the engine running in the chat's folder; the chat's next turn
-// stops it before it resumes the same session.
 func TestAChatTurnStopsTheEngineACrashLeftRunning(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("process groups are unix")
@@ -271,8 +258,6 @@ func TestAChatTurnStopsTheEngineACrashLeftRunning(t *testing.T) {
 	}
 }
 
-// A chat turn's answer travels in its outputs. When they never reach the daemon, the turn ends lost
-// with the reason instead of as a clean turn with no answer; a run's outputs are not its answer.
 func TestATurnWhoseAnswerNeverArrivesEndsLost(t *testing.T) {
 	defer func(d time.Duration) { reportBackoff = d }(reportBackoff)
 	reportBackoff = time.Millisecond
@@ -308,8 +293,6 @@ func TestATurnWhoseAnswerNeverArrivesEndsLost(t *testing.T) {
 	}
 }
 
-// The daemon reads the verdict from the outputs: the finish report says which files stayed out, the
-// runner's budget ones and the ones the daemon refused, so a lost verdict is not blamed on the agent.
 func TestAReportListsTheOutputsThatStayedOut(t *testing.T) {
 	finished := make(chan runner.FinishRequest, 1)
 	mux := http.NewServeMux()

@@ -9,7 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A board shaped like the Thulu flow, trimmed to the stages the new flags need.
 func flowBoard() []types.StageInfo {
 	return []types.StageInfo{
 		{ID: types.StageBacklog, Label: "Backlog", Position: 10, Initial: true},
@@ -175,7 +174,6 @@ func TestFlowFlagsRoundTrip(t *testing.T) {
 		t.Errorf("after UpdateBoard = %+v", bi)
 	}
 
-	// default_agent is per board: the catalog row carries the flags, not the agent.
 	if def, _ := reopened.Board(DefaultBoardID).Get(types.StageInProgress); def.DefaultAgent != "" {
 		t.Errorf("default board picked up flow's default agent %q", def.DefaultAgent)
 	}
@@ -204,7 +202,6 @@ func TestTypeAgentsRoundTrip(t *testing.T) {
 		t.Fatalf("type agents round trip = %+v", got)
 	}
 
-	// A stage leaving the board takes its type agents with it.
 	trimmed := flowBoard()
 	for i := range trimmed {
 		if trimmed[i].ID == types.StageReview {

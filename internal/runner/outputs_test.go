@@ -45,8 +45,6 @@ func tarNames(t *testing.T, b []byte) []string {
 	}
 }
 
-// Testing runs carry videos: an output dir over the budget used to fail the whole upload, and the
-// verdict went with it. Now the control files go first and what does not fit stays out, listed.
 func TestPackOutputsKeepsTheVerdictWhenTheDirIsOverTheBudget(t *testing.T) {
 	dir := t.TempDir()
 	writeOutputFile(t, dir, "videos/tc-1.mp4", 6000)
@@ -86,7 +84,6 @@ func TestPackOutputsKeepsTheVerdictWhenTheDirIsOverTheBudget(t *testing.T) {
 	}
 }
 
-// The real budget: a file over it is listed without being read, and verdict.md still travels.
 func TestPackOutputsSkipsAFileOverMaxOutputBytes(t *testing.T) {
 	dir := t.TempDir()
 	writeOutputFile(t, dir, "verdict.md", 40)
@@ -119,7 +116,6 @@ func TestPackOutputsSkipsAFileOverMaxOutputBytes(t *testing.T) {
 	}
 }
 
-// An archive from a runner that packs past the cap loses only the file that crosses it.
 func TestExtractOutputsLeavesOutWhatCrossesTheCap(t *testing.T) {
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)

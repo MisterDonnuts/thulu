@@ -237,7 +237,6 @@ func TestRateLimit(t *testing.T) {
 		IsOverage:     false,
 	})
 
-	// The rate-limit snapshot describes ws-a's own provider key; no other tenant may read it.
 	if rl := store.GetRateLimit(InWorkspace("ws-b")); rl != nil {
 		t.Errorf("ws-b sees ws-a's rate limit: %+v", rl)
 	}

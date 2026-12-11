@@ -51,7 +51,6 @@ describe("LiveView", () => {
     const { view, es } = opened(true);
     es.emit("session", { state: "waiting" });
     expect(msg().textContent).toBe("Opening the browser…");
-    // The turn ended and the browser's session ran out: nothing is opening a browser.
     view.setRunning(false);
     expect(msg().textContent).toBe(
       "The agent is not running right now. The browser shows up when it starts working.",
@@ -95,7 +94,6 @@ describe("LiveView", () => {
     expect(shown(screen())).toBe(true);
     expect(shown(msg())).toBe(false);
     expect(img.src).toContain("/evidence/artifacts/p1");
-    // A poster that does not load gives the line back.
     img.dispatchEvent(new Event("error"));
     expect(shown(screen())).toBe(false);
     expect(shown(msg())).toBe(true);

@@ -50,8 +50,6 @@ func TestSelfContained(t *testing.T) {
 	}
 }
 
-// A job whose projects carry their folder reaches the runner even when its config maps none of them:
-// the folder lives in the dashboard now, and the runner checks it against its allowed folders.
 func TestClaimHandsSelfContainedJobsWithoutMapping(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -111,11 +109,11 @@ func TestUnnamedTokenTakesTheHostname(t *testing.T) {
 	if err != nil {
 		t.Fatalf("an unnamed token was refused: %v", err)
 	}
-	resp, err := s.Register(ctx, RegisterRequest{Token: tok, Hostname: "juans-mac.local"})
+	resp, err := s.Register(ctx, RegisterRequest{Token: tok, Hostname: "dev-laptop.local"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp.Name != "juans-mac" {
+	if resp.Name != "dev-laptop" {
 		t.Errorf("name = %q, want the hostname without .local", resp.Name)
 	}
 	if registeredName("") != "runner" {

@@ -113,7 +113,7 @@ const (
 	AggLast Agg = "last"
 )
 
-// Summing gauges or taking the last value of a counter yields plausible but meaningless numbers.
+// Summing gauges or taking a counter's last value yields meaningless numbers.
 var aggsByKind = map[MetricKind][]Agg{
 	KindCounter: {AggSum, AggAvg, AggMax, AggMin},
 	KindGauge:   {AggAvg, AggMax, AggMin, AggLast},
@@ -274,7 +274,7 @@ func validateSeries(spec ChartType, p Panel, s PanelSeries, i int, where string,
 	return nil
 }
 
-// 90 days: the retention the janitor keeps.
+// Matches the retention the janitor keeps.
 const maxRangeHours = 90 * 24
 
 const DefaultRangeHours = 24

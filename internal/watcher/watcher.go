@@ -61,7 +61,6 @@ func (w *Watcher) OnDie(containerID string, cb func(exitCode int, stopReason str
 	w.callbacks[containerID] = cb
 }
 
-// Watching is true while an exit callback waits for the container or runs for it.
 func (w *Watcher) Watching(containerID string) bool {
 	containerID = shortContainerID(containerID)
 	w.mu.Lock()
@@ -70,8 +69,6 @@ func (w *Watcher) Watching(containerID string) bool {
 	return waiting || w.running[containerID] > 0
 }
 
-// Forget drops a callback whose container exited before it was registered: its die event is gone,
-// and Reconcile finishes the run instead.
 func (w *Watcher) Forget(containerID string) {
 	containerID = shortContainerID(containerID)
 	w.mu.Lock()
@@ -374,8 +371,6 @@ func (w *Watcher) BackfillSessionLabels(ctx context.Context) (int, error) {
 		case found && g.Engine == "" && cEng != "":
 			newEng = cEng
 		case g.Engine == "":
-			// Container is gone: record the default engine, else the row stays out of the
-			// dashboard's engine filter forever.
 			newEng = engine.DefaultName
 		}
 		if found && g.ProjectID == "" && cPID != "" {

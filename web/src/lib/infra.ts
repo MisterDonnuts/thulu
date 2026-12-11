@@ -366,7 +366,7 @@ export interface Capacity {
   mem: number;
 }
 
-// Docker's view wins over /proc: on Docker Desktop it is the VM containers share, not the Mac.
+// Docker's view wins over /proc: on Docker Desktop it is the VM containers share, not the host.
 export function capacityOf(s: Snapshot): Capacity {
   const nodes = s.runtime.kube?.nodes ?? [];
   if (nodes.length) {
@@ -386,8 +386,6 @@ function firstPositive(...ns: Array<number | undefined>): number {
   return ns.find((n): n is number => n !== undefined && n > 0) ?? 0;
 }
 
-// Rounds in binary units so the axis max matches fmtBytes (5 MiB, not 5,000,000 B shown as 4.77
-// MiB).
 export function niceBytes(max: number): number {
   if (!Number.isFinite(max) || max <= 0) return 1024;
   const unit = Math.pow(1024, Math.max(0, Math.floor(Math.log(max) / Math.log(1024))));

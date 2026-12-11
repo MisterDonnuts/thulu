@@ -227,7 +227,6 @@ func TestBoardEditingRejections(t *testing.T) {
 			t.Errorf("%s: POST /boards = %d, want 400 (body %s)", tc.name, w.Code, w.Body.String())
 		}
 	}
-	// A missing clone source must 404, indistinguishable from a board in another workspace.
 	if w := createBoard(t, h, map[string]any{
 		"id": "ghost_clone", "label": "Ghost", "clone_from": "nope",
 	}); w.Code != http.StatusNotFound {
@@ -497,8 +496,6 @@ func TestTaskBriefNamesItsBoard(t *testing.T) {
 	}
 }
 
-// The fallback must be the task's own workspace default board; the install-wide default names a
-// flow this workspace cannot open.
 func TestTaskBriefBoardFallsBackToDefault(t *testing.T) {
 	t.Parallel()
 	_, h := newIntegrationServer(t)

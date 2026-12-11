@@ -22,7 +22,6 @@ func TestParseStreamAPIErrorStatus(t *testing.T) {
 	}
 }
 
-// The provider refuses with no status in the text: "exit 1" alone tells the person nothing.
 func TestParseStreamRefusalWithoutStatus(t *testing.T) {
 	const msg = "stream disconnected before completion: You have no credits remaining."
 	r := lastResult(t,

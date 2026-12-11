@@ -75,8 +75,6 @@ func TestApplyBYOKKey_NoWorkspace_NoOp(t *testing.T) {
 	}
 }
 
-// A subscription token never reaches a Kubernetes agent without the operator's opt-in, whichever
-// path resolved it.
 func TestResolveLLMCredential_KubernetesRefusesTheSubscriptionToken(t *testing.T) {
 	t.Setenv("OCTOPUS_AGENT_RUNTIME", "kubernetes")
 	t.Setenv("OCTOPUS_KUBE_ALLOW_CLAUDE_OAUTH_TOKEN", "")

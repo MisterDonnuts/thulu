@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// The real auditor.sh, engine-run.sh and adapter, with only the CLI faked: the agent ran on Claude
-// Code and the auditor was set to another engine.
 func TestAuditorRunsOnItsOwnEngineAndLeavesAVerdict(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("as root auditor.sh drops to the node user through gosu")

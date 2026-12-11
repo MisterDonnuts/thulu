@@ -9,8 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/engine"
 )
 
-// collectTurn reads what one turn's engine printed into its result: the reply, the tools it called,
-// what those calls changed in Thulu, and what the turn cost.
 func collectTurn(events iter.Seq[engine.Event]) *TurnResult {
 	c := turnCollector{res: &TurnResult{}, pending: map[string]engine.Event{}, seenMsg: map[string]bool{}}
 	for ev := range events {
@@ -21,7 +19,7 @@ func collectTurn(events iter.Seq[engine.Event]) *TurnResult {
 
 type turnCollector struct {
 	res     *TurnResult
-	pending map[string]engine.Event // tool calls waiting for their result, by id
+	pending map[string]engine.Event
 	seenMsg map[string]bool
 }
 
@@ -50,7 +48,7 @@ func (c *turnCollector) add(ev engine.Event) {
 	case engine.EventResult:
 		c.result(ev)
 	default:
-		// Init, rate limits and the person's own message say nothing about the turn's result.
+		// Init, rate limits and the person's own message say nothing about the result.
 	}
 }
 
@@ -80,8 +78,8 @@ func (c *turnCollector) result(ev engine.Event) {
 	}
 }
 
-// The MCP server whose calls change the board. Claude Code names its tools mcp__<server>__<tool>;
-// Codex and OpenCode join server and tool with a dot or an underscore.
+// Claude Code names its tools mcp__<server>__<tool>; Codex and OpenCode join server and tool with a
+// dot or an underscore.
 const thuluServer = "octopus-api"
 
 func thuluTool(name string) (string, bool) {
@@ -97,8 +95,6 @@ var createdIDRe = regexp.MustCompile(`"id"\s*:\s*"([0-9a-f]{8,32})"`)
 
 const maxEffectDetail = 200
 
-// thuluEffect turns one octopus-api call that changes a task into what the chat shows under the
-// reply ("created #id"). Reads are not effects.
 func thuluEffect(use, result engine.Event) (chat.Effect, bool) {
 	tool, ok := thuluTool(use.ToolName)
 	if !ok {

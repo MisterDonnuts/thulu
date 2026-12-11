@@ -46,7 +46,6 @@ type diffResp struct {
 	} `json:"mine"`
 }
 
-// diffRig: a task in the caller's workspace with one project whose task branch has a commit.
 type diffRig struct {
 	t      *testing.T
 	srv    *Server
@@ -234,21 +233,17 @@ func TestTaskDiff_FromApprovalAndMine(t *testing.T) {
 		t.Errorf("files since the approval = %+v", p.Files)
 	}
 
-	// An approval whose ref does not name this project: the whole branch, with from_missing.
 	other := r.approve(r.taskID, "someotherproject@"+approvedAt)
 	if m := r.diff("?from=" + other).Projects[0]; !m.FromMissing || m.From != nil || len(m.Files) != 2 {
 		t.Errorf("missing ref = %+v", m)
 	}
 
-	// Another task's approval is not a from of this one.
 	otherTask := r.newTask("other")
 	foreign := r.approve(otherTask, r.projID+"@"+approvedAt)
 	if got := r.get("/tasks/"+r.taskID+"/diff?from="+foreign, "").Code; got != http.StatusNotFound {
 		t.Errorf("another task's approval = %d", got)
 	}
 
-	// mine: the caller's latest approval with a ref for this project ("other" is later but lacks it,
-	// so it counts nothing and the first one is not it either: mine picks the latest).
 	mineAt := strings.TrimSpace(r.git(r.wt, "rev-parse", "HEAD~1"))
 	latest := r.approve(r.taskID, r.projID+"@"+mineAt)
 	stat := r.diff("?stat=1")
@@ -290,7 +285,6 @@ func TestTaskDiff_PerProjectErrorAndSubtask(t *testing.T) {
 		t.Errorf("an errored project lost its branch name: %+v", d.Projects[1].Head)
 	}
 
-	// A subtask reads its parent's branch and the parent's locks.
 	w := postJSONAuth(t, r.h, "/tasks/"+multi+"/subtasks", r.token, map[string]any{"title": "slice"})
 	if w.Code != http.StatusCreated {
 		t.Fatalf("subtask = %d: %s", w.Code, w.Body.String())
@@ -338,7 +332,7 @@ func TestTaskDiffCacheEvictsByBytes(t *testing.T) {
 	if _, ok := c.get("a"); !ok {
 		t.Fatal("a evicted too early")
 	}
-	c.put("c", big(400)) // over 2000: evicts the least recent, b
+	c.put("c", big(400))
 	if _, ok := c.get("b"); ok {
 		t.Error("b should have been evicted")
 	}

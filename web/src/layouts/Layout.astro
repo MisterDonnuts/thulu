@@ -55,10 +55,10 @@ const THEME_OPTIONS = [
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <!-- public/boot/theme.js rewrites this to the stored choice and adds theme-color. -->
     <meta name="color-scheme" content="light dark" />
 
-    <!-- Must run before first paint and before any module script. Kept as files under public/, not inline, so the CSP needs no 'unsafe-inline'. -->
+    <!-- Must run before first paint and before any module script. Files under public/, not inline,
+         so the CSP needs no 'unsafe-inline'. -->
     <script is:inline src="/boot/theme.js"></script>
     <script is:inline src="/boot/fetch-credentials.js"></script>
     <script is:inline src="/boot/sidebar-state.js"></script>
@@ -66,29 +66,15 @@ const THEME_OPTIONS = [
     <title>{t("layout.page_title", { page: title })}</title>
     <ClientRouter />
     <style is:global>
-      /* The shared stylesheet, in four cascade layers: tokens, the reset that
-         consumes them, the primitive classes, then the page frame.
-
-         Layers rather than plain imports, because link order is not ours to
-         choose — Astro splits a big page's CSS into its own chunk and emits
-         it before the layout's, so on settings/ the page's stylesheet
-         already loads first. A layered rule loses to an unlayered one
-         whatever the order, and every page's <style is:global> is
-         unlayered. That is the contract: a page that declares its own `.page` or
-         `.modal` keeps winning.
-
-         Astro's scoped component styles are unlayered too, so a component
-         overrides a primitive without a specificity fight. COMPONENTS.md
-         has the rule for which of the two a class belongs in. */
+      /* Layers because Astro may emit a page's CSS before the layout's: a layered rule loses to an
+         unlayered one whatever the order, so pages' is:global styles and scoped component styles
+         win over these. */
       @layer octopus.tokens, octopus.base, octopus.primitives, octopus.page;
       @import "../styles/tokens.css" layer(octopus.tokens);
       @import "../styles/base.css" layer(octopus.base);
       @import "../styles/primitives.css" layer(octopus.primitives);
       @import "../styles/page.css" layer(octopus.page);
 
-      /* ════════════════════════════════════════════════════════════════════
-       HEADER — top bar: brand, create, status, account
-       ════════════════════════════════════════════════════════════════════ */
       .header {
         position: sticky;
         top: 0;
@@ -123,7 +109,6 @@ const THEME_OPTIONS = [
         flex: 1;
       }
 
-      /* Opens the sidebar on narrow screens, where the rail is an overlay. */
       .hdr-menu {
         display: none;
       }
@@ -133,7 +118,6 @@ const THEME_OPTIONS = [
         }
       }
 
-      /* Opens the command palette (lib/palette-ui.ts); ⌘K does the same. */
       .hdr-search {
         display: inline-flex;
         align-items: center;
@@ -180,8 +164,6 @@ const THEME_OPTIONS = [
         color: var(--fg);
         background: var(--surface-2);
       }
-      /* A phone cannot fit brand + Setup + New + status + avatar in a row;
-         the two buttons keep their icons (and Setup its count). */
       @media (max-width: 600px) {
         .header .hdr-label,
         .header .hdr-caret {
@@ -189,14 +171,12 @@ const THEME_OPTIONS = [
         }
       }
 
-      /* ── Header menus ─────────────────────────────────────────── */
       .hdr-menu-wrap {
         position: relative;
       }
       .hdr-new .hdr-caret {
         opacity: 0.7;
       }
-      /* The account menu holds the theme's three options side by side. */
       .user-menu {
         min-width: min(var(--menu-w-rich), calc(100vw - var(--s-8)));
       }
@@ -210,7 +190,6 @@ const THEME_OPTIONS = [
         color: var(--fg-3);
       }
 
-      /* ── Account button ───────────────────────────────────────── */
       .user-btn {
         display: inline-flex;
         padding: 2px;
@@ -234,9 +213,6 @@ const THEME_OPTIONS = [
         white-space: nowrap;
       }
 
-      /* ── Daemon status ─────────────────────────────────────────
-         Healthy is the normal case, so it is a dot; the label appears only
-         when the daemon is down (a danger Badge) or still being checked. */
       .header-status {
         display: inline-flex;
         align-items: center;
@@ -431,8 +407,6 @@ const THEME_OPTIONS = [
         if (themeControl) bindThemeControl(themeControl);
 
         initGlobalKeyboard({ onPalette: togglePalette });
-        // Caps are rendered at build time as ⌘/⌥; relabel on every page-load because each page
-        // brings its own shortcuts sheet.
         applyPlatformKeys();
         document.addEventListener("astro:page-load", () => applyPlatformKeys());
         document.getElementById("hdr-search")?.addEventListener("click", () => {
@@ -480,7 +454,7 @@ const THEME_OPTIONS = [
             logoutBtn.hidden = false;
           }
         } catch {
-          /* not authenticated or daemon offline — the menu keeps "Local mode" */
+          /* not authenticated or daemon offline */
         }
 
         logoutBtn?.addEventListener("click", async () => {
@@ -521,8 +495,7 @@ const THEME_OPTIONS = [
         const dot = document.getElementById("daemon-dot");
         if (!wrap || !lbl) return;
         try {
-          // /health/live, not /health: some ingresses block /health and /health/ready at the edge
-          // (403).
+          // /health/live, not /health: some ingresses block /health and /health/ready at the edge.
           const r = await fetch(`${apiBase()}/health/live`);
           if (r.ok) {
             wrap.setAttribute("data-state", "ok");
@@ -550,7 +523,6 @@ const THEME_OPTIONS = [
       ping();
       setInterval(ping, 10000);
 
-      // /info returns the version only to a signed-in caller, so credentials must go along.
       async function fetchInfo(): Promise<void> {
         try {
           const r = await fetch(`${apiBase()}/info`, { credentials: "include" });
@@ -600,8 +572,6 @@ const THEME_OPTIONS = [
         }
       }
 
-      // The header persists across navigations, so re-read on every page-load: finishing a step
-      // must lower the count without a reload.
       async function fetchSetup(): Promise<void> {
         const link = document.getElementById("nav-setup");
         const badge = document.getElementById("nav-setup-badge");

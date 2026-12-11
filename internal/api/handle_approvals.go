@@ -20,12 +20,9 @@ type approvalRequest struct {
 	Label   string          `json:"label"`
 	Reason  string          `json:"reason,omitempty"`
 	Payload json.RawMessage `json:"payload,omitempty"`
-	// Optional: a later stage of the board whose exit the approval holds instead of the current one.
-	Stage string `json:"stage,omitempty"`
+	Stage   string          `json:"stage,omitempty"`
 }
 
-// Each approval fires a webhook, holds the stage and sits in the inbox; caps stop a looping run
-// from opening them endlessly.
 const (
 	maxApprovalRequestBody = 64 << 10
 	maxOpenAgentApprovals  = 10
@@ -79,14 +76,10 @@ func (s *Server) handleRequestApproval(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, apperr.Status(err), err)
 		return
 	}
-	// Don't emit approval.requested here: the store hook (wireApprovals) sends it for every
-	// approval.
+	// No approval.requested here: the store hook (wireApprovals) emits it for every approval.
 	writeJSON(w, http.StatusCreated, a)
 }
 
-// The stage an approval holds: the task's current one, or a later stage of its board that the
-// caller named, so a person decides it there without holding the stages in between. Never an
-// earlier, terminal or virtual stage: those have no exit for the approval to hold.
 func (s *Server) approvalStage(t *task.Task, want task.Stage) (task.Stage, error) {
 	if want == "" || want == t.Stage {
 		return t.Stage, nil
@@ -168,8 +161,6 @@ func (s *Server) handleDecideApproval(w http.ResponseWriter, r *http.Request) {
 		i18n.Text("api.approvals.audit.decided", "task", t.ID, "approval", a.Label, "decision", a.Status),
 		approvalHookData(t, a))
 	out := decidedApproval{Approval: a}
-	// A metric-mapping proposal's review approval has the id of the flag the proposal links to;
-	// approving it activates the mappings.
 	if a.Status == task.ApprovalApproved {
 		out.MappingsActivated = s.activateMappingsForFlag(r, a.ID)
 	}
@@ -212,7 +203,6 @@ func (s *Server) decideThroughFlag(r *http.Request, t *task.Task, flagID string,
 	return s.taskStore.GetFlag(r.Context(), flagID)
 }
 
-// postApprovalDecision answers the approval's thread with the decision, as whoever decided it.
 func (s *Server) postApprovalDecision(r *http.Request, a *task.Approval, author auth.Author) {
 	_, err := s.taskStore.PostApprovalDecision(r.Context(), a, commentSource(author), author.Name)
 	logx.Warn(err, "api.approvals.log.post_decision", "task", a.TaskID, "approval", a.ID)
@@ -234,14 +224,11 @@ func (s *Server) handleDeleteApproval(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteTaskApproval(w http.ResponseWriter, r *http.Request, t *task.Task, aid string) bool {
-	// An approval of another task answers 404, like a missing one.
 	a, err := s.taskStore.GetApproval(r.Context(), aid)
 	if err != nil || a.TaskID != t.ID {
 		writeErrKey(w, r, http.StatusNotFound, "task.approvals.errors.not_found")
 		return false
 	}
-	// Deleting a stage requirement would waive it without a note; it would only reopen at the next
-	// gate check.
 	if a.Source == task.ApprovalFromStage {
 		writeErrKey(w, r, http.StatusConflict, "api.approvals.errors.stage_requirement", "approval", a.Label)
 		return false
@@ -317,7 +304,6 @@ func (s *Server) recordSkippedApprovals(ctx context.Context, t *task.Task, from,
 	s.recordSkippedApprovalsNote(ctx, t, from, to, cause, by, "")
 }
 
-// An empty note uses the generic one naming the cause.
 func (s *Server) recordSkippedApprovalsNote(ctx context.Context, t *task.Task, from, to task.Stage, cause task.GateCause, by, note string) {
 	v, err := s.taskStore.StageExitCheck(ctx, t, from, to, cause)
 	if err != nil {

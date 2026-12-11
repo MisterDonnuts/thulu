@@ -97,7 +97,6 @@ export const FLAG_KEYS = [
 ] as const;
 export type FlagKey = (typeof FLAG_KEYS)[number];
 
-// The pull request and release flags, shown in their own section of the column dialog.
 export const PR_FLAGS: readonly FlagKey[] = [
   "pr_draft",
   "pr_ready",
@@ -113,7 +112,6 @@ const EDGE_FLAGS: readonly FlagKey[] = [
   "release_resources",
   "pr_draft",
 ];
-// A pull request never lands in the start column.
 const START_FLAGS: readonly FlagKey[] = ["merge_target", "pr_ready"];
 
 export const WIP_GROUPS = ["", "work", "review"] as const;
@@ -125,9 +123,6 @@ export interface FlagState {
   reason: string;
 }
 
-// A flag is locked when flipping it would break one of the daemon's board rules (board-rules.ts
-// mirrors them, tested against the daemon on shared boards). The start and finishing flags keep
-// their own wording.
 export function flagState(stage: Stage, flag: FlagKey, stages: readonly Stage[]): FlagState {
   const checked = Boolean(stage[flag]);
   const reason =
@@ -167,8 +162,6 @@ function edgeFlagLock(
   }
 }
 
-// Why "can't be skipped" can't be turned on: the column is never skipped anyway (the same rule
-// the drawer and the daemon apply), or skip_unless already lets the board skip it.
 function noSkipLock(stage: Stage): string {
   const why = skippableReason(stage);
   if (why !== "") return skipWhyText(why);
@@ -180,7 +173,6 @@ function flipLock(stage: Stage, flag: FlagKey, checked: boolean, stages: readonl
   return patchLock(board, stage.id, applyPatch(board, stage.id, flagPatch(stage, flag, !checked)));
 }
 
-// Why patching a column this way would break the board; "" when the daemon would take it.
 export function stagePatchLock(
   stages: readonly Stage[],
   id: string,
@@ -189,16 +181,11 @@ export function stagePatchLock(
   return patchLock(stages, id, applyPatch(stages, id, patch));
 }
 
-// Why no approval can be added to a column that has none yet (it may be skipped); "" when one can.
-// A column that already has approvals keeps its add button: the save runs them through
-// stagePatchLock.
 export function approvalsAddLock(stages: readonly Stage[], stage: Stage): string {
   if (stage.required_approvals?.length) return "";
   return stagePatchLock(stages, stage.id, { required_approvals: [{ key: "new", label: "new" }] });
 }
 
-// The columns before `stage` that may receive its changes sent back: the daemon refuses a target
-// that may be skipped. The current target stays listed so the select shows it.
 export function kickBackChoices(stages: readonly Stage[], stage: Stage): Stage[] {
   const idx = stages.findIndex((s) => s.id === stage.id);
   return stages
@@ -237,7 +224,6 @@ export const DEFAULT_RETURN_LINES = 80;
 
 export type ReturnLinesParse = { value: number } | { problem: string };
 
-// The quick round limit field: empty (or 0) is the daemon's default, saved as 0.
 export function parseReturnLines(raw: string): ReturnLinesParse {
   const v = raw.trim();
   if (v === "") return { value: 0 };
@@ -250,7 +236,6 @@ export function parseReturnLines(raw: string): ReturnLinesParse {
 
 export type SkipUnlessParse = { values: string[] } | { problem: string };
 
-// "ui, api" → ["ui", "api"]. Empty runs the column for every task.
 export function parseSkipUnless(raw: string): SkipUnlessParse {
   const values = [
     ...new Set(
@@ -315,8 +300,6 @@ export function validId(id: string): boolean {
   return /^[a-z0-9_]{1,32}$/.test(id);
 }
 
-// Stored per stage by the daemon, not theme colors. The first three match the shipped board's
-// columns.
 export const STAGE_COLORS: ReadonlyArray<{ name: SwatchName; hex: string }> = [
   { name: "slate", hex: "#5d6477" },
   { name: "orange", hex: "#f2994a" },

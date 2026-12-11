@@ -18,16 +18,14 @@ type EngineInfo struct {
 	Models    []string      `json:"models,omitempty"`
 	IsDefault bool          `json:"is_default"`
 
-	Effort     bool     `json:"effort"`
-	BaseURL    bool     `json:"base_url"`
-	OrgID      bool     `json:"org_id"`
-	AuthHeader bool     `json:"auth_header"`
-	Providers  []string `json:"providers"`
-	TurnBudget bool     `json:"turn_budget"`
-	// The engine can run on a registered machine with that machine's own CLI login.
-	MachineLogin bool `json:"machine_login"`
-	// The command that signs the engine's CLI in on that machine.
-	MachineLoginCommand string `json:"machine_login_command,omitempty"`
+	Effort              bool     `json:"effort"`
+	BaseURL             bool     `json:"base_url"`
+	OrgID               bool     `json:"org_id"`
+	AuthHeader          bool     `json:"auth_header"`
+	Providers           []string `json:"providers"`
+	TurnBudget          bool     `json:"turn_budget"`
+	MachineLogin        bool     `json:"machine_login"`
+	MachineLoginCommand string   `json:"machine_login_command,omitempty"`
 
 	// HasKey/KeyHint stay for the init wizard and older clients.
 	HasKey             bool   `json:"has_key"`
@@ -40,8 +38,7 @@ type EngineInfo struct {
 	HostFallback       bool   `json:"host_fallback"`
 }
 
-// EnvVars and Clears are deliberately omitted: exposing them would leak how credentials are wired
-// into runs.
+// EnvVars and Clears are omitted on purpose: they would leak how credentials are wired into runs.
 type KeyKindView struct {
 	ID        string `json:"id"`
 	Label     string `json:"label"`

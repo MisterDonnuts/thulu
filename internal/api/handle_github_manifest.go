@@ -27,7 +27,6 @@ func (s *Server) handleGithubAppManifest(w http.ResponseWriter, r *http.Request)
 	if !s.requireDBConfigurableApp(w, r) {
 		return
 	}
-	// A second App would replace the first and orphan its installations.
 	if s.gh.app.Configured(r.Context()) {
 		writeErrKey(w, r, http.StatusConflict, "api.github.errors.app_already_configured")
 		return

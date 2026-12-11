@@ -24,8 +24,6 @@ func (s *Server) SetRunners(store *runner.Store) {
 	if store == nil || s.runnerRoute == nil {
 		return
 	}
-	// The profile API and the dispatcher must agree: a machine profile is accepted only where its
-	// runs can launch.
 	s.runners = store
 	logsDir := ""
 	if s.usageStore != nil {
@@ -175,13 +173,9 @@ type runnerProjectBody struct {
 	Description    string `json:"description,omitempty"`
 	DefaultBranch  string `json:"default_branch,omitempty"`
 	DefaultBoardID string `json:"default_board_id,omitempty"`
-	// A folder on the runner's machine. Without it the project waits for
-	// `thulu runner add-project` on that machine, as before folders lived here.
-	Path string `json:"path,omitempty"`
+	Path           string `json:"path,omitempty"`
 }
 
-// fillFromRunnerFolder checks the body's folder against what the runner reported and fills what the
-// person left empty from it: the name from the folder, the branch and origin from the repository.
 func (s *Server) fillFromRunnerFolder(ctx context.Context, rn *runner.Runner, body *runnerProjectBody) error {
 	if strings.TrimSpace(body.Path) == "" {
 		return nil
@@ -251,7 +245,6 @@ func (s *Server) handleCreateRunnerProject(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusCreated, proj)
 }
 
-// patchRunnerFolder checks a new folder against the runner the project will have after the patch.
 func (s *Server) patchRunnerFolder(w http.ResponseWriter, r *http.Request, current *project.Project, p *project.Patch) bool {
 	if p.RunnerPath == nil || strings.TrimSpace(*p.RunnerPath) == "" {
 		return true
@@ -406,7 +399,6 @@ func (s *Server) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 	tick := time.NewTicker(claimPoll)
 	defer tick.Stop()
 	for {
-		// A runner that hung up must not take a job it can't receive.
 		if r.Context().Err() != nil {
 			return
 		}
@@ -432,9 +424,8 @@ func (s *Server) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// claimJob runs one claim to its end, even if the long poll's wait runs out meanwhile. With the
-// wait's context, a claim that committed as the wait ended came back as a timeout: the job stayed
-// taken, the runner got an empty answer, and the run was lost a lease later.
+// Detached from the long poll's context: a claim that commits as the wait ends must not come back
+// as a timeout with the job left taken.
 func (s *Server) claimJob(ctx context.Context, rn *runner.Runner, req runner.ClaimRequest) (*runner.JobSpec, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), claimQueryTimeout)
 	defer cancel()
@@ -467,8 +458,6 @@ func (s *Server) handleRunnerLog(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// handleRunnerStdout takes a chunk of a chat turn's engine output while the turn runs. A turn
-// nobody follows any more (it ended, or its waiter gave up) drops it: the outputs carry it all.
 func (s *Server) handleRunnerStdout(w http.ResponseWriter, r *http.Request) {
 	j, err := s.runnerStore.Held(r.Context(), callingRunner(r).ID, r.PathValue("id"))
 	if err != nil {

@@ -1,7 +1,6 @@
-// Must run before deferred module scripts: bootstrap fetches fire before daemonFetch wraps fetch
-// and would 401 without the cookie.
-// Mirrors daemonFetch in lib/daemon-fetch.ts. A file, not inline, because the CSP refuses inline
-// script.
+// Must run before deferred module scripts, or bootstrap fetches fire before daemonFetch wraps fetch
+// and 401 without the cookie. Mirrors daemonFetch in lib/daemon-fetch.ts; a file because the CSP
+// refuses inline script.
 (function () {
   var orig = window.fetch.bind(window);
   function readCookie(name) {
@@ -29,15 +28,10 @@
   }
   window.fetch = function (input, init) {
     try {
-      var url =
-        typeof input === "string" ? input : input && input.url ? input.url : String(input);
+      var url = typeof input === "string" ? input : input && input.url ? input.url : String(input);
       if (isDaemonURL(url)) {
         init = Object.assign({}, init, { credentials: "include" });
-        var method = (
-          (init && init.method) ||
-          (input && input.method) ||
-          "GET"
-        ).toUpperCase();
+        var method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
         if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
           var token = readCookie("octopus_csrf");
           if (token) {

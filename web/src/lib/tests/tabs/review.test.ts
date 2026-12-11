@@ -243,7 +243,6 @@ describe("review helpers", () => {
     box.type = "checkbox";
     expect(keyAction(key("a", box))).toBe("approve");
     expect(keyAction(key("a", document.createElement("textarea")))).toBeNull();
-    // A menu item has focus: its letters belong to the menu.
     const menu = document.createElement("div");
     menu.setAttribute("role", "menu");
     const item = document.createElement("button");
@@ -253,11 +252,8 @@ describe("review helpers", () => {
   });
 
   it("lays out by the tab's width, which the sidebar narrows", () => {
-    // 1440 px window with the sidebar open: list and detail side by side.
     expect(layoutFor(1140)).toEqual({ narrow: false, stack: false });
-    // 1200 px with the sidebar: both columns, the video above the steps.
     expect(layoutFor(900)).toEqual({ narrow: false, stack: true });
-    // 901 or 1024 px with the sidebar: the list or the detail.
     expect(layoutFor(600)).toEqual({ narrow: true, stack: false });
     expect(layoutFor(724)).toEqual({ narrow: true, stack: false });
     expect(layoutFor(390)).toEqual({ narrow: true, stack: true });
@@ -342,7 +338,6 @@ describe("Por revisar tab", () => {
       expect.any(AbortSignal),
     );
     expect(ctx.collections.invalidate).toHaveBeenCalled();
-    // A candidate entered the library: the shell reads the tab counts again (Biblioteca 4 → 5).
     expect(ctx.refreshCounts).toHaveBeenCalledTimes(1);
     const undo = vi.mocked(ctx.undoToast).mock.calls[0][1];
     await undo();
@@ -393,7 +388,6 @@ describe("Por revisar tab", () => {
         code: api.ERR.candidateDecided,
       }),
     );
-    // The reload no longer lists it; the decided list brings what the other person did.
     const rest = [group("SHOP-1", [merge]), groups[1]];
     vi.mocked(api.listCandidates).mockImplementation((_p, state) =>
       Promise.resolve({
@@ -431,7 +425,6 @@ describe("Por revisar tab", () => {
       "That candidate was already decided. This is the next one pending.",
     );
     expect(q(decided.host, ".trv-title")?.textContent).toBe("Candidate a");
-    // Moving on clears the note.
     q(decided.host, '[data-trv-open="m"]')?.click();
     expect(q(decided.host, "[data-trv-link-note]")).toBeNull();
     decided.ctl.abort();
@@ -516,7 +509,6 @@ describe("Por revisar tab", () => {
     q(host, '[data-trv-undo="a"]')?.click();
     await flush();
     expect(api.undoCandidates).toHaveBeenCalledTimes(1);
-    // The panel's undo closes the toast: its Deshacer has nothing left to undo.
     expect(dismiss?.aborted).toBe(true);
     const undo = vi.mocked(ctx.undoToast).mock.calls[0][1];
     await undo();
@@ -528,7 +520,6 @@ describe("Por revisar tab", () => {
   it("reads a stale undo of a candidate that is pending again as already undone", async () => {
     const { host, ctx, ctl } = await mountReview();
     vi.mocked(api.decideCandidate).mockResolvedValue(approvedA());
-    // Undone in another tab: the daemon refuses it as stale, and the reload lists it as pending.
     vi.mocked(api.undoCandidates).mockResolvedValue({
       results: [
         {
@@ -622,7 +613,6 @@ describe("a candidate whose main run did not happen", () => {
     expect(r.steps[0].ran).toBe(true);
     const blockedRow = candidateSteps(cand("b", { suggestion: "blocked" }), d, () => []);
     expect(blockedRow).toMatchObject({ noVerdicts: true, blocked: true });
-    // With the task run's chapters, the steps carry times: caption, ticks and seeking follow.
     const vtt = "WEBVTT\n\n1\n00:00:00.000 --> 00:00:01.500\nOpen\n";
     const timed = candidateSteps(cand("a"), d, () => [], parseChapters(vtt));
     expect(timed.steps[0]).toMatchObject({ start_ms: 0, end_ms: null, ran: true });
@@ -682,8 +672,6 @@ describe("a candidate whose main run did not happen", () => {
     `${n}\n00:00:${from} --> 00:00:${to}\n${title}`;
   const chapters = (...cues: string[]) => parseChapters(`WEBVTT\n\n${cues.join("\n\n")}\n`);
 
-  // The chapters file has one cue per take step, checks included; the views fold the checks into
-  // the action before them. Cue 3 ("See the URL") is step 2's check, not step 3.
   it("times each step by the cue that names it, not by position, when a check precedes an action", () => {
     const steps = [
       view(0, "goto", "Open the home"),
@@ -734,9 +722,6 @@ describe("a candidate whose main run did not happen", () => {
     expect(got[1].end_ms).toBe(6300);
   });
 
-  // With the take, each cue goes to the take step it names, and from there to its view: a check
-  // before a later action stays on the action before it, a note that names a later step stays on
-  // the step before it, and the runner's "Step n" names unlabeled take step n.
   it("times each step by the take step its cue names when a check precedes a later action", () => {
     const take = {
       steps: [
@@ -770,7 +755,6 @@ describe("a candidate whose main run did not happen", () => {
       [5000, 6000],
       [6000, null],
     ]);
-    // By the views' labels alone, the note's "Go back" would pull step 4 three cues early.
     expect(timeSteps(steps, cues).map((s) => s.start_ms)).not.toEqual([0, 3000, 5000, 6000]);
   });
 
@@ -807,7 +791,6 @@ describe("how it enters the library", () => {
       offProdSub: "E2E example",
       withProdSub: "E2E example and E2E prod",
     });
-    // Unknown names or no production environment: neutral words, never a made-up "Staging".
     expect(whereText([])).toMatchObject({
       offProd: "only outside production",
       withProd: "on production too",

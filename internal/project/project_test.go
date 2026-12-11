@@ -625,8 +625,6 @@ func TestCreate_DirectoryAlreadyExists_Disambiguates(t *testing.T) {
 	store := newTestStore(t)
 	repo := testgit.BareRepo(t)
 
-	// Names are unique per workspace, not globally: another workspace may already own this dir
-	// name.
 	projDir := filepath.Join(store.baseDir, "My-Project")
 	os.MkdirAll(projDir, 0755)
 

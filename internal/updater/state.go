@@ -15,9 +15,8 @@ const StateFile = "deploy/.octopus-update.json"
 type Ref struct {
 	Version string `json:"version,omitempty"`
 	Image   string `json:"image,omitempty"`
-	// Written by CLIs from before releases carried a manifest; still read from old state files.
-	Branch string `json:"branch,omitempty"`
-	Commit string `json:"commit,omitempty"`
+	Branch  string `json:"branch,omitempty"`
+	Commit  string `json:"commit,omitempty"`
 }
 
 type Result string

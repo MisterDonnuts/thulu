@@ -464,11 +464,9 @@ coverage-gate:
 	  exit 1; \
 	fi
 
-# THIRD_PARTY_NOTICES lists the licenses of what the binary and web/dist ship; a dependency bump
-# that changes them fails here until `make notices` rewrites the file.
-# The script reads licenses offline from the module cache, and it needs every
-# module in go.mod there: a CI runner only has the ones a Linux build pulled
-# (go-winio, for one, is Windows-only). go mod download fills the rest.
+# THIRD_PARTY_NOTICES lists the licenses of what the binary and web/dist ship;
+# a bump that changes them fails here until `make notices` rewrites it. The
+# script reads the module cache offline, so go mod download fills it first.
 notices: $(WEB_DEPS)
 	@go mod download
 	@scripts/third-party-notices.sh
@@ -531,10 +529,9 @@ migrations-lint:
 COMPAT_PREV_VERSION ?= $(shell git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' HEAD^ 2>/dev/null | sed 's/^v//')
 COMPAT_PREV_IMAGE   ?= $(IMAGE):$(COMPAT_PREV_VERSION)
 COMPAT_NEXT_IMAGE   ?= octopus-compat:$(VERSION)
-# The previous release's image comes from the registry; when it is not there (a deleted package, a
-# fork with no images) it is built from its tag, so the gate never depends on what is published.
-# A repository with no v* tag yet has no previous release to run against: skip until the first
-# tag. octopus-ci.yml's compat scope step applies the same rule.
+# The previous release's image comes from the registry, or is built from its
+# tag when missing. No v* tag yet means no previous release: skip.
+# octopus-ci.yml's compat scope step applies the same rule.
 compat:
 	@if [ -z "$(COMPAT_PREV_VERSION)" ] && [ -z "$$(git tag -l 'v*')" ]; then \
 	  echo "==> compat: no previous release in this repository: compat skipped"; \

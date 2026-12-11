@@ -1,7 +1,5 @@
-#!/usr/bin/env bash
-# Each daemon gets its own docker:dind engine: the daemon's janitor and reconcilers act on whatever
-# engine they reach,
-# which on a developer's machine would be their real install.
+# Each daemon gets its own docker:dind engine: the janitor and reconcilers act on whatever engine
+# they reach, which on a developer's machine is their real install.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -73,7 +71,6 @@ docker run -d --name "$PG" --network "$NET" \
   -e POSTGRES_USER=octopus -e POSTGRES_DB=octopus -e POSTGRES_PASSWORD="$PG_PASSWORD" \
   "$PG_IMAGE" >/dev/null
 
-# --group=10001 plus --group-add 10001 on each daemon: images may run as different uids.
 log "docker engine for the daemon ($DIND_IMAGE)"
 docker run -d --privileged --name "$DIND" --network "$NET" \
   -v "$SOCK_VOL":/run/dind \

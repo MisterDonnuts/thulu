@@ -108,7 +108,6 @@ export interface MetaInput {
   stage?: string;
 }
 
-// asideHTML goes after the author line: a comment's kind tag, for one.
 export function metaHTML(m: MetaInput, ctx: ActivityCtx, asideHTML = ""): string {
   const line = authorLineHTML(
     {
@@ -168,7 +167,6 @@ function runStateWord(run: RunInfo): string {
   return RUN_STATE[run.state].word;
 }
 
-// A run's state as a pill: done, failed, running (pulsing), queued...
 export function runPillHTML(run: RunInfo): string {
   const st = RUN_STATE[run.state];
   return badgeHTML(t(runStateWord(run)), runBadgeTone(st.tone), {
@@ -179,8 +177,6 @@ export function runPillHTML(run: RunInfo): string {
   });
 }
 
-// What a run says under its title: the tool a running agent is on, why it waits, why it did not
-// start, ran out of turns, stopped or failed.
 export function runNoticesHTML(run: RunInfo, ctx: ActivityCtx, errorLine = ""): string[] {
   const action = run.state === "running" ? (ctx.liveAction?.(run.id) ?? "") : "";
   const lines: string[] = [];
@@ -335,7 +331,6 @@ function systemText(e: SystemEntry, ctx: ActivityCtx): string {
   return `<span class="act-sys-text">${esc(label)}</span>${summary ? `<span class="act-sys-sum">${esc(summary)}</span>` : ""}`;
 }
 
-// A system entry's text and links, without the line's icon and time.
 export function systemTextHTML(e: SystemEntry, ctx: ActivityCtx): string {
   return systemText(e, ctx);
 }
@@ -425,16 +420,11 @@ export interface ThreadActionsInput {
   stageAgent?: string;
   canSubtask: boolean;
   canHide?: boolean;
-  // The thread is a moment of a stage visit, so Activity can show it.
   seeActivity?: boolean;
-  // False when replying already hands the thread over, or it went and nobody wrote since.
   offerSend?: boolean;
-  // False when the thread keeps its reply box open at the bottom.
   offerReply?: boolean;
 }
 
-// The links under a thread's first comment: Reply, Resolve, Send to the agent, Make subtask, Hide,
-// and the same moment in Activity.
 export function threadActionsHTML(a: ThreadActionsInput): string {
   const btn = (attrs: Attrs, label: string, title?: string) =>
     buttonHTML({ label, variant: "link", cls: "act-btn", title, attrs });
@@ -548,13 +538,10 @@ export function questionRowBodyId(id: string): string {
 export interface QuestionCardOptions {
   expanded: boolean;
   stageLabel: (id: string) => string;
-  // The agent's avatar, and the avatar of the person who answered.
   agentAvatarHTML: string;
   personAvatarHTML: string;
-  // Who answered, as the viewer reads it ("You" for themselves).
   answeredBy: string;
   answeredByViewer: boolean;
-  // An open question's answer form; replies under the question beyond the answer.
   formHTML?: string;
   repliesHTML?: string;
 }
@@ -575,9 +562,6 @@ function questionAnswerText(q: TaskQuestion, i: number): string {
   return [(a.selected ?? []).join(", "), a.other ?? ""].filter(Boolean).join(" · ");
 }
 
-// One agent question as a card: a row with the agent, how many questions, their headers and
-// whether it waits for the person; opened, what it asked and the answer in violet, or the form to
-// answer it.
 export function questionCardHTML(q: TaskQuestion, o: QuestionCardOptions): string {
   const items = questionItems(q);
   const open = q.status === "open";

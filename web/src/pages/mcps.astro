@@ -162,8 +162,6 @@ const templateSample = "Authorization: Basic {base64:username:token}";
     .mcp-endpoint a:hover {
       text-decoration: underline;
     }
-    /* The description under a registered URL: the table's second line, in
-       the page's type rather than the URL's. */
     .mcp-endpoint .cell-sub {
       font-family: var(--font-sans);
     }
@@ -243,7 +241,6 @@ const templateSample = "Authorization: Basic {base64:username:token}";
         started_at?: string;
         restart_count?: number;
         image_available: boolean;
-        // A /mcps response may omit source; treat empty as "runtime".
         source?: "runtime" | "registered" | "env" | "";
         url?: string;
         description?: string;
@@ -368,8 +365,6 @@ const templateSample = "Authorization: Basic {base64:username:token}";
         let endpointHTML = "—";
         let endpointSig = "empty";
         if (src === "env") {
-          // Plain text: the host is usually a compose service or cluster name the browser cannot
-          // resolve.
           const u = sv.url || "";
           const envKey = `MCP_${sv.name.toUpperCase().replace(/-/g, "_")}_URL`;
           endpointHTML = `${u ? esc(u) : "—"}<span class="cell-sub">${t("mcps.endpoint.from_env", { key: esc(envKey) })}</span>`;
@@ -702,8 +697,7 @@ const templateSample = "Authorization: Basic {base64:username:token}";
       function renderList(list: MCPView[]): void {
         const tbody = $("mcp-list") as HTMLTableSectionElement;
         if (list.length === 0) {
-          // Compare by text, not by class: the markup ships a .row-empty reading "Loading…", and a
-          // class check never replaced it on a fresh install.
+          // Compare by text, not by class: the markup ships a .row-empty reading "Loading…".
           const shown = tbody.querySelector("tr.row-empty")?.textContent?.trim();
           const none = t("mcps.empty.none");
           if (shown !== none) {
@@ -726,7 +720,7 @@ const templateSample = "Authorization: Basic {base64:username:token}";
         const label = unchecked
           ? `${t("mcps.header.up")} · ${t("mcps.header.unchecked", { count: unchecked })}`
           : t("mcps.header.up");
-        // Repaint only on change: a new node every poll restarts the dot's pulse.
+        // Repaint only on change: a new node restarts the dot's pulse.
         const el = $("stat-up");
         const sig = `${up}|${total}|${label}`;
         if (el.dataset.sig === sig) return;

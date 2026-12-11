@@ -15,7 +15,6 @@ import (
 
 var historySHARe = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
 
-// History answers which commits a deployed commit contains, on the daemon's clone of a project.
 type History struct {
 	g   localGitExec
 	dir string
@@ -26,11 +25,8 @@ type HistoryCommit struct {
 	Message string
 }
 
-// OpenHistory reads the clone at path as it is, without fetching.
 func OpenHistory(path string) History { return History{g: repoGit(path), dir: path} }
 
-// History fetches the default branch first, so a commit merged on GitHub minutes ago is there. A
-// failed fetch is logged and the clone is read as it is: a commit it lacks answers as unknown.
 func (s *Store) History(ctx context.Context, projectID, ghToken string) (History, error) {
 	proj, err := s.Get(ctx, projectID)
 	if err != nil {
@@ -67,7 +63,6 @@ func (h History) IsAncestor(ctx context.Context, base, head string) (bool, error
 		"args", "merge-base --is-ancestor", "output", strings.TrimSpace(string(out)))
 }
 
-// Commits lists base..head newest first, at most limit; complete is false when there were more.
 func (h History) Commits(ctx context.Context, base, head string, limit int) (commits []HistoryCommit, complete bool, err error) {
 	if !historySHARe.MatchString(base) || !historySHARe.MatchString(head) {
 		return nil, false, apperr.Invalid("project.errors.history_sha_invalid", "base", base, "head", head)

@@ -15,7 +15,6 @@ import (
 	"github.com/docker/docker/api/types/container"
 )
 
-// discardConn takes the turn's stdin and tells the fake when the backend hangs up.
 type discardConn struct {
 	net.Conn
 	closeOnce sync.Once
@@ -33,8 +32,6 @@ func (c *discardConn) Close() error {
 	return nil
 }
 
-// turnDocker records every exec. The turn's exec hangs until the backend hangs up; every other exec
-// ends at once with no output.
 type turnDocker struct {
 	listOnlyDocker
 	mu    sync.Mutex

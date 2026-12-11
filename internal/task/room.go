@@ -11,8 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/settings"
 )
 
-// A launch refused for lack of workspace room (Kubernetes ResourceQuota): the dispatcher queues
-// instead of failing. Launchers wrap with NoCapacity.
 var ErrNoCapacity error = apperr.Unavailable("task.errors.no_capacity")
 
 func NoCapacity(err error) error {
@@ -27,7 +25,6 @@ type noCapacityError struct{ error }
 func (e noCapacityError) Unwrap() error        { return e.error }
 func (e noCapacityError) Is(target error) bool { return target == ErrNoCapacity }
 
-// The caller cleans up silently; whoever dropped the wait already reported it.
 var errRoomDropped error = apperr.New("task.errors.room_dropped")
 
 const (
@@ -35,8 +32,6 @@ const (
 	roomRetryMax   = 30 * time.Second
 )
 
-// Only the head of a workspace's line retries, so the first run refused launches first and a
-// newcomer cannot take its room.
 type roomLine struct {
 	mu     sync.Mutex
 	lines  map[string][]*roomWaiter
@@ -168,8 +163,7 @@ func signal(ch chan struct{}) {
 
 type launched struct {
 	containerID, instanceID, outputDir string
-	// The worktree HEADs of a lock_tests run, read just before its container started.
-	heads string
+	heads                              string
 }
 
 type roomRun struct {
@@ -181,8 +175,6 @@ type roomRun struct {
 	wanted func(ctx context.Context) bool
 }
 
-// Caller holds a slot of r.gate. It is released while waiting and reacquired per try; held on
-// success, released on error.
 func (d *Dispatcher) launchWithRoom(ctx context.Context, r roomRun) (launched, error) {
 	out, waiting, lastErr := d.firstTry(ctx, r)
 	if !waiting {
@@ -277,8 +269,6 @@ func lastErrOr(err error) error {
 	return apperr.Unavailable("task.errors.room_line")
 }
 
-// Deterministic per workspace id on purpose: it only has to differ between workspaces and keep each
-// one's pace stable.
 func jitter(d time.Duration, ws string) time.Duration {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(ws))

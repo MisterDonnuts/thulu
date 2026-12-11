@@ -99,8 +99,8 @@ var ErrNotWorkspaceOwner error = apperr.Forbidden("auth.account.errors.transfer_
 var ErrTransferTargetNotMember error = apperr.Invalid("auth.account.errors.transfer_target_not_member")
 
 // The target's role is updated first so a non-member is refused before owner_id (FK to users) is
-// touched.
-// The owner check in the workspace UPDATE locks the row, so a racing second transfer rolls back.
+// touched. The owner check in the workspace UPDATE locks the row, so a racing second transfer rolls
+// back.
 // The old owner's owner-role keys drop to admin: a key's role is fixed at mint and could still
 // erase the workspace.
 func (s *UserStore) TransferOwnership(ctx context.Context, workspaceID, fromUserID, toUserID string) error {
@@ -148,9 +148,7 @@ func (s *UserStore) TransferOwnership(ctx context.Context, workspaceID, fromUser
 var ErrAccountOwnsWorkspaces error = apperr.Conflict("auth.account.errors.still_owns_workspaces")
 
 // Keys the person minted or delegated are revoked, never reassigned: moving them would hand someone
-// a credential they never chose.
-// Revoked rather than deleted so admins still see which integration stopped and when.
-// Owned workspaces must already be purged or transferred.
+// a credential they never chose. Owned workspaces must already be purged or transferred.
 func (s *UserStore) DeleteUser(ctx context.Context, userID string) (revokedKeys int64, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -219,8 +217,7 @@ type switchWorkspaceRequest struct {
 }
 
 // Rotates within the same refresh family so the absolute lifetime cap holds and replay detection
-// still works.
-// A new family would let a session renew forever by switching back and forth.
+// still works; a new family would let a session renew forever by switching back and forth.
 func (h *Handler) handleSwitchWorkspace(w http.ResponseWriter, r *http.Request) {
 	claims, ok := personSession(w, r)
 	if !ok {
@@ -287,8 +284,6 @@ func (h *Handler) handleSwitchWorkspace(w http.ResponseWriter, r *http.Request) 
 		apperr.WriteJSON(w, r, http.StatusInternalServerError, apperr.Internal("auth.errors.internal"))
 		return
 	}
-	// Recorded only in the target workspace; the source workspace is another tenant's business and
-	// stays out.
 	h.auditRequest(r, "auth.workspace_switched", target, user.ID, "user",
 		i18n.Text("auth.account.audit.workspace_switched"))
 
@@ -495,7 +490,6 @@ func (h *Handler) handleDeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Install-level event: the session's workspace may have just been purged.
 	actor := ActorFromRequest(r)
 	actor.WorkspaceID = ""
 	h.emitAudit(r, AuditEvent{

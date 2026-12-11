@@ -48,8 +48,6 @@ func NewSnapshot(board []types.StageInfo) Registry {
 			s.kickback = st.ID
 		}
 	}
-	// Rows that bypassed validation must still answer Initial() and KickbackDefault() with a real
-	// stage, never "".
 	if s.initial == "" && len(s.board) > 0 {
 		s.initial = s.board[0].ID
 	}

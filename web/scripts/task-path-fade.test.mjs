@@ -1,4 +1,3 @@
-// The stage path under a task's title: checks on task-view.css for what jsdom cannot lay out.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,8 +21,6 @@ function block(start) {
 }
 
 describe("stage path fade", () => {
-  // The path is as wide as its steps when they fit; a fixed 92% fade ate the tail of the last step
-  // ("Hechc") with 650 px free beside it.
   it("fades the right edge only while the path has more to scroll", () => {
     const path = block("\n.tv-path {");
     expect(path).not.toMatch(/mask-image:[^;]*\d+%\s*,\s*transparent/);

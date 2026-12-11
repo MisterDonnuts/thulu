@@ -34,8 +34,6 @@ func isRuntimeDir(base string) bool {
 	return strings.HasPrefix(base, ".") || slices.Contains(runtimeSkipDirs, base)
 }
 
-// Only .md files are editable here; docker-compose.yml, Dockerfile and setup.sh change only through
-// the settings endpoint.
 func editableFile(rel string) bool {
 	if strings.HasPrefix(rel, ".") {
 		return false
@@ -252,8 +250,6 @@ func (s *Server) handleCreateAgent(w http.ResponseWriter, r *http.Request) {
 			writeError(w, r, statusForStoreErr(err), err)
 			return
 		}
-		// Agents deleted before deletes dropped bindings left them behind; a reused name would run
-		// on the old agent's LLM profile.
 		logx.Warn(s.dropAgentBinding(r.Context(), tenant, body.Name),
 			"api.agents.log.drop_stale_binding", "agent", body.Name)
 		s.invalidateCatalog(tenant)
@@ -390,15 +386,13 @@ func (s *Server) handleDeleteAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	name := r.PathValue("name")
 
-	// Disable, don't delete: tasks reference the agent per stage, and removing the row breaks
-	// history and /run/bundle for in-flight runs.
+	// Disable, don't delete: tasks reference the agent per stage, and in-flight runs still read it
+	// through /run/bundle.
 	if store != nil {
 		if err := store.SetDisabled(r.Context(), tenant, name, true); err != nil {
 			writeError(w, r, statusForStoreErr(err), err)
 			return
 		}
-		// Drop the binding so a later agent reusing the name starts on the workspace default, not
-		// the deleted agent's profile.
 		if err := s.dropAgentBinding(r.Context(), tenant, name); err != nil {
 			writeError(w, r, http.StatusInternalServerError, err)
 			return

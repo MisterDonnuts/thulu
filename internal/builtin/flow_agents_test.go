@@ -10,19 +10,11 @@ import (
 	"testing"
 )
 
-// The Thulu flow agents (workshop/agents/thulu-* tagged "flow") grant MCP tools by explicit list.
-// This test keeps those lists honest: every tool they name exists in a shipped tool.yaml or is one
-// the flow plan adds in a later wave, no agent gets pr_merge or deployment_approve, only the release
-// agent gets run_dispatch, and octopus-api and thulu-github are never granted bare or as @write.
-
-// Tools the flow plan names before their server ships them. Remove an entry once its tool.yaml
-// lists it.
 var plannedFlowTools = map[string][]string{
 	"thulu-browser": {"browser_metrics", "browser_findings", "a11y_scan"},
 	"octopus-api":   {"stage_tasks_list", "tasks_move_batch", "evidence_batch_run", "evidence_batch_get"},
 }
 
-// Scopes the plan adds to octopus-api for the release agent's tools.
 var plannedFlowScopes = map[string][]string{"octopus-api": {"evidence", "release"}}
 
 var (
@@ -88,7 +80,6 @@ func flowAgents(t *testing.T) map[string]flowAgent {
 		if err := json.Unmarshal(body, &a); err != nil {
 			t.Fatalf("%s/agent.json: %v", dir, err)
 		}
-		// thulu-manager and other chat-only agents ship under the same prefix but sit in no flow.
 		if !slices.Contains(a.Tags, "flow") {
 			continue
 		}
@@ -178,9 +169,6 @@ func TestFlowAgentsShipTheirPromptsAndSkills(t *testing.T) {
 	}
 }
 
-// Every agent a Workshop flow puts in a column with agent_verdict names where verdict.md goes and spells out
-// its front matter. Without it the task blocks: on a real task the tester, whose prompts had the format
-// but no place, wrote "verdict: kick_back" in its report instead.
 func TestFlowVerdictAgentsSpellOutVerdictFile(t *testing.T) {
 	var flow struct {
 		Stages []struct {
@@ -248,9 +236,6 @@ func TestFlowVerdictAgentsSpellOutVerdictFile(t *testing.T) {
 	}
 }
 
-// Stage agents hand off through verdict.md and the report, which the next brief carries; comment.md
-// is only a mention's or a continuation's reply. No shipped prompt or skill asks a stage run for it,
-// and no auditor prompt sends its fixes through the discussion.
 func TestNoStagePromptAsksForCommentMD(t *testing.T) {
 	asks := regexp.MustCompile("- `comment\\.md`:|then `comment\\.md`|`comment\\.md` or `task_add_comment`|" +
 		"auditor-comment\\.md` in the discussion|reads (it|them) in the discussion")
@@ -274,9 +259,6 @@ func TestNoStagePromptAsksForCommentMD(t *testing.T) {
 	}
 }
 
-// Per-task column skips: the refiner writes them in flags.yaml and gets no task_skip_add (a second
-// path would race the flags.yaml rewrite at the end of its run), and every later flow agent can
-// remove one on the stage it works, since its prompt tells it to.
 func TestFlowAgentsSkipGrants(t *testing.T) {
 	agents := flowAgents(t)
 	octopusTools := func(dir, stage string) []string {

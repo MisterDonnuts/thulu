@@ -112,15 +112,12 @@ func (b *dockerBackend) Create(ctx context.Context, spec CreateSpec) (string, er
 	return b.launch(ctx, *at, params)
 }
 
-// The turn runs in its own session under timeout, and writes its process group here so the daemon
-// can kill the whole group when it stops waiting: Docker has no call that kills an exec.
+// The turn writes its process group here so the daemon can kill the whole group when it stops
+// waiting: Docker has no call that kills an exec.
 const chatTurnPgidFile = "/tmp/.octopus-chat-turn.pgid"
 
-// envChatTurn marks every process a turn starts, so what it leaves running in the background is
-// found and killed after the turn.
 const envChatTurn = "OCTOPUS_CHAT_TURN"
 
-// Seconds the turn's timeout leaves the engine between TERM and KILL.
 const chatTurnKillAfter = 5
 
 const chatTurnDefaultSeconds = 5 * 60
@@ -158,8 +155,8 @@ func (b *dockerBackend) Exec(ctx context.Context, spec ExecSpec) (ExecOutput, er
 		return ExecOutput{}, apperr.Wrap(err, "chatruntime.errors.exec_attach")
 	}
 	defer attach.Close()
-	// Whatever the turn left running dies after it, however it ended. Off the reply's path: the
-	// marker is this turn's alone, so a next turn's processes are safe from it.
+	// Off the reply's path: the marker is this turn's alone, so a next turn's processes are safe
+	// from it.
 	defer func() {
 		go b.reapTurn(context.WithoutCancel(ctx), spec.ContainerID, marker)
 	}()
@@ -229,11 +226,7 @@ func (b *dockerBackend) reapTurn(ctx context.Context, containerID, marker string
 	b.reapByEnv(ctx, containerID, marker, procreap.Matching(envChatTurn, marker))
 }
 
-// SweepStaleTurns kills every turn process the container still runs, and what each turn left. The
-// daemon that waited on those turns is gone with their reaps: a turn it started keeps running under
-// its timeout, spending tokens on the session a new turn is about to use, and whatever it left in
-// the background lives as long as the chat stays in use. Call it only when no turn of this daemon
-// runs in the container.
+// Call it only when no turn of this daemon runs in the container.
 func (b *dockerBackend) SweepStaleTurns(ctx context.Context, containerID string) bool {
 	b.reapByEnv(ctx, containerID, "*", procreap.Carrying(envChatTurn))
 	return true
@@ -260,7 +253,6 @@ func (b *dockerBackend) reapByEnv(ctx context.Context, containerID, turn string,
 	}
 }
 
-// smallExec runs a short command and returns its stdout.
 func (b *dockerBackend) smallExec(ctx context.Context, containerID string, cmd, env []string) (string, error) {
 	create, err := b.docker.ContainerExecCreate(ctx, containerID, container.ExecOptions{
 		AttachStdout: true, AttachStderr: true, Cmd: cmd, Env: env,

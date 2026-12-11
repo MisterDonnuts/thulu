@@ -19,8 +19,6 @@ import (
 	"testing"
 )
 
-// Shaped like api.github.com's real answer: pretty-printed, body last, an uploader id inside each
-// asset.
 const releaseFixture = `{
   "url": "https://api.github.com/repos/o/n/releases/1001",
   "assets_url": "https://api.github.com/repos/o/n/releases/1001/assets",
@@ -122,7 +120,6 @@ func (f *fakeRelease) serve(t *testing.T) *httptest.Server {
 		f.served(ids[id])
 		w.Write(f.assets[ids[id]])
 	})
-	// github.com itself, for an install without a token.
 	mux.HandleFunc("/o/n/releases/latest", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/o/n/releases/tag/v0.1.0", http.StatusFound)
 	})
@@ -175,8 +172,6 @@ func runScript(t *testing.T, script string, args []string, srv *httptest.Server,
 		"OCTOPUS_API="+srv.URL,
 		"OCTOPUS_REPO=o/n",
 		"OCTOPUS_INSTALL_DIR="+dest,
-		// Without these the installer falls back to `gh auth token` and would read a real
-		// credential.
 		"GITHUB_TOKEN=fixture-token",
 		"GH_TOKEN=fixture-token",
 		"OCTOPUS_COSIGN_BIN="+filepath.Join(t.TempDir(), "no-cosign"),

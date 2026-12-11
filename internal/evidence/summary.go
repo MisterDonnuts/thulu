@@ -10,8 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Shapes shared by the Pruebas responses (docs/evidence.md, API).
-
 type EnvRef struct {
 	ID           string `json:"id"`
 	Label        string `json:"label"`
@@ -19,10 +17,9 @@ type EnvRef struct {
 	IsProduction bool   `json:"is_production"`
 }
 
-// A batch as one square of a strip.
 type Square struct {
 	BatchID     string   `json:"batch_id"`
-	Status      string   `json:"status"` // queued or running: the counts are partial, Kind is no result yet
+	Status      string   `json:"status"`
 	Kind        string   `json:"kind"`
 	Passed      int      `json:"passed"`
 	Total       int      `json:"total"`
@@ -35,7 +32,6 @@ type Square struct {
 	BlockedKeys []string `json:"blocked_keys"`
 }
 
-// One run of one case.
 type RunSquare struct {
 	RunID   string `json:"run_id"`
 	BatchID string `json:"batch_id"`
@@ -43,7 +39,6 @@ type RunSquare struct {
 	At      string `json:"at"`
 }
 
-// Something to tell the person; the UI translates Kind.
 type Notice struct {
 	Kind    string         `json:"kind"`
 	Args    map[string]any `json:"args"`
@@ -61,8 +56,6 @@ func squareAt(b *Batch) time.Time {
 	return b.CreatedAt
 }
 
-// squaresOf turns batches into squares, in the order given, with the keys of what failed or was
-// blocked (at most five each, by position).
 func (s *Store) squaresOf(ctx context.Context, bs []Batch, refs *taskRefs) ([]Square, error) {
 	out := make([]Square, len(bs))
 	if len(bs) == 0 {
@@ -104,7 +97,7 @@ func (s *Store) squaresOf(ctx context.Context, bs []Batch, refs *taskRefs) ([]Sq
 	return out, rows.Err()
 }
 
-// Runs on a Sandbox count for a case's history only on the default branch, as for its results.
+// Sandbox runs count for a case's history only on the default branch, as for its results.
 //
 //i18n:ignore SQL fragment
 const mainLineCond = `NOT EXISTS (SELECT 1 FROM evidence_batches hb JOIN evidence_environments he ON he.id = hb.environment_id
@@ -112,7 +105,6 @@ const mainLineCond = `NOT EXISTS (SELECT 1 FROM evidence_batches hb JOIN evidenc
 	WHERE hb.id = r.batch_id AND he.kind = 'sandbox' AND hb.source_branch <> ''
 	AND hb.source_branch <> COALESCE(NULLIF(hp.default_branch, ''), 'main'))`
 
-// caseHistory: the last n finished runs of a case on an environment, oldest first.
 func (s *Store) caseHistory(ctx context.Context, caseID, envID string, n int) ([]RunSquare, error) {
 	o := RunOutcomeSQL("r")
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT r.id, r.batch_id, `+o+`, r.finished_at FROM evidence_runs r
@@ -156,7 +148,6 @@ type EscapedBreak struct {
 }
 
 type Breaks struct {
-	// Filled by the API from task data (fail verdicts in the last 30 days).
 	Stopped     int           `json:"stopped"`
 	Escaped     int           `json:"escaped"`
 	EscapedLast *EscapedBreak `json:"escaped_last"`
@@ -212,7 +203,6 @@ const (
 	historyShort      = 10
 )
 
-// LibrarySummary is the library half of Resumen. Breaks.Stopped comes from task data (the API).
 func (s *Store) LibrarySummary(ctx context.Context, ws, projectID string, now time.Time) (*LibrarySummary, error) {
 	out := &LibrarySummary{Rows: []SummaryRow{}, Failing: []LibraryFailing{}, Critical: Critical{Missing: []NameRef{}}}
 	since := now.Add(-30 * 24 * time.Hour)
@@ -238,11 +228,8 @@ func (s *Store) LibrarySummary(ctx context.Context, ws, projectID string, now ti
 	return out, nil
 }
 
-// passRate counts the library's runs of the project in the window: every run on one of its
-// environments (a collection's, also one deleted since, whose batches stay in Corridas, and Correr
-// ahora from the Biblioteca or the case page), plus, on a workspace environment that belongs to no
-// project, the runs of its collections and of its cases. Runs of drafts and candidates, and runs
-// on a task branch, never become a case's result (resultOfRun), so they do not count either.
+// Runs of drafts and candidates and runs on a task branch never become a case's result
+// (resultOfRun), so they do not count here either.
 func (s *Store) passRate(ctx context.Context, ws, projectID string, since time.Time, out *PassRate) error {
 	o := RunOutcomeSQL("r")
 	err := s.db.QueryRowContext(ctx, s.rb(`SELECT COUNT(*) FILTER (WHERE `+o+` = 'pass'),
@@ -405,8 +392,6 @@ func (s *Store) failingResults(ctx context.Context, ws, projectID string) ([]fai
 	return found, nil
 }
 
-// failingAction says what the row offers: the video of a fail, the account a blocked run needs, else
-// the runs.
 func (s *Store) failingAction(ctx context.Context, ws string, f *LibraryFailing, runID string) {
 	f.Action = "runs"
 	switch f.Outcome {
@@ -430,7 +415,6 @@ func (s *Store) failingAction(ctx context.Context, ws string, f *LibraryFailing,
 	}
 }
 
-// ProjectLibraryStats are a project's library counts for the projects list.
 type ProjectLibraryStats struct {
 	LibraryCases      int
 	LibraryPassing    int
@@ -480,8 +464,6 @@ func (s *Store) ProjectLibraryStats(ctx context.Context, ws string) (map[string]
 }
 
 func (s *Store) caseCountsByProject(ctx context.Context, ws string, get func(string) *ProjectLibraryStats) error {
-	// Archived cases keep a project listed but stay out of every count: the Biblioteca lists them
-	// apart ("Archivados 1"), so "8 en biblioteca" for 7 cases plus one archived read wrong.
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT project_id, COUNT(*) FILTER (WHERE state = 'library'),
 			COUNT(*) FILTER (WHERE state = 'library' AND status = 'pass'),
 			COUNT(*) FILTER (WHERE state = 'library' AND status IN ('fail', 'blocked', 'flaky')),
@@ -505,7 +487,6 @@ func (s *Store) caseCountsByProject(ctx context.Context, ws string, get func(str
 	return nil
 }
 
-// firstFailingByProject sets the first failing (case, env) of each project, for "EV-14 falla en Staging".
 func (s *Store) firstFailingByProject(ctx context.Context, ws string, get func(string) *ProjectLibraryStats) error {
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT DISTINCT ON (k.project_id) k.project_id, k.key, cr.environment_id
 		FROM evidence_case_results cr JOIN evidence_cases k ON k.id = cr.case_id
@@ -545,7 +526,6 @@ func (s *Store) countByProject(ctx context.Context, q, ws string, set func(strin
 	return rows.Err()
 }
 
-// nullTime is a small helper for optional timestamps in scans.
 func nullTimeStr(t sql.NullTime) string {
 	if !t.Valid {
 		return ""

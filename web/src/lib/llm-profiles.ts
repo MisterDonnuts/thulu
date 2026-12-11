@@ -11,10 +11,7 @@ export interface EngineInfo {
   is_default?: boolean;
   providers?: string[];
   auth_header?: boolean;
-  // True when OCTOPUS_ALLOW_HOST_LLM_CREDENTIAL=1 lets a run with no profile use the daemon host's
-  // credential; otherwise an engine without a default profile runs nothing.
   host_fallback?: boolean;
-  // Model a named profile without a model runs, regardless of what the default profile pins.
   fallback_model?: string;
 }
 
@@ -44,7 +41,6 @@ export interface LLMProfile {
   refused_status?: number;
   refused_at?: string;
   federation?: FederationSettings;
-  // A machine profile: runs go to this runner and its CLI login pays, so it holds no key.
   runner_id?: string;
   runner_name?: string;
   engine_state?: EngineState;
@@ -307,9 +303,6 @@ export interface ProfileFieldsInput {
   baseURL: string;
 }
 
-// Which fields of the profile modal show (true) for the chosen provider and credential. A machine
-// profile is paid by that machine's CLI login, so it keeps only the model, the effort and the
-// machine.
 export function profileFields(
   i: ProfileFieldsInput,
 ): Record<
@@ -363,7 +356,7 @@ export interface ProfileFormInput {
 }
 
 // The prefix check only catches typos and is not a security control. It is skipped with a custom
-// base_url (LiteLLM, gateways), which issue keys in their own format.
+// base_url, whose gateways issue keys in their own format.
 export function validateProfileForm(f: ProfileFormInput): string | null {
   if (!f.name) return t("lib.llm_profiles.errors.name_required");
   if (isCloudProvider(f.provider)) {

@@ -41,14 +41,11 @@ type Janitor struct {
 	tasks       *task.Store
 	retention   *retention
 	agentImages func(ctx context.Context) ([]string, error)
-	// Set on Docker only: the Kubernetes janitor reconciles runs itself.
-	runs runReconciler
+	runs        runReconciler
 	// Containers created before it belong to flows and runs of a daemon that is gone.
 	bootTime time.Time
 
-	interval time.Duration
-	// Short: an agent whose exit a restart lost waits this long to be finished, and the browser of
-	// a run that ended this long to be removed.
+	interval             time.Duration
 	runsInterval         time.Duration
 	agentExitedTTL       time.Duration
 	chatExitedTTL        time.Duration
@@ -85,20 +82,14 @@ func newJanitor(d *client.Client, s *sandbox.Manager, t *task.Store, ret *retent
 		dataDir:              dataDir,
 		diskFree:             diskFreePercent,
 		diskCheckInterval:    5 * time.Minute,
-		// Long enough that a disk held full by something the janitor cannot free doesn't sweep
-		// every five minutes; short enough to catch a second burst the same hour.
-		pressureCooldown: 30 * time.Minute,
-		// A container that exited minutes ago is the one somebody is most likely about to inspect.
-		pressureExitedTTL: 10 * time.Minute,
+		pressureCooldown:     30 * time.Minute,
+		pressureExitedTTL:    10 * time.Minute,
 	}
 }
 
-// The 2-minute delay keeps the first sweep off the startup reconcile, which scans every exited
-// container.
 func (j *Janitor) Start(ctx context.Context) {
 	go func() {
 		if j.docker != nil {
-			// Every login flow lived in the memory of the daemon that just died.
 			j.reapStaleLogins(ctx, j.bootTime)
 		}
 		select {
@@ -129,10 +120,6 @@ func (j *Janitor) Start(ctx context.Context) {
 	}()
 }
 
-// sweepRuns finishes the runs whose exit a restart lost, and removes what no run or flow owns any
-// more: the agent of a deleted task, a login flow past its lifetime, the browser of a run that
-// ended. A run's exit callback removes its browser, but a run that ended while the daemon was down
-// has no callback, and its Chromium held up to 1.5 GiB until the hourly sweep.
 func (j *Janitor) sweepRuns(ctx context.Context) {
 	if j.runs != nil {
 		j.runs.Reconcile(ctx)
@@ -234,8 +221,6 @@ func pressureSweepDue(freePercent float64, minPercent int, last, now time.Time, 
 	return last.IsZero() || now.Sub(last) >= cooldown
 }
 
-// An agent container whose exit nobody finished keeps its outputs and replay inside it: settled
-// says when it may go.
 func (j *Janitor) agentExitSettled(ctx context.Context, labels map[string]string, names []string) bool {
 	if j.runs == nil {
 		return true
@@ -316,10 +301,6 @@ func (j *Janitor) releaseFailedTaskSandboxes(ctx context.Context) int {
 	return released
 }
 
-// A group whose tasks all reached a stage with release_resources (or a terminal one) gave its
-// sandbox up on entry; one still standing came back after (an agent called the sandbox anyway, or
-// the daemon died before releasing). Only the root owns it, and an absent one is not released
-// again every sweep.
 func (j *Janitor) releasedGroupSandbox(ctx context.Context, t *task.Task) bool {
 	if !releasedGroupRoot(ctx, j.tasks, t) {
 		return false
@@ -429,8 +410,8 @@ func shortID(id string) string {
 	return id
 }
 
-// Handlers hide workspace_id = ” from restricted callers. Stamping is only unambiguous with
-// exactly one workspace; elsewhere such rows stay hidden until assigned manually.
+// Handlers hide rows with an empty workspace_id from restricted callers. Stamping is only
+// unambiguous with exactly one workspace; elsewhere such rows stay hidden until assigned manually.
 func startWorkspaceIDBackfill(ctx context.Context, db *sql.DB) {
 	go func() {
 		select {

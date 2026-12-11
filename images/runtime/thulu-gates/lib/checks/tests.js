@@ -1,11 +1,3 @@
-// tests: runs each touched project's suite once, with coverage when the stack can produce it, and
-// leaves the coverage files for coverage_new. A failing test blocks only when the change broke it:
-// when the head run has failures or hangs, the same suite runs on the base checkout (cached per
-// base commit) and a test that fails or hangs there too is pre-existing. Those go to the
-// quarantine, outside the client repo, and later runs leave them out of the suite where the runner
-// can exclude one test. A test that hangs is found from the runner's own progress (a reporter
-// thulu-gates adds, or the runner's event stream); the suite is cut when it goes quiet for
-// timeouts.test_stall seconds and runs again without that test, so the rest still gets verified.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -22,30 +14,24 @@ export const id = "tests";
 
 const NPM_PLACEHOLDER = /no test specified/;
 const HOOKS = fileURLToPath(new URL("../hooks/", import.meta.url));
-// Runs of one suite on one side (head or base): the first, then one more per hang found.
 const MAX_ATTEMPTS = 3;
 
 function slug(dir) {
   return dir ? dir.replace(/[^A-Za-z0-9_.-]+/g, "_") : "root";
 }
 
-// pyPrefix is how a Python project runs its tools: through uv or poetry when it uses them.
 export function pyPrefix(ctx, p) {
   if (p.manager === "uv" && ctx.toolbox.find("uv")) return ["uv", "run"];
   if (p.manager === "poetry" && ctx.toolbox.find("poetry")) return ["poetry", "run"];
   return [];
 }
 
-// testId is how a test is named across head, base and the quarantine: its file relative to the
-// project plus its full name, or the name alone when the runner gives no file (Karma) or the name
-// already holds it (pytest's node id).
 export function testId(file, name) {
   if (!file) return name;
   return `${file}::${name}`;
 }
 
-// relToDir makes a path the runner printed relative to the project directory. Runners print real
-// paths, and a temporary directory can sit behind a symlink (/var -> /private/var on macOS).
+// Runners print real paths, and a temp dir can sit behind a symlink (/var -> /private/var on macOS).
 function relToDir(dir, p) {
   if (!p) return "";
   let s = relTo(dir, String(p));
@@ -53,15 +39,12 @@ function relToDir(dir, p) {
     try {
       s = relTo(realpathSync(dir), s);
     } catch {
-      // left absolute
+      // Left absolute.
     }
   }
   return s;
 }
 
-// readProgress reads the JSON lines a progress hook wrote: the tests that ended (with their
-// status) and the ones that started and never ended, leaves only (a suite that is still open
-// because a test inside it hangs is not the culprit).
 export function readProgress(path, dir) {
   const ends = new Map();
   const started = new Map();
@@ -93,14 +76,10 @@ export function readProgress(path, dir) {
     }
   }
   const open = [...started.values()];
-  // A file whose tests started is not itself the hang; neither is a suite with an open test in it.
   const inflight = open.filter((o) => !open.some((x) => x !== o && x.file === o.file && (o.name === "" ? x.name !== "" : x.name.startsWith(o.name + " "))));
   return { ends, inflight, errors, present: true };
 }
 
-// escapeJs writes a test name into a JavaScript regular expression with every character outside
-// [A-Za-z0-9_] as \uXXXX: no space, quote or slash survives to break NODE_OPTIONS, a shell-free
-// argv or karma-jasmine's /pattern/ form.
 export function escapeJs(name) {
   let out = "";
   for (const ch of String(name)) {
@@ -110,21 +89,16 @@ export function escapeJs(name) {
   return out;
 }
 
-// exclusionPattern matches every full name except the given ones.
 export function exclusionPattern(names) {
   return `^(?!(?:${names.map(escapeJs).join("|")})$)`;
 }
 
-// escapeRe2 quotes a Go test name for -skip.
 function escapeRe2(name) {
   return String(name).replace(/[\\.+*?()|[\]{}^$]/g, "\\$&");
 }
 
-// karmaIncomplete reads Karma's console output for a run that did not cover the suite: the last
-// "Executed N of M" with N (plus skipped) under M, a browser that disconnected, a browser ERROR
-// after the last count, or nothing executed. Karma and `ng test` can exit 0 after a disconnect, so
-// the exit code alone would read 18 of 3279 tests as a pass. null when the output has no Karma
-// count at all or the run was whole.
+// Karma and `ng test` can exit 0 after a browser disconnect, so a partial run is read from the last
+// "Executed N of M" count.
 export function karmaIncomplete(text) {
   const clean = String(text || "")
     .replace(/\x1b\[[0-9;]*[A-Za-z]/g, "")
@@ -152,16 +126,12 @@ function nodeVersion(text) {
   return m ? [Number(m[1]), Number(m[2])] : [0, 0];
 }
 
-// Runner adapters. prepare({where, dir, excluded, progress, coverage}) returns the command;
-// parse({r, dir, spec, prog}) returns {failures: [{id, name, file, line, message}], generic,
-// inflight?}. exclusion: "name" when a single test can be left out, "none" when it cannot (the
-// report says so). ids: false when the runner names no tests, so nothing can be compared with base.
 
 function goAdapter(ctx, p) {
   const go = ctx.toolbox.find("go");
   if (!go) return { missing: "go" };
   const pkgRel = (pkg) => (pkg.startsWith(p.module) ? pkg.slice(p.module.length).replace(/^\//, "") : pkg) || ".";
-  // -skip arrived in Go 1.20; a module that declares an older go cannot count on it.
+  // go test -skip needs Go 1.20.
   const [maj, min] = (p.goVersion || "1.20").split(".").map(Number);
   return {
     runner: "go",
@@ -200,7 +170,6 @@ function goAdapter(ctx, p) {
         });
       }
       const build = buildFailures.map((pkg) => ({ rule: "build-failure", message: t("tests.go_build_failed", { pkg }) }));
-      // A run cut short: tests that printed "run" and never passed, failed or skipped.
       const open = new Map();
       for (const raw of r.stdout.split("\n")) {
         const ev = tryJSON(raw);
@@ -221,15 +190,12 @@ function goAdapter(ctx, p) {
   };
 }
 
-// jsonReportParse reads the --json report Jest and Vitest share.
 function jsonReportParse(dir) {
   return ({ r, spec, prog }) => {
     const doc = spec.report && existsSync(spec.report) ? tryJSON(readFileSync(spec.report, "utf8")) : undefined;
     const failures = (doc ? parseJestJson(doc, (f) => relToDir(dir, f)) : []).map((f) => ({ id: f.name === f.file ? testId(f.file, "") : testId(f.file, f.name), name: f.name === f.file ? "" : f.name, file: f.file, line: f.line, message: `${f.name}: ${firstLine(f.message)}` }));
-    // Killed before the report: what the progress hook saw failing is all there is.
     if (!doc) for (const e of prog.ends.values()) if (e.status === "fail") failures.push({ id: e.id, name: e.name, file: e.file, line: 0, message: `${e.name}: ${e.message}` });
     const generic = r.code !== 0 && !failures.length && !r.timedOut ? firstLine(r.stderr || r.stdout) || `exit ${r.code}` : null;
-    // A run that exits without its report, or ran no test at all, verified nothing.
     let incomplete = null;
     if (!r.timedOut && !doc && r.code === 0) incomplete = t("tests.no_report");
     else if (doc && !doc.numTotalTests && !failures.length) incomplete = t("tests.none_ran");
@@ -237,9 +203,8 @@ function jsonReportParse(dir) {
   };
 }
 
-// vitestWorkers caps Vitest's worker pool by its major version: 0.x has --maxThreads; 1 to 3
-// have --maxWorkers and refuse a minimum above it, so the minimum goes to 1; 4 dropped the
-// minimum. An unreadable version gets the current flag.
+// Vitest 0.x takes --maxThreads; 1 to 3 take --maxWorkers and refuse a minimum above it; 4 has no
+// minimum.
 export function vitestWorkers(version, n) {
   const major = Number(/(\d+)\.\d+/.exec(version || "")?.[1]);
   if (major === 0) return [`--maxThreads=${n}`, "--minThreads=1"];
@@ -262,8 +227,7 @@ function vitestAdapter(ctx, p, dir) {
       fresh(report);
       const args = ["run", "--reporter=json", `--outputFile=${report}`, `--reporter=${join(HOOKS, "vitest-progress.mjs")}`, ...vitestWorkers(version, workerCount(ctx.cfg))];
       let lcov = null;
-      // Vitest writes no coverage when a test fails unless told to; coverage_new still has to see
-      // which new lines ran.
+      // Vitest writes no coverage when a test fails unless told to.
       if (coverage && p.coverageProvider) {
         const lcovDir = join(ctx.out, "coverage", `js-${tag}`);
         fresh(lcovDir);
@@ -302,8 +266,6 @@ function jestAdapter(ctx, p, dir) {
       }
       const names = excluded.filter((e) => e.name).map((e) => e.name);
       if (names.length) args.push(`--testNamePattern=${exclusionPattern(names)}`);
-      // A whole file (Jest before 29.6 only says which file hung): a path pattern that matches
-      // every test file but those, which keeps the project's own testPathIgnorePatterns.
       const files = excluded.filter((e) => !e.name && e.file).map((e) => e.file);
       if (files.length) args.push(`^(?!.*(?:^|/)(?:${files.map(escapeJs).join("|")})$)`);
       return { cmd: bin.startsWith(dir) ? bin.replace(dir, runDir) : bin, args, env: { CI: "1", FORCE_COLOR: "0", THULU_GATES_PROGRESS: progress }, report, coverage: lcov };
@@ -312,7 +274,6 @@ function jestAdapter(ctx, p, dir) {
   };
 }
 
-// angularTest finds the project in angular.json with a Karma test target and its karma config.
 function angularTest(dir) {
   const doc = tryJSON(readText(join(dir, "angular.json")) || "");
   if (!doc?.projects) return null;
@@ -331,13 +292,11 @@ function readText(p) {
   }
 }
 
-// progressParse reads failures from a progress hook that also reports outcomes (Karma, node --test).
 function progressParse({ r, prog }) {
   const failures = [];
   for (const e of prog.ends.values()) if (e.status === "fail") failures.push({ id: e.id, name: e.name, file: e.file, line: e.line || 0, message: `${e.name}: ${e.message}` });
   const karma = karmaIncomplete(r.stdout + "\n" + r.stderr);
   let incomplete = karma ? karmaReason(karma) : null;
-  // The hook was loaded and saw no test end: nothing ran.
   if (!incomplete && !r.timedOut && prog.present && !prog.ends.size) incomplete = t("tests.none_ran");
   const why = prog.errors[0] || errorLine(r.stdout + "\n" + r.stderr);
   const generic = r.code !== 0 && !failures.length && !r.timedOut && !incomplete ? why || `exit ${r.code}` : null;
@@ -346,8 +305,6 @@ function progressParse({ r, prog }) {
 
 function karmaAdapter(ctx, p, dir) {
   const angular = Boolean(p.deps["@angular/cli"]) && (!p.scripts.test || /\bng\s+test\b/.test(p.scripts.test));
-  // Karma and the Angular CLI are always the project's own (node_modules/.bin), never a global
-  // install; they are not in the toolbox catalog because doctor has nothing to suggest for them.
   const ng = angular ? localBin(dir, "ng", ctx.root) : null;
   const karma = localBin(dir, "karma", ctx.root);
   if (angular ? !ng : !karma) return { missing: angular ? "ng" : "karma" };
@@ -359,8 +316,6 @@ function karmaAdapter(ctx, p, dir) {
     runner: "karma",
     tool: angular ? "ng" : "karma",
     bin,
-    // Without a config file to wrap there is no reporter and no --grep: the suite still runs
-    // once, without watching.
     exclusion: config ? "name" : "none",
     ids: Boolean(config),
     progress: Boolean(config),
@@ -388,14 +343,11 @@ function karmaAdapter(ctx, p, dir) {
   };
 }
 
-// nodeTestAdapter runs a `node --test` script through the package manager, with the progress
-// reporter and --test-skip-pattern passed in NODE_OPTIONS (the script's command line is the
-// project's).
 async function nodeTestAdapter(ctx, res, p) {
   const pm = ctx.toolbox.find(p.manager) ? p.manager : "npm";
   const node = ctx.toolbox.find("node");
   const [maj, min] = nodeVersion(node ? await ctx.toolbox.version("node", node) : "");
-  // --test-reporter in NODE_OPTIONS from Node 20; --test-skip-pattern from 22.1.
+  // --test-reporter in NODE_OPTIONS needs Node 20; --test-skip-pattern needs 22.1.
   const canReport = maj >= 20;
   const canSkip = maj > 22 || (maj === 22 && min >= 1);
   return {
@@ -408,7 +360,6 @@ async function nodeTestAdapter(ctx, res, p) {
     prepare({ excluded, progress }) {
       const opts = [process.env.NODE_OPTIONS || ""];
       if (canReport) opts.push("--test-reporter=spec", "--test-reporter-destination=stdout", `--test-reporter=${join(HOOKS, "node-progress.mjs")}`, "--test-reporter-destination=stderr");
-      // The pattern names the tests to skip; Node matches it against a test's name and its full name.
       if (canSkip && excluded.length) opts.push(`--test-skip-pattern=/^(?:${excluded.map((e) => escapeJs(e.name)).join("|")})$/`);
       return { cmd: pm, args: ["test"], env: { CI: "1", FORCE_COLOR: "0", NODE_OPTIONS: opts.filter(Boolean).join(" "), THULU_GATES_PROGRESS: progress } };
     },
@@ -420,7 +371,7 @@ function npmScriptAdapter(ctx, p) {
   const pm = ctx.toolbox.find(p.manager) ? p.manager : "npm";
   // `ng test` watches by default and would never exit.
   let extra = /\bng\s+test\b/.test(p.scripts.test) && !/--watch/.test(p.scripts.test) ? ["--", "--watch=false"] : [];
-  // Create React App (and craco) hand the arguments to Jest, which starts a worker per core.
+  // Create React App and craco pass the arguments to Jest, which starts a worker per core.
   if (/\b(react-scripts|craco)\s+test\b/.test(p.scripts.test) && !/--maxWorkers|--runInBand|(^|\s)-i(\s|$)/.test(p.scripts.test)) extra = ["--", `--maxWorkers=${workerCount(ctx.cfg)}`];
   return {
     runner: `${pm} test`,
@@ -431,7 +382,6 @@ function npmScriptAdapter(ctx, p) {
     progress: false,
     prepare: () => ({ cmd: pm, args: ["test", ...extra], env: { CI: "1", FORCE_COLOR: "0" } }),
     parse: ({ r }) => {
-      // The script may be Karma under another name (`ng test`): its count still tells a partial run.
       const karma = karmaIncomplete(r.stdout + "\n" + r.stderr);
       return { failures: [], incomplete: karma ? karmaReason(karma) : null, generic: r.code !== 0 && !r.timedOut && !karma ? `${pm} test (${p.dir || "."}): ${firstLine(r.stderr || r.stdout)}` : null };
     },
@@ -455,8 +405,8 @@ function pytestAdapter(ctx, p) {
       const junit = join(ctx.out, `pytest-${tag}${where === "base" ? "-base" : ""}.xml`);
       fresh(junit);
       const args = ["-q", "-p", "no:cacheprovider", "-p", "thulu_gates_progress", `--junitxml=${junit}`];
-      // pytest-cov keeps its data file (.coverage, .coverage.* in parallel) in the cwd and Python
-      // writes __pycache__ next to the code: both would end up committed with the task.
+      // pytest-cov writes .coverage in the cwd and Python writes __pycache__ next to the code;
+      // both would be committed with the task.
       const covDir = join(ctx.out, "coverage");
       const data = join(covDir, `py-${tag}${where === "base" ? "-base" : ""}.coverage`);
       fresh(data);
@@ -475,7 +425,7 @@ function pytestAdapter(ctx, p) {
       return { cmd: cmd[0], args: [...cmd.slice(1), ...args], env, coverage: xml, junit };
     },
     parse({ r, dir, spec, prog }) {
-      // 5: no test collected; 2, 3, 4: interrupted, internal error, usage error. None verified anything.
+      // pytest exit 5: no test collected; 2, 3, 4: interrupted, internal error, usage error.
       if (r.code === 5) return { failures: [], generic: null, incomplete: t("tests.none_ran") };
       if (r.code >= 2 && r.code <= 4) return { failures: [], generic: null, incomplete: `pytest exit ${r.code}: ${firstLine(r.stdout || r.stderr)}` };
       let failures = [];
@@ -513,9 +463,8 @@ function rustAdapter(ctx, p) {
       if (coverage && llvmCov) {
         lcov = join(ctx.out, "coverage", `rust-${tag}.info`);
         fresh(lcov);
-        // --ignore-run-fail: without it a failing test leaves no report and coverage_new skips.
-        // With it a failing test exits 0, so failures come from the "test ... FAILED" lines; a
-        // build error still exits non-zero.
+        // --ignore-run-fail keeps the coverage report when a test fails, but then failing tests
+        // exit 0: failures come from the "test ... FAILED" lines.
         args = ["llvm-cov", "--lcov", "--output-path", lcov, "--ignore-run-fail"];
       } else args = ["test"];
       if (excluded.length) args.push("--", "--exact", ...excluded.flatMap((e) => ["--skip", e.name]));
@@ -524,7 +473,6 @@ function rustAdapter(ctx, p) {
     parse({ r }) {
       const text = r.stdout + "\n" + r.stderr;
       const failures = parseCargoTest(text).map((f) => ({ id: f.name, name: f.name, file: f.file, line: f.line, message: f.message ? `${f.name}: ${f.message}` : `${f.name} FAILED` }));
-      // libtest names a test that runs long; one still running when the run was cut is the hang.
       const done = new Set([...text.matchAll(/^test (\S+) \.\.\. \w+/gm)].map((m) => m[1]));
       const inflight = [...new Set([...text.matchAll(/^test (\S+) has been running for over \d+ seconds$/gm)].map((m) => m[1]))].filter((n) => !done.has(n)).map((n) => ({ id: n, name: n, file: "" }));
       const generic = r.code !== 0 && !failures.length && !r.timedOut ? errorLine(r.stderr) || `cargo exit ${r.code}` : null;
@@ -548,11 +496,9 @@ function javaAdapter(ctx, p, dir) {
     prepare({ runDir, coverage }) {
       const reportDirs = [maven ? join(runDir, "target", "surefire-reports") : join(runDir, "build", "test-results", "test")];
       const jx = maven ? join(runDir, "target", "site", "jacoco", "jacoco.xml") : join(runDir, "build", "reports", "jacoco", "test", "jacocoTestReport.xml");
-      // Both live in the build directory across runs: a build that breaks before writing them
-      // must not hand back the last run's failures or coverage.
       fresh(...reportDirs, jx);
-      // A failing test stops Maven before jacoco:report; with failures ignored the build goes on
-      // and Surefire's XML still carries them. A compile error still fails the build.
+      // A failing test stops Maven before jacoco:report; with failures ignored Surefire's XML still
+      // carries them.
       const jacoco = coverage && p.jacoco;
       const goals = maven ? (jacoco ? ["-B", "-Dmaven.test.failure.ignore=true", "test", "jacoco:report"] : ["-B", "-Dmaven.test.failure.ignore=true", "test"]) : ["test", ...(jacoco ? ["jacocoTestReport"] : [])];
       return { cmd: bin, args: goals, coverage: jacoco ? jx : null, reportDirs };
@@ -591,9 +537,6 @@ async function adapterFor(ctx, res, p, dir) {
   return {};
 }
 
-// runSuite runs a project's suite on one side. When the run is cut (time budget or no progress
-// for timeouts.test_stall) and the runner can say which tests never finished, it runs again
-// without them, up to MAX_ATTEMPTS; those tests come back in hung.
 async function runSuite(ctx, res, ad, { where, dir, runDir, excluded, tag }) {
   const hung = [];
   let ex = [...excluded];
@@ -615,8 +558,6 @@ async function runSuite(ctx, res, ad, { where, dir, runDir, excluded, tag }) {
   }
 }
 
-// baseSuite runs the same suite on the base checkout, once per base commit, runner, version and
-// set of excluded tests. It answers which tests fail and which hang there.
 async function baseSuite(ctx, res, p, ad, excluded, tag) {
   const version = res._tools.find((x) => x.name === ad.tool)?.version || "";
   const parts = ["tests", p.dir, ad.runner, version, excluded.map((e) => e.id).sort()];
@@ -625,9 +566,6 @@ async function baseSuite(ctx, res, p, ad, excluded, tag) {
     if (!runDir) return { value: undefined };
     const out = await runSuite(ctx, res, ad, { where: "base", dir: absDir(ctx, p.dir), runDir, excluded, tag });
     const value = { failed: out.failures.map((f) => f.id), hung: out.hung.map((h) => h.id), completed: out.completed, incomplete: out.incomplete || null, generic: out.generic || null };
-    // A base run that did not cover the suite (cut, disconnected, nothing ran) or broke before
-    // naming a test (missing packages in the checkout) is no baseline; it is not kept either, so
-    // the next run tries again.
     return { value, cache: out.completed && !(out.generic && !out.failures.length) };
   });
   if (value && cached) res.metrics.base_cached = true;
@@ -638,8 +576,6 @@ function finding(p, f, extra) {
   return { rule: "test-failure", severity: "high", line: 0, ...f, file: f.file ? [p.dir, f.file].filter(Boolean).join("/") : "", blocking: true, ...extra };
 }
 
-// runProject runs one project's suite at head, compares what broke with base and fills the
-// findings, the quarantine and the metrics. It returns {ran, timedOut, missing}.
 async function runProject(ctx, res, p, ad, tag) {
   const dir = absDir(ctx, p.dir);
   await use(ctx, res, ad.tool, ad.bin);
@@ -657,7 +593,6 @@ async function runProject(ctx, res, p, ad, tag) {
   if (head.spec.coverage && existsSync(head.spec.coverage)) ctx.coverage.push({ path: head.spec.coverage, project: p });
   const suspects = head.failures.length + head.hung.length;
   const ranBase = suspects && ad.ids ? await baseSuite(ctx, res, p, ad, exclude, tag) : null;
-  // Only a base run that covered the suite is a baseline; with a partial one every failure counts.
   const base = ranBase?.completed ? ranBase : null;
   if (ranBase && !base) res.metrics.base_incomplete = ranBase.incomplete || t("tests.base_incomplete");
   const baseFailed = new Set(base?.failed || []);
@@ -728,8 +663,6 @@ function finish(ctx, res, cut) {
     res.blocking = true;
     res.summary = t("tests.failed", { count: failures });
   } else if (cut) {
-    // Not verified: the suite did not finish (cut, or the runner stopped short) and the tests that
-    // stopped it could not be left out.
     timedOut(res, cut.seconds, false);
     if (cut.reason) {
       delete res.metrics.timed_out;
@@ -753,21 +686,15 @@ function finish(ctx, res, cut) {
   return notePreexisting(res);
 }
 
-// parseCargoTest reads libtest's output: each "test x ... FAILED" line, with the file, line and
-// first message line of its panic ("thread 'x' (123) panicked at src/a.rs:43:9:\nassertion ...").
 export function parseCargoTest(text) {
   const panics = new Map();
   for (const m of text.matchAll(/^thread '([^']+)'(?: \(\d+\))? panicked at ([^:\n]+):(\d+):\d+:\n(.*)$/gm)) panics.set(m[1], { file: m[2], line: Number(m[3]), message: m[4].trim() });
   return [...text.matchAll(/^test (\S+) \.\.\. FAILED$/gm)].map((m) => ({ name: m[1], file: "", line: 0, message: "", ...panics.get(m[1]) }));
 }
 
-// junitFile finds the test file of a JUnit testcase that names no file (pytest's xunit2 and
-// Surefire only give the classname): tests.test_stats -> tests/test_stats.py,
-// com.example.FooTest -> src/test/java/com/example/FooTest.java. Empty when no such file exists.
 export function junitFile(dir, classname, roots, exts) {
   if (!classname) return "";
   const parts = classname.split(".");
-  // pytest adds the class to the module path for methods of a test class.
   for (let n = parts.length; n > 0; n--) {
     const stem = parts.slice(0, n).join("/").replace(/\$.*$/, "");
     for (const root of roots) {

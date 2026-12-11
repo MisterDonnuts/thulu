@@ -56,7 +56,6 @@ func TestSandboxHostConfigIsBounded(t *testing.T) {
 	if !slices.Contains(hc.SecurityOpt, "no-new-privileges:true") {
 		t.Error("no-new-privileges missing")
 	}
-	// The default /tmp is a quarter of the 1 GiB cap: a tmpfs is memory.
 	if got := hc.Tmpfs["/tmp"]; !strings.HasSuffix(got, ",size=256m") || !strings.Contains(got, "mode=1777") {
 		t.Errorf("/tmp must be a sized tmpfs, got %q", got)
 	}
@@ -120,8 +119,6 @@ func TestSandboxEnvForwardsProxyAndCA(t *testing.T) {
 	}
 }
 
-// A 3 GB Colima VM under the 6 GB default cap: the cap would never stop a /tmp of 2 GB from taking
-// two thirds of the VM's memory, so the default follows the host too.
 func TestDefaultTmpfsFitsTheDockerHost(t *testing.T) {
 	cases := []struct {
 		mem, host int64

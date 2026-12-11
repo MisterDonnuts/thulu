@@ -80,7 +80,6 @@ func TestKubeChatWaitHealthyStopsOnAnExitedPod(t *testing.T) {
 	if apperr.KindOf(err) != apperr.KindUnavailable {
 		t.Fatalf("err = %v, want an Unavailable error", err)
 	}
-	// The fake clientset answers every log request with "fake logs".
 	for _, want := range []string{"chat-1", "agent", "91", "Error", "fake logs"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("err = %q, missing %q", err, want)

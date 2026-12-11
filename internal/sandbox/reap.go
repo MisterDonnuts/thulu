@@ -11,20 +11,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/procreap"
 )
 
-// EnvRunInstance names the run an exec belongs to. The daemon sets it on every exec a run's session
-// sends, so whatever the command leaves behind, detached or not, still carries it in its
-// environment.
 const EnvRunInstance = "OCTOPUS_RUN_INSTANCE"
 
-// EnvRunTask names the task of the run an exec belongs to. A subtask's runs share its parent's
-// sandbox, which outlives the subtask: deleting the subtask kills what its runs left there by it.
 const EnvRunTask = "OCTOPUS_RUN_TASK"
 
-// init_run groups outlive the run that started them on purpose: their pid files spare them.
 func initPidGlob() string { return initRoot + "/*/pid" }
 
-// ReapRun kills what the run left in the owner's sandbox. A sandbox that is not running has nothing
-// left to kill, and a run without an instance has nothing to match.
 func (m *Manager) ReapRun(ctx context.Context, ownerID, instanceID string) error {
 	if instanceID == "" {
 		return nil
@@ -32,8 +24,6 @@ func (m *Manager) ReapRun(ctx context.Context, ownerID, instanceID string) error
 	return m.reap(ctx, ownerID, instanceID, procreap.WithKeep(procreap.Matching(EnvRunInstance, instanceID), initPidGlob()))
 }
 
-// ReapTask kills what any run of taskID left in the owner's sandbox. Deleting a subtask calls it on
-// its parent's sandbox: the exit of a run whose task is gone finds no row to reach the sandbox by.
 func (m *Manager) ReapTask(ctx context.Context, ownerID, taskID string) error {
 	if taskID == "" {
 		return nil

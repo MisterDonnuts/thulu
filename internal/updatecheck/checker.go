@@ -17,9 +17,8 @@ import (
 )
 
 const (
-	EnvInterval     = "OCTOPUS_UPDATE_INTERVAL"
-	DefaultInterval = 12 * time.Hour
-	// Floor: shorter intervals hit the GitHub API rate limit.
+	EnvInterval         = "OCTOPUS_UPDATE_INTERVAL"
+	DefaultInterval     = 12 * time.Hour
 	MinInterval         = time.Hour
 	DefaultMaxManifests = 10
 
@@ -77,7 +76,7 @@ type Checker struct {
 
 	mu       sync.RWMutex
 	state    State
-	verified map[string]*release.Manifest // by version; never invalidated because a published release never changes
+	verified map[string]*release.Manifest
 }
 
 func New(cfg Config) *Checker {
@@ -284,9 +283,8 @@ func (c *Checker) offer(ctx context.Context, l release.Listing) (Release, *Rejec
 		if ctx.Err() != nil {
 			return Release{}, nil, fetched, ctx.Err()
 		}
-		// Previews are signed keylessly and the daemon image has no cosign: list them unverified,
-		// read nothing from the manifest;
-		// `thulu update` verifies before installing.
+		// Previews are signed keylessly and the daemon image has no cosign: list them unverified and read
+		// nothing from the manifest. `thulu update` verifies before installing.
 		if errors.Is(err, release.ErrNoCosign) && l.Channel == release.ChannelPreview && release.IsPreview(l.Version) {
 			return Release{
 				Version:     l.Version,

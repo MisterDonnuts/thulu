@@ -16,17 +16,14 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Stores stay unscoped for daemon paths; workspace enforcement lives here.
-// Claims bind the caller to their workspace even in dev mode; only credential-less dev mode is
-// unrestricted.
+// Stores are unscoped; workspace enforcement lives here. Claims bind the caller to their workspace
+// even in dev mode; only credential-less dev mode is unrestricted.
 func (s *Server) callerWorkspace(r *http.Request) (wid string, unrestricted bool) {
 	ctx := r.Context()
 	if auth.IsAPIKeyAuthed(ctx) {
 		if wid := auth.APIKeyWorkspace(ctx); wid != "" {
 			return wid, false
 		}
-		// Per-run keys minted before keys carried a workspace: use their task's; a vanished task
-		// reaches nothing.
 		if scope := auth.APIKeyTaskScope(ctx); scope != "" {
 			if t, err := s.taskStore.GetRow(ctx, scope); err == nil {
 				return t.WorkspaceID, false
@@ -43,15 +40,12 @@ func (s *Server) callerWorkspace(r *http.Request) (wid string, unrestricted bool
 	return "", false
 }
 
-// Unstamped rows are visible only to unrestricted (dev-mode) callers; daemon.workspaceIDBackfill
-// stamps what it can place.
 func workspaceVisible(resourceWID, wid string, unrestricted bool) bool {
 	return unrestricted || (resourceWID != "" && resourceWID == wid)
 }
 
-// A run's key is never admin here, a delegated chat's included: this answers for install-wide
-// surfaces and costly probes. Workspace routes read the role through auth.RequireRole, which lets a
-// delegated chat act as admin.
+// A run's key is never admin here, a delegated chat's included. Workspace routes read the role
+// through auth.RequireRole, which lets a delegated chat act as admin.
 func callerIsAdmin(r *http.Request) bool {
 	ctx := r.Context()
 	if auth.IsAPIKeyAuthed(ctx) {
@@ -67,7 +61,6 @@ func callerIsAdmin(r *http.Request) bool {
 	return auth.DevSession(ctx)
 }
 
-// Unset means only an unrestricted (dev-mode) caller administers the install.
 const OperatorWorkspaceEnv = "OCTOPUS_OPERATOR_WORKSPACE"
 
 func (s *Server) callerIsOperator(r *http.Request) bool {
@@ -177,12 +170,10 @@ func (s *Server) fetchTaskForCaller(
 		})
 }
 
-// Must equal the stage store's fallback workspace: the board it seeds on a fresh install has to be
-// visible to an unscoped caller's first request.
 const defaultWorkspaceID = stagepkg.FallbackWorkspaceID
 
-// Only unrestricted callers get the floor; flooring a restricted caller with no workspace would
-// hand it the sole workspace's credentials and keys.
+// Only unrestricted callers get the floor; flooring a restricted caller would hand it the sole
+// workspace's credentials and keys.
 func (s *Server) requestWorkspace(r *http.Request) (string, bool) {
 	wid, unrestricted := s.callerWorkspace(r)
 	if wid != "" {
@@ -203,7 +194,7 @@ func (s *Server) workspaceIDFromRequest(w http.ResponseWriter, r *http.Request) 
 }
 
 // Go half of stage.ownerlessWorkspace; change both together.
-// Deliberately uncached: a stale "only one" keeps writing into the first workspace after a second
+// Uncached on purpose: a stale "only one" keeps writing into the first workspace after a second
 // appears.
 func (s *Server) soleWorkspaceID(ctx context.Context) string {
 	if s.authStore == nil {
@@ -223,8 +214,6 @@ func (s *Server) noWorkspaces(ctx context.Context) bool {
 	return err == nil && len(ids) == 0
 }
 
-// "default" is not a workspace anyone logs into; prefer the install's sole real workspace so writes
-// stay visible.
 func (s *Server) unrestrictedWorkspace(ctx context.Context) string {
 	if wid := s.soleWorkspaceID(ctx); wid != "" {
 		return wid
@@ -232,8 +221,6 @@ func (s *Server) unrestrictedWorkspace(ctx context.Context) string {
 	return defaultWorkspaceID
 }
 
-// ?workspace= is a destination for a caller with none; a scoped caller may only name its own (same
-// rule credentialSession applies to ?task=).
 func (s *Server) targetWorkspace(w http.ResponseWriter, r *http.Request) (string, bool) {
 	named := strings.TrimSpace(r.URL.Query().Get("workspace"))
 	wid, unrestricted := s.callerWorkspace(r)
@@ -243,7 +230,6 @@ func (s *Server) targetWorkspace(w http.ResponseWriter, r *http.Request) (string
 			return "", false
 		}
 		if wid == "" {
-			// A restricted caller with no workspace has none to aim at; "default" is not its own.
 			writeErrKey(w, r, http.StatusForbidden, "api.scope.errors.no_workspace")
 			return "", false
 		}
@@ -256,7 +242,7 @@ func (s *Server) targetWorkspace(w http.ResponseWriter, r *http.Request) (string
 }
 
 // "" hides the task and makes the K8s launcher request namespace "tenant-"; never fall back to
-// defaultWorkspaceID either, nobody logs into it.
+// defaultWorkspaceID either.
 // Only a named board counts: resolveTaskBoard's fallback can be the install's "default" board.
 func (s *Server) newTaskWorkspace(w http.ResponseWriter, r *http.Request, projectIDs []string, namedBoard string) (string, bool) {
 	wid, decided, ok := s.callerOwnedWorkspace(w, r)
@@ -279,8 +265,6 @@ func (s *Server) newTaskWorkspace(w http.ResponseWriter, r *http.Request, projec
 	return "", false
 }
 
-// An unowned project is hidden from every tenant and tasks derive their workspace from it, so
-// refuse rather than guess.
 func (s *Server) newResourceWorkspace(w http.ResponseWriter, r *http.Request, resource string) (string, bool) {
 	wid, decided, ok := s.callerOwnedWorkspace(w, r)
 	if !ok {
@@ -330,16 +314,12 @@ func (s *Server) callerOwnedWorkspace(w http.ResponseWriter, r *http.Request) (w
 	if named != "" {
 		return named, true, true
 	}
-	// With exactly one workspace it is the only safe answer; with two, refuse rather than file a
-	// task under a tenant nobody named.
 	if sole := s.soleWorkspaceID(r.Context()); sole != "" {
 		return sole, true, true
 	}
 	return "", false, true
 }
 
-// Projects from different workspaces are an error: the task would be visible to one tenant and
-// launch in the other's namespace.
 func (s *Server) projectsWorkspace(ctx context.Context, projectIDs []string) (string, error) {
 	found := ""
 	for _, pid := range projectIDs {

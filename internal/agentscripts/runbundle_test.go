@@ -33,8 +33,6 @@ func runBundle(t *testing.T, api string) (string, int) {
 	return string(out), exitErr.ExitCode()
 }
 
-// Under the entrypoint's set -e a failed curl assignment would exit with curl's code and no
-// message; it must reach the FATAL and exit 91.
 func TestRunBundle_FailedCurlStillExplainsItself(t *testing.T) {
 	out, code := runBundle(t, "http://[bad")
 	if code != 91 {
@@ -45,8 +43,6 @@ func TestRunBundle_FailedCurlStillExplainsItself(t *testing.T) {
 	}
 }
 
-// A new pod's first requests are refused until the NetworkPolicy controller programs its IP, so
-// refused connections are retried.
 func TestRunBundle_RetriesARefusedConnection(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

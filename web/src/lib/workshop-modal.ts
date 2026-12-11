@@ -82,7 +82,6 @@ export interface WorkshopModal {
   close: () => void;
 }
 
-// Labels spelled out key by key so the i18n catalog guard sees each key named.
 const STATUS_LABEL: Record<WorkshopStatus, () => string> = {
   available: () => t("workshop.status.available"),
   installed: () => t("workshop.status.installed"),
@@ -190,10 +189,7 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
   let input: PlanInput | null = null;
   let plan: Plan | null = null;
   let busy = false;
-  // "Make it the default board" for the flow the plan installs; reset with each new plan.
   let flowDefault = false;
-  // Bumped by every plan request that replaces the plan on screen; a rename answer
-  // arriving after a newer request is dropped.
   let planRequests = 0;
   let picks: ItemRef[] = [];
   let stageNames = new Map<string, string>();
@@ -222,7 +218,6 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
 
   async function loadStages() {
     try {
-      // The daemon answers null for a workspace with no boards.
       const stages = (await api.get<Stage[] | null>("/stages?include_virtual=1")) ?? [];
       stageNames = new Map(stages.map((st) => [st.id, st.label || st.id]));
     } catch {
@@ -266,7 +261,6 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
   }
 
   function statusLabel(e: WorkshopEntry): string {
-    // A flow's "other one" is its own board, edited since it was installed.
     if (e.kind === "flow" && e.status === "changed") return t("workshop.status.flow_changed");
     return STATUS_LABEL[e.status]();
   }
@@ -381,7 +375,6 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
     return rows;
   }
 
-  // The board a flow installs: each column with its agent and gates, then each task type.
   function flowBoardHTML(view: FlowView | undefined): string {
     if (!view) return "";
     const columns = factsHTML(
@@ -582,7 +575,6 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
     return parts.length ? parts.join(", ") : t("workshop.plan.flow.same_columns");
   }
 
-  // Each column the flow leaves on the board, toned by what the apply does to it.
   function flowStagesHTML(it: PlanItem): string {
     if (!it.stages?.length) return "";
     const showChange = it.resolution !== "install" && it.resolution !== "copy";
@@ -785,7 +777,6 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
     const asked = ++planRequests;
     try {
       const next = await planWorkshop(input, choices);
-      // Install was pressed meanwhile: apply() planned with this name itself.
       if (asked !== planRequests) return;
       plan = next;
       renderPlan();
@@ -805,7 +796,6 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
       btn.textContent = t("workshop.plan.applying");
     }
     try {
-      // A copy name still in its input has not reached the plan: replan with it first.
       const typed = Object.fromEntries(
         Array.from(planEl.querySelectorAll<HTMLInputElement>("[data-copy-key]")).map((inp) => [
           inp.dataset.copyKey ?? "",
@@ -920,7 +910,6 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
     { signal },
   );
 
-  // Modal.astro writes the body (.wsp-body) without an id.
   const body = overlay.querySelector<HTMLElement>(".wsp-body") ?? overlay;
   bindDropOverlay(body, drop, {
     signal,
@@ -936,7 +925,6 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
       if (!b) return;
       const tag = b.dataset.tag ?? "";
       tags = tags.includes(tag) ? tags.filter((x) => x !== tag) : [...tags, tag];
-      // Toggled in place: redrawing the chips would lose the focus.
       setChipsPressed(tagsEl, tags, "tag");
       renderList();
     },

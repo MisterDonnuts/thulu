@@ -1,7 +1,5 @@
 import { api } from "./api";
 
-// The person's preferences as GET /me/preferences returns them: one canonical value per key the
-// daemon knows. A key it does not return was never chosen, or no longer validates.
 export async function loadPreferences(
   get: (path: string) => Promise<unknown> = (p) => api.get(p),
 ): Promise<Record<string, unknown>> {
@@ -13,14 +11,10 @@ export async function loadPreferences(
 }
 
 export interface PreferenceSaver<T> {
-  // Queues value; only the last one queued within the delay is sent.
   save(value: T): void;
-  // Sends a queued value now (the page is going away).
   flush(): void;
 }
 
-// Debounced so a run of clicks (sorting a column twice, flipping the layout back) costs one PUT.
-// onError hears about a value the daemon refused or never got; the page keeps showing it.
 export function preferenceSaver<T>(
   key: string,
   opts: {

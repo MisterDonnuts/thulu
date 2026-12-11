@@ -1,5 +1,3 @@
-// The screenshot viewer (#shot-modal in tests.astro): one image at a time, prev/next, open in a tab.
-
 import { t } from "../../../i18n";
 import { bindModal } from "../../modal";
 

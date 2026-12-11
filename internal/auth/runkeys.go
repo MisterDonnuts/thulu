@@ -21,20 +21,18 @@ type RunScope struct {
 	// owner, administer the workspace's boards. Mint it only for a delegated chat, and never let it
 	// outlive the delegation.
 	DelegatedBy string
-	// An auditor's key names the auditor, which is not in the catalog. LLMAgent is the agent it audits:
-	// the run bundle comes from it, and so does the model credential unless LLMEngine names the engine
-	// the auditor was set to run on. Neither comes from the pod.
+	// An auditor's key names the auditor, which is not in the catalog. LLMAgent is the agent it
+	// audits: the run bundle comes from it, and so does the model credential unless LLMEngine names
+	// the auditor's engine. Neither comes from the pod.
 	LLMAgent  string
 	LLMEngine string
-	// The run's instance id. The sandbox stamps it on every command the run starts there, so the
-	// run's end can find and kill what those commands left, even after a restart.
+	// The sandbox stamps it on every command the run starts there, so the run's end can find and
+	// kill what those commands left, even after a restart.
 	Instance string
 }
 
 func (s RunScope) Delegated() bool { return s.DelegatedBy != "" && s.ChatID != "" }
 
-// RoleCeiling is the highest role a run's key acts with, whatever its row says: admin for a
-// delegated chat, developer for every other run.
 func (s RunScope) RoleCeiling() Role {
 	if s.Delegated() {
 		return RoleAdmin
@@ -42,7 +40,7 @@ func (s RunScope) RoleCeiling() Role {
 	return RoleDeveloper
 }
 
-// Every run bound depends on this. It counts rows minted without Agent.
+// Every run bound depends on this. It also counts rows minted without Agent.
 func (s RunScope) IsRun() bool {
 	return s.Agent != "" || s.TaskID != "" || s.ChatID != ""
 }
@@ -80,8 +78,6 @@ func runScopeMigrations() []migrate.Migration {
 	}
 }
 
-// A chat with no linked task gets no tasks:write unless it is delegated: a conversation must not
-// move somebody's task.
 func runKeyLLMMigrations() []migrate.Migration {
 	return []migrate.Migration{
 		{ID: 33, SQL: `
@@ -122,7 +118,6 @@ func (s *UserStore) CreateRunScopedAPIKey(ctx context.Context,
 			return "", nil, err
 		}
 		if grant.Role == RoleAdmin {
-			// Boards, columns, task types, agent definitions and automations.
 			grant.Permissions = append(grant.Permissions, PermFlowsWrite)
 		}
 		grant.Permissions = permissionsWithin(grant.Permissions, grant.Role)
@@ -146,7 +141,6 @@ func (s *UserStore) delegatedKeyRole(ctx context.Context, workspaceID, person st
 	return role, nil
 }
 
-// person follows Author's naming: an email, "user:<id>", or DevModeAuthorName.
 func (s *UserStore) personRole(ctx context.Context, workspaceID, person string) (Role, error) {
 	if person == DevModeAuthorName {
 		if DevMode() {

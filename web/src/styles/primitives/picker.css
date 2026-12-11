@@ -5,7 +5,7 @@
   right: 0;
   z-index: var(--z-popover);
   margin-top: var(--s-1);
-  /* --nselect-room is set by openPicker() when the measured space is less than a popover's height. */
+  /* openPicker() sets --nselect-room when the measured space is less than a popover's height. */
   max-height: min(var(--popover-max-h), var(--nselect-room, var(--popover-max-h)));
   overflow-y: auto;
   background: var(--surface-3);

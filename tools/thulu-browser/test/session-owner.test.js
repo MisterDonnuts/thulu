@@ -6,7 +6,6 @@ import { call, connect, sessionIdOf, startServer, textOf } from "./live-helpers.
 
 const noBrowser = await chromiumMissing();
 
-// Every tool that takes a session_id, with arguments that would work for the owner.
 const PATHS = [
   ["browser_navigate", { url: "about:blank" }],
   ["browser_get_state", {}],

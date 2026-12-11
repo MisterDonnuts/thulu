@@ -7,11 +7,8 @@ import (
 	"time"
 )
 
-// Tabs share the refresh cookie and may post the same token at once. Inside this window the repeat
-// gets the same successor instead of revoking the family.
 const refreshGraceWindow = 10 * time.Second
 
-// Two hashes on one stripe only wait for each other; they never share a result.
 const refreshLockStripes = 64
 
 type graceEntry struct {
@@ -33,7 +30,6 @@ func newRefreshGrace() *refreshGrace {
 	return &refreshGrace{entries: map[string]graceEntry{}, now: time.Now}
 }
 
-// Serializes refreshes of one token hash, so exactly one of two simultaneous posts rotates it.
 func (g *refreshGrace) lock(hash string) func() {
 	if g == nil {
 		return func() {}

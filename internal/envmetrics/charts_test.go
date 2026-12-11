@@ -23,8 +23,6 @@ func TestChartCatalogIsClosed(t *testing.T) {
 			t.Errorf("catalog is missing %q", want)
 		}
 	}
-	// Every catalog entry needs a client renderer; one missing there validates cleanly and draws
-	// nothing.
 	if len(ChartTypes) != 5 {
 		t.Errorf("ChartTypes has %d entries, want 5", len(ChartTypes))
 	}

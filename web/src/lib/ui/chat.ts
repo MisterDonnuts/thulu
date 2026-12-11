@@ -1,7 +1,3 @@
-// The chat's pieces as HTML: a person's message, an agent's turn with its folded steps, what the
-// turn changed in Thulu, the live line, the cards that wait on the person. styles/primitives/
-// chat.css styles them; lib/chat/ drives them in the chat panel and in a task's Chat tab.
-
 import { locale, t } from "../../i18n";
 import { avatarHTML, avatarHue } from "./avatar";
 import { esc } from "./dom";
@@ -23,7 +19,6 @@ export interface ChatToolCall {
   hint?: string;
 }
 
-// The octopus-api tools a person reads as an action, by tool name.
 const THULU_TOOL_KEYS: Record<string, string> = {
   task_get: "chat.tools.thulu.task_get",
   tasks_list: "chat.tools.thulu.tasks_list",
@@ -127,7 +122,6 @@ export function chatClock(ms: number): string {
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 }
 
-// A day and time a person reads at a glance: today's messages show the hour only.
 export function chatWhen(iso: string, now = new Date()): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -164,7 +158,6 @@ export function chatShortID(id: string): string {
   return id.slice(0, 6);
 }
 
-// A ticket key at the start of a title reads better than the title cut short.
 export function chatShortTitle(title: string): string {
   const key = title.match(/^([A-Z][A-Z0-9]+-\d+)/);
   if (key) return key[1];
@@ -227,8 +220,6 @@ export function chatStepHTML(call: ChatToolCall, state: ChatStepState = "ok", se
   return `<div class="cx-step" data-state="${state}">${icoSvg(STEP_ICON[state])}<span class="cx-step-name">${esc(i.label)}</span><span class="cx-step-hint"${plain}>${esc(i.text)}</span><span class="cx-step-secs">${esc(s)}</span></div>`;
 }
 
-// A subagent the agent launched, folded where its Agent call was: its own steps, then its answer.
-// The live turn fills .cx-sub-steps and .cx-sub-answer and redraws the summary with chatSubSumHTML.
 export function chatSubHTML(): string {
   return `<details class="cx-sub"><summary class="cx-sub-sum"></summary><div class="cx-sub-body"><div class="cx-sub-steps"></div><div class="cx-answer cx-sub-answer"></div></div></details>`;
 }
@@ -279,7 +270,6 @@ export function chatStepsHTML(o: {
   summaryHTML: string;
   bodyHTML: string;
   open?: boolean;
-  // The turn whose transcript fills the steps when they open.
   turn?: string;
 }): string {
   const turn = o.turn ? ` data-turn="${esc(o.turn)}"` : "";
@@ -386,8 +376,6 @@ export function chatWorkingHTML(o: { stop?: boolean } = {}): string {
   return `<div class="cx-working" role="status"><span class="cx-spin"></span><span class="cx-working-what">${esc(t("chat.live.starting"))}</span><span class="cx-working-now"></span><span class="cx-working-clock">0:00</span>${stop}</div>`;
 }
 
-// Stands in for a run's steps while its log is still arriving. A live turn's working line already
-// says it is busy, so CSS hides this one there.
 export function chatLoadingHTML(): string {
   return `<div class="cx-loading" role="status"><span class="cx-loading-text">${esc(t("chat.live.loading"))}</span>${skeletonHTML({ lines: 3 })}</div>`;
 }

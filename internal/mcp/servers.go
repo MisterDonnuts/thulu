@@ -47,8 +47,6 @@ func ParseToolEntry(raw string) ToolEntry {
 	return e
 }
 
-// First entry wins for a repeated server, as the generated config (one JSON key per name) always
-// did.
 func ParseToolList(csv string) []ToolEntry {
 	var out []ToolEntry
 	seen := map[string]bool{}

@@ -115,8 +115,6 @@ export function severityTone(sev: string): "danger" | "warn" | "muted" {
   return "muted";
 }
 
-// Must wrap: in a table cell a scrolling line widens the table and pushes the Copy button out of
-// view.
 export function commandHTML(cmd: string, name = t("lib.updates.command_name")): string {
   return codeBlockHTML({ text: cmd, wrap: true, copy: true, label: name, cls: "upd-cmd" });
 }
@@ -411,9 +409,8 @@ export function noReleasesLine(st: UpdateStatus): string {
 
 const REPORT_WINDOW_MS = 6 * 3600_000;
 
-// `thulu update` posts its result after the restart; a version change with no report nearby means
-// the CLI could not post (no OCTOPUS_API_KEY) or something else changed it.
-// The first boot logs an empty `from` and is not an update.
+// A version change with no update report nearby means `thulu update` could not post its result, or
+// something else changed the version. The first boot logs an empty `from` and is not an update.
 export function unreportedChanges(list: UpdateHistoryEntry[]): UpdateHistoryEntry[] {
   const reports = list.filter((e) => e.kind === "system.update_reported");
   return list.filter((e) => {

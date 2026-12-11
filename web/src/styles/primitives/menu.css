@@ -127,7 +127,6 @@
   font-weight: 500;
 }
 
-/* A membership item: a leading checkbox square (on, mixed or off) instead of the trailing check. */
 .menu-box {
   --menu-box: 15px;
   --menu-box-glyph: 11px;

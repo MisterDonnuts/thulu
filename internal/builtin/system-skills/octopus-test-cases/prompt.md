@@ -150,7 +150,7 @@ task_test_case_run(id=$TASK_ID, case="TC-4", verdict="blocked",
            secrets: [{ name: "GOOGLE_TEST_EMAIL", label: "Account email" },
                      { name: "GOOGLE_TEST_PASSWORD", label: "Account password" }] }],
   tried="simulated",
-  tried_result="With a faked login, /signup-email shows the email filled and disabled.",
+  tried_result="With a faked login, /signup shows the email filled and disabled.",
   writes_data=true)
 ```
 

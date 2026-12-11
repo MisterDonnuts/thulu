@@ -330,7 +330,6 @@ func TestPrewarmFromArchive(t *testing.T) {
 	t.Cleanup(func() { prewarmPollEvery = old })
 	m := r.scripts.projects[0].Script.Manifest
 
-	// Random bytes do not compress, so the archive spans three chunks.
 	big := make([]byte, prewarmChunk*5/2)
 	if _, err := rand.Read(big); err != nil {
 		t.Fatal(err)

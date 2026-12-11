@@ -11,20 +11,10 @@ import (
 	"testing/fstest"
 )
 
-// The system skills and the native tools' manuals and descriptors are what the model reads on
-// every run, and tool.yaml descriptions also show in /mcps. The Workshop's prompts and skills are
-// what an installed agent reads. They ship in English, and this test enforces it. It walks the
-// embedded copies, which are what the daemon serves (tools/embed_test.go checks they match the
-// files on disk).
-
 var spanishChars = regexp.MustCompile(`[áéíóúñüÁÉÍÓÚÑÜ¿¡]`)
 
-// Words common in Spanish prose that do not occur in English technical text. Short words that
-// are also English, code or locale tags (el, la, es, de, y, solo, sin, del) stay out on purpose.
 var spanishWords = regexp.MustCompile(`(?i)\b(que|para|los|las|una|con|por|pero|como|cuando|siempre|nunca|tarea|tareas|corrida|corridas|etapa|etapas|esta|este|esto|hay|puede|tiene|desde|hasta|sobre|entre|cada|porque|donde|otra|otro|nombre|rama|tablero|ejemplo)\b`)
 
-// allowedSpanish lists "<path>:<match>" pairs that are legitimate (a quoted UI label, a proper
-// noun). Keep it short; translate instead of adding to it.
 var allowedSpanish = map[string]bool{}
 
 func spanishHits(fsys fs.FS, prefix string, keep func(path string) bool) ([]string, int, error) {
@@ -68,7 +58,6 @@ func TestShippedPromptsAreEnglish(t *testing.T) {
 	}{
 		{"internal/builtin/system-skills/", SystemSkills(), nil},
 		{"tools/", NativeTools(), nil},
-		// agent.json and skill.yaml carry descriptions.es on purpose; the prompts are Markdown.
 		{"internal/builtin/workshop/", Workshop(), func(p string) bool { return strings.HasSuffix(p, ".md") }},
 	} {
 		hits, files, err := spanishHits(src.fsys, src.prefix, src.keep)

@@ -54,8 +54,8 @@ func buildCacheClaim(c CacheClaim) *corev1.PersistentVolumeClaim {
 	}
 }
 
-// Keep an existing claim as is: a PVC's request can only grow, and only on a storage class that
-// allows expansion.
+// EnsureCacheClaim creates the cache claim and leaves an existing one as is, since a PVC's request can
+// only grow.
 func EnsureCacheClaim(ctx context.Context, client kubernetes.Interface, c CacheClaim) error {
 	return ensureClaim(ctx, client, c.Namespace, buildCacheClaim(c), claimErrKeys{
 		create:      "kuberuntime.errors.create_cache_claim",

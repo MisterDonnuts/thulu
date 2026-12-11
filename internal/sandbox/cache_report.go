@@ -56,7 +56,6 @@ type CacheThresholds struct {
 	ToolUnusedDays  int     `json:"tool_unused_days"`
 }
 
-// Prewarms are counted apart: they install by design and would drag the hit rate down.
 type CacheCounts struct {
 	Runs           int            `json:"runs"`
 	WithSetup      int            `json:"with_setup"`
@@ -564,8 +563,6 @@ func markToolsUsed(r *SetupRun, installed []CacheTool, rows map[string]*CacheToo
 	}
 }
 
-// A non-numeric alias (latest, lts) deliberately matches every version: better to keep a version
-// than to call a used one unused.
 func versionMatches(want, have string) bool {
 	if want == "" || want == have || strings.HasPrefix(have, want+".") {
 		return true

@@ -10,8 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// The context of the last main-thread turn: a subagent's turn and the result's run totals do not
-// count.
 func TestRunContextTokensReadsTheLastMainTurn(t *testing.T) {
 	dir := t.TempDir()
 	log := `{"type":"assistant","message":{"id":"m1","content":[],"usage":{"input_tokens":10,"cache_read_input_tokens":1000,"output_tokens":5}}}
@@ -30,7 +28,6 @@ func TestRunContextTokensReadsTheLastMainTurn(t *testing.T) {
 	}
 }
 
-// finishSessionRun records the run that left the session, finished ago with tokens of context.
 func finishSessionRun(t *testing.T, store *Store, taskID, agent string, stage Stage, ago time.Duration, tokens int) {
 	t.Helper()
 	payload := map[string]any{"instance_id": "inst-" + agent, "agent": agent, "stage": string(stage)}
@@ -77,8 +74,6 @@ func TestResumableSession(t *testing.T) {
 	}
 }
 
-// A person's message hours after the run ends starts the stage again, fresh, with the message: the
-// session would replay its whole context uncached.
 func TestConverseStartsFreshWhenTheSessionWentCold(t *testing.T) {
 	d, store, l := newConvDispatcher(t)
 	tk := &Task{WorkspaceID: testWS, Title: "task", Stage: types.StageTesting}

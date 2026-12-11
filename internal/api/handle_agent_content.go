@@ -35,13 +35,9 @@ func (s *Server) storedAgentFileRead(w http.ResponseWriter, r *http.Request, sto
 	writeText(w, f.Body)
 }
 
-// Every write must be audited: this log is the only record of who changed what future runs of this
-// agent are told.
 func (s *Server) storedAgentFileWrite(w http.ResponseWriter, r *http.Request, store *agentstore.Store, tenant string) {
 	name := r.PathValue("name")
 	if _, err := store.GetAgent(r.Context(), tenant, name); err != nil {
-		// Refuse files for agents the workspace lacks: no run would read them, yet the write would
-		// answer 200.
 		writeError(w, r, statusForStoreErr(err), err)
 		return
 	}
@@ -69,8 +65,6 @@ func (s *Server) storedAgentFileDelete(w http.ResponseWriter, r *http.Request, s
 	writeStatus(w, "deleted")
 }
 
-// 1<<20 is the store's per-file limit; the extra byte lets an oversized body reach the store's own
-// check.
 func readContentBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20+1))
 	if err != nil {
@@ -253,9 +247,8 @@ func (s *Server) revisionStore(w http.ResponseWriter, r *http.Request) (*agentst
 	return store, tenant, true
 }
 
-// Revision ids are a BIGSERIAL shared by every tenant, kind and owner, so kind and owner must be
-// checked here.
-// Refuse with 404, not 403, so callers cannot learn that a revision exists (matches forCaller).
+// Revision ids are a BIGSERIAL shared across tenants, kinds and owners, so kind and owner are
+// checked here. 404, not 403, so callers cannot probe for revisions.
 func (s *Server) ownerRevision(
 	w http.ResponseWriter, r *http.Request, store *agentstore.Store, tenant, kind string,
 ) (agentstore.Revision, bool) {

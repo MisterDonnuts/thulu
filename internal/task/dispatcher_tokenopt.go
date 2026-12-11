@@ -22,8 +22,6 @@ func (d *Dispatcher) ApplyTokenOptimizer(ctx context.Context, env map[string]str
 	d.applyTokenOptimizer(ctx, env, workspaceID, agentType, string(types.StageChat))
 }
 
-// Call after the LLM credential is applied: the profile may switch the engine, and enforce needs
-// one that runs hooks.
 func (d *Dispatcher) applyTokenOptimizer(ctx context.Context, env map[string]string, workspaceID string, agentType *types.AgentType, stage string) {
 	// The worker signs in with a workspace profile; runs on a runner's own login must get no
 	// workspace credential.

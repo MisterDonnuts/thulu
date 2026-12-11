@@ -79,8 +79,6 @@ func (q serverHourQuota) AdmitRun(ctx context.Context, workspaceID string) (enti
 	return q.s.entitlements.AdmitRun(ctx, workspaceID)
 }
 
-// admitWorkspaceRun gates pods that start outside the task board (Evidence batches). A billing read
-// error lets the run through, like the board's check.
 func (s *Server) admitWorkspaceRun(ctx context.Context, workspaceID string) error {
 	if s.entitlements == nil {
 		return nil
@@ -102,8 +100,8 @@ func (s *Server) runDeadline(workspaceID string) time.Duration {
 	return s.settingsStore.WorkspaceMaxRunDuration(context.Background(), workspaceID, entitlements.SaaSMode())
 }
 
-// The grace lets the dispatcher's own stop, which posts the explanation, normally fire before the
-// kubelet's backstop.
+// The grace lets the dispatcher's own stop, which posts the explanation, fire before the kubelet's
+// backstop.
 const podDeadlineGrace = time.Minute
 
 func podDeadlineSeconds(d time.Duration) int64 {

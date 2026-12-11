@@ -745,21 +745,18 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       gap: var(--s-6);
     }
 
-    /* Each tab stacks its panels with the page's gap. */
     .proj-panel {
       display: flex;
       flex-direction: column;
       gap: var(--s-6);
     }
 
-    /* ─── KPI rows: three StatGroups of four tiles ───────────── */
     .kpis {
       display: flex;
       flex-direction: column;
       gap: var(--s-3);
     }
 
-    /* ─── Charts ─────────────────────────────────────────────── */
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -770,8 +767,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         grid-template-columns: 1fr;
       }
     }
-    /* Both an aside in a panel header (pushed right) and a note under a form
-       control (pushed down). It was two rules that merged into exactly this. */
     .hint {
       margin-top: var(--s-2);
       margin-left: auto;
@@ -779,12 +774,10 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       color: var(--fg-3);
     }
 
-    /* The share of the cost, a Meter after the amount. */
     .dim-share {
       margin-left: var(--s-2);
     }
 
-    /* ─── Forms ──────────────────────────────────────────────── */
     .form-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -800,7 +793,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       flex-direction: column;
       min-width: 0;
     }
-    /* A picker and the buttons that act on its choice, inside a Field. */
     .gh-pick {
       display: flex;
       flex-wrap: wrap;
@@ -811,8 +803,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       flex: 1 1 200px;
       min-width: 0;
     }
-    /* The branch picker and its download button share a row that wraps
-       under the button on a phone. */
     .code-download-row {
       display: flex;
       flex-wrap: wrap;
@@ -833,11 +823,9 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       justify-content: flex-end;
       margin-top: var(--s-3);
     }
-    /* Holds the clone's Callout above the tabs. */
     .clone-banner {
       margin-bottom: var(--s-4);
     }
-    /* Two buttons that travel together at the end of a config row. */
     .btn-pair {
       display: inline-flex;
       gap: var(--s-2);
@@ -846,12 +834,10 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       font-size: var(--t-xs);
       line-height: 1.5;
     }
-    /* The agent picker of each stage fills its column of the template. */
     #s-template select {
       width: 100%;
     }
 
-    /* ─── Init script (lib/init-script.ts) ─────────────────────── */
     .is-status {
       display: flex;
       flex-wrap: wrap;
@@ -878,8 +864,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
       gap: var(--s-6);
     }
-    /* The add buttons under the params and the support files keep their
-       own width inside the field's column. */
     .is-editor .field > .btn {
       align-self: flex-start;
     }
@@ -975,10 +959,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       }
     }
 
-    /* ─── Environments ───────────────────────────────────────── */
-    /* An environment is a list row with the blocks that hang under it
-       (testing, proposals, signals, custom metrics, dashboards) lined up
-       with the row's text. */
     .env-detail {
       display: flex;
       flex-direction: column;
@@ -995,7 +975,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       font-size: var(--t-xs);
       color: var(--fg-3);
     }
-    /* How Evidence tests the environment: one quiet line, edited there. */
     .env-testing .env-meta {
       column-gap: var(--s-4);
     }
@@ -1022,33 +1001,22 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
     .env-meta-stacked {
       margin-top: 4px;
     }
-    /* The credential part of a form, set off from the fields above it. */
     .cred-split {
       padding-top: var(--s-4);
       border-top: 1px solid var(--line);
     }
-    /* The provider's own Fields (fieldInputs() in lib/credentials.ts) in a
-       .form-stack; with no provider picked there are none, and the empty
-       column takes no gap in the form around it. */
     .cred-fields:empty {
       display: none;
     }
-    /* Push and pull tiles sit side by side, so where a number came from has
-       to be readable off the tile itself — otherwise "reported by the app"
-       and "polled from CloudWatch" are indistinguishable and a stale
-       collector looks like a healthy one. */
     .sig-pushed {
       color: var(--accent);
     }
-    /* ─── Custom metrics tray and dashboards ─────────────────── */
-    /* Sections under an environment, each set off by a rule. */
     .cm-block,
     .dash-block {
       min-width: 0;
       padding-top: var(--s-3);
       border-top: 1px solid var(--line);
     }
-    /* What a section under an environment is for, or what unlocks it. */
     .env-block-lede {
       margin-bottom: var(--s-2);
       font-size: var(--t-xs);
@@ -1059,9 +1027,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       font-size: var(--t-xs);
     }
 
-    /* ─── Dashboards ─────────────────────────────────────────── */
-    /* The strip of dashboards, and the buttons that act on the open one at
-       its end; on a phone the buttons drop under the strip. */
     .dash-bar {
       display: flex;
       flex-wrap: wrap;
@@ -1079,8 +1044,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       gap: var(--s-2);
       margin-left: auto;
     }
-    /* ─── Telemetry ingest ───────────────────────────────────── */
-    /* The new token, then the tokens and the sources, one under the other. */
     .ing-body {
       display: flex;
       flex-direction: column;
@@ -1089,15 +1052,12 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
     .ing-hint {
       margin-bottom: var(--s-2);
     }
-    /* The token just made, the snippet that uses it and the warning, one
-       under the other. */
     .ing-new {
       display: flex;
       flex-direction: column;
       gap: var(--s-2);
     }
 
-    /* ─── Stage files modal ─────────────────────────────── */
     .sf-set {
       margin-bottom: var(--s-6);
     }
@@ -1287,7 +1247,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         release_mode?: string;
         release_environment?: string;
         gates_profile?: Record<string, unknown>;
-        // A project whose code lives on a runner: whether runs send its changes to Thulu.
         show_changes?: boolean;
         stage_template: Record<string, string>;
         github_installation_id?: number;
@@ -1438,8 +1397,8 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         }
         applyPreset("30d");
         try {
-          // /stages is the full catalog on purpose: the stage template and stage-file editor key
-          // stages by id across every board.
+          // The full /stages catalog: the stage template and stage-file editor key stages by id across
+          // every board.
           const [proj, catalog, types, boardsResp] = await Promise.all([
             api.get<Project>(`/projects/${projectID}`),
             api.get<Stage[]>("/stages"),
@@ -1683,7 +1642,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           "k-cache",
           fmtPct(a.cache_hit_ratio),
           t("project.kpis.error_rate", { rate: fmtPct(a.error_rate) }),
-          // Below 40% signals prompt drift or unstable tool schemas; 0 just means no runs yet.
           a.cache_hit_ratio > 0 && a.cache_hit_ratio < 0.4 ? "bad" : undefined,
         );
 
@@ -1847,8 +1805,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         void place.render(project).then(renderHeader);
       }
 
-      // "Mostrar los cambios en Thulu": only for code on a machine, and only an admin may change it
-      // (PATCH /projects/{id} is admin-only).
       async function renderShowChanges() {
         if (!project) return;
         const panel = $("show-changes");
@@ -1859,7 +1815,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         const canEdit = roleWithin("admin", (await sessionInfo())?.role);
         box.disabled = !canEdit;
         $("sc-locked").hidden = canEdit;
-        // The Cambios tab links here; the anchor jump ran while the panel was still hidden.
+        // Links land on #show-changes while the panel is still hidden; scroll again once it shows.
         if (location.hash === "#show-changes") panel.scrollIntoView({ block: "start" });
       }
 
@@ -1916,8 +1872,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         void templateTable.render(template);
       }
 
-      // The gate profile is JSON a person pastes; an empty box clears it ({}), and the daemon checks
-      // the keys and reasons.
       function readGatesProfile(): Record<string, unknown> | null {
         const raw = ($("s-gates-profile") as HTMLTextAreaElement).value.trim();
         if (!raw) return {};
@@ -2239,7 +2193,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
               ? t("project.github.suspended", { account: inst.account_login })
               : inst.account_login;
         } catch {
-          // Fall back to the raw id — the link itself is what matters here.
+          // Fall back to the raw installation id.
         }
         $("gh-app-status").innerHTML = t("project.github.linked_html", {
           installation: esc(label),
@@ -2384,7 +2338,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       let environments: Environment[] = [];
       const envDetail = new Map<string, EnvDetail>();
       const dashData = new Map<string, PanelData[]>();
-      // Kept outside the DOM: the panel re-renders on a timer and state read from markup would
+      // Kept outside the DOM: the panel re-renders on a timer, and state read from markup would
       // collapse open dashboards.
       const openDash = new Map<string, string>();
 
@@ -2441,8 +2395,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         renderEnvironments();
       }
 
-      // A failed fetch keeps the last known-good detail: falling back to empty repaints tiles as
-      // "no data", which reads as broken collection.
+      // A failed fetch keeps the last good detail: empty data would repaint tiles as "no data".
       async function loadEnvDetail(e: Environment) {
         const base = `/projects/${projectID}/environments/${e.id}`;
         const prev = envDetail.get(e.id);
@@ -2472,7 +2425,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           id = undefined;
         }
         if (!id) {
-          // Proposals are never opened by default: rendering one unasked makes it look adopted.
           const active = dashboards.find((d) => d.status === "active");
           if (!active) return;
           id = active.id;
@@ -2484,25 +2436,17 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           );
           dashData.set(id, res.panels || []);
         } catch {
-          // Keep the last good panels; an empty dashboard reads as "this says
-          // nothing", which is a different and worse statement than "the last
-          // refresh failed".
+          // Keep the last good panels: an empty dashboard would read as no data.
         }
       }
 
-      // Collector ticks every 5 min and the cloud publishes late; 1 min is fine because this reads
-      // the daemon's database, not the cloud provider's billing.
       const ENV_REFRESH_MS = 60_000;
 
       let envRefreshing = false;
 
-      // Unlike loadEnvironments, a failure here leaves the screen alone: a timer blip must not wipe
-      // a working panel.
       async function refreshEnvironmentsQuietly() {
-        // Skip if a round is in flight, the tab is hidden, or a modal is open (re-rendering under
-        // an edit).
-        // `.overlay.open` is Modal.astro's open shape, same check as dirty.hasOpenModal() in
-        // lib/reactive.ts.
+        // Skip while a round is in flight, the tab is hidden or a modal is open. `.overlay.open` is
+        // Modal.astro's open state, the same check as dirty.hasOpenModal() in lib/reactive.ts.
         if (envRefreshing || document.visibilityState !== "visible") return;
         if (activeTab() !== "environments") return;
         if (document.querySelector(".overlay.open")) return;
@@ -2698,8 +2642,8 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           : undefined;
         let panels: PanelSpec[] = [];
         if (dashID) {
-          // Read stored panels, not resolved ones: the resolved shape lacks the spec and saving it
-          // back would corrupt the dashboard.
+          // Read stored panels, not resolved ones: the resolved shape lacks the spec and saving it back
+          // would corrupt the dashboard.
           try {
             const full = await api.get<{ panels: PanelSpec[] }>(
               `/projects/${projectID}/environments/${envID}/dashboards/${dashID}`,
@@ -3005,8 +2949,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         };
         const err = $("env-error");
         clearFormErrors($("env-modal"));
-        // Validate the new credential's name before saving anything, or half the form would be
-        // applied.
+        // Validate the new credential's name before saving anything, or half the form would be applied.
         const creatingCred =
           !$("env-cred-row").hidden && ($("env-cred-pick") as HTMLSelectElement).value === NEW_CRED;
         if (creatingCred && !($("env-cred-name") as HTMLInputElement).value.trim()) {
@@ -3210,8 +3153,8 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
 
       async function attachExisting(envID: string, picked: string) {
         const current = credentialForEnv(workspaceCreds, envID);
-        // Detach first so an environment is never granted to two credentials; the resolver could
-        // not pick one.
+        // Detach first so an environment is never granted to two credentials; the resolver could not
+        // pick one.
         if (current) {
           await api.put(`/credentials/${current.id}/grants`, {
             grants: grantsWithout(current, envID),
@@ -3225,7 +3168,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       }
 
       // Detach the previous credential only after the new key validates, so a rejected key never
-      // leaves the environment with nothing.
+      // leaves the environment with none.
       async function createAndAttach(envID: string) {
         const name = ($("cred-new-name") as HTMLInputElement).value.trim();
         if (!name) throw new Error(t("project.credentials.name_first"));
@@ -3341,7 +3284,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         try {
           const [res, setting] = await Promise.all([
             api.post<{ raw: string }>(`${ingBase()}/ingest-tokens`, { name }),
-            // Unset answers 404, which means fall back to the browser's origin, not an error.
+            // An unset setting answers 404, which means fall back to the browser's origin.
             api.get<string>("/settings/ingest.public_url").catch(() => ""),
           ]);
           const where = ingestBase(
@@ -3531,7 +3474,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           try {
             initial = await api.getText(`/projects/${projectID}/stage-files/${kind}/${stage}`);
           } catch {
-            // Fall through with an empty editor — the save path surfaces errors.
+            // Open an empty editor; the save path reports errors.
           }
         } else if (kind === "hooks") {
           initial = HOOK_TEMPLATE;
@@ -3584,12 +3527,9 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         await loadStageFiles();
       }
 
-      // bindModal deliberately does not handle Escape: the keydown cascade at the bottom is the
-      // page's single Esc listener.
-
       const envModal = bindModal($("env-modal"), {
         onClose: () => {
-          // Clear credential inputs so a filled password field doesn't stay in the hidden modal.
+          // Do not leave a filled password field in the hidden modal.
           $("env-cred-fields").innerHTML = "";
           $("env-cred-new").hidden = true;
           editingEnvID = null;
@@ -3598,8 +3538,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
 
       const credModal = bindModal($("cred-modal"), {
         onClose: () => {
-          // Clear credential inputs so a filled password field doesn't stay in the DOM for the
-          // session.
+          // Do not leave a filled password field in the DOM.
           $("cred-new-fields").innerHTML = "";
           $("cred-new").hidden = true;
           credEnvID = null;
@@ -3631,8 +3570,8 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
 
       const TAB_IDS = ["overview", "environments", "repo", "settings"] as const;
       type TabID = (typeof TAB_IDS)[number];
-      // The infra cache table and the sandboxes page link to #init-script.
-      // The Cambios tab of a runner project links to #show-changes.
+      // Other pages link here: #init-script from the infra cache table and the sandboxes page,
+      // #show-changes from a runner project's diff tab.
       const SECTION_TAB: Record<string, TabID> = {
         "init-script": "repo",
         "show-changes": "settings",
@@ -3644,7 +3583,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         return (TAB_IDS as readonly string[]).includes(h) ? (h as TabID) : "overview";
       }
 
-      // The browser's own anchor jump ran while the tab was hidden, so scroll again once it shows.
+      // The browser's anchor jump ran while the tab was hidden, so scroll again once it shows.
       function revealSection() {
         const h = location.hash.replace(/^#/, "");
         if (Object.hasOwn(SECTION_TAB, h))

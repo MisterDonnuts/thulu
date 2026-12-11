@@ -44,8 +44,7 @@ const (
 	partOfMCP    = "octopus-mcp"
 )
 
-// Service names from the dev (api, web) and production (octopus, caddy) compose files; update when
-// either renames one.
+// Service names from the dev and production compose files; update when either renames one.
 var serviceKinds = map[string]Kind{
 	"octopus": KindDaemon, "api": KindDaemon, "daemon": KindDaemon,
 	"pg": KindPostgres, "postgres": KindPostgres, "db": KindPostgres,
@@ -90,8 +89,7 @@ func dockerAttribution(c *Container, l map[string]string) {
 	c.Stage = l[agent.LabelStage]
 	c.Service = firstNonEmpty(l[labelComposeService], l["octopus.mcp.service"])
 	if c.Kind == KindAgent {
-		// Containers started before the instance label was restored carry the instance only in
-		// their name.
+		// Containers without the instance label carry the instance only in their name.
 		c.Instance = firstNonEmpty(l[agent.LabelInstance], c.Name)
 	}
 }

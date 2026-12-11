@@ -9,8 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/auth"
 )
 
-// A run that moved its own task forward jumped the stages after it: their agents never ran, and a
-// required approval of a stage it jumped was never opened, so nothing held the move.
 func TestRunKey_CannotMoveTheTaskItWorksOn(t *testing.T) {
 	t.Parallel()
 	rig := newRunScopeRig(t)
@@ -49,12 +47,10 @@ func TestRunKey_CannotMoveTheTaskItWorksOn(t *testing.T) {
 		t.Errorf("A sits in %v after refused moves, want in_progress", row["stage"])
 	}
 
-	// The rest of a PATCH stays the run's: it names no stage, type or board, or the same ones.
 	if w := keyDo(t, rig.h, http.MethodPatch, "/tasks/"+rig.a, rig.keyA,
 		map[string]any{"title": "retitled", "stage": "in_progress"}); w.Code != http.StatusOK {
 		t.Errorf("own task PATCH naming its current stage = %d, want 200: %s", w.Code, w.Body.String())
 	}
-	// A delegated chat acts for the person who delegated it.
 	chat := rig.runKey(t, auth.RunScope{TaskID: rig.a, ChatID: "chat-1", Agent: "admin", Stage: "chat",
 		DelegatedBy: "run-scope@test.com"})
 	if w := keyDo(t, rig.h, http.MethodPatch, "/tasks/"+rig.a, chat, map[string]any{"stage": "review"}); w.Code == http.StatusForbidden &&

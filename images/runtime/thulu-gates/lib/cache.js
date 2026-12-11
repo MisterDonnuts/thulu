@@ -1,8 +1,4 @@
-// The gate's own state, kept outside the client repo: base-commit results (so a second run on the
-// same base does not compute them again) and the quarantine of tests that hang or fail on base.
-// Everything lives under <cache dir>/<project key>/. The cache dir is --cache-dir, then
-// $THULU_GATES_CACHE, then /cache/thulu-gates when the sandbox mounts the workspace cache at
-// /cache, then <tmp>/thulu-gates-cache.
+// The gate's own state lives outside the client repo, under <cache dir>/<project key>/.
 
 import { accessSync, constants, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,9 +26,8 @@ export function resolveCacheDir(flag, env = process.env, cwd = process.cwd()) {
   return join(tmpdir(), "thulu-gates-cache");
 }
 
-// projectKey names the repo the same way from every clone and worktree of it: origin's URL without
-// credentials or scheme, else the repo directory's name. A short hash keeps two URLs that slug the
-// same apart.
+// projectKey names the repo the same way from every clone and worktree: origin's
+// URL without credentials or scheme, else the directory's name.
 export async function projectKey(run, root) {
   const r = await run("git", ["config", "--get", "remote.origin.url"], { cwd: root, timeoutMs: 20_000 });
   const url = r.code === 0 ? r.stdout.trim() : "";
@@ -57,9 +52,7 @@ export function writeJSON(path, value) {
   renameSync(tmp, path);
 }
 
-// createBaseCache stores one JSON file per base result, keyed by the base commit, the check and
-// whatever else changes the answer (tool and version, project, file, thresholds). A failed read
-// or write only costs a recomputation.
+// A failed read or write only costs a recomputation.
 export function createBaseCache({ dir, base, log = () => {} }) {
   const root = join(dir, "base", base);
   const pathOf = (parts) => {
@@ -83,9 +76,7 @@ export function createBaseCache({ dir, base, log = () => {} }) {
         log(`thulu-gates: base cache not written: ${err.message}`);
       }
     },
-    // memo returns the cached value or computes, stores and returns it. compute returns
-    // {value, cache}: cache false keeps a result out of the cache (a base run that broke for
-    // reasons outside the code).
+    // compute returns {value, cache}; cache false keeps a result out of the cache.
     async memo(parts, compute) {
       const hit = this.get(parts);
       if (hit !== undefined) return { value: hit, cached: true };

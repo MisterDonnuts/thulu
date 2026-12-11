@@ -113,10 +113,8 @@ run() {
 	esac
 }
 
-# cover's parser rejects a second mode line and sums duplicate blocks, so merge = one mode line +
-# every body.
-# A missing shard profile fails here: raising API_SHARDS needs the shard added to the workflow
-# matrix.
+# cover's parser rejects a second mode line and sums duplicate blocks, so the merge is one mode line
+# plus every body. Raising API_SHARDS needs the shard added to the workflow matrix too.
 merge() {
 	local out=coverage.out s f
 	while IFS= read -r s; do

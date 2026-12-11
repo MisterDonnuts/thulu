@@ -23,8 +23,7 @@ import (
 )
 
 // The API (api.Config.RunsDir) and the retention sweep both take the path from here so they cannot
-// drift.
-// Absolute because api.runOutputDir refuses a relative runs root and would silently drop run
+// drift. Absolute because api.runOutputDir refuses a relative runs root and would silently drop run
 // outputs.
 func runOutputsDir(dataDir string) string {
 	if dataDir == "" {
@@ -48,10 +47,9 @@ type retention struct {
 	tasks     *task.Store
 	projects  *project.Store
 
-	logsDir   string
-	runsDir   string
-	agentsDir string
-	// Same sensitivity as a run's log, so pruned under the run-logs window.
+	logsDir     string
+	runsDir     string
+	agentsDir   string
 	sessionsDir string
 
 	now func() time.Time
@@ -81,7 +79,6 @@ func (r *retention) run(ctx context.Context) {
 		return
 	}
 	r.apply(ctx, settings.RetentionRunLogsDaysKey, r.pruneRunFiles)
-	// The changes a runner sent are code, as sensitive as the run's log.
 	r.apply(ctx, settings.RetentionRunLogsDaysKey, r.pruneDiffSnapshots)
 	r.apply(ctx, settings.RetentionSessionsDaysKey, r.pruneSessions)
 	r.apply(ctx, settings.RetentionWebhookDeliveriesDaysKey, r.pruneWebhooks)
@@ -292,8 +289,8 @@ func (r *retention) pruneCacheMetrics(ctx context.Context, cutoff time.Time) {
 }
 
 // Parks rather than removes: pending changes are committed to the kept task branch first, and a
-// failed commit keeps the worktree.
-// A subtask shares its root's worktree, so the whole group must be idle.
+// failed commit keeps the worktree. A subtask shares its root's worktree, so the whole group must
+// be idle.
 func (r *retention) parkStuckWorktrees(ctx context.Context, cutoff time.Time) {
 	if r.tasks == nil || r.projects == nil {
 		return

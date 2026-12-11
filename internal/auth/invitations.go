@@ -130,9 +130,6 @@ func (s *UserStore) AcceptInvitations(ctx context.Context, userID, email string)
 	return accepted, err
 }
 
-// AcceptInvitationsWithin is AcceptInvitations for workspaces with a cap on people (seatLimit > 0,
-// SaaS only). An invitation to a full workspace stays pending, so it goes through on a later sign-in
-// once someone frees a place; full lists those workspaces. Pending invitations never take a place.
 func (s *UserStore) AcceptInvitationsWithin(ctx context.Context, userID, email string,
 	seatLimit func(workspaceID string) int,
 ) (accepted []AcceptedInvitation, full []string, err error) {
@@ -167,8 +164,6 @@ func (s *UserStore) AcceptInvitationsWithin(ctx context.Context, userID, email s
 	return accepted, full, nil
 }
 
-// takeInvitation turns one invitation into a membership, or reports false when the workspace has no
-// place left. An owner invitation always goes through: it is how the operator hands a workspace over.
 func (s *UserStore) takeInvitation(ctx context.Context, tx *sql.Tx, userID string, p pendingInvitation,
 	seatLimit func(string) int,
 ) (AcceptedInvitation, bool, error) {
@@ -202,8 +197,8 @@ func (s *UserStore) takeInvitation(ctx context.Context, tx *sql.Tx, userID strin
 	return AcceptedInvitation{WorkspaceID: p.WorkspaceID, Role: role}, true, s.dropInvitation(ctx, tx, p.id)
 }
 
-// workspaceFull locks the workspace row so two people accepting the last place at once cannot both
-// get in. Someone who is already a member never counts as one more.
+// Locks the workspace row so two people accepting the last place at once cannot both get in.
+// Someone who is already a member never counts as one more.
 func (s *UserStore) workspaceFull(ctx context.Context, tx *sql.Tx, workspaceID, userID string, limit int) (bool, error) {
 	var locked string
 	if err := tx.QueryRowContext(ctx, s.rb(`SELECT id FROM workspaces WHERE id = ? FOR UPDATE`),
@@ -336,8 +331,6 @@ func (h *Handler) seatLimit(wsID string) int {
 	return max(h.seatLimitFn(wsID), 0)
 }
 
-// seats counts members only: an invitation takes a place when it is accepted, and is refused then if
-// none is left.
 func (h *Handler) seats(ctx context.Context, wsID string) (Seats, error) {
 	members, err := h.store.ListMembers(ctx, wsID)
 	if err != nil {
@@ -443,8 +436,7 @@ type InvitationPreview struct {
 	Email          string `json:"email"`
 	Role           Role   `json:"role"`
 	AwaitingAccess bool   `json:"awaiting_access"`
-	// The workspace has no place left: the invitation waits until someone frees one.
-	SeatsFull bool `json:"seats_full,omitempty"`
+	SeatsFull      bool   `json:"seats_full,omitempty"`
 }
 
 func (s *UserStore) GetInvitationPreview(ctx context.Context, id string) (*InvitationPreview, error) {

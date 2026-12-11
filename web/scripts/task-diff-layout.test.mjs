@@ -1,5 +1,3 @@
-// The Cambios tab (src/lib/diff/): checks on the sources for what jsdom cannot lay out, the sticky
-// bars in the drawer body and the needs-you link in pages/tasks.astro.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,8 +15,6 @@ function rule(css, selector) {
 describe("sticky bars in the drawer body", () => {
   const css = read("src/styles/task-diff.css");
 
-  // Sticky offsets count from inside the scroll root's padding (18 px top, 40 px bottom in the
-  // drawer): a bar at top 0 / bottom 0 leaves that strip open and the code scrolls through it.
   it("meet the drawer's edges by subtracting the measured padding", () => {
     expect(rule(css, ".df-bar")).toContain("top: calc(-1 * var(--df-pad-t))");
     expect(rule(css, ".df-approve")).toContain("bottom: calc(-1 * var(--df-pad-b))");
@@ -26,14 +22,11 @@ describe("sticky bars in the drawer body", () => {
     expect(rule(css, ".df-picker")).toContain("top: calc(var(--df-bar-h) - var(--df-pad-t) - 1px)");
   });
 
-  // The measured heights are whole pixels: a rounded-down bar height left a strip of code showing
-  // between the summary bar and the phone picker.
   it("tuck the picker and the file headers 1 px under the bar above them", () => {
     expect(rule(css, ".df-picker")).toMatch(/- 1px\);/);
     expect(rule(css, ".df-fh")).toMatch(/- 1px\);/);
   });
 
-  // Rounded corners on a stuck header left notches where the code scrolling under it showed.
   it("give the stuck file header square corners and let the card clip to its rounding", () => {
     expect(rule(css, ".df-card")).toContain("overflow: clip;");
     expect(rule(css, ".df-fh")).not.toContain("border-radius");

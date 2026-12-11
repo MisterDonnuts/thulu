@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// Queue lines are written by the daemon (internal/task.steerPayload).
-// Closing stdin seals the queue, so the daemon's later appends fail and it resumes the stage
-// instead of reporting delivery to a run that stopped listening.
+// The daemon writes the queue lines (internal/task.steerPayload). Closing stdin seals the queue, so
+// later appends fail and the daemon resumes the stage instead.
 
 "use strict";
 
@@ -67,8 +66,8 @@ const interruptLine = (id) =>
 
 const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-// Same lock dir as the daemon's append (internal/api/dockerlauncher.go, steerAppendScript). A stale
-// lock is ignored after 5 s so the run can end.
+// Same lock dir as steerAppendScript in internal/api/dockerlauncher.go. A stale lock is ignored so
+// the run can end.
 function withQueueLock(queue, fn) {
   const lock = path.join(path.dirname(queue), "lock");
   const deadline = Date.now() + 5000;
@@ -151,8 +150,7 @@ async function main() {
   const closeStdin = () => {
     if (!stdinOpen) return;
     sealQueue(opts.queue);
-    // Appends that landed before the seal belong to this session: stay open until they are
-    // answered.
+    // Appends that landed before the seal belong to this session: stay open until they are answered.
     drainQueue();
     if (inFlight > 0) return;
     stdinOpen = false;
@@ -170,11 +168,8 @@ async function main() {
     }
   };
 
-  // claude does not exit while a command it started in the background is still alive: it waits
-  // for background shells whatever CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS says, and a dev server
-  // never ends. engine-pipe ends what the driver's stop leaves in the process group, and the run
-  // exits with the code claude would have given for its last result, so the work it finished
-  // counts as finished.
+  // claude does not exit while a background shell it started is alive, whatever
+  // CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS says; engine-pipe kills what the stop leaves behind.
   let stoppedBy = "";
   let lastResultError = false;
   const stopClaude = (reason) => {
@@ -191,21 +186,15 @@ async function main() {
     }
   };
 
-  // A session that ran out of turns cannot take another one. On 2026-12-06 an Evidence run hit its
-  // 160 turns with an ng serve still up and sat there for two hours. Past spentMs it is stopped.
   let spent = null;
   const stopSpent = () => {
     if (spent) return;
     spent = setTimeout(() => stopClaude("max_turns"), opts.graceMs + opts.spentMs);
   };
 
-  // After an ordinary turn end claude may be waiting for a subagent, which reports back and lets
-  // the agent go on, or for a background shell, which may never end. The CLI lists what is still
-  // running in each background_tasks_changed event: while a subagent (or anything that is not a
-  // shell) is on it, the run is left alone. With only shells left, a run that writes nothing for
-  // idleMs is stopped. keep_alive does not count: claude writes one about every 30 s while it
-  // waits. A shell that ends wakes the agent for another turn, which writes; 15 minutes covers a
-  // subagent's longest single command (10 minutes) with margin.
+  // While a subagent (or anything that is not a shell) is listed in background_tasks_changed, the run
+  // is left alone; with only shells left, a run that writes nothing for idleMs is stopped. keep_alive
+  // lines do not count as output.
   let pendingBg = [];
   let turnEnded = false;
   let idle = null;
@@ -243,9 +232,8 @@ async function main() {
       } catch {
         continue;
       }
-      // An interrupted turn still emits one result (error_during_execution). A message that lands
-      // mid-turn is folded into that turn, so one result can answer several: queued_turn_count
-      // says how many turns the CLI still owes. Counting one per message would never reach 0.
+      // A message that lands mid-turn is folded into that turn, so one result can answer several:
+      // queued_turn_count says how many turns the CLI still owes.
       if (ev.type === "system" && ev.subtype === "background_tasks_changed") {
         pendingBg = Array.isArray(ev.tasks) ? ev.tasks.map((t) => (t && t.task_type) || "") : [];
       }

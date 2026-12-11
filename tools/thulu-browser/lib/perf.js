@@ -1,7 +1,3 @@
-// Lab timing for a page the agent drives: Web Vitals from the web-vitals library (attribution
-// build, injected before any page script) and, per action, how long the page took to respond.
-// These are numbers from one run in this browser, not field data: compare them against main in the
-// same place, not against an absolute.
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -12,7 +8,6 @@ import { t } from "../i18n.js";
 export const METRICS = ["ttfb", "fcp", "lcp", "cls", "inp", "response"];
 export const VITALS = ["ttfb", "fcp", "lcp", "cls", "inp"];
 
-// web.dev's good / poor boundaries (good <= first, poor > second).
 export const THRESHOLDS = {
   ttfb: [800, 1_800],
   fcp: [1_800, 3_000],
@@ -39,8 +34,6 @@ function vitalsLibrary() {
   return readFileSync(path.join(path.dirname(entry), "web-vitals.attribution.iife.js"), "utf8");
 }
 
-// Runs in the page, top frame only. Mutations inside the evidence overlays (cursor, captions,
-// annotations) do not count as the app responding.
 function probeBody() {
   const P = { vitals: {}, mutations: [], events: [], inputs: [] };
   Object.defineProperty(window, "__thuluPerf", { value: P, configurable: false, enumerable: false });
@@ -102,7 +95,6 @@ function probeBody() {
 }
 
 let script = null;
-/** The init script: web-vitals plus the probe, wrapped so it runs once and only in the top frame. */
 export function probeScript() {
   // i18n-ignore code injected into the page
   script ??= `(() => { if (window !== window.top || window.__thuluPerf) return;\n${vitalsLibrary()}\n(${probeBody})(); })();`;
@@ -119,10 +111,6 @@ function rate(metric, value) {
   return value <= th[1] ? "needs_improvement" : "poor";
 }
 
-/**
- * Normalize what the page reported into numbers. INP without an entry but with real input in the
- * page means every interaction was under EVENT_THRESHOLD_MS: it reads as that bound, marked.
- */
 export function readVitals(snap) {
   const out = { url: snap?.url ?? "" };
   for (const m of VITALS) {
@@ -141,7 +129,6 @@ function round(metric, v) {
   return metric === "cls" ? Math.round(v * 1_000) / 1_000 : Math.round(v);
 }
 
-/** The value a perf check compares, from an action's measure or a page snapshot. */
 export function metricValue(metric, { vitals, action } = {}) {
   if (metric === "response") {
     const v = action?.response_ms;
@@ -156,7 +143,6 @@ function numberFormat(digits) {
   return new Intl.NumberFormat(t("meta.bcp47"), { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 }
 
-/** A metric value for people: "420 ms", "1.3 s" ("1,3 s" in Spanish), "0.042" for CLS. */
 export function formatMetric(metric, value, { bound = false } = {}) {
   if (value === null || value === undefined) return t("labels.no_data");
   if (metric === "cls") return numberFormat(3).format(value);
@@ -169,7 +155,6 @@ export function formatMetric(metric, value, { bound = false } = {}) {
 const RATING_KEYS = { good: "labels.rating_good", needs_improvement: "labels.rating_needs_improvement",
   poor: "labels.rating_poor" };
 
-/** "LCP 1.2 s (good)" for each vital the snapshot has. */
 export function describeVitals(vitals, { ratings = true } = {}) {
   return VITALS.filter((m) => vitals?.[m] !== null && vitals?.[m] !== undefined).map((m) => {
     const value = formatMetric(m, vitals[m], { bound: m === "inp" && vitals.inp_bound });
@@ -223,29 +208,20 @@ export class PagePerf {
     return this.#page.evaluate((from) => window.__thuluPerf?.since(from) ?? null, t0).catch(() => null);
   }
 
-  /** Current vitals of the page, as numbers. */
   async snapshot() {
     await this.#ready;
     const snap = await this.#page.evaluate(() => window.__thuluPerf?.snapshot() ?? null).catch(() => null);
     return readVitals(snap ?? { url: this.#page.url() });
   }
 
-  /** Vitals after the page has had its chance to load: network idle, at most 8 s. */
   async settledSnapshot() {
     await this.#page.waitForLoadState("networkidle", { timeout: PAGE_SETTLE_MS }).catch(() => {});
     return this.snapshot();
   }
 
-  /**
-   * Start timing an action. Call it right before the input; `end()` waits until the page has
-   * settled (no new request for 500 ms and no DOM change for 300 ms, at most PERF_SETTLE_MAX_MS)
-   * and returns the measure.
-   */
   begin() {
-    // Date.now() counts whole milliseconds and the page stamps its changes with fractions of one:
-    // t0 is the first instant of a fresh millisecond, so what the page did before begin() (a small
-    // page parses, loads and returns from goto within one) stamps under t0 instead of passing as the
-    // action's response. The wait lasts under a millisecond.
+    // Date.now() counts whole milliseconds while the page stamps fractions: starting t0 on a fresh
+    // millisecond keeps what the page did before begin() from passing as the action's response.
     const before = Date.now();
     let t0 = before;
     while (t0 === before) t0 = Date.now();
@@ -253,7 +229,6 @@ export class PagePerf {
     return { t0, end: () => this.#end(t0, requests0) };
   }
 
-  /** Time fn as one action. */
   async measure(fn) {
     await this.#ready;
     const m = this.begin();
@@ -294,7 +269,6 @@ export class PagePerf {
   }
 }
 
-/** The page's timing probe, created on first use so every caller shares it. */
 export function perfFor(page) {
   let p = instances.get(page);
   if (!p) {
@@ -304,7 +278,6 @@ export function perfFor(page) {
   return p;
 }
 
-/** A one-line account of an action's timing, for a tool's answer. */
 export function describeAction(perf) {
   if (!perf) return "";
   if (perf.dead) return t("text.step_dead");

@@ -46,8 +46,8 @@ func validMaxOwnedWorkspacesEnv() bool {
 	return ok
 }
 
-// The owner row lock stops concurrent requests both slipping under the cap.
-// A taken slug gets a suffix instead of failing, which would reveal another tenant's name.
+// The owner row lock stops concurrent requests both slipping under the cap. A taken slug gets a
+// suffix instead of failing, which would reveal another tenant's name.
 func (s *UserStore) CreateOwnedWorkspace(ctx context.Context, ownerID, name, slug string, maxOwned int) (*Workspace, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

@@ -14,7 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// snapshotRepo: a branch with a modified, an added, a deleted, a binary and a generated file.
 func snapshotRepo(t *testing.T) *diffRepoT {
 	t.Helper()
 	r := newDiffRepo(t)
@@ -32,8 +31,6 @@ func snapshotRepo(t *testing.T) *diffRepoT {
 	return r
 }
 
-// The runner reads with the daemon's own code: same files, flags, blobs, patches and totals as the
-// daemon's read of the same clone.
 func TestReadDiffSnapshotMatchesTheDaemonsRead(t *testing.T) {
 	r := snapshotRepo(t)
 	daemon := r.diff(TaskDiffOpts{Mode: DiffFull, Budget: NewDiffBudget()})
@@ -52,7 +49,6 @@ func TestReadDiffSnapshotMatchesTheDaemonsRead(t *testing.T) {
 	if !reflect.DeepEqual(served.Files, daemon.Files) {
 		t.Errorf("served files differ from the daemon's read: %+v", served.Files)
 	}
-	// Full mode folds the lockfile and the deletion; path mode would show them, so they travel along.
 	if snap.Extra["package-lock.json"].Patch == "" || !strings.Contains(snap.Extra["src/gone.ts"].Patch, "-a\n") {
 		t.Errorf("extras = %+v", snap.Extra)
 	}
@@ -61,8 +57,6 @@ func TestReadDiffSnapshotMatchesTheDaemonsRead(t *testing.T) {
 	}
 }
 
-// The shape a runner reads from: a --no-checkout clone of the folder, the task branch in a worktree of
-// it and the default branch only as origin/main.
 func TestReadDiffSnapshotFromARunnerMirror(t *testing.T) {
 	r := newDiffRepo(t)
 	r.write(r.repo, "a.txt", "a\n")
@@ -132,7 +126,6 @@ func TestSnapshotServesStatLocksBudgetAndPaths(t *testing.T) {
 		t.Error("serving wrote the lock into the stored snapshot")
 	}
 
-	// One budget across two projects: what the first leaves is all the second gets.
 	budget := &DiffBudget{Bytes: len(snap.Files[0].Patch), Files: 10}
 	full := snap.TaskDiff(TaskDiffOpts{Mode: DiffFull, Budget: budget})
 	if full.Files[0].Patch == "" || full.Files[1].Patch != "" || full.Files[1].Omitted != OmittedBudget || !full.Truncated {
@@ -294,7 +287,6 @@ func TestDiffSnapshotHistoryKeepsEachRangesLatest(t *testing.T) {
 	if hist, _ := store.DiffSnapshotHistory(ctx, "t1", "p1"); len(hist) != 0 {
 		t.Errorf("the task's teardown left %d", len(hist))
 	}
-	// t2's project row does not exist, so the prune drops it whatever its age.
 	if n, err := store.PruneDiffSnapshots(ctx, at.Add(-time.Hour)); err != nil || n != 1 {
 		t.Errorf("prune = %d, %v", n, err)
 	}
@@ -308,8 +300,6 @@ func TestDiffSnapshotHistoryKeepsEachRangesLatest(t *testing.T) {
 	}
 }
 
-// Runs that commit nothing send the same commits again: the latest row takes the run's time, job
-// and instance instead of piling up copies that would push real history out.
 func TestSaveDiffSnapshotSameCommitsTouchesTheLatest(t *testing.T) {
 	store := newTestStore(t)
 	ctx := t.Context()
@@ -347,7 +337,6 @@ func TestSaveDiffSnapshotSameCommitsTouchesTheLatest(t *testing.T) {
 		t.Errorf("payload after touch = %+v, %v", snap, err)
 	}
 
-	// A new head is a new row; so is a moved base.
 	moved := testSnapshot("p1", "")
 	moved.HeadSHA = strings.Repeat("d", 40)
 	if m, err := store.SaveDiffSnapshot(ctx, DiffSnapshotMeta{TaskID: "t1", CreatedAt: later.Add(time.Minute)}, moved); err != nil || m.ID == first.ID {

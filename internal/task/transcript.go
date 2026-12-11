@@ -20,22 +20,16 @@ type TranscriptRun struct {
 	Open      func() (io.ReadCloser, error)
 }
 
-// A session.log is usually a few MB; past 64 MiB it is a runaway and the capped transcript has no
-// use for the rest.
 const maxTranscriptRunLog = 64 << 20
 
 const maxToolLine = 160
 
-// Empty means nothing to tell: the caller answers 404, which the entrypoint reads as "no
-// transcript".
 func BuildTranscript(agent string, runs []TranscriptRun, msgs []Message, maxBytes int) string {
 	type entry struct {
 		at   time.Time
 		text string
 	}
 	var entries []entry
-	// Newest run first, stopping at the cap: otherwise a repeated request keeps the daemon parsing
-	// logs the cut would drop.
 	order := make([]int, len(runs))
 	for i := range order {
 		order[i] = i

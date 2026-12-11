@@ -17,14 +17,14 @@ type chatPrivacyRig struct {
 	srv          *Server
 	h            http.Handler
 	ws           string
-	ana, bob     string // tokens; bob is a workspace admin
-	personal     string // ana's chat with no task
-	onTask       string // ana's chat linked to a task: still hers
-	mention      string // the chat the daemon answers mentions on that task from
+	ana, bob     string
+	personal     string
+	onTask       string
+	mention      string
 	taskID       string
 	anaEmail     string
-	legacyOfAna  string // ana's chat from before owners were recorded
-	legacyOfNone string // a chat from before authorship was recorded
+	legacyOfAna  string
+	legacyOfNone string
 }
 
 func newChatPrivacyRig(t *testing.T) *chatPrivacyRig {
@@ -167,8 +167,6 @@ func TestChats_OpeningAChatOnATaskNeverLandsInSomeoneElses(t *testing.T) {
 	}
 }
 
-// The UI reads chat events from the multiplexed hub; /chats/events is the older single-topic feed.
-// Both must deliver only what the reader's list shows.
 func TestChats_EventsOfAPersonalChatReachOnlyItsCreator(t *testing.T) {
 	t.Parallel()
 	rig := newChatPrivacyRig(t)
@@ -183,7 +181,6 @@ func TestChats_EventsOfAPersonalChatReachOnlyItsCreator(t *testing.T) {
 		}
 		return c
 	}
-	// The unowned chat goes last: it is the first one an admin may receive.
 	publish := func() {
 		for _, id := range []string{rig.personal, rig.onTask, rig.mention, rig.legacyOfNone} {
 			rig.srv.chatBus.Publish(chat.Event{Type: chat.EventTurnStarted, TurnID: id}.For(chatOf(id)))

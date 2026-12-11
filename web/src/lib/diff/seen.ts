@@ -1,7 +1,3 @@
-// "Visto" per person, in this browser: localStorage octopus.diff.seen.<task> holds { path: blob }.
-// A file counts as seen only while its blob is the one marked, so a new version of it comes back
-// unseen.
-
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 const PREFIX = "octopus.diff.seen.";
@@ -33,7 +29,7 @@ export class SeenFiles {
           if (typeof v === "string") this.map.set(k, v);
       }
     } catch {
-      // deliberate: unreadable storage starts with nothing seen
+      // Unreadable storage starts with nothing seen.
     }
   }
 
@@ -51,7 +47,7 @@ export class SeenFiles {
     try {
       this.store?.setItem(seenKey(this.taskId), JSON.stringify(Object.fromEntries(this.map)));
     } catch {
-      // deliberate: the mark holds for this visit even when the browser refuses to keep it
+      // The mark holds for this visit even when the browser refuses to keep it.
     }
   }
 

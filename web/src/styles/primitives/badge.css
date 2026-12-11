@@ -48,8 +48,6 @@
   --badge-bg: var(--color-special-bg);
   color: var(--color-special);
 }
-/* The app's blue accent, for a chip that matches an accent band or link (badge-accent is the
-   violet "special" family). */
 .badge-primary {
   --badge-line: var(--accent-line);
   --badge-bg: var(--accent-soft);
@@ -65,8 +63,6 @@
   color: var(--info);
 }
 
-/* badge-fit: a badge that may hold a long sentence (a card's "Blocked: …") shrinks to its
-   row and ends in an ellipsis instead of running past the card. */
 .badge-fit {
   display: inline-block;
   max-width: 100%;

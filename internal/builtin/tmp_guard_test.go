@@ -10,23 +10,11 @@ import (
 	"testing"
 )
 
-// On a runner the agent runs on a person's own machine: /tmp there is the machine's shared temp
-// folder, which nothing cleans, and a process detached with `setsid nohup` outlives the run. A run
-// once copied the client's repo to /tmp and left `ng serve` running there for nine hours, until it
-// took the whole machine's memory. Prompts send scratch files to "$TMPDIR" (the run's own folder on
-// a runner, /tmp in a container) and long-lived servers to init_run.
-
-// A /tmp path as a prompt writes it: at the start of a line or a word, in backticks, quotes or
-// parentheses. "${TMPDIR:-/tmp}" (the sandbox fallback) and "/private/tmp" do not match.
 var literalTmp = regexp.MustCompile("(?:^|[\\s`\"'(=])/tmp\\b")
 
 const detachAdvice = "setsid nohup"
 
-// allowedTmp lists "<path>:<line text fragment>" entries that may keep a literal /tmp, each with
-// the reason. Rewrite the prompt instead of adding to it.
 var allowedTmp = map[string]string{
-	// Describes where init_run itself keeps its copy of the script inside the sandbox container;
-	// the agent reads it there, it never writes to it.
 	"tools/thulu-sandbox/skill.md:Copies the script to `/tmp/octopus-init/<dir>/run.sh`": "init_run's own path inside the sandbox container",
 	"tools/thulu-sandbox/skill.md:**Startup logs**: `/tmp/octopus-init/<dir>.log`":       "init_run's log inside the sandbox container",
 }

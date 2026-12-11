@@ -1,6 +1,3 @@
-// secrets: gitleaks over every commit of the branch (a secret committed and deleted later is
-// still in history) and over the uncommitted files. Any finding blocks. Without gitleaks a short
-// list of high-precision patterns runs over the added lines, and the summary says so.
 
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +10,6 @@ import { exec, fresh, newResult, settle, skip, timedOut, use } from "./common.js
 
 export const id = "secrets";
 
-// Patterns with almost no false positives; a full rule set is gitleaks' job.
 export const BUILTIN_PATTERNS = [
   ["private-key", /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY(?: BLOCK)?-----/],
   ["aws-access-key-id", /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/],
@@ -51,8 +47,6 @@ function gitleaksFailed(res, r) {
 export async function run(ctx) {
   const res = newResult(id);
   const bin = ctx.toolbox.find("gitleaks");
-  // An empty net diff can still hide a secret in history (committed, then deleted), which only
-  // gitleaks sees; the built-in patterns read the tree and have nothing to scan.
   if (!ctx.diff.size && (!bin || ctx.base === ctx.head)) return skip(res, t("common.no_changes"));
   if (!bin) {
     res._tools.push({ name: "thulu-gates/secrets", version: "" });
@@ -75,16 +69,12 @@ export async function run(ctx) {
     : ["detect", "--source", ".", `--log-opts=${ctx.base}..HEAD`, ...common, "--report-path", histSarif];
   const r = await exec(ctx, res, bin, histArgs);
   if (r.timedOut) return timedOut(res, ctx.timeoutMs(id) / 1000, false);
-  // gitleaks exits 1 both for leaks and for its own fatal errors (zerolog's Fatal); only the
-  // report tells them apart, so a missing or unreadable report is an error, never a clean scan.
+  // gitleaks exits 1 for leaks and for its own fatal errors; only the report tells them apart.
   const histDoc = existsSync(histSarif) ? tryJSON(readFileSync(histSarif, "utf8")) : undefined;
-  // A git error inside gitleaks (bad --log-opts, a shallow clone) is logged and the scan still
-  // reports "no leaks found" with exit 0, over zero commits.
+  // A git error inside gitleaks still reports "no leaks found" with exit 0, over zero commits.
   if ((r.code !== 0 && r.code !== 1) || !histDoc || /\[git\] fatal:/.test(r.stderr || "")) return gitleaksFailed(res, r);
   const findings = fromSarif(histDoc, ctx.root);
 
-  // Uncommitted and untracked files: copy them to a scratch dir and scan that, so the tree's
-  // preexisting files stay out of the result.
   const dirty = [...ctx.diff.values()].filter((d) => d.untracked || d.dirty).map((d) => d.path);
   if (dirty.length) {
     const scratch = mkdtempSync(join(tmpdir(), "thulu-gates-secrets-"));

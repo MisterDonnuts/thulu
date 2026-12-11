@@ -1,15 +1,9 @@
-// Task and run tools on the ordinary read/write ladder: what a chat needs to see why a task is where
-// it is (brief, updates, comments, usage, flags, approvals, pull requests, inbox, transcript, run
-// logs) and to steer it (file a stage verdict, cancel a queued run, fork, open the pull requests,
-// order subtasks, drop a section).
 
 import { t } from "./i18n.js";
 
 const obj = (properties, required = []) => ({ type: "object", properties, required });
 const str = (description) => ({ type: "string", description });
 
-// Text a tool returns is cut to its last this-many characters: the end of a log or a transcript is
-// what explains where the run stands, and 200 KB would flood the context.
 const TEXT_TAIL_CHARS = 60000;
 const LOG_TAIL_DEFAULT = 200;
 const LOG_TAIL_MAX = 2000;
@@ -26,8 +20,6 @@ function tailLines(text, n) {
   return lines.slice(Math.max(lines.length - n, 0)).join("\n");
 }
 
-// Root comments with their replies, as the brief groups them: Thulu's own notes stay out unless
-// someone replied to one.
 function commentThreads(comments) {
   const slim = (c) => ({
     id: c.id,
@@ -264,8 +256,6 @@ export function taskToolsModule({ callApi, ok, enc }) {
       const md = await callApi("GET", `/tasks/${enc(id)}/conversation-transcript${q}`, undefined, { rawResponse: true });
       return ok(tailText(md));
     },
-    // A live run's container answers /agents/{id}/logs; once it is gone the daemon keeps the run's
-    // log file under /usage/sessions/{id}/logs, so a 404 on the first falls back to the second.
     run_logs: async ({ run_id, tail }) => {
       const n = Math.min(Math.max(Number.isInteger(tail) && tail > 0 ? tail : LOG_TAIL_DEFAULT, 1), LOG_TAIL_MAX);
       let text;
@@ -286,7 +276,6 @@ export function taskToolsModule({ callApi, ok, enc }) {
     },
     run_breakdown: async ({ run_id }) => ok(await callApi("GET", `/usage/sessions/${enc(run_id)}/breakdown`)),
 
-    // The daemon checks the verdict and answers what is wrong with it; nothing is checked twice here.
     verdict_submit: async ({ id, ...fields }) => {
       const body = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined && v !== null && v !== ""));
       const res = await callApi("POST", `/tasks/${enc(id)}/verdict`, body);

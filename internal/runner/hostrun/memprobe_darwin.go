@@ -34,24 +34,11 @@ func (hostMemory) AvailableMB() (int64, error) {
 	return int64(total/100*uint64(level)) >> 20, nil //nolint:gosec // G115: a percent of the machine's memory fits
 }
 
-// How often at most the fallback asks top for the footprint of the processes the kernel call could
-// not read; ps runs at every check of the fallback.
 var footprintEvery = 10 * time.Second
 
-// darwinSampler takes, for each process, the larger of its resident size and its physical footprint.
-// The resident size leaves out the pages macOS compressed or swapped out: a dev server that sits idle
-// under memory pressure keeps a small resident size and gigabytes in the compressor, which is how the
-// ng serve of the 2026-11-25 incident grew to 7.5 GB. The resident size can still be the larger one,
-// because it counts clean and shared pages the footprint leaves out (a VS Code renderer: RSS 607 MB,
-// footprint 378 MB), hence the max.
-//
-// Both come from the kernel through proc_pid_rusage, one call per process and no program started.
-// The sampler used to run ps and top for them, and on 2026-12-03 that is what failed: with the disk
-// full and the memory gone, ps was killed and top timed out, so the run's cap read nothing and the
-// machine panicked. ps and top stay as the fallback for a process the call cannot read.
-//
-// Checked against top on this kind of machine before relying on it (macOS 27, 16 GB, 2026-12-04):
-// Slack's renderer, footprint 394 MB by the call and MEM 395M by top; Chrome's helper, 97 MB and 98M.
+// Takes the larger of resident size and physical footprint: RSS leaves out compressed and swapped
+// pages, the footprint leaves out clean and shared pages. Both come from proc_pid_rusage without
+// starting a program; ps and top are only the fallback, since they can fail under memory pressure.
 type darwinSampler struct {
 	lastTop time.Time
 	top     map[procKey]int64
@@ -59,7 +46,6 @@ type darwinSampler struct {
 
 func newHostSampler() memSampler { return &darwinSampler{top: map[procKey]int64{}} }
 
-// procMemory reads one process's resident size and physical footprint in KB; a test swaps it.
 var procMemory = rusageMemory
 
 func (s *darwinSampler) sample(ctx context.Context, procs []procInfo) map[procKey]int64 {
@@ -71,8 +57,6 @@ func (s *darwinSampler) sample(ctx context.Context, procs []procInfo) map[procKe
 	for _, p := range procs {
 		resident, footprint, err := procMemory(p.PID)
 		if errors.Is(err, syscall.ESRCH) {
-			// It ended between the process list and this read: it holds nothing now, and ps would
-			// only fail on it.
 			continue
 		}
 		if err != nil {
@@ -89,7 +73,6 @@ func (s *darwinSampler) sample(ctx context.Context, procs []procInfo) map[procKe
 	return held
 }
 
-// fallback reads with ps and top the processes the kernel call could not read.
 func (s *darwinSampler) fallback(ctx context.Context, procs []procInfo) map[procKey]int64 {
 	ctx, cancel := context.WithTimeout(ctx, detailsTimeout)
 	defer cancel()
@@ -128,10 +111,8 @@ func (s *darwinSampler) fallback(ctx context.Context, procs []procInfo) map[proc
 	return held
 }
 
-// proc_pid_rusage(3) from libSystem, reached the way golang.org/x/sys reaches libc without cgo (the
-// runner builds with CGO_ENABLED=0): the linker imports the symbol, a trampoline in
-// memprobe_darwin.s jumps to it, and the runtime's syscall.syscall calls the trampoline on the system
-// stack and reads errno when it returns -1.
+// proc_pid_rusage(3) is called without cgo the way golang.org/x/sys reaches libc: the linker imports
+// the symbol and a trampoline in memprobe_darwin.s jumps to it.
 //
 //go:cgo_import_dynamic libproc_proc_pid_rusage proc_pid_rusage "/usr/lib/libSystem.B.dylib"
 
@@ -150,8 +131,6 @@ const (
 	rusageFootprintOffset = 16 + 7*8
 )
 
-// rusageMemory is proc_pid_rusage(pid, RUSAGE_INFO_V0). Another user's process (the runner's are
-// its own) answers EPERM, a process that ended ESRCH.
 func rusageMemory(pid int) (resident, footprint int64, err error) {
 	var buf [rusageInfoV0Size]byte
 	// G103: the kernel fills buf, which outlives the call; the pointer is not kept.
@@ -164,7 +143,6 @@ func rusageMemory(pid int) (resident, footprint int64, err error) {
 		kbOf(binary.LittleEndian.Uint64(buf[rusageFootprintOffset:])), nil
 }
 
-// kbOf turns a byte count into KB.
 func kbOf(b uint64) int64 {
 	kb := b >> 10
 	if kb > math.MaxInt64 {

@@ -71,9 +71,6 @@ export interface Decision {
   missing?: string[];
 }
 
-// Shared by the <Table> in credentials.astro and the rows its script writes with tableRowHTML();
-// cls values are page hooks (phones hide cred-check).
-
 export const CRED_TABLE: TableLook = { stack: true };
 
 export function credentialColumns(): TableColumn[] {
@@ -92,8 +89,6 @@ export function credentialColumns(): TableColumn[] {
   ];
 }
 
-// Only when and verdict shrink: a filling reason squeezed the tool and key ids until they broke at
-// hyphens, and a shrunk tool cell overflows the phone's stacked card.
 export function decisionColumns(): TableColumn[] {
   return [
     { label: t("credentials.columns.when"), width: "shrink", cls: "d-when" },
@@ -245,8 +240,8 @@ export function checkSummary(c: Credential, providerLabel = c.provider): string 
       : t("lib.credentials.check.rejected", { name: c.name, provider: providerLabel });
   }
   const caps = c.capabilities?.length ?? 0;
-  // Zero discovered capabilities means the provider would not enumerate them and the key is treated
-  // as unrestricted, so never say "0 permissions".
+  // Zero discovered capabilities means the key is treated as unrestricted, so never say "0
+  // permissions".
   if (c.identity) {
     return caps
       ? t("lib.credentials.check.validated_as_caps", {

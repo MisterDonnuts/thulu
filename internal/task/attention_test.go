@@ -10,7 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Testing decides with its verdict and moves on by itself; review asks for a sign-off.
 func attentionBoard() stagepkg.Registry {
 	return stagepkg.NewSnapshot([]types.StageInfo{
 		{ID: "intake", Label: "Intake", Position: 10, Initial: true},
@@ -22,7 +21,6 @@ func attentionBoard() stagepkg.Registry {
 	})
 }
 
-// A task blocked in testing with TC-1 passed and TC-2, TC-3 run but stuck.
 func blockedTesting(t *testing.T, verdict string) (*Dispatcher, *Store, *Task) {
 	t.Helper()
 	d, store := newStageTestDispatcher(t, attentionBoard())
@@ -110,8 +108,6 @@ func TestAttentionPrefersTheAgentsHeadline(t *testing.T) {
 	}
 }
 
-// The verdict was lost on the way: the card falls back to the run's blocked and failed cases and
-// says the verdict did not arrive.
 func TestAttentionFallsBackToTheRunsCasesWhenTheVerdictIsLost(t *testing.T) {
 	d, _, tk := blockedTesting(t, "")
 	a, _ := d.Attention(t.Context(), tk)
@@ -126,8 +122,6 @@ func TestAttentionFallsBackToTheRunsCasesWhenTheVerdictIsLost(t *testing.T) {
 	}
 }
 
-// Skipping every needs-person case unblocks the task and moves it on like a continue verdict; a
-// partial skip leaves it where it is.
 func TestWaivingTheNeedsPersonCasesAdvancesTheTask(t *testing.T) {
 	d, store, tk := blockedTesting(t, needsPersonVerdict)
 	ctx := t.Context()
@@ -172,7 +166,6 @@ func mustGet(t *testing.T, store *Store, id string) *Task {
 	return got
 }
 
-// A waiver goes through its own route with a reason, never a status edit.
 func TestAStatusEditNeverWaivesACase(t *testing.T) {
 	_, store := newStageTestDispatcher(t, attentionBoard())
 	tk := createIn(t, store, "testing", "")
@@ -228,8 +221,6 @@ func TestAttentionForApprovalsAndLaterOnes(t *testing.T) {
 	}
 }
 
-// The headline is written in the locale of the request that asked for it, not the daemon's: a
-// person with the UI in Spanish on an English daemon read "Revisión humana waits for an approval".
 func TestAttentionHeadlineFollowsTheRequestLocale(t *testing.T) {
 	d, store := newStageTestDispatcher(t, attentionBoard())
 	inReview := createIn(t, store, "review", "")

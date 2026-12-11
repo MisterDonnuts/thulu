@@ -1,11 +1,3 @@
-// Comments in the task's Overview: what people and agents say to each other, typed by the daemon
-// (comment.kind and comment.meta). The flow's own trail (runs, stage moves, system notes) belongs
-// in Activity; the only system note that stays here is the pause at the end of a thread.
-//
-// A comment written before the daemon typed them has no kind: it reads as plain conversation,
-// except an agent question (known by its task_ask record) and the turn-limit note (known by its
-// catalog key).
-
 import { t } from "../i18n";
 import { isNoteLine, type StreamComment } from "./activity";
 import { refsText } from "./needs-you";
@@ -16,7 +8,6 @@ export type CommentKind = "comment" | "question" | "block" | "decision" | "appro
 
 const KINDS = new Set<string>(["comment", "question", "block", "decision", "approval", "pause"]);
 
-// The catalog key of Thulu's turn-limit note before it had a kind.
 export const LEGACY_PAUSE_KEY = "api.tasks.comments.agent_turn_limit";
 
 export interface CommentMeta {
@@ -114,7 +105,7 @@ export function cacheCommentsPref(storage: Pick<Storage, "setItem"> | null, v: C
   try {
     storage?.setItem(COMMENTS_CACHE, JSON.stringify(v));
   } catch {
-    // deliberate: the account still has it; this browser opens on the daemon's answer
+    // The account still has it; this browser opens on the daemon's answer.
   }
 }
 
@@ -122,10 +113,6 @@ export function sortLabel(s: CommentSort): string {
   return s === "old" ? t("lib.comments.sort.old") : t("lib.comments.sort.new");
 }
 
-// What Comments keeps of a task's comments. A root stays when a person or an agent wrote it or
-// when it opens a typed thread (a stop, an approval, a question). A reply stays under a kept root
-// when a person or an agent wrote it, when it is a decision or the pause, or when it is a keyed
-// system note about that conversation (an @mention that could not run, for one).
 export function conversation<C extends KindedComment>(
   comments: readonly C[],
   questionComments: ReadonlySet<string> = new Set(),
@@ -161,8 +148,6 @@ export function commentThreads<C extends KindedComment>(
   });
 }
 
-// GET /tasks/{id}'s "waiting" (internal/task Waiting): the approvals that hold the stage the task
-// is in and the questions that stage asked.
 export interface TaskWaiting {
   approvals?: readonly string[] | null;
   questions?: readonly string[] | null;
@@ -175,10 +160,6 @@ export interface PendingInput {
   waiting?: TaskWaiting | null;
 }
 
-// The threads that wait for the person: the open stop or question the daemon's attention names,
-// and the thread of each approval that holds the stage now. An approval an earlier stage (or an
-// agent's flag no stage gates on) left pending stays in the Approvals tab: the flow went on
-// without it. A running task waits on nobody.
 export function pendingThreadIDs(p: PendingInput): Set<string> {
   const out = new Set<string>();
   if (p.running) return out;
@@ -191,8 +172,6 @@ export function pendingThreadIDs(p: PendingInput): Set<string> {
   return out;
 }
 
-// The open questions to pin: the ones the stage the task is in asked. A question an earlier stage
-// left open went on with its default.
 export function waitingQuestions<Q extends { id: string; status?: string }>(
   questions: readonly Q[] | null | undefined,
   waiting: TaskWaiting | null | undefined,
@@ -212,8 +191,6 @@ export function countByFilter<C extends KindedComment>(
   return n;
 }
 
-// The list under the composer: the threads that match the filter, without the pinned ones (they
-// show above), oldest or newest first by when the thread started.
 export function listedThreads<C extends KindedComment>(
   threads: ReadonlyArray<CommentThread<C>>,
   opts: { filter: CommentFilter; sort: CommentSort; pinned?: ReadonlySet<string> },
@@ -232,7 +209,6 @@ export interface DecisionLabel {
   text: string;
 }
 
-// The tag a decision carries: what the person did, in their words for the action.
 export function decisionLabel(
   meta: CommentMeta | null | undefined,
   stageLabel: (id: string) => string,
@@ -296,8 +272,6 @@ interface KindTagInput {
   resolved?: boolean;
 }
 
-// A comment's kind tag: a small label with an icon, violet for a decision or a question, orange
-// for what waits on a person, green for what a person approved, grey for a stop that is over.
 export function cmTagHTML(
   label: string,
   icon: string,
@@ -312,8 +286,6 @@ export function cmTagHTML(
   return tagHTML(label, { size: "sm", tone: paint[tone], icon, cls: `cm-tag cm-tag-${tone}` });
 }
 
-// The tag beside the author: what kind of comment this is. Plain conversation and the pause carry
-// none.
 export function kindTagHTML(c: KindTagInput, stageLabel: (id: string) => string): string {
   switch (c.kind) {
     case "block":
@@ -344,12 +316,10 @@ export function pauseText(turns: number | undefined): string {
     : t("lib.comments.paused_plain");
 }
 
-// The cut a pause note draws inside its thread.
 export function pauseHTML(c: KindedComment): string {
   return `<div class="cm-pause" id="comment-${esc(c.id)}" role="note">${icoSvg("i-clock")}<span>${esc(pauseText(c.meta?.turns))}</span></div>`;
 }
 
-// Long bodies start folded to a few lines.
 export const LONG_BODY_CHARS = 420;
 export const LONG_BODY_LINES = 8;
 
@@ -358,20 +328,15 @@ export function isLongBody(body: string | undefined): boolean {
   return b.length > LONG_BODY_CHARS || b.split("\n").length > LONG_BODY_LINES;
 }
 
-// The kinds that belong to the flow of a stage visit, so Activity has the same moment to show.
 export function hasVisit(kind: CommentKind): boolean {
   return kind === "block" || kind === "decision" || kind === "approval" || kind === "question";
 }
 
 export interface MentionCandidate {
   handle: string;
-  // Other words a person may type to find the agent: its name, its description, its column.
   words?: ReadonlyArray<string | undefined>;
 }
 
-// Agents for "@query", best first: the handle starts with the query, then one of its words does
-// ("evi" finds thulu-evidence), then the handle holds it anywhere, then its name, description or
-// column does. Ties keep the order the agents came in.
 export function rankMentions<A extends MentionCandidate>(
   agents: readonly A[],
   query: string,
@@ -394,8 +359,6 @@ export function rankMentions<A extends MentionCandidate>(
     .map((x) => x.a);
 }
 
-// The threads pinned under "Waiting for you", oldest first. A question is left out: the open
-// questions have their own answer form in that same block.
 export function pinnedThreads<C extends KindedComment>(
   threads: ReadonlyArray<CommentThread<C>>,
   pending: ReadonlySet<string>,
@@ -405,8 +368,6 @@ export function pinnedThreads<C extends KindedComment>(
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
 
-// The two letters on an agent's avatar: its role, without the workspace prefix
-// ("thulu-evidence" is EV, "thulu-test-designer" is TE, "reviewer" is RE).
 export function agentMark(handle: string): string {
   const parts = handle
     .replace(/^agent:/, "")
@@ -427,9 +388,7 @@ export interface ColoredStage {
 const HEX_COLOR = /^#[0-9a-f]{3,8}$/i;
 export const AGENT_GREY = "#9aa0aa";
 
-// The colour of an agent's avatar: the colour of the column it works on this task, else of the
-// column the comment was written in, else grey. Only #hex values come back, so the result can go
-// into a style attribute.
+// Only #hex values come back, so the result can go into a style attribute.
 export function agentColor(
   handle: string,
   stages: readonly ColoredStage[],
@@ -444,8 +403,6 @@ export function agentColor(
   return hex(worked) || hex(stage) || AGENT_GREY;
 }
 
-// Marks every @handle of a known agent in rendered HTML as a mention chip. Text inside tags,
-// code, pre and links is left alone.
 export function highlightMentions(html: string, handles: readonly string[]): string {
   const known = new Set(handles.map((h) => h.toLowerCase()));
   if (known.size === 0) return html;
@@ -472,8 +429,6 @@ interface AnswerReplyCandidate {
   created_at: string;
 }
 
-// The reply that carries a person's answer to a question: the first reply a person posted within
-// a minute of the answer. The question card shows that answer, so the reply does not repeat it.
 export function answerReplyID(
   q: { status: string; answered_at?: string },
   replies: readonly AnswerReplyCandidate[],
@@ -489,8 +444,6 @@ export function answerReplyID(
   return hit?.id ?? "";
 }
 
-// A comment's avatar: a person's initials on a lilac disc, an agent's role letters on a square in
-// its column's colour, Thulu's on grey.
 export function cmAvatarHTML(
   kind: "agent" | "person" | "system",
   name: string,

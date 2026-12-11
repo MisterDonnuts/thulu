@@ -67,8 +67,7 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// repo_url and default_branch become git arguments: validate before any token is minted or
-	// anything is logged.
-	// The store re-checks (with DNS) right before cloning.
+	// anything is logged. The store re-checks (with DNS) right before cloning.
 	body.RepoURL = project.NormalizeRepoURL(body.RepoURL)
 	if err := validProjectSource(body.RepoURL, body.DefaultBranch); err != nil {
 		writeError(w, r, http.StatusBadRequest, err)
@@ -93,8 +92,6 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		cloneToken = tok
 	}
 
-	// Refuse rather than store an unowned project: it is hidden from every tenant, and tasks
-	// created against it inherit its empty workspace.
 	wid, ok := s.newResourceWorkspace(w, r, "project")
 	if !ok {
 		return
@@ -230,17 +227,13 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, proj)
 }
 
-// runPatchRefused answers 403 when an agent run's key sets what only a person may set.
 func runPatchRefused(w http.ResponseWriter, r *http.Request, p project.Patch) bool {
 	if !auth.APIKeyRunScope(r.Context()).IsRun() {
 		return false
 	}
 	switch {
-	// The profile can accept checks that never finished and relax the gates: a person decides that,
-	// never the run being gated.
 	case p.GatesProfile != nil:
 		writeErrKey(w, r, http.StatusForbidden, "api.scope.errors.run_gates_profile")
-	// Whether a project's code may leave its machine is the owner's call, never a run's.
 	case p.ShowChanges != nil:
 		writeErrKey(w, r, http.StatusForbidden, "api.scope.errors.run_show_changes")
 	default:
@@ -283,8 +276,7 @@ func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request) {
 		removeEvidenceFiles(paths)
 	}
 
-	// The watch rows go with the project; their automations live in another store and would keep
-	// polling a project that no longer exists.
+	// Watch automations live in another store and would keep polling a deleted project.
 	s.deleteProjectDeployWatches(r.Context(), id)
 
 	// Purge before the project row goes: a re-created project must not inherit them, and an
@@ -296,8 +288,6 @@ func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request) {
 			credentials.SubjectProject, id), "api.projects.log.revoke_project_grants", "project", id)
 	}
 
-	// A link outliving its project still gets a task past the gate that requires a working copy to
-	// mount.
 	if s.taskStore != nil {
 		n, err := s.taskStore.UnlinkProject(r.Context(), id)
 		logx.Warn(err, "api.projects.log.unlink_tasks", "project", id)

@@ -23,8 +23,8 @@ var (
 	ErrExists   error = apperr.Conflict("credentials.errors.name_taken")
 )
 
-// Per-provider HKDF label so one provider's ciphertext cannot decrypt as another's.
-// Changing it makes every stored payload undecryptable.
+// Per-provider HKDF label so one provider's ciphertext cannot decrypt as another's. Changing it
+// makes every stored payload undecryptable.
 func secretLabel(provider string) string {
 	return "octopus-credential-" + provider + "-v1"
 }
@@ -41,8 +41,6 @@ func (s *Store) DB() *sql.DB { return s.db }
 // them.
 const MigrationComponent = "credentials"
 
-// Append only: a published migration never changes. internal/schema reads this list for the
-// migrations lock and lint.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: `
@@ -536,8 +534,6 @@ func (s *Store) ToolPolicy(ctx context.Context, credentialID string) (map[string
 	return out, rows.Err()
 }
 
-// Only disabled entries are stored: the table holds exceptions, so new tools default to enabled
-// without a migration.
 func (s *Store) SetToolPolicy(ctx context.Context, workspaceID, id string, entries []ToolPolicy, updatedBy string) error {
 	if _, err := s.Get(ctx, workspaceID, id); err != nil {
 		return err

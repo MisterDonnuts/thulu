@@ -12,14 +12,10 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// The flow flag the refiner sets when a change touches screens; Agentic Testing waits on it.
 const SurfaceUI = "ui"
 
-// How many UI paths the note and the event name; the rest is a count.
 const surfaceExamples = 5
 
-// The detector is generous on purpose. A false positive costs one Agentic Testing run that finds
-// nothing to look at; a false negative ships a screen nobody opened.
 var uiExtensions = map[string]bool{
 	".tsx": true, ".jsx": true, ".vue": true, ".svelte": true, ".astro": true,
 	".html": true, ".htm": true, ".css": true, ".scss": true, ".sass": true, ".less": true, ".styl": true,
@@ -28,15 +24,12 @@ var uiExtensions = map[string]bool{
 	".cshtml": true, ".razor": true, ".xib": true, ".storyboard": true, ".svg": true,
 }
 
-// Directory names whose files end up on a screen whatever their extension: a .ts under components,
-// a .json under locales.
 var uiDirs = map[string]bool{
 	"components": true, "pages": true, "views": true, "screens": true, "templates": true,
 	"layouts": true, "styles": true, "public": true, "static": true, "assets": true, "widgets": true,
 	"locales": true, "i18n": true, "translations": true,
 }
 
-// Android resource folders under res/ (layout, layout-land, drawable-hdpi, values-es…).
 var androidUIResources = []string{"layout", "drawable", "values", "mipmap", "menu", "navigation"}
 
 func isUIPath(p string) bool {
@@ -62,7 +55,6 @@ func isUIPath(p string) bool {
 	return false
 }
 
-// UIPaths keeps the paths that look like UI, in the order given.
 func UIPaths(paths []string) []string {
 	var out []string
 	for _, p := range paths {
@@ -73,12 +65,6 @@ func UIPaths(paths []string) []string {
 	return out
 }
 
-// advanceTarget is nextStageFor plus a look at the code. The refiner names the surfaces before any
-// code exists, and the developer may touch a screen the spec never mentioned. So before auto-advance
-// passes over a stage that waits on "ui", the daemon reads what the branch changed against the
-// default branch: a UI file adds "ui" to the task's flow flags and the stage runs, and so does a
-// skip the task set on that stage, which the daemon removes. A diff the daemon cannot read runs the
-// stage too; only a task with no project has nothing to read and skips.
 func (d *Dispatcher) advanceTarget(ctx context.Context, t *Task, from Stage) (Stage, []Stage) {
 	next, skipped := d.nextStageFor(t, from)
 	waiting := d.uiStagesIn(t, skipped)
@@ -93,8 +79,6 @@ func (d *Dispatcher) advanceTarget(ctx context.Context, t *Task, from Stage) (St
 	case unreadable != "":
 		d.systemComment(ctx, t.ID, NoteOf("task.comments.flow_flags_diff_unreadable",
 			"stage", d.stageNote(t, waiting[0]), "err", unreadable))
-		// In memory only: nothing confirmed the change touches UI, but nothing ruled it out. nil
-		// flow flags already run every surface.
 		if t.FlowFlags != nil && !slices.Contains(t.FlowFlags, SurfaceUI) {
 			t.FlowFlags = append(slices.Clone(t.FlowFlags), SurfaceUI)
 		}
@@ -105,8 +89,6 @@ func (d *Dispatcher) advanceTarget(ctx context.Context, t *Task, from Stage) (St
 	return d.nextStageFor(t, from)
 }
 
-// unskipForUI removes the task's skips of the waiting stages: the change may touch a screen, and
-// those stages are the ones that look at screens.
 func (d *Dispatcher) unskipForUI(ctx context.Context, t *Task, waiting []Stage, cause, reason string) {
 	reason = clipReason(reason)
 	for _, id := range waiting {
@@ -124,9 +106,6 @@ func (d *Dispatcher) unskipForUI(ctx context.Context, t *Task, waiting []Stage, 
 	}
 }
 
-// The skipped stages that would run for "ui"; the notes name the first, the one board flows have.
-// Empty when nothing waiting on "ui" was skipped: the task has "ui" and skips none of them, or never
-// set flow flags and skips none of them.
 func (d *Dispatcher) uiStagesIn(t *Task, skipped []Stage) []Stage {
 	if t == nil || len(skipped) == 0 {
 		return nil
@@ -141,8 +120,6 @@ func (d *Dispatcher) uiStagesIn(t *Task, skipped []Stage) []Stage {
 	return out
 }
 
-// The UI files the task's branches change, project by project, and the first error that kept a
-// project's diff from being read ("" when every diff was read).
 func (d *Dispatcher) uiChanges(ctx context.Context, t *Task) (hits []string, unreadable string) {
 	if d.projects == nil || len(t.ProjectIDs) == 0 {
 		return nil, ""
@@ -175,14 +152,11 @@ func (d *Dispatcher) uiChanges(ctx context.Context, t *Task) (hits []string, unr
 	return hits, unreadable
 }
 
-// Adds "ui" to flow flags that lack it. Flags nobody set already run every surface, and a task that
-// has "ui" got here because it skips the stage itself (unskipForUI).
 func (d *Dispatcher) addUIFlagFromDiff(ctx context.Context, t *Task, hits []string, waiting []Stage) {
 	if t.FlowFlags == nil || slices.Contains(t.FlowFlags, SurfaceUI) {
 		return
 	}
 	flags := append(slices.Clone(t.FlowFlags), SurfaceUI)
-	// Set in memory whatever the write does: the stage runs either way.
 	t.FlowFlags = flags
 	if _, err := d.store.Update(ctx, t.ID, Patch{FlowFlags: &flags}); err != nil {
 		logx.Warn(err, "task.log.set_flow_flags", "task", t.ID)
@@ -196,7 +170,6 @@ func (d *Dispatcher) addUIFlagFromDiff(ctx context.Context, t *Task, hits []stri
 		"files", files, "stage", d.stageNote(t, waiting[0])))
 }
 
-// The first UI paths in backticks, then how many more.
 func uiFilesText(hits []string) string {
 	examples := hits[:min(len(hits), surfaceExamples)]
 	files := "`" + strings.Join(examples, "`, `") + "`"

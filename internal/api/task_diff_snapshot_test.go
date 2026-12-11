@@ -22,8 +22,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// snapRig: a task on a project whose code lives on a registered runner, so the Cambios tab answers
-// from snapshots.
 type snapRig struct {
 	*diffRig
 	ws   string
@@ -131,9 +129,6 @@ func snapErrCode(p snapResp) string {
 	return ""
 }
 
-// The states of a project whose code lives on a machine: off, no snapshot yet, a runner too old to
-// send one, a snapshot, a snapshot older than the task's last run, a range with no snapshot and a
-// file too big to keep.
 func TestTaskDiff_SnapshotStates(t *testing.T) {
 	t.Parallel()
 	r := newSnapRig(t, "snap-states@test.com")
@@ -174,7 +169,6 @@ func TestTaskDiff_SnapshotStates(t *testing.T) {
 		t.Error("a viewer may edit the project")
 	}
 
-	// File view: a whole patch is served; a file kept only on the machine says so.
 	one := r.snap("?project="+r.projID+"&path=src/app.ts", r.token).Projects[0].Files
 	if len(one) != 1 || one[0]["patch"] == nil {
 		t.Errorf("path = %+v", one)
@@ -187,7 +181,6 @@ func TestTaskDiff_SnapshotStates(t *testing.T) {
 		t.Errorf("a path outside the snapshot = %d", w.Code)
 	}
 
-	// The task's last run left another commit: the snapshot is older than the code.
 	latest := strings.Repeat("c", 40)
 	if err := r.srv.taskStore.RecordEvent(t.Context(), r.taskID, task.EventAgentRunFinished, "dev-1", "agent:dev", "",
 		map[string]any{"stage": "in_progress", "heads": map[string]task.RepoHead{r.projID: {Commit: latest}}}); err != nil {
@@ -198,8 +191,6 @@ func TestTaskDiff_SnapshotStates(t *testing.T) {
 		t.Errorf("stale snapshot = %s", *stale.Snapshot)
 	}
 
-	// "Desde tu aprobación": the range's snapshot when the runner sent it, the whole branch and a
-	// plain flag when it did not.
 	approvedAt := strings.Repeat("d", 40)
 	aid := r.approve(r.taskID, r.projID+"@"+approvedAt)
 	missing := r.snap("?from="+aid, r.token).Projects[0]
@@ -218,7 +209,6 @@ func TestTaskDiff_SnapshotStates(t *testing.T) {
 		t.Errorf("mine = %+v", mine)
 	}
 
-	// Off: nothing shown, whatever was kept is gone, and turning it back on brings nothing back.
 	if w := patchJSONAuth(t, r.h, "/projects/"+r.projID, r.token, map[string]any{"show_changes": false}); w.Code != http.StatusOK {
 		t.Fatalf("turn off = %d: %s", w.Code, w.Body.String())
 	}
@@ -234,7 +224,6 @@ func TestTaskDiff_SnapshotStates(t *testing.T) {
 	}
 }
 
-// Only a person who may edit the project changes show_changes; a run's key never does.
 func TestShowChangesNeedsAPersonWhoMayEditTheProject(t *testing.T) {
 	t.Parallel()
 	r := newSnapRig(t, "snap-perm@test.com")
@@ -269,8 +258,6 @@ func gzBody(t *testing.T, v any) *bytes.Buffer {
 	return &buf
 }
 
-// The daemon keeps a snapshot only from the runner holding the job, for a project and range the job
-// asked for, while show_changes is on.
 func TestRunnerDiffUploadChecks(t *testing.T) {
 	t.Parallel()
 	r := newSnapRig(t, "snap-upload@test.com")
@@ -331,8 +318,6 @@ func TestRunnerDiffUploadChecks(t *testing.T) {
 	}
 }
 
-// The job marks a machine project for snapshots only while show_changes is on and the run writes,
-// and names the commits of the task's approvals.
 func TestRunnerJobMarksSnapshotProjects(t *testing.T) {
 	f := newRunnerFixture(t, "ws1")
 	ctx := context.Background()
@@ -370,8 +355,6 @@ func TestRunnerJobMarksSnapshotProjects(t *testing.T) {
 	}
 }
 
-// A run on a real hostrun runner of a project whose code lives on the machine: the agent commits, the
-// runner sends the diff, and the Cambios tab shows it.
 func TestRunnerSnapshotEndToEnd(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not on PATH")
@@ -448,8 +431,6 @@ wait:
 	}
 }
 
-// A run that committed nothing sends the same commits: the tab keeps one snapshot, dated to that
-// run's end, and a browser holding the older ETag gets the new time instead of a 304.
 func TestTaskDiff_SameCommitsMovesSnapshotTime(t *testing.T) {
 	t.Parallel()
 	r := newSnapRig(t, "snap-touch@test.com")

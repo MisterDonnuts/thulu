@@ -8,9 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// Each approval opens a thread (kind approval) when it is requested; its decisions are the replies.
-// The thread is found by the approval id in its meta, so task_approvals carries no comment id.
-
 func (s *Store) openApprovalThread(ctx context.Context, a Approval) {
 	n := NoteOf("task.approvals.comments.requested", "approval", a.Label)
 	if r := strings.TrimSpace(a.Reason); r != "" {
@@ -23,8 +20,6 @@ func (s *Store) openApprovalThread(ctx context.Context, a Approval) {
 	logx.Warn(err, "task.approvals.log.open_thread", "task", a.TaskID, "approval", a.ID)
 }
 
-// approvalThread is the root of the thread approval id opened; "" when it has none (an approval
-// older than threads, or one imported from a bundle).
 func (s *Store) approvalThread(ctx context.Context, taskID, approvalID string) (string, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(
 		`SELECT id, meta FROM task_comments WHERE task_id = ? AND kind = ? AND parent_id = ''
@@ -58,9 +53,6 @@ func decisionActionOf(st ApprovalStatus) (action, key string) {
 	return "", ""
 }
 
-// PostApprovalDecision answers the approval's thread with its decision (kind decision) as the
-// person or agent who decided it, and resolves the thread once the approval is settled. An approval
-// with no thread gets one first, so the decision always lands in a thread.
 func (s *Store) PostApprovalDecision(ctx context.Context, a *Approval, src Source, author string) (*Comment, error) {
 	action, key := decisionActionOf(a.Status)
 	if action == "" {
@@ -94,8 +86,6 @@ func (s *Store) PostApprovalDecision(ctx context.Context, a *Approval, src Sourc
 	return c, nil
 }
 
-// reopenApprovalThreads opens again the threads of approvals sent back to pending, so the thread
-// reads as waiting while the approval does.
 func (s *Store) reopenApprovalThreads(ctx context.Context, list []Approval) {
 	for i := range list {
 		root, err := s.approvalThread(ctx, list[i].TaskID, list[i].ID)
@@ -117,15 +107,12 @@ func (s *Store) resolveApprovalThread(ctx context.Context, taskID, approvalID, b
 		"task", taskID, "approval", approvalID)
 }
 
-// decorateApprovalThreads fills ThreadID on approvals from the task's comments (oldest first).
 func decorateApprovalThreads(approvals []Approval, comments []Comment) {
 	for i := range approvals {
 		approvals[i].ThreadID = ApprovalThreadOf(comments, approvals[i].ID)
 	}
 }
 
-// dropImportedStageApproval deletes the stage approval the import opened in place of the bundle's
-// row a, with the thread that approval opened.
 func (s *Store) dropImportedStageApproval(ctx context.Context, a Approval) error {
 	ids, err := s.replacedStageApprovals(ctx, a)
 	if err != nil {
@@ -149,7 +136,6 @@ func (s *Store) dropImportedStageApproval(ctx context.Context, a Approval) error
 	return nil
 }
 
-// replacedStageApprovals lists the stage approvals of a's task, stage and key other than a itself.
 func (s *Store) replacedStageApprovals(ctx context.Context, a Approval) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT id FROM task_approvals
 		WHERE task_id = ? AND stage = ? AND key = ? AND source = ? AND id <> ?`),

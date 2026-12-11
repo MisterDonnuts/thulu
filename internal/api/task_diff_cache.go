@@ -12,18 +12,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/project"
 )
 
-// What the Cambios tab costs the daemon: an LRU of computed diffs, at most two diffs read at once,
-// and one read per key however many tabs ask for it.
-//
-// A key names a fixed (base, head, from, path, locks) tuple, so an entry never goes stale: there is
-// no invalidation, only eviction by bytes. The value is the computed project.TaskDiff, never
-// mutated after it is stored; the handler builds the response from it.
 const (
 	diffCacheMaxBytes = 32 << 20
 	diffConcurrency   = 2
 	diffAcquireWait   = 20 * time.Second
-	// The git calls of one computation, after the slot is taken.
-	diffComputeWait = 30 * time.Second
+	diffComputeWait   = 30 * time.Second
 )
 
 var errDiffBusy = apperr.Unavailable("api.diff.errors.busy")
@@ -31,7 +24,7 @@ var errDiffBusy = apperr.Unavailable("api.diff.errors.busy")
 type taskDiffCache struct {
 	mu       sync.Mutex
 	items    map[string]*diffCacheEntry
-	newest   *diffCacheEntry // the recency list runs newest → oldest through next
+	newest   *diffCacheEntry
 	oldest   *diffCacheEntry
 	bytes    int
 	maxBytes int
@@ -79,7 +72,6 @@ func (c *taskDiffCache) pushNewest(e *diffCacheEntry) {
 	}
 }
 
-// The cache is built on first use so New does not change.
 func (s *Server) taskDiffs() *taskDiffCache {
 	s.diffCacheOnce.Do(func() { s.diffCache = newTaskDiffCache(diffCacheMaxBytes) })
 	return s.diffCache
@@ -121,7 +113,6 @@ func (c *taskDiffCache) put(key string, d project.TaskDiff) {
 	}
 }
 
-// What an entry holds in memory, roughly: the patches plus a fixed cost per file.
 func diffSize(d project.TaskDiff) int {
 	n := 256
 	for i := range d.Files {
@@ -130,10 +121,8 @@ func diffSize(d project.TaskDiff) int {
 	return n
 }
 
-// compute runs fn once per key across concurrent callers, inside one of the diffConcurrency slots.
-// Waiting longer than diffAcquireWait for a slot answers errDiffBusy. fn gets a context detached
-// from the first caller's request, so a closed tab does not fail the others waiting on the same
-// key.
+// fn gets a context detached from the first caller's request, so a closed tab does not fail the
+// others waiting on the same key.
 func (c *taskDiffCache) compute(ctx context.Context, key string, fn func(ctx context.Context) ([]any, error)) ([]any, error) {
 	ch := c.group.DoChan(key, func() (any, error) {
 		base := context.WithoutCancel(ctx)

@@ -25,10 +25,6 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// history is a repository with:
-//
-//	init ── A (task-a) ── B (task-b) ── R (reverts A) ── C
-//	   └── X (task-x, on a branch never merged)
 type history struct {
 	dir                 string
 	init, a, b, r, c, x string
@@ -90,7 +86,6 @@ func byTask(rep Report) map[string]TaskResult {
 	return out
 }
 
-// Both sources read the same repository, so they must agree on every answer.
 func sources(t *testing.T, h history) map[string]Repo {
 	t.Helper()
 	srv := httptest.NewServer(githubFromGit(t, h.dir))
@@ -163,8 +158,6 @@ func TestBuild_RevertAndPrevious(t *testing.T) {
 	}
 }
 
-// Reverting the revert ("Reapply") puts the change back: the task is live again. A third revert takes
-// it out once more.
 func TestBuild_RevertOfRevert(t *testing.T) {
 	h := newHistory(t)
 	git := func(args ...string) string {
@@ -205,7 +198,6 @@ func TestBuild_PreviousNotAncestor(t *testing.T) {
 	h := newHistory(t)
 	for name, repo := range sources(t, h) {
 		t.Run(name, func(t *testing.T) {
-			// Deploying B after C is a rollback: C is not in B's history.
 			rep, err := Build(t.Context(), repo, h.b, h.c, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -274,8 +266,6 @@ func TestRevertedSHA(t *testing.T) {
 	}
 }
 
-// githubFromGit answers GitHub's compare endpoint from a real repository, so the GitHub source is
-// checked against the same history as the git one.
 func githubFromGit(t *testing.T, dir string) http.Handler {
 	t.Helper()
 	git := func(args ...string) (string, error) {

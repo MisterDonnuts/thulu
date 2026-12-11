@@ -121,8 +121,6 @@ func TestRunnerJobProjectsCarryRepoAndPush(t *testing.T) {
 	if err != nil || len(mixed) != 2 || mixed[0].FromDaemon() || !mixed[1].FromDaemon() {
 		t.Errorf("a task mixing a machine project with a Thulu one = %+v, %v; want the Thulu one from the daemon", mixed, err)
 	}
-	// Without a daemon worktree there is no task branch to fetch: a run that writes goes without the
-	// project, as in Docker, and a read-only one reads the default branch.
 	noWorktree := &task.Task{ID: "t3", ProjectIDs: []string{cloned.ID, plain.ID}}
 	for _, tc := range []struct {
 		readOnly bool

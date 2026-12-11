@@ -140,7 +140,6 @@ func TestTenantNetworkPolicy(t *testing.T) {
 		if err != nil {
 			t.Fatalf("OCTOPUS_CONFORMANCE_PUBLIC_ADDR=%q: %v", addr, err)
 		}
-		// Without this the gate would pass on a CNI that drops everything.
 		if out, err := podExec(ctx, cs, cfg, nsA, attacker, ncProbe(host, port)); err != nil {
 			t.Fatalf("tenant pod cannot reach %s — open egress is broken; output=%q err=%v", addr, out, err)
 		}
@@ -241,8 +240,6 @@ func podIP(ctx context.Context, t *testing.T, cs kubernetes.Interface, ns, name 
 	return p.Status.PodIP
 }
 
-// A refused connection also fails, so the victim's listeners are checked from inside before the
-// cross-tenant probes.
 func ncProbe(host, port string) []string {
 	return []string{"nc", "-z", "-w", "4", strings.Trim(host, "[]"), port}
 }

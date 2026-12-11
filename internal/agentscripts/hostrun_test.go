@@ -254,8 +254,6 @@ func TestClaudeAdapter_HostRunKeepsTokenFileInRunTmp(t *testing.T) {
 	}
 }
 
-// flagValues returns the arguments after each use of a flag that takes several (--disallowedTools
-// a b --other), up to the next flag.
 func flagValues(args []string, flag string) []string {
 	var out []string
 	for i := 0; i < len(args); i++ {
@@ -270,7 +268,6 @@ func flagValues(args []string, flag string) []string {
 	return out
 }
 
-// denied is what every claude task run disallows, then the extra rules a case adds.
 func denied(extra ...string) []string {
 	return append([]string{"AskUserQuestion", "ScheduleWakeup", "CronCreate", "CronDelete", "CronList", "RemoteTrigger",
 		"DesignSync", "PushNotification", "Workflow"}, extra...)

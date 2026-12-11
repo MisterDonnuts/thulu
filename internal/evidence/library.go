@@ -12,8 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Biblioteca.
-
 type LibraryEnv struct {
 	EnvironmentID string  `json:"environment_id"`
 	RunsHere      bool    `json:"runs_here"`
@@ -57,8 +55,6 @@ const (
 	FilterArchived = "archived"
 )
 
-// projectEnvs: the project's non-sandbox environments plus the standalone ones its collections target,
-// by label.
 func (s *Store) projectEnvs(ctx context.Context, ws, projectID string, cols []Collection) ([]Environment, error) {
 	var out []Environment
 	if projectID != "" {
@@ -89,8 +85,6 @@ func (s *Store) projectEnvs(ctx context.Context, ws, projectID string, cols []Co
 	return out, nil
 }
 
-// primaryEnv: the first non-production project environment with a URL, else the one with most runs
-// of the project's cases.
 func (s *Store) primaryEnv(ctx context.Context, ws, projectID string, envs []Environment) *Environment {
 	for i := range envs {
 		e := &envs[i]
@@ -118,7 +112,6 @@ func (s *Store) primaryEnv(ctx context.Context, ws, projectID string, envs []Env
 	return nil
 }
 
-// membership: pick-mode collection ids by case id.
 func (s *Store) membership(ctx context.Context, cols []Collection) (map[string][]string, error) {
 	out := map[string][]string{}
 	for i := range cols {
@@ -136,8 +129,6 @@ func (s *Store) membership(ctx context.Context, cols []Collection) (map[string][
 	return out, nil
 }
 
-// runsHere: the collections of a case whose environments include env, and whether it runs there
-// (production only with safe_for_prod).
 func (s *Store) runsHere(ctx context.Context, c *Case, e *Environment, cols []Collection, member map[string][]string) []string {
 	var via []string
 	for i := range cols {
@@ -230,21 +221,17 @@ func (s *Store) libraryCounts(ctx context.Context, ws, projectID string, counts 
 	return nil
 }
 
-// The accented letters a search ignores, and what each reads as: "titulo" finds "Título", as the web's
-// pickers do, since people type without accents. Both strings list the same number of letters, in the
-// same order. A fixed map rather than unaccent(): no migration installs that extension.
+// The accented letters a search ignores and what each reads as. Both strings list the same number
+// of letters in the same order. A fixed map because no migration installs the unaccent extension.
 const (
 	accentFrom = "áàâäãåéèêëíìîïóòôöõúùûüñçýÿÁÀÂÄÃÅÉÈÊËÍÌÎÏÓÒÔÖÕÚÙÛÜÑÇÝ"
 	accentTo   = "aaaaaaeeeeiiiiooooouuuuncyyAAAAAAEEEEIIIIOOOOOUUUUNCY"
 )
 
-// accentFold is the SQL that drops the accents of expr; ILIKE then ignores case.
 func accentFold(expr string) string {
 	return "translate(" + expr + ", '" + accentFrom + "', '" + accentTo + "')"
 }
 
-// libraryCases: the project's cases that the filter and the search q (already trimmed) keep, with their
-// latest results.
 func (s *Store) libraryCases(ctx context.Context, ws, projectID, filter, q string) ([]Case, error) {
 	where := `c.workspace_id = ? AND c.project_id = ? AND c.state = 'library'`
 	args := []any{ws, projectID}
@@ -269,8 +256,6 @@ func (s *Store) libraryCases(ctx context.Context, ws, projectID, filter, q strin
 	return cases, nil
 }
 
-// libraryContext is what every library row reads: the primary env (nil when the project has none), the
-// project's envs and collections, and the collection ids each case is a member of.
 type libraryContext struct {
 	primary *Environment
 	envs    []Environment
@@ -301,8 +286,6 @@ func (s *Store) libraryRow(ctx context.Context, c *Case, lc *libraryContext) (Li
 	return row, nil
 }
 
-// groupByFeature files the rows under their features, in the features' order. A narrowed list (a
-// filter or a search) leaves out features with no rows.
 func groupByFeature(out *LibraryResponse, rows []LibraryCaseRow, feats []Feature, narrowed bool) {
 	byFeature := map[string][]LibraryCaseRow{}
 	for i := range rows {
@@ -329,13 +312,10 @@ func groupByFeature(out *LibraryResponse, rows []LibraryCaseRow, feats []Feature
 		}
 		out.Features = append(out.Features, lf)
 	}
-	// A feature of another project (should not happen) leaves its cases under no feature.
 	for _, list := range byFeature {
 		out.NoFeature = append(out.NoFeature, list...)
 	}
 }
-
-// Case page (5.4).
 
 type CaseFeature struct {
 	ID       string `json:"id"`
@@ -455,7 +435,6 @@ func secretsUsed(take json.RawMessage) []string {
 	return out
 }
 
-// CasePage builds the case page for a case of any state but retired.
 func (s *Store) CasePage(ctx context.Context, ws, ref, envID, runID string) (*CasePage, error) {
 	c, err := s.GetCase(ctx, ws, ref, true)
 	if err != nil {
@@ -489,7 +468,6 @@ func (s *Store) CasePage(ctx context.Context, ws, ref, envID, runID string) (*Ca
 	return page, nil
 }
 
-// caseSelection fills the run the page shows, or the take's steps alone when there is none.
 func (s *Store) caseSelection(ctx context.Context, ws string, c *Case, page *CasePage, envID, runID string) error {
 	sel, err := s.selectRun(ctx, ws, c, envID, runID)
 	if err != nil {
@@ -503,7 +481,6 @@ func (s *Store) caseSelection(ctx context.Context, ws string, c *Case, page *Cas
 	return err
 }
 
-// casePlacement fills the page's collections, where the case runs, and its results per env.
 func (s *Store) casePlacement(ctx context.Context, ws string, c *Case, page *CasePage) error {
 	cols, err := s.collectionsWhere(ctx, `c.workspace_id = ? AND c.project_id = ?`, ws, c.ProjectID)
 	if err != nil {
@@ -537,7 +514,6 @@ func (s *Store) casePlacement(ctx context.Context, ws string, c *Case, page *Cas
 	return err
 }
 
-// caseEnvResults: every env with a result or in the project, by label.
 func (s *Store) caseEnvResults(ctx context.Context, ws string, c *Case, envs []Environment,
 	refs map[string]EnvRef) ([]CaseEnvResults, error) {
 	resultEnvs := append([]Environment(nil), envs...)
@@ -584,8 +560,6 @@ func (s *Store) caseOrigin(ctx context.Context, ws string, c *Case) *CaseOrigin 
 	return &o
 }
 
-// selectRun picks the run to show: the given one (of this case), else the newest finished run on the
-// given env, else on the env with the newest result.
 func (s *Store) selectRun(ctx context.Context, ws string, c *Case, envID, runID string) (*Run, error) {
 	if runID != "" {
 		r, err := s.GetRun(ctx, ws, runID)
@@ -682,7 +656,6 @@ func bandOf(r *Run, steps []StepView) Band {
 	return band
 }
 
-// failBand names the first failed check, else the first step with an error.
 func failBand(band *Band, steps []StepView) {
 	for i := range steps {
 		for _, ch := range steps[i].Checks {
@@ -730,11 +703,8 @@ func (s *Store) deploysBetween(ctx context.Context, ws, envID string, from, to t
 	return out, rows.Err()
 }
 
-// Alert tasks of collections (section 9): one open task per (collection, env).
-
 func (s *Store) CollectionAlert(ctx context.Context, collectionID, envID string) string {
 	var task string
-	// No row and a failed read both mean no alert task to show.
 	if err := s.db.QueryRowContext(ctx, s.rb(`SELECT task_id FROM evidence_collection_alerts WHERE collection_id = ?
 		AND environment_id = ?`), collectionID, envID).Scan(&task); err != nil {
 		return ""
@@ -755,7 +725,6 @@ func (s *Store) ClearCollectionAlert(ctx context.Context, collectionID, envID st
 	return err
 }
 
-// FailedKeysOf: keys of the runs of a batch whose outcome is fail or blocked.
 func (s *Store) FailedKeysOf(ctx context.Context, b *Batch) ([]string, error) {
 	sq, err := s.squaresOf(ctx, []Batch{*b}, s.newTaskRefs())
 	if err != nil {

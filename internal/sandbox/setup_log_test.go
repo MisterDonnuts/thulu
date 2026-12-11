@@ -167,8 +167,6 @@ func TestCacheMeasure_RealShell(t *testing.T) {
 	if !ok {
 		t.Fatal("no measurement")
 	}
-	// Directories take blocks of their own on ext4 but not on APFS, so the files alone (148 KiB)
-	// are the floor.
 	if u.TotalBytes < 148<<10 || u.CapacityBytes <= 0 || u.UsedBytes <= 0 {
 		t.Fatalf("usage = %+v", u)
 	}

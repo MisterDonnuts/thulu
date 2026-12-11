@@ -1,8 +1,5 @@
-/* The task detail's status line, the header's path line, the Tests tab and the Activity tab. All of it
-   is built by the page script with innerHTML, so it lives here and not in a scoped <style>. */
+/* Built by the page script with innerHTML, so it lives here and not in a scoped <style>. */
 
-/* The status line under the title, as one card: a pill with the state and its live number, one
-   sentence, a link to where the person acts. A form it opens (skip cases) shows under it. */
 .attention.has-card {
   gap: 0;
   padding: 0 24px 12px;
@@ -14,7 +11,6 @@
     padding-right: 16px;
     padding-left: 16px;
   }
-  /* The meta line goes under the label and the Edit button. */
   .brief .sec-head .brief-meta {
     flex-basis: 100%;
     order: 1;
@@ -123,21 +119,15 @@
   height: 13px;
   margin-top: 2px;
 }
-/* "See what is missing" lands on the test cases and marks them for a moment. */
 #ov-testcases.flash {
   border-radius: var(--r-md);
   box-shadow: 0 0 0 2px var(--accent-line);
   transition: box-shadow 0.3s;
 }
 
-/* The columns the task goes through, under the title: done columns with a filled dot, the current
-   one bold with a halo (orange while it waits, blue while it runs), a lock where an approval holds
-   it. The current step is the stage picker. Narrow, the other steps show their number.
-   The path is as wide as its steps when they fit, so a fixed fade would always eat the last one.
-   The right edge fades only while there is more to scroll: a scroll timeline on the path itself
-   drives the fade width, and with no overflow the timeline is inactive and the width stays 0. The
-   timeline goes through a variable, as in wiki/, where the build's minifier folded a literal
-   animation-timeline into the animation shorthand and lost the rule. */
+/* The right edge fades only while there is more to scroll: a scroll timeline on the path
+   drives the fade width. It goes through a variable because the minifier folds a literal
+   animation-timeline into the animation shorthand and drops it. */
 @property --tv-path-fade {
   syntax: "<length>";
   inherits: false;
@@ -238,8 +228,6 @@
 .tv-step-n {
   display: none;
 }
-/* A column the task skips (stage_skips): struck through and dimmed, its dot hollow and dashed. The
-   reason is the step's tooltip. */
 .tv-step.skipped {
   color: var(--fg-4);
 }
@@ -267,8 +255,6 @@
   }
 }
 
-/* Task tab, brief: the goal open, every other section a row that opens. The spec sets the brief at
-   1.5 line height, tighter than the app's markdown. */
 .task-drawer .brief-doc {
   font-size: 13.5px;
   line-height: 1.5;
@@ -334,7 +320,6 @@
   letter-spacing: 0;
   text-transform: none;
 }
-/* The Edit button sits in the head without making it taller than the label. */
 .brief .sec-actions .btn {
   margin-block: -6px;
 }
@@ -361,10 +346,6 @@
   display: none;
 }
 
-/* ── Activity (lib/journey.ts, lib/activity-rounds.ts) ──────────────────────────────────────
-   The Task View Lab's Activity tab, value for value: the journey chart, the rounds with a row per
-   visit to a column, the legend and the cost cards. The narrow layout follows the drawer
-   (@container drawer). */
 .ar {
   display: flex;
   flex-direction: column;
@@ -384,7 +365,6 @@
   color: var(--fg-3);
 }
 
-/* Journey */
 .ar-journey {
   padding: 12px 0 10px;
 }
@@ -544,7 +524,6 @@
   pointer-events: none;
 }
 
-/* Legends: the journey's under its chart, the rounds' under the feed. */
 .ar-legend {
   display: flex;
   flex-wrap: wrap;
@@ -611,7 +590,6 @@
   color: var(--danger);
 }
 
-/* Rounds: filters, then a card per round with a row per visit. */
 .ar-tools {
   display: flex;
   flex-wrap: wrap;
@@ -860,7 +838,6 @@
   }
 }
 
-/* ── Reports: the Task View Lab's file list (.files/.file), a report opening under its row ── */
 .ar-files {
   overflow: hidden;
 }
@@ -872,7 +849,6 @@
 }
 .ar-file-row {
   display: grid;
-  /* The Lab's 140px "by" column holds a short name; a report's author and stamp need their width. */
   grid-template-columns: 28px minmax(0, 1fr) auto auto 16px;
   align-items: center;
   gap: 10px;
@@ -950,9 +926,6 @@
   }
 }
 
-/* ── The Tests tab (lib/tests-view.ts) ─────────────────────────────────────────────────────── */
-/* The Task View Lab's Tests tab, value for value. The narrow layout follows the drawer
-   (@container drawer), like the rest of the drawer. */
 .tv {
   display: flex;
   flex-direction: column;
@@ -973,7 +946,6 @@
 .tv-link {
   align-self: baseline;
 }
-/* The right side of a section head: the count of what waits, or the criterion the list shows. */
 .tv-sec-r {
   margin-left: auto;
   color: var(--fg-4);
@@ -1003,7 +975,6 @@
   text-transform: none;
 }
 
-/* Status glyph of a case or a run. */
 .tv-st {
   display: grid;
   flex: none;
@@ -1041,7 +1012,6 @@
   border: 1.5px dashed var(--fg-4);
 }
 
-/* Summary: counts, bar, one square per acceptance criterion. */
 .tv-sum {
   display: flex;
   flex-direction: column;
@@ -1235,7 +1205,6 @@ button.tv-ac[aria-pressed="true"] {
   border-color: var(--fg);
 }
 
-/* What a person must bring: one row per kind of need. */
 .tv-need-rows {
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -1374,13 +1343,11 @@ button.tv-ac[aria-pressed="true"] {
   gap: 8px;
 }
 
-/* Testing by hand: one case at a time, steps to tick, a result. */
 .tv-hand {
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   border-radius: 10px;
   background: var(--surface-1);
-  /* Opened from a case, it scrolls into view with room under the tab strip. */
   scroll-margin-top: var(--s-4);
 }
 .tv-hand-h {
@@ -1531,7 +1498,6 @@ button.tv-ac[aria-pressed="true"] {
   font-size: 12.5px;
 }
 
-/* The hand runner's case: preconditions and the "Pass if" box. */
 .tv-pre {
   margin: 0 0 8px;
   color: var(--fg-3);
@@ -1555,7 +1521,6 @@ button.tv-ac[aria-pressed="true"] {
   margin: 0;
 }
 
-/* A result: Pass, Fail, Skip and what the person saw. */
 .tv-verdicts {
   display: flex;
   flex-wrap: wrap;
@@ -1581,7 +1546,6 @@ button.tv-ac[aria-pressed="true"] {
   margin: 0;
 }
 
-/* The list: groups of cases in one card, a row per case that opens result first. */
 .tv-cases {
   display: flex;
   flex-direction: column;
@@ -1667,7 +1631,6 @@ button.tv-ac[aria-pressed="true"] {
 .tv-case-open .tv-chev {
   transform: rotate(90deg);
 }
-/* The row's status circle: filled, with a light glyph (the summary's circles stay soft). */
 .tv-st-solid {
   width: var(--tv-dot);
   height: var(--tv-dot);
@@ -1717,7 +1680,6 @@ button.tv-ac[aria-pressed="true"] {
   text-decoration: underline;
 }
 
-/* A case opened: the result, how it is tested, one line of facts and the More menu. */
 .tv-detail {
   display: flex;
   flex-direction: column;
@@ -1797,7 +1759,6 @@ button.tv-ac[aria-pressed="true"] {
   font-size: var(--t-sm);
   font-weight: 600;
 }
-/* The video beside the checks; under it when there is no room. */
 .tv-evg {
   display: flex;
   flex-wrap: wrap;
@@ -1873,7 +1834,6 @@ button.tv-ac[aria-pressed="true"] {
 .tv-chk-skel {
   margin-top: var(--s-3);
 }
-/* "How it's tested": folded in a quiet box, the count of steps at the end of its line. */
 .tv-how {
   overflow: hidden;
   border: 1px solid var(--line);
@@ -1927,7 +1887,6 @@ button.tv-ac[aria-pressed="true"] {
 .tv-how-passif p {
   margin: 0;
 }
-/* One line of facts: criterion, priority, rounds, and More at the end. */
 .tv-meta {
   display: flex;
   flex-wrap: wrap;
@@ -1970,7 +1929,6 @@ button.tv-ac[aria-pressed="true"] {
 .tv-more {
   margin-left: auto;
 }
-/* The panels of More: change the result by hand, and the runs with their technical detail. */
 .tv-manual {
   display: flex;
   flex-direction: column;
@@ -2033,8 +1991,6 @@ button.tv-ac[aria-pressed="true"] {
   margin-top: var(--s-4);
 }
 
-/* A phone, or a drawer as narrow: the origin moves from the row to the facts line, the case uses
-   the full width and Expected / Saw stack. */
 @container drawer (max-width: 640px) {
   .tv-row {
     grid-template-columns: 18px auto minmax(0, 1fr) 16px;
@@ -2056,7 +2012,6 @@ button.tv-ac[aria-pressed="true"] {
   }
 }
 
-/* The drawer's narrow layout for the summary, the needs and the hand runner. */
 @container drawer (max-width: 699px) {
   .tv-hand-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -2082,9 +2037,6 @@ button.tv-ac[aria-pressed="true"] {
   }
 }
 
-/* Files tab: one card, a row per file (kind icon, name in mono, size, who added it and when). The
-   delete button shows over the end of the row on hover, so the row keeps the spec's columns. */
-/* Add files sits in the head without making it taller than the label. */
 .tv-files-tab .sec-actions .btn {
   margin-block: -6px;
 }
@@ -2162,7 +2114,6 @@ button.tv-ac[aria-pressed="true"] {
   font-size: 12.5px;
 }
 @container drawer (max-width: 699px) {
-  /* Narrow, Add files wraps under the label: it keeps its full height there. */
   .tv-files-tab .sec-actions .btn {
     margin-block: 0;
   }
@@ -2175,8 +2126,6 @@ button.tv-ac[aria-pressed="true"] {
   }
 }
 
-/* The drawer's skips editor (lib/stage-skips.ts), inside the confirm dialog: each column's
-   checkbox, and under it the reason the change needs, lined up with the checkbox's label. */
 .skip-row {
   display: flex;
   flex-direction: column;

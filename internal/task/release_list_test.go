@@ -9,8 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A release agent lists one column of its board for one project. Board, stage and project all
-// narrow the SQL, and the workspace still bounds it.
 func TestListPage_FiltersByBoardStageAndProject(t *testing.T) {
 	s := newTestStore(t)
 	ctx := t.Context()
@@ -49,7 +47,6 @@ func TestListPage_FiltersByBoardStageAndProject(t *testing.T) {
 		t.Fatalf("board+stage+project = %v, want %v", got, exp)
 	}
 
-	// The stage narrows a board listing too; before, a board made it ignore the stage.
 	f = CardFilter{Workspace: testWS, Board: want.BoardID, Stage: string(types.StageBacklog), TopLevel: true}
 	if rows, _, err = s.ListPage(ctx, f, listpage.Request{}); err != nil || len(rows) != 1 || rows[0].Title != "shop, backlog" {
 		t.Fatalf("board+stage = %d rows, err %v", len(rows), err)

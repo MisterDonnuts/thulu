@@ -31,8 +31,6 @@ type batchEnv struct {
 	ws    string
 }
 
-// newBatchEnv is a workspace with a board whose review stage asks for a merge approval, so a batch
-// that jumps it has an approval to skip.
 func newBatchEnv(t *testing.T) batchEnv {
 	t.Helper()
 	srv, h := newIntegrationServer(t)
@@ -191,7 +189,6 @@ func TestBatchMove_RefusesWhatItMustNot(t *testing.T) {
 		t.Errorf("unknown board = %d, want 404", code)
 	}
 
-	// Backlog to Release jumps Review, whose Merge approval would never open: refused per task.
 	code, resp := e.move(t, map[string]any{"board_id": rbBoard, "task_ids": []string{backlog.ID},
 		"from_stage": rbBacklog, "to_stage": rbRelease, "note": "n"})
 	if code != http.StatusOK || skipReasons(resp)[backlog.ID] != moveSkipJumpsApprovals || resp.Skipped[0].Detail != "Merge" {
@@ -202,7 +199,6 @@ func TestBatchMove_RefusesWhatItMustNot(t *testing.T) {
 	}
 }
 
-// grantRun records the octopus-api grant a run launched with and mints its key.
 func (e batchEnv) grantRun(t *testing.T, taskID string, stage types.Stage, grant string) string {
 	t.Helper()
 	if e.srv.mcp.registry == nil {
@@ -258,8 +254,6 @@ func TestBatchMove_RunKeyNeedsTheNamedToolAndItsBoard(t *testing.T) {
 		t.Errorf("a run on another board = %d %s, want 403 run_own_board_only", w.Code, w.Body)
 	}
 
-	// A delegated chat has no board of its own: it acts for its person on any board of the
-	// workspace, still only with the tool named in its grant.
 	chatScope := auth.RunScope{ChatID: "chat-batch", Agent: rbAgent, Stage: "chat", DelegatedBy: "release@test.com"}
 	if err := e.srv.mcp.registry.RecordRunGrant(ctx, chatScope.ChatID, rbAgent, "chat",
 		mcp.RunGrant{Tools: "octopus-api@write+boards+tasks_move_batch"}); err != nil {
@@ -290,8 +284,6 @@ func TestBatchMove_RunKeyNeedsTheNamedToolAndItsBoard(t *testing.T) {
 	}
 }
 
-// With require_included the daemon checks each task's merge commit against the deployed one in the
-// project's history: in, not in yet, reverted, never merged, or touching another repository too.
 func TestBatchMove_RequireIncluded(t *testing.T) {
 	e := newBatchEnv(t)
 	projID := createProject(t, e.h, e.token, "shop")
@@ -345,7 +337,6 @@ func TestBatchMove_RequireIncluded(t *testing.T) {
 	}
 }
 
-// stage_tasks_list reads GET /tasks with board, stage and project together.
 func TestListTasks_ByBoardStageAndProject(t *testing.T) {
 	e := newBatchEnv(t)
 	inRelease := e.task(t, "shop in release", rbRelease, "shop")
@@ -364,8 +355,6 @@ func TestListTasks_ByBoardStageAndProject(t *testing.T) {
 	}
 }
 
-// A run's batch starts where merged work waits: earlier columns hold the stages that check the
-// work (their agents, their verdicts), and a batch from there would carry tasks past them.
 func TestBatchMove_RunStartsAtTheMergeTarget(t *testing.T) {
 	e := newBatchEnv(t)
 	releaseTask := e.task(t, "Deploy acme/shop@9f2c1e7", rbRelease)
@@ -380,13 +369,11 @@ func TestBatchMove_RunStartsAtTheMergeTarget(t *testing.T) {
 	if got := e.stage(t, early.ID); got != rbBacklog {
 		t.Errorf("the backlog task moved to %s", got)
 	}
-	// A person keeps the whole board.
 	if code, resp := e.move(t, map[string]any{"board_id": rbBoard, "task_ids": []string{early.ID},
 		"from_stage": rbBacklog, "to_stage": rbReview, "note": "by hand"}); code != http.StatusOK || len(resp.Moved) != 1 {
 		t.Errorf("person batch from backlog = %d %+v, want one moved", code, resp)
 	}
 
-	// A board without a merge_target gives a run nowhere to start.
 	if err := e.srv.stageAdmin.CreateBoard(t.Context(), stagepkg.BoardInfo{ID: "rb_plain", Label: "Plain", WorkspaceID: e.ws},
 		[]types.StageInfo{{ID: "rbp_todo", Label: "Todo", Color: "#5d6477", Initial: true},
 			{ID: "rbp_doing", Label: "Doing", Color: "#f2994a"},

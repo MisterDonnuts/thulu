@@ -7,11 +7,8 @@ import (
 )
 
 // Rollback compatibility: the previous release reads task_flags, so every write of a stage-less
-// approval is mirrored there
-// and syncFlagsBack imports what that release wrote. Drop with task_flags in the contract
-// release (docs/upgrade-guide.md).
+// approval is mirrored there and syncFlagsBack imports what that release wrote.
 
-// Migration 45's INSERT skips rows already copied, so syncFlagsBack can re-run it.
 const flagsCopyMigration = 45
 
 func flagStatusOf(st ApprovalStatus) string {
@@ -25,8 +22,6 @@ func flagStatusOf(st ApprovalStatus) string {
 	}
 }
 
-// Errors are logged, not returned: approvals are the source of truth and the mirror only serves a
-// rollback.
 func (s *Store) mirrorFlag(ctx context.Context, ex execer, a *Approval) {
 	if a.Stage != "" {
 		return

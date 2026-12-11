@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-: "${OCTOPUS_ROOT:=/workspace}" # a runner on a host points it at its run dir
+: "${OCTOPUS_ROOT:=/workspace}"
 
 set +eo pipefail
 
@@ -26,10 +26,8 @@ else
   msg agent.prompts.auditor_generic > "$AUD_MERGED"
 fi
 
-# The auditor sees the run only through the API brief, so nothing the agent left on disk can pose as
-# the verdict.
-# --retry-connrefused: a pod's connections are refused until the NetworkPolicy controller programs
-# its IP.
+# The auditor reads the run only through the API brief, so nothing left on disk can pose as the
+# verdict. --retry-connrefused: a new pod is refused until its NetworkPolicy is programmed.
 _aud_brief() {
   local -a auth_hdr=()
   [ -n "${OCTOPUS_API_KEY:-}" ] && auth_hdr=(-H "X-API-Key: ${OCTOPUS_API_KEY}")

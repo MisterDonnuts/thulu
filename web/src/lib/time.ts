@@ -85,7 +85,6 @@ export function fmtDateMinute(iso: string): string {
   }
 }
 
-// A 24-hour clock, "23:24".
 export function fmtClock(iso: string): string {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;
@@ -94,21 +93,17 @@ export function fmtClock(iso: string): string {
   return `${hh}:${mm}`;
 }
 
-// The day and a 24-hour clock, "Nov 20, 23:24": the stamp a comment carries.
 export function fmtDayClock(iso: string): string {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;
   return `${fmtDay(iso)}, ${fmtClock(iso)}`;
 }
 
-// Zero prints an em dash on purpose: in averages, "no duration recorded" and "instant" are the
-// same.
 export function fmtMs(ms: number): string {
   if (!ms) return "—";
   if (ms < 1000) return unitShort(Math.round(ms), "millisecond");
   if (ms < 60_000) return unitShort(ms / 1000, "second", 1);
-  // Round to whole seconds before splitting: rounding the remainder alone turned 22m59.6s into
-  // "22m60s".
+  // Round to whole seconds before splitting, or 59.6 s prints as "60s".
   const total = Math.round(ms / 1000);
   const m = Math.floor(total / 60);
   const s = total % 60;

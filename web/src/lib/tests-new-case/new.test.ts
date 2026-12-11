@@ -336,7 +336,6 @@ describe("Nuevo caso view", () => {
       in_take: true,
     });
     expect(bar()).toBe("Dice Example Domain");
-    // Another entry landing leaves the bar alone.
     calls.es[0].emit("step", { index: 1, kind: "goto", label: "Abrir la portada" });
     expect(bar()).toBe("Dice Example Domain");
     calls.es[0].emit("check", { index: 2, label: "Dice Example Domain", ok: false });
@@ -415,7 +414,6 @@ describe("Nuevo caso view", () => {
       "This recording is over: the agent no longer has a browser open.",
     );
     expect(host.querySelector(".tnc-done-title")?.textContent).toBe("EV-6 is in the library");
-    // The agent can no longer save anything: the chat is read-only.
     expect(calls.disabled).toEqual([true]);
   });
 
@@ -596,7 +594,6 @@ describe("Nuevo caso view", () => {
     await settle();
     const search = document.querySelector<HTMLInputElement>("input.nselect-input");
     expect(search?.placeholder).toBe("Search or create a feature");
-    // Wide enough for the placeholder, not as narrow as the feature's name it opens from.
     expect(search?.closest(".nselect")?.classList.contains("nselect-md")).toBe(true);
   });
 

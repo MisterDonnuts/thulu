@@ -12,12 +12,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// kqForks wakes a run's tracker the moment one of its processes forks. macOS hides the environment
-// of its own binaries (sh, bash, zsh, perl, ruby, nc, tail…), so the run's marker cannot find them:
-// only the tree can. Claude Code starts each Bash command as the leader of a new session, and
-// `nohup /bin/sh -c '…' &` returns before a 500 ms poll sees that leader; the loop it leaves keeps
-// the leader's group, which ties it to the run only if the tracker saw the leader. A read of the
-// table right after the fork sees it.
+// macOS hides the environment of its own binaries (sh, perl, tail...), so only the process tree ties
+// them to the run. A backgrounded child can outlive its session leader before a poll sees it;
+// reading the table right after each fork catches it.
 type kqForks struct {
 	kq     int
 	wake   chan struct{}
@@ -28,7 +25,6 @@ type kqForks struct {
 	watched map[procKey]bool
 }
 
-// How long one wait for events lasts, so close does not wait longer than this.
 const forkWaitSlice = 100 * time.Millisecond
 
 func newForkWatch() (forkWatch, error) {
@@ -44,8 +40,6 @@ func newForkWatch() (forkWatch, error) {
 
 func (w *kqForks) events() <-chan struct{} { return w.wake }
 
-// sync watches every process of members not watched yet, forgets the ones no longer in it, and
-// returns how many it started watching.
 func (w *kqForks) sync(members []procInfo) int {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -60,8 +54,6 @@ func (w *kqForks) sync(members []procInfo) int {
 		var ev unix.Kevent_t
 		unix.SetKevent(&ev, m.PID, unix.EVFILT_PROC, unix.EV_ADD|unix.EV_CLEAR)
 		ev.Fflags = unix.NOTE_FORK
-		// ESRCH: it exited since the read, and the next read drops it. Any other error: the next sync
-		// tries again, and the poll still runs.
 		if _, err := unix.Kevent(w.kq, []unix.Kevent_t{ev}, nil, nil); err != nil {
 			continue
 		}

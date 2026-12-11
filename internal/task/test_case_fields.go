@@ -15,10 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// Structured fields of test cases and their runs (task view v2): which criteria a case covers, its
-// preconditions, what a blocked run needs from a person, and the round each run belongs to.
-
-// Shares the task store's single sequence with Migrations.
 var testCaseFieldMigrations = []migrate.Migration{
 	{ID: 55, SQL: `ALTER TABLE test_cases
 			ADD COLUMN IF NOT EXISTS covers TEXT NOT NULL DEFAULT '[]',
@@ -32,8 +28,6 @@ var testCaseFieldMigrations = []migrate.Migration{
 			ADD COLUMN IF NOT EXISTS vtt_attachment_id TEXT NOT NULL DEFAULT ''`},
 }
 
-// taskViewMigrations are the task view v2 ones (54-58) and the task skips (59), after
-// commentKindMigration.
 func taskViewMigrations() []migrate.Migration {
 	out := append([]migrate.Migration(nil), criteriaMigrations...)
 	out = append(out, testCaseFieldMigrations...)
@@ -48,8 +42,6 @@ var (
 	sentenceEndRe       = regexp.MustCompile(`\.(?:\s|$)`)
 )
 
-// deriveCaseFields fills covers and preconditions from the description of a case written before
-// those fields existed ("Covers: AC-2. Preconditions: …"). A field the writer set wins.
 func deriveCaseFields(c *TestCase) {
 	if len(c.Covers) == 0 {
 		c.Covers = coversFromDescription(c.Description)
@@ -79,7 +71,6 @@ func preconditionsFromDescription(desc string) string {
 	return strings.TrimSpace(m[1])
 }
 
-// normalizeCovers trims and dedupes the keys, keeping their order; never nil.
 func normalizeCovers(in []string) []string {
 	out := make([]string, 0, len(in))
 	for _, k := range in {
@@ -98,8 +89,6 @@ func coversJSON(covers []string) string {
 	return string(b)
 }
 
-// checkCovers refuses a key that is not AC-n and, once the task has criteria, one it does not have,
-// naming the valid ones.
 func checkCovers(covers, criteria []string) error {
 	for _, k := range covers {
 		if !ValidCriterionKey(k) {
@@ -116,7 +105,6 @@ func checkCovers(covers, criteria []string) error {
 	return nil
 }
 
-// prepareCases normalizes the cases to add and checks their covers against the task's criteria.
 func prepareCases(in []TestCase, criteria []string) ([]TestCase, error) {
 	cases := make([]TestCase, len(in))
 	for i := range in {
@@ -133,8 +121,6 @@ func prepareCases(in []TestCase, criteria []string) ([]TestCase, error) {
 	return cases, nil
 }
 
-// patchCaseFields applies a patch's covers and preconditions to c; covers are checked against the
-// task's criteria.
 func (s *Store) patchCaseFields(ctx context.Context, tx *sql.Tx, taskID string, c *TestCase, p TestCasePatch) error {
 	if p.Preconditions != nil {
 		c.Preconditions = strings.TrimSpace(*p.Preconditions)
@@ -169,8 +155,6 @@ func checkStatusPatch(current string, next *string) error {
 	return nil
 }
 
-// subtitlesFor finds the task's .vtt named after the video ("login.mp4" → "login.vtt", or
-// "login.chapters.vtt"), the newest when there are several; "" when there is none.
 func (s *Store) subtitlesFor(ctx context.Context, taskID, videoID string) string {
 	if videoID == "" {
 		return ""
@@ -206,9 +190,6 @@ func (s *Store) subtitlesFor(ctx context.Context, taskID, videoID string) string
 	return prefixed
 }
 
-// QueueTestCases marks the cases queued for the relaunch a person's access starts, in one
-// transaction: an unknown ref queues none. It returns the cases and the status each had, so a
-// relaunch that does not start can put them back.
 func (s *Store) QueueTestCases(ctx context.Context, taskID string, refs []string, author string) ([]TestCase, map[string]string, error) {
 	refs = dedupeStrings(refs)
 	if len(refs) == 0 {
@@ -242,7 +223,6 @@ func (s *Store) QueueTestCases(ctx context.Context, taskID string, refs []string
 	return queued, prev, nil
 }
 
-// RestoreTestCaseStatuses puts back the statuses QueueTestCases returned, on cases still queued.
 func (s *Store) RestoreTestCaseStatuses(ctx context.Context, taskID string, prev map[string]string, author string) error {
 	return s.testCaseTx(ctx, taskID, func(tx *sql.Tx, now time.Time) error {
 		for id, status := range prev {
@@ -256,9 +236,6 @@ func (s *Store) RestoreTestCaseStatuses(ctx context.Context, taskID string, prev
 	})
 }
 
-// ReleaseQueuedTestCases takes every case still queued out of the queue, back to the verdict of
-// its newest run (pending when it never ran): the run the access relaunched ended, never started or
-// the task left the stage, and a case that stayed queued was not run. It returns how many it released.
 func (s *Store) ReleaseQueuedTestCases(ctx context.Context, taskID, by string) int {
 	res, err := s.db.ExecContext(ctx, s.rb(
 		`UPDATE test_cases SET status = COALESCE((SELECT r.verdict FROM test_case_runs r
@@ -277,7 +254,6 @@ func (s *Store) ReleaseQueuedTestCases(ctx context.Context, taskID, by string) i
 	return int(n)
 }
 
-// SettleStops resolves the current stage's stops once no case is blocked any more.
 func (s *Store) SettleStops(ctx context.Context, taskID, by string) {
 	s.resolveStopsWhenCasesClear(ctx, taskID, by)
 }

@@ -14,26 +14,19 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// Resuming an engine session sends its whole context to the model again. The provider caches a
-// prompt for an hour at most; past that every token is billed at the input price, and a long session
-// carries many: a person's answer 7.5 hours after the run resumed 344k tokens and cost USD 16, more
-// than running the stage again with a new brief. So a message resumes the session only while it is
-// recent and small; otherwise the same stage runs fresh, with the message after its brief (the
-// entrypoint composes RESUME_MESSAGE onto the new prompt, the same path a lost snapshot takes).
+// Resuming a session resends its whole context, and the provider caches a prompt for an hour at
+// most. Only a recent, small session resumes; otherwise the stage runs fresh with the message after
+// its brief (the entrypoint composes RESUME_MESSAGE).
 const (
 	resumeMaxIdle          = time.Hour
 	resumeMaxContextTokens = 150_000
 )
 
-// runContextTokens is the context the run's last main-thread turn carried: its prompt (input and
-// cache) plus what it wrote. 0 when the session log's tail holds no such turn, so only the time rule
-// applies.
 func runContextTokens(outputDir string) int {
 	buf := readSessionLogTail(outputDir)
 	if buf == nil {
 		return 0
 	}
-	// No engine is named, as in runOutcome: a profile may have run another engine than the agent's.
 	for _, name := range engine.Known() {
 		eng, err := engine.Get(name)
 		if err != nil {
@@ -52,8 +45,6 @@ func runContextTokens(outputDir string) int {
 	return 0
 }
 
-// lastSessionRun is the latest finished run of agent in stage: when its session was last active and
-// how big its context was then (0 when the run did not record it). false when there is none.
 func (s *Store) lastSessionRun(ctx context.Context, taskID, agent string, stage Stage) (at time.Time, contextTokens int, ok bool) {
 	var raw string
 	err := s.db.QueryRowContext(ctx, s.rb(
@@ -74,8 +65,6 @@ func (s *Store) lastSessionRun(ctx context.Context, taskID, agent string, stage 
 	return at.UTC(), p.ContextTokens, true
 }
 
-// resumableSession is session when resuming it is still worth it, "" for a fresh run. A session
-// whose run Thulu has no record of keeps resuming: there is nothing to judge it by.
 func (d *Dispatcher) resumableSession(ctx context.Context, t *Task, agent string, stage Stage, session string) string {
 	if session == "" {
 		return ""

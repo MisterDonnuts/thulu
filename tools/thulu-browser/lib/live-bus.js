@@ -1,7 +1,3 @@
-// What the live view hears from a session: tool activity, navigations and the take's steps and
-// checks. One bus per session id; a stream subscribes to the bus of the session it shows.
-// watchKey/notifyKey tell a stream that its key opened or closed a session, so a stream opened
-// before the agent's first browser_new_session attaches as soon as there is one.
 
 const buses = new Map();
 const keyWatchers = new Map();
@@ -25,7 +21,6 @@ class LiveBus {
     return () => this.#subs.delete(fn);
   }
 
-  /** The latest data emitted under `event`, or undefined. */
   last(event) {
     return this.#last.get(event);
   }
@@ -35,7 +30,6 @@ class LiveBus {
   }
 }
 
-/** The session's bus, created on first use. */
 export function busFor(sessionId) {
   let bus = buses.get(sessionId);
   if (!bus) {
@@ -45,13 +39,11 @@ export function busFor(sessionId) {
   return bus;
 }
 
-/** Forget a closed session's bus (after its `closed` event went out). */
 export function dropBus(sessionId) {
   buses.delete(sessionId);
 }
 
 /**
- * Called with (change, sessionId) when `key` opens ("opened") or closes ("closed") a session.
  * @returns {() => void} stop watching
  */
 export function watchKey(key, fn) {
@@ -75,15 +67,10 @@ export function notifyKey(key, change, sessionId) {
   }
 }
 
-/** How many streams watch `key` right now. */
 export function watchersOf(key) {
   return keyWatchers.get(key)?.size ?? 0;
 }
 
-/**
- * At most `fps` frames a second to one viewer. A frame inside the interval replaces the pending one
- * and goes out when the interval ends, so the last frame of a burst always arrives.
- */
 export class FrameGate {
   #gap;
   #send;

@@ -13,16 +13,14 @@ AGENT_NAME="${AGENT_NAME:-agent}"
 MAX_TURNS="${MAX_TURNS:-20}"
 MODEL="${MODEL:-}"
 
-# Messages: msg (the daemon's language) and msg_en (logs). See snippets/i18n.sh.
 # shellcheck source=/dev/null
 source "${OCTOPUS_ROOT}/snippets/i18n.sh"
 
-# Docker mode starts as root: the prologue does only root work, then the script re-execs as node via
-# gosu, so nothing from an agent
-# definition or repo runs as root. Kubernetes mode starts unprivileged and skips the prologue
-# (fsGroup handles volumes).
-# Must run before the privilege drop: as root the CA goes into the system store; exported variables
-# survive the re-exec.
+# Docker mode starts as root: the prologue does only root work, then re-execs as
+# node via gosu, so nothing from an agent definition or repo runs as root.
+# Kubernetes mode starts unprivileged and skips the prologue (fsGroup handles volumes).
+# The CA trust below runs before the drop: as root the CA goes into the system store,
+# and exported variables survive the re-exec.
 
 # A host run (OCTOPUS_HOST_RUN=1) runs as an ordinary user on a machine Thulu does not own:
 # skip the privilege drop, the system CA store and resolv.conf, and leave the host's trust and DNS
@@ -139,8 +137,8 @@ fi
 
 OUTPUT_DIR="${OCTOPUS_ROOT}/runs/$INSTANCE_ID"
 mkdir -p "$OUTPUT_DIR"
-# Prompts name this short path instead: a model copying the instance id by hand has written to
-# ..._in_progress-... when the id says -in_progress-, and those files never reach the daemon.
+# Prompts name this short path: a model copying the instance id by hand can
+# misspell it, and files written elsewhere never reach the daemon.
 PROMPT_OUTPUT_DIR="$OUTPUT_DIR"
 if ln -sfn "$OUTPUT_DIR" "${OCTOPUS_ROOT}/output" 2>/dev/null; then
   PROMPT_OUTPUT_DIR="${OCTOPUS_ROOT}/output"

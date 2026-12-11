@@ -1,15 +1,9 @@
-// The inverted bar that holds what to do with the rows a person picked ("3 casos elegidos").
-// No Astro twin yet: every bar is drawn at runtime.
-
 import { attrsHTML, esc, type Attrs } from "./dom";
 
 export interface ActionBarOptions {
-  // Visible text, usually the count of picked rows.
   label: string;
-  // The region's name for a screen reader; defaults to the label.
   regionLabel?: string;
   actionsHTML: string;
-  // Markup before the label, such as a select-all checkbox.
   leadHTML?: string;
   sticky?: boolean;
   id?: string;

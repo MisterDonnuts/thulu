@@ -101,8 +101,8 @@ func (s *Store) timeSeriesFromRollup(ctx context.Context, f Filter) ([]TimePoint
 	upper := f.To.UTC().AddDate(0, 0, 1).Format("2006-01-02")
 	conds := []string{"day >= ?", "day < ?"}
 	args := []any{f.From.UTC().Format("2006-01-02"), upper}
-	// usage_daily is keyed by workspace (migration 26); without this a scoped caller reads every
-	// tenant's cost.
+	// usage_daily is keyed by workspace; without this filter a scoped caller reads every tenant's
+	// cost.
 	if scoped, scopeArgs := f.Scope.clause(""); scoped != "" {
 		conds = append(conds, scoped)
 		args = append(args, scopeArgs...)
@@ -258,7 +258,6 @@ var validDimensionCol = map[string]bool{
 	"service_tier": true,
 }
 
-// CostShareUSD duplicates CostUSD under the name older dashboards read.
 type ToolRow struct {
 	ToolName      string  `json:"tool_name"`
 	ToolKind      string  `json:"tool_kind"`

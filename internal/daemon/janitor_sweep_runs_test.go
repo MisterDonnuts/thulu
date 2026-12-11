@@ -14,9 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/browserrun"
 )
 
-// A run that ended while the daemon was down never ran its exit callback, the one that removes
-// its browser. The minute sweep removes a browser whose agent is gone and keeps one whose agent
-// still runs.
 func TestSweepRunsRemovesTheBrowserOfARunThatEnded(t *testing.T) {
 	var mu sync.Mutex
 	var removed []string

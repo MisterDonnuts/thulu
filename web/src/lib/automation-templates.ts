@@ -1,5 +1,5 @@
-// The Go test parses these specs: each schedule says `tz: UTC` (withTimezone swaps it on pick),
-// and translated phrases must stay YAML-safe (automation-templates.test.ts).
+// The Go test parses these specs: each schedule says `tz: UTC` (withTimezone swaps it on pick), and
+// translated phrases must stay YAML-safe.
 
 import { t } from "../i18n";
 
@@ -339,7 +339,6 @@ steps:
   },
 ];
 
-// Longest phrases first, so one that contains another is replaced whole.
 export function localizeSpec(spec: string, texts: Record<string, string>): string {
   return Object.keys(texts)
     .sort((a, b) => b.length - a.length)

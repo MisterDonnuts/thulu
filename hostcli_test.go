@@ -29,8 +29,6 @@ func TestHostBuildLeavesTheServerOut(t *testing.T) {
 	}
 }
 
-// The runner resolves engines through the registry; an engine its build leaves out is one no
-// runner can run.
 var hostcliRequired = []string{
 	"github.com/MisterDonnuts/thulu/internal/engine/claudecode",
 }

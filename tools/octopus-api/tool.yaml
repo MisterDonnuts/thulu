@@ -11,9 +11,9 @@ description: |
   decisions are the `boards` and `decisions` groups, granted by name:
   `octopus-api@write+boards+decisions`.
 type: mcp
-# A bare `octopus-api` grants default_scope; the dashboard picker reads it and each tool's `scope`.
-# `board` and `release` tools sit outside the read/write ladder and are granted only by name.
-# `boards` and `decisions` too, and a list may name the group to get all of its tools.
+# A bare `octopus-api` grants default_scope; the picker reads it and each tool's `scope`. `board`,
+# `release`, `boards` and `decisions` tools sit outside the ladder and are granted only by name or
+# group.
 default_scope: read
 # Groups a grant can name inside a tool list: `octopus-api@write+boards` = write + every tool whose
 # scope is `boards`. No scope implies them.
@@ -290,9 +290,8 @@ tools:
   - name: task_move_to_board
     description: Moves an existing task to another board; the target stage has to be a column of that board.
     scope: board
-  # Granted only by name too: the daemon refuses these routes to a run whose grant does not name the
-  # tool (internal/api/run_scope.go), so no scope may list them
-  # (octopus-api@read+tasks_move_batch+evidence_batch_run+deploy_watch_set).
+  # Granted only by name: the daemon refuses these routes to a run whose grant does not name the
+  # tool (internal/api/run_scope.go), so no scope may list them.
   - name: tasks_move_batch
     description: Moves up to 50 tasks of this run's board forward in one request with a note, through each stage's gate and never jumping an approval; optionally only the tasks a deployed commit carries.
     scope: release
@@ -308,7 +307,6 @@ tools:
   - name: deploy_watch_delete
     description: Deletes a deploy watch of this run's task's projects and the automation Thulu generated for it.
     scope: release
-  # The boards group: granted by naming `boards` (octopus-api@write+boards) or each tool.
   - name: board_get
     description: One board whole, with every column and all its properties, and its task types.
     scope: boards
@@ -375,8 +373,6 @@ tools:
   - name: automation_run_cancel
     description: Stop an automation run that is still going.
     scope: boards
-  # The decisions group: granted by naming `decisions` (octopus-api@write+decisions) or each tool.
-  # The daemon refuses them to agent runs and holds a delegated chat's call for the person.
   - name: task_approval_decide
     description: Approve, request changes on or waive a pending approval of a task.
     scope: decisions

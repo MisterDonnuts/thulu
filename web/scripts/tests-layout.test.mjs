@@ -1,5 +1,3 @@
-// Pruebas (/tests/): checks on the sheets for what jsdom cannot lay out. Each one pins a layout
-// bug found in the browser pass.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,14 +6,12 @@ import { describe, expect, it } from "vitest";
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p) => readFileSync(join(web, p), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
-// The first top-level rule with exactly this selector, its declarations only.
 function rule(css, selector) {
   const at = css.indexOf(`\n${selector} {`);
   expect(at, selector).toBeGreaterThanOrEqual(0);
   return css.slice(at, css.indexOf("}", at));
 }
 
-// The body of the first @media block with this query.
 function media(css, query) {
   const at = css.indexOf(`@media ${query} {`);
   expect(at, query).toBeGreaterThanOrEqual(0);
@@ -30,10 +26,6 @@ function media(css, query) {
 describe("Pruebas base sheet", () => {
   const css = read("src/styles/tests/base.css");
 
-  // #toast-stack is body's child, outside .tp-page: a lift declared on .tp-page made the calc
-  // invalid, bottom fell back to auto and the toast landed below the window. A fixed 56px lift
-  // then fell short of a bar that wraps to 85px on a phone: the library measures it and writes it
-  // on body, and the stack never drops below its own resting place.
   it("lifts the toast stack by the measured bar, from body", () => {
     expect(rule(css, ".tp-page")).not.toContain("--tp-bar-lift");
     expect(css).not.toMatch(/--tp-bar-lift:\s*\d/);
@@ -42,13 +34,10 @@ describe("Pruebas base sheet", () => {
     expect(stack).toContain("var(--tp-bar-lift, 0px)");
   });
 
-  // The sticky bar was the only child of a host div exactly its height, so it had no room to
-  // stick: it sat below the list, off-screen.
   it("lets the selection bar stick inside the whole library", () => {
     expect(rule(css, "#tp-lib-bar")).toContain("display: contents");
   });
 
-  // At 390 the trail wrapped as "Pruebas > shop-web-…" then "> Entornos y cuentas".
   it("never starts a wrapped breadcrumb line with the chevron", () => {
     const head = read("src/styles/primitives/page-head.css");
     const list = rule(head, ".crumbs:not(.crumbs-line) .crumbs-list");
@@ -65,15 +54,12 @@ describe("Pruebas base sheet", () => {
     );
   });
 
-  // Padding on a subgrid does not widen a fixed track: it ate the gap between box and icon.
   it("keeps the library row's inset in the first track, not in subgrid padding", () => {
     expect(rule(css, ".tp-lrs")).toContain("calc(var(--s-4) + var(--tp-box-col))");
     expect(rule(css, ".tp-lr")).not.toContain("padding-inline-start");
     expect(rule(css, ".tp-lr > .tp-lcb")).toContain("margin-inline-start: var(--s-4)");
   });
 
-  // One ellipsis for the whole line ate the stage first ("… · R…"): the title gives way, the
-  // stage reads whole.
   it("cuts a Resumen row's title with an ellipsis and keeps the stage whole", () => {
     const meta = rule(css, ".tp-rn .tp-meta");
     expect(meta).toContain("flex-wrap: nowrap");

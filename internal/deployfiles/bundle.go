@@ -9,16 +9,14 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// The real bundle is a few hundred KB; these limits only stop a hostile archive from filling
-// memory.
 const (
 	maxEntries   = 2000
 	maxEntrySize = 8 << 20
 	maxTreeSize  = 64 << 20
 )
 
-// Even after the sha256 check, only regular files at clean relative paths: a bundle must never
-// write outside deploy/, through a link, or over .env.
+// Only regular files at clean relative paths: a bundle must never write outside deploy/, through a
+// link, or over .env.
 func ReadBundle(r io.Reader) (Tree, error) {
 	gz, err := gzip.NewReader(r)
 	if err != nil {
@@ -55,8 +53,8 @@ func readTar(tr *tar.Reader) (Tree, error) {
 		if int64(len(body)) != h.Size {
 			return nil, apperr.Invalid("deployfiles.errors.bundle_entry_truncated", "name", h.Name)
 		}
-		// The archive's mode is not trusted (setuid, world-writable); only executable-or-not is
-		// derived from the name.
+		// The archive's mode is untrusted (setuid, world-writable); only the executable bit is derived from
+		// the name.
 		t[h.Name] = File{Body: body, Mode: ModeFor(h.Name)}
 	}
 	if len(t) == 0 {

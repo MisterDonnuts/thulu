@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { followTarget, leadIn } from "./pin";
 
-// jsdom has no ResizeObserver: this one lets the test say when the watched element resized.
+// jsdom has no ResizeObserver.
 class FakeRO {
   static last: FakeRO | null = null;
   observed: Element[] = [];
@@ -50,7 +50,6 @@ describe("followTarget", () => {
     document.body.replaceChildren();
   });
 
-  // A smooth re-aim restarts its animation on every resize: a far jump took about 4 s to settle.
   it("aims at the target again, instantly, each time the cards above it change height", () => {
     const { scroller, files, target, scrolls } = setup();
     followTarget({ scroller, watched: files, target: () => target });

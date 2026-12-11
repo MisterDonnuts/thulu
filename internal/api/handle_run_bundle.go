@@ -23,7 +23,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Real content is ~650 KB; this cap bounds a symlink loop or a runaway skill directory.
 const bundleMaxBytes = 32 << 20
 
 // Must match where deploy/Dockerfile copies the agent content.
@@ -58,8 +57,6 @@ func (s *Server) content(ctx context.Context, ws string) contentSource {
 func (s *Server) handleRunBundle(w http.ResponseWriter, r *http.Request) {
 	scope := auth.APIKeyRunScope(r.Context())
 	if !scope.IsRun() {
-		// No fallback for unscoped keys: an owner-level caller has no run, and guessing one would
-		// reopen the cross-agent leak this endpoint closes.
 		writeErrKey(w, r, http.StatusForbidden, "api.run_bundle.errors.run_key_required")
 		return
 	}
@@ -81,7 +78,7 @@ func (s *Server) handleRunBundle(w http.ResponseWriter, r *http.Request) {
 	if scope.ChatID != "" {
 		at = *s.evidenceAugment(r.Context(), scope.ChatID, &at)
 	}
-	// Must agree with the SKILLS the launch set: the optimizer's skill only ships when the launch
+	// Must agree with the SKILLS the launch set: the optimizer's skill ships only when the launch
 	// turned the optimizer on.
 	if s.tokenOptimizerOn(r.Context(), ws, &at) {
 		at.ActiveWhen = append(slices.Clone(at.ActiveWhen), types.SkillWhenTokenOptimizer)
@@ -105,14 +102,12 @@ func (s *Server) handleRunBundle(w http.ResponseWriter, r *http.Request) {
 
 	if err := writeRunBundle(r.Context(), w, src, at, string(stage)); err != nil {
 		// Headers are already sent: log and cut the stream so the client's untar fails; a truncated
-		// bundle must never look like a small one.
-		// The stage is caller-supplied, so it is not logged.
+		// bundle must never look like a small one. The stage is caller-supplied, so it is not
+		// logged.
 		log.Printf("[api] %s", i18n.Log("api.run_bundle.log.write_failed", "run", scope.TaskID+scope.ChatID, "agent", at.Name, "err", err))
 	}
 }
 
-// The auditor reads the agent's auditor/ prompts with its own skills. It has no MCP servers, and the
-// skills the stage grants the agent are not its grants.
 func auditorBundleView(at types.AgentType, stage string) types.AgentType {
 	at.SkillsByStage = nil
 	if at.Auditor != nil && len(at.Auditor.SkillsByStage[stage]) > 0 {
@@ -123,10 +118,8 @@ func auditorBundleView(at types.AgentType, stage string) types.AgentType {
 	return at
 }
 
-// Identity comes from the key, not the task's stage→agent map: mentions and chats are not on the
-// board.
-// Keys minted before runs carried their agent fall back to the task so in-flight runs survive a
-// rollout.
+// Identity comes from the key, not the task's stage-to-agent map: mentions and chats are not on the
+// board. Keys without an agent fall back to the task.
 func (s *Server) resolveBundleIdentity(
 	w http.ResponseWriter, r *http.Request, scope auth.RunScope,
 ) (agentName string, stage types.Stage, ok bool) {
@@ -169,9 +162,9 @@ func (s *Server) resolveBundleIdentity(
 	return agentName, stage, true
 }
 
-// Mirrors the entrypoint's prompts/<stage>.md → prompts/main.md fallback
-// (images/snippets/run-bundle.sh, exits 93).
-// Fails open: an unreadable content store is not evidence of a missing prompt.
+// Mirrors the entrypoint's prompts/<stage>.md -> prompts/main.md fallback
+// (images/snippets/run-bundle.sh). Fails open: an unreadable content store is not evidence of a
+// missing prompt.
 func (s *Server) agentHasPrompt(ctx context.Context, ws, agentName, stage string) bool {
 	files, err := s.content(ctx, ws).Files(ctx, agentstore.KindAgent, agentName)
 	if err != nil {
@@ -313,8 +306,8 @@ func fillBundle(ctx context.Context, tw *tar.Writer, src contentSource, at types
 	return nil
 }
 
-// Read by skills-native.sh as key=value lines. The daemon parses the YAML because sed kept a quoted
-// description's quotes and cut a folded one.
+// Read by skills-native.sh as key=value lines; the daemon parses the YAML so quoted and folded
+// descriptions survive.
 const skillMetaFile = ".skill-meta"
 
 // Bump when skillMeta's output changes, so cached bundles with the old shape are not reused.
@@ -397,7 +390,6 @@ func addBytes(tw *tar.Writer, name string, body []byte, budget *int64) error {
 	}
 	*budget -= size
 
-	// Fixed mode and zero mtime keep the archive reproducible, which the ETag relies on.
 	if hErr := tw.WriteHeader(&tar.Header{
 		Name: name,
 		Mode: 0o644,

@@ -44,8 +44,6 @@ func (r *scopeRecorder) MintRunKey(_ context.Context, s auth.RunScope, _ string,
 
 func (r *scopeRecorder) RevokeAPIKey(context.Context, string) error { return nil }
 
-// profilesByEngine answers like the secrets store: the agent's binding first, then the engine's
-// default.
 func profilesByEngine(calls *[]string) LLMResolver {
 	return func(_ context.Context, _, agent, fallback string) (secrets.ResolvedLLM, error) {
 		*calls = append(*calls, agent+"/"+fallback)

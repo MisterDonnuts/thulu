@@ -81,8 +81,6 @@ func TestGithubToolScopesMatchToolYaml(t *testing.T) {
 			t.Errorf("%s: scope %q in tool.yaml, %q in the daemon", tool, scope, githubToolScopes[tool])
 		}
 	}
-	// The tools that mint an extra permission keep these scopes: a change here widens or narrows
-	// who may ask for it, so it has to be a deliberate edit of this test too.
 	for tool, scope := range map[string]string{
 		"run_rerun": "write", "run_cancel": "write", "pr_checks": "read",
 		"run_dispatch": "deploy", "deployment_approve": "deploy", "pr_merge": "deploy",
@@ -197,8 +195,6 @@ func TestInternalGithubToken_ExtraPermissionsFollowTheStageGrant(t *testing.T) {
 	}
 }
 
-// run_dispatch's Actions: write waits for a person to approve deploy_prod on the run's own task,
-// on every route a run key can mint from.
 func TestInternalGithubToken_RunDispatchWaitsForDeployProd(t *testing.T) {
 	t.Parallel()
 	f := newCredFixture(t, "ghdeploy@test.com", "GHD", fullCaps())
@@ -275,7 +271,6 @@ func TestInternalGithubToken_RunDispatchWaitsForDeployProd(t *testing.T) {
 	}
 	expect("deploy_prod approved", http.StatusOK)
 
-	// The default token never carries what the gate holds back, nor what merges.
 	tokens.perms = nil
 	if w := f.getWithKey(t, "/internal/tasks/"+f.taskID+"/github-token", f.taskKey); w.Code != http.StatusOK {
 		t.Fatalf("default token = %d: %s", w.Code, w.Body.String())

@@ -1,5 +1,3 @@
-// The Files tab: every file on the task, newest first, one row each (kind icon, name, size, who
-// added it and when), as the Task View Lab draws it.
 import { t } from "../i18n";
 import { mediaKind } from "./media";
 import { fmtDayClock } from "./time";
@@ -14,7 +12,6 @@ export interface FileRowInput {
   created_at?: string;
 }
 
-// The row's icon: a video plays, an image is a picture, anything else a page.
 export function fileIcon(a: Pick<FileRowInput, "mime_type" | "filename">): string {
   const kind = mediaKind(a.mime_type, a.filename);
   if (kind === "video") return "i-play";
@@ -22,7 +19,6 @@ export function fileIcon(a: Pick<FileRowInput, "mime_type" | "filename">): strin
   return "i-file";
 }
 
-// "3 KB", "705 KB", "1.2 MB": whole kilobytes, never under 1, and megabytes past a million bytes.
 export function fileSize(bytes: number): string {
   if (bytes > 1e6) return t("lib.files_view.size.mb", { n: (bytes / 1e6).toFixed(1) });
   return t("lib.files_view.size.kb", { n: Math.max(1, Math.round(bytes / 1e3)) });
@@ -42,7 +38,6 @@ export function filesNewestFirst<T extends Pick<FileRowInput, "created_at">>(
     .map(({ f }) => f);
 }
 
-// The inside of one row. The name is the button that opens the file; `origin` says who added it.
 export function fileRowInnerHTML(a: FileRowInput, origin: string): string {
   const when = a.created_at ? fmtDayClock(a.created_at) : "";
   const by = [origin, when].filter(Boolean).join(" · ");

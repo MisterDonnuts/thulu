@@ -19,7 +19,6 @@ func commentsOf(t *testing.T, store *Store, taskID string) []Comment {
 	return comments
 }
 
-// A launch is the agent_run_started event; the discussion stays for people.
 func TestLaunchLeavesOnlyTheEvent(t *testing.T) {
 	d, store := newStageTestDispatcher(t, customBoard())
 	d.launcher = newRecordingLauncher()
@@ -56,8 +55,6 @@ func stageRunWith(t *testing.T, exit int, files map[string]string) (*Store, stri
 	return store, tk.ID
 }
 
-// A clean stage run hands off through its report and verdict: comment.md is not posted and the run
-// end is the agent_run_finished event alone.
 func TestCleanStageRunPostsNoComment(t *testing.T) {
 	store, id := stageRunWith(t, 0, map[string]string{
 		"comment.md": "Done: 7 locked tests pass.",
@@ -71,7 +68,6 @@ func TestCleanStageRunPostsNoComment(t *testing.T) {
 	}
 }
 
-// A person has to act on a run that failed, so it still says so in the discussion.
 func TestFailedStageRunStillComments(t *testing.T) {
 	store, id := stageRunWith(t, 2, map[string]string{"comment.md": "half done"})
 	var keys []string

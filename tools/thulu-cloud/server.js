@@ -1,6 +1,5 @@
 // Cloud credentials are resolved here and must never reach the agent: it reads third-party-written
-// logs,
-// so a credential in its context is one injected log line from exfiltration.
+// logs, so a credential in its context is one injected log line from exfiltration.
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { timingSafeEqual } from "node:crypto";
@@ -38,9 +37,8 @@ import { t, tLog } from "./i18n.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const OCTOPUS_API = process.env.OCTOPUS_API || "http://host.docker.internal:8585";
-// Daemon calls use the caller's run-scoped key from the SSE handshake (set by
-// images/snippets/mcp-json.js);
-// this server holds no key of its own.
+// Daemon calls use the caller's run-scoped key from the SSE handshake; this server holds no key of
+// its own.
 const callerKey = new AsyncLocalStorage();
 const sessionKeys = new Map();
 
@@ -109,13 +107,11 @@ async function callOctopus(path) {
   }
 }
 
-// The daemon is the authorization boundary: it derives reach from the caller's key and refuses
-// environments
-// outside it. The task check below is defense in depth only.
+// The daemon is the authorization boundary: it derives reach from the caller's key. The task check
+// below is defense in depth only.
 
-// Caches must be keyed by the caller's key: a daemon answer is only that key's, and an env-only key
-// would
-// serve another workspace (or a keyless /collect) what the daemon granted someone else.
+// Caches are keyed by the caller's key: a daemon answer is only that key's, and must not serve
+// another workspace or a keyless /collect.
 function callerCacheKey(...parts) {
   return JSON.stringify([callerKey.getStore() || "", ...parts]);
 }
@@ -132,7 +128,6 @@ async function environmentMeta(envId) {
   return value;
 }
 
-// Keyed per tool too: policy can allow one tool and refuse another on the same environment.
 const credCache = new Map();
 const CRED_TTL_MS = 45_000;
 
@@ -149,9 +144,8 @@ async function credentialFor(envId, tool) {
   try {
     value = await callOctopus(`/internal/credentials/resolve?${qs}`);
   } catch (err) {
-    // Surface the daemon's 403 decision wording as-is; its "no credential" case is deliberately
-    // vague so it
-    // cannot be used to probe other tenants' environments.
+    // Surface the daemon's 403 wording as-is; its "no credential" case is deliberately vague so it
+    // cannot probe other tenants' environments.
     throw new Error(explainCredentialFailure(err, envId, tool));
   }
   credCache.set(key, { at: Date.now(), value });
@@ -165,7 +159,7 @@ function explainCredentialFailure(err, envId, tool) {
     const detail = JSON.parse(body)?.decision?.detail;
     if (detail) return t("errors.credential_refused", { tool, environment: envId, detail });
   } catch {
-    // Not a decision payload — fall through to the transport error.
+    // Not a decision payload: fall through to the transport error.
   }
   return msg;
 }
@@ -266,9 +260,8 @@ function requireSupported(env, tool) {
 }
 
 // Must match the scope the daemon validates with (internal/credentials/provider_gcp.go). Read-only
-// is enforced by
-// the IAM role and internal/credentials/catalog.go; Google has no read-only scope for Error
-// Reporting, Cloud SQL Admin or Cloud Functions.
+// is enforced by the IAM role: Google has no read-only scope for Error Reporting, Cloud SQL Admin
+// or Cloud Functions.
 const GCP_SCOPES = ["https://www.googleapis.com/auth/cloud-platform"];
 
 const gcpClients = new Map();
@@ -297,8 +290,6 @@ function parseServiceAccount(env) {
   if (!sa.client_email || !sa.private_key) {
     throw new Error(t("errors.service_account_incomplete"));
   }
-  // env.account wins: one service account can be granted several projects, and the key file names
-  // only its own.
   const projectId = env.account || sa.project_id;
   if (!projectId) {
     throw new Error(t("errors.gcp_project_unknown"));
@@ -325,9 +316,8 @@ async function gcpFetch(env, url, { method = "GET", body } = {}) {
   let headers;
   try {
     const got = await client.getRequestHeaders(url);
-    // google-auth-library 9.x returns a plain object, 10.x a WHATWG Headers that spreads to {} and
-    // drops
-    // Authorization, turning every call into a misleading 401.
+    // google-auth-library 10.x returns a WHATWG Headers that spreads to {} and drops Authorization,
+    // which turns every call into a misleading 401.
     headers = typeof got?.forEach === "function" && typeof got?.get === "function"
       ? Object.fromEntries(got.entries())
       : { ...got };
@@ -378,7 +368,6 @@ function parseRange(args) {
 
 const SIGNAL_SOURCES = {
   alb: (dim) => ({
-    // TargetResponseTime is in seconds; scale to ms so every latency source shares one unit.
     latency_p50: { namespace: "AWS/ApplicationELB", metric_name: "TargetResponseTime", dimensions: dim, stat: "p50", unit: "ms", scale: 1000 },
     latency_p95: { namespace: "AWS/ApplicationELB", metric_name: "TargetResponseTime", dimensions: dim, stat: "p95", unit: "ms", scale: 1000 },
     error_rate: { namespace: "AWS/ApplicationELB", metric_name: "HTTPCode_Target_5XX_Count", dimensions: dim, stat: "Sum", unit: "count" }, // i18n-ignore CloudWatch metric and statistic names
@@ -669,8 +658,7 @@ function logGroupsFor(env, explicit) {
 }
 
 // A failed probe is not absence: only claim a kind is missing if its probe answered, or an IAM gap
-// reads as
-// a fact about the monitored stack.
+// reads as a fact about the monitored stack.
 function probeState(out) {
   out.resources = [];
   out.probe_errors = [];
@@ -686,7 +674,6 @@ function probeState(out) {
   };
 }
 
-// Probe failures go into gaps too: the skill tells the agent to read gaps only.
 function unknownGaps(out) {
   return out.probe_errors.map(
     ({ kind, error }) =>
@@ -1038,7 +1025,6 @@ async function gcpDeploys(env, from, to) {
   const P = encodeURIComponent(projectId);
   const svcBody = await gcpFetch(env, `https://run.googleapis.com/v2/projects/${P}/locations/-/services?pageSize=100`);
   const services = (svcBody.services || []).map((s) => s.name).filter(Boolean);
-  // One call per service; capped so large accounts do not hit Google rate limits.
   const capped = services.slice(0, 20);
   const deploys = [];
   for (const full of capped) {
@@ -1161,8 +1147,6 @@ function toolsForScope(scope) {
   const allow = SCOPE_IMPLIES[scope] || SCOPE_IMPLIES.read;
   return TOOLS.filter((tool) => allow.has(tool.scope));
 }
-// Scope keywords inside an explicit list expand to that scope's tools, matching thulu-github and
-// octopus-api.
 function toolsForExplicit(names) {
   const allowed = new Set();
   for (const name of names) {
@@ -1333,8 +1317,7 @@ function buildServer({ taskId, projectId, scope, allowedTools, catalog = false, 
 const TOOL_LIST_SEP = /[\s,+]+/;
 
 const app = express();
-// Do not app.use(express.json()) globally: SSEServerTransport.handlePostMessage reads the raw body
-// stream.
+// Do not use express.json(): SSEServerTransport.handlePostMessage reads the raw request stream.
 const transports = new Map();
 
 app.get("/health", (_req, res) => res.json({ ok: true, tools: TOOLS.length }));
@@ -1432,8 +1415,6 @@ app.post("/collect", express.json({ limit: "1mb" }), async (req, res) => {
       return;
     }
     const series = await collectSeries(env, specs, from, to, 300, "collect");
-    // Only the freshest point: earlier buckets were written by the previous tick. Backfilled
-    // mappings get all of them.
     const points = [];
     for (const s of series) {
       const known = s.points.filter((p) => p.value !== null);
@@ -1459,8 +1440,6 @@ app.post("/collect", express.json({ limit: "1mb" }), async (req, res) => {
   }
 });
 
-// A deploy watch polls this: the daemon sends the environment and the credential it authorized for
-// the deploys tool, same contract as /collect, and gets the deploy markers of the window back.
 app.post("/deploys", express.json({ limit: "256kb" }), async (req, res) => {
   const { environment_id: envId, environment, credential } = req.body || {};
   if (!envId) {

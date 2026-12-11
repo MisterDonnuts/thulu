@@ -1,11 +1,8 @@
-// Small shared helpers: globs, file classes, line ranges, fingerprints.
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 
-// globToRegExp supports **, *, ?, {a,b} and a leading or embedded "/". A pattern without "/"
-// matches the basename anywhere in the tree, the way .gitignore reads it.
 export function globToRegExp(glob) {
   let g = glob.replace(/^\.\//, "");
   const anchored = g.includes("/");
@@ -40,7 +37,7 @@ export function matchesAny(path, globs) {
   return globs.some((g) => globToRegExp(g).test(path));
 }
 
-// The test-file globs of the locked-tests contract (directory globs match at any depth).
+// Must match the test-file rule in internal/task/locked_files.go.
 export const TEST_GLOBS = [
   "*_test.go",
   "*.test.{ts,tsx,js,jsx,mjs,cjs}",
@@ -92,7 +89,6 @@ export function isSourceFile(path) {
   return langOf(path) !== null;
 }
 
-// ranges collapses a set of line numbers into [start, end] pairs.
 export function ranges(lines) {
   const sorted = [...lines].sort((a, b) => a - b);
   const out = [];
@@ -112,7 +108,6 @@ export function formatRanges(rs, max = 12) {
 
 const fileCache = new Map();
 
-// lineText returns line n (1-based) of root/path, or "" when unreadable.
 export function lineText(root, path, n) {
   const key = join(root, path);
   let lines = fileCache.get(key);
@@ -139,16 +134,10 @@ export function sha256(s) {
   return createHash("sha256").update(s).digest("hex");
 }
 
-// fingerprint is stable across line shifts: it hashes the tool, rule, file and the trimmed text
-// of the flagged line, not the line number.
 export function fingerprint(tool, rule, file, text) {
   return sha256(`${tool}\0${rule}\0${file}\0${(text || "").trim()}`).slice(0, 32);
 }
 
-// firstLine is the line a summary quotes from a tool's output: the first non-empty one, except
-// when the output has a Python traceback: then it is the exception line, the first one after the
-// last traceback header that is not indented like the frames (mutmut prints a progress spinner
-// before the traceback and a second message line after the exception).
 export function firstLine(s, max = 300) {
   const lines = (s || "").trim().split("\n").filter((x) => x.trim());
   let l = lines[0] || "";
@@ -157,10 +146,6 @@ export function firstLine(s, max = 300) {
   return l.length > max ? `${l.slice(0, max - 1)}…` : l;
 }
 
-// errorLine is the line that says why a build tool failed: the first "error..." line (cargo,
-// rustc) or "[ERROR] ..." line (Maven) that is more than the BUILD FAILURE banner. cargo and
-// cargo-llvm-cov print progress and notes first ("Updating crates.io index", "info: ... setting
-// cfg(coverage)"), so the first line of stderr is rarely it.
 export function errorLine(text, max = 300) {
   const lines = (text || "")
     .split("\n")
@@ -178,8 +163,6 @@ export function tryJSON(s) {
   }
 }
 
-// jsonLines parses a stream of JSON objects separated by newlines (or concatenated, as
-// govulncheck -json prints them).
 export function jsonStream(s) {
   const out = [];
   let depth = 0;

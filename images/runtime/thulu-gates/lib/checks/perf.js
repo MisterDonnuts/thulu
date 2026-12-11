@@ -1,9 +1,3 @@
-// perf: benchmarks of base and head on the same machine, interleaved, with a number of rounds
-// fixed before starting. Go benchmarks in the changed packages run with
-// go test -bench (benchstat output saved when installed); any stack can declare perf.command in
-// .thulu/gates.json, timed with hyperfine when installed. Blocks only on a regression that is
-// significant (Mann-Whitney p < alpha) and larger than perf.threshold_pct (10%); a smaller
-// significant regression warns.
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { hostname, loadavg } from "node:os";
@@ -17,7 +11,6 @@ import { exec, fresh, missingTool, newResult, skip, timedOut, use } from "./comm
 
 export const id = "perf";
 
-// parseGoBench reads `go test -bench` output into "pkg Benchmark" -> [ns/op].
 export function parseGoBench(text, into = new Map()) {
   let pkg = "";
   for (const line of text.split("\n")) {
@@ -32,7 +25,6 @@ export function parseGoBench(text, into = new Map()) {
   return into;
 }
 
-// compare turns two sample maps into rows with a verdict each.
 export function compare(base, head, { alpha, thresholdPct }) {
   const rows = [];
   for (const [name, h] of head) {
@@ -75,9 +67,6 @@ function hasBenchmarks(dir) {
 
 const TIME_UNITS = { second: 1e9, millisecond: 1e6, microsecond: 1e3, nanosecond: 1 };
 
-// parseHyperfine returns the wall-clock time of each run, in nanoseconds, from hyperfine's
-// --export-json: results[0].times in seconds up to 1.x, results[0].measurements[] with
-// {time_wall_clock: {value, unit}} in 2.x (schema_version 2).
 export function parseHyperfine(doc) {
   const r = doc?.results?.[0];
   if (Array.isArray(r?.times)) return r.times.map((s) => s * 1e9);
@@ -98,7 +87,6 @@ export async function run(ctx) {
   const alpha = Number(ctx.cfg.perf?.alpha) || 0.05;
   const thresholdPct = Number(ctx.cfg.perf?.threshold_pct) || 10;
 
-  // Go packages with benchmarks among those the diff touches.
   const goJobs = [];
   for (const p of ctx.projects.filter((x) => x.stack === "go")) {
     const pkgs = new Set();
@@ -160,20 +148,17 @@ export async function run(ctx) {
         if (hyperfine) {
           const json = join(raw, `hyperfine-${side}-${r}.json`);
           fresh(json);
-          // --shell sh: hyperfine 2 refuses a command with shell syntax ("&&", which the cd adds
-          // and perf.command may have) unless the shell is chosen; 1.x takes the same flag.
+          // hyperfine 2 refuses shell syntax ("&&") unless --shell is given; 1.x accepts it too.
           const hr = await exec(ctx, res, hyperfine, ["--shell", "sh", "--runs", "2", "--warmup", "1", "--export-json", json, "-n", side, `cd ${shellQuote(root)} && ${command}`], { timeoutMs: remaining });
           if (hr.timedOut) return timedOut(res, budget / 1000, true);
-          // hyperfine stops at the first failing run and writes no times: without this the side
-          // ends up with no samples and the comparison reads "new", which passes.
+          // hyperfine stops at the first failing run and writes no times; without this check the
+          // side has no samples and the comparison passes.
           if (hr.code !== 0) {
             res.status = "error";
             res.summary = t("perf.command_failed", { side, code: hr.code, detail: firstLine(hr.stderr || hr.stdout) || "-" });
             return res;
           }
           const times = parseHyperfine(existsSync(json) ? tryJSON(readFileSync(json, "utf8")) : undefined);
-          // A JSON this parser cannot read would leave the side with no samples, and "too few
-          // samples" passes.
           if (!times.length) {
             res.status = "error";
             res.summary = t("perf.hyperfine_no_times", { side, file: json });

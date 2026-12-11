@@ -17,7 +17,6 @@ func signalsDispatcher(t *testing.T) (*Dispatcher, *Store, *convLauncher, *Task)
 	return d, store, l, tk
 }
 
-// An output dir with the run's report, so the run does not read as one that wrote nothing.
 func reportDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -40,7 +39,6 @@ func eventPayloads(t *testing.T, store *Store, taskID string, kind EventKind) []
 	return out
 }
 
-// The signals recorded on the one auditor run of stage.
 func auditorSignalsOf(t *testing.T, store *Store, taskID string, stage Stage) []string {
 	t.Helper()
 	var found []auditedRun
@@ -138,13 +136,11 @@ func TestSignalsModeAuditsAHighRiskTask(t *testing.T) {
 	}
 }
 
-// The first run after a person relaunched the stage with a reason is audited.
 func TestSignalsModeAuditsTheRunAPersonRelaunched(t *testing.T) {
 	d, store, l, tk := signalsDispatcher(t)
 	ctx := context.Background()
 
 	d.launchStage(ctx, tk, types.StageInProgress, "developer", l.agent, launchOpts{})
-	// The relaunch handler records its event once the run has launched.
 	if err := store.RecordEvent(ctx, tk.ID, EventRelaunchRequested, "", "you@example.com", "",
 		map[string]any{"stage": string(types.StageInProgress), "turns": 20, "comment_id": "c-1"}); err != nil {
 		t.Fatal(err)
@@ -156,7 +152,6 @@ func TestSignalsModeAuditsTheRunAPersonRelaunched(t *testing.T) {
 	}
 }
 
-// In always mode nothing changes: the auditor runs after a clean run and no skip is recorded.
 func TestAlwaysModeAuditsEveryRun(t *testing.T) {
 	d, store, l, tk := auditedDispatcher(t)
 	ctx := context.Background()
@@ -198,7 +193,6 @@ func TestRelaunchedWithReason(t *testing.T) {
 		t.Error("true for a relaunch of another stage")
 	}
 	record(EventRelaunchRequested, "", map[string]any{"stage": string(stage), "comment_id": "c-1"})
-	// The run's own finish is recorded before the auditor decides; it does not hide the relaunch.
 	record(EventAgentRunFinished, "run-1", map[string]any{"stage": string(stage)})
 	if !store.RelaunchedWithReason(ctx, tk.ID, stage, "run-1") {
 		t.Error("false for the first run after a relaunch with a reason")
@@ -208,7 +202,6 @@ func TestRelaunchedWithReason(t *testing.T) {
 	}
 }
 
-// The diff checks read the task branch on the daemon host: gate config, suppressions and size.
 func TestGatherAuditFactsReadsTheBranchDiff(t *testing.T) {
 	r := newLockRig(t)
 	ctx := context.Background()
@@ -233,14 +226,11 @@ func TestGatherAuditFactsReadsTheBranchDiff(t *testing.T) {
 	if scope.State != AuditSignal || !strings.Contains(scope.Detail, ".eslintrc.json") || !strings.Contains(scope.Detail, "src/app.ts") {
 		t.Errorf("scope = %+v", scope)
 	}
-	// src/app.ts (3) and .eslintrc.json (1) are production lines; the spec is a test.
 	if size := checkState(t, checks, AuditCheckDiffSize); size.State != AuditSignal || size.Detail != "4/3 2/20" {
 		t.Errorf("diff_size = %+v, want 4/3 2/20", size)
 	}
 }
 
-// The flow_flags_set the daemon records when the diff adds "ui" has no risk; the spec's high risk
-// still stands after it.
 func TestLatestFlowSpecPassesOverTheUIDiffEvent(t *testing.T) {
 	_, store, _, tk := auditedDispatcher(t)
 	ctx := context.Background()
@@ -257,8 +247,6 @@ func TestLatestFlowSpecPassesOverTheUIDiffEvent(t *testing.T) {
 	}
 }
 
-// Only the skips the run's own agent set call its auditor: a person's skip, or one another agent set
-// in an earlier stage, was checked when it was set.
 func TestGatherAuditFactsTakesTheRunAgentsSkips(t *testing.T) {
 	d, store, _, _ := auditedDispatcher(t)
 	ctx := context.Background()

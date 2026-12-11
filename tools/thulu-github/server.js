@@ -57,8 +57,6 @@ const GITHUB_API_URL = process.env.GITHUB_API_URL || "";
 const PROXY_TABLE = JSON.parse(readFileSync(new URL("./github-proxy.json", import.meta.url), "utf8"));
 const GQL = Object.fromEntries(Object.entries(PROXY_TABLE.graphql).map(([name, doc]) => [name, doc.query]));
 const GITHUB_PROXY_PATH = "/internal/github-proxy";
-// A 409 with this code: the project reaches GitHub through a stored PAT, which a run never
-// receives. Its calls go through the daemon's proxy instead, with the caller's own key.
 const USE_PROXY_CODE = "api.github.errors.use_proxy";
 const DIFF_CAP_BYTES = Number(process.env.DIFF_CAP_BYTES || 80 * 1024);
 const LOG_CAP_BYTES = Number(process.env.LOG_CAP_BYTES || 80 * 1024);
@@ -132,7 +130,6 @@ async function callOctopusCommit(taskId, message) {
 
 // Best-effort: the PR already exists, so a failure here must not fail pr_create (the agent would
 // retry it).
-// The daemon's Handoff fallback still adopts the PR later.
 async function callOctopusRecordPR(taskId, repo, url, number) {
   if (!taskId) return { recorded: false, reason: t("errors.no_task_context") };
   try {
@@ -149,9 +146,8 @@ async function callOctopusRecordPR(taskId, repo, url, number) {
   }
 }
 
-// In a chat the daemon mints repo tokens without contents:write or deployments:write,
-// so pr_merge and deployment_approve go to the daemon (callOctopusHeld) to wait for the person's
-// confirmation.
+// In a chat the daemon mints repo tokens without contents:write or deployments:write, so pr_merge
+// and deployment_approve go through callOctopusHeld to wait for the person's confirmation.
 function chatSession(ctx) {
   return !ctx.taskId && !ctx.projectId;
 }
@@ -960,10 +956,8 @@ function toolsForScope(scope) {
   return TOOLS.filter((t) => allowed.has(t.scope));
 }
 
-// Reviewing pending deployments needs Deployments: write, not an Actions permission.
-// No workflows entry: commit/branch_push hold no token; the daemon adds workflows to its own push.
-// A run's token reads contents by default; GitHub files merging under Contents: write, so only
-// pr_merge asks for it (in a chat pr_merge mints nothing: the daemon holds it).
+// Reviewing pending deployments needs Deployments: write, not an Actions permission. GitHub files
+// merging under Contents: write, so only pr_merge asks for it.
 const TOOL_PERMISSIONS = {
   run_dispatch: "actions:write",
   run_rerun: "actions:write",
@@ -974,8 +968,7 @@ const TOOL_PERMISSIONS = {
 };
 
 // An installation has checks:read only after an owner accepts it; when the mint is refused,
-// pr_checks falls back to Actions runs,
-// the same way githubapp.Resolver.GetPRStatusToken does.
+// pr_checks falls back to Actions runs, as githubapp.Resolver.GetPRStatusToken does.
 const OPTIONAL_PERMISSIONS = new Set(["pr_checks"]);
 
 async function resolveToolToken(req, ctx) {
@@ -991,8 +984,6 @@ async function resolveToolToken(req, ctx) {
 async function resolveToken({ taskId, projectId, repo, tool, permission = TOOL_PERMISSIONS[tool] }) {
   if (!taskId && !projectId && repo) return resolveRepoToken(repo, permission);
   const perms = permission ? `?permissions=${permission}` : "";
-  // A 403 is the daemon refusing the permission (stage grant, a missing approval): its reason is
-  // what the agent needs, not "no token".
   let refused = null;
   if (taskId) {
     try {
@@ -1036,7 +1027,6 @@ async function resolveToken({ taskId, projectId, repo, tool, permission = TOOL_P
   throw new Error(t("errors.no_github_token"));
 }
 
-// The daemon answers this instead of a token when the project's credential is a stored PAT.
 const PROXY = Symbol("github-proxy");
 
 async function usesProxy(r) {
@@ -1067,9 +1057,9 @@ async function resolveRepoToken(repo, permission) {
   throw new Error(t("errors.no_github_token"));
 }
 
-// On a PAT project every call goes to the daemon's proxy with the caller's own key; the daemon
-// adds the PAT after checking the stage grant, the approvals and the repository. A node-id GraphQL
-// document names no repository, so the call says which one in X-Thulu-Repo.
+// On a PAT project every call goes to the daemon's proxy with the caller's key, and the daemon adds
+// the PAT after its checks. A node-id GraphQL document names no repository, so X-Thulu-Repo says
+// which.
 function githubClient(token, repo) {
   if (token !== PROXY) {
     return new Octokit(GITHUB_API_URL ? { auth: token, baseUrl: GITHUB_API_URL } : { auth: token });
@@ -1230,7 +1220,6 @@ function latestReviewStates(reviews) {
   }
   return byLogin;
 }
-
 
 const HANDLERS = {
   commit: async (_octokit, args, ctx) => {
@@ -1826,9 +1815,8 @@ const HANDLERS = {
       per_page: args.per_page ?? 30,
       page: args.page ?? 1,
     };
-    // GitHub's `status` param takes both lifecycle and conclusion values and silently ignores a
-    // `conclusion` param;
-    // translating status:"failure" to completed+conclusion returned green runs. Pass it through.
+    // GitHub's `status` param takes lifecycle and conclusion values and ignores a `conclusion`
+    // param, so pass it through untranslated.
     if (args.status) params.status = args.status;
     const list =
       args.workflow_id != null
@@ -2188,10 +2176,8 @@ const HANDLERS = {
   },
 };
 
-
-// A thread id names no repository, and an installation token reaches every repo the App is
-// installed on:
-// check the thread belongs to args.repo before acting.
+// A thread id names no repository and an installation token reaches every repo the App is installed
+// on: check the thread belongs to args.repo before acting.
 async function setThreadResolved(octokit, args, resolved) {
   const { owner, repo } = parseRepo(args.repo);
   const threadId = String(args.thread_id ?? "").trim();
@@ -2377,14 +2363,12 @@ function buildServer({ taskId, projectId, scope, allowedTools, catalog = false, 
   return server;
 }
 
-// The dashboard stores the list "+"-separated (commas are re-split by the MCP_TOOLS/label
-// encoding), mcp-config.sh sends commas,
-// and a stale agent image may send a raw "+" that decodes as a space.
+// Accept "+" and commas as separators: stale agent images still send "+", which query parsing
+// decodes as a space.
 const TOOL_LIST_SEP = /[\s,+]+/;
 
 const app = express();
-// Do NOT use express.json() globally: SSEServerTransport.handlePostMessage reads the raw request
-// stream and a body parser would consume it first.
+// Do not use express.json(): SSEServerTransport.handlePostMessage reads the raw request stream.
 const transports = new Map();
 
 app.get("/health", (_req, res) => res.json({ ok: true }));

@@ -168,7 +168,7 @@
   gap: var(--s-2);
 }
 
-/* Same tap-area trick as button.css: ::before grows the hit area to --tap-min without resizing the chip. */
+/* ::before grows the hit area to --tap-min without resizing the chip. */
 @media (pointer: coarse) {
   .chip {
     position: relative;

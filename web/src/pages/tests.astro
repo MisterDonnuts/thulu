@@ -12,8 +12,6 @@ import KbdHelp from "../components/KbdHelp.astro";
 import Modal from "../components/Modal.astro";
 import { t } from "../i18n";
 
-// Every sheet in styles/tests/ (base.css, and the collections, review and new sheets as their
-// streams add them) loads through this one glob, so adding a sheet needs no edit here.
 const _sheets = import.meta.glob("../styles/tests/*.css", { eager: true }); // i18n-ignore build glue
 
 const SLUG_SAMPLE = "staging";

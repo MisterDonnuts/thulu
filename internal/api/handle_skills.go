@@ -60,7 +60,6 @@ func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
 	writeDiskSkills(w, r, filepath.Join(s.agentsDir, "skills"))
 }
 
-// _base is loaded for every agent, so it is not a pickable skill.
 func writeDiskSkills(w http.ResponseWriter, r *http.Request, skillsDir string) {
 	entries, err := os.ReadDir(skillsDir)
 	if err != nil {
@@ -282,7 +281,7 @@ const (
 	skillEnforcementAlways   = "always"
 )
 
-// Engines truncate the description engines read before opening a skill (Claude Code at 1024
+// Engines truncate the description they read before opening a skill (Claude Code at 1024
 // characters).
 const skillDescriptionMax = 1024
 
@@ -468,8 +467,6 @@ func (s *Server) handleDeleteSkillFile(w http.ResponseWriter, r *http.Request) {
 	writeStatus(w, "deleted")
 }
 
-// Without ?revoke=1 agents keep the grant, and it ships again if a skill with that name is
-// recreated.
 func (s *Server) handleDeleteSkill(w http.ResponseWriter, r *http.Request) {
 	store, tenant, ok := s.skillStore(w, r)
 	if !ok {
@@ -680,7 +677,6 @@ func (s *Server) handleReadSystemSkillFile(w http.ResponseWriter, r *http.Reques
 	writeText(w, f.Body)
 }
 
-// Operator-only: a system skill change reaches every workspace's next run.
 func (s *Server) systemSkillWriter(w http.ResponseWriter, r *http.Request) (*agentstore.Store, bool) {
 	if !s.requireOperator(w, r, "api.scope.operator_surfaces.system_skills", "api.scope.operator_verbs.change") {
 		return nil, false
@@ -736,7 +732,6 @@ func (s *Server) handlePutSystemSkillFile(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]any{"size": f.Size, "sha256": f.SHA})
 }
 
-// A system skill the binary carries comes back at the next boot.
 func (s *Server) handleDeleteSystemSkill(w http.ResponseWriter, r *http.Request) {
 	store, ok := s.systemSkillWriter(w, r)
 	if !ok {

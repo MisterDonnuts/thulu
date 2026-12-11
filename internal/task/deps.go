@@ -9,16 +9,12 @@ import (
 	stagepkg "github.com/MisterDonnuts/thulu/internal/stage"
 )
 
-// Tasks on a deleted board are judged by the default board's terminals, matching
-// boardState.board(); the two must agree
-// or such tasks block dependents and pin the group sandbox forever. Derived live, not denormalized,
-// because boards are hand-edited.
+// Tasks on a deleted board are judged by the default board's terminals, matching boardState.board();
+// the two must agree or such tasks block dependents and pin the group sandbox forever.
 func (s *Store) notTerminalFrag(alias string) (string, []any) {
 	return s.notInStagesFrag(alias, stagepkg.Registry.Terminals)
 }
 
-// Like notTerminalFrag, with the stages that free the worktree (release_resources) counted as
-// finished too: a group whose tasks all sit in one of them has no more use for its sandbox.
 func (s *Store) notReleasedFrag(alias string) (string, []any) {
 	return s.notInStagesFrag(alias, releasedStages)
 }
@@ -80,7 +76,6 @@ func (s *Store) ghostBoardClause(alias string, known []string, pick func(stagepk
 		alias + "stage IN (" + placeholderList(len(stages)) + "))", args
 }
 
-// n must be >= 1.
 func placeholderList(n int) string { return strings.Repeat("?,", n-1) + "?" }
 
 func stageArgs(stages []Stage) []any {
@@ -241,7 +236,6 @@ func (s *Store) BlockedSummary(ctx context.Context) (map[string]int, error) {
 	return s.blockedSummaryFor(ctx, nil)
 }
 
-// Only the dependent side is filtered; blockers outside the page or on other boards still count.
 func (s *Store) blockedSummaryFor(ctx context.Context, taskIDs []any) (map[string]int, error) {
 	frag, fragArgs := s.notTerminalFrag("t")
 	args := append([]any{string(DepHard)}, fragArgs...)
@@ -277,7 +271,7 @@ func (s *Store) blockedSummaryFor(ctx context.Context, taskIDs []any) (map[strin
 	return out, nil
 }
 
-// Caller must invoke this AFTER the target task's terminal stage is persisted.
+// Caller must invoke this after the target task's terminal stage is persisted.
 func (s *Store) JustUnblockedDependents(ctx context.Context, doneTaskID string) ([]string, error) {
 	frag, fragArgs := s.notTerminalFrag("t2")
 	rows, err := s.db.QueryContext(ctx, s.rb(`

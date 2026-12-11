@@ -103,8 +103,7 @@ func renderArgs(args, ctx map[string]any) (map[string]any, error) {
 }
 
 // Recipe URLs are user-typed and fetched from inside the deployment: netguard refuses loopback,
-// private,
-// metadata and the host's own addresses at connect time and on every redirect.
+// private, metadata and the host's own addresses at connect time and on every redirect.
 // OCTOPUS_EGRESS_ALLOW_PRIVATE_CIDRS opts ranges back in.
 var automationHTTPClient = netguard.NewEgress().Client(30 * time.Second)
 
@@ -145,7 +144,6 @@ func (e *Engine) stepHTTP(ctx context.Context, st *runState, step *Step) (map[st
 		out["json"] = parsed
 	}
 	if resp.StatusCode >= 400 {
-		// Return the body with the error: continue_on_error recipes read it.
 		return out, apperr.New("automation.errors.http_status", "status", resp.StatusCode, "url", req.URL)
 	}
 	return out, nil
@@ -202,8 +200,6 @@ func (e *Engine) buildHTTPRequest(ctx context.Context, st *runState, step *Step)
 	return req, nil
 }
 
-// A non-zero exit is deliberately not an error: recipes react to exit_code via `when` or a
-// condition.
 func (e *Engine) stepScript(ctx context.Context, st *runState, step *Step) (map[string]any, error) {
 	if e.deps.Scripts == nil {
 		return nil, apperr.Unavailable("automation.errors.script_unavailable")
@@ -270,8 +266,6 @@ func (e *Engine) stepQuery(ctx context.Context, st *runState, step *Step) (map[s
 		if err != nil {
 			return nil, err
 		}
-		// The expression language only understands plain map/slice trees, hence the JSON
-		// round-trip.
 		items, err := toAnySlice(tasks)
 		if err != nil {
 			return nil, err
@@ -362,7 +356,6 @@ func (e *Engine) stepTask(ctx context.Context, st *runState, step *Step) (map[st
 		AutomationID:     st.automation.ID,
 		ChainDepth:       st.depth + 1,
 	}
-	// The budget counts agent wake-ups only: a task no agent will pick up is never refused.
 	planned, err := e.deps.Tasks.PlannedAgent(ctx, req)
 	if err == nil && planned != "" {
 		err = e.checkBudget(ctx, st)
@@ -377,8 +370,8 @@ func (e *Engine) stepTask(ctx context.Context, st *runState, step *Step) (map[st
 		e.releaseClaim(ctx, st, fingerprint)
 		return nil, err
 	}
-	// Loop guards look up later events about this task (stage moves, failures) here; without the
-	// row a recipe fires on its own output.
+	// Loop guards look up later events about this task here; without the row a recipe fires on its
+	// own output.
 	logx.Warn(e.store.RecordTaskOrigin(ctx, taskID, st.automation.ID, st.automation.WorkspaceID, req.ChainDepth),
 		"automation.log.record_origin_failed", "task", taskID)
 	if fingerprint != "" {
@@ -409,7 +402,6 @@ func (e *Engine) handleDuplicate(
 	if step.Task.OnDuplicate == DuplicateCreate {
 		return "", false, nil, nil
 	}
-	// The claim is an insert, so two concurrent runs cannot both think they are first.
 	existing, claimed, err := e.store.ClaimFingerprint(ctx, st.automation.ID, st.automation.WorkspaceID, fingerprint, "")
 	if err != nil {
 		return "", false, nil, err
@@ -517,7 +509,6 @@ func (e *Engine) stepMove(ctx context.Context, st *runState, step *Step) (map[st
 	res, err := e.deps.Tasks.MoveTask(ctx, MoveRequest{
 		WorkspaceID: st.automation.WorkspaceID, TaskID: taskID, Stage: step.Move.Stage, BoardID: step.Move.Board,
 		Note: strings.TrimSpace(note), AutomationID: st.automation.ID, ChainDepth: st.depth + 1,
-		// A move into a stage with an agent launches it: the same budget as a task or a mention.
 		BeforeAgent: func(string) error { return e.checkBudget(ctx, st) },
 	})
 	if err != nil {
@@ -547,7 +538,6 @@ func (e *Engine) stepDeployWatch(ctx context.Context, st *runState, step *Step) 
 	return e.deps.Watches.Observe(ctx, st.automation.WorkspaceID, strings.TrimSpace(step.DeployWatch.Watch))
 }
 
-// Enforced before the spend: automations burn the client's model credits unattended.
 func (e *Engine) checkBudget(ctx context.Context, st *runState) error {
 	limit := st.automation.Parsed.Policy.MaxAgentRunsPerDay
 	if limit <= 0 {

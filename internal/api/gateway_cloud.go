@@ -71,8 +71,8 @@ func cloudGatewayTarget(res secrets.ResolvedLLM, base llmgateway.Target) (llmgat
 	if err != nil {
 		return llmgateway.Target{}, err
 	}
-	// With PrivateLink or Private Service Connect the cloud's public name resolves to a private
-	// address, which must stay reachable.
+	// With PrivateLink or Private Service Connect the cloud's public name resolves to a private address,
+	// which must stay reachable.
 	base.Upstream, base.AllowPrivate = upstream, allowPrivate
 	return base, nil
 }

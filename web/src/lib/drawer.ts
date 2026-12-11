@@ -83,7 +83,7 @@ function writeWidth(key: string | undefined, w: number | null): void {
     if (w === null) localStorage.removeItem(key);
     else localStorage.setItem(key, String(w));
   } catch {
-    // Storage off (a private window): the width lasts until reload.
+    // Storage off: the width lasts until reload.
   }
 }
 

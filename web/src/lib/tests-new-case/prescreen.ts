@@ -1,6 +1,3 @@
-// Nuevo caso before the agent starts: what to check, where and with which test account, plus the
-// cases this person left unfinished.
-
 import { t } from "../../i18n";
 import { api } from "../api";
 import {
@@ -43,7 +40,6 @@ export const WHAT_MAX = 4000;
 
 const runes = (s: string): number => [...s].length;
 
-// The test case's text as the agent reads it: title, steps, then what makes it pass.
 export function prefillFrom(tc: Pick<TestCase, "title" | "steps" | "expected">): string {
   const parts = [tc.title.trim(), tc.steps.trim()];
   if (tc.expected.trim())
@@ -57,13 +53,9 @@ const TITLE_MAX = 60;
 
 export interface TaskRef {
   text: string;
-  // The task's title, which the line quotes; a key or a short id goes bare.
   titled: boolean;
 }
 
-// How a person names the task the case starts from: the ticket key its title leads with
-// ("SHOP-9001: …", the daemon's task_key rule), else its title, else the six characters of its id
-// the board shows when the title could not be read.
 export function taskRef(taskId: string, title = ""): TaskRef {
   const name = title.trim();
   const key = TASK_KEY.exec(name)?.[0];
@@ -75,15 +67,12 @@ export function taskRef(taskId: string, title = ""): TaskRef {
   return { text: taskId.slice(0, 6), titled: false };
 }
 
-// "From TC-4 of “Dark mode”." under the title of a case that starts from a task's test case.
 export function fromLine(tcKey: string, ref: TaskRef): string {
   return ref.titled
     ? t("tests.new.prescreen.from_titled", { tc: tcKey, task: ref.text })
     : t("tests.new.prescreen.from", { tc: tcKey, task: ref.text });
 }
 
-// Sandboxes are out (the agent would need the whole task's branch), and so is any env the case
-// could not run on.
 export function pickableEnvs(envs: readonly Environment[], projectId: string): Environment[] {
   const pid = projectId === "none" ? "" : projectId;
   return envs.filter((e) => envKind(e) !== "sandbox" && caseRunsOn(pid, e));
@@ -129,7 +118,6 @@ function unfinishedHTML(list: readonly OpenRecording[], ctx: TestsCtx): string {
   const rows = list
     .map((r) => {
       const title = r.case.title || t("tests.new.prescreen.untitled");
-      // Separate parts: the dots between them (and before the first) come from the CSS.
       const meta = [r.environment?.label ?? "", whenShort(r.created_at)]
         .filter(Boolean)
         .map((part) => `<span>${esc(part)}</span>`)
@@ -171,7 +159,6 @@ function accountOptionsHTML(options: readonly AccountOption[], selected: string)
     .join("");
 }
 
-// Older daemons may send no list at all.
 interface AgentsResponse {
   agents: RecordingAgents["agents"] | null;
   auto: string;
@@ -200,7 +187,6 @@ async function load(ctx: TestsCtx): Promise<Loaded> {
       : Promise.resolve([] as AccountRequest[]),
     api.get<AgentsResponse>("/evidence/recording-agents").then(
       (r) => ({ agents: r.agents ?? [], auto: r.auto }),
-      // Older daemons lack the list; the automatic pick still works.
       () => null,
     ),
     listOpenRecordings(pid).then(
@@ -443,7 +429,7 @@ export function mountPrescreen(host: HTMLElement, ctx: TestsCtx): Mounted {
 
   return {
     destroy() {
-      // ctx.signal aborts on unmount and drops every listener above.
+      // ctx.signal drops the listeners on unmount.
     },
     isDirty: () => false,
   };

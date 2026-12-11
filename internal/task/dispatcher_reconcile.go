@@ -12,8 +12,8 @@ import (
 )
 
 // Idempotent through the finish event postStageRun writes. The Kubernetes janitor re-runs it before
-// every sweep, which is safe only because
-// the kube launcher's scan leaves out pods a live exit watch still owns.
+// every sweep, which is safe only because the kube launcher's scan leaves out pods a live exit
+// watch still owns.
 func (d *Dispatcher) Reconcile(ctx context.Context) {
 	d.reconcileMu.Lock()
 	defer d.reconcileMu.Unlock()
@@ -45,8 +45,6 @@ func (d *Dispatcher) reconcileExit(ctx context.Context, e ExitedTaskAgent) recon
 		return d.replayOrphan(ctx, e, taskID, d.store.HasFinishEventForInstance, func() {
 			log.Printf("[task] %s", i18n.Log("task.log.reconcile_replay_stage",
 				"instance", e.InstanceID, "task", taskID, "stage", stage, "code", e.ExitCode))
-			// The launch-kind label is how a replay knows the run's kind; without it an orphaned
-			// continuation is audited and advances the task.
 			kind := ParseLaunchKind(string(e.LaunchKind))
 			post := kind.postRunOpts()
 			post.TaskStage = d.replayTaskStage(ctx, taskID, e.InstanceID, kind)
@@ -79,7 +77,6 @@ func (d *Dispatcher) replayOrphan(ctx context.Context, e ExitedTaskAgent, taskID
 	if _, err := d.store.Get(ctx, taskID); err != nil {
 		return reconcileTaskGone
 	}
-	// Before the replay reports the run: what it left in the sandbox dies first.
 	d.reapRunSandbox(ctx, taskID, e.InstanceID)
 	replay()
 	return reconcileProcessed
@@ -118,9 +115,6 @@ func (d *Dispatcher) ReconcileDone(ctx context.Context) {
 			d.cleanupDoneTask(ctx, &tasks[i])
 			cleaned++
 		case info.ReleaseResources:
-			// A daemon that died between the move and the release left them behind. One that did
-			// release keeps its release agent's sessions and sandbox: freeing again on every restart
-			// would cut a release waiting on its deploy approval off its own session.
 			if d.groupAlreadyReleased(ctx, &tasks[i]) {
 				continue
 			}
@@ -168,9 +162,6 @@ func InstanceStage(instanceID string) (Stage, bool) {
 	return "", false
 }
 
-// replayTaskStage is the task's stage when the replayed run was launched. Runs recorded before the
-// run-started event carried it read as their own stage, except a continuation, which runs another
-// stage's agent: it reads as the task's stage now, and only a newer run on the task outlives it.
 func (d *Dispatcher) replayTaskStage(ctx context.Context, taskID, instanceID string, kind LaunchKind) Stage {
 	if s := d.store.RunTaskStage(ctx, instanceID); s != "" {
 		return s
@@ -190,7 +181,6 @@ func parseTaskInstanceID(instanceID string) (taskID string, stage Stage, ok bool
 
 // Must match the instance ids launchStage and the auditor launch mint.
 func parseStageInstanceID(instanceID, anchor string) (taskID string, stage Stage, ok bool) {
-	// Last occurrence: an agent name may contain the anchor, the task id and stage after it cannot.
 	idx := strings.LastIndex(instanceID, anchor)
 	if idx < 0 {
 		return "", "", false

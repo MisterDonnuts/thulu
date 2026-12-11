@@ -16,26 +16,20 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// The auditor runs in its own container with its own run key, read-only repos and no tools.
-// Read its verdict only from its own output dir or its key's report, never from the agent's output.
+// Read the auditor's verdict only from its own output dir or its key's report, never from the
+// agent's output.
 
-// Persisted in the auditor_run_started event payload; Reconcile finishes the stage from it after a
-// restart.
 type auditedRun struct {
-	Agent     string `json:"agent"`
-	Instance  string `json:"instance"`
-	OutputDir string `json:"output_dir"`
-	Exit      int    `json:"exit"`
-	NoAdvance bool   `json:"no_advance,omitempty"`
-	// The checks that called the auditor in signals mode; empty when it runs after every run.
-	Signals []string `json:"signals,omitempty"`
+	Agent     string   `json:"agent"`
+	Instance  string   `json:"instance"`
+	OutputDir string   `json:"output_dir"`
+	Exit      int      `json:"exit"`
+	NoAdvance bool     `json:"no_advance,omitempty"`
+	Signals   []string `json:"signals,omitempty"`
 }
 
 const auditInstanceAnchor = "-audit-"
 
-// wantsAudit decides whether the agent's auditor looks at the run. In signals mode it runs the
-// checks (auditSignals) and, when none fires, records auditor_skipped and lets the stage go on as
-// if the auditor had said continue; the signals that fired ride along in run.Signals.
 func (d *Dispatcher) wantsAudit(ctx context.Context, t *Task, stage Stage, run *auditedRun, opts postRunOpts,
 	facts auditFacts,
 ) (*types.AgentType, bool) {
@@ -65,12 +59,9 @@ func (d *Dispatcher) wantsAudit(ctx context.Context, t *Task, stage Stage, run *
 	return nil, false
 }
 
-// gatherAuditFacts adds what postStageRun does not already hold: the task's risk and skips, a
-// person's relaunch, and the branch diff of every project whose worktree is on the daemon host.
 func (d *Dispatcher) gatherAuditFacts(ctx context.Context, t *Task, stage Stage, run *auditedRun, spec *types.AuditorSpec, f *auditFacts) {
 	f.Risk, _ = d.store.LatestFlowSpec(ctx, t.ID)
 	f.PersonRelaunch = d.store.RelaunchedWithReason(ctx, t.ID, stage, run.Instance)
-	// Re-read: the run's flags.yaml may have set skips after postStageRun read the task.
 	cur := t
 	if fresh, err := d.store.Get(ctx, t.ID); err == nil && fresh != nil {
 		cur = fresh
@@ -89,7 +80,6 @@ func (d *Dispatcher) gatherAuditFacts(ctx context.Context, t *Task, stage Stage,
 	owner := cur.SandboxRootID()
 	for _, pid := range cur.ProjectIDs {
 		if d.projectRunsOnRunner(ctx, pid) {
-			// The code lives on a machine: the daemon has no copy to diff.
 			diff.Unread = "runner"
 			continue
 		}
@@ -109,8 +99,6 @@ func (d *Dispatcher) gatherAuditFacts(ctx context.Context, t *Task, stage Stage,
 	f.Diff = diff
 }
 
-// The agent as its auditor runs it on stage. On another engine nothing tied to the agent's engine
-// carries over: its model, effort and image would not fit, and its bound profile holds the wrong key.
 func (d *Dispatcher) auditorAgentType(ctx context.Context, workspaceID string, agentType *types.AgentType, stage Stage) *types.AgentType {
 	eng := agentType.Auditor.EngineForStage(string(stage))
 	if eng == "" || eng == d.runEngine(ctx, workspaceID, agentType, agentType.Name) {
@@ -153,8 +141,8 @@ func (d *Dispatcher) launchAuditor(ctx context.Context, t *Task, stage Stage, ag
 	agentType = d.auditorAgentType(ctx, t.WorkspaceID, agentType, stage)
 	env := buildAuditorEnv(t, stage, instanceID, d.agentBaseURL, agentType, run)
 	runKeyID := d.mintRunKey(ctx, env, t, auditorRunScope(t, stage, agentType, run.Agent))
-	// Callers must have released the slot before calling failed. Returns true: an audit that was
-	// asked for and could not run must not let the task through as if it had passed.
+	// Callers release the slot first. Returns true: an audit that was asked for and could not run
+	// must not let the task through.
 	failed := func(err error) bool {
 		d.revokeRunKey(ctx, runKeyID)
 		d.systemComment(ctx, t.ID, NoteOf("task.comments.auditor_launch_failed",
@@ -167,8 +155,6 @@ func (d *Dispatcher) launchAuditor(ctx context.Context, t *Task, stage Stage, ag
 		return failed(err)
 	}
 	wtMounts, _ := d.buildStageMounts(ctx, t, stage)
-	// The audited run's stage: the claim refuses if the task left it, or if another run started
-	// on it, while the auditor waited to launch.
 	audited := *t
 	audited.Stage = stage
 	claim := &heldClaim{}
@@ -198,13 +184,10 @@ func (d *Dispatcher) launchAuditor(ctx context.Context, t *Task, stage Stage, ag
 		},
 	})
 	if errors.Is(err, errRoomDropped) {
-		// Return true: finishing the stage here would move a task somebody already moved.
 		d.revokeRunKey(ctx, runKeyID)
 		return true
 	}
 	if isRunBusy(err) || errors.Is(err, errLaunchStale) {
-		// The task moved on while the audited run finished: nothing is left to certify, and the
-		// stage it is in now may have an agent waiting for this run.
 		d.revokeRunKey(ctx, runKeyID)
 		if cur, gerr := d.store.GetRow(ctx, t.ID); gerr == nil {
 			d.discardOutlivedRun(ctx, cur, outlivedRun{Stage: stage, Agent: run.Agent, Instance: run.Instance, Exit: run.Exit})
@@ -216,8 +199,6 @@ func (d *Dispatcher) launchAuditor(ctx context.Context, t *Task, stage Stage, ag
 	}
 	containerID, instID, outputDir := started.containerID, started.instanceID, started.outputDir
 
-	// Only while the task still sits in the audited stage: pointing a moved task at the auditor
-	// hid the run that works on it now. finishAudit sees the move either way.
 	_, updErr := d.store.UpdateIfStage(ctx, t.ID, stage, Patch{CurrentRunID: &containerID, CurrentInstance: &instID})
 	logx.Warn(updErr, "task.log.point_task_at_auditor", "task", t.ID)
 	claim.done()
@@ -281,7 +262,6 @@ func (d *Dispatcher) finishAudit(
 	}
 	verdict := d.auditorVerdict(ctx, taskID, instanceID, outputDir)
 	if verdict.Verdict == "" {
-		// The stage was meant to pass through its auditor, so a run with no verdict cannot move it on.
 		note := NoteOf("task.comments.auditor_no_verdict",
 			"stage", d.stageNote(t, stage), "code", exitCode, "instance", instanceID)
 		wsID := ""
@@ -297,8 +277,6 @@ func (d *Dispatcher) finishAudit(
 
 func canceledExit(code int) bool { return code == 130 || code == 143 }
 
-// A *.posted marker means the container uploaded the file itself (pods); otherwise the daemon posts
-// it from the dir (Docker).
 func (d *Dispatcher) postAuditArtifacts(ctx context.Context, taskID, instanceID, outputDir string) {
 	if _, err := os.Stat(filepath.Join(outputDir, "feedback.posted")); err != nil {
 		if body, ok := readFile(outputDir, "feedback.md"); ok {

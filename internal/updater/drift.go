@@ -9,18 +9,14 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/initwizard"
 )
 
-// Versions is what each copy of Thulu on this machine runs: the CLI answering, the other CLIs on
-// the PATH, the runner service's binary and the stack's daemon.
 type Versions struct {
-	Self    string
-	Copies  []clicopy.Copy
-	Service *clicopy.Copy
-	// Empty when there is no install here or its daemon does not answer.
+	Self     string
+	Copies   []clicopy.Copy
+	Service  *clicopy.Copy
 	Stack    string
 	StackURL string
 }
 
-// ReadVersions asks every copy for its version. root is the install, or "" for none.
 func ReadVersions(ctx context.Context, self, root string, ops *CLIOps) Versions {
 	if ops == nil {
 		ops = defaultCLIOps()
@@ -55,7 +51,6 @@ func ReadVersions(ctx context.Context, self, root string, ops *CLIOps) Versions 
 	return v
 }
 
-// sayDrift warns, after `update -check`, about copies of Thulu on another version.
 func (u *updateRun) sayDrift(ctx context.Context) {
 	if !u.opts.SyncCLI {
 		return
@@ -65,7 +60,6 @@ func (u *updateRun) sayDrift(ctx context.Context) {
 	}
 }
 
-// Drift lists, one line each, the copies that run another version than this CLI.
 func (v Versions) Drift() []string {
 	var out []string
 	for _, c := range v.Copies {

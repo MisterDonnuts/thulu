@@ -213,8 +213,6 @@ func (p *Prompter) YesNo(label string, def bool) (bool, error) {
 	if def {
 		hint = i18n.Text("initwizard.prompts.yes_no_default_yes")
 	}
-	// Re-ask on an answer that is neither yes nor no: reading it as "no" turned a mistyped "yes"
-	// into a decision nobody made.
 	for {
 		fmt.Fprintf(p.out, "   %s [%s]: ", label, hint)
 		answer, err := p.readLine()

@@ -1,39 +1,10 @@
-# Thulu — daemon-in-container with sibling agent launching.
-#
-# Development stack. `make up` builds and starts it
-# (alongside tools/docker-compose.yml). The daemon runs ENTIRELY in a container
-# (no host-side daemon, no host-path bind mounts for agent workspaces); there is
-# no supported host-process path. Agents are launched as sibling containers via
-# the Docker socket. File delivery between daemon and agents is container-native:
-#   - assets (entrypoint, snippets, skills, tools, prompts) → CopyToContainer
-#   - worktrees (live, bidirectional) → shared named volume with subpath
-#   - outputs → CopyFromContainer at exit
-#
-# Usage:
-#   docker compose -f deploy/docker-compose.daemon.yml up --build -d
-#   docker compose -f deploy/docker-compose.daemon.yml logs -f octopus
-#   docker compose -f deploy/docker-compose.daemon.yml down
-#
-# Tear down + wipe state:
-#   docker compose -f deploy/docker-compose.daemon.yml down -v
-#
-# Pair with `tools/docker-compose.yml` for the MCP services (thulu-github,
-# thulu-browser, octopus-api, thulu-cloud, thulu-figma). The daemon serves
-# thulu-sandbox itself at /sandbox/sse, so it is NOT a separate container.
-#
-# Needs deploy/.env with OCTOPUS_JWT_SECRET, OCTOPUS_API_KEY and
-# OCTOPUS_PG_PASSWORD (`openssl rand -hex 32` for each). There are no committed
-# fallbacks: a default in this file is a credential every checkout shares.
-#
-# Network: agents launched by the daemon join the `octopus-agents` network
-# (OCTOPUS_AGENT_NETWORK), which tools/docker-compose.yml joins too. There
-# they reach the daemon at http://octopus:8585 and each MCP server at
-# http://<name>:3000/sse. The daemon's own port is published on loopback for
-# the dashboard and the CLI.
+# Development stack (`make up`); agents run as sibling containers via the
+# Docker socket. Needs deploy/.env with OCTOPUS_JWT_SECRET, OCTOPUS_API_KEY and
+# OCTOPUS_PG_PASSWORD: no committed fallbacks, a default here is a credential
+# every checkout shares. Pair with tools/docker-compose.yml for the MCP services.
 
-# Log rotation for every service. Docker's json-file driver otherwise keeps a
-# container's whole output for as long as the container exists, and the
-# daemon's log alone grows without bound on a busy install.
+# Log rotation: Docker's json-file driver otherwise keeps a container's whole
+# output for as long as the container exists.
 x-logging: &default-logging
   driver: json-file
   options:
@@ -53,25 +24,16 @@ services:
     image: octopus-daemon:latest
     container_name: octopus-daemon
     restart: unless-stopped
-    # No `init: true`: the image's ENTRYPOINT already starts tini as PID 1
-    # (deploy/Dockerfile), and Docker's init on top would nest a second one.
-    # Memory cap on the daemon process itself. The sandboxes have their own
-    # 6GB cgroup (internal/sandbox/manager.go); without this a runaway
-    # goroutine or pathological query could eat the entire host VM. 4GB is
-    # generous for the Go process + Postgres client pool; tune up if
-    # /health/ready starts OOM-killing.
+    # No `init: true`: the image's ENTRYPOINT already starts tini as PID 1.
+    # Memory cap on the daemon process; sandboxes have their own cgroup.
     mem_limit: 4g
-    # Run as root so the daemon can access /var/run/docker.sock. The base image
-    # creates an unprivileged `octopus` user for production deployments where
-    # the daemon doesn't manage local containers; the launching-sibling-agents
-    # flow requires Docker API access, which is root-equivalent on the host
-    # regardless of which uid is inside the container. Override per-environment
-    # if you wire `group_add` to the host's `docker` gid.
+    # Root so the daemon can use /var/run/docker.sock: Docker API access is
+    # root-equivalent on the host whatever the uid. Wire `group_add` to the host's
+    # docker gid to run unprivileged.
     user: "0:0"
     environment:
-      # Tells the daemon to share `octopus-data` with launched agents via
-      # `mount.TypeVolume` + `VolumeOptions.Subpath` (Docker API ≥1.45). This
-      # is what makes worktrees live bidirectionally without bind mounts.
+      # Agents get octopus-data through volume subpath mounts (Docker API >= 1.45),
+      # so worktrees stay live without bind mounts.
       OCTOPUS_DATA_VOLUME: octopus-data
       DOCKER_HOST: unix:///var/run/docker.sock
       # A stable JWT secret is required: a generated one invalidates sessions
@@ -85,15 +47,12 @@ services:
       # will fail their next API call.
       OCTOPUS_API_KEY: ${OCTOPUS_API_KEY:?set OCTOPUS_API_KEY in deploy/.env}
       OCTOPUS_LOG_FORMAT: text
-      # Update checks (docs/upgrade-guide.md): the daemon only reports what
-      # is available; `thulu update` installs it.
+      # The daemon only reports available updates; `thulu update` installs them.
       OCTOPUS_UPDATE_SOURCE: ${OCTOPUS_UPDATE_SOURCE:-github}
       OCTOPUS_UPDATE_CHANNELS: ${OCTOPUS_UPDATE_CHANNELS:-stable}
       OCTOPUS_UPDATE_INTERVAL: ${OCTOPUS_UPDATE_INTERVAL:-12h}
       OCTOPUS_UPDATE_GITHUB_TOKEN: ${OCTOPUS_UPDATE_GITHUB_TOKEN:-}
       OCTOPUS_PUBLIC_HOST: host.docker.internal
-      # Agents join the network the MCP containers are on and call back into
-      # the daemon by service name.
       OCTOPUS_AGENT_NETWORK: ${OCTOPUS_AGENT_NETWORK:-octopus-agents}
       OCTOPUS_AGENT_BASE_URL: http://octopus:8585
       # Model calls go through the daemon's LLM gateway, which holds the
@@ -119,18 +78,13 @@ services:
       # These act on Thulu for the calling agent, so they get its run key.
       OCTOPUS_MCP_FORWARD_CREDENTIAL: ${OCTOPUS_MCP_FORWARD_CREDENTIAL:-octopus-api,thulu-github,thulu-browser,thulu-cloud,thulu-figma}
     volumes:
-      # Repo mount: the daemon reads build assets (images/, tools/) from here.
-      # Agent definitions, prompts and skills live in Postgres and reach each
-      # run through GET /run/bundle. A fresh install starts with none: create
-      # them on /agents or `thulu agents import`.
-      # The path is daemon-internal: no host-path coupling at the Docker daemon
-      # side, because we never bind-mount these into agent containers.
+      # Repo mount: the daemon reads build assets (images/, tools/) from here. It is
+      # never bind-mounted into agent containers.
       - ..:/workspace:cached
       # Shared data volume: project worktrees and run outputs. Postgres lives
       # in the `pg` service. Mounted into each agent at /workspace/projects/<name>
       # via subpath.
       - octopus-data:/data
-      # Required to launch sibling containers via the Docker API.
       - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "127.0.0.1:8585:8585"
@@ -157,11 +111,8 @@ services:
       POSTGRES_DB: ${OCTOPUS_PG_DB:-octopus}
     volumes:
       - octopus-pg:/var/lib/postgresql/data
-    # Published on loopback 5433 so host tooling reaches the same DB at
-    # localhost:5433 — the repo-wide convention. The daemon itself connects
-    # in-network via pg:5432. The Go test suite's default DSN
-    # (internal/testpg) uses password `octopus`: set OCTOPUS_PG_PASSWORD to
-    # that on a throwaway dev box, or point OCTOPUS_TEST_POSTGRES_DSN here.
+    # Loopback 5433 so host tooling reaches the same DB; the daemon uses pg:5432.
+    # The Go tests' default DSN (internal/testpg) uses password `octopus`.
     ports:
       - "127.0.0.1:${OCTOPUS_PG_HOST_PORT:-5433}:5432"
     networks:

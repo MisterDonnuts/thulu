@@ -15,14 +15,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// ListedMCP is one line of `claude mcp list`: a server claude would load here, and its health.
 type ListedMCP struct {
 	Name   string
 	Target string
 	Status string
 }
 
-// Health statuses `claude mcp list` prints, by the words they start with.
 const (
 	mcpConnected = "connected"
 	mcpNeedsAuth = "needs_auth"
@@ -33,8 +31,6 @@ const (
 	mcpUnknown   = "unknown"
 )
 
-// parseMCPList reads lines like "claude.ai Slack: https://… - ✔ Connected". A line without a
-// health status is not a server (a header or a warning).
 func parseMCPList(out []byte) []ListedMCP {
 	var list []ListedMCP
 	for _, line := range strings.Split(string(out), "\n") {
@@ -72,7 +68,6 @@ func mcpHealth(status string) string {
 	return mcpUnknown
 }
 
-// `claude mcp list` connects to every server to report its health; slow servers take seconds.
 const mcpListTimeout = time.Minute
 
 var listMCPs = func(ctx context.Context, env []string, dir string) ([]ListedMCP, error) {
@@ -88,8 +83,6 @@ var listMCPs = func(ctx context.Context, env []string, dir string) ([]ListedMCP,
 	return parseMCPList(out.Bytes()), nil
 }
 
-// A machine's servers change when its owner adds one; ten minutes keeps a run from paying for the
-// health check of every server each time.
 const mcpListTTL = 10 * time.Minute
 
 type mcpListCache struct {
@@ -115,22 +108,17 @@ func (c *mcpListCache) get(ctx context.Context, env []string, dir string) ([]Lis
 	return list, nil
 }
 
-// runTools is how a run reaches the machine's tooling, as the claude script reads it from the env.
 type runTools struct {
-	mode string
-	// The selected servers' definitions, written for this run.
+	mode       string
 	mcpFile    string
 	connectors bool
 	deny       []string
 	bypassOff  bool
 	allowed    []string
-	// For the task: what the person has to act on.
-	warnings []string
-	// For the run's log only.
-	notes []string
+	warnings   []string
+	notes      []string
 }
 
-// thuluServers are the MCPs the daemon wired into the job ("octopus-api@write" is octopus-api).
 func thuluServers(mcpTools string) []string {
 	var out []string
 	for _, e := range strings.Split(mcpTools, ",") {
@@ -157,9 +145,6 @@ func (j *job) planTools(ctx context.Context) (runTools, error) {
 	return t, nil
 }
 
-// selectTools writes the selected servers' definitions for the run and, when connectors are
-// selected, the deny rules that keep every other server of the machine out. It returns the names
-// selected.
 func (j *job) selectTools(ctx context.Context, cfg *Config, t *runTools, thulu []string) ([]string, error) {
 	sel, err := cfg.Selection()
 	if err != nil {
@@ -188,8 +173,6 @@ func (j *job) selectTools(ctx context.Context, cfg *Config, t *runTools, thulu [
 	return selected, nil
 }
 
-// permissions handles a policy that turns bypass off: the run then gets allowed_tools plus every
-// tool of the servers it was given, and nothing else.
 func (t *runTools) permissions(pol Policy, allowedTools, servers []string) {
 	if !pol.BypassDisabled {
 		return
@@ -207,8 +190,6 @@ func (t *runTools) permissions(pol Policy, allowedTools, servers []string) {
 		"tools", strings.Join(allowedTools, ", ")))
 }
 
-// denyUnselected names, as deny rules, every server claude lists on this machine that is neither
-// Thulu's nor in keep.
 func (j *job) denyUnselected(ctx context.Context, keep []string) ([]string, error) {
 	env := envList(loginEnv(j.spec.Env["ENGINE"]))
 	list, err := j.r.mcpList.get(ctx, env, j.root)
@@ -243,7 +224,6 @@ func (t runTools) env(m map[string]string) {
 	}
 }
 
-// LocalMCPDef builds the definition `thulu runner mcp add` writes from its flags.
 func LocalMCPDef(command string, args []string, url, kind string, headers, env map[string]string) (json.RawMessage, error) {
 	def := map[string]any{}
 	switch {

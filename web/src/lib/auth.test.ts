@@ -6,7 +6,6 @@ interface Route {
   headers?: Record<string, string>;
 }
 let routes: Record<string, Route>;
-// Answers served before the route's steady answer, in order.
 let queued: Partial<Record<string, Route[]>>;
 let calls: string[];
 let location: {

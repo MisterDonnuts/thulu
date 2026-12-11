@@ -171,12 +171,11 @@ export async function pickedFromDrop(items: DataTransferItemList): Promise<Picke
     }
     if (!entry.isDirectory) return;
     if (skipFolder(rel)) {
-      // Stand-in file so classifyPath/planUpload report the skipped folder.
       out.push({ path: rel + "/.skipped", file: new Blob() });
       return;
     }
     const reader = (entry as FileSystemDirectoryEntry).createReader();
-    // readEntries returns batches (100 in Chrome); keep reading until it returns none.
+    // readEntries returns batches; keep reading until it returns none.
     for (;;) {
       const batch = await new Promise<FileSystemEntry[]>((res, rej) =>
         reader.readEntries(res, rej),

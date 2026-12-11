@@ -16,21 +16,17 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// What the runner keeps track of to clean up after runs that are no longer running: the records in
-// <WorkDir>/active, the pid files in the run and chat folders, and the THULU_RUN_ID every process of
-// a run carries. Folder existence alone never decides anything, and a folder or record goes only
-// once nothing of its run is left running.
+// Cleanup decides by the records in <WorkDir>/active, the pid files and the THULU_RUN_ID every run
+// process carries, never by folder existence alone; a folder or record goes only once nothing of
+// its run is running.
 
-// How often the janitor looks for what ended runs left behind.
 var janitorEvery = time.Minute
 
-// The kinds of folder a run lives in.
 const (
 	kindRun  = "run"
 	kindChat = "chat"
 )
 
-// running tells whether this runner process is running the job.
 func (r *Runner) running(id string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -77,7 +73,6 @@ func (r *Runner) sweepAll(ctx context.Context) {
 	r.pruneMirrors(ctx)
 }
 
-// janitor sweeps every interval, and at once when the wall clock shows the machine slept.
 func (r *Runner) janitor(ctx context.Context, every time.Duration) {
 	check := max(every/12, 10*time.Millisecond)
 	t := time.NewTicker(check)
@@ -105,7 +100,6 @@ func (r *Runner) janitor(ctx context.Context, every time.Duration) {
 	}
 }
 
-// sweep kills what runs that are no longer running left, then removes their folders and records.
 // Marked processes go first: a folder may only go once its run has nothing left running.
 func (r *Runner) sweep(ctx context.Context, startup bool) {
 	if r.cfg.WorkDir == "" {
@@ -173,8 +167,6 @@ func (r *Runner) mark(procs procOS, pid int) runMark {
 	return runMark{job: job, root: root}
 }
 
-// kindOf tells whether root is one of this runner's run folders (kindRun) or chat folders
-// (kindChat); empty for anything else, which the sweep never removes.
 func (r *Runner) kindOf(root string) string {
 	if root == "" || filepath.Base(root) == "." || filepath.Base(root) == ".." {
 		return ""
@@ -188,8 +180,6 @@ func (r *Runner) kindOf(root string) string {
 	return ""
 }
 
-// sweepMarked kills every process of this work dir's runs whose run this runner is not running. A
-// marked process's descendants go with it.
 func (r *Runner) sweepMarked(ctx context.Context, skip func(procInfo) bool) {
 	procs := r.procOS()
 	list, err := procs.list()
@@ -244,8 +234,6 @@ func (r *Runner) recordPath(jobID string) string {
 	return filepath.Join(r.cfg.WorkDir, activeDir, unsafeName.ReplaceAllString(jobID, "_")+".json")
 }
 
-// sweepRecords kills what every record of a job this runner is not running names, then removes the
-// job's folder and the record.
 func (r *Runner) sweepRecords(ctx context.Context, startup bool, skip func(procInfo) bool) {
 	dir := filepath.Join(r.cfg.WorkDir, activeDir)
 	entries, err := os.ReadDir(dir)
@@ -266,7 +254,6 @@ func (r *Runner) sweepRecords(ctx context.Context, startup bool, skip func(procI
 			continue
 		}
 		if err != nil {
-			// Nothing to find its processes by; the markers still name them.
 			logx.Warn(err, "hostrun.log.record_unreadable", "path", file)
 			removeFile(file)
 			continue
@@ -287,8 +274,6 @@ func readRecord(file string) (runRecord, error) {
 	return rec, nil
 }
 
-// sweepRunFolders handles the run folders no record names: a run from before records, or one whose
-// record went with a crash. Its pid file finds its process group.
 func (r *Runner) sweepRunFolders(ctx context.Context, startup bool, skip func(procInfo) bool) {
 	runsDir := filepath.Join(r.cfg.WorkDir, "runs")
 	entries, err := os.ReadDir(runsDir)
@@ -300,7 +285,6 @@ func (r *Runner) sweepRunFolders(ctx context.Context, startup bool, skip func(pr
 			continue
 		}
 		if _, err := os.Stat(r.recordPath(e.Name())); err == nil {
-			// sweepRecords kept it: something of the run still runs.
 			continue
 		}
 		root := filepath.Join(runsDir, e.Name())
@@ -309,8 +293,6 @@ func (r *Runner) sweepRunFolders(ctx context.Context, startup bool, skip func(pr
 	}
 }
 
-// sweepChatFolders handles a chat whose last turn left its pid file: the runner died during the turn.
-// The folder and the session stay for the chat's next turn.
 func (r *Runner) sweepChatFolders(ctx context.Context, skip func(procInfo) bool) {
 	entries, err := os.ReadDir(r.cfg.chatsDir())
 	if err != nil {
@@ -333,8 +315,6 @@ func (r *Runner) sweepChatFolders(ctx context.Context, skip func(procInfo) bool)
 // the second.
 const pidFileSlack = 2 * time.Second
 
-// pidFileRecord rebuilds what a record would say about the run in root from its pid file: the run
-// started when the file was written.
 func (r *Runner) pidFileRecord(ctx context.Context, job, kind, root string) runRecord {
 	rec := runRecord{Job: job, Kind: kind, Root: root}
 	if info, err := os.Stat(filepath.Join(root, pidFile)); err == nil {
@@ -344,11 +324,8 @@ func (r *Runner) pidFileRecord(ctx context.Context, job, kind, root string) runR
 	return rec
 }
 
-// pidFileLeader reads the leader a run left in root's pid file: the live process when its command
-// line still names root, the bare pid when it is gone and its group lives on (no new process gets a
-// pid equal to a live group id), nothing when the pid now belongs to another process or the run
-// started before the machine booted. With the bare pid, its Start is when the run started, so the
-// group's processes older than the run stay out.
+// A gone leader's bare pid stays usable while its group lives on: no new process gets a pid equal
+// to a live group id. A pid now owned by another process, or a run from before boot, gives nothing.
 func (r *Runner) pidFileLeader(ctx context.Context, root string, started time.Time) procRef {
 	b, err := os.ReadFile(filepath.Join(root, pidFile)) //nolint:gosec // G304: a file this runner wrote in its own work dir
 	if err != nil || r.beforeBoot(started) {
@@ -375,8 +352,6 @@ func (r *Runner) pidFileLeader(ctx context.Context, root string, started time.Ti
 	return ref
 }
 
-// beforeBoot tells whether t is before the machine last booted: nothing a run started then can still
-// run, and the pids and groups its record names may belong to anyone now.
 func (r *Runner) beforeBoot(t time.Time) bool {
 	procs := r.procOS()
 	if t.IsZero() || procs.boot == nil {
@@ -386,20 +361,15 @@ func (r *Runner) beforeBoot(t time.Time) bool {
 	return ok && t.Before(boot)
 }
 
-// sweepRun kills what is left of one run and, once nothing is, removes its folder and record. A
-// chat's folder is held while it is swept, so no turn starts in it meanwhile.
 func (r *Runner) sweepRun(ctx context.Context, rec runRecord, file string, startup bool, skip func(procInfo) bool) {
 	kind := r.kindOf(rec.Root)
 	if kind == kindChat {
 		unlock, ok := r.tryLockRepo(chatLockKey(rec.Root))
 		if !ok {
-			// A turn of this chat is running; the next sweep looks again.
 			return
 		}
 		defer unlock()
 	}
-	// Without a leader or members only the markers could find the run, and sweepMarked looked for
-	// them already. A run from before the machine booted has nothing left running.
 	if r.beforeBoot(rec.Started) {
 		log.Printf("[runner] %s", i18n.Log("hostrun.log.swept_before_boot", "job", rec.Job, "started", rec.Started.Format(time.RFC3339)))
 	} else if rec.Leader.PID > 0 || len(rec.Members) > 0 {
@@ -417,9 +387,6 @@ func (r *Runner) sweepRun(ctx context.Context, rec runRecord, file string, start
 	}
 }
 
-// removeLeftover removes what a run left in its folder once nothing of it runs. A run's folder goes
-// whole, after its clones' work is saved; a chat keeps its folder and session and loses the turn's
-// code, outputs and pid file. A running runner leaves the folders keep_runs keeps.
 func (r *Runner) removeLeftover(ctx context.Context, kind, root, jobID string, startup bool) bool {
 	switch kind {
 	case kindRun:
@@ -450,22 +417,18 @@ func (r *Runner) removeLeftover(ctx context.Context, kind, root, jobID string, s
 	return true
 }
 
-// killChatLeftovers stops what the chat's last turn left running before the next turn starts in its
-// folder. The turn holds the chat, so every process marked with the folder is a leftover.
+// The turn holds the chat, so every process marked with its folder is a leftover.
 func (r *Runner) killChatLeftovers(ctx context.Context, root string) {
 	if _, err := os.Stat(filepath.Join(root, pidFile)); err != nil {
 		return
 	}
 	rec := r.pidFileRecord(ctx, "chat:"+filepath.Base(root), kindChat, root)
 	if left := killRun(ctx, newLeftoverTracker(r.procOS(), rec, "", true, r.ownedByRunning()), nil); len(left) > 0 {
-		// The pid file stays for the sweep, and the markers still name them.
 		return
 	}
 	removeFile(filepath.Join(root, pidFile))
 }
 
-// pruneMirrors drops the worktrees a crash left registered in the mirrors: a read-only run's or a
-// chat turn's, whose folder went without `git worktree remove`.
 func (r *Runner) pruneMirrors(ctx context.Context) {
 	dir := filepath.Join(r.cfg.WorkDir, "repos")
 	entries, err := os.ReadDir(dir)

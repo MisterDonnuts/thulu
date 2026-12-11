@@ -63,7 +63,6 @@ function daemonHandler(req, res) {
   });
 }
 
-// A new-case recording: the PUT queues a replay that reads "running" for two polls, then "done".
 const NEW_KEY = "oct_new_case_chat";
 const newCase = { saved: [], polls: 0, outcome: "pass" };
 function newCaseRecording() {

@@ -1,5 +1,5 @@
 // Deliberately separate from lib/format.ts: merging them would change what one of the two screens
-// prints. See COMPONENTS.md.
+// prints.
 
 import { locale } from "../i18n";
 import { fmtDecimal, usd } from "./format";
@@ -47,7 +47,7 @@ export function fmtWhen(iso?: string): string {
 }
 
 // datetime-local has no zone and the user means their own clock; sent raw, Go's time.Parse reads it
-// as UTC and shifts the window.
+// as UTC.
 export function toInstant(v: string): string {
   const d = new Date(v);
   return isNaN(d.getTime()) ? "" : d.toISOString();

@@ -18,10 +18,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// The daemon must not get Secret access cluster-wide (kube-system included). It binds the chart's
-// tenant-secrets ClusterRole to itself per namespace;
-// RBAC (bind with resourceNames) and the chart's admission policy limit that RoleBinding to this
-// role, this SA, and tenant-*/sandbox namespaces.
+// The daemon must not get Secret access cluster-wide. It binds the chart's
+// tenant-secrets ClusterRole to itself per namespace; RBAC and the admission policy
+// limit that RoleBinding to this role, this SA and tenant-*/sandbox namespaces.
 
 const TenantSecretsBindingName = "octopus-daemon-tenant"
 

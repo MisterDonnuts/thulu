@@ -41,8 +41,6 @@ func methodLabel(m BackupMethod) string {
 // skip it quietly.
 func Backup(ctx context.Context, in *Install, out io.Writer) (path string, method BackupMethod, err error) {
 	if in.Mode == initwizard.ModeKubernetes {
-		// Deliberate no-op: the chart ships no database, the external DSN's backup is the
-		// operator's.
 		return "", BackupNone, nil
 	}
 	dir := filepath.Join(in.Root, "backups")
@@ -101,8 +99,6 @@ func containerDump(ctx context.Context, in *Install, dir string, out io.Writer) 
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		// A half-written dump must not survive: it would be recorded as the snapshot a rollback
-		// restores.
 		if rmErr := os.Remove(target); rmErr != nil {
 			return "", apperr.Wrap(rmErr, "updater.errors.pg_dump_cleanup_failed", "stderr", strings.TrimSpace(stderr.String()))
 		}

@@ -16,14 +16,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// Acceptance criteria live in task_criteria, one row per AC-n. The brief keeps an
-// acceptance-criteria section generated from the rows, so agents read them where they always did;
-// an agent that still writes that section as markdown fills the rows through the same parser.
-
-// CriteriaSection is the brief section the rows are written to and parsed from.
 const CriteriaSection = "acceptance-criteria"
 
-// The heading is the section's address in the body, like the canonical sections.
 const criteriaSectionTitle = "Acceptance criteria" //i18n:ignore section heading, the section's address in the body
 
 const (
@@ -33,7 +27,6 @@ const (
 
 var criterionKeyRe = regexp.MustCompile(`^AC-\d+$`)
 
-// ValidCriterionKey reports whether k has the AC-n shape.
 func ValidCriterionKey(k string) bool { return criterionKeyRe.MatchString(k) }
 
 type Criterion struct {
@@ -47,13 +40,11 @@ type Criterion struct {
 	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
-// CriterionInput is one criterion as a writer gives it.
 type CriterionInput struct {
 	Key  string `json:"key"`
 	Text string `json:"text"`
 }
 
-// CriteriaChange is what a write did to the list, by key.
 type CriteriaChange struct {
 	Changed []string
 	Added   []string
@@ -62,14 +53,12 @@ type CriteriaChange struct {
 
 func (c CriteriaChange) empty() bool { return len(c.Changed)+len(c.Added)+len(c.Removed) == 0 }
 
-// Keys is every key the write touched, sorted by number.
 func (c CriteriaChange) Keys() []string {
 	out := slices.Concat(c.Changed, c.Added, c.Removed)
 	sortCriterionKeys(out)
 	return out
 }
 
-// Shares the task store's single sequence with Migrations.
 var criteriaMigrations = []migrate.Migration{
 	{ID: 54, SQL: `CREATE TABLE IF NOT EXISTS task_criteria (
 			task_id     TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -122,7 +111,6 @@ func (s *Store) listCriteria(ctx context.Context, q rowsQueryer, taskID string) 
 	return out, rows.Err()
 }
 
-// criteriaKeys is the set of keys the task's list has; empty when it has none.
 func (s *Store) criteriaKeys(ctx context.Context, q rowsQueryer, taskID string) ([]string, error) {
 	list, err := s.listCriteria(ctx, q, taskID)
 	if err != nil {
@@ -135,7 +123,6 @@ func (s *Store) criteriaKeys(ctx context.Context, q rowsQueryer, taskID string) 
 	return keys, nil
 }
 
-// checkCriteria trims every criterion and refuses a list a writer must fix.
 func checkCriteria(in []CriterionInput) ([]CriterionInput, error) {
 	if len(in) > maxCriteria {
 		return nil, apperr.Wrap(ErrInvalid, "task.errors.too_many_criteria", "max", maxCriteria)
@@ -160,8 +147,6 @@ func checkCriteria(in []CriterionInput) ([]CriterionInput, error) {
 	return out, nil
 }
 
-// SetCriteria replaces the task's list and rewrites the acceptance-criteria section of the brief
-// from it, in one transaction. A criterion whose text did not change keeps its approval.
 func (s *Store) SetCriteria(ctx context.Context, taskID, actor string, in []CriterionInput) ([]Criterion, error) {
 	list, err := checkCriteria(in)
 	if err != nil {
@@ -197,10 +182,6 @@ func (s *Store) SetCriteria(ctx context.Context, taskID, actor string, in []Crit
 	return s.ListCriteria(ctx, taskID)
 }
 
-// replaceCriteria writes list as the task's rows. Rows keep their created_at; the approval stays
-// only on a criterion whose text is the same. fromBody says list was parsed back from the brief:
-// the section cannot carry a blank line or a leading mark, so a stored text that reads the same
-// once written to the section and parsed back is the same criterion, and keeps its exact text.
 func (s *Store) replaceCriteria(ctx context.Context, tx *sql.Tx, taskID string, list []CriterionInput, now time.Time,
 	fromBody bool,
 ) (CriteriaChange, error) {
@@ -257,10 +238,6 @@ func (s *Store) insertCriterion(ctx context.Context, ex execer, c Criterion, suf
 	return nil
 }
 
-// syncCriteriaFromBody keeps the rows in step with an acceptance-criteria section someone wrote as
-// markdown (an agent from before task_criteria, a person editing the description). Only a section
-// whose text changed counts; one that lost every AC-n line but still has prose leaves the rows as
-// they are, and a section removed or emptied clears them.
 func (s *Store) syncCriteriaFromBody(ctx context.Context, tx *sql.Tx, taskID, oldBody, newBody string, now time.Time) (CriteriaChange, error) {
 	before, hadBefore := criteriaContent(oldBody)
 	after, hasAfter := criteriaContent(newBody)
@@ -274,8 +251,6 @@ func (s *Store) syncCriteriaFromBody(ctx context.Context, tx *sql.Tx, taskID, ol
 	return s.replaceCriteria(ctx, tx, taskID, list, now, true)
 }
 
-// sameInSection reports whether two texts of key read the same once written to the section and
-// parsed back.
 func sameInSection(key, a, b string) bool {
 	return sectionText(key, a) == sectionText(key, b)
 }
@@ -298,8 +273,6 @@ func criteriaContent(body string) (string, bool) {
 	return "", false
 }
 
-// withCriteriaSection rewrites the acceptance-criteria section of body from list; an empty list
-// removes it.
 func withCriteriaSection(body string, list []CriterionInput) (string, error) {
 	if len(list) == 0 {
 		out, _ := RemoveSection(body, CriteriaSection)
@@ -312,8 +285,6 @@ func withCriteriaSection(body string, list []CriterionInput) (string, error) {
 	return SetSection(body, CriteriaSection, title, FormatCriteria(list))
 }
 
-// FormatCriteria writes one criterion per line, "AC-n  text"; the lines after a criterion's first
-// are indented under its text, as spec-writing shows them.
 func FormatCriteria(list []CriterionInput) string {
 	var b strings.Builder
 	for i, c := range list {
@@ -341,10 +312,6 @@ var (
 	tableRuleRe     = regexp.MustCompile(`^\|?[\s:|-]+\|?$`)
 )
 
-// ParseCriteria reads the AC-n criteria of a markdown section: a line that starts with AC-n (after
-// an optional bullet, number, checkbox or bold) opens one, the lines under it until a blank line
-// continue it, and a table row with an AC-n cell is one. Fence lines are dropped, their content
-// is read. A repeated key keeps its first text.
 func ParseCriteria(content string) []CriterionInput {
 	var p criteriaParser
 	for _, line := range strings.Split(content, "\n") {
@@ -427,7 +394,6 @@ func criterionFromRow(row string) (CriterionInput, bool) {
 	return CriterionInput{Key: key, Text: strings.Join(text, " ")}, true
 }
 
-// ApproveCriteria records by's approval on the named criteria, every one when keys is empty.
 func (s *Store) ApproveCriteria(ctx context.Context, taskID, by string, keys []string) ([]Criterion, error) {
 	list, err := s.ListCriteria(ctx, taskID)
 	if err != nil {
@@ -461,8 +427,6 @@ func (s *Store) ApproveCriteria(ctx context.Context, taskID, by string, keys []s
 	return s.ListCriteria(ctx, taskID)
 }
 
-// ImportCriteria replaces the task's rows with the ones an export bundle carries, approvals
-// included; the rows Create derived from the imported body give way. No rows leaves them as they are.
 func (s *Store) ImportCriteria(ctx context.Context, taskID string, list []Criterion) error {
 	if len(list) == 0 {
 		return nil
@@ -504,8 +468,6 @@ func unknownKeys(keys, have []string) []string {
 	return out
 }
 
-// afterCriteriaChange tells Activity when a criterion moved under tests that were already locked:
-// the cases that cover it may no longer prove it.
 func (s *Store) afterCriteriaChange(ctx context.Context, taskID, actor string, change CriteriaChange) {
 	if change.empty() || !s.testsLocked(ctx, taskID) {
 		return
@@ -544,7 +506,6 @@ func nonNilStrings(in []string) []string {
 	return in
 }
 
-// sortCriterionKeys orders AC-n keys by n.
 func sortCriterionKeys(keys []string) {
 	num := func(k string) int {
 		n := 0

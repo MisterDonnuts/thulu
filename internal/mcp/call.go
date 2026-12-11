@@ -30,8 +30,6 @@ func (e *ToolError) Error() string {
 	return i18n.Log("mcp.errors.tool_failed", "tool", e.Tool, "message", e.Message)
 }
 
-// apiKey is the calling run's key, so a tool that writes back into Thulu acts with that run's
-// workspace and limits.
 func (c *Caller) Call(ctx context.Context, sseURL, tool string, args map[string]any, apiKey string) (map[string]any, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()

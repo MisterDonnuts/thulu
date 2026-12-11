@@ -150,8 +150,8 @@ func DefaultInitManifest() InitManifest {
 	}
 }
 
-// Older revisions lack newer fields; normalize so every manifest marshals the same (sameInitContent
-// compares JSON).
+// Stored revisions may lack newer fields; normalize so every manifest marshals the same
+// (sameInitContent compares JSON).
 func (m *InitManifest) normalize() {
 	if m.Params == nil {
 		m.Params = []InitParam{}

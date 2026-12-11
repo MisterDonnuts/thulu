@@ -70,9 +70,8 @@ func (iso *TenantIsolation) validateBrowser(cfg browserrun.Config) error {
 	return nil
 }
 
-// Native sidecar (initContainer, restartPolicy Always) so the pod ends with the agent;
-// terminalExitCode skips
-// InitContainerStatuses, so the run's exit code stays the agent's. mcpTools pins granted tools
+// Native sidecar (initContainer, restartPolicy Always) so the pod ends with the
+// agent and the run's exit code stays the agent's. mcpTools pins granted tools
 // server-side, where the agent cannot widen them.
 func (r *Runtime) browserSidecar(secretName, mcpTools string) (corev1.Container, []corev1.Volume) {
 	cfg := r.cfg.Browser
@@ -132,10 +131,8 @@ func (r *Runtime) browserSidecar(secretName, mcpTools string) (corev1.Container,
 	}, volumes
 }
 
-// Full restricted profile on this container: it runs code the agent sends. Chromium needs
-// --no-sandbox
-// (its sandbox needs user namespaces this profile forbids), so the boundary is the pod's
-// RuntimeClass.
+// Full restricted profile: this container runs code the agent sends. Chromium
+// needs --no-sandbox under it, so the boundary is the pod's RuntimeClass.
 func browserSecurityContext() *corev1.SecurityContext {
 	nonRoot, readOnly, noEscalation := true, true, false
 	uid := browserUser

@@ -151,7 +151,6 @@ describe("membershipToast", () => {
   });
 
   it("names the one case by the key the response lists", () => {
-    // The API answers with keys in added/removed, not with the ids the caller sent.
     expect(membershipToast(smoke, res({ added: { c1: ["EV-5"] } }), { k5: "EV-5" })).toBe(
       "Added EV-5 to Smoke.",
     );
@@ -166,7 +165,6 @@ describe("membershipToast", () => {
     ).toBe(
       "Added 2 cases to Smoke. 1 of them runs only on Staging because it isn't safe for production.",
     );
-    // One case, already named: "it", not "1".
     expect(
       membershipToast(smoke, res({ added: { c1: ["EV-5"] }, prod_staging_only: { c1: ["x"] } })),
     ).toBe("Added EV-5 to Smoke. It runs only on Staging because it isn't safe for production.");

@@ -1,8 +1,3 @@
-// Quarantine: tests that hang or fail on the base commit too, so they say nothing about the change.
-// The list lives outside the client repo, one file per repo (--quarantine, $THULU_GATES_QUARANTINE,
-// or <cache dir>/<project key>/quarantine.json). A run leaves quarantined tests out of the suite
-// where the runner can exclude a single test, and reports each one as not run. Entries only come
-// from runs that saw the test break on base; a person deletes an entry to bring the test back.
 
 import { existsSync, readFileSync } from "node:fs";
 
@@ -26,7 +21,6 @@ export function loadQuarantine(path) {
     get added() {
       return state.added;
     },
-    // forProject lists the entries of one project of the repo (its directory) and runner.
     forProject(dir, runner) {
       return state.tests.filter((e) => (e.project || "") === (dir || "") && (!runner || !e.runner || e.runner === runner));
     },
@@ -37,8 +31,7 @@ export function loadQuarantine(path) {
       state.added.push(full);
       return true;
     },
-    // save writes the entries this run added on top of what is on disk now, so two runs of the
-    // same repo do not erase each other's. An unreadable file is left alone.
+    // Merges with what is on disk now, so two runs of the same repo do not erase each other's entries.
     save() {
       if (!state.added.length || state.error) return;
       let onDisk = [];

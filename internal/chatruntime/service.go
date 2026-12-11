@@ -58,7 +58,6 @@ func NewService(store *chat.Store, rt *Manager, bus *chat.Bus, agentsDir string,
 
 // src is late-bound: its database half exists only after SetAgentStore, which runs after this
 // service is built.
-// Without it lookups read an agents directory the image does not have.
 func (s *Service) WithAgentSource(src types.WorkspaceAgents) *Service {
 	s.agents = src
 	return s
@@ -218,22 +217,16 @@ func (s *Service) PostMessageWith(ctx context.Context, chatID, author, text stri
 	return msg, err
 }
 
-// PostMode says what a message does while the chat's turn runs.
 type PostMode string
 
 const (
-	// PostRefuse fails with ErrTurnInFlight: the API's answer before queues existed.
 	PostRefuse PostMode = ""
-	// PostQueue sends the message when the running turn ends.
-	PostQueue PostMode = "queue"
-	// PostSteer stops the running turn and sends the message first.
-	PostSteer PostMode = "steer"
+	PostQueue  PostMode = "queue"
+	PostSteer  PostMode = "steer"
 )
 
 type Post struct {
-	Author string
-	// Text is what the chat shows; TurnText, when set, is what the agent reads instead (the text
-	// with the context of the tasks it mentions).
+	Author   string
 	Text     string
 	TurnText string
 	Meta     map[string]string
@@ -245,8 +238,6 @@ type queued struct {
 	post Post
 }
 
-// Post sends a person's message. With a turn running it queues the message (PostQueue,
-// PostSteer) and returns it as queued; otherwise the turn starts and the user message is returned.
 func (s *Service) Post(ctx context.Context, chatID string, p Post) (*chat.Message, *chat.QueuedMessage, error) {
 	c, err := s.store.GetChat(ctx, chatID)
 	if err != nil {
@@ -302,8 +293,6 @@ func (s *Service) enqueueIfBusy(ctx context.Context, c *chat.Chat, p Post) (*cha
 	return &item.msg, true, nil
 }
 
-// drive runs the turn the caller started, then each queued message, and gives the slot back when
-// the queue is empty.
 func (s *Service) drive(ctx context.Context, c *chat.Chat, turnID string, p Post) {
 	for {
 		if _, err := s.runTurnLocked(ctx, c, turnText(p), turnID, nil); !errors.Is(err, ErrTurnCanceled) {
@@ -330,8 +319,7 @@ func turnText(p Post) string {
 	return p.Text
 }
 
-// popQueue takes the next queued message, or ends the turn slot when there is none; both under
-// queueMu so a post never queues behind a driver that already left.
+// Both under queueMu so a post never queues behind a driver that already left.
 func (s *Service) popQueue(chatID string) (queued, bool) {
 	s.queueMu.Lock()
 	defer s.queueMu.Unlock()
@@ -345,7 +333,6 @@ func (s *Service) popQueue(chatID string) (queued, bool) {
 	return q[0], true
 }
 
-// Queue lists the messages waiting for the chat's turn.
 func (s *Service) Queue(chatID string) []chat.QueuedMessage {
 	s.queueMu.Lock()
 	defer s.queueMu.Unlock()
@@ -357,7 +344,6 @@ func (s *Service) Queue(chatID string) []chat.QueuedMessage {
 	return out
 }
 
-// Unqueue takes a waiting message back; false when it already went out or never existed.
 func (s *Service) Unqueue(ctx context.Context, chatID, id string) bool {
 	s.queueMu.Lock()
 	q := s.queues[chatID]
@@ -378,7 +364,6 @@ func (s *Service) Unqueue(ctx context.Context, chatID, id string) bool {
 	return found
 }
 
-// CancelTurn stops the chat's running turn. The queue stays: its next message goes out.
 func (s *Service) CancelTurn(chatID string) bool { return s.rt.CancelTurn(chatID) }
 
 func (s *Service) publishQueue(c *chat.Chat) {
@@ -426,8 +411,8 @@ func (s *Service) startTurn(ctx context.Context, c *chat.Chat, author, text stri
 	return msg, nil
 }
 
-// mayPost reads the chat fresh: Delegate writes under the turn slot, so a check made under it sees
-// any delegation that could reach the turn.
+// Reads the chat fresh: Delegate writes under the turn slot, so a check made under it sees any
+// delegation that could reach the turn.
 func (s *Service) mayPost(ctx context.Context, c *chat.Chat, author string) error {
 	fresh, err := s.store.GetChat(ctx, c.ID)
 	if err != nil {
@@ -439,8 +424,6 @@ func (s *Service) mayPost(ctx context.Context, c *chat.Chat, author string) erro
 	return s.PromptReady(ctx, fresh)
 }
 
-// recordTurn checks and stores the message a turn answers, under a slot the caller holds. The
-// message's id names the turn: its live feed opens here, before the container exists.
 func (s *Service) recordTurn(ctx context.Context, c *chat.Chat, author, text string, meta map[string]string) (*chat.Message, error) {
 	if err := s.mayPost(ctx, c, author); err != nil {
 		return nil, err
@@ -464,8 +447,6 @@ func (s *Service) recordTurn(ctx context.Context, c *chat.Chat, author, text str
 	return userMsg, nil
 }
 
-// autoTitle names a chat after its first message when it still has the name it was opened with
-// (the agent's, or the agent's and its task's).
 func (s *Service) autoTitle(ctx context.Context, c *chat.Chat, text string) {
 	if c.ThreadID != "" || !c.Personal() {
 		return
@@ -493,7 +474,6 @@ func defaultTitle(c *chat.Chat) bool {
 
 const autoTitleRunes = 60
 
-// titleFrom is the first line of a message, cut at a word near autoTitleRunes.
 func titleFrom(text string) string {
 	line := ""
 	for _, l := range strings.Split(text, "\n") {
@@ -531,7 +511,7 @@ func (s *Service) runTurnLocked(ctx context.Context, c *chat.Chat, text, turnID 
 
 	res, err := s.rt.ExecTurn(ctx, c, at, opts, s.turnInput(ctx, c, text, turnID))
 	if res != nil {
-		// Also for a stopped turn: Pausar or a steer must not cost the agent what it already read.
+		// Also for a stopped turn: a pause or a steer must not cost the agent what it already read.
 		s.keepSession(ctx, c, res.SessionID)
 	}
 	if err != nil {
@@ -562,14 +542,8 @@ func (s *Service) runTurnLocked(ctx context.Context, c *chat.Chat, text, turnID 
 	return msg, nil
 }
 
-// recapBudget bounds, in runes, the earlier messages a turn without a session reads: the first
-// message (a recording's brief) always, then the newest ones that fit.
 const recapBudget = 24000
 
-// turnInput is what the agent reads for the turn. A chat that already talked but has no engine
-// session to resume (a turn stopped before the engine named one, on a machine that sent nothing
-// before the stop, say) would start a fresh session that reads only the newest message: a "Seguí"
-// after Pausar, with the brief gone. The conversation so far goes first then.
 func (s *Service) turnInput(ctx context.Context, c *chat.Chat, text, turnID string) string {
 	if c.SessionID != "" || turnID == "" || s.store == nil {
 		return text
@@ -586,9 +560,6 @@ func (s *Service) turnInput(ctx context.Context, c *chat.Chat, text, turnID stri
 	return recap + "\n\n---\n\n## " + i18n.TCtx(ctx, "chatruntime.recap.now") + "\n\n" + text
 }
 
-// recapOf writes the messages a turn's agent never read in its session, oldest first: what each
-// person and the agent said, without stops and failures. The first message stays whole; the newest
-// fill what is left of recapBudget, and a line says how many were left out between them.
 func recapOf(ctx context.Context, msgs []chat.Message) string {
 	type said struct{ who, text string }
 	var all []said
@@ -671,7 +642,6 @@ func localized(key string) map[string]string {
 	return out
 }
 
-// turnMeta records what the turn cost and which transcript holds it.
 func turnMeta(meta map[string]string, turnID string, res *TurnResult) {
 	set := func(k string, v int64) {
 		if v > 0 {
@@ -823,8 +793,6 @@ func (s *Service) PurgeWorkspace(ctx context.Context, workspaceID string) error 
 	return s.store.DeleteWorkspaceChats(ctx, workspaceID)
 }
 
-// chat-turn.sh appends each turn to /workspace/runs/<chat>.jsonl; in bind mode that is the agent
-// dir's runs/ on the daemon's disk and outlives the container.
 func (s *Service) dropState(ctx context.Context, c *chat.Chat) error {
 	if err := s.rt.DropState(ctx, c.ID); err != nil {
 		return err

@@ -7,8 +7,8 @@ import Panel from "../components/Panel.astro";
 import { SLOT, t, tParts } from "../i18n";
 
 const subParts = tParts("onboarding.subtitle", { cmd: SLOT });
-// The template needs an explicit {" "} after the bold title: JSX drops the line break between two
-// expressions.
+// The template needs an explicit {" "} after the bold title: JSX drops the line break between
+// two expressions.
 const devParts = tParts("onboarding.devmode_body", { host: SLOT, cmd: SLOT });
 // i18n-ignore a shell command and an address, not messages
 const CODE: Record<string, string> = { cmd: "thulu init", host: "127.0.0.1" };

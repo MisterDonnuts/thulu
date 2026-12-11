@@ -8,8 +8,8 @@ import (
 	"github.com/docker/docker/api/types/container"
 )
 
-// Thulu images start under tini; adding Docker's init (HostConfig.Init) on top nests two inits,
-// so Docker's is requested only when the container would otherwise have none as PID 1.
+// Thulu images start under tini; Docker's init (HostConfig.Init) is requested only when the
+// container would otherwise have no init as PID 1.
 
 var initPrograms = map[string]bool{
 	"tini": true, "tini-static": true, "docker-init": true, "dumb-init": true, "catatonit": true,
@@ -23,8 +23,6 @@ type ImageInspector interface {
 	ImageInspectWithRaw(ctx context.Context, imageID string) (types.ImageInspect, []byte, error)
 }
 
-// An unreadable image gets Docker's init: a nested init only logs a warning, a missing one leaks
-// zombies.
 func NeedsInit(ctx context.Context, cli ImageInspector, image string, entrypoint []string) bool {
 	if len(entrypoint) == 0 {
 		insp, _, err := cli.ImageInspectWithRaw(ctx, image)

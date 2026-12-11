@@ -9,9 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/project"
 )
 
-// Two sets of a new watch that both read it before either armed it (an agent calling
-// deploy_watch_set twice in parallel) must leave one automation. A second one would open every
-// release task twice and, managed, could not be deleted from the automations page.
 func TestDeployWatchConcurrentArmLeavesOneAutomation(t *testing.T) {
 	e := newWatchEnv(t)
 	ctx := t.Context()
@@ -51,8 +48,6 @@ func TestDeployWatchConcurrentArmLeavesOneAutomation(t *testing.T) {
 	}
 }
 
-// A managed automation whose watch is gone (or points at another automation) belongs to nobody:
-// an admin can delete it from the automations page.
 func TestOrphanedManagedAutomationCanBeDeleted(t *testing.T) {
 	e := newWatchEnv(t)
 	spec := "name: orphan\ntrigger:\n  manual: true\nsteps:\n  - id: s\n    condition: \"true\"\n"
@@ -69,8 +64,6 @@ func TestOrphanedManagedAutomationCanBeDeleted(t *testing.T) {
 	}
 }
 
-// A person who suspends a watch's automation decides; the release agent registering the same watch
-// again must not resume it.
 func TestDeployWatchSetKeepsASuspendedAutomationSuspended(t *testing.T) {
 	e := newWatchEnv(t)
 	path := "/tasks/" + e.release.ID + "/deploy-watches"

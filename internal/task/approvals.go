@@ -1,8 +1,7 @@
 package task
 
-// Approvals with stage "" (copied from flags, or created via the flags alias and
-// env-mapping/dashboard proposals)
-// belong to no stage and only gate stages flagged blocked_by_flags; stagegate.go relies on this.
+// Approvals with stage "" belong to no stage and only gate stages flagged blocked_by_flags;
+// stagegate.go relies on this.
 
 import (
 	"context"
@@ -68,14 +67,9 @@ type Approval struct {
 	ApprovedAtRef string          `json:"approved_at_ref,omitempty"`
 	CreatedAt     time.Time       `json:"created_at"`
 	DecidedAt     *time.Time      `json:"decided_at,omitempty"`
-	// The comment thread the approval opened (kind approval); set by the store's Get.
-	ThreadID string `json:"thread_id,omitempty"`
+	ThreadID      string          `json:"thread_id,omitempty"`
 }
 
-// 43 creates the table and unique index in one step so the index lands on an empty table.
-// task_flags stays until the
-// contract step two minors later. 45 keeps flag ids: env mappings and dashboards reference their
-// review flag by id.
 var approvalMigrations = []migrate.Migration{
 	{ID: 43, SQL: `CREATE TABLE IF NOT EXISTS task_approvals (
 			id              TEXT PRIMARY KEY,
@@ -192,7 +186,6 @@ func checkApprovalText(a *Approval) error {
 	return nil
 }
 
-// No timeline event here: AddApproval records one and the flags alias records its own flag event.
 func (s *Store) insertApproval(ctx context.Context, a *Approval) error {
 	if err := checkApprovalText(a); err != nil {
 		return err
@@ -296,8 +289,8 @@ func (s *Store) EnsureStageApprovals(ctx context.Context, t *Task, info types.St
 	return opened, nil
 }
 
-// Reopening to pending keeps the caller's by/note: the flags alias depends on a reopened flag
-// keeping its note.
+// Reopening to pending keeps the caller's by/note: the flags alias depends on a reopened flag keeping
+// its note.
 func (s *Store) SetApprovalStatus(ctx context.Context, id string, status ApprovalStatus, by, note, ref string) (*Approval, error) {
 	if status != ApprovalPending && !status.IsDecision() {
 		return nil, apperr.Invalid("task.approvals.errors.bad_decision", "decision", status)
@@ -338,8 +331,6 @@ func (s *Store) SetApprovalLabel(ctx context.Context, id, label string) error {
 	return nil
 }
 
-// A system approval keeps one row while what it asks about changes (the test files a stage touched),
-// so the person decides on the latest list.
 func (s *Store) SetApprovalPayload(ctx context.Context, id string, payload json.RawMessage) error {
 	raw := string(payload)
 	if raw == "" {
@@ -441,8 +432,6 @@ func (s *Store) ResetStaleApprovals(
 }
 
 func resetsOnChange(a Approval, reqs []types.ApprovalRequirement) bool {
-	// Approving it moved the locked baseline; the check after each run opens a new one if the tests
-	// change again.
 	if a.Source == ApprovalFromSystem && a.Key == ApprovalKeyTestChange {
 		return false
 	}
@@ -573,9 +562,8 @@ func (s *Store) ImportApproval(ctx context.Context, a Approval) error {
 		a.Status = ApprovalPending
 	}
 	if a.Source == ApprovalFromStage {
-		// Importing the task already opened its stage approvals; the bundle's row must replace that
-		// one or it collides on the stage unique key. The thread it opened goes with it: the
-		// bundle brings the original's.
+		// Importing the task already opened its stage approvals; the bundle's row replaces that one, with its
+		// thread, or it collides on the stage unique key.
 		if err := s.dropImportedStageApproval(ctx, a); err != nil {
 			return err
 		}

@@ -91,8 +91,6 @@ func TestCatalogGuard(t *testing.T) {
 	g.report(t)
 }
 
-// dataKeyFiles are embedded JSON files whose "*_key" fields name catalog keys: the code reads the
-// key from the file, so no Go literal names it.
 var dataKeyFiles = []string{
 	"internal/task/needs_catalog.json",
 }

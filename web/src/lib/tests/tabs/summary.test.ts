@@ -31,7 +31,6 @@ describe("Resumen with a library", () => {
   it("shows the three library metrics", () => {
     const m = text(metricsHTML(s, v));
     expect(m).toContain("97%");
-    // The rate counts every library run of the project, Correr ahora with no collection too.
     expect(m).toContain("Cases that passed over library cases run in this project.");
     expect(m).toContain("4 of 5");
     expect(m).toContain("1 reached Staging: Smoke on 11/28.");
@@ -85,14 +84,12 @@ describe("Resumen with a library", () => {
       metricsHTML(withLib({ breaks: { stopped: 1, escaped: 0, escaped_last: null } }), v),
     );
     expect(m).toContain("None reached Staging or Production.");
-    // A Sandbox never takes a break, and an environment counts once.
     const sandbox = { ...STAGING, id: "sb", label: "Sandbox", kind: "sandbox" as const };
     const rows = [lib.rows[0], { ...lib.rows[0], environment: sandbox }, { ...lib.rows[1] }];
     expect(breakEnvs([...rows, lib.rows[0]]).map((e) => e.label)).toEqual([
       "Staging",
       "Production",
     ]);
-    // No collection on any environment yet: no names to give.
     const bare = text(
       metricsHTML(withLib({ rows: [], breaks: { stopped: 1, escaped: 0, escaped_last: null } }), v),
     );
@@ -114,14 +111,11 @@ describe("Resumen with a library", () => {
     expect(text(html)).not.toContain("2/6");
     expect(html).toContain("dot-pulse");
     expect(html).toContain('title="2/6 so far"');
-    // Its square lands when it finishes: the strip keeps the three finished batches.
     expect(html.match(/class="tp-sq /g)).toHaveLength(3);
-    // The first batch of a pair, still queued: no strip, and the badge says it is on its way.
     const first = square("none", 10, { status: "queued", passed: 0, total: 6 });
     const only = libraryRowHTML({ ...row, squares: [first], last: first }, v);
     expect(only).not.toContain("tp-sq ");
     expect(text(only)).toContain("Running");
-    // A finished batch reads as before.
     const done = libraryRowHTML(
       { ...row, squares: [square("ok", 9, { status: "done" })], last: null },
       v,
@@ -186,7 +180,6 @@ describe("Resumen before a library", () => {
       key: "SHOP-3043 (v2)",
       title: "Login on dev.web-app",
     });
-    // Parentheses inside the title stay there.
     expect(keyAndTitle("SHOP-3043: Login (beta)", "SHOP-3043")).toEqual({
       key: "SHOP-3043",
       title: "Login (beta)",

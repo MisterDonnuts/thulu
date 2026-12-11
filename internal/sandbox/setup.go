@@ -1,8 +1,7 @@
 package sandbox
 
 // octopus_setup_key is the shell twin of project/setupkey.go; TestSetupKeyGoMatchesShell keeps them
-// in sync.
-// setup.result's key=value lines are read back by parseInitProbe.
+// in sync. setup.result's key=value lines are read back by parseInitProbe.
 
 import (
 	"strconv"

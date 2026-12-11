@@ -11,52 +11,35 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Notice codes for flows; the dashboard translates them like the others.
 const (
-	// An update or replace would drop a column that still holds tasks.
 	NoticeFlowStageHasTasks = "flow_stage_has_tasks"
-	// The flow assigns an agent the plan neither installs nor finds: its columns get no agent.
-	NoticeFlowMissingAgent = "flow_missing_agent"
-	// The flow's board id was taken, so the board installs under another.
-	NoticeFlowBoardRenamed = "flow_board_renamed"
-	// An update or replace would drop a task type that still has tasks, or make a type skip a
-	// column where tasks of that type sit.
-	NoticeFlowTypeHasTasks = "flow_type_has_tasks"
+	NoticeFlowMissingAgent  = "flow_missing_agent"
+	NoticeFlowBoardRenamed  = "flow_board_renamed"
+	NoticeFlowTypeHasTasks  = "flow_type_has_tasks"
 )
 
-// A board installed from a flow, as the workspace has it now.
 type FlowBoard struct {
-	ID       string
-	Revision int
-	// What the Workshop wrote; CurrentHash is the board as it is. They differ once someone edits
-	// the board.
+	ID          string
+	Revision    int
 	Hash        string
 	CurrentHash string
 	Stages      []string
-	// The board's columns as they are now, for the plan's list of what an update changes.
-	Columns []types.StageInfo
-	// The board's task types as they are now, for the tasks an update would strand.
-	Types []stagepkg.TaskTypeInfo
+	Columns     []types.StageInfo
+	Types       []stagepkg.TaskTypeInfo
 }
 
-// BoardState answers the plan's questions about the workspace's boards.
 type BoardState interface {
-	// Oldest first.
 	FlowBoards(ctx context.Context, flow string) ([]FlowBoard, error)
 	StageTasks(ctx context.Context, boardID, stage string) (int, error)
-	// Tasks of a type on the board; stage "" counts every stage.
 	TypeTasks(ctx context.Context, boardID, typeID, stage string) (int, error)
 	FreeBoardID(ctx context.Context, base string) (string, error)
 }
 
-// BoardWriter is what ApplyFlows writes boards with; *stage.Store implements it.
 type BoardWriter interface {
 	InstallFlowBoard(ctx context.Context, info stagepkg.BoardInfo, stages []types.StageInfo, tt []stagepkg.TaskTypeInfo) error
 	UpdateFlowBoard(ctx context.Context, info stagepkg.BoardInfo, stages []types.StageInfo, tt []stagepkg.TaskTypeInfo) error
 }
 
-// StageBoards reads a workspace's boards from the stage store. Count answers how many tasks sit in
-// a board's stage and CountType how many of one type (stage "" for any); nil reads them as empty.
 type StageBoards struct {
 	Store     *stagepkg.Store
 	Tenant    string
@@ -104,7 +87,6 @@ func (b StageBoards) FreeBoardID(_ context.Context, base string) (string, error)
 	return b.Store.FreeBoardID(base, b.Tenant)
 }
 
-// With no boards the flow reads as not installed; it still lists, but MakePlan refuses to write it.
 func classifyFlow(ctx context.Context, boards BoardState, f *FlowItem) (Item, []string, error) {
 	it := Item{Kind: KindFlow, Name: f.Name, Target: f.Board.ID, Revision: f.Revision, Action: ActionInstall}
 	if boards == nil {
@@ -118,12 +100,9 @@ func classifyFlow(ctx context.Context, boards BoardState, f *FlowItem) (Item, []
 	for i := range list {
 		ids[i] = list[i].ID
 	}
-	// The newest board is the one an update targets; the rest are older installs or copies.
 	b := list[len(list)-1]
 	it.Target, it.Installed, it.Edited = b.ID, b.Revision, b.Hash != b.CurrentHash
 	it.UsedBy = ids[:len(ids)-1]
-	// An untouched board of this revision is the flow as installed, even when it differs from the
-	// catalog's spec: the install left out an agent the person skipped, or named an agent copy.
 	switch want := f.Spec(i18n.SourceLocale, nil, nil).Info.Flow.Hash; {
 	case want == b.CurrentHash, !it.Edited && f.Revision <= b.Revision:
 		it.Action = ActionSame
@@ -146,7 +125,6 @@ func (p *Plan) classifyFlows(ctx context.Context, set *Set, env Env) error {
 	return nil
 }
 
-// An install or a copy gets a free board id: the flow's own, or the name the person typed.
 func (p *Plan) flowTargets(ctx context.Context, set *Set, env Env, names map[string]string) error {
 	for i := range p.Items {
 		it := &p.Items[i]
@@ -240,10 +218,6 @@ func (p *Plan) checkDroppedStages(ctx context.Context, boards BoardState, f *Flo
 	return nil
 }
 
-// strandedTypes lists what an update would leave tasks without: a type the flow drops that still
-// has tasks ("spike"), and a column a type newly skips while tasks of that type sit there
-// ("chore/testing"). The board's own type editor refuses both; the flow must too. Columns the flow
-// drops are left to the stage check.
 func strandedTypes(ctx context.Context, boards BoardState, f *FlowItem, b *FlowBoard, keep []string) ([]string, error) {
 	dropped, err := droppedTypesWithTasks(ctx, boards, f, b)
 	if err != nil {
@@ -290,7 +264,6 @@ func droppedTypesWithTasks(ctx context.Context, boards BoardState, f *FlowItem, 
 	return out, nil
 }
 
-// Agents the workspace will not have after the plan: not there now, and skipped.
 func (p *Plan) missingAgents() map[string]bool {
 	out := map[string]bool{}
 	for i := range p.Items {
@@ -302,7 +275,6 @@ func (p *Plan) missingAgents() map[string]bool {
 	return out
 }
 
-// Catalog agent → the name a copy installs it under.
 func (p *Plan) agentCopies() map[string]string {
 	out := map[string]string{}
 	for i := range p.Items {
@@ -314,10 +286,6 @@ func (p *Plan) agentCopies() map[string]string {
 	return out
 }
 
-// keptCopies finds, for each flow the plan updates or replaces, the agent copies an earlier install
-// named: a column (or a type's agent) of the untouched board that holds another agent than the
-// flow's, when that agent has no Workshop or import origin. Copies record none, so a catalog agent
-// the flow stopped using does not count, and a board someone edited keeps its own choices out.
 func (p *Plan) keptCopies(ctx context.Context, st State, set *Set, env Env) error {
 	for i := range p.Items {
 		it := &p.Items[i]
@@ -340,7 +308,6 @@ func (p *Plan) keptCopies(ctx context.Context, st State, set *Set, env Env) erro
 	return nil
 }
 
-// boardCopies is flow agent → the copy board boardID holds in its place; nil when the board is gone.
 func boardCopies(ctx context.Context, st State, boards BoardState, f *FlowItem, boardID string) (map[string]string, error) {
 	board, err := flowBoard(ctx, boards, f.Name, boardID)
 	if err != nil || board == nil {
@@ -375,9 +342,6 @@ func flowBoard(ctx context.Context, boards BoardState, flow, boardID string) (*F
 	return nil, nil
 }
 
-// boardAgentPairs maps each agent the flow names to the different one the board holds in the same
-// place (a column's default agent, or a type's agent for a column). A name the board uses for two
-// flow agents, or two names for one, is ambiguous and left out.
 func boardAgentPairs(f *FlowItem, b *FlowBoard) map[string]string {
 	pairs := map[string]string{}
 	bad := map[string]bool{}
@@ -426,8 +390,6 @@ func isCopy(ctx context.Context, st State, name string) (bool, error) {
 	return !found || (origin.Origin != SourceWorkshop && origin.Origin != SourceImport), nil
 }
 
-// flowAgents is how a flow's spec names its agents in this plan: the copies its board already uses,
-// then the copies this plan makes, which win.
 func (p *Plan) flowAgents(flow string, copies map[string]string) map[string]string {
 	if len(p.kept[flow]) == 0 {
 		return copies
@@ -442,8 +404,6 @@ func (p *Plan) flowAgents(flow string, copies map[string]string) map[string]stri
 	return out
 }
 
-// The stages of a flow being written count as known, or every agent of the flow would warn about
-// stages its own board brings.
 func flowStagesKnown(known func(string) bool, set *Set, p *Plan) func(string) bool {
 	if known == nil {
 		return nil
@@ -462,9 +422,6 @@ func flowStagesKnown(known func(string) bool, set *Set, p *Plan) func(string) bo
 	return func(id string) bool { return ours[id] || known(id) }
 }
 
-// ApplyFlows writes the boards of the plan's flows, after Apply wrote their agents and skills. The
-// two stores commit apart: if a board fails, the agents stay installed and a retry reads them as
-// installed.
 func ApplyFlows(ctx context.Context, w BoardWriter, tenant string, set *Set, p *Plan, res *Result) error {
 	if p.Blocked {
 		return ErrBlocked

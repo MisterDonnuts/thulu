@@ -24,11 +24,6 @@ import {
 } from "./ui";
 import { t } from "../i18n";
 
-// The "On a machine" origin of New project: pick a registered runner, then one of the repositories
-// it reported inside the folders its owner allowed. A repository the list doesn't show is added from
-// the machine with `thulu add`; the form notices that project and offers to open it. The daemon checks
-// the folder on create, and the runner checks it again before every run.
-
 export interface RunnerChoice {
   runnerID: string;
   path: string;
@@ -39,7 +34,6 @@ export interface RunnerSourceOptions {
   slot: HTMLElement;
   nameInput: HTMLInputElement;
   workspace: () => string;
-  // A project someone created on the machine with `thulu add` while the form was open.
   onCreated?: (projectID: string) => void;
 }
 
@@ -54,8 +48,6 @@ export function repoMatches(repo: RunnerRepo, q: string): boolean {
   );
 }
 
-// The machine's home folder reads as ~: the daemon doesn't know it, but macOS and Linux homes sit
-// in the same two places.
 export function shortPath(path: string): string {
   return path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
 }
@@ -68,7 +60,6 @@ export function splitRepos(repos: RunnerRepo[]): { free: RunnerRepo[]; taken: Ru
   return { free: repos.filter((r) => !r.project_id), taken: repos.filter((r) => !!r.project_id) };
 }
 
-// The projects on the machine that weren't there before: what `thulu add` made meanwhile.
 export function newProjects(repos: RunnerRepo[], seen: Set<string>): RunnerRepo[] {
   return repos.filter((r) => r.project_id && !seen.has(r.project_id));
 }
@@ -91,7 +82,6 @@ export function runnerSource(o: RunnerSourceOptions): RunnerSource {
   let timer: ReturnType<typeof setInterval> | undefined;
   let wait: AbortController | null = null;
   let live = false;
-  // Project ids already on the machine when its list first loaded; null until then.
   let seen: Set<string> | null = null;
   let created: RunnerRepo | null = null;
 
@@ -231,7 +221,6 @@ export function runnerSource(o: RunnerSourceOptions): RunnerSource {
 
   function paint() {
     const focusedID = (document.activeElement as HTMLElement | null)?.id ?? "";
-    // The 5-second refresh repaints: a list someone opened must stay open.
     const opened = [...o.slot.querySelectorAll("details")].map((d) => d.open);
     o.slot.innerHTML =
       `<p class="muted">${esc(t("lib.runner_source.lede"))}</p>` +
@@ -387,7 +376,6 @@ export function runnerSource(o: RunnerSourceOptions): RunnerSource {
       clearInterval(timer);
       wait?.abort();
     },
-    // The field to flag and its message when the choice is not complete.
     read(): RunnerChoice | { field: string; message: string } {
       if (!runnerID)
         return { field: "m-runner-slot", message: t("lib.runner_source.errors.no_machine") };

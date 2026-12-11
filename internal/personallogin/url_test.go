@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// What `claude auth login` (Claude Code 2.1) prints in the agent image: the URL in an OSC 8
-// hyperlink, then as colored text.
 const claudeLoginTerm = "Opening browser to sign in…\r\nIf the browser didn't open, visit: " +
 	"\x1b]8;;" + claudeURL + "\x07\x1b[94m" + claudeURL + "\x1b[39m\x1b]8;;\x07\r\nPaste code here if prompted > "
 

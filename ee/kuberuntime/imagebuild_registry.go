@@ -37,7 +37,6 @@ type imageRegistry interface {
 }
 
 type ggcrRegistry struct {
-	// The bundled registry, reached over plain HTTP.
 	insecureHost string
 }
 
@@ -98,8 +97,6 @@ func (g ggcrRegistry) exists(ctx context.Context, ref string, kc authn.Keychain)
 	}
 }
 
-// dockerConfig answers for the registries a kubernetes.io/dockerconfigjson Secret lists and leaves
-// the rest anonymous.
 type dockerConfig struct {
 	Auths map[string]struct {
 		Username string `json:"username"`

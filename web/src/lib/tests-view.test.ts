@@ -87,7 +87,6 @@ function link(over: Partial<TaskLibraryLink> = {}): TaskLibraryLink {
   return { candidate_id: "", candidate_state: "", suggestion: "", library_case: null, ...over };
 }
 
-// The daemon's catalog, as GET /test-cases/need-kinds serves it.
 const CATALOG: NeedKindEntry[] = [
   {
     kind: "device",
@@ -337,7 +336,6 @@ describe("grouping by need", () => {
     expect(t("lib.tests_view.result.give_access")).toBe("Give access");
   });
 
-  // The last column (Done) has no agent: "Re-run Done…" would start nothing.
   it("offers no re-run where the column has no agent to run", () => {
     const cases = [blocked("TC-1", { needs: [{ kind: "environment", label: "Staging" }] })];
     const box = dom(needsBlockHTML(viewInput({ cases }), viewState({ canRerun: false })));
@@ -348,7 +346,6 @@ describe("grouping by need", () => {
     expect(ny.querySelectorAll('[data-tv-action="rerun"]')).toHaveLength(2);
   });
 
-  // Giving access re-runs the column too: on Done the server answers no_agent_for_stage.
   it("offers no access where the column has no agent to run", () => {
     const cases = [blocked("TC-3", { needs: [{ kind: "account", label: "Admin login" }] })];
     const box = dom(
@@ -516,7 +513,6 @@ describe("criteria", () => {
   it("lists only the cases of the picked criterion", () => {
     const criteria = [{ key: "AC-2", text: "Second" }];
     const box = dom(caseListHTML(viewInput({ cases, criteria }), viewState({ criterion: "AC-2" })));
-    // Grouped: skipped before passed.
     expect([...box.querySelectorAll<HTMLElement>(".tv-case")].map((e) => e.dataset.key)).toEqual([
       "TC-3",
       "TC-2",
@@ -602,7 +598,6 @@ describe("the case list", () => {
       t("lib.tests_view.groups.pass"),
     ]);
     expect(box.querySelector(".tv-grp-n")?.textContent).toBe("1");
-    // No round columns, no legend.
     expect(box.querySelector(".tv-thead, .tv-legend, .tv-cell")).toBeNull();
   });
 
@@ -626,7 +621,6 @@ describe("the case list", () => {
     const all = dom(caseListHTML(viewInput({ cases, links }), viewState({ passAll: true })));
     expect(all.querySelectorAll(".tv-row")).toHaveLength(5);
     expect(all.querySelector("[data-tv-pass-all]")).toBeNull();
-    // A folded case that is open (a link to it) unfolds the group.
     const opened = dom(
       caseListHTML(viewInput({ cases, links }), viewState({ open: new Set(["TC-1"]) })),
     );
@@ -653,7 +647,6 @@ describe("the case list", () => {
     expect(tag("TC-4")).toBe(t("lib.tests_view.origin.discarded"));
     expect(tag("TC-5")).toBe("");
     expect(originOf(undefined)).toBeNull();
-    // Unknown links (not loaded or failed): no tags at all.
     const unknown = dom(caseListHTML(viewInput({ cases, links: null }), viewState()));
     expect(unknown.querySelector(".tv-orig")).toBeNull();
   });
@@ -711,7 +704,6 @@ describe("the result of an opened case", () => {
     expect(by[1]).toBe(t("lib.tests_view.result.round", { n: 12 }));
     expect(q(res, ".tv-res-p").textContent).toBe("Settings → Login opened the SSO screen.");
     expect(q(res, "video.tv-video").getAttribute("src")).toBe("http://d/a/v1");
-    // The video is a frame that opens the large viewer, titled with the case; no inline controls.
     const frame = q<HTMLElement>(res, "button.vv-frame[data-vv]");
     expect(frame.dataset.vvTitle).toBe("TC-1 · Login works");
     expect(q(frame, "video.tv-video").hasAttribute("controls")).toBe(false);
@@ -721,7 +713,6 @@ describe("the result of an opened case", () => {
     expect(items[0].querySelector<HTMLElement>("[data-tv-seek]")?.dataset.tvSeek).toBe("41");
     expect(items[0].querySelector("[data-tv-seek]")?.textContent).toBe("0:41");
     expect(items[1].querySelector("[data-tv-seek]")).toBeNull();
-    // The verdict bar no longer shows by default.
     expect(box.querySelector("[data-tv-verdict]")).toBeNull();
   });
 
@@ -733,7 +724,6 @@ describe("the result of an opened case", () => {
     expect(loading.querySelector(".tv-chk-col[aria-busy] .skeleton-lines")).not.toBeNull();
     const none = open(tc({ status: "pass", expected: "A toast says saved", runs: [r] }));
     expect(none.querySelector(".tv-chk li")?.textContent).toBe("A toast says saved");
-    // Minutes only when there is a video to seek.
     expect(none.querySelector("[data-tv-seek]")).toBeNull();
   });
 
@@ -777,14 +767,11 @@ describe("the result of an opened case", () => {
       },
     });
     const res = q(box, ".tv-res.tv-res-danger");
-    // Who said it and what they saw: the person's run.
     expect(q(res, ".tv-res-by > span").textContent).toBe("ana");
     expect(res.textContent).toContain("Still saves for B");
-    // The recording and its checks: the agent's run with the same verdict.
     expect(q(res, "video.tv-video").getAttribute("src")).toBe("http://d/a/v1");
     expect(seen).toEqual(["a"]);
     expect(res.querySelector("[data-tv-seek]")?.textContent).toBe("0:03");
-    // Never a recording of another verdict, nor one whose attachment is gone.
     const passed = run({
       id: "x",
       verdict: "pass",
@@ -839,7 +826,6 @@ describe("the result of an opened case", () => {
     expect(buttons[0].dataset.tvGoform).toBe("access:account");
     expect(buttons[1].dataset.tvHand).toBe("account");
     expect(buttons[2].dataset.tvGoform).toBe("skip:account");
-    // A kind that cannot be given access (a device) offers by hand first.
     const device = open(
       tc({
         status: "blocked",
@@ -852,7 +838,6 @@ describe("the result of an opened case", () => {
       t("lib.tests_view.result.skip"),
     ]);
     expect(dev[0].classList.contains("btn-primary")).toBe(true);
-    // A reader sees what is missing, without the buttons.
     expect(
       open(tc({ status: "blocked", runs: [r] }), {}, { readOnly: true }).querySelector(
         ".tv-res-acts",
@@ -867,7 +852,6 @@ describe("the result of an opened case", () => {
     });
     const box = open(c);
     expect(box.textContent).toContain(t("lib.tests_view.detail.skipped_by", { who: "ana" }));
-    // The name sits inside a sentence: "Skipped by you", not "by You".
     const mid = open(c, { authorName: (_who, inSentence) => (inSentence ? "you" : "You") });
     expect(mid.textContent).toContain(t("lib.tests_view.detail.skipped_by", { who: "you" }));
     expect(box.textContent).toContain("No sandbox for payments");
@@ -971,7 +955,6 @@ describe("the facts line and the More menu", () => {
     expect(meta.querySelector(".tv-rds-sq")?.getAttribute("aria-label")).toContain(
       squares[1].title,
     );
-    // The squares speak the words of the groups and result blocks.
     expect(caseStatusWord("fail")).toBe(t("lib.tests_view.status.fail"));
     expect(squares[1].title).toContain(t("lib.tests_view.status.pass"));
     expect(q(openBox(tc()), ".tv-meta").textContent).toContain(
@@ -1011,7 +994,6 @@ describe("the facts line and the More menu", () => {
       (e) => "title" in e && e.title === t("lib.tests_view.more.open_library"),
     );
     expect(open && "href" in open ? open.href : "").toBe("/tests/?project=p1#case-EV-3");
-    // Proposed, expired or discarded: a link exists, so nothing to propose or open.
     for (const state of ["pending", "expired", "discarded"] as const) {
       const e = titles(
         moreEntries(
@@ -1024,7 +1006,6 @@ describe("the facts line and the More menu", () => {
       expect(e).not.toContain(t("lib.tests_view.more.propose"));
       expect(e).not.toContain(t("lib.tests_view.more.open_library"));
     }
-    // Links unknown, or a task without a project: nothing proposed.
     expect(titles(moreEntries(x, 1, { ...input, links: null }, { readOnly: false }))).not.toContain(
       t("lib.tests_view.more.propose"),
     );
@@ -1041,7 +1022,6 @@ describe("the facts line and the More menu", () => {
         moreEntries(x, 0, { cases: [x], links, projectId: "p1", taskId: "t1" }, { readOnly: true }),
       ),
     ).toEqual([t("lib.tests_view.more.open_library"), t("lib.tests_view.more.runs", { count: 1 })]);
-    // Nothing left: no More button.
     const bare = tc({ id: "c8" });
     expect(openBox(bare, {}, { readOnly: true }).querySelector("[data-tv-more]")).toBeNull();
     const box = openBox(x, { links });
@@ -1069,14 +1049,12 @@ describe("the facts line and the More menu", () => {
     expect(tech.querySelector(".tv-full-note")).not.toBeNull();
     expect(tech.querySelector('[data-run="r1"]')).not.toBeNull();
     expect(tech.querySelector(".tv-h")?.textContent).toBe(t("lib.tests_view.detail.seen"));
-    // An agent's run says the agent saw it; a person's verdict by hand does not.
     const byAgent = tc({
       status: "pass",
       runs: [run({ id: "r1", observed: "Saw it", author: "agent:qa-recorder" })],
     });
     const agentTech = q(openBox(byAgent, {}, { tech: new Set(["TC-1"]) }), "details.tv-tech");
     expect(agentTech.querySelector(".tv-h")?.textContent).toBe(t("lib.tests_view.detail.saw"));
-    // A reader never gets the hand panel.
     expect(
       openBox(x, {}, { manual: new Set(["TC-1"]), readOnly: true }).querySelector(".tv-manual"),
     ).toBeNull();
@@ -1109,9 +1087,7 @@ describe("checks from a take", () => {
       ],
     };
     expect(takeChecks(take, chapters)).toEqual([
-      // No chapter names it: the chapter of the click before it.
       { label: "Vuelve de SSO a /callback", expected: "/callback", observed: "", at: 6.2 },
-      // Named by its own chapter; the repeat folds into it.
       { label: "La sesión se guarda para 4242", expected: "4242", observed: "4242", at: 9 },
     ]);
   });
@@ -1140,9 +1116,7 @@ describe("checks from a take", () => {
     expect(takeChecks(shared, marks, "TC-10").map((c) => c.label)).toEqual([
       "The picker is closed",
     ]);
-    // None of the take's checks is this case's: no measured checks, so "pass if" shows.
     expect(takeChecks(shared, marks, "TC-2")).toEqual([]);
-    // A step named only by its key has no sentence to show.
     expect(takeChecks({ steps: [{ kind: "verify", case: "TC-1" }] }, marks, "TC-1")).toEqual([]);
   });
 
@@ -1234,7 +1208,6 @@ describe("testing by hand", () => {
     expect(q(box, '[data-tv-verdict="fail"]').getAttribute("aria-pressed")).toBe("true");
     expect(q(box, '[data-tv-verdict="pass"]').getAttribute("aria-pressed")).toBe("false");
     expect(box.querySelector("[data-tv-hand-summary]")).not.toBeNull();
-    // A case without a result yet offers no way back to a summary that does not exist.
     const fresh = dom(handRunnerHTML(hand(), viewInput({ cases })));
     expect(fresh.querySelector("[data-tv-hand-summary]")).toBeNull();
     expect(q(fresh, '[data-tv-verdict="pass"]').getAttribute("aria-pressed")).toBe("false");
@@ -1297,11 +1270,9 @@ describe("what the agent saw, as a sentence", () => {
     expect(readableObserved(undefined)).toBe("");
   });
 
-  // SHOP-3039 TC-2: two checks' values joined by one semicolon, the second one capitalised.
   it("leaves out two values joined by one semicolon", () => {
     const joined = "El correo electrónico es obligatorio; Introduce un correo electrónico válido.";
     expect(readableObserved(joined)).toBe("");
-    // Lower case after the semicolon, but each piece is a value the checks quote.
     const checks = [
       {
         label: 'Under Email: "El correo electrónico es obligatorio"',
@@ -1319,7 +1290,6 @@ describe("what the agent saw, as a sentence", () => {
     const lower = "El correo electrónico es obligatorio; introduce un correo electrónico válido.";
     expect(readableObserved(lower)).toBe(lower);
     expect(readableObserved(lower, checks)).toBe("");
-    // A sentence that goes on after its semicolon stays, checks or not.
     expect(readableObserved("Saved; then reloaded", checks)).toBe("Saved; then reloaded");
     const c = tc({
       status: "pass",

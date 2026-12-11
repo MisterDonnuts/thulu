@@ -100,7 +100,6 @@ type pendingPiece struct {
 
 type weights struct{ in, out, read, write5m, write1h float64 }
 
-// Anthropic's pricing ratios relative to input.
 var defaultWeights = weights{in: 1, out: 5, read: 0.1, write5m: 1.25, write1h: 2}
 
 func Attribute(in AttributionInput) Attribution {
@@ -155,8 +154,6 @@ func (a *attributor) weightsFor(model string) weights {
 		read:    p.CacheReadPerMTok / a.baseIn,
 		write5m: p.CacheCreatePerMTok / a.baseIn,
 	}
-	// model_pricing has only the five-minute cache-write rate; the one-hour write is derived (2x vs
-	// 1.25x input).
 	w.write1h = w.write5m * defaultWeights.write1h / defaultWeights.write5m
 	if w.out == 0 {
 		w.out = w.in * defaultWeights.out
@@ -203,8 +200,6 @@ func (a *attributor) onToolUse(ev *engine.Event) {
 	if ev.ParentToolUseID != "" || ev.MessageID == "" {
 		return
 	}
-	// The stream emits the EventAssistant (counted as reasoning) just before its tool_use; move
-	// that block's bytes to the tool.
 	k, ok := a.callByID[ev.MessageID]
 	if !ok {
 		return
@@ -231,7 +226,7 @@ func (a *attributor) onToolResult(ev *engine.Event) {
 }
 
 // Claude Code answers a Skill call with a one-line result followed by the skill's body as a
-// synthetic user message (often tens of KB); charge it to the tool.
+// synthetic user message; charge that message to the tool.
 func (a *attributor) userMessageOwner(ev *engine.Event) owner {
 	if ev.Synthetic {
 		for i := len(a.pending) - 1; i >= 0; i-- {
@@ -302,8 +297,6 @@ func (a *attributor) openMainCall(k int) {
 	a.callSegs[k] = append([]segment(nil), a.segs...)
 }
 
-// Unexplained growth goes to reasoning: redacted thinking the stream omits, and reminders the CLI
-// injects.
 func splitTokens(n int, pieces []pendingPiece) []segment {
 	total := 0
 	for _, p := range pieces {
@@ -357,8 +350,6 @@ func freshWeight(u engine.Usage, w weights) float64 {
 	return (float64(u.InputTokens)*w.in + float64(w5m)*w.write5m + float64(w1h)*w.write1h) / float64(fresh)
 }
 
-// The cache is a prefix: the first cache_read tokens are the oldest segments, the rest was written
-// fresh.
 func (a *attributor) chargePrompt(k int, w weights) {
 	u := a.out.Calls[k].Usage
 	read := u.CacheRead

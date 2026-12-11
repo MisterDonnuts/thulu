@@ -53,8 +53,8 @@ type queueEntryView struct {
 	EnqueuedAt time.Time `json:"enqueued_at"`
 }
 
-// The sandbox table is install-wide: filter to the caller's workspace.
-// Run keys are refused; an agent reaches its own sandbox through the MCP gateway.
+// The sandbox table is install-wide: filter to the caller's workspace. Run keys are refused; an
+// agent reaches its own sandbox through the MCP gateway.
 func (s *Server) handleListSandboxes(w http.ResponseWriter, r *http.Request) {
 	if refuseRunKey(w, r) {
 		return

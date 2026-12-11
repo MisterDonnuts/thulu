@@ -11,28 +11,20 @@ import (
 	stagepkg "github.com/MisterDonnuts/thulu/internal/stage"
 )
 
-// A stage agent may file its verdict through octopus-api's verdict_submit instead of writing
-// verdict.md. The daemon checks it on arrival, so a malformed verdict goes back to the agent while
-// its run can still fix it, instead of blocking the task once the run has ended. It is stored as the
-// same stage_verdict report a pod's upload of verdict.md is, which readVerdict already reads.
-
-// StageVerdictInput is verdict.md's front matter and body, as JSON.
 type StageVerdictInput struct {
-	Verdict    string `json:"verdict"`
-	KickBackTo string `json:"kick_back_to,omitempty"`
-	Return     string `json:"return,omitempty"`
-	Scope      string `json:"scope,omitempty"`
-	Reason     string `json:"reason,omitempty"`
-	Headline   string `json:"headline,omitempty"`
-	Next       string `json:"next,omitempty"`
-	// A string or a list, as verdict.md takes it.
+	Verdict     string        `json:"verdict"`
+	KickBackTo  string        `json:"kick_back_to,omitempty"`
+	Return      string        `json:"return,omitempty"`
+	Scope       string        `json:"scope,omitempty"`
+	Reason      string        `json:"reason,omitempty"`
+	Headline    string        `json:"headline,omitempty"`
+	Next        string        `json:"next,omitempty"`
 	Delta       any           `json:"delta,omitempty"`
 	NeedsPerson []NeedsPerson `json:"needs_person,omitempty"`
 	Ask         string        `json:"ask,omitempty"`
 	Body        string        `json:"body"`
 }
 
-// VerdictReasons are the reason codes a stage verdict may give, sorted.
 func VerdictReasons() []string {
 	out := make([]string, 0, len(verdictReasons))
 	for r := range verdictReasons {
@@ -42,8 +34,6 @@ func VerdictReasons() []string {
 	return out
 }
 
-// Check lists what is wrong with the verdict for a run of stage current on the board stages; nil
-// when it can be filed.
 func (in *StageVerdictInput) Check(stages stagepkg.Registry, current Stage) []Note {
 	in.trim()
 	var out []Note
@@ -67,14 +57,14 @@ func (in *StageVerdictInput) Check(stages stagepkg.Registry, current Stage) []No
 	if in.Body == "" {
 		out = append(out, NoteOf("task.errors.verdict_input_body"))
 	}
-	// parseVerdict ends the front matter at the first "---", so a field that holds one cuts it short.
+	// parseVerdict ends the front matter at the first "---", so a field that holds one cuts it
+	// short.
 	if front, err := in.frontMatter(); err == nil && strings.Contains(front, "---") {
 		out = append(out, NoteOf("task.errors.verdict_input_separator"))
 	}
 	return out
 }
 
-// Where a send-back goes and how it comes back.
 func (in *StageVerdictInput) checkRouting(stages stagepkg.Registry, current Stage) []Note {
 	var out []Note
 	if in.KickBackTo != "" {
@@ -121,7 +111,6 @@ func (in *StageVerdictInput) trim() {
 	in.Body = strings.TrimSpace(in.Body)
 }
 
-// verdict.md's own field order, so the stored report reads like one an agent wrote.
 type verdictDoc struct {
 	Verdict     string        `yaml:"verdict"`
 	KickBackTo  string        `yaml:"kick_back_to,omitempty"`
@@ -143,7 +132,6 @@ func (in *StageVerdictInput) frontMatter() (string, error) {
 	return string(front), err
 }
 
-// Markdown is the verdict.md the input stands for. Call it after Check found nothing.
 func (in *StageVerdictInput) Markdown() (string, error) {
 	front, err := in.frontMatter()
 	if err != nil {
@@ -156,7 +144,6 @@ func (in *StageVerdictInput) Markdown() (string, error) {
 	return md, nil
 }
 
-// The columns a send-back from current may name, in board order.
 func sendBackTargets(stages stagepkg.Registry, current Stage) []Stage {
 	from, ok := stages.Get(current)
 	if !ok {
@@ -189,7 +176,6 @@ func joinStages(list []Stage) string {
 	return strings.Join(parts, ", ")
 }
 
-// A string, or a list of strings and one-level objects: what looseList reads without dropping.
 func deltaShape(v any) bool {
 	switch x := v.(type) {
 	case nil, string:

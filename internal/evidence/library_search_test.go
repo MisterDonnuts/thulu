@@ -8,9 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/evidence"
 )
 
-// The library search ignores accents and case on both sides, as the web's pickers do: people type
-// "titulo" for "Título" and "TITULO" for "título". Characters LIKE treats as wildcards still match only
-// themselves.
 func TestLibrarySearchIgnoresAccents(t *testing.T) {
 	s, _ := newStores(t)
 	ctx := context.Background()

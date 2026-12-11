@@ -30,8 +30,7 @@ func (w WorktreeGit) remote() string {
 
 func (w WorktreeGit) urlRemote() bool { return strings.Contains(w.Remote, "://") }
 
-// Must run at the top of every public method: rows written before input validation existed still
-// reach here.
+// Must run at the top of every public method: stored rows may predate input validation.
 func (w WorktreeGit) validate() error {
 	if err := ValidateBranchName(w.Branch); err != nil {
 		return err
@@ -124,7 +123,7 @@ func (w WorktreeGit) Push(ghToken string) (PushResult, error) {
 }
 
 // No rebase here: the agent rebases in its own clone, the only place it can resolve conflicts.
-// Force-with-lease only when the branch no longer contains what was last pushed.
+// Force-with-lease only when the branch lost what was last pushed.
 func (w WorktreeGit) Publish(ghToken string) (forced bool, err error) {
 	if err := w.validate(); err != nil {
 		return false, err
@@ -188,7 +187,6 @@ func (w WorktreeGit) HasCommitsAhead() (bool, error) {
 	if err := w.validate(); err != nil {
 		return false, err
 	}
-	// A URL remote has no local default ref to compare against; let Push decide.
 	if w.urlRemote() {
 		return true, nil
 	}

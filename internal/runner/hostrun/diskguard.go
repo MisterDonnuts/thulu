@@ -11,21 +11,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// Disk on a runner's machine. On 2026-12-03 one run filled a 460 GB disk: each
-// `ng test --include=<spec>` of an Angular app keeps its own webpack cache, up to 2.3 GB, and the
-// run made 26 of them, 28 GB in an hour, while the build cache was trimmed only when a run ended.
-// With the disk full macOS could not grow its swap, the run's two test builds held 8.7 GB, and the
-// machine panicked. Now, while runs run, the runner trims their build caches, claims no new run
-// under min_free_disk_mb, and stops its runs under machine_disk_floor_mb: with the disk full no run
-// can write its commit or its log anyway.
-
-// The defaults of the disk settings in runner.json, in MB.
 const (
 	DefaultMinFreeDiskMB      = 10240
 	DefaultMachineDiskFloorMB = 4096
 )
 
-// How often the runner reads the free disk and trims the build caches of its runs.
 var diskEvery = 30 * time.Second
 
 // A cache written more recently than this is in use: a build may be writing it, and removing it
@@ -38,8 +28,6 @@ func (c *Config) machineDiskFloorMB() int64 {
 	return orDefault(c.MachineDiskFloorMB, DefaultMachineDiskFloorMB)
 }
 
-// diskProbe reads the free space of the disk that holds the runner's work folder, in MB
-// (diskfree_*.go); a test swaps it.
 type diskProbe interface {
 	FreeMB(path string) (int64, error)
 }
@@ -51,7 +39,6 @@ func (r *Runner) disk() diskProbe {
 	return r.diskp
 }
 
-// diskGuard trims the build caches of the running runs and holds the disk floor, until ctx ends.
 func (r *Runner) diskGuard(ctx context.Context, every time.Duration) {
 	t := time.NewTicker(every)
 	defer t.Stop()
@@ -65,8 +52,6 @@ func (r *Runner) diskGuard(ctx context.Context, every time.Duration) {
 	}
 }
 
-// checkDisk trims the caches of the started runs, then stops them all when the disk is still under
-// its floor.
 func (r *Runner) checkDisk() {
 	cfg := r.cfg.current()
 	short := false
@@ -105,8 +90,6 @@ func (r *Runner) checkDisk() {
 	}
 }
 
-// diskShort tells whether the disk has less free than min_free_disk_mb, with what it read; false
-// when the check is off or the disk cannot be read.
 func (r *Runner) diskShort() (short bool, freeMB, minMB int64) {
 	cfg := r.cfg.current()
 	minMB = cfg.minFreeDiskMB()

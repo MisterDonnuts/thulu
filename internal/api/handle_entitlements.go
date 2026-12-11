@@ -11,7 +11,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Entitlement is embedded so the limits stay top-level for clients that predate usage.
+// Embedded so the limits stay top-level for older clients.
 type entitlementView struct {
 	entitlements.Entitlement
 	Hours   entitlements.HourUsage `json:"hours"`
@@ -33,7 +33,6 @@ func (s *Server) entitlementViewFor(r *http.Request, workspaceID string) (entitl
 	if err != nil {
 		return entitlementView{}, err
 	}
-	// Clients read the resolved cap from hours.cap_usd; -1 ("the plan's default") would only confuse them.
 	ent.ExtraHoursCapUSD = hours.CapUSD
 	storage, err := s.taskStore.WorkspaceStorage(r.Context(), workspaceID)
 	if err != nil {
@@ -55,8 +54,6 @@ func (s *Server) handleGetEntitlements(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, view)
 }
 
-// A limit of 0 means unlimited. Agents and nodes size the plan (hours and storage follow them); the
-// other fields override single limits for a custom deal.
 type setPlanReq struct {
 	Plan              string   `json:"plan"`
 	Agents            *int     `json:"agents,omitempty"`
@@ -124,8 +121,6 @@ type extraCapReq struct {
 	CapUSD *float64 `json:"cap_usd"`
 }
 
-// Workspace admins choose how much they accept to spend on extra hours: it is their money, and the
-// operator never has to be asked to raise it.
 func (s *Server) handleSetExtraHoursCap(w http.ResponseWriter, r *http.Request) {
 	if s.entitlements == nil {
 		writeErrKey(w, r, http.StatusServiceUnavailable, "api.billing.errors.entitlements_disabled")
@@ -159,11 +154,8 @@ func (s *Server) handleSetExtraHoursCap(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, view)
 }
 
-// A typo of three extra zeros should not let a workspace run up a five-figure bill.
 const maxExtraCapUSD = 10000
 
-// Operator-only: when any workspace admin could call it, a free tenant could upgrade itself to
-// Enterprise.
 func (s *Server) handleSetEntitlementPlan(w http.ResponseWriter, r *http.Request) {
 	if s.entitlements == nil {
 		writeErrKey(w, r, http.StatusServiceUnavailable, "api.billing.errors.entitlements_disabled")
@@ -213,8 +205,6 @@ func (s *Server) handleSetEntitlementPlan(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, view)
 }
 
-// seatLimitForWorkspace caps people per workspace in the SaaS only. Self-hosted never blocks anyone,
-// on Docker or on Kubernetes: its license counts people and the contract settles the rest.
 func (s *Server) seatLimitForWorkspace(workspaceID string) int {
 	if s.entitlements == nil || !entitlements.SaaSMode() {
 		return 0

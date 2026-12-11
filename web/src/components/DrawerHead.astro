@@ -14,8 +14,7 @@ interface Props {
 const { title, titleId, titleAttrs, sub, subId, closable = true } = Astro.props;
 const closeBtn = drawerCloseButton();
 
-// A slot handed down from Drawer counts as present even when empty; only count it if it renders
-// something.
+// A forwarded slot counts as present even when empty; count it only if it renders something.
 const filled = async (name: string) =>
   Astro.slots.has(name) && (await Astro.slots.render(name)).trim() !== "";
 const hasLead = await filled("lead");

@@ -1,7 +1,5 @@
 // One EventSource per tab: HTTP/1.1 allows 6 connections per host across tabs and each SSE stream
-// holds one.
-// SSE only notifies; nothing is replayed across a reconnect, so consumers resync over REST in
-// onReconnect.
+// holds one. Nothing is replayed across a reconnect, so consumers resync over REST in onReconnect.
 
 import { t } from "../i18n";
 import { ApiError, api } from "./api";
@@ -61,8 +59,7 @@ export class EventChannel {
   private streamId = "";
   private handlers = new Map<string, Set<Handler>>();
   // The server replays a source once per connection and the tab shares one, so a second panel on a
-  // run
-  // would get nothing (forever, for a finished run) without this buffer.
+  // run would get nothing without this buffer.
   private history = new Map<string, TopicHistory>();
   private noReplay = new Set<string>();
   private serverTopics = new Set<string>();
@@ -73,8 +70,6 @@ export class EventChannel {
   private retryTimer = 0;
   private reconnecting = false;
 
-  // The replay flag is taken from the first subscriber of a topic.
-  // Handlers are a Set: the same function reference twice is one subscriber.
   subscribe(topic: string, handler: Handler, opts?: { replay?: boolean }): () => void {
     let set = this.handlers.get(topic);
     const isNew = !set;
@@ -197,9 +192,9 @@ export class EventChannel {
     if (!streamId) return;
     this.streamId = streamId;
     this.retryDelay = RETRY_MIN;
-    // A hello also follows the browser's own reconnect, which reuses the opening URL: the new stream
-    // holds only the URL's topics, not the ones pushed since. An error in hello means the
-    // query-string subscribe failed as a batch: the server holds no topics.
+    // A hello also follows the browser's own reconnect, which reuses the opening URL: the new
+    // stream holds only the URL's topics, not the ones pushed since. An error in hello means the
+    // query-string subscribe failed as a batch.
     this.serverTopics = str(payload?.error) ? new Set() : topicsInURL(this.es?.url ?? "");
     this.setStatus("live");
 
@@ -255,8 +250,7 @@ export class EventChannel {
   }
 
   // Uses the api client, not raw fetch, so an expired session is refreshed; otherwise a tab left
-  // open
-  // overnight looks live while subscribed to nothing.
+  // open looks live while subscribed to nothing.
   private async push(
     action: "subscribe" | "unsubscribe",
     topics: string[],
@@ -273,7 +267,7 @@ export class EventChannel {
       }
       return;
     } catch (err) {
-      // 404: the server lost the stream (restart, eviction); reconnecting re-subscribes everything.
+      // 404: the server lost the stream; reconnecting re-subscribes everything.
       if (err instanceof ApiError && err.status === 404) {
         if (id === this.streamId) this.reconnectNow();
         return;
@@ -310,7 +304,6 @@ export class EventChannel {
 
 export const events = new EventChannel();
 
-// A chat turn's engine lines, live while it runs; the turn id is its user message's.
 export function chatTurnTopic(chatID: string, turnID: string): string {
   return ["chatturn", chatID, turnID].join(":");
 }

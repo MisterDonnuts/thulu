@@ -9,7 +9,6 @@ export function csvCell(v: unknown): string {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-// CRLF and a trailing newline per RFC 4180; Excel opens it without complaint.
 export function buildCSV(sections: CSVSection[]): string {
   const lines: string[] = [];
   for (const s of sections) {

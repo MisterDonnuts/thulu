@@ -80,8 +80,6 @@ func (s *Store) CreateRunnerTaskWorktree(ctx context.Context, projectID, taskID,
 	branch := taskBranchName(taskID)
 	if !dirExists(s.taskWorktreeDir(proj, taskID)) && !branchExists(proj.Path, branch) {
 		found, err := fetchRemoteBranch(proj, branch, ghToken)
-		// Error ignored on purpose: we fall back to the default branch, whose own fetch reports the
-		// remote problem.
 		logx.Warn(err, "project.log.fetch_origin", "branch", branch, "path", proj.Path)
 		if found {
 			return s.addWorktree(proj, taskID, remoteBranchRef(branch), nil)

@@ -25,7 +25,7 @@ import { t } from "../i18n";
           title={t("workshop.export_all_skills_hint")}
           hidden>{t("workshop.export_all_skills")}</Button
         >
-        <!-- Count's look must match UPDATES_COUNT in lib/workshop.ts, which repaints it. -->
+        <!-- Must match UPDATES_COUNT in lib/workshop.ts, which repaints it. -->
         <Button id="workshop-btn" icon="box"
           >{t("workshop.open")}<Count
             id="workshop-updates"
@@ -80,7 +80,6 @@ import { t } from "../i18n";
   </main>
 
   <style is:global>
-    /* The editor of a skill: its head, then this body scrolling under it. */
     .sk-body {
       flex: 1;
       min-height: 0;
@@ -89,7 +88,6 @@ import { t } from "../i18n";
     .sk-note {
       margin: var(--s-4) var(--s-5) 0;
     }
-    /* The skill's files, FileRows one under another. */
     .sk-files {
       list-style: none;
       margin: 0;
@@ -223,13 +221,12 @@ import { t } from "../i18n";
         return sk.deleted_at ? "deleted" : sk.system ? "system" : "own";
       }
 
-      // Deleting either file deletes the skill, so neither gets a per-file delete button.
       const PROMPT_FILE = "prompt.md";
       const META_FILE = "skill.yaml";
 
       const toast = makeToast();
 
-      // An unknown role counts as admin and the daemon decides; no-login installs depend on this.
+      // An unknown role counts as admin and the daemon enforces roles; no-login installs need this.
       let canAdmin = true;
       void sessionInfo().then((me) => {
         canAdmin = roleWithin("admin", me?.role);
@@ -593,7 +590,6 @@ import { t } from "../i18n";
                 readOnly: !canAdmin,
                 onBack: () => renderSkill(),
                 onRestored: async () => {
-                  // The daemon restores a deleted skill when one of its files is restored.
                   if (sk.deleted_at) {
                     await loadSkills();
                     await selectSkill(sk.name, "own");

@@ -49,9 +49,8 @@ func (l *taskLauncher) LaunchForStage(
 	}
 	env["STAGE"] = string(stage)
 
-	// Only when the workspace resolved no credential: overlaying after a profile put the host's
-	// OAuth token into a run routed to the operator's key.
-	// Use the resolved engine (env ENGINE), not the agent's label: a profile may switch engines.
+	// Only when the workspace resolved no credential, so the host's OAuth token never lands in a run
+	// routed to another key. Uses the resolved engine (env ENGINE): a profile may switch engines.
 	overlayHostAuth(ctx, env, agentType)
 
 	params := types.LaunchParams{
@@ -78,8 +77,8 @@ func (l *taskLauncher) LaunchForStage(
 		params.Resources = l.srv.settingsStore.AgentResourceCaps(ctx)
 	}
 
-	// OCTOPUS_DATA_VOLUME is set only when the daemon runs containerized; paths must then be
-	// subpaths of the data volume both daemon and agents mount.
+	// OCTOPUS_DATA_VOLUME is set only when the daemon runs containerized; paths must then be subpaths
+	// of the data volume both daemon and agents mount.
 	dataRoot := ""
 	if dv := strings.TrimSpace(os.Getenv("OCTOPUS_DATA_VOLUME")); dv != "" {
 		params.UseCopyMode = true
@@ -150,13 +149,12 @@ func (l *taskLauncher) OnExit(ctx context.Context, containerID string, cb func(i
 		if l.srv.docker != nil {
 			stopRunBrowsers(ctx, dockerRunBrowser{l.srv.docker}, containerID)
 		}
-		// Outputs live only inside the container: copy them out before cb (postStageRun reads them)
-		// and before the reap below destroys them.
+		// Outputs live only inside the container: copy them out before cb (postStageRun reads them) and
+		// before the reap destroys them.
 		outDir, wtPath := l.collectRunOutputs(ctx, containerID)
 		log.Printf("[task] %s", i18n.Log("api.launcher.log.container_exited",
 			"id", containerID, "code", exitCode, "reason", stopReason, "dir", outDir))
 		cb(exitCode, outDir, wtPath)
-		// Reap only after cb has read the outputs.
 		l.reapAgentContainer(ctx, containerID)
 	})
 }
@@ -191,8 +189,6 @@ func (l *taskLauncher) collectRunOutputs(ctx context.Context, containerID string
 	}
 	inst := containerInstanceID(info)
 	if l.taskDeleted(ctx, inst) {
-		// teardownTask already removed the task's run outputs; copying them out now would bring
-		// back a folder nothing deletes again.
 		log.Printf("[task] %s", i18n.Log("api.launcher.log.outputs_of_deleted_task", "id", containerID, "instance", inst))
 		return "", wtPath
 	}
@@ -233,8 +229,8 @@ func (l *taskLauncher) ContainerAlive(containerID string) bool {
 	return l.srv.containerRunning(context.Background(), containerID)
 }
 
-// The janitor runs this every two minutes, so it leaves out the containers whose exit callback still
-// waits or runs: replaying those would finish the run twice.
+// Leaves out containers whose exit callback still waits or runs: replaying those would finish the
+// run twice.
 func (l *taskLauncher) ScanExitedTaskAgents(ctx context.Context) ([]task.ExitedTaskAgent, error) {
 	f := filters.NewArgs(
 		filters.Arg("label", agent.LabelManaged+"=true"),
@@ -255,8 +251,8 @@ func (l *taskLauncher) ScanExitedTaskAgents(ctx context.Context) ([]task.ExitedT
 		if l.srv.watcher != nil && l.srv.watcher.Watching(shortID) {
 			continue
 		}
-		// A run whose exit a restart lost never had outputs copied out: copy now, while the
-		// container exists. An existing dir was filled by OnExit.
+		// A run whose exit a restart lost never had outputs copied out: copy now, while the container
+		// exists. An existing dir was filled by OnExit.
 		outDir := l.srv.runOutputDirOf(instanceID)
 		if _, replayable := task.InstanceTaskID(instanceID); replayable && outDir != "" {
 			if _, statErr := os.Stat(outDir); errors.Is(statErr, fs.ErrNotExist) {
@@ -281,8 +277,6 @@ func (l *taskLauncher) ScanExitedTaskAgents(ctx context.Context) ([]task.ExitedT
 	return out, nil
 }
 
-// Containers launched while agent definitions moved to Postgres lack the instance label; the
-// container name is the instance id.
 func agentInstanceOf(labels map[string]string, names []string) string {
 	if inst := labels[agent.LabelInstance]; inst != "" {
 		return inst
@@ -290,10 +284,8 @@ func agentInstanceOf(labels map[string]string, names []string) string {
 	return containerNameOf(names)
 }
 
-// ScanLiveTaskAgents lists the agent containers that still run, with the time Docker started them.
 func (l *taskLauncher) ScanLiveTaskAgents(ctx context.Context) ([]task.LiveTaskAgent, error) {
 	if l.srv.docker == nil {
-		// Kubernetes, or a daemon with no runtime: the dispatcher falls back to each task's current run.
 		return nil, task.ErrLiveScanUnsupported
 	}
 	f := filters.NewArgs(
@@ -341,9 +333,8 @@ func (l *taskLauncher) CancelExitWatch(containerID string) {
 const steerQueuePath = "/workspace/.steer/queue.jsonl"
 
 // The driver writes `closed` under the same mkdir lock when it stops listening, so an append either
-// reaches its final drain or fails here.
-// That failure tells the dispatcher to resume the stage instead of marking it steered. Exit 3 =
-// sealed, 4 = stuck lock.
+// reaches its final drain or fails and the dispatcher resumes the stage. Exit 3 = sealed, 4 = stuck
+// lock.
 //
 //i18n:ignore shell script run in the agent container
 const steerAppendScript = `d=$(dirname "$1"); mkdir -p "$d" || exit 1
@@ -351,8 +342,7 @@ i=0; until mkdir "$d/lock" 2>/dev/null; do i=$((i+1)); [ "$i" -gt 100 ] && exit 
 if [ -e "$d/closed" ]; then rmdir "$d/lock"; exit 3; fi
 cat >> "$1"; s=$?; rmdir "$d/lock"; exit $s`
 
-// The exec runs as root so it can write into the directory the agent's unprivileged process
-// created.
+// The exec runs as root so it can write into the directory the agent's unprivileged process created.
 func (l *taskLauncher) SteerRun(ctx context.Context, runID string, payload []byte) error {
 	create, err := l.srv.docker.ContainerExecCreate(ctx, runID, container.ExecOptions{
 		AttachStdin:  true,
@@ -382,8 +372,6 @@ func (l *taskLauncher) SteerRun(ctx context.Context, runID string, payload []byt
 	return nil
 }
 
-// RunSteerable reads the arming back from the container's env, for a run a previous daemon started:
-// the dispatcher's arming lived in that daemon's memory.
 func (l *taskLauncher) RunSteerable(ctx context.Context, runID string) bool {
 	info, err := l.srv.docker.ContainerInspect(ctx, runID)
 	if err != nil || info.Config == nil {

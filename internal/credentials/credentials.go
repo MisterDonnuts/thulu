@@ -20,10 +20,8 @@ const (
 	StateInvalid  State = "invalid"
 )
 
-// Stored as a code, not a sentence: the page and CLI word it in the reader's language.
 const IntrospectUnreachable = "provider_unreachable"
 
-// A week: enough to rotate a key through a normal change process.
 const ExpiryWarning = 7 * 24 * time.Hour
 
 // Never holds the secret; Store.Payload is the single decrypt path.
@@ -161,8 +159,8 @@ func (c *Credential) Usable() bool {
 }
 
 // No discovered capabilities answers true for everything: fine-grained GitHub PATs and
-// non-introspectable providers would otherwise break on upgrade.
-// Grant, policy and stage allowlist still apply.
+// non-introspectable providers would otherwise break. Grant, policy and stage allowlist still
+// apply.
 func (c *Credential) HasCapability(perm string) bool {
 	if len(c.Capabilities) == 0 {
 		return true

@@ -12,14 +12,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/evidence"
 )
 
-// What a blocked case needs from a person comes from one catalog embedded in the binary: the daemon
-// validates needs.kind against it, GET /test-cases/need-kinds serves it, and the UI groups and picks
-// actions from it. Adding a kind is one entry here plus its two texts in the catalogs.
-
 //go:embed needs_catalog.json
 var needsCatalogJSON []byte
 
-// Actions a need kind may offer a person.
 const (
 	NeedActionAccess      = "access"
 	NeedActionByHand      = "by_hand"
@@ -30,8 +25,6 @@ const (
 
 var needActions = []string{NeedActionAccess, NeedActionByHand, NeedActionSkip, NeedActionRerun, NeedActionReviewVideo}
 
-// NeedKind is one entry of the catalog. Order picks a case's main need: the lowest is the hardest
-// to get, and the case is grouped under it.
 type NeedKind struct {
 	Kind     string   `json:"kind"`
 	Icon     string   `json:"icon"`
@@ -75,7 +68,6 @@ func loadNeedKinds(raw []byte) ([]NeedKind, error) {
 	return file.Kinds, nil
 }
 
-// NeedKinds is the catalog, hardest to get first.
 func NeedKinds() []NeedKind { return slices.Clone(needKinds) }
 
 func findNeedKind(kind string) (NeedKind, bool) {
@@ -95,21 +87,18 @@ func needKindNames() string {
 	return strings.Join(names, ", ")
 }
 
-// Need is one thing a blocked case waits for, as the agent declared it on the run.
 type Need struct {
 	Kind    string       `json:"kind"`
 	Label   string       `json:"label"`
 	Secrets []NeedSecret `json:"secrets,omitempty"`
 }
 
-// NeedSecret names a secret a person can give in the project's evidence environment so the agent
-// can run the case itself. Only the name and what it is for; never a value.
+// NeedSecret holds a secret's name and purpose, never its value.
 type NeedSecret struct {
 	Name  string `json:"name"`
 	Label string `json:"label"`
 }
 
-// What the agent tried before giving up on a blocked case.
 const (
 	TriedNone      = "none"
 	TriedSimulated = "simulated"
@@ -117,7 +106,6 @@ const (
 )
 
 const (
-	// observed is one sentence; the detail goes in note.
 	MaxObservedRunes    = 280
 	maxTriedResultRunes = 280
 	maxNeedLabelRunes   = 200
@@ -128,7 +116,6 @@ func validTried(s string) bool {
 	return s == "" || s == TriedNone || s == TriedSimulated || s == TriedPartial
 }
 
-// checkRunFields trims the structured fields of a run and refuses what a writer must fix.
 func checkRunFields(run *TestCaseRun) error {
 	run.Observed = strings.TrimSpace(run.Observed)
 	if utf8.RuneCountInString(run.Observed) > MaxObservedRunes {

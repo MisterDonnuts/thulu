@@ -10,34 +10,23 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// PodSample is one pod as the runtime sees it at a tick.
 type PodSample struct {
-	// Unique per pod incarnation (namespace, name and start), so a pod recreated under the same name
-	// starts its own count.
+	// Unique per pod incarnation (namespace, name and start), so a recreated pod starts its own count.
 	Key         string
 	WorkspaceID string
-	// A sandbox reserves about half of what an agent does (0.5 CPU and 0.7 GiB against 1 CPU and
-	// 1.7 GiB) and counts half an hour per hour.
-	Sandbox bool
-	// When the pod's first container started. Zero while the pod is still being scheduled or pulling
-	// its image: that time is not billed.
+	Sandbox     bool
+	// Zero while the pod is scheduling or pulling its image: that time is not billed.
 	StartedAt time.Time
-	// When its last container stopped. Zero while it runs.
-	EndedAt time.Time
+	EndedAt   time.Time
 }
 
-// PodSource lists the pods that count toward agent hours. The Kubernetes runtime implements it.
 type PodSource interface {
 	MeteredPods(ctx context.Context) ([]PodSample, error)
 }
 
 const (
-	sandboxWeight = 0.5
-	// Rows of pods that ended long ago only guard against counting them twice; a month and a bit is
-	// plenty.
-	podMeterRetention = 40 * 24 * time.Hour
-	// DefaultMeterInterval bounds what a pod that ends between two ticks goes unbilled: the time after
-	// the last tick it was seen running.
+	sandboxWeight        = 0.5
+	podMeterRetention    = 40 * 24 * time.Hour
 	DefaultMeterInterval = 30 * time.Second
 )
 
@@ -45,8 +34,7 @@ type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
-// Meter counts the time each sampled pod ran since the last time it was counted. Calling it twice
-// with the same samples counts nothing the second time.
+// Meter is idempotent: calling it twice with the same samples counts nothing the second time.
 func (s *Store) Meter(ctx context.Context, samples []PodSample, now time.Time) error {
 	now = now.UTC()
 	terms := map[string]monthTerms{}
@@ -75,14 +63,13 @@ func (s *Store) Meter(ctx context.Context, samples []PodSample, now time.Time) e
 	return firstErr
 }
 
-// monthTerms is what a month's extra hours are billed by.
 type monthTerms struct {
 	includedHours int
 	capCents      int
 }
 
-// termsOf an inactive workspace is "unknown" (-1): a run that was going when the subscription ended
-// keeps counting, and must not overwrite the terms the month had while it was paid.
+// An inactive workspace's terms are unknown (-1): a run still going after the subscription ended
+// must not overwrite the terms the month had while paid.
 func termsOf(ent Entitlement) monthTerms {
 	if ent.Plan == PlanInactive {
 		return monthTerms{includedHours: -1, capCents: -1}
@@ -135,7 +122,6 @@ func (s *Store) meterPod(ctx context.Context, p PodSample, terms monthTerms, now
 
 type span struct{ start, end time.Time }
 
-// A run that goes past midnight on the last day counts in both months.
 func splitByMonth(from, to time.Time) []span {
 	var out []span
 	for from.Before(to) {
@@ -173,8 +159,8 @@ func (s *Store) prunePodMeter(ctx context.Context, now time.Time) error {
 	return err
 }
 
-// RunMeter samples src every interval until ctx ends. Only the daemon that holds the singleton lease
-// may run it, or two daemons would each count the same pods.
+// Only the daemon that holds the singleton lease may run RunMeter, or two daemons would count the
+// same pods.
 func (s *Store) RunMeter(ctx context.Context, src PodSource, interval time.Duration, report ExtraHoursReporter) {
 	if interval <= 0 {
 		interval = DefaultMeterInterval

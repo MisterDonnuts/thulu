@@ -7,8 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/engine"
 )
 
-// The row proposes the engine's own login command, so an engine that gains a machine login needs no
-// second definition in the web app.
 func TestEnginesCarryTheMachineLoginCommand(t *testing.T) {
 	t.Parallel()
 	got := map[string]string{}

@@ -9,8 +9,7 @@ import (
 )
 
 // SaaS on Docker puts every tenant on one kernel and bridge network, so agents can reach each
-// other's sandboxes and the daemon.
-// OCTOPUS_ALLOW_DOCKER_SAAS=1 is for demo boxes only.
+// other's sandboxes and the daemon. OCTOPUS_ALLOW_DOCKER_SAAS=1 is for demo boxes only.
 func checkDockerRuntimeSaaS(getenv func(string) string) error {
 	if !envOn(getenv("OCTOPUS_SAAS_MODE")) {
 		return nil

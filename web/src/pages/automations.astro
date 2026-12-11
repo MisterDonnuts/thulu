@@ -251,8 +251,6 @@ import { runColumns } from "../lib/automation-editor";
     .tab-body {
       padding: var(--s-4);
     }
-    /* A textarea like any other (its edge, its focus ring, red when the
-       value is refused), set in the code font for YAML and JSON. */
     .spec-editor {
       width: 100%;
       min-height: 420px;
@@ -274,16 +272,12 @@ import { runColumns } from "../lib/automation-editor";
       display: inline-flex;
       gap: var(--s-2);
     }
-    /* The validation result takes the room the buttons leave; its second
-       line (the next runs) starts on a line of its own. */
     .validate-out {
       flex: 1;
       min-width: 0;
       white-space: pre-line;
     }
 
-    /* minmax(0, 1fr): a row is as wide as the box, never as wide as the
-       longest event name in its select. */
     .guide {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -303,8 +297,6 @@ import { runColumns } from "../lib/automation-editor";
     .guide-fields {
       display: contents;
     }
-    /* A duration or a threshold is a few characters. The event and the
-       filter are fields with grow: they share what the row leaves. */
     .guide-short {
       width: calc(9ch + 2 * var(--s-3));
     }
@@ -331,11 +323,9 @@ import { runColumns } from "../lib/automation-editor";
       color: var(--accent);
     }
 
-    /* A click anywhere on a run opens it, not only on its caret. */
     .run-row {
       cursor: pointer;
     }
-    /* An open run's detail: the detail row of the table gives the padding. */
     .steps {
       list-style: none;
       margin: 0;
@@ -358,11 +348,9 @@ import { runColumns } from "../lib/automation-editor";
       color: var(--fg-2);
       overflow-wrap: anywhere;
     }
-    /* A log or a payload sits a little under the line it belongs to. */
     .step-log {
       margin-top: var(--s-1);
     }
-    /* The run's own error opens its detail, apart from the payload under it. */
     .run-log {
       margin-bottom: var(--s-2);
     }
@@ -476,7 +464,7 @@ import { runColumns } from "../lib/automation-editor";
 
       const toast = makeToast();
 
-      // Trigger kinds the daemon defines in internal/automation; unknown kinds show as sent.
+      // Trigger kinds from internal/automation; unknown kinds show as sent.
       const TRIGGER_LABEL: Record<string, string> = {
         schedule: "automations.trigger.schedule",
         event: "automations.trigger.event",
@@ -491,10 +479,9 @@ import { runColumns } from "../lib/automation-editor";
 
       let automations: Automation[] = [];
       let selectedID: string | null = null;
-      // While set, the poller must not overwrite the draft with the stored spec.
       let editorDirty = false;
       // A template draft has no id, so selected() finds nothing; without this flag the next poll
-      // hides the pane and the draft vanishes.
+      // hides the pane and drops the draft.
       let draft = false;
       let openRuns = new Set<string>();
 
@@ -579,7 +566,7 @@ import { runColumns } from "../lib/automation-editor";
           a.enabled ? t("automations.state.enabled") : t("automations.state.suspended"),
           a.enabled ? "ok" : "muted",
         );
-        // The daemon fires a cron with no tz in UTC, so always show the effective zone.
+        // The daemon runs a cron with no tz in UTC, so always show the effective zone.
         const sched = a.cron
           ? t("automations.labels.schedule_tz", { cron: a.cron, tz: effectiveTz(a.tz) }) +
             (a.enabled && a.next_run_at
@@ -618,8 +605,8 @@ import { runColumns } from "../lib/automation-editor";
           const res = await api.get<{ runs: Run[] }>(
             `/automations/${encodeURIComponent(a.id)}/runs?limit=50`,
           );
-          // The runs list route carries no steps or payload; keep the fetched ones or each poll
-          // blanks an expanded run.
+          // The runs list carries no steps or payload; keep the fetched ones or each poll blanks an
+          // expanded run.
           const known = new Map(runs.map((r) => [r.id, r]));
           runs = (res.runs || []).map((r) => ({
             ...r,
@@ -842,8 +829,6 @@ import { runColumns } from "../lib/automation-editor";
             next_runs?: string[];
             parsed?: ParsedSpec;
           }>("/automations/validate", { spec });
-          // With no parsed trigger the form locks so it can't write over YAML it never read, unless
-          // the YAML still holds the block it last wrote.
           if (!$("guide")!.contains(document.activeElement)) {
             lockGuide(shouldLockGuide(Boolean(res.parsed?.trigger), spec, lastWritten));
           }
@@ -971,7 +956,7 @@ import { runColumns } from "../lib/automation-editor";
         }
       }
 
-      // The poller sleeps on background tabs, so opening Runs must fetch the history itself.
+      // The poller sleeps on background tabs, so opening Runs fetches the history itself.
       const detailTabs = bindTabs($("detail-tabs"), {
         onChange: (id) => {
           if (id === "runs") loadRuns();
@@ -1326,7 +1311,6 @@ import { runColumns } from "../lib/automation-editor";
       const newModal = bindModal($("new-modal"));
       const openModal = () => newModal.open();
       const closeModal = newModal.close;
-      // Esc is handled by closeTopModal() at the end of lib/keyboard.ts's cascade.
 
       $("btn-new")!.addEventListener("click", openModal);
       registerCreate("automation", openModal);

@@ -13,7 +13,6 @@ import {
   videoFrameHTML,
 } from "./video-viewer";
 
-// jsdom has no media playback: a video keeps a time, a paused flag and a readyState we set.
 interface FakeMedia {
   time: number;
   paused: boolean;
@@ -179,7 +178,6 @@ describe("the viewer", () => {
     expect(v.video.hasAttribute("controls")).toBe(true);
     expect(v.video.paused).toBe(false);
     expect(inline.paused).toBe(true);
-    // The start lands once the metadata loads.
     fake(v.video).ready = 1;
     v.video.dispatchEvent(new Event("loadedmetadata"));
     expect(v.video.currentTime).toBe(7);
@@ -204,7 +202,6 @@ describe("the viewer", () => {
     expect(isVideoViewerOpen()).toBe(false);
     expect(inline.currentTime).toBe(21.5);
     expect(inline.paused).toBe(true);
-    // The viewer stops and lets go of the file: no audio after close.
     expect(v.video.paused).toBe(true);
     expect(v.video.hasAttribute("src")).toBe(false);
     expect(document.documentElement.classList.contains("vv-lock")).toBe(false);
@@ -303,12 +300,10 @@ describe("the viewer", () => {
     expect(v.video.getAttribute("src")).toBe("/b");
     expect(count.textContent).toBe("2 / 2");
     expect(must(a.querySelector("video")).currentTime).toBe(3);
-    // The arrows walk too, when focus is not on the video.
     prev.focus();
     prev.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
     expect(viewer().title).toBe("a.mp4");
     closeVideoViewer();
-    // Focus goes back to the frame that first opened it.
     expect(document.activeElement).toBe(a);
   });
 

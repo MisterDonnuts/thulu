@@ -12,27 +12,17 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A request to send a task back to an earlier stage, from whichever source decided it.
 type kickBackReq struct {
 	From, Target Stage
-	// ViaKickBack (auditor), ViaChangesRequested or ViaVerdict; lands in the stage_entered payload.
-	Via   string
-	Actor string
-	// The agent the auditor audited, when the auditor asked; names who stopped a refused send-back.
-	Agent string
-	RefID string
-	// Shown in the limit comment so the person who unblocks sees why it came back; may be empty.
-	Reason string
-	// Posted only when the task actually moves.
-	Notes []Note
-	// Past the board's max_kick_backs: the return a removed skip asks for is not a send-back.
-	Uncapped bool
+	Via          string
+	Actor        string
+	Agent        string
+	RefID        string
+	Reason       string
+	Notes        []Note
+	Uncapped     bool
 }
 
-// Where a send-back from `from` lands: the requested stage when it sits before `from`, else the
-// nearest earlier "work" stage, else KickbackDefault when it is earlier, else the nearest earlier
-// stage that is not the initial one. Never the stage itself, a later one, a terminal, a virtual
-// stage or one that may be skipped. "" when nothing qualifies.
 func kickBackTarget(stages stagepkg.Registry, from, requested Stage) Stage {
 	info, ok := stages.Get(from)
 	if !ok {
@@ -62,20 +52,15 @@ func kickBackTarget(stages stagepkg.Registry, from, requested Stage) Stage {
 	return ""
 }
 
-// Whether a send-back from `from` may land in `to`: an earlier column that always runs.
 func sendBackTarget(from, to types.StageInfo) bool {
 	return !to.Virtual && !to.Terminal && len(to.SkipUnless) == 0 && to.Position < from.Position
 }
 
-// Whether the auditor may send a run back to its own stage: a fresh run of the same stage, with the
-// auditor's notes in the discussion, counted as a return like any other. The audited run just ran
-// there, so any stage on the board that is not terminal or virtual qualifies.
 func rerunnable(stages stagepkg.Registry, id Stage) bool {
 	info, ok := stages.Get(id)
 	return ok && !info.Virtual && !info.Terminal
 }
 
-// 0 is no cap: boards that never set max_kick_backs keep today's behavior.
 func (d *Dispatcher) maxKickBacks(t *Task) int {
 	if t == nil {
 		return 0
@@ -88,11 +73,9 @@ func (d *Dispatcher) maxKickBacks(t *Task) int {
 	return info.MaxKickBacks
 }
 
-// The one place a task moves backwards. Over the board's cap the task stays where it is, blocked,
-// with a comment saying who tried to send it where and why.
 func (d *Dispatcher) kickBack(ctx context.Context, t *Task, req kickBackReq) {
 	// A person may have moved the task since the decision was read: neither the send-back nor a
-	// refusal that blocks it may touch the task where they put it. The move below checks again.
+	// refusal that blocks it may touch the task where they put it.
 	if cur, err := d.store.GetRow(ctx, t.ID); err != nil || cur.Stage != req.From {
 		return
 	}
@@ -125,7 +108,6 @@ func (d *Dispatcher) kickBack(ctx context.Context, t *Task, req kickBackReq) {
 	d.HandleStageEntered(ctx, updated, req.From)
 }
 
-// Localized per reader, like stageNote.
 func kickBackSource(via string) any {
 	switch via {
 	case ViaChangesRequested:

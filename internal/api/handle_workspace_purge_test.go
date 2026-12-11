@@ -51,8 +51,7 @@ func seedWorkspaceData(t *testing.T, srv *Server, wsID, slug, ownerID string) {
 		"proj-"+slug, "P-"+slug, t.TempDir(), "", "main", "", "", "", "{}", wsID, time.Now()); err != nil {
 		t.Fatalf("seed project: %v", err)
 	}
-	// No project_ids: a fresh database has that column only until its second boot drops it
-	// (task migrations 18-19).
+	// No project_ids: a fresh database has that column only until its second boot drops it.
 	if _, err := srv.taskStore.DB().Exec(
 		`INSERT INTO tasks(id,title,body,stage,stage_assignments,branch_name,worktree_paths,pr_urls,current_run_id,current_instance,status,tags,priority,workspace_id,created_at,updated_at)
 		 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,

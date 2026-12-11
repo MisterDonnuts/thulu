@@ -13,8 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// delegatedOn turns delegation on for the rig's chat (its creator is the workspace owner) and
-// returns the chat's key.
 func (rig *delegationRig) delegatedOn(t *testing.T) string {
 	t.Helper()
 	if w := rig.delegate(t, rig.token, true); w.Code != http.StatusOK {
@@ -23,7 +21,6 @@ func (rig *delegationRig) delegatedOn(t *testing.T) string {
 	return rig.delegatedKey(t)
 }
 
-// mustHold asserts a 202 and returns the pending action it stored.
 func (rig *delegationRig) mustHold(t *testing.T, w *httptest.ResponseRecorder, what string) *chat.Action {
 	t.Helper()
 	if w.Code != http.StatusAccepted {
@@ -123,7 +120,6 @@ func TestChatDelegation_DeveloperChatStaysDeveloper(t *testing.T) {
 	if row, err := rig.srv.taskStore.GetRow(t.Context(), rig.a); err == nil {
 		board = row.BoardID
 	}
-	// Refused at once, not held: the developer could not confirm them either.
 	for _, call := range []scopedCall{
 		{http.MethodPost, "/boards", map[string]any{"id": "devb", "label": "x", "stages": twoStageFlow("devb")}},
 		{http.MethodDelete, "/boards/" + board, nil},
@@ -166,7 +162,6 @@ func TestChatDelegation_PersonDecisionsWaitForThePerson(t *testing.T) {
 		t.Errorf("merge summary = %q", merge.Summary)
 	}
 
-	// Any other run still gets the 403.
 	for _, call := range []scopedCall{
 		{http.MethodPost, base + "/decide", map[string]string{"decision": "approved"}},
 		{http.MethodDelete, base, nil},

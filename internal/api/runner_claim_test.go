@@ -36,8 +36,6 @@ func claimRequest(t *testing.T, f *runnerFixture, ctx context.Context) (*http.Re
 	return r.WithContext(context.WithValue(r.Context(), runnerCtxKey{}, rn)), rn
 }
 
-// A claim that commits just as the long poll's 25 s run out must hand the job over, not answer
-// empty while the job stays taken.
 func TestClaimOutlivesTheLongPollsWait(t *testing.T) {
 	f := newRunnerFixture(t, "ws1")
 	srv := &Server{runnerStore: f.store}
@@ -72,8 +70,6 @@ func TestClaimHandsTheQueuedJob(t *testing.T) {
 	}
 }
 
-// A chat turn's cancel rides on its heartbeat's answer: a person who pressed Pausar must not watch the
-// agent go on for the 15 s a run's heartbeat takes. A run keeps the default.
 func TestClaimGivesAChatTurnAFastHeartbeat(t *testing.T) {
 	f := newRunnerFixture(t, "ws1")
 	srv := &Server{runnerStore: f.store}
@@ -104,7 +100,6 @@ func TestClaimGivesAChatTurnAFastHeartbeat(t *testing.T) {
 	}
 }
 
-// A runner that already hung up is not handed a job it can't receive: the job stays queued.
 func TestClaimFromAGoneRunnerLeavesTheJobQueued(t *testing.T) {
 	f := newRunnerFixture(t, "ws1")
 	srv := &Server{runnerStore: f.store}

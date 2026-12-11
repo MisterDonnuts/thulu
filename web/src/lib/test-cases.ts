@@ -14,10 +14,6 @@ import {
   type ProgressTone,
 } from "./ui";
 
-// "waived": a person decided not to test the case and recorded why (POST /test-cases/waive). It is
-// never a pass: the tally and the rows count and draw it on its own.
-// "queued": a person gave the agent access (POST /test-cases/access) and the case waits for its
-// next run ("Running again"); only the daemon sets it.
 export type TestCaseStatus =
   "pending" | "pass" | "waived" | "fail" | "blocked" | "queued" | "skipped";
 export type TestCasePriority = "low" | "medium" | "high" | "critical";
@@ -34,7 +30,6 @@ export interface TestCaseRun {
   report_id: string;
   comment_id: string;
   capture_attachment_ids: string[];
-  // Only on a blocked run: what a person must bring (kinds from GET /test-cases/need-kinds).
   needs?: TestCaseNeed[];
   tried?: "" | "none" | "simulated" | "partial";
   tried_result?: string;
@@ -82,8 +77,6 @@ export const STATUS_ORDER: TestCaseStatus[] = [
   "pending",
 ];
 
-// What a person may pick in a case's status select. Waiving takes a reason, so it goes through
-// "Skip with a reason" and never through the select; queued comes only from giving access.
 export const SETTABLE_STATUS: TestCaseStatus[] = STATUS_ORDER.filter(
   (s) => s !== "waived" && s !== "queued",
 );
@@ -210,11 +203,8 @@ export function caseAnchor(taskId: string, key: string, boardId: string): string
   return taskAnchor(taskId, boardId, key);
 }
 
-// Cannot collide with a case key: those always carry "-<n>" (task.ValidTestCaseKey).
 export const APPROVALS_KEY = "approvals";
 
-// The drawer tab a hash key opens. History was the Activity tab's old name; its links still land
-// there. None of these can collide with a case key either.
 const TAB_KEYS: Readonly<Record<string, string>> = {
   [APPROVALS_KEY]: "approvals",
   tests: "tests",

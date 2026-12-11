@@ -17,7 +17,6 @@ func TestGetPR_MergeCommitSHA(t *testing.T) {
 			fmt.Fprint(w, `{"number":7,"state":"closed","merged":true,"merge_commit_sha":"abc1234def",
 				"merged_at":"2026-11-17T10:00:00Z","merged_by":{"login":"ana"},"base":{"ref":"main"}}`)
 		case "/repos/acme/widgets/pulls/8":
-			// An open PR carries GitHub's test merge commit; it is not a merge.
 			fmt.Fprint(w, `{"number":8,"state":"open","merged":false,"merge_commit_sha":"feedbeef"}`)
 		default:
 			http.NotFound(w, r)

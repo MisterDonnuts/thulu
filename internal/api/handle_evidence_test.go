@@ -164,7 +164,6 @@ func TestEvidenceLibraryAndRunnerFlow(t *testing.T) {
 		t.Fatalf("the run's findings, perf check and metrics: %s", w.Body)
 	}
 
-	// Safe for production is set by a person; an API key with every permission still cannot.
 	key := mintKey(t, srv, ws, auth.RoleOwner, auth.PermAll)
 	w = keyRequest(t, h, http.MethodPatch, "/evidence/cases/EV-1", key, []byte(`{"safe_for_prod":true}`), "application/json")
 	if w.Code != http.StatusForbidden || errCode(t, w) != "api.chats.errors.person_required" {
@@ -177,7 +176,6 @@ func TestEvidenceLibraryAndRunnerFlow(t *testing.T) {
 	if w.Code != http.StatusOK || !decode[evidence.Case](t, w).SafeForProd {
 		t.Fatalf("a person marks the case safe: %d %s", w.Code, w.Body)
 	}
-	// The mark judged that take: a take the key uploads afterwards clears it, a person's keeps it.
 	w = httptest.NewRecorder()
 	r = httptest.NewRequest(http.MethodPut, "/evidence/cases/EV-1/take", strings.NewReader(evidenceTake))
 	r.Header.Set("Content-Type", "application/json")
@@ -190,7 +188,6 @@ func TestEvidenceLibraryAndRunnerFlow(t *testing.T) {
 	if w.Code != http.StatusOK || decode[evidence.Case](t, w).SafeForProd {
 		t.Fatalf("a key's new take kept the mark: %d %s", w.Code, w.Body)
 	}
-	// Creating a case already marked follows the same rule.
 	w = keyRequest(t, h, http.MethodPost, "/evidence/cases", key, []byte(`{"title":"Agent case","safe_for_prod":true}`), "application/json")
 	if w.Code != http.StatusForbidden || errCode(t, w) != "api.chats.errors.person_required" {
 		t.Fatalf("a key created a safe case: %d %s", w.Code, w.Body)
@@ -377,7 +374,6 @@ func TestEvidenceEnvironmentPermissionsByRole(t *testing.T) {
 	if w = keyDo(t, h, http.MethodPatch, "/evidence/environments/"+prod.ID, admin, map[string]any{"base_url": newURL}); w.Code != http.StatusOK {
 		t.Fatalf("admin edits production: %d %s", w.Code, w.Body)
 	}
-	// Schedules live in collections now.
 	if w = keyDo(t, h, http.MethodPatch, "/evidence/environments/"+prod.ID, admin, map[string]any{"schedule": "0 7 * * *"}); w.Code != http.StatusBadRequest ||
 		errCode(t, w) != "evidence.errors.schedule_in_collections" {
 		t.Fatalf("schedule on an environment: %d %s", w.Code, w.Body)

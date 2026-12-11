@@ -37,7 +37,6 @@ func (l kubeEvidenceLauncher) Launch(ctx context.Context, spec evidence.RunnerSp
 	if err != nil {
 		return "", err
 	}
-	// The watch outlives the request that queued the batch.
 	kube.WatchExit(context.WithoutCancel(ctx), name, kube.NamespaceFor(ws), func(code int) { onExit(exitReason(code)) })
 	return name, nil
 }

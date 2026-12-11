@@ -71,7 +71,7 @@
   gap: var(--s-2);
   margin-left: auto;
 }
-/* Only one auto margin per head; two would split the free space and centre what sits between them. */
+/* Only one auto margin per head; two would split the free space and centre what sits between. */
 .panel-head
   :is(h2, h3, .panel-title, .panel-head-status)
   ~ :is(.panel-head-aside, .panel-head-actions),

@@ -17,7 +17,6 @@ type ToolEvent struct {
 	SkillName  string
 	InputBytes int64
 
-	// Zero on rows written before attribution.go; Attributed tells them apart.
 	ToolUseID        string
 	ParentToolUseID  string
 	MCPServer        string

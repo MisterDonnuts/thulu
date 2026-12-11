@@ -25,8 +25,6 @@ const SPOT_WAIT_MS = 3_000;
 const NETWORK_IDLE_QUIET_MS = 500;
 const STAMP_MS = 1_500;
 
-// The app's part of a timed wait: until its last request or DOM change. Past the settle cap (an app
-// that never goes quiet, polling) only its last visible change counts.
 function appWait(perf, t0, startedAt) {
   const until = perf?.capped ? perf.response_ms : perf?.settled_ms;
   return typeof until === "number" ? t0 + until - startedAt : 0;
@@ -34,8 +32,6 @@ function appWait(perf, t0, startedAt) {
 
 const afterIdle = (_out, startedAt) => Math.max(0, Date.now() - startedAt - NETWORK_IDLE_QUIET_MS);
 
-// A check that polled until it passed made the viewer wait for the app; one that failed waited for
-// its own timeout, and a perf check waits for the network on purpose.
 const checkWait = (v, startedAt) => (v?.pass && v.measured && !v.metric ? Date.now() - startedAt : 0);
 
 export class GuardError extends Error {}
@@ -96,7 +92,6 @@ export class Director {
   shots = [];
   verdicts = [];
   notes = [];
-  // One entry per timed action: {step, label, kind, response_ms, ..., vitals}.
   metrics = [];
 
   /**
@@ -124,8 +119,8 @@ export class Director {
     });
     if (this.#allowedHosts) {
       // Main-frame navigations to other hosts are aborted before the request leaves, so a replay
-      // cannot reach a real system.
-      // Server-side redirects bypass page.route, so framenavigated is the backstop for those.
+      // cannot reach a real system. Server-side redirects bypass page.route; framenavigated catches
+      // those.
       this.#guarding = page.route("**/*", (route) => this.#guard(route));
       page.on("framenavigated", (frame) => {
         if (frame !== page.mainFrame()) return;
@@ -181,8 +176,6 @@ export class Director {
     { reason: "settle", waited: afterIdle });
   }
 
-  // Film something, saying first how much waiting was cut since the last thing filmed: the pill stays
-  // on screen long enough to read, so the cut never hides how slow the app was.
   async #film(index, label, fn) {
     return this.#capture.film(index, label, async () => {
       await this.#stampCut();
@@ -190,7 +183,6 @@ export class Director {
     });
   }
 
-  // Call it while filming.
   async #stampCut() {
     const cut = this.#capture.takeCut();
     if (!cut) return;
@@ -198,7 +190,6 @@ export class Director {
     await this.#hold(TIMING.stamp);
   }
 
-  // A timed action's answer: off camera (or filmed, when waits are), counted as the app's wait.
   async #timedIdle(index, label, step, timer) {
     await this.#capture.idle(() => this.#timed(index, label, step, timer),
       { reason: "settle", waited: (perf, startedAt) => appWait(perf, timer.t0, startedAt) });
@@ -210,7 +201,6 @@ export class Director {
       await loc.waitFor({ state: "visible", timeout: ACTION_TIMEOUT_MS });
       await loc.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT_MS }).catch(() => {});
     }, { reason: "wait" });
-    // Always called while filming: the element took its time to show up.
     await this.#stampCut();
     const box = await loc.boundingBox();
     if (!box) return null;
@@ -274,7 +264,6 @@ export class Director {
       }
       case "fill":
       case "type": {
-        // The clock starts after the last keystroke: what is timed is the page's answer to the input.
         let timer;
         await film(async () => {
           await this.#approach(step.target);
@@ -371,7 +360,6 @@ export class Director {
     return perf;
   }
 
-  /** What the page complained about, by step (the chapter index the verdicts use). */
   findings() {
     return this.#findings.group(this.#windows).findings;
   }
@@ -504,8 +492,6 @@ export class Director {
     return verdict;
   }
 
-  // An accessibility scan judged like a check: it passes with no violation at fail_on or worse.
-  // The verdict keeps the whole summary, so the tool can answer with it and the report can count.
   async #a11y(step, index, label) {
     const { summary } = await this.#capture.idle(() => scanA11y(this.#page, {
       include: step.include, exclude: step.exclude, tags: step.tags, disableRules: step.disable_rules,

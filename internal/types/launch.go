@@ -46,9 +46,7 @@ func launchSpec(agentType AgentType, eng string) (*ComposeServiceSpec, error) {
 		}
 	}
 	return &ComposeServiceSpec{
-		Image: image,
-		// No volumes or env_file: both are relative to an agent dir that does not exist. A stored
-		// agent gets its identity from GET /run/bundle and its env from the dispatcher.
+		Image:  image,
 		Labels: map[string]string{"thulu.agent": "true", "thulu.type": agentType.Type},
 	}, nil
 }
@@ -189,18 +187,15 @@ func buildLaunchLabels(spec *ComposeServiceSpec, params LaunchParams) map[string
 	for name, path := range params.WorkspacePaths {
 		labels["thulu.workspace-worktree."+name] = path
 	}
-	// Names must match agent.Label* constants (literals here to avoid an import cycle).
-	// thulu.instance is how Reconcile after a restart and copy-mode output retrieval identify the
-	// run; without it tasks stay running forever.
+	// Names must match the agent.Label* constants (literals here avoid an import cycle). Reconcile and
+	// copy-mode output retrieval find the run by thulu.instance; without it the task stays running.
 	for envKey, labelKey := range map[string]string{
 		"TASK_ID":      "thulu.task",
 		"PROJECT_ID":   "thulu.project_id",
 		"STAGE":        "thulu.stage",
 		"WORKSPACE_ID": "thulu.workspace_id",
 		"INSTANCE_ID":  "thulu.instance",
-		// Usage reads a run's log with the parser of this engine; without the label every run is read
-		// as Claude Code and records nothing.
-		"ENGINE": "thulu.engine",
+		"ENGINE":       "thulu.engine",
 	} {
 		if v := params.Env[envKey]; v != "" {
 			labels[labelKey] = v
@@ -292,7 +287,6 @@ func buildHostConfig(spec *ComposeServiceSpec, mounts []mount.Mount, caps Resour
 func applyResourceCaps(hc *container.HostConfig, caps ResourceCaps) {
 	if caps.MemoryBytes > 0 {
 		hc.Memory = caps.MemoryBytes
-		// Pinning memory+swap to the cap keeps a capped container from spilling into host swap.
 		hc.MemorySwap = caps.MemoryBytes
 	}
 	if caps.PidsLimit > 0 {
@@ -312,10 +306,8 @@ func buildContainerConfig(imageName string, env []string, labels map[string]stri
 	if len(spec.Command) > 0 {
 		cfg.Cmd = []string(spec.Command)
 	}
-	// Root by default: the entrypoint's root prologue hands the worktrees to node (uid 1000) before
-	// dropping to it.
-	// octopus-agent declares USER 1000 for Kubernetes; started as that in Docker, the agent cannot
-	// write the daemon's checkout.
+	// Root by default: the entrypoint hands the worktrees to node (uid 1000) and then drops to it.
+	// Started as USER 1000 in Docker, the agent cannot write the daemon's checkout.
 	if rootlessAgents() {
 		cfg.User = "1000:1000"
 	} else {
@@ -536,7 +528,6 @@ func isAlphanumeric(b byte) bool {
 	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
 }
 
-// A path outside root is dropped: no mount is safer than mounting the wrong subtree into an agent.
 func VolumeSubpaths(what, root string, paths map[string]string) map[string]string {
 	if len(paths) == 0 {
 		return nil
@@ -553,8 +544,6 @@ func VolumeSubpaths(what, root string, paths map[string]string) map[string]strin
 	return out
 }
 
-// launchMounts is every mount but the engine volume, and what copy mode copies in instead of
-// binding.
 func launchMounts(spec *ComposeServiceSpec, agentType AgentType, params LaunchParams) ([]mount.Mount, []copyIn, error) {
 	var (
 		mounts  []mount.Mount
@@ -573,8 +562,6 @@ func launchMounts(spec *ComposeServiceSpec, agentType AgentType, params LaunchPa
 	return append(mounts, namedVolumeMounts(params.NamedVolumes)...), copyIns, nil
 }
 
-// withEngineCache mounts the scope's engine volume and points OCTOPUS_ENGINE_DIR at it; no scope
-// leaves both alone.
 func withEngineCache(ctx context.Context, api enginecache.API, scope string, mounts []mount.Mount, env []string) ([]mount.Mount, []string, error) {
 	if scope == "" {
 		return mounts, env, nil
@@ -587,7 +574,6 @@ func withEngineCache(ctx context.Context, api enginecache.API, scope string, mou
 	return mounts, withEnv(env, enginecache.EnvDir, enginecache.MountPath), nil
 }
 
-// withEnv sets key in a KEY=value list, replacing an earlier value.
 func withEnv(env []string, key, value string) []string {
 	out := make([]string, 0, len(env)+1)
 	for _, kv := range env {

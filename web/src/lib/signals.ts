@@ -85,7 +85,6 @@ export function fmtSignal(
     case "bytes":
       return megabyteFmt.format(value / 1024 / 1024);
     case "rps":
-      // fmtNum rounds fractions to "0", which makes an idle service look dead.
       return value >= 1 ? `${f.num(value)}/s` : `${value.toFixed(2)}/s`;
     default:
       return f.num(value);

@@ -42,8 +42,6 @@ func (l *mentionLane) begin(key string, c *Comment) (claimed bool, queued int) {
 	return false, len(pending)
 }
 
-// The lane stays claimed for the follow-up run, so a message arriving now queues instead of
-// starting a third run.
 func (l *mentionLane) finish(key string) *Comment {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -99,7 +97,7 @@ func runFailureHint(exitCode int) error {
 		return apperr.New("task.comments.run_failure_bundle_unreadable")
 	case 93:
 		return apperr.New("task.comments.run_failure_no_prompt")
-	case 94: // kuberuntime.ExitNetworkClosed
+	case 94:
 		return apperr.New("task.comments.run_failure_network_closed")
 	default:
 		return nil

@@ -24,8 +24,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Run keys always pass; other API keys only on routes that return no raw secret.
-// Browser sessions never: a stolen cookie or a CSRF hole would hand out tokens.
+// Run keys always pass; other API keys only on routes that return no raw secret. Browser sessions
+// never: a stolen cookie or a CSRF hole would hand out tokens.
 func (s *Server) requireInternalCaller(w http.ResponseWriter, r *http.Request, rawSecret bool) bool {
 	ctx := r.Context()
 	if auth.IsAPIKeyAuthed(ctx) {
@@ -47,7 +47,6 @@ func (s *Server) internalVisible(r *http.Request, resourceWID string) bool {
 	return workspaceVisible(resourceWID, wid, unrestricted)
 }
 
-// A run key with no task (an unlinked chat) is refused here too: it owns no task's tokens.
 func requireTaskScope(w http.ResponseWriter, r *http.Request, taskID string) bool {
 	if scope := auth.APIKeyRunScope(r.Context()); scope.IsRun() && scope.TaskID != taskID {
 		writeErrKey(w, r, http.StatusForbidden, "api.github.errors.key_scoped_to_other_task")
@@ -132,7 +131,6 @@ func (s *Server) worktreeGitForProject(ctx context.Context, t *task.Task, projID
 	return s.projectStore.HostWorktreeGit(ctx, projID, worktreeOwner(s.kube != nil, t))
 }
 
-// The task whose worktree t works in: its own under Docker, its root's under Kubernetes.
 func worktreeOwner(kube bool, t *task.Task) string {
 	if kube {
 		return t.SandboxRootID()
@@ -146,7 +144,6 @@ func (s *Server) syncAgentResult(ctx context.Context, t *task.Task, projID strin
 	return err
 }
 
-// integrateAgentPush brings a pushed result onto the daemon's worktree and publishes nothing.
 func (s *Server) integrateAgentPush(ctx context.Context, t *task.Task, projID string) error {
 	lock := s.agentGit.publishLock(t.SandboxRootID() + "/" + projID)
 	lock.Lock()
@@ -155,11 +152,8 @@ func (s *Server) integrateAgentPush(ctx context.Context, t *task.Task, projID st
 }
 
 // Every push path (branch_push, publishAfterAgentPush, dispatcher auto-push) must go through here.
-// Runner projects are refused: the runner pushes from its machine and a push from this mirror would
-// rewrite its work.
-// agentClone skips the rebase, as Kubernetes always does: the agent works in a clone of its own (a
-// pod, or a machine on a Thulu project) and rebases there, where it can resolve conflicts. A rebase
-// here would leave its next result off the task branch.
+// Runner projects are refused: a push from this mirror would rewrite the runner's work. agentClone
+// skips the rebase: the agent rebases in its own clone, where it can resolve conflicts.
 func (s *Server) pushTaskBranchForProject(ctx context.Context, t *task.Task, projID string, agentClone bool) (bool, project.PushResult, error) {
 	if p, err := s.projectStore.Get(ctx, projID); err == nil && p.RunsOnRunner() {
 		return false, project.PushResult{}, apperr.Precondition("api.runners.errors.push_on_runner", "project", p.Name)
@@ -516,10 +510,8 @@ func validateGithubToken(ctx context.Context, token string) (string, []string, e
 
 func parseScopesHeader(h string) []string { return strx.SplitCSV(h) }
 
-// stripEngineTrailers drops the lines an agent adds to credit the engine (Co-Authored-By,
-// Claude-Session, "Generated with [Claude Code]"), which a readiness check sends back to rewrite.
-// It is the commit tool's copy of images/snippets/git-hook.sh, which does the same for git commit
-// inside a run; keep the two in step.
+// Drops the lines an agent adds to credit the engine. Copy of images/snippets/git-hook.sh, which
+// does the same inside a run; keep the two in step.
 func stripEngineTrailers(msg string) string {
 	lines := strings.Split(msg, "\n")
 	out := lines[:0]

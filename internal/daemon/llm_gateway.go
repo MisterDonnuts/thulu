@@ -108,9 +108,8 @@ func gatewayConfigFromEnv(getenv func(string) string) (gatewayConfig, error) {
 }
 
 // The provider key never enters an agent container: runs hold a scoped token the gateway swaps at
-// the edge.
-// Mounted at llmgateway.MountPath on the API listener because the kubernetes egress policy already
-// allows it. Must run before srv.Start.
+// the edge. Mounted at llmgateway.MountPath on the API listener because the kubernetes egress
+// policy already allows it. Must run before srv.Start.
 func startLLMGateway(ctx context.Context, srv *api.Server, cfg gatewayConfig) error {
 	if !cfg.enabled {
 		log.Printf("[llm-gateway] %s", i18n.Log("daemon.log.llm_gateway_off"))

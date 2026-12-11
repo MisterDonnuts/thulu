@@ -295,7 +295,6 @@ import { t } from "../i18n";
     .proj-toolbar {
       margin-bottom: var(--s-5);
     }
-    /* Project cards: Card from the primitives, in a grid. */
     .proj-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
@@ -312,7 +311,6 @@ import { t } from "../i18n";
       font-size: var(--t-xs);
       line-height: var(--lh-loose);
       word-break: break-word;
-      /* The reason is one sentence; the project page has the rest. */
       display: -webkit-box;
       -webkit-line-clamp: 3;
       -webkit-box-orient: vertical;
@@ -325,18 +323,15 @@ import { t } from "../i18n";
       margin-top: var(--s-1);
     }
 
-    /* The EmptyState spans the whole grid. */
     .proj-empty {
       grid-column: 1 / -1;
     }
 
-    /* The App's two pickers side by side: the organization, then its repository. */
     .gh-pick-grid {
       display: grid;
       grid-template-columns: 1fr 1.6fr;
       gap: var(--s-2);
     }
-    /* The credential select with its "New credential" button. */
     .cred-pick {
       display: flex;
       align-items: center;
@@ -378,7 +373,6 @@ import { t } from "../i18n";
       font-size: var(--t-sm);
       line-height: var(--lh-loose);
     }
-    /* The agent picker of each stage fills its column of the template. */
     #m-template select {
       width: 100%;
     }
@@ -499,8 +493,7 @@ import { t } from "../i18n";
       $("m-cred-info").innerHTML = t("projects.auth.token_info_html");
 
       async function bootstrap() {
-        // /stages is the full catalog on purpose: the stage template configures stages by id across
-        // every board.
+        // The full /stages catalog: the stage template configures stages by id across every board.
         const [catalog, types, boardsResp] = await Promise.all([
           api.get<Stage[]>("/stages"),
           api.get<AgentType[]>("/types"),
@@ -557,7 +550,7 @@ import { t } from "../i18n";
       }
 
       function branchBadge(p: Project): string {
-        // A failed clone never read the repository, so its stored branch is unconfirmed; don't show
+        // A failed clone never read the repository, so its stored branch is unconfirmed; do not show
         // it or guess "main".
         if (p.clone_status === "failed" || (!p.default_branch && p.clone_status)) return "";
         return badgeHTML(p.default_branch || "main", "neutral", { icon: "i-branch", mono: true });
@@ -681,8 +674,8 @@ import { t } from "../i18n";
         }
       }
 
-      // The form never holds a secret: new tokens are written to /credentials so there is one place
-      // to rotate, disable or audit them.
+      // The form never holds a secret: new tokens go to /credentials, the one place to rotate,
+      // disable or audit them.
 
       let ghCreds: CredentialSummary[] = [];
 
@@ -750,8 +743,6 @@ import { t } from "../i18n";
         ($("m-cred-body") as HTMLElement).hidden = mode !== "credential";
       }
 
-      // Stored with no grants; the project create that follows grants it. If that create fails, the
-      // credential stays on /credentials.
       async function saveNewCredential() {
         const nameEl = $("m-cred-name") as HTMLInputElement;
         const tokenEl = $("m-cred-token") as HTMLInputElement;
@@ -832,8 +823,7 @@ import { t } from "../i18n";
         pick.hidden = false;
         connectRow.hidden = false;
         const instId = Number(instSel.value);
-        // Reuse the rendered repo list: the GitHub rate-limit budget is shared with agents'
-        // PR/comment calls.
+        // Reuse the rendered repo list: the GitHub rate limit is shared with the agents' API calls.
         if (repoSel.dataset.loadedFor === String(instId) && repoSel.options.length > 1) {
           repoSel.dataset.installationId = String(instId);
           repoSel.value = "";
@@ -894,7 +884,7 @@ import { t } from "../i18n";
           const draft = currentDraft();
           if (newProject.isOpen() && draftHasContent(draft)) stashDraft(sessionStore(), draft);
           // GitHub returns to /github/oauth/callback, which redirects to /projects/?github=…
-          // (handled by handleGithubReturn).
+          // (handleGithubReturn).
           window.location.href = url;
         } catch (e) {
           toast(
@@ -905,8 +895,7 @@ import { t } from "../i18n";
         }
       }
 
-      // Only these fixed ?reason= values from the install callbacks are shown; any other URL text
-      // is untrusted and never printed.
+      // Only these fixed ?reason= values are shown; any other URL text is untrusted and never printed.
       const GITHUB_REASONS = {
         state: "projects.github_reasons.state",
         fetch: "projects.github_reasons.fetch",
@@ -947,8 +936,6 @@ import { t } from "../i18n";
         return true;
       }
 
-      // Esc is not bound here: initKeyboard below runs the single Esc cascade for the page.
-      // Closing the modal stops the runner picker's polling; leaving the page does the same below.
       const newProject = bindModal($("modal"), { onClose: () => runnerPick.close() });
 
       async function openNew(fill: Partial<NewProjectDraft> = {}) {
@@ -995,7 +982,6 @@ import { t } from "../i18n";
         slot: $("m-runner-slot"),
         nameInput: $("m-name") as HTMLInputElement,
         workspace: () => workspace,
-        // `thulu add` on the machine: the card shows up behind the form.
         onCreated: () => void refresh(),
       });
       signal.addEventListener("abort", () => runnerPick.close());
@@ -1223,8 +1209,7 @@ import { t } from "../i18n";
           name: ($("m-name") as HTMLInputElement).value.trim(),
           repo_url: ($("m-repo") as HTMLInputElement).value.trim(),
           description: ($("m-desc") as HTMLTextAreaElement).value.trim(),
-          // Empty lets the daemon use the repository's HEAD branch; defaulting to "main" broke
-          // master-only repos.
+          // Empty lets the daemon use the repository's HEAD branch; not every repo has "main".
           default_branch: ($("m-branch") as HTMLInputElement).value.trim(),
           default_board_id: ($("m-board") as HTMLSelectElement).value,
           stage_template,
@@ -1240,8 +1225,6 @@ import { t } from "../i18n";
         if (!body.repo_url) missing.push(["m-repo", t("projects.errors.repo_required")]);
         missing.forEach(([id, msg], i) => setFieldError($(id), msg, { focus: i === 0 }));
         if (missing.length) return;
-        // Link the installation only if the URL still equals the picker's choice; a hand-edited URL
-        // overrides it.
         const repoSel = $("m-ghapp-repo") as HTMLSelectElement;
         const pickedInst = Number(repoSel.dataset.installationId || 0);
         if (

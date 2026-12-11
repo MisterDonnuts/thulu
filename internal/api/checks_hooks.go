@@ -12,12 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// The webhook side of approvals that wait for required checks. Checks finishing on a pull request
-// re-evaluate the task parked on them, which moves on once the gate reads them green. New commits
-// on the pull request's head send an approval that waits for checks back to pending: the person
-// approved code that is no longer the code that would merge.
-
-// githubChecksHook never fails the delivery; what it cannot read it skips.
 func (s *Server) githubChecksHook(ctx context.Context, event string, raw []byte) {
 	switch event {
 	case "check_suite", "check_run", "workflow_run":
@@ -32,9 +26,7 @@ type checksHookPayload struct {
 	prHookRefs
 }
 
-// checksCompleted re-evaluates each task in awaiting_approval whose pull request the finished
-// checks ran on. ApprovalsSettled claims the task before moving it, so a webhook delivered twice,
-// or a check_run and its check_suite arriving together, move it once.
+// ApprovalsSettled claims the task before moving it, so duplicate deliveries move it once.
 func (s *Server) checksCompleted(ctx context.Context, raw []byte) {
 	if s.taskDispatcher == nil {
 		return
@@ -58,7 +50,6 @@ func (s *Server) checksCompleted(ctx context.Context, raw []byte) {
 	if ws == "" {
 		return
 	}
-	// The move outlives the delivery: the next stage's agent launches from it.
 	bg := context.WithoutCancel(ctx)
 	for _, n := range numbers {
 		t := s.taskForPR(ctx, ws, prHTMLURL(ev.Repository.FullName, n))
@@ -84,9 +75,7 @@ type prSyncPayload struct {
 	} `json:"sender"`
 }
 
-// prSynchronized sends back to pending every approved approval of the task that waits for checks
-// and that the push came after. The pull request's updated_at dates the push: a delivery that
-// repeats finds the approval pending, or approved again after that time, and reopens nothing.
+// The PR's updated_at dates the push, so a repeated delivery reopens nothing.
 func (s *Server) prSynchronized(ctx context.Context, raw []byte) {
 	var ev prSyncPayload
 	if err := json.Unmarshal(raw, &ev); err != nil || ev.Action != "synchronize" || ev.PullRequest.HTMLURL == "" {
@@ -100,10 +89,8 @@ func (s *Server) prSynchronized(ctx context.Context, raw []byte) {
 	if t == nil {
 		return
 	}
-	// GitHub dates the push to the second, rounding down: an approval decided within that second may
-	// have come before the push, so the cutoff is the end of it. Approving again inside that second
-	// gets reset too, which costs one more click; keeping an approval of code that is no longer the
-	// head would let it merge unseen.
+	// GitHub dates the push to the second, rounding down, so the cutoff is the end of that second: an
+	// approval decided within it may predate the push.
 	pushedAt := ev.PullRequest.UpdatedAt.Truncate(time.Second).Add(time.Second)
 	if ev.PullRequest.UpdatedAt.IsZero() {
 		pushedAt = time.Now()
@@ -121,7 +108,6 @@ func (s *Server) prSynchronized(ctx context.Context, raw []byte) {
 		if a.Status != task.ApprovalApproved || !task.WaitsForChecks(reg, a) {
 			continue
 		}
-		// An approval of a stage the task already left gates nothing any more.
 		if st, ok := reg.Get(a.Stage); curKnown && ok && st.Position < cur.Position {
 			continue
 		}
@@ -147,7 +133,6 @@ func (s *Server) prSynchronized(ctx context.Context, raw []byte) {
 	}
 }
 
-// githubHookWorkspace attributes a delivery to the workspace its installation belongs to.
 func (s *Server) githubHookWorkspace(ctx context.Context, raw []byte) string {
 	var ev githubEventPayload
 	if json.Unmarshal(raw, &ev) != nil {
@@ -156,7 +141,6 @@ func (s *Server) githubHookWorkspace(ctx context.Context, raw []byte) string {
 	return s.githubEventWorkspace(ctx, ev)
 }
 
-// prHTMLURL is the web address GitHub gives a pull request, the form a task's pr_urls keep.
 func prHTMLURL(fullName string, number int) string {
 	return githubcfg.WebURL() + "/" + fullName + "/pull/" + strconv.Itoa(number)
 }

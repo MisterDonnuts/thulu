@@ -115,20 +115,16 @@ type VolumeSize struct {
 }
 
 type KubeInfo struct {
-	RuntimeClass          string        `json:"runtime_class"`
-	ControlPlaneNamespace string        `json:"control_plane_namespace"`
-	MetricsAvailable      bool          `json:"metrics_available"`
-	Nodes                 []Node        `json:"nodes"`
-	Quotas                []Quota       `json:"quotas"`
-	PVCs                  []PVC         `json:"pvcs"`
-	Pods                  PodPhaseTally `json:"pods"`
-	// Empty when the install does not build its agent image (ee/kuberuntime imagebuild.go).
-	AgentImages []AgentImageBuild `json:"agent_images"`
+	RuntimeClass          string            `json:"runtime_class"`
+	ControlPlaneNamespace string            `json:"control_plane_namespace"`
+	MetricsAvailable      bool              `json:"metrics_available"`
+	Nodes                 []Node            `json:"nodes"`
+	Quotas                []Quota           `json:"quotas"`
+	PVCs                  []PVC             `json:"pvcs"`
+	Pods                  PodPhaseTally     `json:"pods"`
+	AgentImages           []AgentImageBuild `json:"agent_images"`
 }
 
-// AgentImageBuild is one published agent image and the image the install derived from it with
-// Claude Code installed. State is pending, building, ready, failed or skipped; Message (localized
-// from Err) says why for failed and skipped.
 type AgentImageBuild struct {
 	Base    string    `json:"base"`
 	Image   string    `json:"image,omitempty"`

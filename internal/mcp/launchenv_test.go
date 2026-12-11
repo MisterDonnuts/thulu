@@ -197,12 +197,10 @@ func TestToolEntry(t *testing.T) {
 			query:  "task=t&tools=pr_view%2Cpr_diff"},
 		{raw: "thulu-github@write+run_dispatch", allows: map[string]bool{"pr_merge": true},
 			query: "task=t&tools=write%2Crun_dispatch"},
-		// A group word alone is expanded by octopus-api, not filtered here by name.
 		{raw: "octopus-api@decisions", allows: map[string]bool{"task_merge": true},
 			query: "task=t&tools=decisions"},
 		{raw: "octopus-api@board_get+boards", allows: map[string]bool{"column_update": true},
 			query: "task=t&tools=board_get%2Cboards"},
-		// Only octopus-api knows these words: another server's list stays filtered by name.
 		{raw: "thulu-github@boards", restricted: true, allows: map[string]bool{"pr_view": false},
 			query: "task=t&tools=boards"},
 	}

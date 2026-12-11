@@ -14,9 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// snapshotMirror lays a project out as linkProject does: a --no-checkout clone of the folder under
-// WorkDir/repos and the task branch in a worktree of it, with one commit of the agent's. It returns
-// the worktree and the commit the agent started from.
 func snapshotMirror(t *testing.T, cfg *Config, projectID, branch string) (wt, start string) {
 	t.Helper()
 	src := t.TempDir()
@@ -71,8 +68,6 @@ func (d *snapshotDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// Only the projects the job marks send their changes, each with the ranges it names; a range whose
-// commit the machine lacks sends nothing, and a refusal is a warning on the run, never a failure.
 func TestDiffSnapshotsSendWhatTheJobMarks(t *testing.T) {
 	daemon := &snapshotDaemon{deny: map[string]int{"p3": http.StatusForbidden}}
 	srv := httptest.NewServer(daemon)

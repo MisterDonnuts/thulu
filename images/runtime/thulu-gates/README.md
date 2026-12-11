@@ -132,7 +132,7 @@ It takes every key of `.thulu/gates.json` and merges over the repo's file, under
 {
   "timeouts": { "tests": 2400 },
   "accept_unverified": {
-    "tests": "Karma disconnects on base after ~18 of 3279 specs (ABC-123); accepted by the owner on 2026-11-24",
+    "tests": "Karma disconnects on base after ~18 of 2140 specs (ABC-123); accepted by the owner on 2026-11-24",
     "coverage_new": "depends on tests",
     "mutation": "Stryker cannot start Karma in the sandbox"
   }

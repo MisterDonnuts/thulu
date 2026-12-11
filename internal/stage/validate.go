@@ -14,7 +14,6 @@ const (
 	maxLabelLen    = 64
 )
 
-// archived and queued are pseudo-states the frontend treats as stage values.
 var reservedIDs = map[types.Stage]string{
 	types.StageMention: "stage.errors.id_reserved_virtual",
 	types.StageChat:    "stage.errors.id_reserved_virtual",
@@ -104,8 +103,6 @@ func validateFlags(st types.StageInfo) error {
 	if st.Terminal && st.AutoAdvance {
 		return apperr.Invalid("stage.errors.terminal_auto_advance", "id", st.ID)
 	}
-	// No gated + auto_advance check on purpose: the run parks the task in awaiting_approval and the
-	// last approval moves it.
 	if err := validateEdgeFlags(st); err != nil {
 		return err
 	}
@@ -130,11 +127,8 @@ func ValidAgentName(s string) bool { return agentNameRe.MatchString(s) }
 
 const maxSkipUnless = 8
 
-// A fix past this many lines is not a quick round any more, whatever the board says.
 const maxReturnLines = 2000
 
-// No agent runs in the initial stage and the terminal one already frees everything, so these flags
-// would do nothing there.
 func validateEdgeFlags(st types.StageInfo) error {
 	if !st.Initial && !st.Terminal {
 		return nil
@@ -164,8 +158,6 @@ func validateEdgeFlags(st types.StageInfo) error {
 	return nil
 }
 
-// A skipped stage never opens its gates nor publishes its branch, so the flags that do either cannot
-// sit on a stage that may be skipped.
 func validateSkipUnless(st types.StageInfo) error {
 	if len(st.SkipUnless) == 0 {
 		return nil
@@ -204,8 +196,6 @@ func validateSkipUnless(st types.StageInfo) error {
 	return nil
 }
 
-// Rules that need the whole board: where a merged PR lands, what may follow a stage that freed the
-// worktree, and which stages a kick-back may target.
 func validateFlow(board []types.StageInfo) error {
 	ordered := make([]types.StageInfo, len(board))
 	copy(ordered, board)
@@ -224,7 +214,6 @@ func validateFlow(board []types.StageInfo) error {
 	return nil
 }
 
-// What validateFlow has seen so far, in board order.
 type flowWalk struct {
 	opensPR     bool
 	released    types.Stage

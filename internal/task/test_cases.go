@@ -22,12 +22,8 @@ const (
 	TestCaseFail    = "fail"
 	TestCaseBlocked = "blocked"
 	TestCaseSkipped = "skipped"
-	// A person decided the case will not be tested this time and gave the reason (the run's note).
-	// Only a waiver run sets it, never a status edit.
-	TestCaseWaived = "waived"
-	// A person gave the agent access (POST /tasks/{id}/test-cases/access) and Testing runs the case
-	// again; the next run of the case takes it out. Only that action sets it, never a status edit.
-	TestCaseQueued = "queued"
+	TestCaseWaived  = "waived"
+	TestCaseQueued  = "queued"
 )
 
 const (
@@ -65,7 +61,6 @@ func ValidTestCaseVerdict(v string) bool {
 	return v == TestCasePass || v == TestCaseFail || v == TestCaseBlocked || v == TestCaseWaived
 }
 
-// The longest reason a waiver keeps.
 const maxWaiveReasonRunes = 4000
 
 func ValidTestCasePriority(p string) bool {
@@ -79,15 +74,13 @@ func ValidTestCasePriority(p string) bool {
 func ValidTestCaseKey(k string) bool { return testCaseKeyRe.MatchString(k) }
 
 type TestCase struct {
-	ID          string `json:"id"`
-	TaskID      string `json:"task_id"`
-	Key         string `json:"key"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Steps       string `json:"steps"`
-	Expected    string `json:"expected"`
-	// The AC-n keys the case proves and what must be true before step 1. Empty columns (cases
-	// written before them) are read from the description's "Covers:" and "Preconditions:".
+	ID            string        `json:"id"`
+	TaskID        string        `json:"task_id"`
+	Key           string        `json:"key"`
+	Title         string        `json:"title"`
+	Description   string        `json:"description"`
+	Steps         string        `json:"steps"`
+	Expected      string        `json:"expected"`
 	Covers        []string      `json:"covers"`
 	Preconditions string        `json:"preconditions"`
 	Priority      string        `json:"priority"`
@@ -102,37 +95,28 @@ type TestCase struct {
 }
 
 type TestCaseRun struct {
-	ID                string `json:"id"`
-	TestCaseID        string `json:"test_case_id"`
-	TaskID            string `json:"task_id"`
-	Verdict           string `json:"verdict"`
-	Observed          string `json:"observed"`
-	Note              string `json:"note"`
-	VideoAttachmentID string `json:"video_attachment_id"`
-	TakeAttachmentID  string `json:"take_attachment_id"`
-	// CommentID holds the evidence of runs recorded before reports existed; old rows still use it.
-	ReportID             string   `json:"report_id"`
-	CommentID            string   `json:"comment_id"`
-	CaptureAttachmentIDs []string `json:"capture_attachment_ids"`
-	Author               string   `json:"author"`
-	// The task's HEAD when the run was recorded ("project@sha,..."), when known.
-	HeadRef string `json:"head_ref,omitempty"`
-	// The code the run was recorded on, by project, with each repository's tree; empty on older runs.
-	Heads map[string]RepoHead `json:"heads,omitempty"`
-	// Whether Heads is the code the task has now (same tree, so a squash or a reworded commit keeps
-	// it): never stored, filled by MarkCurrentRuns. nil when either side is unknown.
-	Current *bool `json:"current,omitempty"`
-	// What a blocked case waits for (verdict blocked only), what the agent tried instead and how it
-	// went, and whether running the case writes real data.
-	Needs       []Need `json:"needs"`
-	Tried       string `json:"tried"`
-	TriedResult string `json:"tried_result"`
-	WritesData  bool   `json:"writes_data"`
-	// The task's round when the run was recorded; 0 on runs from before rounds were stamped.
-	Round int `json:"round"`
-	// Subtitles of the video: the daemon links the task's .vtt named after the video.
-	VTTAttachmentID string    `json:"vtt_attachment_id"`
-	RanAt           time.Time `json:"ran_at"`
+	ID                   string              `json:"id"`
+	TestCaseID           string              `json:"test_case_id"`
+	TaskID               string              `json:"task_id"`
+	Verdict              string              `json:"verdict"`
+	Observed             string              `json:"observed"`
+	Note                 string              `json:"note"`
+	VideoAttachmentID    string              `json:"video_attachment_id"`
+	TakeAttachmentID     string              `json:"take_attachment_id"`
+	ReportID             string              `json:"report_id"`
+	CommentID            string              `json:"comment_id"`
+	CaptureAttachmentIDs []string            `json:"capture_attachment_ids"`
+	Author               string              `json:"author"`
+	HeadRef              string              `json:"head_ref,omitempty"`
+	Heads                map[string]RepoHead `json:"heads,omitempty"`
+	Current              *bool               `json:"current,omitempty"`
+	Needs                []Need              `json:"needs"`
+	Tried                string              `json:"tried"`
+	TriedResult          string              `json:"tried_result"`
+	WritesData           bool                `json:"writes_data"`
+	Round                int                 `json:"round"`
+	VTTAttachmentID      string              `json:"vtt_attachment_id"`
+	RanAt                time.Time           `json:"ran_at"`
 }
 
 type TestCasePatch struct {
@@ -161,7 +145,6 @@ type TestCaseFilter struct {
 
 type TestCaseRow struct {
 	TestCase
-	// Shadows TestCase.Runs so a row serializes without the run history.
 	Runs      []TestCaseRun `json:"runs,omitempty"`
 	TaskTitle string        `json:"task_title"`
 	TaskStage string        `json:"task_stage"`
@@ -325,8 +308,6 @@ func (s *Store) collectRuns(ctx context.Context, where string, args ...any) (map
 	return out, rows.Err()
 }
 
-// getRawTx locks the task row, so key and position allocation cannot interleave with another writer
-// of the same task.
 func (s *Store) testCaseTx(ctx context.Context, taskID string, fn func(tx *sql.Tx, now time.Time) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -451,8 +432,6 @@ func validateTestCase(c *TestCase) error {
 	return nil
 }
 
-// seq remembers keys of deleted cases, so a new case never takes over a deleted one's key (and the
-// links and comments that name it).
 func allocateKeys(existing, cases []TestCase, seq int) (int, error) {
 	taken := make(map[string]bool, len(existing)+len(cases))
 	next := max(seq, 0)
@@ -586,7 +565,6 @@ func (s *Store) DeleteTestCase(ctx context.Context, taskID, ref string) error {
 	})
 }
 
-// runJSONColumns encodes the run's JSON columns for insertTestCaseRun.
 func runJSONColumns(run *TestCaseRun) (captures, needs, heads string, err error) {
 	c, err := json.Marshal(run.CaptureAttachmentIDs)
 	if err != nil {
@@ -645,7 +623,6 @@ func (s *Store) RecordTestCaseRun(ctx context.Context, taskID, ref string, run T
 		}
 		if _, updErr := tx.ExecContext(ctx, s.rb(
 			`UPDATE test_cases SET status = ?, covered = (covered OR ?), updated_by = ?, updated_at = ? WHERE id = ?`),
-			// A waiver is not an execution: it leaves covered as it was.
 			run.Verdict, run.Verdict != TestCaseWaived, run.Author, now, c.ID); updErr != nil {
 			return apperr.Wrap(updErr, "task.errors.mark_test_case", "key", c.Key)
 		}
@@ -665,8 +642,7 @@ func (s *Store) RecordTestCaseRun(ctx context.Context, taskID, ref string, run T
 }
 
 // Every evidence id must belong to taskID so a run cannot point at another tenant's file, report or
-// comment.
-// A foreign id gets ErrNotFound, the same answer as a missing one.
+// comment. A foreign id gets ErrNotFound, the same answer as a missing one.
 func (s *Store) checkRunEvidence(ctx context.Context, taskID string, run *TestCaseRun) error {
 	ids := append([]string{run.VideoAttachmentID, run.TakeAttachmentID}, run.CaptureAttachmentIDs...)
 	for _, id := range ids {
@@ -736,8 +712,6 @@ func (s *Store) ImportTestCasesFromBody(ctx context.Context, taskID, author, bod
 	return created, nil
 }
 
-// Titles over maxTestCaseTitle are cut, not refused: the import is one-shot and the full line stays
-// in the body.
 func bodyTestCases(body string) []TestCase {
 	_, sections := ParseSections(body)
 	var out []TestCase
@@ -795,8 +769,6 @@ func (s *Store) copyTestCasesForClone(ctx context.Context, tx *sql.Tx, dstID, au
 	return nil
 }
 
-// kept is false when the task already has a different case under the same key; the caller must then
-// skip c's runs, which point at c's id.
 func (s *Store) ImportTestCase(ctx context.Context, c TestCase) (kept bool, err error) {
 	if c.ID == "" || c.TaskID == "" {
 		return false, apperr.Invalid("task.errors.import_test_case_ids")
@@ -811,8 +783,6 @@ func (s *Store) ImportTestCase(ctx context.Context, c TestCase) (kept bool, err 
 	return n == 1, nil
 }
 
-// Evidence ids are not checked: the bundle carries the attachments and comments with their original
-// ids.
 func (s *Store) ImportTestCaseRun(ctx context.Context, r TestCaseRun) error {
 	if r.ID == "" || r.TestCaseID == "" || r.TaskID == "" {
 		return apperr.Invalid("task.errors.import_test_case_run_ids")
@@ -845,10 +815,8 @@ func (s *Store) ImportTestCaseRun(ctx context.Context, r TestCaseRun) error {
 	return nil
 }
 
-// Counts ignore the status filter: the QA view's status chips pick it and keep showing each one's
-// total.
-// Scoped callers see only tasks stamped with their workspace; the unstamped-row exemption
-// does not apply here.
+// Scoped callers see only tasks stamped with their workspace; the unstamped-row exemption does not
+// apply here. Counts ignore the status filter so each status chip keeps its total.
 func (s *Store) ListWorkspaceTestCases(ctx context.Context, f TestCaseFilter) ([]TestCaseRow, TestCaseCounts, error) {
 	where, args, err := f.where()
 	if err != nil {

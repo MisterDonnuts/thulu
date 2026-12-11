@@ -386,8 +386,8 @@ export function fileRowHTML(f: InitFileRow, i: number, readOnly: boolean): strin
     label: t("lib.init_script.files.remove"),
     attrs: { "data-file-del": i },
   });
-  // The HTML parser eats the newline right after <textarea>; it is there so a file's own leading
-  // newline survives, since any changed byte changes the setup key.
+  // The HTML parser eats the newline right after <textarea>; this one is there so a file's own
+  // leading newline survives, since any changed byte changes the setup key.
   return `<div class="is-file" data-file-row="${i}">
     <div class="is-file-head">
       <input data-f="path" class="mono" value="${esc(f.path)}" placeholder="${esc(t("lib.init_script.files.path_placeholder"))}" aria-label="${esc(t("lib.init_script.files.path"))}"${dis} />

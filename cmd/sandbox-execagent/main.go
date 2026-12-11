@@ -1,12 +1,6 @@
-// Command sandbox-execagent is the in-pod exec server that runs inside every
-// Kubernetes-mode sandbox pod. The daemon's sandbox.Kube runtime dials it over
-// the pod's Service to run the tenant's build/test commands, instead of using
-// kube pods/exec (see internal/sandbox/execagent for the rationale).
-//
-// Config (env):
-//
-//	OCTOPUS_EXEC_TOKEN  required — bearer token the daemon must present
-//	OCTOPUS_EXEC_ADDR   listen address (default ":8587")
+// Command sandbox-execagent is the in-pod exec server the daemon dials instead
+// of kube pods/exec. OCTOPUS_EXEC_TOKEN (required) is the bearer token the daemon
+// must present; OCTOPUS_EXEC_ADDR defaults to ":8587".
 package main
 
 import (

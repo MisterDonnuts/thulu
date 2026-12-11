@@ -9,15 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// Locked tests on a runner's code. The daemon has no worktree for a project that lives on a machine,
-// so the job asks the runner to read the blobs at the run's end (runner.TestLock) and the run's end
-// brings them back (runner.TestFiles). Locking and checking then follow the same rules as on the
-// daemon's worktrees, with one difference: the exception for a locked test the default branch
-// changed after the lock (movedOnDefault) needs the default branch's history, which the runner does
-// not send, so a rebase that brings such a change asks a person.
-
-// RunnerTestLock is what a stage run on a machine must read of the task's locked tests: in a
-// lock_tests stage, what the run changes; elsewhere, the files other stages locked. nil asks nothing.
 func (d *Dispatcher) RunnerTestLock(ctx context.Context, t *Task, stage Stage) *runner.TestLock {
 	if t == nil || d.projects == nil || len(t.ProjectIDs) == 0 {
 		return nil
@@ -54,8 +45,6 @@ func (d *Dispatcher) RunnerTestLock(ctx context.Context, t *Task, stage Stage) *
 	return &runner.TestLock{Check: check}
 }
 
-// lockRunnerTests locks what a lock_tests run on a machine reported for one project. The listed
-// files count only under the paths the daemon itself read from the run's locked-tests.txt.
 func (d *Dispatcher) lockRunnerTests(ctx context.Context, t *Task, run *lockRun, pid string, files runner.TestFiles) int {
 	var tests []string
 	blobs := map[string]string{}
@@ -81,14 +70,10 @@ func (d *Dispatcher) lockRunnerTests(ctx context.Context, t *Task, run *lockRun,
 	return d.storeLocks(ctx, t, run, pid, lockFiles{tests: tests, blobs: blobs, listed: listed, base: files.Base, ref: ref})
 }
 
-// underListed reports whether p is one of the listed paths or a file under a listed directory.
 func underListed(p string, listed []string) bool {
 	return slices.ContainsFunc(listed, func(l string) bool { return p == l || strings.HasPrefix(p, l+"/") })
 }
 
-// runnerTestChanges compares a project's locked files with what the runner read at the run's end.
-// A file the runner was not asked about (locked after the run started) proves nothing, so the result
-// is incomplete and a pending approval stays pending.
 func runnerTestChanges(pid string, list []LockedFile, files runner.TestFiles) ([]testChange, bool) {
 	complete := true
 	var changes []testChange
@@ -105,17 +90,12 @@ func runnerTestChanges(pid string, list []LockedFile, files runner.TestFiles) ([
 	return changes, complete
 }
 
-// runnerTestStash keeps what runners reported between the run's end (RecordRunnerReport) and its
-// post-run (lockedTestsAfterRun), which follow each other in one daemon. A daemon that dies in
-// between loses it, and the post-run says the lock could not be checked.
 type runnerTestStash struct {
 	mu    sync.Mutex
 	byRun map[string][]runner.TestFiles
 	order []string
 }
 
-// Far above the runs one daemon has between their end and their post-run; it bounds what reports
-// nobody takes (a task deleted meanwhile) can hold.
 const runnerTestStashMax = 256
 
 func (s *runnerTestStash) put(instance string, files []runner.TestFiles) {
@@ -134,7 +114,6 @@ func (s *runnerTestStash) put(instance string, files []runner.TestFiles) {
 	}
 }
 
-// take returns the run's report by project and forgets it; nil when there is none.
 func (s *runnerTestStash) take(instance string) map[string]runner.TestFiles {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -40,10 +40,6 @@ func PersonalWorkspacesAllowed() bool {
 	return SaaSMode() || strings.TrimSpace(os.Getenv("OCTOPUS_OIDC_ISSUER")) == ""
 }
 
-// Outside SaaS, GitHub sign-in and sign-up are open by default, so a stranger who reaches the
-// install must not found a workspace on login: only the first login does, and later newcomers
-// wait for an invitation unless OCTOPUS_ALLOW_PERSONAL_WORKSPACES says on. A member who is signed
-// in still creates workspaces from the menu; there is no limit on how many.
 func newcomersFoundWorkspaces() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("OCTOPUS_ALLOW_PERSONAL_WORKSPACES"))) {
 	case "1", "true", "yes", "on":
@@ -52,7 +48,6 @@ func newcomersFoundWorkspaces() bool {
 	return SaaSMode()
 }
 
-// Owner is refused: a workspace has exactly one owner.
 func SSODefaultRole() (Role, error) {
 	raw := strings.ToLower(strings.TrimSpace(os.Getenv("OCTOPUS_SSO_DEFAULT_ROLE")))
 	if raw == "" {

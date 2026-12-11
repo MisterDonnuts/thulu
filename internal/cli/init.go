@@ -46,8 +46,6 @@ func Init(f InitFlags) error {
 	}
 	if prompter.Interactive() && !dryRun {
 		path := filepath.Join(resolved, "deploy", "init.log")
-		// Keep the previous log one generation back so a rerun canceled at the first question keeps
-		// why the last one failed.
 		if err := os.Rename(path, path+".1"); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return apperr.Wrap(err, "cli.errors.open_log", "path", path)
 		}

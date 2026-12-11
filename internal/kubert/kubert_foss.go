@@ -14,9 +14,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/kubeapi"
 )
 
-// Runtime has the methods the core calls on the Kubernetes runtime. The daemon never builds one in
-// this build, so every caller holds nil and checks for it first; the methods only keep the core
-// compiling.
+// The daemon never builds a Runtime in this build: every caller holds nil and checks for it first.
 type Runtime struct{}
 
 var errNotInBuild = apperr.Unavailable("daemon.errors.kubernetes_not_in_build")

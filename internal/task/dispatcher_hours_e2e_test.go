@@ -11,7 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// The board against the real hour store: what a person sees on the task as the month goes by.
 func TestHoursEndToEnd_NoticesAndCutsOnTheTask(t *testing.T) {
 	ctx := context.Background()
 	hours, err := entitlements.NewStore(testpg.New(t), entitlements.PlanTrial)
@@ -39,7 +38,6 @@ func TestHoursEndToEnd_NoticesAndCutsOnTheTask(t *testing.T) {
 		}
 		return after
 	}
-	// keys lists the hour notices and cuts on the task; a launch itself leaves no comment.
 	keys := func(tk *Task) []string {
 		var out []string
 		for _, c := range tk.Comments {
@@ -84,7 +82,6 @@ func TestHoursEndToEnd_NoticesAndCutsOnTheTask(t *testing.T) {
 		t.Fatalf("401 h: launches=%d status=%s comments=%v", len(rec.launches()), tk.Status, keys(tk))
 	}
 
-	// An admin raises the cap: the next launch goes through.
 	if err := hours.SetExtraHoursCap(testWS, 30); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +89,6 @@ func TestHoursEndToEnd_NoticesAndCutsOnTheTask(t *testing.T) {
 		t.Fatal("cap raised to $30, the run still did not start")
 	}
 
-	// Stripe cancels the subscription.
 	if err := hours.SetPlan(testWS, entitlements.PlanInactive); err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +123,6 @@ func TestHoursEndToEnd_TrialHoursSpent(t *testing.T) {
 		t.Fatalf("trial 80%% notice = %q", body)
 	}
 
-	// January: the trial's hours do not come back.
 	now = time.Date(2027, 1, 2, 9, 0, 0, 0, time.UTC)
 	if err := hours.AddSeconds(ctx, testWS, "2026-12", 10*3600); err != nil {
 		t.Fatal(err)

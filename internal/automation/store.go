@@ -24,8 +24,7 @@ func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 func (s *Store) DB() *sql.DB { return s.db }
 
 // An empty WorkspaceID reaches nothing; the all-tenant wildcard must be asked for explicitly via
-// All.
-// Treating empty as wildcard let an unattributed webhook fire every tenant's recipes.
+// All, or an unattributed webhook would fire every tenant's recipes.
 type Scope struct {
 	WorkspaceID string
 	All         bool
@@ -49,8 +48,6 @@ func (sc Scope) clause() (string, []any) {
 // Never change: databases that already ran these migrations under this name would rerun them all.
 const MigrationComponent = "automation"
 
-// Published migrations never change; internal/schema reads this list for the migrations lock and
-// lint.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: `
@@ -139,7 +136,6 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 			ALTER TABLE automation_runs ADD COLUMN IF NOT EXISTS dedupe_key TEXT NOT NULL DEFAULT '';
 			CREATE INDEX IF NOT EXISTS idx_auto_runs_dedupe
 			    ON automation_runs (automation_id, dedupe_key, started_at DESC)`},
-		// The plain reason/error/output columns stay populated for older readers.
 		{ID: 4, SQL: `
 			ALTER TABLE automation_runs ADD COLUMN IF NOT EXISTS reason_i18n TEXT NOT NULL DEFAULT '';
 			ALTER TABLE automation_runs ADD COLUMN IF NOT EXISTS error_i18n TEXT NOT NULL DEFAULT '';
@@ -167,7 +163,6 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 				created_at    TIMESTAMP NOT NULL
 			);
 			CREATE INDEX IF NOT EXISTS idx_automation_task_origins_ws ON automation_task_origins(workspace_id)`},
-		// What owns a generated automation ("deploy_watch:<id>"); '' for a recipe a person wrote.
 		{ID: 7, SQL: `
 			ALTER TABLE automations ADD COLUMN IF NOT EXISTS managed_by TEXT NOT NULL DEFAULT ''`},
 	}, nil
@@ -192,8 +187,6 @@ func (s *Store) Create(ctx context.Context, workspaceID, spec string, enabled bo
 	return s.create(ctx, workspaceID, spec, enabled, "")
 }
 
-// CreateManaged stores an automation that managedBy owns: the API refuses to edit or delete it by
-// hand, and its owner changes it with Update and removes it with Delete.
 func (s *Store) CreateManaged(ctx context.Context, workspaceID, spec, managedBy string) (*Automation, error) {
 	if managedBy == "" {
 		return nil, apperr.Invalid("automation.errors.managed_by_required")
@@ -293,8 +286,6 @@ func applySpec(a *Automation, spec *Spec) {
 	a.TZ = spec.Trigger.TZ
 }
 
-// next_run_at is stored, not recomputed per tick, so a restart neither loses nor duplicates a
-// firing.
 func (s *Store) computeNextRun(a *Automation, from time.Time) error {
 	a.NextRunAt = nil
 	if !a.Enabled || a.Parsed == nil {
@@ -424,8 +415,7 @@ func scanAutomation(scan scanner) (*Automation, error) {
 }
 
 // The conditional UPDATE advancing next_run_at is the claim: a concurrent worker matches zero rows
-// and skips.
-// This is what makes multiple replicas safe.
+// and skips, which makes multiple replicas safe.
 func (s *Store) ClaimDue(ctx context.Context, now time.Time, limit int) ([]Automation, error) {
 	candidates, err := s.dueCandidates(ctx, now, limit)
 	if err != nil {
@@ -579,7 +569,6 @@ func (s *Store) RunningRuns(ctx context.Context, automationID string) ([]string,
 		`SELECT id FROM automation_runs WHERE automation_id = ? AND status = 'running'`, automationID)
 }
 
-// Durable record only: the engine stops the run through its own cancel channel.
 func (s *Store) CancelRun(ctx context.Context, runID string) error {
 	now := time.Now().UTC()
 	reason := msgText("automation.runs.replaced")
@@ -896,11 +885,8 @@ func (s *Store) ClaimEvents(ctx context.Context, limit int) ([]Event, error) {
 	return claimed, nil
 }
 
-// Bounds row growth under a webhook burst; event_count keeps counting past it.
 const MaxDebouncedEvents = 50
 
-// The window runs from the first event and later events do not extend it, so a busy PR still wakes
-// its agent every `debounce`.
 func (s *Store) BufferEvent(ctx context.Context, a *Automation, e Event, window time.Duration) error {
 	payload, err := json.Marshal(e.Payload)
 	if err != nil {

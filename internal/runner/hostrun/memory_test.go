@@ -30,7 +30,6 @@ func newFakeMemory(mb int64) *fakeMemory {
 	return f
 }
 
-// lockedBuffer takes the runner's log while goroutines write to it.
 type lockedBuffer struct {
 	mu sync.Mutex
 	b  bytes.Buffer
@@ -63,8 +62,6 @@ func fastMemoryChecks(t *testing.T) {
 	t.Cleanup(func() { memEvery = old })
 }
 
-// allocEscapee is a script whose process leaves the run in a session of its own (a double fork), then
-// takes 400 MB, touching every page.
 const allocEscapee = `H="$HELPER"; M="$THULU_TEST_MARK"
 export THULU_TEST_ALLOC_MB=400
 if command -v perl >/dev/null 2>&1; then
@@ -80,8 +77,6 @@ touch "$OCTOPUS_ROOT/tmp/started"
 sleep 30
 `
 
-// A process that left the run's session and grows past the run's cap takes the whole run down, before
-// the run reports, and the report says why.
 func TestMemoryLimitKillsRun(t *testing.T) {
 	f := newKillFixture(t)
 	fastMemoryChecks(t)
@@ -96,7 +91,6 @@ func TestMemoryLimitKillsRun(t *testing.T) {
 	}
 }
 
-// fakeRun is a running job whose watcher says its processes hold usedMB.
 func fakeRun(r *Runner, id string, usedMB int64) *memWatch {
 	j := &job{r: r, spec: &runner.JobSpec{ID: id}}
 	w := newMemWatch(id, 0, nil, nil, nil)
@@ -123,7 +117,6 @@ func TestMachineFloorKillsLargestRun(t *testing.T) {
 	default:
 		t.Fatal("the largest run was not stopped")
 	}
-	// While the largest stops, nothing else does.
 	r.checkFloor()
 	if small.ending() {
 		t.Error("the smaller run was stopped too")

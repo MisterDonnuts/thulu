@@ -1,7 +1,3 @@
-// A task's Cambios tab: the diff of its branch against the base, per project, with a file tree,
-// "Visto" per file and the pending approval at the bottom. The page owns the drawer; this class
-// owns the pane (host.pane) and paints into the drawer body's scroll (host.scrollRoot()).
-
 import { t } from "../../i18n";
 import { ApiError } from "../api";
 import { attrsHTML, confirmDialog, fieldHTML, makeToast } from "../ui";
@@ -88,7 +84,6 @@ export class TaskDiffTab<T extends DiffTask> {
   private cache = new DiffCache();
   private seen: SeenFiles | null = null;
   private painter = new DiffPainter();
-  // Bumps on every task switch so a late answer for the old task is dropped.
   private gen = 0;
 
   private stat: DiffResponse | null = null;
@@ -101,7 +96,6 @@ export class TaskDiffTab<T extends DiffTask> {
   private full: DiffResponse | null = null;
   private fullRange: DiffRange = "all";
   private fullErr = "";
-  // Each full fetch takes a number; only the latest one's answer is used.
   private fullSeq = 0;
 
   private visible = false;
@@ -114,14 +108,11 @@ export class TaskDiffTab<T extends DiffTask> {
   private cur = "";
   private pickerOpen = false;
   private wide = false;
-  // Path-mode answers ("Mostrar diff", "Cargar el resto"), by range|project|path.
   private loaded = new Map<string, DiffFile>();
   private loading = new Set<string>();
-  // Path loads that failed: the card offers a button instead of retrying on every scroll.
   private failed = new Set<string>();
   private painted = new Map<string, string>();
 
-  // The jump in progress (jump()), while it still follows its target.
   private pin: Pin | null = null;
   private io: IntersectionObserver | null = null;
   private spy: IntersectionObserver | null = null;
@@ -153,8 +144,6 @@ export class TaskDiffTab<T extends DiffTask> {
     this.schemeMQ = window.matchMedia("(prefers-color-scheme: light)");
     this.schemeMQ.addEventListener("change", repaint);
   }
-
-  // ---- host API ----
 
   sync(task: T): void {
     if (task.id !== this.task?.id) this.reset();
@@ -206,14 +195,10 @@ export class TaskDiffTab<T extends DiffTask> {
     return this.stat && this.statFor === taskId ? totalFiles(this.stat) : null;
   }
 
-  // The drawer closed or moved to another task. The tab stays selected in the drawer, so it
-  // remembers being visible and shows the next task on its first sync.
   destroy(): void {
     this.reset();
     this.task = null;
   }
-
-  // ---- data ----
 
   private reset(): void {
     this.gen++;
@@ -258,7 +243,6 @@ export class TaskDiffTab<T extends DiffTask> {
       this.statFor = task.id;
       this.statSig = sig;
       if (before !== totalFiles(body)) this.host.onCount(totalFiles(body));
-      // The approval the range counted from is gone (decided again, or withdrawn).
       const lostSince = !body.mine && this.range === "since";
       if (lostSince) this.range = "all";
       if (this.visible) {
@@ -271,7 +255,7 @@ export class TaskDiffTab<T extends DiffTask> {
         else this.paintTopRow();
       }
     } catch {
-      // deliberate: the count stays unknown and the tab says why when it is opened
+      // The count stays unknown; the tab says why when opened.
     } finally {
       if (gen === this.gen) this.statBusy = false;
     }
@@ -346,7 +330,6 @@ export class TaskDiffTab<T extends DiffTask> {
     };
   }
 
-  // A patch that is missing or cut, by path mode.
   private async loadPath(path: string): Promise<void> {
     const task = this.task;
     const k = this.key(path);
@@ -379,8 +362,6 @@ export class TaskDiffTab<T extends DiffTask> {
       }
     }
   }
-
-  // ---- render ----
 
   private root(): HTMLElement | null {
     return this.host.pane.querySelector<HTMLElement>(":scope > .df");
@@ -578,7 +559,6 @@ export class TaskDiffTab<T extends DiffTask> {
     const f = this.fileState(orig);
     if (!this.isOpen(f)) return;
     if (!f.patch) {
-      // A folded-by-default file someone opened: its patch was left out of the full answer.
       if (
         !f.binary &&
         !this.loaded.has(this.key(path)) &&
@@ -615,9 +595,8 @@ export class TaskDiffTab<T extends DiffTask> {
     return this.schemeMQ.matches ? "light" : "dark";
   }
 
-  // The drawer expanding or shrinking resizes the pane: each mode has its own style.
   private onPaneResize(): void {
-    // A client-side navigation removes the page under a live observer: nothing left to size.
+    // A client-side navigation removes the page under a live observer.
     if (!this.host.pane.isConnected) return;
     this.measurePane();
     if (!this.visible || !this.style) return;
@@ -671,7 +650,6 @@ export class TaskDiffTab<T extends DiffTask> {
     );
     this.spy = new IntersectionObserver(
       (entries) => {
-        // During a jump the cards scrolling past are not the current file: the target is.
         if (this.pin) return;
         const vis = entries
           .filter((e) => e.isIntersecting)
@@ -727,8 +705,6 @@ export class TaskDiffTab<T extends DiffTask> {
     this.pinTo(path);
   }
 
-  // Cards paint lazily as they near the viewport, and a painted card can be thousands of pixels
-  // taller than its placeholder: follow the target until the cards settle (pin.ts).
   private pinTo(path: string): void {
     this.unpin();
     const files = this.root()?.querySelector<HTMLElement>(".df-files");
@@ -749,8 +725,6 @@ export class TaskDiffTab<T extends DiffTask> {
     this.pin = null;
     pin?.stop();
   }
-
-  // ---- events ----
 
   private onClick(e: Event): void {
     const target = e.target as HTMLElement;
@@ -860,7 +834,6 @@ export class TaskDiffTab<T extends DiffTask> {
       const orig = this.selected()?.files.find((f) => f.path === path);
       if (!orig || !this.seen) return;
       this.seen.set(orig, input.checked);
-      // Marking seen folds the card; unmarking leaves it as it is.
       if (input.checked) this.open.set(path, false);
       this.updateCard(path);
       this.cardEl(path)?.querySelector<HTMLInputElement>("[data-df-seen]")?.focus();

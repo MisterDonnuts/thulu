@@ -15,23 +15,17 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Attention says what a task needs from a person, worked out by the daemon so the task view opens
-// on one card instead of a banner, a chip and two buttons that each tell part of it. nil when
-// nothing needs a person (a running task, a task waiting on nobody).
 type Attention struct {
-	Kind     string `json:"kind"`
-	Headline string `json:"headline"`
-	Stage    Stage  `json:"stage"`
-	RunID    string `json:"run_id"`
-	// The stage's verdict did not reach the daemon: the items come from the run's test cases.
+	Kind        string          `json:"kind"`
+	Headline    string          `json:"headline"`
+	Stage       Stage           `json:"stage"`
+	RunID       string          `json:"run_id"`
 	VerdictLost bool            `json:"verdict_lost"`
 	Items       []AttentionItem `json:"items"`
 	Options     []string        `json:"options"`
 	ApprovalID  string          `json:"approval_id,omitempty"`
 	QuestionID  string          `json:"question_id,omitempty"`
-	// The comment thread a person answers in: the open stop (kind block) of a blocked task, the
-	// approval's thread, or the question's comment. "" when there is none (older tasks).
-	ThreadID string `json:"thread_id,omitempty"`
+	ThreadID    string          `json:"thread_id,omitempty"`
 }
 
 type AttentionItem struct {
@@ -41,8 +35,6 @@ type AttentionItem struct {
 	Why   string `json:"why"`
 }
 
-// An approval the task meets later: required in a stage ahead, or approved on an older head of the
-// branch (stale) and so asked again after the next run.
 type UpcomingApproval struct {
 	ID         string `json:"id"`
 	Key        string `json:"key"`
@@ -68,18 +60,12 @@ const (
 	OptionRerun          = "rerun"
 )
 
-// What the task's visit to its current stage left: when it entered, the verdict that stopped it
-// there (the agent's own, or the auditor's when the auditor blocked) and the latest run that
-// finished there.
 type stageVisit struct {
-	entered  time.Time
-	verdict  *stageVerdict
-	runID    string
-	instance string
-	lost     bool
-	// The auditor stopped the task (blocked, failed or left no verdict): the agent's verdict is not
-	// what stopped it. When it blocked, verdict is its feedback and auditorNote the comment it left
-	// for a person (auditor-comment.md) since the task entered the stage.
+	entered     time.Time
+	verdict     *stageVerdict
+	runID       string
+	instance    string
+	lost        bool
 	byAuditor   bool
 	auditorNote string
 }
@@ -97,13 +83,10 @@ func (d *Dispatcher) stageContext(ctx context.Context, t *Task) stageVisit {
 	}
 	switch cause {
 	case BlockAuditor:
-		// The agent's verdict (often continue, with a summary of its run) is not what stopped the
-		// task: the card speaks with the auditor's ask.
 		v.byAuditor = true
 		v.verdict = latestVerdict(reports, ReportKindAuditorFeedback, t.Stage, v.entered)
 		v.auditorNote = auditorNote(t.Comments, v.entered)
 	case BlockAuditorFailed, BlockAuditorNoVerdict:
-		// No verdict stopped it: the auditor did not finish.
 		v.byAuditor = true
 	default:
 		v.verdict = latestVerdict(reports, ReportKindStageVerdict, t.Stage, v.entered)
@@ -113,7 +96,6 @@ func (d *Dispatcher) stageContext(ctx context.Context, t *Task) stageVisit {
 	return v
 }
 
-// latestVerdict is the newest readable verdict of kind left in stage since the task entered it.
 func latestVerdict(reports []Report, kind string, stage Stage, since time.Time) *stageVerdict {
 	for i := len(reports) - 1; i >= 0; i-- {
 		r := reports[i]
@@ -127,7 +109,6 @@ func latestVerdict(reports []Report, kind string, stage Stage, since time.Time) 
 	return nil
 }
 
-// auditorNote is the newest top-level comment the auditor posted since the task entered the stage.
 func auditorNote(comments []Comment, since time.Time) string {
 	for i := len(comments) - 1; i >= 0; i-- {
 		c := &comments[i]
@@ -140,7 +121,6 @@ func auditorNote(comments []Comment, since time.Time) string {
 	return ""
 }
 
-// lastStageEntry is when the task last entered stage; zero when it never did (created there).
 func (s *Store) lastStageEntry(ctx context.Context, taskID string, stage Stage) time.Time {
 	var at sql.NullTime
 	logx.Warn(s.db.QueryRowContext(ctx, s.rb(
@@ -153,7 +133,6 @@ func (s *Store) lastStageEntry(ctx context.Context, taskID string, stage Stage) 
 	return at.Time
 }
 
-// lastStageRun names the latest run of stage that finished since the task entered it.
 func (s *Store) lastStageRun(ctx context.Context, taskID string, stage Stage, since time.Time) (runID, instance string) {
 	var raw string
 	err := s.db.QueryRowContext(ctx, s.rb(
@@ -177,10 +156,6 @@ func (s *Store) lastStageRun(ctx context.Context, taskID string, stage Stage, si
 	return p.ContainerID, p.InstanceID
 }
 
-// needsPersonCases lists the cases the current stage left to a person: the ones its verdict names
-// in needs_person, else (no verdict, or an agent's block that names none) every case with a blocked
-// or failed run since the task entered the stage. A waiver or a pass recorded afterwards does not take
-// a case off this list; it settles it.
 func (d *Dispatcher) needsPersonCases(t *Task, v stageVisit) []string {
 	var refs []string
 	if v.verdict != nil {
@@ -193,8 +168,6 @@ func (d *Dispatcher) needsPersonCases(t *Task, v stageVisit) []string {
 			return refs
 		}
 	}
-	// The cases the agent's runs left stuck are not what an auditor stopped the task for; waiving
-	// them must not walk the task past the auditor.
 	if v.byAuditor {
 		return refs
 	}
@@ -224,22 +197,18 @@ func findCase(cases []TestCase, ref string) *TestCase {
 
 func caseSettled(c *TestCase) bool { return c.Status == TestCasePass || c.Status == TestCaseWaived }
 
-// Attention works out the card and the later approvals for GET /tasks/{id}. t must come from the
-// store's Get (approvals, questions, test cases and block filled in).
+// t must come from the store's Get (approvals, questions, test cases and block filled in).
 func (d *Dispatcher) Attention(ctx context.Context, t *Task) (*Attention, []UpcomingApproval) {
 	if t == nil {
 		return nil, nil
 	}
 	upcoming := d.upcomingApprovals(ctx, t)
-	// The headline is written for whoever asked: the request's locale, else the daemon's.
 	loc := i18n.FromContext(ctx)
 	stages := d.stagesFor(t)
 	info, _ := stages.Get(t.Stage)
 	if info.Terminal || t.Status == StatusRunning || t.Status == StatusQueued {
 		return nil, upcoming
 	}
-	// The stop of the stage the task is in is the newest thing that needs a person: an open
-	// question, from this stage or one before, never covers it.
 	if t.Status == StatusBlocked {
 		return d.blockedAttention(ctx, t, loc), upcoming
 	}
@@ -253,10 +222,6 @@ func (d *Dispatcher) Attention(ctx context.Context, t *Task) (*Attention, []Upco
 	return d.failureAttention(ctx, t, loc), upcoming
 }
 
-// currentQuestion is the open question of the stage the task is in, a blocking one first. A
-// question another stage asked is left out: its run is over, a non-blocking one went on with its
-// default and a blocking one is no longer waited on. A question with no stage (older rows) counts
-// as the current stage's.
 func currentQuestion(t *Task) *Question {
 	var soft *Question
 	for i := range t.Questions {
@@ -274,8 +239,6 @@ func currentQuestion(t *Task) *Question {
 	return soft
 }
 
-// A pending approval of the stage outranks an older question and any non-blocking one; only a
-// blocking question asked after it, whose run waits on the answer, comes first.
 func questionOutranks(q *Question, t *Task, approvalID string) bool {
 	if q == nil || !q.Blocking {
 		return false
@@ -304,7 +267,6 @@ func questionAttention(t *Task, q *Question, loc string) *Attention {
 	return a
 }
 
-// NeedsPersonWhyDecision is the why of a question or an approval: a person decides.
 const NeedsPersonWhyDecision = "decision"
 
 func (d *Dispatcher) blockedAttention(ctx context.Context, t *Task, loc string) *Attention {
@@ -343,8 +305,6 @@ func (d *Dispatcher) blockedAttention(ctx context.Context, t *Task, loc string) 
 	return a
 }
 
-// decisionAttention fills a stop that names items for a person: its options, and a headline that is
-// the agent's (or the auditor's), else a count of the cases or items waiting.
 func decisionAttention(t *Task, a *Attention, stage any, agentHeadline, loc string) {
 	cases := slices.ContainsFunc(a.Items, func(it AttentionItem) bool { return findCase(t.TestCases, it.Ref) != nil })
 	a.Kind = AttentionDecision
@@ -369,8 +329,6 @@ func decisionAttention(t *Task, a *Attention, stage any, agentHeadline, loc stri
 	}
 }
 
-// What the auditor asks of a person: the ask of its verdict, else the comment it left for a person,
-// else the first line of its feedback.
 func auditorAsk(v stageVisit) string {
 	if v.verdict != nil {
 		if ask := strings.TrimSpace(string(v.verdict.Ask)); ask != "" {
@@ -388,8 +346,6 @@ func auditorAsk(v stageVisit) string {
 
 const maxAuditorAskRunes = 400
 
-// A stop an agent or the board chose waits for a person's decision; one where something did not
-// work (no verdict, no auditor) is a failure.
 func blockKind(b *BlockInfo) string {
 	if b == nil {
 		return AttentionDecision
@@ -418,8 +374,6 @@ func blockHeadlineKey(b *BlockInfo) string {
 	return "task.attention.blocked"
 }
 
-// The verdict's needs_person items still open, else the cases with a blocked or failed run since
-// the stage began that nobody has passed or waived since.
 func (d *Dispatcher) needsPersonItems(t *Task, v stageVisit) []AttentionItem {
 	if v.verdict != nil && len(v.verdict.NeedsPerson) > 0 {
 		return verdictItems(t, v.verdict.NeedsPerson)
@@ -435,8 +389,6 @@ func (d *Dispatcher) needsPersonItems(t *Task, v stageVisit) []AttentionItem {
 	return items
 }
 
-// The verdict's needs_person entries, minus the cases settled since; an entry that names no case of
-// the task stays as the agent wrote it.
 func verdictItems(t *Task, needs []NeedsPerson) []AttentionItem {
 	items := []AttentionItem{}
 	for _, n := range needs {
@@ -452,7 +404,6 @@ func verdictItems(t *Task, needs []NeedsPerson) []AttentionItem {
 	return items
 }
 
-// What the newest blocked or failed run of a case saw.
 func stuckRunText(c *TestCase) string {
 	for i := range c.Runs {
 		if r := &c.Runs[i]; r.Verdict == TestCaseBlocked || r.Verdict == TestCaseFail {
@@ -462,9 +413,6 @@ func stuckRunText(c *TestCase) string {
 	return ""
 }
 
-// The pending approvals that hold the stage the task is in: the stage's own, and approvals of no
-// stage (an agent's flags) only where the stage is gated by flags. Anything else pending no longer
-// holds the flow: it belongs to a stage the task left, or to none that waits on it.
 func approvalsHoldingStage(t *Task, info types.StageInfo) []*Approval {
 	var pending []*Approval
 	for i := range t.Approvals {
@@ -479,17 +427,11 @@ func approvalsHoldingStage(t *Task, info types.StageInfo) []*Approval {
 	return pending
 }
 
-// Waiting is what a person can unblock now, the block the task view pins as "Waiting for you":
-// the approvals that hold the stage the task is in and the open questions that stage asked (or a
-// question with no stage, older rows). An approval or question an earlier stage left open is out:
-// the flow went on without it.
 type Waiting struct {
 	Approvals []string `json:"approvals"`
 	Questions []string `json:"questions"`
 }
 
-// WaitingFor works out Waiting for GET /tasks/{id}; t must come from the store's Get. A task in a
-// terminal stage waits on nobody.
 func (d *Dispatcher) WaitingFor(t *Task) Waiting {
 	out := Waiting{Approvals: []string{}, Questions: []string{}}
 	if t == nil {
@@ -530,7 +472,6 @@ func (d *Dispatcher) approvalAttention(t *Task, info types.StageInfo, loc string
 	return out
 }
 
-// A run that ended without finishing the stage's work.
 func (d *Dispatcher) failureAttention(ctx context.Context, t *Task, loc string) *Attention {
 	key := ""
 	switch t.Status {
@@ -551,8 +492,6 @@ func (d *Dispatcher) failureAttention(ctx context.Context, t *Task, loc string) 
 		Headline: NoteOf(key, "stage", d.stageNote(t, t.Stage)).Render(loc)}
 }
 
-// The task's own approvals that lie ahead or went stale (approved on another head), and which
-// stage requirements already opened one.
 func (d *Dispatcher) openedUpcoming(ctx context.Context, t *Task, ahead func(Stage) bool,
 	label func(Stage) string) ([]UpcomingApproval, map[string]bool) {
 	head, headRead := "", false
@@ -579,8 +518,6 @@ func (d *Dispatcher) openedUpcoming(ctx context.Context, t *Task, ahead func(Sta
 	return out, opened
 }
 
-// upcomingApprovals lists what the task meets later: approvals of stages ahead (opened or still only
-// required by the board) and approvals given on an older head of the branch.
 func (d *Dispatcher) upcomingApprovals(ctx context.Context, t *Task) []UpcomingApproval {
 	stages := d.stagesFor(t)
 	cur, curOK := stages.Get(t.Stage)

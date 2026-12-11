@@ -11,8 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// newTree lays out an allowed folder with two repositories (one nested a level down), a folder that
-// is not a repository, and a repository outside the allowed folder.
 func newTree(t *testing.T) (root, outside string) {
 	t.Helper()
 	tmp, err := filepath.EvalSymlinks(t.TempDir())
@@ -89,7 +87,6 @@ func TestCheckoutForEnforcesAllowedFolders(t *testing.T) {
 	if _, err := cfg.checkoutFor(ctx, runner.JobProject{ID: "p", Path: link}); err == nil {
 		t.Error("a symlink inside the allowed folder that points outside it was accepted")
 	}
-	// Without a folder from the dashboard, the config's own mapping still works.
 	if got, err := cfg.checkoutFor(ctx, runner.JobProject{ID: "legacy"}); err != nil || got != "/old/checkout" {
 		t.Errorf("mapped project = %q, %v", got, err)
 	}

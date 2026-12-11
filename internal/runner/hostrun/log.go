@@ -42,8 +42,6 @@ func (l *Log) Write(p []byte) (int, error) {
 	defer l.mu.Unlock()
 	var rerr error
 	if l.size > 0 && l.size+int64(len(p)) > l.max {
-		// A failed rotation still writes the line to the current file: an oversized log beats
-		// losing what went wrong.
 		rerr = l.rotate()
 	}
 	n, err := l.f.Write(p)
@@ -73,7 +71,7 @@ func (l *Log) rotate() error {
 	return old.Close()
 }
 
-// Force 0600 even when an older runner or the service manager created the file readable by others.
+// Force 0600 even when the service manager created the file readable by others.
 func openLogFile(path string) (*os.File, int64, error) {
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {

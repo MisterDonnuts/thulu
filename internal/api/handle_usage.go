@@ -69,8 +69,6 @@ func (s *Server) handleUsageSessions(w http.ResponseWriter, r *http.Request) {
 	respondRows(w, r, sessions, nil)
 }
 
-// Another tenant's session answers the same 404 as a missing one, so per-session routes cannot
-// probe for run ids.
 func (s *Server) sessionForCaller(w http.ResponseWriter, r *http.Request, id string) (*usage.Session, bool) {
 	return forCaller(s, w, r,
 		func() (*usage.Session, error) {
@@ -240,7 +238,6 @@ func (s *Server) handleSessionServeFile(w http.ResponseWriter, r *http.Request) 
 		writeErrKey(w, r, http.StatusBadRequest, "api.usage.errors.invalid_path")
 		return
 	}
-	// safepath opens through os.Root so filePath cannot escape OutputDir via a symlink.
 	f, err := safepath.Open(sess.OutputDir, filePath)
 	if err != nil {
 		writeErrKey(w, r, http.StatusNotFound, "api.usage.errors.file_not_found")

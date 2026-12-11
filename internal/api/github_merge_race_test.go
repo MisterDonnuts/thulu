@@ -10,8 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Holds a launch inside LaunchForStage, where the container is starting and the task still reads
-// idle.
 type startingLauncher struct {
 	agent   *types.AgentType
 	entered chan struct{}
@@ -37,9 +35,6 @@ func (l *startingLauncher) ScanExitedTaskAgents(context.Context) ([]task.ExitedT
 	return nil, nil
 }
 
-// The review agent's container is starting when the PR merges: moving the task now would leave that
-// agent working on a task already in Release, next to Release's own run. The merge waits for the
-// run, as it does for one already running.
 func TestPRMerge_WaitsForARunThatIsStarting(t *testing.T) {
 	e := newMergeEnv(t)
 	p := e.project(t, "app")

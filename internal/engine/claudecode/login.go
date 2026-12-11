@@ -8,8 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/engine"
 )
 
-// Kept apart from ~/.claude so the adapter can clear a run's leftovers from the login volume
-// without touching ~/.claude.
 const LoginConfigDir = "/home/node/.claude-login"
 
 var (
@@ -40,8 +38,7 @@ var machineLogin = &engine.MachineLogin{
 	Status:      authStatusArgv,
 	ParseStatus: parseAuthStatus,
 	ClearEnv:    loginClearEnv,
-	// The person signs in at their own terminal, so no --claudeai: the CLI offers every method.
-	Login: []string{"claude", "auth", "login"},
+	Login:       []string{"claude", "auth", "login"},
 }
 
 type authStatus struct {

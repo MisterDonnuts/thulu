@@ -1,6 +1,3 @@
-// Statistics for benchmark comparison: median, a distribution-free 95% CI for the median, and the
-// two-sided Mann-Whitney U test benchstat also uses (exact without ties, normal approximation
-// with tie correction otherwise).
 
 export function median(xs) {
   const s = [...xs].sort((a, b) => a - b);
@@ -10,7 +7,6 @@ export function median(xs) {
 }
 
 function binomCdf(k, n) {
-  // P(X <= k) for X ~ Bin(n, 0.5)
   let sum = 0;
   let c = 1;
   for (let i = 0; i <= k; i++) {
@@ -20,8 +16,6 @@ function binomCdf(k, n) {
   return sum / 2 ** n;
 }
 
-// medianCI returns [lo, hi] from order statistics, the narrowest pair with confidence >= conf; for
-// tiny samples it falls back to [min, max].
 export function medianCI(xs, conf = 0.95) {
   const s = [...xs].sort((a, b) => a - b);
   const n = s.length;
@@ -34,16 +28,14 @@ export function medianCI(xs, conf = 0.95) {
 }
 
 function normalCdf(z) {
-  // Abramowitz-Stegun 7.1.26 on erf
+  // Abramowitz-Stegun 7.1.26 approximation of erf.
   const x = Math.abs(z) / Math.SQRT2;
   const t = 1 / (1 + 0.3275911 * x);
   const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
   return z >= 0 ? (1 + y) / 2 : (1 - y) / 2;
 }
 
-// exactUDist counts, for sample sizes m and n, how many orderings give each U.
 function exactUDist(m, n) {
-  // f[i][j][u] built iteratively over i, j; keep a 2D table of arrays.
   let prev = [];
   for (let j = 0; j <= n; j++) prev.push([1]);
   for (let i = 1; i <= m; i++) {
@@ -51,9 +43,9 @@ function exactUDist(m, n) {
     for (let j = 1; j <= n; j++) {
       const size = i * j + 1;
       const arr = new Array(size).fill(0);
-      const a = prev[j]; // f(i-1, j, u - j)
+      const a = prev[j];
       for (let u = 0; u < a.length; u++) arr[u + j] += a[u];
-      const b = cur[j - 1]; // f(i, j-1, u)
+      const b = cur[j - 1];
       for (let u = 0; u < b.length; u++) arr[u] += b[u];
       cur.push(arr);
     }

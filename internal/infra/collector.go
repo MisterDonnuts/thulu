@@ -43,8 +43,6 @@ type Config struct {
 	Admission     func() Admission
 	SandboxesHeld func(context.Context) (int, error)
 	Plan          func(workspaceID string) (plan string, concurrency int)
-	// Problems the daemon finds on its own schedule (a configured image missing from the Docker
-	// host), added to every snapshot.
 	ExtraProblems func() []Problem
 
 	Interval, DBInterval, SlowInterval, Retention time.Duration
@@ -510,9 +508,8 @@ func (c *Collector) workspaceLoads(perWS map[string]*wsAgg) []WorkspaceLoad {
 	return out
 }
 
-// Agent gates take the max of admitted and running: containers that outlived a daemon restart or
-// were
-// adopted by the watcher use the machine without an admission slot.
+// Agent gates take the max of admitted and running: containers that outlived a restart or were
+// adopted by the watcher hold no admission slot.
 func (c *Collector) limits(ctx context.Context, q Admission, agg runningAgg) ([]Limit, []Problem) {
 	out := []Limit{
 		{Key: limitAgents, Cap: q.Agent.Cap, InUse: max(q.Agent.Inflight, agg.agents-agg.mentions)},

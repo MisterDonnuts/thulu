@@ -446,7 +446,6 @@ func TestThreads_AgentsCallEachOtherWithinALimit(t *testing.T) {
 	if got := names(srv.agentMentions(ctx, agentSays(root.ID, "probe-a", "@probe-a @probe-b what do you see?"))); len(got) != 1 || got[0] != "probe-b" {
 		t.Errorf("turn 1 launches %v, want probe-b and not itself", got)
 	}
-	// With no workspace value the cap is 5: the fifth reply in a row launches nobody.
 	hops := []struct{ who, body string }{{"probe-b", "@probe-a el header"}, {"probe-a", "@probe-b y el footer?"}, {"probe-b", "@probe-a igual"}}
 	for i, hop := range hops {
 		if got := srv.agentMentions(ctx, agentSays(root.ID, hop.who, hop.body)); len(got) != 1 {
@@ -468,7 +467,6 @@ func TestThreads_AgentsCallEachOtherWithinALimit(t *testing.T) {
 		t.Errorf("after a person wrote, %v launched, want probe-a", names(got))
 	}
 
-	// The workspace's agent_turns_per_thread replaces the default.
 	if err := srv.settingsStore.PutWorkspaceRaw(ctx, srv.taskWorkspace(ctx, taskID), settings.AgentTurnsPerThreadKey, "2"); err != nil {
 		t.Fatal(err)
 	}
@@ -485,8 +483,6 @@ func TestThreads_AgentsCallEachOtherWithinALimit(t *testing.T) {
 	}
 }
 
-// steeringRunLauncher is liveRunLauncher on a launcher that steers, read back from the run as after a
-// daemon restart: the dispatcher's own arming is in memory this test cannot reach.
 type steeringRunLauncher struct {
 	liveRunLauncher
 	mu      sync.Mutex
@@ -533,8 +529,6 @@ func noticeOf(t *testing.T, body []byte) *task.ConverseResult {
 	return got.Notice
 }
 
-// A person's reply reaches the live stage run without asking for it, with the comment it answers;
-// notify_agent: false still keeps it in the thread.
 func TestThreads_PersonReplyReachesTheLiveRunByDefault(t *testing.T) {
 	t.Parallel()
 	rig := newRunScopeRig(t)
@@ -568,7 +562,6 @@ func TestThreads_PersonReplyReachesTheLiveRunByDefault(t *testing.T) {
 	}
 }
 
-// A run that cannot take messages: Thulu answers in the same thread that this run will not see it.
 func TestThreads_ReplyTheRunCannotReadGetsANote(t *testing.T) {
 	t.Parallel()
 	rig := newRunScopeRig(t)

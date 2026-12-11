@@ -1,13 +1,5 @@
-// The project's gate profile: settings the Thulu operator keeps for a project, outside the client
-// repo. Thulu writes it to a file and names it in $THULU_GATES_PROFILE (or --profile); it merges
-// over .thulu/gates.json and under the flags. Because a person outside the branch owns it, it may
-// relax the repo's gates, and only it can accept a check that cannot be verified
-// ("accept_unverified").
-//
-// The file holds one profile, or one per project of the run:
-//   { "schema": 1, "projects": { "<project directory name>": { ...profile } } }
-// A run picks the entry named like the repo's directory; a file with a single entry applies to
-// whatever repo the run is in.
+// The gate profile is owned by the Thulu operator, outside the branch: it may relax the repo's gates
+// and is the only source of accept_unverified.
 
 import { existsSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -16,9 +8,6 @@ import { tryJSON } from "./util.js";
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
-// loadProfile returns { profile, path, entry, warnings }. profile is null when there is none or it
-// cannot be read; a warning names why. A broken profile never stops the run: without it the gates
-// are only stricter.
 export function loadProfile({ flag, env = process.env, root, resolvePath = (p) => p }) {
   const raw = flag || env.THULU_GATES_PROFILE || "";
   const out = { profile: null, path: null, entry: null, warnings: [] };
@@ -61,8 +50,6 @@ export function loadProfile({ flag, env = process.env, root, resolvePath = (p) =
   return out;
 }
 
-// acceptedChecks validates accept_unverified: { "<check id>": "<reason a person wrote>" }. Unknown
-// ids and empty reasons are dropped with a warning, so a typo never accepts the wrong check.
 export function acceptedChecks(value, checkIds) {
   const accepted = {};
   const warnings = [];

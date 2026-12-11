@@ -12,7 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/schema/schematest"
 )
 
-// The data migration of 1.0.0 (agentstore 18) against rows written with the names used before 1.0.
 func TestRenameMigrationRewritesStoredNames(t *testing.T) {
 	db := schematest.NewDB(t)
 	ctx := context.Background()
@@ -99,7 +98,7 @@ func TestRenameMigrationRewritesStoredNames(t *testing.T) {
 
 	rerun()
 	check()
-	rerun() // a second run changes nothing
+	rerun()
 	check()
 }
 

@@ -19,9 +19,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// The folders a runner allows and the repositories inside them reach the dashboard only through
-// what the runner reports here; the daemon never sees the machine's disk.
-
 const maxInventoryBody = 2 << 20
 
 func (s *Server) handleRunnerInventory(w http.ResponseWriter, r *http.Request) {
@@ -40,9 +37,6 @@ func (s *Server) handleRunnerInventory(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// Projects a runner maps in its local config (`thulu runner add-project`, or `thulu init` before
-// folders lived in the dashboard) get that folder recorded once, so they show it and move to the new
-// flow without anyone touching them.
 func (s *Server) adoptMappedFolders(ctx context.Context, rn *runner.Runner, mapped map[string]string) {
 	if s.projectStore == nil {
 		return
@@ -99,8 +93,6 @@ func cleanInventory(in runner.Inventory, now time.Time) runner.Inventory {
 	return out
 }
 
-// cleanAdmission keeps whether the machine takes runs, to show it; a state the daemon does not know
-// is dropped.
 func cleanAdmission(in *runner.AdmissionState) *runner.AdmissionState {
 	if in == nil {
 		return nil
@@ -114,8 +106,6 @@ func cleanAdmission(in *runner.AdmissionState) *runner.AdmissionState {
 		Since: in.Since.UTC()}
 }
 
-// The daemon keeps what the machine says about its local_tools only to show it; a value it does not
-// know is dropped.
 func cleanLocalTools(in *runner.LocalToolsState) *runner.LocalToolsState {
 	if in == nil {
 		return nil
@@ -136,7 +126,6 @@ func cleanLocalTools(in *runner.LocalToolsState) *runner.LocalToolsState {
 
 const maxLocalMCP = 100
 
-// Only engines this daemon could send to a machine are kept, once each.
 func cleanEngines(in []runner.EngineState) []runner.EngineState {
 	var out []runner.EngineState
 	seen := map[string]bool{}
@@ -170,17 +159,13 @@ type runnerRepoView struct {
 }
 
 type runnerReposView struct {
-	Roots     []string         `json:"roots"`
-	Repos     []runnerRepoView `json:"repos"`
-	Truncated bool             `json:"truncated,omitempty"`
-	// False for a runner that never reported its folders: it has not started since it registered,
-	// or it predates folders in the dashboard.
-	Reported  bool       `json:"reported"`
-	ScannedAt *time.Time `json:"scanned_at,omitempty"`
-	// Set on the machine (runner.json); shown here, never changed from the daemon.
+	Roots      []string                `json:"roots"`
+	Repos      []runnerRepoView        `json:"repos"`
+	Truncated  bool                    `json:"truncated,omitempty"`
+	Reported   bool                    `json:"reported"`
+	ScannedAt  *time.Time              `json:"scanned_at,omitempty"`
 	LocalTools *runner.LocalToolsState `json:"local_tools,omitempty"`
-	// Whether the machine takes runs now, as of its last report.
-	Admission *runner.AdmissionState `json:"admission,omitempty"`
+	Admission  *runner.AdmissionState  `json:"admission,omitempty"`
 }
 
 func (s *Server) handleRunnerRepos(w http.ResponseWriter, r *http.Request) {
@@ -221,9 +206,8 @@ func (s *Server) handleRunnerRepos(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// checkRunnerFolder accepts a folder for a project on rn: absolute, inside a folder the runner
-// reported as allowed, and not already another project's on that machine. The runner checks it
-// again before a run, against its own config, so this check is for the person, not the defense.
+// The runner checks the folder again against its own config before a run; this check is for the
+// person, not the defense.
 func (s *Server) checkRunnerFolder(ctx context.Context, rn *runner.Runner, path, projectID string) (string, *runner.InventoryRepo, error) {
 	clean, ok := cleanPath(path)
 	if !ok {
@@ -255,9 +239,6 @@ func (s *Server) checkRunnerFolder(ctx context.Context, rn *runner.Runner, path,
 	return clean, nil, nil
 }
 
-// handleRunnerAddProject is `thulu add`: someone at the machine made one of its repositories a
-// project. The runner reported its folders just before, so the path goes through the same check as
-// the dashboard's; a folder that already is a project on this runner answers with that project.
 func (s *Server) handleRunnerAddProject(w http.ResponseWriter, r *http.Request) {
 	rn := callingRunner(r)
 	if s.projectStore == nil {
@@ -311,11 +292,7 @@ func (s *Server) handleRunnerAddProject(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusCreated, runner.AddProjectResponse{ProjectID: proj.ID, ProjectName: proj.Name, Created: true})
 }
 
-// handleRunnerWorktrees tells a runner which task branches are still open, so it can remove the
-// worktrees of the closed ones: a runner never hears that a task ended or was deleted. Every project
-// of the workspace is listed, so the runner also knows which of its clones still have a project. A
-// branch is open while one task of its group (the root task and its subtasks, which share the
-// branch) sits outside a terminal stage; a deleted task has no row and no branch. Any failure
+// A runner never hears that a task ended, so it prunes worktrees from this list. Any failure
 // answers an error, never a partial list: the runner reads a missing branch as closed.
 func (s *Server) handleRunnerWorktrees(w http.ResponseWriter, r *http.Request) {
 	rn := callingRunner(r)
@@ -344,8 +321,6 @@ func (s *Server) handleRunnerWorktrees(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// openTaskBranches lists the task branches of a project whose group still has a task outside a
-// terminal stage. openRoot caches the answer by root task across projects.
 func (s *Server) openTaskBranches(ctx context.Context, projectID string, openRoot map[string]bool) ([]string, error) {
 	tasks, err := s.taskStore.ListByProject(ctx, projectID)
 	if err != nil {

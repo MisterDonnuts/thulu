@@ -1,7 +1,3 @@
-// Por revisar: the candidates that came out of merged tasks, list on the left and the chosen one on
-// the right shown like a full case (recommendation, how it enters the library, the main run's video
-// and steps). Deciding moves to the next one, with Deshacer in the toast; several can go at once.
-
 import { SLOT, t, tParts } from "../../../i18n";
 import { api } from "../../api";
 import { apiBase } from "../../auth";
@@ -63,10 +59,8 @@ export const tab: TabDef = { id: "review", mount };
 
 const PHONE = "(max-width: 900px)";
 
-// The list (--trv-list-w 340 px plus the 16 px gap, review.css) and the detail share the tab's
-// width, which the sidebar narrows: the window's width cannot tell when they fit. Below NARROW_PX
-// the tab shows the list or the detail; a detail narrower than STACK_PX puts the video above
-// the steps.
+// LIST_PX is --trv-list-w plus the gap in review.css; change them together. The sidebar
+// narrows the tab, so the window's width cannot tell when list and detail fit.
 const LIST_PX = 356;
 const NARROW_PX = 880;
 const STACK_PX = 600;
@@ -75,8 +69,6 @@ export function layoutFor(width: number): { narrow: boolean; stack: boolean } {
   const narrow = width < NARROW_PX;
   return { narrow, stack: (narrow ? width : width - LIST_PX) < STACK_PX };
 }
-
-// ---------------------------------------------------------------- pure helpers (tested)
 
 export type KeyAction = "approve" | "discard" | "next" | "prev" | "pick";
 
@@ -99,14 +91,11 @@ function inEditable(target: EventTarget | null | undefined): boolean {
   return type !== "checkbox" && type !== "radio";
 }
 
-// Focus in a menu: its letters jump to an item and its arrows move inside it.
 function inMenu(target: EventTarget | null | undefined): boolean {
   const el = target as HTMLElement | null;
   return typeof el?.closest === "function" && el.closest('[role="menu"]') !== null;
 }
 
-// A to approve, D to discard, ↑↓ (or K J) to move, X to pick the current row. Nothing with a
-// modifier, while typing or from inside a menu.
 export function keyAction(e: KeyLike): KeyAction | null {
   if (e.altKey || e.ctrlKey || e.metaKey || inEditable(e.target) || inMenu(e.target)) return null;
   switch (e.key) {
@@ -132,7 +121,6 @@ export function keyAction(e: KeyLike): KeyAction | null {
   }
 }
 
-// Rows the list shows: the secondary of an add_merged pair rides on its primary.
 export function rowsOf(
   groups: CandidateGroup[],
 ): Array<{ group: CandidateGroup; rows: CandidateRow[] }> {
@@ -141,8 +129,6 @@ export function rowsOf(
     .filter((g) => g.rows.length);
 }
 
-// "Si aprobás": add, add_merged and discard (approved anyway) enter as new cases, merge fuses,
-// blocked stays out.
 export function bulkCounts(rows: CandidateRow[]): {
   added: number;
   merged: number;
@@ -166,14 +152,12 @@ export function bulkSummaryParts(rows: CandidateRow[]): string[] {
   return parts;
 }
 
-// Why an undo failed, in the tab's words: the daemon's catalog text is a lowercase clause.
 export function undoErrorText(code: string | undefined, error: string | undefined): string {
   if (code === ERR.candidateUndoStale) return t("tests.review.undo_stale");
   const why = (error ?? "").trim().replace(/[.\s]+$/, "");
   return why ? t("tests.review.undo_failed_why", { why }) : t("tests.review.undo_failed");
 }
 
-// The data attributes that name a control across redraws, and the candidate's title.
 const FOCUS_ATTRS = [
   "data-trv-act",
   "data-trv-move",
@@ -252,8 +236,6 @@ export function suggestionBadge(c: CandidateRow): string {
 export function caseKeys(c: CandidateRow): string {
   return c.pair_keys?.length ? listOf(c.pair_keys) : c.test_case_key;
 }
-
-// ---------------------------------------------------------------- copy tables
 
 const BAND: Record<
   CandidateSuggestion,
@@ -345,8 +327,6 @@ export function prodReasonText(
     : t("tests.review.prod_reason.proposed_off_prod", { why });
 }
 
-// "Entra en {feature}, se suma a {cols} y corre {where}." split around its tokens; without a
-// collection the Spanish verb takes its negative ("no se suma a ninguna colección").
 export function howParts(hasCols: boolean): string[] {
   const marks = { feature: SLOT, cols: SLOT, where: SLOT };
   return hasCols
@@ -354,16 +334,11 @@ export function howParts(hasCols: boolean): string[] {
     : tParts("tests.review.how.sentence_no_cols", marks);
 }
 
-// The environments a case of the project can run on: the project's own among the collections'
-// targets, or every target when it has none of its own (standalone environments only).
 export function projectEnvs(envs: readonly EnvRef[]): EnvRef[] {
   const own = envs.filter((e) => e.kind === "project");
   return own.length ? own : [...envs];
 }
 
-// "Dónde corre" by name: "sólo en E2E example" for a case kept off production, "en E2E example y
-// E2E prod" for one that may run there; neutral words while the names are unknown or the project
-// has no environment on that side. offProdSub/withProdSub go under the menu items.
 export function whereText(envs: readonly EnvRef[]): {
   offProd: string;
   withProd: string;
@@ -385,7 +360,6 @@ export function whereText(envs: readonly EnvRef[]): {
   };
 }
 
-// "Entró a la biblioteca como EV-35." from the decision's message code, or from what was done.
 export function decisionMessage(
   res: DecisionResponse,
   action: DecisionAction,
@@ -419,7 +393,6 @@ function clock(d: Date): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-// "hoy 10:05 y 10:40": one day label for runs of the same day.
 export function runsWhen(ats: string[], now: Date = new Date()): string {
   const ds = ats.map((s) => new Date(s)).filter((d) => !isNaN(d.getTime()));
   if (!ds.length) return "";
@@ -434,7 +407,6 @@ export function runsWhen(ats: string[], now: Date = new Date()): string {
   return listOf(ats.map((s) => whenShort(s, now)));
 }
 
-// Band meta: "Pasó en main 2 de 2" + "hoy 10:05 y 10:40".
 export function mainMeta(c: CandidateRow, now: Date = new Date()): string[] {
   switch (c.main_result) {
     case "pass":
@@ -475,8 +447,6 @@ export function recordedText(iso: string, now: Date = new Date()): string {
   return t("tests.review.similar.recorded_on", { day });
 }
 
-// ---------------------------------------------------------------- mount
-
 interface Edit {
   featureId: string;
   newFeature: string;
@@ -509,9 +479,6 @@ function doneOf(row: CandidateRow, ref?: KeyRef | null): Done {
   return { id: row.id, title: row.title, kind: "discarded", key: "" };
 }
 
-// The newest recording of the test case in its task: what the candidate's take came from. Shown
-// while main has not run, so the reviewer can watch what enters the library. vtt is the run's
-// chapters file (one cue per step), "" when it has none.
 export function taskRunVideo(
   cases: readonly TestCase[],
   testCaseId: string,
@@ -523,10 +490,9 @@ export function taskRunVideo(
   return { video: newest[0]?.video_attachment_id ?? "", vtt: newest[0]?.vtt_attachment_id ?? "" };
 }
 
-// What a step's chapter title shares with the step. thulu-browser titles a chapter with the take
-// step's label, else with a phrase around its URL, target name or key ('Tocar "Learn more"'); the
-// step view of an unlabeled take step reads "<kind> <value>" (evidence.stepLabel), so the value
-// (the name inside a target, the first 45 characters of a long one) is what both carry.
+// thulu-browser titles a chapter with the take step's label, else a phrase around its URL or
+// target; the step view of an unlabeled step reads "<kind> <value>" (evidence.stepLabel), so the
+// value is what both carry.
 export function stepHint(s: Pick<StepView, "kind" | "label">): string {
   const label = s.label.trim();
   if (!s.kind || !label.startsWith(`${s.kind} `)) return label;
@@ -536,8 +502,6 @@ export function stepHint(s: Pick<StepView, "kind" | "label">): string {
   return value.length > 48 ? value.slice(0, 45) : value;
 }
 
-// One take step as the chapters file can name it: the step view it folds into (null for the kinds
-// the case page drops), its label and the other words its chapter title can carry.
 export interface TakeMark {
   view: number | null;
   label: string;
@@ -549,8 +513,6 @@ export interface TakeMark {
 const DROPPED_KINDS = new Set(["note", "beat", "hold", "viewport"]);
 const FOLDED_KINDS = new Set(["verify", "a11y", "shot"]);
 
-// The take's steps in order, each with the step view it lands on, laid out as the case page does;
-// null when the take has no steps list.
 export function takeMarks(take: unknown): TakeMark[] | null {
   const raw = take && typeof take === "object" ? (take as { steps?: unknown }).steps : undefined;
   if (!Array.isArray(raw)) return null;
@@ -581,7 +543,6 @@ export function takeMarks(take: unknown): TakeMark[] | null {
   });
 }
 
-// Without the take: the step views and their checks, which carry the same labels.
 function viewMarks(steps: readonly StepView[]): TakeMark[] {
   return steps.flatMap((s, i) => [
     { view: i, label: s.label.trim(), names: [stepHint(s)] },
@@ -589,14 +550,9 @@ function viewMarks(steps: readonly StepView[]): TakeMark[] {
   ]);
 }
 
-// The runner's fallback title for a take step with no label and no words of its own ("Step 3",
-// "Paso 3", one-based), and the waiting tag it appends to a title (" · ⏱ 1.2 s").
 const STEP_TITLE = /^(?:step|paso)\s+(\d+)$/i;
 const WAIT_TAG = " · ⏱";
 
-// The take step a chapter belongs to, searching forward from `from`; -1 when its title names none.
-// A title that is a take step's own label, or the runner's "Step n" for an unlabeled step n, names
-// that step; else the first step whose target, case, URL or text the title carries.
 export function chapterStep(
   title: string,
   marks: readonly TakeMark[],
@@ -620,14 +576,9 @@ export function chapterStep(
   return -1;
 }
 
-// The task run's chapters placed on the take's steps. The chapters file has one cue per take step
-// that filmed (checks, shots and notes included) and no step numbers, while the step views fold
-// checks and shots into the action before them and drop notes: cue i is neither step i nor take
-// step i. Each cue goes to the take step it names (chapterStep, in take order) and from there to
-// that step's view; a cue that names none, or names a dropped step (a note), stays with the view of
-// the cue before it. Without a take whose layout matches the views, the views' own labels stand in.
-// A step starts at its first cue and ends where the next step starts; one no cue names keeps null
-// times.
+// The chapters file has one cue per filmed take step (checks, shots and notes included), while step
+// views fold checks and shots into the action before them and drop notes: cue i is neither step i
+// nor take step i.
 export function timeSteps(
   steps: readonly StepView[],
   chapters: readonly Chapter[],
@@ -663,10 +614,6 @@ export function timeSteps(
   });
 }
 
-// The steps a candidate shows and whether a run says how their checks went. Without a main run
-// (or for a blocked one, from its text) nothing does: checks read "–", never "no se llegó"; and
-// the steps of a case that passed in its task are not greyed out.
-// chapters: the task run's chapters (timeSteps), used when main has not run.
 export function candidateSteps(
   row: Pick<CandidateRow, "suggestion">,
   d: CandidateDetailResponse,
@@ -691,8 +638,6 @@ export function candidateSteps(
 function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   let groups: CandidateGroup[] = [];
   let done: Done[] = [];
-  // The decision toasts still up, by the candidates they undo: an undo from "Revisados ahora"
-  // closes the toast whose decisions are all undone, so its Deshacer does not linger.
   const undoToasts = new Set<{ ids: string[]; ctl: AbortController }>();
   let phase: "loading" | "ready" | "error" = "loading";
   let loadErr: unknown = null;
@@ -701,19 +646,16 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   let routeCandidate = ctx.route.params.get("candidate") ?? "";
   const picks = new Set<string>();
   const details = new Map<string, CandidateDetailResponse>();
-  // Candidate id → its task run's video ("" when it has none) and its chapters.
   const taskVideos = new Map<string, { video: string; chapters: Chapter[] }>();
   const detailErr = new Map<string, string>();
   const edits = new Map<string, Edit>();
   let features: Feature[] | null = null;
   let cols: Collection[] = [];
-  // Whole-library collections: they run every library case, so an approved case runs there too.
   let allCols: string[] = [];
   let envs: EnvRef[] = [];
   let busy: { id: string; action: DecisionAction | BulkAction } | null = null;
   let footError = "";
   let focusWant = "";
-  // Why the candidate shown is not the one candidate= named (settleRoute).
   let linkNote: "" | "decided" | "missing" = "";
   let doneOpen = false;
   let step = 0;
@@ -738,8 +680,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     howCtl?.abort();
   });
 
-  // ---------------------------------------------------------------- data
-
   function flat(): CandidateRow[] {
     return rowsOf(groups).flatMap((g) => g.rows);
   }
@@ -754,7 +694,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     return groups.find((g) => g.candidates.some((c) => c.id === id));
   }
 
-  // decidedToo: read the decided ones again too (someone else decided one).
   async function load(silent = false, decidedToo = false): Promise<void> {
     try {
       const [pending, decided] = await Promise.all([
@@ -794,8 +733,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     renderAll();
   }
 
-  // A candidate= that is not pending (decided, expired, mistyped) shows another one instead: the
-  // URL is replaced with the one shown, and a note says why.
   function settleRoute(): void {
     if (routeCandidate === "" || rowById(routeCandidate)) return;
     linkNote = done.some((d) => d.id === routeCandidate) ? "decided" : "missing";
@@ -821,8 +758,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     if (cur === id) renderDetail();
   }
 
-  // The task's test cases (an existing route) for the run the take came from, and its chapters
-  // for the step times; none on error (a missing chapters file only loses the times).
   async function loadTaskVideo(c: CandidateRow): Promise<{ video: string; chapters: Chapter[] }> {
     try {
       const cases = await api.get<TestCase[]>(`/tasks/${encodeURIComponent(c.task_id)}/test-cases`);
@@ -839,8 +774,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
 
   const chaptersOf = (id: string): Chapter[] => taskVideos.get(id)?.chapters ?? [];
 
-  // Features, the collections of picked cases and the environments the project's collections run
-  // on (they name where the case runs).
   async function loadMenus(): Promise<void> {
     if (features) return;
     try {
@@ -876,8 +809,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     return e;
   }
 
-  // ---------------------------------------------------------------- actions
-
   function select(id: string, o: { scroll?: boolean } = {}): void {
     if (!rowById(id)) return;
     cur = id;
@@ -899,7 +830,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     return after?.id ?? list.find((r) => !gone.has(r.id))?.id ?? null;
   }
 
-  // Drop decided rows (and their pair secondaries) at once; the background reload confirms.
   function dropLocal(ids: Set<string>): void {
     groups = groups
       .map((g) => ({
@@ -926,7 +856,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   async function decide(id: string, action: DecisionAction): Promise<void> {
     const row = rowById(id);
     if (!row || busy || !allowed()) return;
-    // Focus goes to the next candidate: its same foot action when the decision came from the foot.
     const act = document.activeElement?.getAttribute("data-trv-act");
     focusWant =
       act && host.contains(document.activeElement) ? `[data-trv-act="${act}"]` : TITLE_SEL;
@@ -971,8 +900,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     }
   }
 
-  // Someone decided the candidate in another tab or through the API: it leaves the list, the view
-  // moves on as after a decision of this tab, and the reload brings what they decided.
   function decidedElsewhere(id: string): void {
     const next = nextAfter(id, new Set([id]));
     dropLocal(new Set([id]));
@@ -999,7 +926,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     try {
       const res = await decideCandidates(ids, action);
       const ok = res.results.filter((r) => r.ok);
-      // Decided meanwhile by someone else: off the list too, and not a failure of this one.
       const elsewhere = res.results.filter((r) => !r.ok && r.code === ERR.candidateDecided);
       const gone = new Set([...ok, ...elsewhere].map((r) => r.id));
       const firstFail = res.results.find(
@@ -1053,7 +979,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     ctx.undoToast(msg, () => undoFromToast(ids), entry.ctl.signal);
   }
 
-  // Closes the toasts with nothing left to undo.
   function dismissUndone(): void {
     for (const entry of undoToasts) {
       if (entry.ids.some((id) => done.some((d) => d.id === id))) continue;
@@ -1062,8 +987,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     }
   }
 
-  // Deshacer of a decision toast: the toast outlives an undo from "Revisados ahora", so it only
-  // undoes what this tab still lists as decided, and says so when nothing is left.
   function undoFromToast(ids: string[]): Promise<void> {
     const left = ids.filter((id) => done.some((d) => d.id === id));
     if (!left.length) {
@@ -1080,7 +1003,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     ctx.collections.invalidate();
     ctx.refreshCounts?.();
     await load(true);
-    // Undone meanwhile in another tab: the daemon refuses it as stale, but it is pending again.
     const pendingAgain = res.results.filter((r) => !r.ok && rowById(r.id)).map((r) => r.id);
     done = done.filter((d) => !pendingAgain.includes(d.id));
     dismissUndone();
@@ -1111,9 +1033,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     else void decide(cur, action);
   }
 
-  // ---------------------------------------------------------------- render
-
-  // List or detail, not both (layoutFor; the media query until the tab has been measured).
   function isPhone(): boolean {
     if (fit) return fit.narrow;
     return typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
@@ -1140,11 +1059,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   sizer?.observe(host);
   ctx.signal.addEventListener("abort", () => sizer?.disconnect());
 
-  // Focus across redraws. Each redraw replaces the elements, so what had focus is found again by
-  // its data attribute; focusWant is where focus goes next when the element that had it is gone
-  // (the decided candidate's foot, a toast's Deshacer). A foot action of the next candidate stands
-  // in for the one used, else its title; while a decision is in flight the foot is disabled and
-  // focus waits for it.
   function focusSel(): string {
     const a = document.activeElement;
     if (!(a instanceof HTMLElement) || !host.contains(a)) return "";
@@ -1164,7 +1078,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       focusWant = "";
       return;
     }
-    // Focus moved out of the tab on purpose (a menu, the search box): leave it there.
     if (!lost && !was && !a.closest("#toast-stack")) return;
     for (const sel of [was, want]) {
       const el = sel ? host.querySelector<HTMLElement>(sel) : null;
@@ -1489,7 +1402,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     if (d) {
       bindHow();
       const { steps } = candidateSteps(row, d, () => textSteps(d), chaptersOf(row.id));
-      // The body holds the player and the steps: a step click seeks the video too.
       const body = box.querySelector<HTMLElement>(".trv-body");
       if (body?.querySelector("[data-trv-player]"))
         bindPlayer(body, steps, detailCtl.signal, (i) => paintSteps(row, d, i));
@@ -1538,8 +1450,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       recordedText(s.recorded_at),
     ]);
   }
-
-  // ---------------------------------------------------------------- how it enters
 
   function featureLabel(e: Edit, d: CandidateDetailResponse): string {
     if (e.newFeature) return e.newFeature;
@@ -1741,8 +1651,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     renderHow();
   }
 
-  // ---------------------------------------------------------------- body
-
   function failedAt(steps: StepView[]): { step: number; check: number } | undefined {
     for (const s of steps) {
       const i = s.checks.findIndex((c) => c.pass === false);
@@ -1797,7 +1705,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     const taskVideo = !blocked && !sel ? (taskVideos.get(row.id)?.video ?? "") : "";
     let player: string;
     if (taskVideo) {
-      // Main has not run: the task run the take came from, so the reviewer sees what enters.
       const label = t("tests.review.player.task");
       player = `<div class="trv-player" data-trv-player>${playerHTML({
         videoURL: `${apiBase()}/task-attachments/${encodeURIComponent(taskVideo)}`,
@@ -1859,8 +1766,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     });
   }
 
-  // ---------------------------------------------------------------- foot
-
   function paintFoot(): void {
     const box = host.querySelector<HTMLElement>("[data-trv-foot]");
     const row = rowById(cur);
@@ -1901,8 +1806,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       : "";
     box.innerHTML = `${err}${hint}<div class="trv-acts">${buttons}</div>`;
   }
-
-  // ---------------------------------------------------------------- events
 
   function move(by: number): void {
     const list = flat();
@@ -1991,7 +1894,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     { signal: ctx.signal, capture: true },
   );
 
-  // The undo toast goes above the detail's sticky foot, so the next candidate's actions stay usable.
   document.body.classList.add("trv-has-foot");
   renderAll();
   void load();
@@ -2015,7 +1917,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       renderAll();
     },
     onKey(e: KeyboardEvent) {
-      // A proposal menu open means the person is editing how the candidate enters: no decision.
       if (phase !== "ready" || [...handles.values()].some((h) => h.isOpen())) return false;
       const act = keyAction(e);
       if (!act) return false;
@@ -2049,7 +1950,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       return false;
     },
     refresh() {
-      // The decided list too, so a candidate= decided meanwhile reads as decided in the note.
       void load(true, true);
     },
   };

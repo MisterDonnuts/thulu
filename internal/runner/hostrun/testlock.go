@@ -12,11 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// Locked tests: the daemon has no copy of a machine's code, so the job names what to read
-// (JobSpec.TestLock) and the run's end sends the git blobs back (FinishRequest.TestFiles). The
-// daemon decides what is locked and what changed; the runner only reads its tree.
-
-// recordStarts keeps the heads a lock_tests run starts from, so its end can tell what it changed.
 func (j *job) recordStarts(ctx context.Context) {
 	tl := j.spec.TestLock
 	if tl == nil || len(tl.Lock) == 0 || j.spec.ReadOnly {
@@ -37,8 +32,6 @@ func (j *job) recordStarts(ctx context.Context) {
 	}
 }
 
-// testFiles reads what the job's TestLock asks, after the run's work is committed. A project whose
-// tree could not be read is left out, and the daemon says its lock went unchecked.
 func (j *job) testFiles(ctx context.Context) []runner.TestFiles {
 	tl := j.spec.TestLock
 	if tl == nil || j.spec.ReadOnly {
@@ -93,8 +86,6 @@ func (j *job) projectTestFiles(ctx context.Context, p runner.JobProject, wt stri
 			tf.Blobs[path] = blob
 		}
 		if base != "" {
-			// Without the default branch's blobs the daemon locks every changed test, as it does
-			// on its own worktrees.
 			if b, err := treeBlobs(ctx, wt, base, changed); err == nil {
 				tf.Base = b
 			}
@@ -110,8 +101,6 @@ func (j *job) projectTestFiles(ctx context.Context, p runner.JobProject, wt stri
 	return tf, nil
 }
 
-// listedTests is the run's locked-tests.txt, cleaned by the daemon's rule; the daemon still keeps
-// only the files under the paths it read itself from the uploaded copy.
 func (j *job) listedTests() []string {
 	body, err := os.ReadFile(filepath.Join(j.root, "runs", j.spec.InstanceID, runner.LockedTestsFile))
 	if err != nil {
@@ -126,8 +115,6 @@ func (j *job) listedTests() []string {
 	return out
 }
 
-// defaultCommit is the default branch as the clone knows it, without fetching; "" when it does
-// not resolve.
 func defaultCommit(ctx context.Context, wt, branch string) string {
 	if branch == "" || strings.HasPrefix(branch, "-") {
 		return ""
@@ -140,9 +127,6 @@ func defaultCommit(ctx context.Context, wt, branch string) string {
 	return ""
 }
 
-// changedFiles lists the paths that differ between from and to, a rename counted as a delete plus
-// an add. An unknown from (the start was not read) means the merge base of to and the default
-// branch, as on the daemon.
 func changedFiles(ctx context.Context, wt, from, to, base string) ([]string, error) {
 	if from == "" {
 		if base == "" {
@@ -170,8 +154,6 @@ func changedFiles(ctx context.Context, wt, from, to, base string) ([]string, err
 	return paths, nil
 }
 
-// treeBlobs maps each file at commit under paths to its blob; a path that is not there is left out.
-// It reads the tree the way the daemon reads its worktrees, so the two compare.
 func treeBlobs(ctx context.Context, wt, commit string, paths []string) (map[string]string, error) {
 	out := map[string]string{}
 	if len(paths) == 0 {
@@ -183,7 +165,6 @@ func treeBlobs(ctx context.Context, wt, commit string, paths []string) (map[stri
 		return nil, err
 	}
 	for _, entry := range strings.Split(raw, "\x00") {
-		// "<mode> <type> <sha>\t<path>"
 		meta, path, ok := strings.Cut(entry, "\t")
 		if !ok {
 			continue

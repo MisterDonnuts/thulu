@@ -15,11 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// The core brief, for a column with brief_view: core. The full brief carries everything the task
-// has, and on one real task it reached 117 KB of investigation, old reports and every thread, read again
-// on each of 102 runs. The core brief carries what the run acts on, newest facts first, and an index
-// of the rest with the octopus-api tool that brings each part.
-
 func (s *Server) briefBoard(t *task.Task) stagepkg.Registry {
 	boardID := t.BoardID
 	if boardID == "" {
@@ -73,7 +68,6 @@ func (s *Server) writeCoreBrief(r *http.Request, b *strings.Builder, t *task.Tas
 	s.writeBriefRepos(ctx, b, t)
 	s.writeBriefLockedTests(ctx, b, t)
 	s.writeBriefAccessGiven(ctx, b, t)
-	// A mention is called into one thread; it reads that thread whole.
 	if thread := strings.TrimSpace(r.URL.Query().Get("thread")); thread != "" {
 		writeBriefThread(b, t, thread)
 	}
@@ -83,7 +77,6 @@ func (s *Server) writeCoreBrief(r *http.Request, b *strings.Builder, t *task.Tas
 	}
 }
 
-// When the task last entered its column; its creation when no move put it there.
 func enteredStageAt(t *task.Task, events []task.WorkflowEvent) time.Time {
 	for i := len(events) - 1; i >= 0; i-- {
 		e := &events[i]
@@ -94,7 +87,7 @@ func enteredStageAt(t *task.Task, events []task.WorkflowEvent) time.Time {
 	return t.CreatedAt
 }
 
-// Dispatcher.ReturnLaneFor's rule, read from the store: the brief needs no dispatcher.
+// Same rule as Dispatcher.ReturnLaneFor, read from the store.
 func (s *Server) writeBriefLane(ctx context.Context, b *strings.Builder, t *task.Task, reg stagepkg.Registry,
 	label func(task.Stage) string,
 ) {
@@ -173,7 +166,6 @@ func (s *Server) writeBriefLastPass(ctx context.Context, b *strings.Builder, t *
 	b.WriteString("\n")
 }
 
-// The task's projects first, in its order, then any other the pass saw.
 func passProjects(t *task.Task, pass task.StagePass) []string {
 	out := make([]string, 0, len(pass.Heads))
 	seen := map[string]bool{}
@@ -244,8 +236,6 @@ func quoteLines(s string) string {
 	return strings.Join(lines, "\n")
 }
 
-// Open questions, each with whether it holds its run and the default that stands until someone
-// answers.
 func writeCoreQuestions(b *strings.Builder, r *http.Request, t *task.Task) {
 	wrote := false
 	for i := range t.Questions {
@@ -274,8 +264,6 @@ func writeCoreQuestions(b *strings.Builder, r *http.Request, t *task.Task) {
 	writeBriefHowToAsk(b, r, t)
 }
 
-// Sections a refiner writes for reference, not as the contract: the core brief leaves them out and
-// lists them in its index.
 var referenceSectionPrefixes = []string{
 	//i18n:ignore section titles the body is matched against, never shown
 	"investigation", "investigación", "context", "contexto", "test plan", "plan de pruebas", "notes", "notas",
@@ -326,7 +314,6 @@ func writeCoreDescription(b *strings.Builder, body string) []omittedSection {
 	return omitted
 }
 
-// One line per case: what it is, where it stands, and the last run with the commit it ran on.
 func writeCoreTestCases(b *strings.Builder, t *task.Task) {
 	if len(t.TestCases) == 0 {
 		return
@@ -360,7 +347,6 @@ func latestCaseRun(runs []task.TestCaseRun) *task.TestCaseRun {
 	return out
 }
 
-// "project@sha,..." with each sha cut short.
 func shortHeadRef(ref string) string {
 	parts := strings.Split(ref, ",")
 	for i, p := range parts {
@@ -387,7 +373,6 @@ func writeBriefThread(b *strings.Builder, t *task.Task, id string) {
 	}
 }
 
-// What the core brief left out, how big it is, and the tool that brings it.
 func (s *Server) writeCoreIndex(ctx context.Context, b *strings.Builder, t *task.Task, omitted []omittedSection,
 	label func(task.Stage) string,
 ) {
@@ -420,10 +405,8 @@ func (s *Server) writeCoreIndex(ctx context.Context, b *strings.Builder, t *task
 	b.WriteString("\n")
 }
 
-// Never 0.0: a section that is there weighs something.
 func kb(n int) string { return fmt.Sprintf("%.1f", max(float64(n)/1024, 0.1)) }
 
-// "Spec 2, Development 3": the reports of each stage, in the order the stages first reported.
 func reportCounts(reports []task.Report, label func(task.Stage) string) string {
 	counts := map[task.Stage]int{}
 	var order []task.Stage

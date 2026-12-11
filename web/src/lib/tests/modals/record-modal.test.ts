@@ -21,7 +21,6 @@ const flush = async () => {
   await new Promise((r) => setTimeout(r, 20));
 };
 
-// The markup tests.astro renders for #record-modal, reduced to the ids the module reads.
 const MARKUP = `
   <button id="opener">Regrabar con el agente</button>
   <div id="record-modal" class="overlay" role="presentation">
@@ -74,7 +73,6 @@ describe("record dialog", () => {
     expect((document.getElementById("rec-start") as HTMLButtonElement).disabled).toBe(true);
     expect(overlay.contains(document.activeElement)).toBe(true);
 
-    // Esc reaches the dialog through the app's single listener with the focused element.
     expect(closeTopModal(document.activeElement)).toBe(true);
     expect(overlay.classList.contains("open")).toBe(false);
     expect(document.activeElement).toBe(opener);
@@ -100,7 +98,6 @@ describe("record dialog", () => {
     ctl.abort();
     expect(overlay.classList.contains("open")).toBe(false);
 
-    // The environments of the closed opening arrive late and leave the dialog alone.
     deferEnvs({ environments: [environment()] });
     await flush();
     expect(document.getElementById("rec-envs")?.innerHTML).toBe("");

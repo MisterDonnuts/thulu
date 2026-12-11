@@ -22,8 +22,6 @@ import (
 // project's folder from what the runner reports inside them, and the runner refuses any job whose
 // folder falls outside them, whatever the daemon sends.
 
-// The folders the person allowed plus the checkouts mapped in the config: those were allowed one by
-// one with `thulu runner add-project` (or `thulu init`) before folders lived in the dashboard.
 func (c *Config) allowedRoots() []string {
 	roots, projects := c.folders()
 	out := make([]string, 0, len(roots)+len(projects))
@@ -60,8 +58,6 @@ func (c *Config) folderAllowed(path string) (string, bool) {
 	return target, runner.Within(roots, target)
 }
 
-// checkoutFor picks the folder a job's project runs from: the one recorded in the dashboard, if this
-// machine allows it, else the one mapped in this runner's config.
 func (c *Config) checkoutFor(ctx context.Context, p runner.JobProject) (string, error) {
 	if p.Path == "" {
 		_, projects := c.folders()
@@ -123,7 +119,6 @@ func AllowedFolders(path string) ([]string, error) {
 	return cfg.allowedRoots(), nil
 }
 
-// How deep under an allowed folder a repository is looked for: ~/code/client/app is found from ~/code.
 const scanDepth = 3
 
 //i18n:ignore directory names, never shown
@@ -134,8 +129,6 @@ func isRepo(dir string) bool {
 	return err == nil
 }
 
-// Scan lists the git repositories inside the allowed folders. A repository is not searched further:
-// its submodules and vendored checkouts are part of it.
 func (c *Config) Scan(ctx context.Context) runner.Inventory {
 	roots := c.allowedRoots()
 	_, projects := c.folders()
@@ -190,10 +183,8 @@ func describeRepo(ctx context.Context, dir string) runner.InventoryRepo {
 
 const inventoryEvery = time.Minute
 
-// reportFolders keeps the daemon's copy of this machine's folders and engines fresh while the runner
-// runs, and sweeps idle chat folders and the worktrees of closed tasks on the same beat, the first
-// one at start. A daemon from before folders in the dashboard answers 404; the runner then stops
-// reporting and works as it did, from its config.
+// A daemon without folder reporting answers 404; the runner then stops reporting and works from its
+// config.
 func (r *Runner) reportFolders(ctx context.Context) {
 	t := time.NewTicker(inventoryEvery)
 	defer t.Stop()
@@ -223,8 +214,6 @@ func (r *Runner) reportFolders(ctx context.Context) {
 	}
 }
 
-// Added is what `thulu add` did: the project the folder is now, and whether the folder had to be
-// allowed first.
 type Added struct {
 	ProjectID   string
 	ProjectName string
@@ -258,8 +247,6 @@ func AddFolder(ctx context.Context, path, dir, name, version string) (*Added, er
 	out := &Added{Path: top}
 	inv := cfg.Scan(ctx)
 	reported := reportedPath(inv, top)
-	// Deeper than the scan goes, or under a folder reached through a symlink: allowing the
-	// repository itself makes it a root, which the scan always lists.
 	if reported == "" {
 		cfg.Roots = append(cfg.Roots, top)
 		if serr := cfg.Save(path); serr != nil {
@@ -301,7 +288,6 @@ func reportedPath(inv runner.Inventory, top string) string {
 	return ""
 }
 
-// The daemon answers with a message for the person; a daemon from before this command answers 404.
 func addCallError(err error) error {
 	var ce *callError
 	if !asCallError(err, &ce) {

@@ -42,7 +42,6 @@ function run(over: Partial<RunInfo>): RunInfo {
   };
 }
 
-// spec → dev → qa, QA sends it back (R2), dev → review skipping QA, a person sends it back (R3).
 const VISITS: Visit[] = [
   visit("spec", 1, "2026-10-01T10:00:00Z", "2026-10-01T10:10:00Z"),
   visit("dev", 1, "2026-10-01T10:10:00Z", "2026-10-01T10:40:00Z"),
@@ -90,7 +89,6 @@ describe("journey model", () => {
   it("counts the visits and the time spent in each column", () => {
     const m = model(input());
     expect(m.nodes.map((n) => n.visits)).toEqual([1, 3, 1, 1]);
-    // Dev: 30 + 10 min, then 30 min so far in the open visit.
     expect(m.nodes[1].ms).toBe(70 * 60000);
     expect(m.nodes.map((n) => n.now)).toEqual([false, true, false, false]);
   });
@@ -135,7 +133,6 @@ describe("journey model", () => {
       ["blk", "1"],
       ["fail", "1"],
     ]);
-    // Badge width = characters × 6.5 + 24, centred on the node with 3px between.
     const [a, b] = m.nodes[2].badges;
     expect(a.w).toBe(30.5);
     expect(b.x - a.x).toBe(33.5);

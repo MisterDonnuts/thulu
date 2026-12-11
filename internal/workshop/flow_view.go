@@ -8,8 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// FlowView is a flow's board as it installs, in one locale: what the Workshop's detail shows so
-// nobody has to read flow.json to know the columns, their agents and the task types.
 type FlowView struct {
 	MaxKickBacks int                     `json:"max_kick_backs,omitempty"`
 	Stages       []types.StageInfo       `json:"stages"`
@@ -21,7 +19,6 @@ func (f *FlowItem) View(locale string) *FlowView {
 	return &FlowView{MaxKickBacks: spec.Info.MaxKickBacks, Stages: spec.Stages, Types: spec.Types}
 }
 
-// What a plan does to each column of a flow's board.
 const (
 	StageAdded   = "add"
 	StageChanged = "change"
@@ -30,15 +27,12 @@ const (
 )
 
 type FlowStageChange struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-	// The column's default agent after the apply, under an agent copy's new name.
+	ID     string `json:"id"`
+	Label  string `json:"label"`
 	Agent  string `json:"agent,omitempty"`
 	Change string `json:"change"`
 }
 
-// describeFlows lists, for each flow the plan writes, the columns it creates or changes. An install
-// or a copy adds them all; an update or a replace compares against the board it rewrites.
 func (p *Plan) describeFlows(ctx context.Context, set *Set, env Env) error {
 	copies, missing := p.agentCopies(), p.missingAgents()
 	for i := range p.Items {
@@ -69,8 +63,6 @@ func boardColumns(ctx context.Context, boards BoardState, flow, boardID string) 
 	return b.Columns, nil
 }
 
-// With no current board every column is new. A column both have keeps the board's label, as
-// UpdateFlowBoard does.
 func stageChanges(next, current []types.StageInfo) []FlowStageChange {
 	had := make(map[types.Stage]types.StageInfo, len(current))
 	for i := range current {

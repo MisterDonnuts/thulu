@@ -115,8 +115,6 @@ export function parseColumnWidths(raw: string | null): Record<string, number> {
   }
 }
 
-// null drops the override instead of storing the default, so a later COL_W_DEFAULT change still
-// applies.
 export function withColumnWidth(
   widths: Record<string, number>,
   stageID: string,

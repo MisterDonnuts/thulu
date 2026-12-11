@@ -10,10 +10,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/evidence"
 )
 
-// narrowRunBatch shapes a batch an agent run queues (runMayWriteEvidence let it through only with
-// evidence_batch_run named in its grant). The batch records the run's task; against production it
-// runs only the cases a person marked safe, whatever the request asked; and it builds a sandbox
-// from a branch only on the Sandbox of a project the run's task works on.
+// Against production a run's batch runs only the cases a person marked safe, whatever it asked for;
+// a branch sandbox is built only for a project of the run's task.
 func (s *Server) narrowRunBatch(w http.ResponseWriter, r *http.Request, env *evidence.Environment, spec *evidence.BatchSpec) bool {
 	scope := auth.APIKeyRunScope(r.Context())
 	if !scope.IsRun() {
@@ -30,8 +28,7 @@ func (s *Server) narrowRunBatch(w http.ResponseWriter, r *http.Request, env *evi
 	return true
 }
 
-// evidenceEnvIsProduction: the environment is marked production, or it is the one its project names
-// as release_environment. An unreadable project counts as production, so the batch stays safe.
+// An unreadable project counts as production, so the batch stays safe.
 func (s *Server) evidenceEnvIsProduction(ctx context.Context, env *evidence.Environment) bool {
 	if env.IsProduction {
 		return true

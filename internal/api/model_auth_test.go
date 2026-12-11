@@ -240,8 +240,6 @@ func TestWorkloadIdentity_IssuerAndFederationProfile(t *testing.T) {
 	}
 }
 
-// In Kubernetes the subscription token is off unless the operator opts in, for the installation
-// owner too; the opt-in brings back the owner-only rule above.
 func TestOAuthKind_KubernetesNeedsTheOperatorsOptIn(t *testing.T) {
 	t.Setenv("OCTOPUS_AGENT_RUNTIME", "kubernetes")
 	t.Setenv(claudecode.KubeOAuthOptInEnv, "")

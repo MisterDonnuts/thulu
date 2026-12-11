@@ -131,7 +131,6 @@ func TestChatLLMAuthSeesTheRunKeyAndCanRefuse(t *testing.T) {
 	r := newKeyRig(t)
 	var seen string
 	r.mgr.SetLLMAuth(func(env map[string]string, _, _ string, _ *types.AgentType) error {
-		// The turn's own auth, which places the chat, runs before any key is minted.
 		if _, creating := env["AGENT_NAME"]; !creating {
 			return nil
 		}
@@ -158,8 +157,6 @@ func TestChatLLMAuthSeesTheRunKeyAndCanRefuse(t *testing.T) {
 	}
 }
 
-// The turn's auth runs once per turn, and places the chat with the same answer: no second resolve
-// (a second profile touch, a second identity token) for the placement alone.
 func TestEachTurnRunsTheChatAuthOnce(t *testing.T) {
 	r := newKeyRig(t)
 	var mu sync.Mutex
@@ -187,7 +184,6 @@ func TestEachTurnRunsTheChatAuthOnce(t *testing.T) {
 	}
 }
 
-// A turn its auth refuses (no credential, a machine that went away) stops before anything starts.
 func TestRefusedTurnStartsNothing(t *testing.T) {
 	r := newKeyRig(t)
 	r.mgr.SetLLMAuth(func(map[string]string, string, string, *types.AgentType) error {

@@ -11,13 +11,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// How long SteerRun waits for the machine to say what it did with a message. Past it the dispatcher
-// queues the message for a continuation, as when Docker's exec fails.
+// Past this the dispatcher queues the message for a continuation, as when Docker's exec fails.
 const steerAckWait = 10 * time.Second
 
-// steerHub holds the messages sent to running runner jobs until the job's machine takes them, and
-// hands each sender the machine's answer. In memory: the chart keeps one daemon replica, and the
-// dispatcher's steering arms live in memory too.
+// In memory: the chart keeps one daemon replica, and the dispatcher's steering arms live in memory
+// too.
 type steerHub struct {
 	mu   sync.Mutex
 	seq  uint64
@@ -58,7 +56,6 @@ func (h *steerHub) push(jobID, line string) *steerLine {
 	return l
 }
 
-// take waits until ctx ends for lines sent to jobID and marks the ones it returns as taken.
 func (h *steerHub) take(ctx context.Context, jobID string) []runner.SteerMessage {
 	for {
 		h.mu.Lock()
@@ -99,7 +96,6 @@ func (h *steerHub) ack(jobID string, acks []runner.SteerAck) {
 	h.pruneLocked(jobID)
 }
 
-// expire withdraws a line nobody answered for, so a late poll cannot hand it out. False when the
 // line already has its result.
 func (h *steerHub) expire(jobID string, l *steerLine) bool {
 	h.mu.Lock()
@@ -121,7 +117,6 @@ func (h *steerHub) expire(jobID string, l *steerLine) bool {
 	return found
 }
 
-// end answers every line still waiting on a job that stopped: the agent no longer reads its queue.
 func (h *steerHub) end(jobID string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -159,11 +154,10 @@ func steerResultErr(result string) error {
 	return apperr.Precondition("api.runners.errors.steer_failed", "result", result)
 }
 
-// SteerRun hands a message to the machine running the job and returns once the machine wrote it to
-// the agent's queue. Any other outcome is an error, and the dispatcher queues the message.
+// Returns nil only once the machine wrote the message to the agent's queue; on any error the
+// dispatcher queues it.
 func (l *runnerLauncher) SteerRun(ctx context.Context, runID string, payload []byte) error {
 	jobID := runner.JobIDFromRun(runID)
-	// A queued job is alive but has no agent reading yet.
 	if j, err := l.store.GetJob(ctx, jobID); err != nil || j.State != runner.StateRunning {
 		return apperr.Precondition("api.runners.errors.steer_not_running")
 	}
@@ -186,15 +180,14 @@ func (l *runnerLauncher) SteerRun(ctx context.Context, runID string, payload []b
 	return steerResultErr(<-line.result)
 }
 
-// RunSteerable reads the arming from the job's spec, which the database keeps: the dispatcher's
-// arming went with the daemon that launched the job, and the machine still runs it after a restart.
-// The spec holds STEER_ENABLED only when the runner speaks the steer protocol (LaunchForStage).
+// Reads the arming from the job's spec in the database: the dispatcher's in-memory arming went with
+// the daemon that launched the job. The spec holds STEER_ENABLED only when the runner speaks the
+// steer protocol.
 func (l *runnerLauncher) RunSteerable(ctx context.Context, runID string) bool {
 	j, err := l.store.GetJob(ctx, runner.JobIDFromRun(runID))
 	return err == nil && !j.Done() && j.Spec.Env[runner.SteerEnabledEnv] == "1"
 }
 
-// handleRunnerSteer applies the acks the runner brings and long-polls for the job's next messages.
 func (s *Server) handleRunnerSteer(w http.ResponseWriter, r *http.Request) {
 	var req runner.SteerRequest
 	if !decodeBody(w, r, &req) {

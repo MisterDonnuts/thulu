@@ -24,9 +24,8 @@ type InstallationLookup interface {
 	GetInstallation(ctx context.Context, id int64) (*Installation, error)
 }
 
-// The installation is re-authorized on every mint so unlink, uninstall, suspension or re-claim by
-// another workspace cuts minting immediately.
-// Mint failures fall back to the stored credential instead of failing.
+// The installation is re-authorized on every mint so unlink, uninstall, suspension or re-claim cuts
+// minting at once. Mint failures fall back to the stored credential.
 type Resolver struct {
 	svc      *Service
 	installs InstallationLookup
@@ -54,13 +53,10 @@ func NewResolver(svc *Service, installs InstallationLookup, projects ProjectLook
 	return &Resolver{svc: svc, installs: installs, projects: projects, creds: creds}
 }
 
-// The tokenLookup interface carries no deadline from callers, so the resolver owns this one.
 const mintTimeout = 20 * time.Second
 
 const credentialTimeout = 5 * time.Second
 
-// PermsAgentTools is the smallest set covering every caller of this entry point (branch push,
-// fallback PR). The MCP token endpoints ask GetGithubTokenFor for PermsRunTools instead.
 func (r *Resolver) GetGithubToken(ctx context.Context, projectID string) (*Token, error) {
 	return r.GetGithubTokenFor(ctx, projectID, PermsAgentTools)
 }

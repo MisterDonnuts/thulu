@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/MisterDonnuts/thulu/internal/engine"
-	// blank import: registers "claude-code" so the default lookup works.
 	_ "github.com/MisterDonnuts/thulu/internal/engine/claudecode"
 )
 

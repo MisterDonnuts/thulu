@@ -12,8 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/workshop"
 )
 
-// A flow board that fails to land after its agents were written still leaves an audit entry: the
-// agents as written, the flow as failed, and the error.
 func TestIntegration_WorkshopAuditKeepsAgentsWhenTheFlowBoardFails(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)
@@ -23,7 +21,6 @@ func TestIntegration_WorkshopAuditKeepsAgentsWhenTheFlowBoardFails(t *testing.T)
 	}
 	srv.SetAgentStore(store)
 	token, ws := registerUserInWorkspace(t, h, "flow-audit@example.com", "Flow", "")
-	// Fill the workspace's boards so the flow board has no room.
 	for i := 0; i <= stagepkg.MaxBoards; i++ {
 		info := stagepkg.BoardInfo{ID: fmt.Sprintf("full%02d", i), Label: "Full", WorkspaceID: ws}
 		if err := srv.stageAdmin.CreateBoard(t.Context(), info, stagepkg.Defaults()); err != nil {

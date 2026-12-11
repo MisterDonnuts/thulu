@@ -32,7 +32,6 @@ function view(over: Partial<CaseView> = {}): CaseView {
   };
 }
 
-// The fixture always has a selected run; a missing one fails the test that needs it.
 function sel(d: CasePage): NonNullable<CasePage["selected"]> {
   if (!d.selected) throw new Error("fixture without a selected run");
   return d.selected;
@@ -169,7 +168,6 @@ describe("case page parts", () => {
     const one = casePage();
     one.results = [one.results[0]];
     expect(text(resultBarHTML(view({ data: one })))).toContain("Runs only on Staging");
-    // Ran on one env but runs nowhere from now on: say where it ran, not where it runs.
     one.runs_on = [];
     expect(text(resultBarHTML(view({ data: one })))).toContain("Ran only on Staging");
   });

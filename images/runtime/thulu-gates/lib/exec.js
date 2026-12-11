@@ -1,5 +1,3 @@
-// Command runner. Every external tool goes through run(), so tests swap it for a fake and the
-// report always knows the exact command, exit code and duration.
 
 import { spawn } from "node:child_process";
 import { accessSync, constants, existsSync, statSync } from "node:fs";
@@ -7,15 +5,11 @@ import { delimiter, dirname, join } from "node:path";
 
 const MAX_OUTPUT = 64 * 1024 * 1024;
 
-// Every tool runs in its own process group (detached), out of reach of whatever stops gates: a
-// `timeout` around gates kills only gates' group. These are the groups still alive; gates kills
-// them on its way out, and each tool's group once the tool closes, so a test server or a jest worker
-// the tool left behind does not outlive it.
+// Each tool runs in its own process group so a `timeout` around gates kills only gates; gates
+// kills these groups on exit so leftover children do not outlive it.
 const liveGroups = new Set();
 let exitHooks = false;
 
-// Kills every live group from an exit, SIGTERM, SIGINT or SIGHUP. The signal handlers exit with the
-// signal's code, as the default action would have.
 function installExitHooks() {
   if (exitHooks || process.platform === "win32") return;
   exitHooks = true;
@@ -41,18 +35,13 @@ function killGroup(pgid) {
   try {
     process.kill(-pgid, "SIGKILL");
   } catch {
-    // the group is empty
+    // The group is empty.
   }
 }
 
-// A tool that exits while a child it left holds its stdout open never closes; past this grace its
-// group is killed so the close comes.
+// A child left holding the tool's stdout keeps it from closing; past this grace its group is killed.
 const EXIT_SWEEP_GRACE_MS = 2000;
 
-// run resolves, never rejects: a missing binary comes back as {notFound: true}, a timeout as
-// {timedOut: true}. code is null when the process died from a signal. With stallMs, a process that
-// prints nothing and does not grow watchFile for that long is killed as stalled ({timedOut: true,
-// stalled: true}): a test suite stuck on one test stops in minutes instead of at the time budget.
 export function run(cmd, args = [], opts = {}) {
   const started = Date.now();
   return new Promise((resolve) => {
@@ -144,7 +133,6 @@ export function run(cmd, args = [], opts = {}) {
       if (timer) clearTimeout(timer);
       if (stallTimer) clearInterval(stallTimer);
       if (exitSweep) clearTimeout(exitSweep);
-      // The tool is gone; what it started in its group is not, unless this kills it.
       sweep();
       resolve(
         result({
@@ -169,7 +157,7 @@ function killTree(child) {
     try {
       child.kill("SIGKILL");
     } catch {
-      // already gone
+      // Already gone.
     }
   }
 }
@@ -197,7 +185,6 @@ function result({ code = null, signal = null, timedOut = false, stalled = false,
   };
 }
 
-// which finds an executable on PATH, or returns null.
 export function which(bin, envPath = process.env.PATH || "") {
   if (bin.includes("/")) return isExecutable(bin) ? bin : null;
   for (const dir of envPath.split(delimiter)) {
@@ -217,7 +204,6 @@ function isExecutable(p) {
   }
 }
 
-// localBin finds a project-local Node binary (node_modules/.bin) walking up from dir to stop.
 export function localBin(dir, name, stop) {
   let d = dir;
   for (;;) {
@@ -230,7 +216,6 @@ export function localBin(dir, name, stop) {
   }
 }
 
-// shellQuote renders argv as one copy-pasteable command line for the report.
 export function shellQuote(cmd, args = []) {
   return [cmd, ...args]
     .map((a) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(a) ? a : `'${String(a).replace(/'/g, `'\\''`)}'`))

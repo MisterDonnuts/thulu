@@ -61,7 +61,6 @@ func TestK8sManagerListRunning(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("want 2 MCPs, got %d: %+v", len(got), got)
 	}
-	// Sorted by name.
 	if got[0].Name != "octopus-api" {
 		t.Fatalf("want octopus-api first, got %q", got[0].Name)
 	}

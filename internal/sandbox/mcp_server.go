@@ -37,8 +37,8 @@ type jsonrpcError struct {
 	Data    any    `json:"data,omitempty"`
 }
 
-// ownerID is the parent for a subtask, so subtasks share one container; callers must key the
-// manager off ownerID, not taskID.
+// ownerID is the parent for a subtask, so subtasks share one container; callers must key the manager
+// off ownerID, not taskID.
 type WorkspaceResolver interface {
 	ResolveWorkspace(ctx context.Context, taskID string) (ownerID, workspacePath, workspaceID string, projectsPaths map[string]string, err error)
 }
@@ -51,8 +51,7 @@ func (f WorkspaceResolverFunc) ResolveWorkspace(ctx context.Context, taskID stri
 
 type AttachFunc func(ctx context.Context, taskID, filename, mimeType string, data []byte) (any, error)
 
-// exec runs arbitrary commands, so the task a session drives can't be trusted from the query
-// string.
+// exec runs arbitrary commands, so the task a session drives can't be trusted from the query string.
 // Principal pins every later POST to the caller that opened the session, so a leaked session id is
 // useless to others.
 type SessionAuthorizer interface {
@@ -60,8 +59,6 @@ type SessionAuthorizer interface {
 	Principal(r *http.Request) string
 }
 
-// RunInstancer names the run a request comes from, read from its run key. An authorizer that has
-// one lets every exec of the session carry the run's instance.
 type RunInstancer interface {
 	RunInstance(r *http.Request) string
 }
@@ -79,12 +76,8 @@ type MCPHandler struct {
 	sessions map[string]*mcpSession
 }
 
-// GatesProfileFunc returns the gate profile file of a task's projects (gatesprofile.File), or nil
-// when none has one.
 type GatesProfileFunc func(ctx context.Context, taskID string) []byte
 
-// WithGatesProfiles makes every exec find the task's gate profile at SandboxGatesProfilePath, named
-// in $THULU_GATES_PROFILE, so thulu-gates applies what a person set for the project in Thulu.
 func (h *MCPHandler) WithGatesProfiles(fn GatesProfileFunc) *MCPHandler {
 	h.gates = fn
 	return h
@@ -109,17 +102,16 @@ func (h *MCPHandler) WithPreviewRecorder(fn PreviewRecorder) *MCPHandler {
 }
 
 type mcpSession struct {
-	id        string
-	taskID    string
-	stage     string
-	previewed map[string]bool
-	principal string
-	// The run behind the session; empty for a person's session or a chat.
+	id          string
+	taskID      string
+	stage       string
+	previewed   map[string]bool
+	principal   string
 	runInstance string
 	writer      http.ResponseWriter
 	flusher     http.Flusher
-	// dispatch uses this, not the POST's request context, which is canceled right after the 202 ack
-	// and would abort exec work.
+	// dispatch uses this, not the POST's request context, which is canceled right after the 202 ack and
+	// would abort exec work.
 	ctx    context.Context
 	cancel context.CancelFunc
 	mu     sync.Mutex
@@ -213,8 +205,7 @@ func (h *MCPHandler) HandleMessages(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	sess, ok := h.sessions[sessionID]
 	h.mu.Unlock()
-	// A principal mismatch must look exactly like a missing session, so a POST cannot probe for
-	// live ids.
+	// A principal mismatch must look exactly like a missing session, so a POST cannot probe for live ids.
 	if ok && h.authz != nil && h.authz.Principal(r) != sess.principal {
 		ok = false
 	}
@@ -255,7 +246,6 @@ func (h *MCPHandler) dispatch(ctx context.Context, sess *mcpSession, req *jsonrp
 			},
 		}
 
-	// MCP spec 2024-11-05 spells it "cancelled"; accept "canceled" too.
 	case "notifications/initialized", "notifications/cancelled", "notifications/canceled":
 		return
 

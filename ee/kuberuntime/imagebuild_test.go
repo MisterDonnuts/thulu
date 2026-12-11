@@ -27,7 +27,6 @@ import (
 
 const builderNS = "octopus-builder"
 
-// pushBase puts an image with labels at host/repo:tag and returns the ref.
 func pushBase(t *testing.T, host, repo string, labels map[string]string) string {
 	t.Helper()
 	img, err := random.Image(64, 1)
@@ -78,7 +77,6 @@ func newBuildRuntime(t *testing.T, base, pushHost string) (*Runtime, *fake.Clien
 	return rt, client
 }
 
-// finishJobs marks every Job in the builder namespace with cond as soon as it appears.
 func finishJobs(ctx context.Context, t *testing.T, client *fake.Clientset, cond batchv1.JobConditionType) {
 	t.Helper()
 	go func() {
@@ -231,8 +229,6 @@ func TestImageBuildRunsTheJobAndSwapsTheImage(t *testing.T) {
 	}
 }
 
-// A base kept in the bundled registry is named through the node mirror; the daemon reads it, and
-// the Job builds FROM it, through the registry's Service.
 func TestImageBuildReadsABaseInTheBundledRegistryThroughItsService(t *testing.T) {
 	host := newTestRegistry(t)
 	pushBase(t, host+"/agents", "octopus-agent-claude-code", firstRunLabels())
@@ -293,7 +289,6 @@ func TestImageBuildFailureKeepsThePublishedImage(t *testing.T) {
 		t.Error("a failed build must leave pods on the published image")
 	}
 
-	// The next attempt replaces the finished Job instead of waiting on it.
 	cancel()
 	ctx2, cancel2 := context.WithCancel(context.Background())
 	defer cancel2()

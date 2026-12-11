@@ -16,8 +16,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// An empty ws (unstamped task, dev mode) resolves through catalogTenant the same way an unrestricted
-// caller's writes do, so the agents a dev-mode dashboard edits are the ones its tasks run.
 func (s *Server) agents(ws string) types.AgentSource {
 	if s.agentSource != nil {
 		return s.agentSource
@@ -61,8 +59,8 @@ func (s *Server) catalogTenant(ctx context.Context, ws string) string {
 	return s.unrestrictedWorkspace(ctx)
 }
 
-// Resolves at call time for components wired before SetAgentStore. A source captured by value stays
-// on the directory catalog after definitions move to the database.
+// Resolves at call time for components wired before SetAgentStore; a source captured by value would
+// stay on the directory catalog.
 type serverAgents struct{ s *Server }
 
 func (a serverAgents) For(ws string) types.AgentSource { return a.s.agents(ws) }
@@ -103,8 +101,6 @@ func (s *Server) invalidateCatalog(tenant string) {
 	}
 }
 
-// Seeds on first read, so a workspace that never opened the dashboard still gets its starter pack
-// when a task first asks for an agent.
 type workspaceCatalog struct {
 	db     *dbAgentSource
 	system *systemSkillCache
@@ -169,8 +165,6 @@ func (c *systemSkillCache) refs() []types.SystemSkillRef {
 	defer cancel()
 	list, err := c.store.ListSystemSkills(ctx)
 	if err != nil {
-		// Serve the stale list on error: a run without its system skills is worse than one with a
-		// list a few seconds old.
 		log.Printf("[agents] %s", i18n.Log("api.agents.log.system_skills_unreadable", "err", err))
 		return c.cached
 	}
@@ -255,8 +249,6 @@ func (s *Server) createStoredAgent(ctx context.Context, store *agentstore.Store,
 	if template != "" {
 		return store.CloneAgentWith(ctx, tenant, template, name, actor, shape.apply)
 	}
-	// No valid stages unless the dialog picked some: an agent dispatched before anyone chose its
-	// stages would run with an empty identity.
 	at := types.AgentType{
 		Name:       name,
 		Type:       name,

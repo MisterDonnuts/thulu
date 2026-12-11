@@ -19,9 +19,6 @@ func sweepsEveryTurn(o container.ExecOptions) bool {
 		slices.Contains(o.Env, "OCTOPUS_REAP_MODE=any") && slices.Contains(o.Env, "OCTOPUS_REAP_VAR="+envChatTurn)
 }
 
-// A daemon restarted while a chat turn ran: the turn kept running in the container under its
-// timeout, and what it started in the background had no reap left to kill it. Reconcile, at boot,
-// kills every process any turn marked in the containers it keeps, and keeps the chat.
 func TestReconcileSweepsTurnsADaemonBeforeLeftRunning(t *testing.T) {
 	r := newRig(t, 5)
 	ctx := context.Background()
@@ -46,7 +43,6 @@ func TestReconcileSweepsTurnsADaemonBeforeLeftRunning(t *testing.T) {
 	}
 }
 
-// A turn of this daemon in flight is not a leftover: its own reap follows it.
 func TestReconcileLeavesATurnInFlightAlone(t *testing.T) {
 	r := newRig(t, 5)
 	ctx := context.Background()

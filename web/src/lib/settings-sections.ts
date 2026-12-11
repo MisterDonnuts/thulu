@@ -66,8 +66,6 @@ export const SETTINGS_SECTIONS: Record<string, SettingsSection> = {
   },
 };
 
-// The sections the page reloads every 15 s while open: what they show changes without the viewer
-// doing anything. AI engines is here because each machine reports its engine's login every minute.
 export const POLLED_SECTIONS = ["webhooks", "audit", "health", "team", "llm"] as const;
 
 export type PolledSection = (typeof POLLED_SECTIONS)[number];
@@ -86,8 +84,7 @@ export function resolveSection(hash: string, loginDisabled: boolean): string {
 
 export type SectionDenial = "role" | "operator";
 
-// A session that omits role/operator (no-login install, older daemon) is let in; the server still
-// enforces every read.
+// A session without role/operator (no-login install) is let in; the server enforces every read.
 export function sectionDenial(
   name: string,
   session: { role?: string; operator?: boolean } | null | undefined,

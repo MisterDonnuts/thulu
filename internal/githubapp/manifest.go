@@ -14,8 +14,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// The daemon's own pushes and PRs mint PermsAgentTools; an App lacking any of it clones fine but
-// fails every push and PR as if the project had no credential.
+// The daemon's own pushes and PRs mint PermsAgentTools; an App lacking any of it clones but fails
+// every push and PR.
 var RequiredAppPermissions = PermsAgentTools
 
 var RecommendedAppPermissions = PermChecksRead
@@ -94,9 +94,8 @@ func BuildManifest(opts ManifestOptions) (Manifest, string, error) {
 	}
 	root := base.String()
 	perms := RequiredAppPermissions.With(RecommendedAppPermissions)
-	// Must cover githubEventKind and prStatusEvents in internal/api, each backed by a permission
-	// the App holds.
-	// issue_comment is left out on purpose: it needs Issues, which nothing else asks for.
+	// Must cover githubEventKind and prStatusEvents in internal/api, each backed by a permission the
+	// App holds. issue_comment is left out: it needs Issues, which nothing else asks for.
 	//i18n:ignore GitHub webhook event names
 	events := []string{
 		"pull_request", "pull_request_review", "pull_request_review_comment", "push",

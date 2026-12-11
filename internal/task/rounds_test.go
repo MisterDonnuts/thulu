@@ -18,17 +18,15 @@ func enteredRounds(t *testing.T, store *Store, taskID string) []int {
 	return out
 }
 
-// A new round starts each time the task enters a stage earlier on the board than the one it left;
-// moving forward, or redoing the same stage, stays in the round.
 func TestStageEnteredCarriesItsRound(t *testing.T) {
 	_, store := newKickDispatcher(t, 0)
 	tk := createIn(t, store, "intake", "")
 	moves := [][2]string{
 		{"intake", "spec"}, {"spec", "code"}, {"code", "verify"},
-		{"verify", "code"}, // send-back: round 2
+		{"verify", "code"},
 		{"code", "verify"}, {"verify", "verify"}, {"verify", "review"},
-		{"review", "spec"}, // manual move back: round 3
-		{"spec", "gone"},   // a stage the board no longer has never starts a round
+		{"review", "spec"},
+		{"spec", "gone"},
 	}
 	for _, m := range moves {
 		if err := store.RecordEvent(t.Context(), tk.ID, EventStageEntered, "", "user", m[0]+" → "+m[1],
@@ -48,7 +46,6 @@ func TestStageEnteredCarriesItsRound(t *testing.T) {
 	}
 }
 
-// Events written before rounds existed carry none: the count replays them by the same rule.
 func TestStageEnteredRoundCountsOlderEvents(t *testing.T) {
 	_, store := newKickDispatcher(t, 0)
 	tk := createIn(t, store, "intake", "")
@@ -63,7 +60,6 @@ func TestStageEnteredRoundCountsOlderEvents(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// A task from before tasks.round has none stored either.
 	if _, err := store.db.ExecContext(t.Context(), store.rb(`UPDATE tasks SET round = 0 WHERE id = ?`), tk.ID); err != nil {
 		t.Fatal(err)
 	}

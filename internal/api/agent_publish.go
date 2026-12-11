@@ -15,15 +15,12 @@ import (
 )
 
 // The GitHub token never enters the agent's pod or the sandbox: agents push to the daemon at
-// /git/<task>/<project>, and the daemon publishes to GitHub with the project's token.
+// /git/<task>/<project>, and the daemon publishes with the project's token.
 
-// Long enough that a clone and the fetch that follows it seconds later share one refresh.
 const defaultRefreshEvery = 20 * time.Second
 
 const agentPublishTimeout = 2 * time.Minute
 
-// How long a clone or fetch waits on GitHub for the default branch. A machine fetching over a home
-// link gives the whole listing a minute, and the GitHub fetch has no deadline of its own.
 const refreshWait = 20 * time.Second
 
 type agentGitState struct {
@@ -79,7 +76,6 @@ func (s *Server) gitRepoProject(ctx context.Context, repoPath string) (*task.Tas
 	return nil, "", false
 }
 
-// A pod or a machine starts from the daemon's origin/<default>, so it gets what GitHub has now.
 func (s *Server) refreshDefaultBeforeFetch(r *http.Request, repoPath string) {
 	if r.Method != http.MethodGet || !strings.HasSuffix(r.URL.Path, "/info/refs") ||
 		r.URL.Query().Get("service") != "git-upload-pack" {
@@ -88,8 +84,6 @@ func (s *Server) refreshDefaultBeforeFetch(r *http.Request, repoPath string) {
 	s.refreshDefault(context.WithoutCancel(r.Context()), repoPath)
 }
 
-// refreshDefault fetches the default branch from GitHub, at most every defaultRefreshEvery per
-// project, and waits for it at most refreshWait.
 func (s *Server) refreshDefault(ctx context.Context, repoPath string) {
 	t, projID, ok := s.gitRepoProject(ctx, repoPath)
 	if !ok || !s.agentGit.refreshDue(projID, time.Now()) {
@@ -109,7 +103,6 @@ func (s *Server) fetchDefault(ctx context.Context, taskID, projID string, done c
 	}
 }
 
-// waitAtMost waits up to d for done to close and reports whether it did.
 func waitAtMost(d time.Duration, done <-chan struct{}) bool {
 	select {
 	case <-done:
@@ -119,11 +112,9 @@ func waitAtMost(d time.Duration, done <-chan struct{}) bool {
 	}
 }
 
-// Runs before the handler returns, so the agent's git push finishes only after GitHub has the
-// branch (a pr_create right after it depends on this).
-// Git's reply is already written by then, so a failure is reported as a task comment.
-// A final push (gitremote.FinalPushHeader) is only integrated: the end of the run publishes it if the
-// run ended well and the column pushes.
+// Runs before the handler returns, so the agent's git push finishes only after GitHub has the branch
+// (a pr_create right after depends on it). A final push (gitremote.FinalPushHeader) is only
+// integrated; the end of the run publishes it.
 func (s *Server) publishAfterAgentPush(ctx context.Context, repoPath string, cmds []receivePackCommand, final bool) {
 	t, projID, ok := s.gitRepoProject(ctx, repoPath)
 	if !ok {
@@ -139,7 +130,6 @@ func (s *Server) publishAfterAgentPush(ctx context.Context, repoPath string, cmd
 	if !touched {
 		return
 	}
-	// The worktree and its branch belong to the root task; outside Kubernetes the push goes by its id.
 	owner := t
 	if root := t.SandboxRootID(); root != t.ID {
 		if parent, err := s.taskStore.Get(ctx, root); err == nil && parent != nil {
@@ -147,7 +137,6 @@ func (s *Server) publishAfterAgentPush(ctx context.Context, repoPath string, cmd
 		}
 	}
 	if final {
-		// The end of the run integrates again and comments on what still fails.
 		if err := s.integrateAgentPush(ctx, owner, projID); err != nil {
 			log.Printf("[git] %s", i18n.Log("api.git.log.integrate_failed", "task", t.ID, "project", projID, "err", err))
 		}

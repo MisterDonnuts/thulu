@@ -48,8 +48,6 @@ type sinkRecord struct {
 	Entry
 }
 
-// A failed write is logged and dropped: the DB row is already written, and audit must not break the
-// request that caused it.
 func (s *sink) write(e Entry) {
 	if s == nil {
 		return

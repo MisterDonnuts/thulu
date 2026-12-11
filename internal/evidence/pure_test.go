@@ -167,7 +167,6 @@ func TestBuildStepView(t *testing.T) {
 		len(views[1].ShotArtifactIDs) != 1 || views[2].StartMS != nil {
 		t.Fatalf("timeline and shots: %+v", views)
 	}
-	// Older runs: checks by order of verify steps; a failure stops the steps after it.
 	old := &evidence.Run{Checks: []evidence.Check{{Label: "cart has 1", Pass: false}}, Failures: []evidence.Failure{{Step: 3}}}
 	views = evidence.BuildStepView(take, old)
 	if *views[1].Checks[0].Pass != false || views[2].Ran || !views[1].Ran {
@@ -175,12 +174,10 @@ func TestBuildStepView(t *testing.T) {
 	}
 }
 
-// The replay goes on after a failed step: checks it measured further on keep their verdict and their
-// steps count as ran.
 func TestBuildStepViewRanPastFailure(t *testing.T) {
 	take := json.RawMessage(`{"steps":[{"kind":"goto","url":"/paper"},{"kind":"click","target":"Login"},
 		{"kind":"verify","case":"card"},{"kind":"goto","url":"/callback"},{"kind":"verify","case":"back"},
-		{"kind":"goto","url":"/auth-main"},{"kind":"click","target":"Menu"},{"kind":"verify","case":"no email button"},
+		{"kind":"goto","url":"/login-legacy"},{"kind":"click","target":"Menu"},{"kind":"verify","case":"no email button"},
 		{"kind":"click","target":"Settings"}]}`)
 	run := &evidence.Run{
 		Checks: []evidence.Check{{Label: "card", Measured: true}, {Label: "back", Measured: true},
@@ -199,7 +196,6 @@ func TestBuildStepViewRanPastFailure(t *testing.T) {
 	if c := views[4].Checks[0]; c.Pass == nil || !*c.Pass || !c.Measured {
 		t.Fatalf("measured pass after the failure: %+v", c)
 	}
-	// A timeline entry past the last check also counts as reached.
 	run.Timeline = []evidence.TimelineEntry{{Step: 8, StartMS: 9000, EndMS: 9500}}
 	if views = evidence.BuildStepView(take, run); !views[5].Ran {
 		t.Fatalf("timeline reach: %+v", views)

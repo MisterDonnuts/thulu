@@ -43,7 +43,8 @@ const (
 
 	AnnotationInstanceID = kubeapi.AnnotationInstanceID
 	AnnotationAgentType  = kubeapi.AnnotationAgentType
-	// Same key the Docker launcher uses as a container label; Reconcile reads it in either runtime.
+	// AnnotationLaunchKind is the key the Docker launcher uses as a container label; Reconcile reads it in
+	// either runtime.
 	AnnotationLaunchKind = "octopus.launch_kind"
 )
 
@@ -57,7 +58,7 @@ const (
 	defaultPollInterval      = 2 * time.Second
 )
 
-// Mirrors the Docker watcher's exit code for lost containers.
+// ExitDeleted is the exit code of a lost pod, the one the Docker watcher uses for lost containers.
 const ExitDeleted = -1
 
 type Config struct {
@@ -99,8 +100,8 @@ type Config struct {
 	ImageBuild ImageBuildConfig
 }
 
-// Env is the only credential channel; its values go into a per-run Secret (envsecret.go), never as
-// literals in the pod spec.
+// LaunchSpec describes one pod; Env is its only credential channel and goes into a per-run Secret,
+// never pod-spec literals.
 type LaunchSpec struct {
 	WorkspaceID string
 	TaskID      string
@@ -123,9 +124,8 @@ type LaunchSpec struct {
 	BrowserJob            bool
 }
 
-// CloneURL must carry no credentials: an embedded token would persist in the pod spec and in
-// .git/config on the PVC after the run key is revoked.
-// CredentialEnv names the env var a git credential helper reads at use time.
+// WorktreeMount is a worktree cloned into a claim; CloneURL must carry no credentials, which a git
+// helper reads from CredentialEnv at use time.
 type WorktreeMount struct {
 	Name          string
 	CloneURL      string
@@ -154,8 +154,7 @@ type Runtime struct {
 	images        *imageBuilder
 }
 
-// Refuses to run without a RuntimeClass unless explicitly allowed: on the node's shared kernel, one
-// kernel exploit reaches the node and every other tenant.
+// New builds the runtime and refuses to run without a RuntimeClass unless explicitly allowed.
 func New(cfg Config) (*Runtime, error) {
 	if err := checkRuntimeClass(cfg); err != nil {
 		return nil, err
@@ -361,9 +360,9 @@ func withForwardEnv(env, forward map[string]string) map[string]string {
 	return out
 }
 
-// An emptyDir mounted at the repo path makes the repo root root-owned while git runs as the agent
-// uid; git 2.36+ refuses it without safe.directory.
-// Claim worktrees don't need this. The caller's map is not modified.
+// An emptyDir at the repo path makes the repo root root-owned while git runs as
+// the agent uid; git 2.36+ refuses it without safe.directory. The caller's map is
+// not modified.
 func withWorktreeSafeDirs(spec LaunchSpec) map[string]string {
 	if spec.WorktreePVC != "" || len(spec.Worktrees) == 0 {
 		return spec.Env
@@ -573,9 +572,9 @@ func loaderSecurityContext(base *corev1.SecurityContext) *corev1.SecurityContext
 	return cp
 }
 
-// The clone is a new pod's first request to the daemon, refused until the NetworkPolicy controller
-// (kube-router on k3s) programs the pod IP.
-// 10 attempts 2s apart; the destination is emptied, not removed, since it may be a mount point.
+// The clone is a new pod's first request to the daemon, refused until the
+// NetworkPolicy controller programs the pod IP. The destination is emptied, not
+// removed, since it may be a mount point.
 //
 //i18n:ignore shell function; its lines go to the container log, which stays in English
 const cloneRetryFunc = `clone_with_retry() {
@@ -679,7 +678,6 @@ func (r *Runtime) WatchExit(ctx context.Context, podName, namespace string, cb f
 					return
 				}
 			default:
-				// Transient API error: keep polling.
 			}
 			select {
 			case <-ctx.Done():
@@ -931,8 +929,8 @@ func (r *Runtime) PodLogsTail(ctx context.Context, podName, namespace string, fo
 	return r.logs(ctx, podName, namespace, &corev1.PodLogOptions{Follow: follow, Timestamps: true}, tailLines)
 }
 
-// SinceTime has one-second resolution, so the first lines may repeat; the caller skips them by
-// timestamp.
+// PodLogsSince streams the pod's logs from since; SinceTime has one-second resolution, so the caller
+// skips repeated lines by timestamp.
 func (r *Runtime) PodLogsSince(ctx context.Context, podName, namespace string, since time.Time) (io.ReadCloser, error) {
 	at := metav1.NewTime(since)
 	return r.logs(ctx, podName, namespace, &corev1.PodLogOptions{Follow: true, Timestamps: true, SinceTime: &at}, 0)
@@ -947,8 +945,8 @@ const (
 	LogsDone    = kubeapi.LogsDone
 )
 
-// For a pod with no node the log API answers 200 with an empty body, which a follower would read as
-// the run ending.
+// PodLogReadiness says whether a pod's logs can be followed, since for a pod with no node the log API
+// answers 200 with an empty body.
 func (r *Runtime) PodLogReadiness(ctx context.Context, podName, namespace string) (LogReadiness, error) {
 	pod, err := r.client.CoreV1().Pods(namespace).Get(ctx, podName, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {

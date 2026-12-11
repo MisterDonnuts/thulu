@@ -7,7 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/edition/editiontest"
 )
 
-// Without a license an install creates as many workspaces as it wants.
 func TestCommunityCreatesSeveralWorkspaces(t *testing.T) {
 	editiontest.Community(t)
 	store := newSSOTestStore(t)
@@ -27,7 +26,6 @@ func TestCommunityCreatesSeveralWorkspaces(t *testing.T) {
 	}
 }
 
-// GitHub sign-in is open on a self-hosted install, so only the first login founds a workspace.
 func TestSelfHostedNewcomerWaitsAfterFirstWorkspace(t *testing.T) {
 	editiontest.Community(t)
 	t.Setenv("OCTOPUS_SAAS_MODE", "")

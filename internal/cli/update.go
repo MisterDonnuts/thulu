@@ -56,9 +56,6 @@ func prepare(root string, opts *updater.Options) error {
 	return nil
 }
 
-// VersionDrift warns on f, when f is a terminal, about the copies of Thulu on this machine that run
-// another version than this CLI. Scripts read `thulu version` from stdout and never see it; a copy
-// asked for its version by another one (clicopy.ProbeEnv) skips it.
 func VersionDrift(f *os.File) {
 	if os.Getenv(clicopy.ProbeEnv) != "" || !term.IsTerminal(int(f.Fd())) {
 		return

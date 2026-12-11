@@ -1,6 +1,5 @@
-// The HTTP writes a page sent, for the library's production proposal: a case that only reads can
-// also run against production, one that sends PATCH /preferences changes the account it runs with.
-// Only the method, the origin and a normalized path are kept: query strings and bodies never are.
+// The HTTP writes a page sent, so a read-only case can be proposed for production. Only the method,
+// origin and normalized path are kept, never query strings or bodies.
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const MAX_ENTRIES = 500;
@@ -11,7 +10,6 @@ const NUMERIC = /^\d+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LONG_HEX = /^[0-9a-f]{16,}$/i;
 
-/** Numeric, UUID and long hex segments become ":id", so /users/42 and /users/43 count together. */
 export function normalizePath(pathname) {
   const segs = String(pathname || "/").split("/");
   return segs.map((s) => (NUMERIC.test(s) || UUID.test(s) || LONG_HEX.test(s) ? ":id" : s)).join("/") || "/";
@@ -43,8 +41,6 @@ function graphqlOps(postData) {
 }
 
 /**
- * Whether a request writes. A GraphQL POST counts only for its mutations; a POST without a GraphQL
- * body counts.
  * @returns {{ write: boolean, op?: string }}
  */
 export function classify(method, _url, postData) {
@@ -86,7 +82,6 @@ class RequestLog {
   }
 
   /**
-   * The writes sent to one of `origins` (full origins or bare hosts), grouped by method and path.
    * @param {{ origins: string[], since?: number }} opts
    * @returns {{ method: string, path: string, count: number, op?: string }[]}
    */
@@ -112,7 +107,6 @@ class RequestLog {
   }
 }
 
-/** One log per page, listening to every request from the call on. */
 export function requestsFor(page) {
   let log = logs.get(page);
   if (!log) {
@@ -123,7 +117,6 @@ export function requestsFor(page) {
   return log;
 }
 
-/** "PATCH /preferences ×2, POST /graphql (SaveTheme)" for a tool's answer. */
 export function describeWrites(writes) {
   return writes.map((w) => `${w.method} ${w.path}${w.op ? ` (${w.op})` : ""}${w.count > 1 ? ` ×${w.count}` : ""}`).join(", ");
 }

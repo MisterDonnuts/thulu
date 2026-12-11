@@ -1,10 +1,3 @@
-// duplication: share of new lines that sit inside a clone of at least dup_min_tokens (50) tokens,
-// against the whole repo. jscpd when installed; otherwise a built-in detector over exact token
-// windows. Blocks above dup_max (3%) with at least coverage_min_lines new lines; under that bar
-// every clone, in the same file or across files, is a warning. A clone the change only edited
-// (the block was already a copy at base) does not count: when there are clones, each changed
-// file's duplicated lines are counted at head and at base (cached per base commit), and only the
-// growth counts as new duplication; the rest is reported as pre-existing.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -21,8 +14,6 @@ const MAX_FILE_BYTES = 512 * 1024;
 const MAX_FILES = 20000;
 const HASH_COMMENT = new Set(["python", "ruby", "shell"]);
 
-// tokenize drops whitespace and comments and keeps one token per identifier, number, string or
-// punctuation mark, each with its line.
 export function tokenize(text, lang) {
   const toks = [];
   let line = 1;
@@ -83,8 +74,6 @@ export function tokenize(text, lang) {
   return toks;
 }
 
-// windowHashes returns a 64-bit rolling hash (two 32-bit halves, as a string key) for every
-// window of w tokens.
 function windowHashes(ids, w) {
   const out = [];
   if (ids.length < w) return out;
@@ -110,9 +99,6 @@ function windowHashes(ids, w) {
   return out;
 }
 
-// detectClones is the built-in detector. changed: [{file, text, added:Set}], corpus: [{file,
-// text}] (may include the changed files). Returns, per changed file, the duplicated added lines
-// and the clones found.
 export function detectClones(changed, corpus, w) {
   const dict = new Map();
   const idOf = (v) => {
@@ -157,7 +143,6 @@ export function detectClones(changed, corpus, w) {
   return perFile;
 }
 
-// summarize turns matched windows into duplicated added lines and clone fragments.
 function summarize(changedEntry, pf, w) {
   const dupLines = new Set();
   const clones = [];
@@ -225,10 +210,6 @@ export async function run(ctx) {
     res.metrics.engine = "builtin";
   } else res.metrics.engine = "jscpd";
 
-  // The gate is the percentage (dup_max over at least coverage_min_lines new lines); each clone is
-  // listed so the author can find it, and blocks only when the total is over the bar. A file whose
-  // duplicated lines did not grow against base adds nothing to the total: its clones were already
-  // there.
   const raw = results.reduce((s, r) => s + r.dupLines.size, 0);
   const growth = raw ? await growthOverBase(ctx, res, changed, results) : null;
   let dup = 0;
@@ -280,14 +261,12 @@ export async function run(ctx) {
   return notePreexisting(res);
 }
 
-// countDup counts each file's duplicated lines, whole file, against corpus.
 function countDup(entries, corpus, w) {
   const all = entries.map((e) => ({ ...e, added: new Set(e.text.split("\n").map((_, i) => i + 1)) }));
   const perFile = detectClones(all, corpus, w);
   return new Map(all.map((e) => [e.file, summarize(e, perFile.get(e.file), w).dupLines.size]));
 }
 
-// readCorpus reads the source files of the given languages under dir.
 function readCorpus(dir, files, langs) {
   const corpus = [];
   for (const f of files.filter((x) => langs.has(langOf(x)) && !SKIP_DIRS.test(x) && !isTestFile(x)).slice(0, MAX_FILES)) {
@@ -296,15 +275,12 @@ function readCorpus(dir, files, langs) {
       if (statSync(abs).size > MAX_FILE_BYTES) continue;
       corpus.push({ file: f, text: readFileSync(abs, "utf8") });
     } catch {
-      // deleted or unreadable
+      // Deleted or unreadable.
     }
   }
   return corpus;
 }
 
-// growthOverBase answers, per changed file with clones, how many more duplicated lines it has at
-// head than at base (whole file, against the whole repo at each commit). null for a file whose
-// base count is unknown; a new file grows by all of its duplicated lines.
 async function growthOverBase(ctx, res, changed, results) {
   const w = ctx.cfg.dup_min_tokens;
   const files = results.filter((r) => r.dupLines.size).map((r) => r.file);
@@ -329,7 +305,6 @@ async function growthOverBase(ctx, res, changed, results) {
     }
     return out;
   }
-  // Built-in detector: head counts against the head corpus, base counts per file against base's.
   const headCorpus = readCorpus(ctx.root, await lsFiles(ctx.run, ctx.root), langs);
   const entries = files.map((f) => ({ file: f, text: headCorpus.find((c) => c.file === f)?.text ?? readFileSync(join(ctx.root, f), "utf8") }));
   const headCounts = countDup(entries, headCorpus, w);
@@ -384,7 +359,7 @@ async function builtin(ctx, changed) {
       if (statSync(abs).size > MAX_FILE_BYTES) continue;
       corpus.push({ file: f, text: readFileSync(abs, "utf8") });
     } catch {
-      // deleted or unreadable
+      // Deleted or unreadable.
     }
   }
   const byFile = new Map(corpus.map((c) => [c.file, c.text]));
@@ -393,12 +368,9 @@ async function builtin(ctx, changed) {
   return entries.map((e) => ({ file: e.file, ...summarize(e, perFile.get(e.file), ctx.cfg.dup_min_tokens) }));
 }
 
-// viaJscpd runs jscpd over the repo and keeps the clones that touch added lines. Returns null when
-// jscpd produced no readable report, so the built-in detector takes over.
-// jscpdArgs are the flags of every jscpd run, at head and at base.
 async function jscpdArgs(ctx, outDir) {
-  // jscpd 5 reads .gitignore by default and refuses --gitignore (exit 2, no report); 3 and 4 need
-  // the flag to leave ignored files out.
+  // jscpd 5 reads .gitignore itself and refuses --gitignore (exit 2, no report); 3 and 4 need
+  // the flag.
   const major = Number(/^(\d+)\./.exec(await ctx.toolbox.version("jscpd", ctx.toolbox.find("jscpd")))?.[1]);
   return [
     "--silent",
@@ -423,7 +395,6 @@ function jscpdSide(root, s) {
   };
 }
 
-// totalsOf counts, per file, the distinct lines that sit in a clone of a jscpd report.
 function totalsOf(root, doc) {
   const lines = new Map();
   for (const d of doc.duplicates || doc.clones || []) {
@@ -436,8 +407,6 @@ function totalsOf(root, doc) {
   return new Map([...lines].map(([f, set]) => [f, set.size]));
 }
 
-// jscpdTotals runs jscpd over the base checkout and returns the duplicated lines per file. null
-// when jscpd left no report.
 async function jscpdTotals(ctx, res, root, outDir) {
   fresh(outDir);
   const r = await exec(ctx, res, "jscpd", await jscpdArgs(ctx, outDir), { cwd: root });
@@ -453,7 +422,6 @@ async function viaJscpd(ctx, res, changed) {
   const reportPath = join(outDir, "jscpd-report.json");
   const doc = !r.timedOut && existsSync(reportPath) ? tryJSON(readFileSync(reportPath, "utf8")) : undefined;
   if (!doc) {
-    // The built-in detector takes over; the reader still learns jscpd did not run.
     res.metrics.jscpd_error = r.timedOut ? t("common.timeout", { seconds: ctx.timeoutMs(id) / 1000 }) : firstLine(r.stderr || r.stdout) || `exit ${r.code}`;
     return null;
   }

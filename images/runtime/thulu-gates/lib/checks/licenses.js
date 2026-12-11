@@ -1,7 +1,3 @@
-// licenses: the license of each dependency the diff adds or bumps, from the installed package,
-// the registry or deps.dev. With licenses_allow in .thulu/gates.json a runtime dependency outside
-// the list blocks; with the built-in list it only warns, since the repo never said what it
-// accepts. Unknown licenses warn.
 
 import { join } from "node:path";
 
@@ -14,9 +10,7 @@ import { newResult, settle } from "./common.js";
 
 export const id = "licenses";
 
-// spdxAllowed evaluates an SPDX expression: OR needs one allowed side, AND needs both, and
-// "X WITH exception" counts as X. A slash is OR: crates.io still serves "MIT/Apache-2.0" for
-// crates published before it required SPDX (smallvec 1.6.0, for one).
+// A slash means OR: crates.io still serves pre-SPDX license strings like "MIT/Apache-2.0".
 export function spdxAllowed(expr, allow) {
   const allowed = new Set(allow.map((x) => x.toLowerCase()));
   const tokens = String(expr)

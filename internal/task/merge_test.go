@@ -16,7 +16,6 @@ func TestSetMergeSHA_ConcurrentRepos(t *testing.T) {
 	if err := s.Create(ctx, tk); err != nil {
 		t.Fatal(err)
 	}
-	// The webhooks of a many-repo task land together; none may drop another's SHA.
 	const n = 6
 	var wg sync.WaitGroup
 	for i := range n {

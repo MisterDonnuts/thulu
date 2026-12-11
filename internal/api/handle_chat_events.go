@@ -12,8 +12,8 @@ import (
 )
 
 // SSE is notification only: no replay or Last-Event-ID, the bus drops events for lagging
-// subscribers, and clients refetch over REST on every (re)connect.
-// The bus is in-memory, so events don't cross API replicas.
+// subscribers, and clients refetch over REST on every (re)connect. The bus is in-memory, so events
+// don't cross API replicas.
 func (s *Server) handleChatEvents(w http.ResponseWriter, r *http.Request) {
 	if s.chatBus == nil {
 		writeErrKey(w, r, http.StatusServiceUnavailable, "api.chats.errors.not_configured")

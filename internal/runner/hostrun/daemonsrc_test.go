@@ -23,22 +23,16 @@ import (
 
 const runKey = "oct_run_key_that_must_never_be_stored"
 
-// daemonFake serves a project the way the daemon does: /git/<task>/<name> answers from the daemon's
-// clone, whose task branch is checked out in a worktree of its own, and only to the run's key.
 type daemonFake struct {
 	repo, wt string
 	r        *Runner
 	// Holds every /git/ call until a heartbeat arrives, so a call made without the lease shows up
 	// in gitWithoutBeat instead of depending on how fast the machine is.
-	awaitBeat bool
-	// Fails every fetch while listing the refs still works.
-	failPacks atomic.Bool
-	// Fails every push.
+	awaitBeat  bool
+	failPacks  atomic.Bool
 	failPushes atomic.Bool
-	// Holds every fetch this long (a time.Duration) before serving it.
-	slowPacks atomic.Int64
-	// Tells the job to stop at its next heartbeat.
-	cancel atomic.Bool
+	slowPacks  atomic.Int64
+	cancel     atomic.Bool
 
 	finalPushes atomic.Int32
 
@@ -173,7 +167,6 @@ func (d *daemonFake) job(t *testing.T, branch string, readOnly bool) *job {
 
 func (j *job) project() string { return filepath.Join(j.root, "projects", "app") }
 
-// keyStoredUnder lists the files under dirs that hold the run key.
 func keyStoredUnder(t *testing.T, dirs ...string) []string {
 	t.Helper()
 	var hits []string
@@ -194,8 +187,6 @@ func keyStoredUnder(t *testing.T, dirs ...string) []string {
 	return hits
 }
 
-// Case 27: the machine fetches a Thulu project through /git/ with the run's key, works on the task
-// branch and pushes the work, even of a failed run, to the result branch; the key stays in the env.
 func TestAThuluProjectComesFromTheDaemonAndGoesBackOnTheResultBranch(t *testing.T) {
 	d := newDaemonFake(t)
 	ctx := context.Background()
@@ -234,8 +225,6 @@ func TestAThuluProjectComesFromTheDaemonAndGoesBackOnTheResultBranch(t *testing.
 	}
 }
 
-// Case 28: the next job of the project reuses the mirror and only fetches, so it starts from what the
-// daemon has now; two jobs of one task can hold their copies at once.
 func TestASecondJobReusesTheMirrorAndStartsFromTheNewTip(t *testing.T) {
 	d := newDaemonFake(t)
 	ctx := context.Background()
@@ -259,8 +248,6 @@ func TestASecondJobReusesTheMirrorAndStartsFromTheNewTip(t *testing.T) {
 	}
 }
 
-// Case 29: a read-only run (a mention) reads the task branch, or the default branch when the task has
-// none, and pushes nothing.
 func TestAReadOnlyRunReadsTheTaskBranchOrTheDefault(t *testing.T) {
 	d := newDaemonFake(t)
 	ctx := context.Background()
@@ -286,7 +273,6 @@ func TestAReadOnlyRunReadsTheTaskBranchOrTheDefault(t *testing.T) {
 	}
 }
 
-// A writing run never works on a stale or invented branch: the fetch and the task branch are required.
 func TestAWritingRunNeedsTheFetchAndTheTaskBranch(t *testing.T) {
 	d := newDaemonFake(t)
 	ctx := context.Background()
@@ -309,8 +295,6 @@ func TestAWritingRunNeedsTheFetchAndTheTaskBranch(t *testing.T) {
 	}
 }
 
-// The agent is told to use plain git: in its copy origin is the daemon's /git/, origin/<default> is
-// there to rebase on, and a plain push lands on the result branch with the key from the env.
 func TestTheAgentUsesPlainGitOnAThuluProject(t *testing.T) {
 	d := newDaemonFake(t)
 	ctx := context.Background()
@@ -321,7 +305,6 @@ func TestTheAgentUsesPlainGitOnAThuluProject(t *testing.T) {
 	if got, want := gitIn(t, j.project(), "rev-parse", "origin/main"), gitIn(t, d.repo, "rev-parse", "main"); got != want {
 		t.Errorf("origin/main = %s, want the daemon's default %s", got, want)
 	}
-	// The daemon fetched GitHub meanwhile: its origin/main moved past its local main.
 	gitIn(t, d.repo, "update-ref", "refs/remotes/origin/main",
 		gitIn(t, d.repo, "commit-tree", "-p", "main", "-m", "upstream", "main^{tree}"))
 	agent := func(args ...string) {
@@ -353,8 +336,6 @@ func TestTheAgentUsesPlainGitOnAThuluProject(t *testing.T) {
 	}
 }
 
-// credentialFill asks git in the job's clone what it would send to rawURL. Errors are ignored: a host
-// nobody answers for fails, and that is the point.
 func credentialFill(t *testing.T, j *job, rawURL string) string {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "git", "credential", "fill")
@@ -365,8 +346,6 @@ func credentialFill(t *testing.T, j *job, rawURL string) string {
 	return string(out)
 }
 
-// The agent may leave the task branch. The copy goes with the job, so its HEAD is pushed anyway and
-// the daemon decides whether it fits the task branch.
 func TestWorkOffTheTaskBranchStillReachesTheDaemon(t *testing.T) {
 	d := newDaemonFake(t)
 	ctx := context.Background()
@@ -387,8 +366,6 @@ func TestWorkOffTheTaskBranchStillReachesTheDaemon(t *testing.T) {
 	}
 }
 
-// The default branch comes from the daemon's origin/<default>, which tracks GitHub; its local default
-// is only the fallback for a repo without one.
 func TestTheDefaultBranchIsTheDaemonsOrigin(t *testing.T) {
 	d := newDaemonFake(t)
 	ctx := context.Background()
@@ -403,8 +380,6 @@ func TestTheDefaultBranchIsTheDaemonsOrigin(t *testing.T) {
 	}
 }
 
-// A read-only run falls back to the default branch only when the daemon has no task branch, never
-// because the fetch failed.
 func TestAReadOnlyRunFailsOnAFailedFetch(t *testing.T) {
 	d := newDaemonFake(t)
 	d.failPacks.Store(true)
@@ -415,8 +390,6 @@ func TestAReadOnlyRunFailsOnAFailedFetch(t *testing.T) {
 	}
 }
 
-// The mirror keeps a copy of each task branch it fetched; once the daemon deletes the branch (the task
-// ended), the next fetch drops it.
 func TestTheMirrorDropsBranchesTheDaemonDeleted(t *testing.T) {
 	d := newDaemonFake(t)
 	ctx := context.Background()
@@ -440,8 +413,6 @@ func TestTheMirrorDropsBranchesTheDaemonDeleted(t *testing.T) {
 	}
 }
 
-// Case 53: the lease holds while the job fetches and pushes, not only while the agent runs, and ends
-// once the daemon has the result.
 func TestTheLeaseCoversFetchAndPush(t *testing.T) {
 	d := newDaemonFake(t)
 	d.awaitBeat = true

@@ -1,6 +1,3 @@
-// What the chat looks up while a person writes: the agents that can chat and the tasks a # can
-// name. Both are cached briefly; every chat on the page shares them.
-
 import { t } from "../../i18n";
 import { api } from "../api";
 import type { ChatAgent } from "../chat-drawer";
@@ -56,7 +53,6 @@ export function loadTaskPicks(force = false): Promise<TaskPick[]> {
   if (tasksLoad && !force && Date.now() - tasksAt < TASKS_TTL) return tasksLoad;
   tasksAt = Date.now();
   tasksLoad = (async () => {
-    // /tasks and /stages answer a list (null when empty); /boards answers {boards, default}.
     const [tasks, boards, stages] = await Promise.all([
       api.get<TaskRow[] | null>("/tasks").catch(() => null),
       api.get<{ boards: Board[] | null } | null>("/boards").catch(() => null),
@@ -102,7 +98,6 @@ export function taskChip(id: string): string {
   return chatTaskChipHTML(taskRef(id));
 }
 
-// Tasks waiting on someone first, then the open ones, the finished last.
 export function rankTasks(picks: readonly TaskPick[], query: string): TaskPick[] {
   const q = query.trim().toLowerCase().replace(/^#/, "");
   const rank = (p: TaskPick) =>
@@ -112,7 +107,6 @@ export function rankTasks(picks: readonly TaskPick[], query: string): TaskPick[]
     .sort((a, b) => rank(a) - rank(b));
 }
 
-// The agent's ids written as code become links to the task once the task list is in.
 export function upgradeTaskIDs(root: ParentNode): void {
   root.querySelectorAll("code").forEach((code) => {
     if (code.closest("pre")) return;
@@ -163,7 +157,7 @@ export function rememberAgent(type: string): void {
   try {
     localStorage.setItem(LAST_AGENT_KEY, type);
   } catch {
-    // Private windows refuse storage; the next chat just starts with the first agent.
+    // Private windows refuse storage.
   }
 }
 
@@ -171,9 +165,6 @@ export function agentReady(a: ChatAgentInfo): boolean {
   return a.prompt_ready && a.llm_ready;
 }
 
-// chatTitle is what a row and the header show. A chat keeps the title it was opened with
-// ("Agent" or "Agent · task") until its first message renames it; the avatar already names the
-// agent, so the prefix goes and only the task is left.
 export function chatTitle(c: { title?: string; agent_type: string }): string {
   const title = (c.title ?? "").trim();
   const agent = c.agent_type.charAt(0).toUpperCase() + c.agent_type.slice(1);

@@ -12,13 +12,13 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/browserrun"
 )
 
-// The NetworkPolicy controller (kube-router on k3s) programs a new pod's IP asynchronously; until
-// then the daemon's port refuses the pod for up to a few seconds.
-// wait-network must run before every other init container and sidecar so no pod's first request
-// hits that window.
+// The NetworkPolicy controller programs a new pod's IP asynchronously, and until
+// then the daemon's port refuses the pod: wait-network must run before every other
+// init container and sidecar.
 const waitNetworkContainerName = "wait-network"
 
-// The dispatcher maps this exit code to a NetworkPolicy run-failure hint.
+// ExitNetworkClosed is the wait-network exit code the dispatcher maps to a NetworkPolicy run-failure
+// hint.
 const ExitNetworkClosed = 94
 
 // Far beyond the few seconds kube-router takes; reaching it means the policy is wrong, not slow.

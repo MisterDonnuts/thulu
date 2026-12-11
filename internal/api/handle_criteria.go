@@ -7,7 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// GET /tasks/{id}/criteria: the task's acceptance criteria, in order.
 func (s *Server) handleListCriteria(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.taskRowForCaller(w, r, r.PathValue("id"))
 	if !ok {
@@ -21,8 +20,6 @@ func (s *Server) handleListCriteria(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, nonNil(list))
 }
 
-// PUT /tasks/{id}/criteria {"criteria": [{"key": "AC-1", "text": "..."}]}: replaces the list and
-// rewrites the brief's acceptance-criteria section from it.
 func (s *Server) handleSetCriteria(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Criteria []task.CriterionInput `json:"criteria"`
@@ -51,8 +48,6 @@ func (s *Server) handleSetCriteria(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, nonNil(list))
 }
 
-// POST /tasks/{id}/criteria/approve {"keys": [...]}: a person approves the named criteria, every one
-// when keys is empty. Changing a criterion's text later clears its approval.
 func (s *Server) handleApproveCriteria(w http.ResponseWriter, r *http.Request) {
 	t, author, ok := s.testCaseWriteFor(w, r)
 	if !ok || !signedInPersonOnly(w, r, author, "api.tasks.errors.criteria_approve_person_only") {
@@ -72,15 +67,12 @@ func (s *Server) handleApproveCriteria(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, nonNil(list))
 }
 
-// needKindView is one need kind as GET /test-cases/need-kinds serves it: the catalog entry plus
-// its title and help in the caller's language.
 type needKindView struct {
 	task.NeedKind
 	Title string `json:"title"`
 	Help  string `json:"help"`
 }
 
-// GET /test-cases/need-kinds: what a blocked case can need from a person, hardest to get first.
 func (s *Server) handleListNeedKinds(w http.ResponseWriter, r *http.Request) {
 	locale := i18n.RequestLocale(r)
 	kinds := task.NeedKinds()

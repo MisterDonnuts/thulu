@@ -57,9 +57,7 @@ type ExecSpec struct {
 	ContainerID string
 	Env         []string
 	Stdin       string
-	// Stdout, when set, gets the engine's output as it is printed; a backend that cannot stream
-	// leaves it alone and returns it all in ExecOutput.Stdout.
-	Stdout io.Writer
+	Stdout      io.Writer
 }
 
 type ExecOutput struct {

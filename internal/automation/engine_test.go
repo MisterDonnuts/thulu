@@ -653,8 +653,6 @@ steps:
 	}
 }
 
-// A deploy event moves the task its payload names. A move a pending approval holds is reported as
-// gated and does not fail the run; it emits no item.
 func TestEngine_MoveStepMovesOrReportsTheGate(t *testing.T) {
 	h := newHarness(t)
 	h.tasks.held["task-9"] = "Deploy to production"
@@ -710,8 +708,6 @@ steps:
 	}
 }
 
-// A move into a stage with an agent wakes it, so it spends the daily agent budget like a task or a
-// mention does; once spent, the next such move is refused and the run stops as skipped.
 func TestEngine_MoveStepSpendsTheAgentBudget(t *testing.T) {
 	h := newHarness(t)
 	h.tasks.moveAgents["task-1"] = "reviewer"

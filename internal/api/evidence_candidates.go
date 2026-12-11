@@ -13,8 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// The task key people say ("SHOP-3043") is the title's prefix when it has one; else the short id the
-// web shows.
 var taskKeyPrefix = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,9}-\d+`)
 
 func taskKeyOf(t *task.Task) string {
@@ -38,9 +36,6 @@ func (s *Server) evidenceTaskRef(ctx context.Context, taskID string) (string, st
 	return taskKeyOf(t), t.BoardID
 }
 
-// kickCandidates generates a task's candidates off the request: both the merge and the move to Done
-// call it. A later call adds only test cases the earlier ones did not see, and checks on main again
-// those whose check could not run.
 func (s *Server) kickCandidates(ctx context.Context, taskID string) {
 	if s.evidenceStore == nil || s.taskStore == nil {
 		return
@@ -100,10 +95,6 @@ func (s *Server) generateCandidates(ctx context.Context, taskID string) error {
 	return tx.Commit()
 }
 
-// withUncheckedOnMain adds to the new candidates the task's older ones still waiting for a decision
-// whose main check did not run. Re-entering Done, or the merge after a move to Done, checks them again:
-// the reason they carry may predate the merge, a Sandbox set up since, or a fix to how it is worded.
-// A candidate appears once, and one with a main batch queued or a result is left alone.
 func (s *Server) withUncheckedOnMain(ctx context.Context, ws, taskID string, created []evidence.Candidate) ([]evidence.Candidate, error) {
 	ids, err := s.uncheckedOnMainIDs(ctx, ws, taskID)
 	if err != nil {
@@ -142,7 +133,6 @@ func (s *Server) uncheckedOnMainIDs(ctx context.Context, ws, taskID string) ([]s
 	return ids, rows.Err()
 }
 
-// verifyOnMain runs candidates not yet checked twice on the project's Sandbox at the default branch.
 func (s *Server) verifyOnMain(ctx context.Context, t *task.Task, projectID string, merged bool, cands []evidence.Candidate) {
 	var ids, caseIDs []string
 	for i := range cands {
@@ -180,9 +170,6 @@ func (s *Server) verifyOnMain(ctx context.Context, t *task.Task, projectID strin
 	logx.Warn(s.evidenceStore.MarkMainPending(ctx, ids, b.ID), "api.evidence.log.candidates_failed", "task", t.ID)
 }
 
-// mainNotRunWhy says why the project's Sandbox cannot check candidates on main, "" when it can. Only a
-// project with no Sandbox environment is "no_sandbox"; one that has it but cannot start it gives the
-// reason its Entornos card shows, so the two never disagree.
 func mainNotRunWhy(envErr error, canQueue bool, info *evidence.SandboxInfo) string {
 	switch {
 	case envErr != nil && apperr.KindOf(envErr) == apperr.KindNotFound:
@@ -197,7 +184,6 @@ func mainNotRunWhy(envErr error, canQueue bool, info *evidence.SandboxInfo) stri
 	return evidence.MainWhySandboxUnavailable
 }
 
-// onEvidenceBatchHandled runs once per closed batch.
 func (s *Server) onEvidenceBatchHandled(ctx context.Context, b *evidence.Batch) {
 	if b.Trigger == evidence.TriggerCandidate {
 		logx.Warn(s.evidenceStore.OnMainBatch(ctx, b), "api.evidence.log.candidates_failed", "task", b.TaskID)

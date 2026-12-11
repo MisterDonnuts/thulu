@@ -12,7 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// The process table is readable here: a runner may take runs.
 const procTableSupported = true
 
 var procFS = os.DirFS("/proc")
@@ -55,8 +54,6 @@ func lookupProc(pid int) (procInfo, bool) {
 	return p, true
 }
 
-// procEnv reads /proc/<pid>/environ, the environment the process started with. See procOS.env for
-// what it cannot see.
 func procEnv(pid int) ([]string, error) {
 	b, err := fs.ReadFile(procFS, strconv.Itoa(pid)+"/environ")
 	if err != nil {
@@ -71,7 +68,6 @@ func procEnv(pid int) ([]string, error) {
 	return env, nil
 }
 
-// procCwds reads /proc/<pid>/cwd of each pid.
 func procCwds(_ context.Context, pids []int) map[int]string {
 	cwds := map[int]string{}
 	for _, pid := range pids {
@@ -82,7 +78,6 @@ func procCwds(_ context.Context, pids []int) map[int]string {
 	return cwds
 }
 
-// machineBootTime reads btime, the boot time in seconds since the epoch, from /proc/stat.
 func machineBootTime() (time.Time, bool) {
 	b, err := fs.ReadFile(procFS, "stat")
 	if err != nil {
@@ -98,10 +93,8 @@ func machineBootTime() (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// USER_HZ, the unit of /proc/<pid>/stat's starttime: 100 on every Linux the runner supports.
 const clockTicks = 100
 
-// startUnits is t in procInfo.Start's unit here: clock ticks since boot; 0 before it.
 func startUnits(t time.Time) int64 {
 	boot, ok := machineBootTime()
 	if !ok || !t.After(boot) {

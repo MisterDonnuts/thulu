@@ -40,9 +40,8 @@ function allowedHosts(take, baseUrls) {
 }
 
 /**
- * The steps a replay means to judge: every verify, and every a11y step, named or not. An a11y step
- * that threw (axe failed, its scope matched nothing) has no verdict, and without it here the run
- * would read as passed on its other checks.
+ * Every verify and a11y step a replay means to judge. An a11y step that threw has no verdict, and
+ * without it here the run would read as passed on its other checks.
  * @returns {{ step: number, case: string }[]}
  */
 export function plannedChecks(steps) {
@@ -61,7 +60,6 @@ async function playOnce(take, steps, { baseUrl, badge, pace, secrets, dir, hosts
   });
   try {
     const page = await context.newPage();
-    // The writes the replay sends decide whether the case may also run in production.
     const requests = requestsFor(page);
     // Both sides of a before/after get the same profile, applied before the first navigation.
     await throttleContext(context, profile);
@@ -90,8 +88,6 @@ async function playOnce(take, steps, { baseUrl, badge, pace, secrets, dir, hosts
 }
 
 /**
- * Replay a parsed take and produce a bundle. With compareBaseUrl, the take runs
- * twice and the bundle is a side-by-side video.
  * @param {object} take parsed (schema.parseTake)
  * @param {{ library: object, secrets?: Record<string,string>, baseUrl?: string, compareBaseUrl?: string,
  *           labels?: [string, string], pace?: number, allowSideEffects?: boolean }} opts

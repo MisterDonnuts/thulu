@@ -109,7 +109,6 @@ describe("Corridas", () => {
     expect(filterTagHTML(p, [], names)).toContain("deleted collection");
     const orphan = batch({ collection_id: "c9", collection_name: "" });
     expect(filterTagHTML(p, [orphan])).toContain("deleted collection");
-    // The list failed and nothing ran: nothing says it is gone.
     expect(filterTagHTML(p, [], { environments: new Map() })).toContain("Collection");
     expect(filterTagHTML(p, [], { environments: new Map() })).not.toContain("deleted");
   });

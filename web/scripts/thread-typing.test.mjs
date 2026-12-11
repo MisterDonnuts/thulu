@@ -10,8 +10,6 @@ const css = readFileSync(
   "utf8",
 );
 
-// Mirrors threadHTML() in pages/tasks.astro: the typing slot sits in the replies box, which
-// carries is-empty while the thread has no replies.
 function thread(typing) {
   document.body.innerHTML = `<div class="activity"><article class="cm cm-thread">
     <div class="act-c">root</div>

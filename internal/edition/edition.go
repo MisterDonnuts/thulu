@@ -18,8 +18,6 @@ const (
 	Enterprise = "ee"
 )
 
-// CommunitySeats is the team size up to which Thulu asks for nothing (docs/ee-licensing.md).
-// Nothing enforces it: the members page only tells an admin when an install has more.
 const CommunitySeats = 4
 
 type Status struct {
@@ -27,19 +25,14 @@ type Status struct {
 	Licensee  string
 	Features  []string
 	ExpiresAt time.Time
-	// Seats is the number of people the license covers; 0 means it does not say.
-	Seats int
+	Seats     int
 }
 
-// License is what ee/ installs once it has checked OCTOPUS_LICENSE_KEY. Without ee/, or without a
-// valid license, nothing is installed and the core runs as Community.
 type License interface {
 	Status() Status
 	Has(Feature) bool
 }
 
-// Activate is set by ee/. The daemon calls it once at startup; it reads the license, installs it
-// with SetLicense when it is valid, and returns the line to log.
 var Activate func() string
 
 var (
@@ -49,8 +42,6 @@ var (
 	loaded   string
 )
 
-// Load runs Activate once per process, for the daemon and for CLI commands that check a feature,
-// and returns the line it logged.
 func Load() string {
 	loadOnce.Do(func() {
 		if Activate != nil {

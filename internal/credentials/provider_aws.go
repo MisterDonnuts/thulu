@@ -59,8 +59,6 @@ func (p *awsProvider) Introspect(ctx context.Context, _ string, payload map[stri
 		return Introspection{}, apperr.Invalid("credentials.errors.aws_keys_required")
 	}
 
-	// The access key id is public by design (it travels in every signature), so it is safe as the
-	// hint.
 	out := Introspection{Hint: creds.AccessKeyID}
 
 	arn, err := awsCallerIdentity(ctx, creds)
@@ -77,7 +75,6 @@ func (p *awsProvider) Introspect(ctx context.Context, _ string, payload map[stri
 	out.Identity = arn
 
 	var notes []string
-	// GetCallerIdentity does not report when temporary credentials expire, so ExpiresAt stays zero.
 	if creds.SessionToken != "" {
 		notes = append(notes, i18n.Text("credentials.notes.temporary_credentials"))
 	}

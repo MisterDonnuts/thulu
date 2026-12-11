@@ -17,13 +17,11 @@ import (
 )
 
 type RunnerPlan struct {
-	Enabled bool     `json:"enabled"`
-	Service bool     `json:"service,omitempty"`
-	Folders []string `json:"folders,omitempty"`
-	// MachineProfile creates the "Login on a machine" profile for this runner as Claude Code's
-	// default, so runs pay with this machine's claude session.
-	MachineProfile bool `json:"machine_profile,omitempty"`
-	InstallClaude  bool `json:"-"`
+	Enabled        bool     `json:"enabled"`
+	Service        bool     `json:"service,omitempty"`
+	Folders        []string `json:"folders,omitempty"`
+	MachineProfile bool     `json:"machine_profile,omitempty"`
+	InstallClaude  bool     `json:"-"`
 }
 
 type hostTool struct {
@@ -53,7 +51,6 @@ var lookTools = func(ctx context.Context) []hostTool {
 	return out
 }
 
-// claudeLogin reads the session the runner's probe would report.
 var claudeLogin = func(ctx context.Context) (loggedIn bool, email string, ok bool) {
 	st := hostrun.ProbeEngine(ctx, engineClaude)
 	return st.LoggedIn, st.Email, st.Installed && st.Error == ""
@@ -64,7 +61,6 @@ var npmPresent = func() bool {
 	return err == nil
 }
 
-// Docker only: a Kubernetes daemon has runners off (OCTOPUS_RUNNERS).
 func (iv *Interviewer) askRunner() error {
 	if iv.Cfg.Mode != ModeDocker {
 		return nil
@@ -110,7 +106,6 @@ func (iv *Interviewer) askRunner() error {
 	return iv.askRunnerService()
 }
 
-// checkRunnerHost reports whether claude is installed or about to be.
 func (iv *Interviewer) checkRunnerHost() (bool, error) {
 	iv.P.narrate("initwizard.cli.runner_host_check")
 	var missing []string
@@ -176,8 +171,6 @@ func (iv *Interviewer) checkRunnerHost() (bool, error) {
 	return yes, nil
 }
 
-// askMachineProfile offers this machine's claude session as Claude Code's default. The default
-// answer is yes unless the person just gave a Claude key, which would otherwise lose the default.
 func (iv *Interviewer) askMachineProfile() error {
 	if !slices.Contains(iv.Cfg.Engines, engineClaude) {
 		return nil
@@ -287,8 +280,6 @@ func (w *run) setupRunner(ctx context.Context, client *APIClient) {
 		w.deferRunner(apperr.Text(err))
 		return
 	}
-	// Allowed as well as mapped: the dashboard then shows them, and other repos the person adds
-	// under them, in New project.
 	if len(plan.Folders) > 0 {
 		if err := hostrun.Allow(path, plan.Folders); err != nil {
 			w.warn(apperr.Text(err))
@@ -345,8 +336,6 @@ func (w *run) addRunnerFolder(ctx context.Context, client *APIClient, path strin
 	}
 }
 
-// addMachineProfile keeps a Claude Code profile already on this runner (a rerun) instead of adding
-// a second one.
 func (w *run) addMachineProfile(ctx context.Context, client *APIClient, cfg *hostrun.Config) {
 	name := i18n.Text("initwizard.labels.machine_profile_name", "runner", cfg.Name)
 	err := w.task(ctx, i18n.Text("initwizard.tasks.runner_machine_profile", "name", name), func(ctx context.Context) error {

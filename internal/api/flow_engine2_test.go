@@ -35,7 +35,6 @@ func flowFlagsOf(t *testing.T, rig *runScopeRig, id string) []string {
 	return got.FlowFlags
 }
 
-// The surface decides which stages run, so only the stage that writes the spec may send flags.yaml.
 func TestFlagsImport_OnlyAnIngestFlagsStageSetsTheSurface(t *testing.T) {
 	t.Parallel()
 	rig := newRunScopeRig(t)
@@ -93,7 +92,6 @@ func TestTaskPatch_FlowFlagsArePersonOnly(t *testing.T) {
 	if got := flowFlagsOf(t, rig, rig.a); !reflect.DeepEqual(got, []string{"perf"}) {
 		t.Errorf("flow_flags = %v, want [perf]", got)
 	}
-	// An empty list is a set surface that skips every conditional stage, not NULL.
 	if w := patchJSONAuth(t, rig.h, path, rig.token, map[string]any{"flow_flags": []string{}}); w.Code != http.StatusOK {
 		t.Fatalf("person PATCH [] = %d: %s", w.Code, w.Body.String())
 	}
@@ -153,8 +151,6 @@ func TestLockedTests_UploadAndRead(t *testing.T) {
 	}
 }
 
-// The brief tells a stage what its flow flags mean before the run, not after: the surface only on a
-// board with conditional stages, the lock in a lock_tests stage, and the locked files elsewhere.
 func TestBrief_SaysWhatTheFlowExpects(t *testing.T) {
 	t.Parallel()
 	rig := newRunScopeRig(t)

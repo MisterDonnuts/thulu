@@ -26,8 +26,6 @@ export function chatMd(text: string, opts?: MdOptions): string {
     if (fences % 2) inFence = !inFence;
   }
   for (let i = 0; i < lines.length - 1; i++) {
-    // md() runs inline rules line by line, so a mark placed after a trailing space lands in text,
-    // never inside a URL or attribute.
     if (para[i] && para[i + 1]) lines[i] += " " + BR;
   }
   const html = md(lines.join("\n"), opts);

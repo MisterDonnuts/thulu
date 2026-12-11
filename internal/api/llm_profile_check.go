@@ -83,7 +83,6 @@ func (s *Server) checkProfileKey(ctx context.Context, desc engineDescriptor, p *
 }
 
 func (s *Server) recordProfileKeyCheck(ctx context.Context, desc engineDescriptor, p *secrets.LLMProfile, rawKey string) *secrets.LLMProfile {
-	// A machine profile holds no key: its login lives in the machine's CLI.
 	if p.RunnerID != "" {
 		return p
 	}

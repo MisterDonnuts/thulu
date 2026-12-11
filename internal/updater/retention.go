@@ -12,8 +12,8 @@ import (
 )
 
 // Same rule as deploy/backup.sh (keep in sync): keep the newest N regardless of age, so a rarely
-// updated install never ends with no snapshot.
-// Covers both octopus_<YYYYMMDD_HHMMSS>.tar.gz (backup.sh) and .sql (in-container pg_dump).
+// updated install always has a snapshot. Covers octopus_<YYYYMMDD_HHMMSS>.tar.gz and .sql
+// snapshots.
 const (
 	EnvBackupKeep     = "OCTOPUS_BACKUP_KEEP"
 	DefaultBackupKeep = 5
@@ -25,7 +25,6 @@ type BackupFile struct {
 	ModTime time.Time
 }
 
-// Zero is refused on purpose: skipping snapshots is -no-backup's job.
 func BackupKeep(getenv func(string) string) int {
 	n, err := strconv.Atoi(strings.TrimSpace(getenv(EnvBackupKeep)))
 	if err != nil || n < 1 {
@@ -98,8 +97,6 @@ func spared(path string, pinned []string) bool {
 	return false
 }
 
-// Applied inside retention so every caller, `thulu gc` included, spares them: a kept version
-// without its snapshot cannot be returned to.
 func keptSnapshotPaths(dir string) []string {
 	state, err := LoadState(filepath.Dir(dir))
 	if err != nil || state == nil {
@@ -108,7 +105,6 @@ func keptSnapshotPaths(dir string) []string {
 	return keptSnapshots(filepath.Dir(dir), state.Kept)
 }
 
-// The state file holds whatever path the backup step printed, relative or absolute.
 func samePath(a, b string) bool {
 	if filepath.Clean(a) == filepath.Clean(b) {
 		return true

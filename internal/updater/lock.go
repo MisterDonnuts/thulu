@@ -59,9 +59,9 @@ func acquireLock(root, operator string, now time.Time) (release func(), err erro
 	return nil, apperr.Conflict("updater.errors.lock_not_taken", "file", LockFile)
 }
 
-// The guard file keeps two runs that both saw the lock stale from both removing it (the second
-// would delete the lock the first just took).
-// Under the guard the lock is re-read and removed only if it is still the stale one.
+// The guard file stops two runs that both saw the lock stale from both removing it (the second
+// would delete the lock the first just took). Under the guard the lock is re-read and removed only
+// if it is still the stale one.
 func removeStale(path string, stale lockInfo) bool {
 	guard := path + ".takeover"
 	g, err := os.OpenFile(guard, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) //nolint:gosec // fixed name under the install root

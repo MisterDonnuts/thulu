@@ -435,8 +435,8 @@ func (h *Handler) handleRevokeAllSessions(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// The version bump also killed the caller's access token, so re-issue for this device.
-	// Tokens go in the body only for Authorization-header callers, never cookie sessions.
+	// The version bump also killed the caller's access token, so re-issue for this device. Tokens
+	// go in the body only for Authorization-header callers, never cookie sessions.
 	_, cookieSession := bearerCredential(r)
 	resp := map[string]any{"status": "ok"}
 	if user, err := h.store.GetUserByID(r.Context(), claims.UserID); err == nil && user != nil {
@@ -547,9 +547,8 @@ func (h *Handler) isOperatorAdmin(ctx context.Context, userID string) bool {
 	return err == nil && roleAtLeast(role, RoleAdmin)
 }
 
-// Checks the caller's role in the target workspace, not the JWT's.
-// API keys must pass all four checks; each was once missing and let any key make itself admin
-// anywhere.
+// Checks the caller's role in the target workspace, not the JWT's. API keys must pass all four
+// checks, or a key could make itself admin anywhere.
 func (h *Handler) requireWorkspaceRole(w http.ResponseWriter, r *http.Request, wsID string,
 	minRole Role, perm Permission) bool {
 	ctx := r.Context()
@@ -624,8 +623,8 @@ func (h *Handler) handleAddMember(w http.ResponseWriter, r *http.Request) {
 		apperr.WriteJSON(w, r, http.StatusBadRequest, apperr.Invalid("auth.errors.member_role_invalid", "role", req.Role))
 		return
 	}
-	// workspaces.owner_id names the only owner: adding an owner is only a hand-over from the
-	// `thulu init` placeholder (owner_handoff.go).
+	// workspaces.owner_id names the only owner: adding an owner is only a hand-over from the `thulu
+	// init` placeholder (owner_handoff.go).
 	if req.Role == RoleOwner {
 		if err := h.callerMayGrantOwner(r, wsID); err != nil {
 			apperr.WriteJSON(w, r, apperr.Status(err), err)
@@ -712,8 +711,8 @@ func (h *Handler) handleUpdateMemberRole(w http.ResponseWriter, r *http.Request)
 	}
 
 	// Owner changes only via transfer: granting owner here makes an owner workspaces.owner_id
-	// doesn't know, and the owner's own row is fixed.
-	// A failed workspace lookup refuses, so a DB hiccup can't let an admin demote the owner.
+	// doesn't know, and the owner's own row is fixed. A failed workspace lookup refuses, so a DB
+	// hiccup can't let an admin demote the owner.
 	if req.Role == RoleOwner {
 		apperr.WriteJSON(w, r, http.StatusForbidden, apperr.Forbidden("auth.errors.owner_not_grantable_on_update"))
 		return
@@ -936,7 +935,6 @@ func (h *Handler) devSessionKeyWorkspace(w http.ResponseWriter, r *http.Request)
 	return "", sole, RoleOwner, true
 }
 
-// Listing needs keys:write too: the list is the workspace's credential inventory.
 func keyManagementDenial(r *http.Request) error {
 	ctx := r.Context()
 	if !IsAPIKeyAuthed(ctx) {
@@ -1026,8 +1024,8 @@ func resolveGrant(req createAPIKeyRequest, workspaceID string, callerRole Role, 
 		return KeyGrant{}, apperr.Invalid("auth.errors.permissions_required",
 			"permissions", joinPermissions(AllPermissions()), "presets", strings.Join(PresetNames(), ", "))
 	}
-	// Capping the role alone let a key holding only keys:write mint one with every permission its
-	// role reaches.
+	// Capping the role alone would let a key holding only keys:write mint one with every permission
+	// its role reaches.
 	if callerPerms != nil {
 		if extra := permissionsBeyond(perms, callerPerms); len(extra) > 0 {
 			return KeyGrant{}, apperr.Forbidden("auth.errors.permissions_beyond_caller", "permissions", joinPermissions(extra))

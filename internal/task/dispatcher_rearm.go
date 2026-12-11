@@ -10,40 +10,29 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// LiveTaskAgent is an agent run whose container (or pod) still runs. StartedAt comes from the
-// runtime, so a deadline survives a daemon restart.
 type LiveTaskAgent struct {
 	ExitedTaskAgent
 	StartedAt time.Time
 }
 
-// LiveRunScanner lists the runs still alive. A launcher that cannot list them leaves their exits to
-// Reconcile.
 type LiveRunScanner interface {
 	ScanLiveTaskAgents(ctx context.Context) ([]LiveTaskAgent, error)
 }
 
-// ErrLiveScanUnsupported is what a wrapping launcher answers when the launcher it wraps cannot list
-// live runs.
 var ErrLiveScanUnsupported = errors.New("live run scan unsupported") //i18n:ignore sentinel compared with errors.Is, never shown
 
 // ExitWatchCanceler drops an exit callback. A run that exited between the scan and the callback's
-// registration lost its exit event; the callback would wait forever and hide the run from Reconcile.
+// registration lost its exit event; the callback would wait forever and hide the run from
+// Reconcile.
 type ExitWatchCanceler interface {
 	CancelExitWatch(containerID string)
 }
 
-// SandboxReaper kills, inside a task's sandbox, what a run left running there: a dev server started
-// in the background, a watcher, a copy of the repo being served. ReapAll also kills what carries no
-// run at all, and runs only when no run of the sandbox's group is alive.
 type SandboxReaper interface {
 	ReapRun(ctx context.Context, ownerID, instanceID string) error
 	ReapAll(ctx context.Context, ownerID string) error
 }
 
-// RearmLiveRuns gives the runs a restart found alive back what the restart took from them: the exit
-// callback, which lived in memory, and the deadline, which was a timer. Without them a run that
-// ends after the restart is never finished, and one that hangs runs forever.
 func (d *Dispatcher) RearmLiveRuns(ctx context.Context) {
 	scanner, ok := d.launcher.(LiveRunScanner)
 	if !ok {
@@ -73,7 +62,6 @@ func (d *Dispatcher) rearmRun(ctx context.Context, run LiveTaskAgent) bool {
 	}
 	t, err := d.store.GetRow(ctx, taskID)
 	if err != nil {
-		// A run of a deleted task: the janitor removes its container after the orphan grace.
 		return false
 	}
 	stop := d.rearmDeadline(ctx, t.WorkspaceID, taskID, run)
@@ -100,8 +88,6 @@ func (d *Dispatcher) rearmRun(ctx context.Context, run LiveTaskAgent) bool {
 	return true
 }
 
-// The deadline counts from the run's start, not from the restart. One already past kills the run
-// now; its exit callback, armed just after, finishes it.
 func (d *Dispatcher) rearmDeadline(ctx context.Context, workspaceID, taskID string, run LiveTaskAgent) (stop func()) {
 	if d.runDeadline == nil || run.StartedAt.IsZero() {
 		return func() {}
@@ -130,9 +116,6 @@ func (d *Dispatcher) rearmDeadline(ctx context.Context, workspaceID, taskID stri
 	return func() { timer.Stop() }
 }
 
-// reapRunSandbox kills what the run left in its task's sandbox, and, once no run of the sandbox's
-// group is alive, everything else the sandbox still runs outside init_run. It runs on every end of a
-// run: its exit callback, a replay after a restart, a stop.
 func (d *Dispatcher) reapRunSandbox(ctx context.Context, taskID, instanceID string) {
 	reaper, ok := d.sandbox.(SandboxReaper)
 	if !ok || reaper == nil {
@@ -140,7 +123,6 @@ func (d *Dispatcher) reapRunSandbox(ctx context.Context, taskID, instanceID stri
 	}
 	t, err := d.store.GetRow(ctx, taskID)
 	if err != nil {
-		// A deleted task's teardown destroyed its sandbox.
 		return
 	}
 	owner := t.SandboxRootID()
@@ -152,9 +134,6 @@ func (d *Dispatcher) reapRunSandbox(ctx context.Context, taskID, instanceID stri
 	logx.Warn(reaper.ReapAll(ctx, owner), "task.log.sandbox_reap_all_failed", "task", owner)
 }
 
-// groupHasLiveRun reports whether a run other than except still works on the sandbox group of
-// owner. When it cannot tell, it says yes: killing a live run's server is worse than leaving a
-// leftover to the next run's end.
 func (d *Dispatcher) groupHasLiveRun(ctx context.Context, owner, except string) bool {
 	if scanner, ok := d.launcher.(LiveRunScanner); ok {
 		live, err := scanner.ScanLiveTaskAgents(ctx)
@@ -184,8 +163,6 @@ func (d *Dispatcher) groupHasLiveRun(ctx context.Context, owner, except string) 
 	return d.groupRunAlive(ctx, owner, except)
 }
 
-// groupRunAlive asks about the current run of each task of the group. A mention's run is not one of
-// them.
 func (d *Dispatcher) groupRunAlive(ctx context.Context, owner, except string) bool {
 	root, err := d.store.GetRow(ctx, owner)
 	if err != nil {

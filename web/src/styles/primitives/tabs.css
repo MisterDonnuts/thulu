@@ -44,7 +44,7 @@
 .tab[aria-selected="true"] .ico {
   color: var(--accent);
 }
-/* The strip scrolls and clips outlines outside its children, so the focus ring goes inside the tab. */
+/* The strip scrolls and clips outlines outside its children, so the focus ring goes inside. */
 .tab:focus-visible {
   outline-offset: calc(-1 * var(--tab-line));
 }

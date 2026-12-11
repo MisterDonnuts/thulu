@@ -14,9 +14,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/entitlements"
 )
 
-// MeteredPods lists every pod in the tenant namespaces with the time its containers ran: agents,
-// auditors, chats and Evidence runners (launched here) and sandboxes (launched by internal/sandbox).
-// The workspace comes from the pod's label, or from the namespace's tenant label for pods without one.
+// MeteredPods lists every pod in the tenant namespaces with the time its containers ran.
 func (r *Runtime) MeteredPods(ctx context.Context) ([]entitlements.PodSample, error) {
 	namespaces, err := r.client.CoreV1().Namespaces().List(ctx, metav1.ListOptions{
 		LabelSelector: LabelPlane + "=" + planeValue,

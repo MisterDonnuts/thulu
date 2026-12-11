@@ -23,7 +23,6 @@ func TestEnvironments(t *testing.T) {
 	}
 }
 
-// The script runs in Linux containers only; this checks bash can parse it.
 func TestScriptParses(t *testing.T) {
 	bash, err := exec.LookPath("bash")
 	if err != nil {

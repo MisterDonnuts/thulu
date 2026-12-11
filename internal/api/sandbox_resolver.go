@@ -16,9 +16,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Mirrors the dispatcher's mount logic so the sandbox sees the same worktrees and paths as the
-// agent.
-// Unknown tasks error instead of getting a container; covers tasks deleted while a session is live.
+// Mirrors the dispatcher's mount logic; keep both in sync so the sandbox sees the agent's worktrees
+// and paths.
 func (s *Server) resolveTaskWorkspace(ctx context.Context, taskID string) (string, string, string, map[string]string, error) {
 	if s.taskStore == nil || s.projectStore == nil {
 		return taskID, "", "", nil, nil
@@ -27,8 +26,8 @@ func (s *Server) resolveTaskWorkspace(ctx context.Context, taskID string) (strin
 	if err != nil || t == nil {
 		return "", "", "", nil, apperr.NotFound("api.sandbox.errors.task_id_not_found", "task", taskID)
 	}
-	// A finished task gave its sandbox up on entering the stage; a call now would build a new one
-	// that only the idle eviction removes.
+	// A finished task released its sandbox; a call now would build a new one that only idle
+	// eviction removes.
 	if s.taskStore.InTerminalStage(t) {
 		return "", "", "", nil, apperr.Precondition("api.sandbox.errors.task_finished", "task", taskID, "stage", t.Stage)
 	}
@@ -54,9 +53,6 @@ func (s *Server) resolveTaskWorkspace(ctx context.Context, taskID string) (strin
 	return owner.ID, "", owner.WorkspaceID, projects, nil
 }
 
-// sandboxGatesProfile is the gate profile file for the task's sandbox: the profiles of the sandbox
-// owner's projects, under the directory names the sandbox mounts them by (the ones
-// resolveTaskWorkspace gives). A run of a subtask uses its parent's sandbox, and so its projects.
 func (s *Server) sandboxGatesProfile(ctx context.Context, taskID string) []byte {
 	if s.taskStore == nil || s.projectStore == nil {
 		return nil
@@ -78,8 +74,6 @@ func (s *Server) sandboxGatesProfile(ctx context.Context, taskID string) []byte 
 		}
 		name := filepath.Base(proj.Path)
 		if proj.Path == "" {
-			// Code on a runner's machine has no mount here; with a single project thulu-gates applies
-			// the entry wherever the agent put the code.
 			name = proj.Name
 		}
 		byName[name] = string(proj.GatesProfile)
@@ -107,7 +101,7 @@ func (s *Server) recordSandboxPreview(ctx context.Context, taskID string, info s
 
 type sandboxAuthorizer struct{ s *Server }
 
-// One refusal for "no such task" and "not your task" so the gateway can't probe other tenants' task
+// One error for "no such task" and "not your task" so the gateway can't probe other tenants' task
 // ids.
 var errSandboxTaskNotFound error = apperr.NotFound("api.sandbox.errors.task_not_found")
 
@@ -163,7 +157,7 @@ func sandboxOwnerID(t *task.Task) string {
 	return t.ID
 }
 
-// RunInstance comes from the run key, never from the request: a run cannot pass for another one.
+// RunInstance comes from the run key, never from the request, so a run cannot pass for another one.
 func (sandboxAuthorizer) RunInstance(r *http.Request) string {
 	return auth.APIKeyRunScope(r.Context()).Instance
 }
@@ -172,8 +166,6 @@ func (sandboxAuthorizer) Principal(r *http.Request) string {
 	return callerPrincipal(r)
 }
 
-// API keys bind by key hash; sessions by user and workspace, because the access token rotates every
-// few minutes while an SSE stream stays open longer.
 func callerPrincipal(r *http.Request) string {
 	ctx := r.Context()
 	if auth.IsAPIKeyAuthed(ctx) {

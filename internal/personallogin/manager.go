@@ -56,8 +56,6 @@ const (
 
 var promptGrace = 10 * time.Second
 
-// StaleAfter is the age past which a login container belongs to no flow: the flow's timer removes it
-// at flowTTL, and only a daemon that died before then leaves it behind.
 const StaleAfter = flowTTL + time.Minute
 
 type Config struct {
@@ -80,8 +78,6 @@ func NewManager(cfg Config) *Manager {
 
 type flowKey struct{ user, engine string }
 
-// Phase is where an open sign-in is. Preparing covers everything before the CLI prints its link:
-// pulling the image, creating the volume and, the first time, installing the CLI (several seconds).
 type Phase string
 
 const (
@@ -129,10 +125,9 @@ type FlowState struct {
 	Err   error
 }
 
-// A volume alone is not a login: it exists before the code is pasted, or stays empty after a
-// restart mid-login.
-// A pending login reads as not connected, which also keeps runs off a volume the login container is
-// writing.
+// A volume alone is not a login: it exists before the code is pasted and may stay empty after a
+// restart. A pending login reads as not connected, which keeps runs off a volume the login
+// container is writing.
 func (m *Manager) Volume(ctx context.Context, userID, engineName string) (string, bool) {
 	if m.pending(userID, engineName) {
 		return "", false
@@ -206,8 +201,6 @@ func (m *Manager) Status(ctx context.Context, userID, engineName string) (Status
 	return st, nil
 }
 
-// Begin opens a sign-in and returns at once; the preparation runs on its own and Flow reports it.
-// A sign-in already open for this person and engine is closed first.
 func (m *Manager) Begin(ctx context.Context, userID, engineName string) error {
 	pl, err := loginOf(engineName)
 	if err != nil {
@@ -234,7 +227,6 @@ func (m *Manager) Begin(ctx context.Context, userID, engineName string) error {
 
 func (m *Manager) prepare(key flowKey, f *flow, pl *engine.PersonalLogin) {
 	ctx := f.ctx
-	// Cleanup must still run once the flow is cancelled, so it drops the cancel but keeps the values.
 	cleanup := context.WithoutCancel(ctx)
 	fail := func(err error) {
 		m.mu.Lock()
@@ -319,7 +311,6 @@ func (f *flow) set(fn func()) bool {
 	return true
 }
 
-// Flow reports this person's open sign-in. A failed preparation is reported once, then forgotten.
 func (m *Manager) Flow(userID, engineName string) FlowState {
 	key := flowKey{userID, engineName}
 	m.mu.Lock()

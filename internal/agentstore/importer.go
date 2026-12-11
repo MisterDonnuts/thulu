@@ -89,7 +89,6 @@ func (s *Store) importAgents(ctx context.Context, tenant, root, actor string, as
 			st.skip("agents/"+name, apperr.NotFound("agentstore.errors.no_agent_service"))
 			continue
 		}
-		// Dir points into the import tree, which is deleted afterwards; never store it.
 		at.Dir = ""
 		if _, putErr := s.PutAgent(ctx, tenant, Agent{AgentType: at, IsTemplate: asTemplates}, actor); putErr != nil {
 			return putErr
@@ -205,8 +204,6 @@ func regularFiles(dir string) ([]string, error) {
 			return walkErr
 		}
 		if d.IsDir() {
-			// runs/ holds run artifacts (session logs, generated prompts) that grew to hundreds of
-			// MB; never import it.
 			if d.Name() == "runs" || (p != dir && strings.HasPrefix(d.Name(), ".")) {
 				return fs.SkipDir
 			}

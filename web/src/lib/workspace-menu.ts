@@ -36,7 +36,7 @@ function writeCached(m: Membership): void {
   try {
     localStorage.setItem(NAME_KEY, JSON.stringify({ name: m.name, id: m.id }));
   } catch {
-    // private window or blocked storage: deliberately ignored
+    // Private window or blocked storage.
   }
 }
 
@@ -59,8 +59,8 @@ export function workspaceItemHTML(m: Membership): string {
 }
 
 export function initWorkspaceMenu(): void {
-  // A CSRF cookie left by an earlier login does not mean logins are on: asking
-  // /auth/workspaces on a no-login install only logged a 401.
+  // A leftover CSRF cookie does not mean logins are on; /auth/workspaces answers 401 on a
+  // no-login install.
   void hasLoginSession().then((has) => {
     if (has) startWorkspaceMenu();
   });
@@ -95,7 +95,6 @@ function startWorkspaceMenu(): void {
   if (cached) showMenu(cached.name, cached.id);
 
   const openCreate = bindCreateDialog(btn);
-  // bindMenu never runs an aria-disabled item, so onSelect needs no check.
   create.setAttribute("aria-disabled", "true");
   if (hint) hint.hidden = true;
   let memberships: Membership[] = [];
@@ -161,8 +160,6 @@ function bindCreateDialog(btn: HTMLButtonElement): (() => void) | null {
     input.setAttribute("aria-invalid", String(msg !== ""));
   };
 
-  // The dialog sits outside any page's keyboard cascade, so it captures Esc ahead of the page
-  // (the confirm dialog in Layout.astro does the same).
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
     e.preventDefault();

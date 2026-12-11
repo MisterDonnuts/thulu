@@ -1,30 +1,10 @@
-# Thulu — development stack (everything in containers, nothing on the host).
-#
-# Usage:
-#   thulu init            # pick "Local development"; writes deploy/.env and starts this
-#   docker compose -f deploy/docker-compose.dev.yml up --build
-#
-# What you get:
-#   - Go daemon on :8585 with live reload via `air` (rebuilds on .go changes)
-#   - Astro dev server on :4321 with Vite HMR (rebuilds on .astro/.ts/.css changes)
-#   - Postgres 16 on 127.0.0.1:5433 — the daemon connects to it via OCTOPUS_DATABASE_URL
-#   - Project worktrees and logs persisted in the `octopus-dev-data` volume
-#   - Sandboxes work: /var/run/docker.sock is mounted into the api container
-#   - The MCP servers checked in `thulu init`, built from tools/<name> with
-#     server.js mounted so an edit only needs `docker compose restart <name>`
-#
-# Ports are published on 127.0.0.1 unless OCTOPUS_BIND says otherwise. The
-# stack needs OCTOPUS_JWT_SECRET and OCTOPUS_PG_PASSWORD in deploy/.env;
-# `thulu init` writes both.
-#
-# Open http://localhost:4321 — the dashboard talks to the API on :8585.
-#
-# Tear down (and wipe data):
-#   docker compose -f deploy/docker-compose.dev.yml down -v
+# Development stack, everything in containers: daemon with live reload (air) on
+# :8585, Astro dev server on :4321, Postgres on 127.0.0.1:5433. Ports bind to
+# 127.0.0.1 unless OCTOPUS_BIND says otherwise. Needs OCTOPUS_JWT_SECRET and
+# OCTOPUS_PG_PASSWORD in deploy/.env (`thulu init` writes both).
 
-# Log rotation for every service. Docker's json-file driver otherwise keeps a
-# container's whole output for as long as the container exists, and the
-# daemon's log alone grows without bound on a busy install.
+# Log rotation: Docker's json-file driver otherwise keeps a container's whole
+# output for as long as the container exists.
 x-logging: &default-logging
   driver: json-file
   options:
@@ -72,8 +52,6 @@ services:
       OCTOPUS_PUBLIC_HOST: localhost
       OCTOPUS_DATABASE_URL: postgres://octopus:${OCTOPUS_PG_PASSWORD}@pg:5432/octopus?sslmode=disable
       DOCKER_HOST: unix:///var/run/docker.sock
-      # Agents join the agents network and reach the daemon (`api`) and the
-      # MCP servers there by service name.
       OCTOPUS_AGENT_NETWORK: ${OCTOPUS_AGENT_NETWORK:-octopus-dev-agents}
       OCTOPUS_AGENT_BASE_URL: http://api:8585
       # Bare repos under /data/sources (the local-project pattern) may be
@@ -85,16 +63,11 @@ services:
       # OCTOPUS_OIDC_CLIENT_ID: ${OCTOPUS_OIDC_CLIENT_ID:-}
       # OCTOPUS_OIDC_CLIENT_SECRET: ${OCTOPUS_OIDC_CLIENT_SECRET:-}
     volumes:
-      # Repo bind-mount so air sees your edits.
       - ..:/workspace:cached
-      # Named volumes for Go caches — keeps rebuilds fast across `up`/`down`
-      # and isolates Linux container caches from your Mac host.
+      # Named volumes keep the Linux Go caches apart from the host's.
       - go-mod-cache:/go/pkg/mod
       - go-build-cache:/root/.cache/go-build
-      # Project worktrees, logs, attachments. Postgres lives in the `pg`
-      # service.
       - octopus-dev-data:/data
-      # Required for sandbox management (same as prod).
       - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "${OCTOPUS_BIND:-127.0.0.1}:8585:8585"
@@ -131,8 +104,6 @@ services:
     logging: *default-logging
     image: node:22-alpine
     working_dir: /web
-    # `npm ci` is a no-op when node_modules is already populated in the named
-    # volume; the first run installs, subsequent runs are instant.
     command: sh -c "npm ci --prefer-offline --no-audit && npm run dev -- --host 0.0.0.0"
     environment:
       # Astro/Vite sometimes misses file events on bind-mounts; polling is the
@@ -151,10 +122,8 @@ services:
     depends_on:
       - api
 
-  # ── MCP servers (one profile each; see COMPOSE_PROFILES) ────────────────────
-  # Built from the checkout. server.js is mounted read-only on top of the
-  # image's copy so an edit is picked up by a restart, not a rebuild — a
-  # development convenience the other stacks deliberately do not have.
+  # MCP servers, one profile each (see COMPOSE_PROFILES), built from the checkout.
+  # server.js is mounted over the image's copy so an edit needs only a restart.
 
   octopus-api:
     <<: *mcp-server

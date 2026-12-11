@@ -11,7 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// fakeMachine plays the runner launcher: it records each turn and answers with stdout.
 type fakeMachine struct {
 	mu       sync.Mutex
 	turns    []MachineTurn
@@ -44,8 +43,6 @@ func (f *fakeMachine) setCheckErr(err error) {
 	f.checkErr = err
 }
 
-// placedOn is a chat auth that puts every chat on *machine ("" keeps it in a container), the way the
-// dispatcher's placement writes OCTOPUS_RUNNER_ID.
 func placedOn(machine *string, refusal *error) LLMAuthFunc {
 	return func(env map[string]string, _, _ string, _ *types.AgentType) error {
 		if *refusal != nil {
@@ -78,8 +75,6 @@ func (r *machineRig) turn(t *testing.T, chatID, text string) (*TurnResult, error
 	return r.mgr.ExecTurn(t.Context(), testChat(chatID), testAgent(), AcquireOpts{}, text)
 }
 
-// Case 39: a chat placed on a machine runs its turn there with the message as stdin and gets the
-// parsed answer back, without starting a container.
 func TestMachineChatRunsItsTurnOnTheMachine(t *testing.T) {
 	r := newMachineRig(t, 5)
 	c := testChat("chat-m1")
@@ -117,7 +112,6 @@ func TestMachineChatRunsItsTurnOnTheMachine(t *testing.T) {
 	}
 }
 
-// Case 42: a revoked machine fails the turn with its own error, once, and nothing is queued.
 func TestMachineChatOnARevokedMachineFailsClearly(t *testing.T) {
 	revoked := apperr.Precondition("task.errors.runner_revoked", "runner", "mac")
 	t.Run("at placement", func(t *testing.T) {
@@ -146,7 +140,6 @@ func TestMachineChatOnARevokedMachineFailsClearly(t *testing.T) {
 	})
 }
 
-// After a daemon restart the env is gone: the next turn creates the chat again and goes on.
 func TestMachineChatRecreatesAfterLosingItsEnv(t *testing.T) {
 	r := newMachineRig(t, 5)
 	if _, err := r.turn(t, "chat-rs", "hola"); err != nil {
@@ -161,7 +154,6 @@ func TestMachineChatRecreatesAfterLosingItsEnv(t *testing.T) {
 	}
 }
 
-// Case 43: Reconcile asks Docker nothing about a machine chat and leaves it live.
 func TestReconcileLeavesMachineChatsAlone(t *testing.T) {
 	r := newMachineRig(t, 5)
 	if _, err := r.turn(t, "chat-rc", "hola"); err != nil {
@@ -177,7 +169,6 @@ func TestReconcileLeavesMachineChatsAlone(t *testing.T) {
 	}
 }
 
-// Case 44: machine chats count against chat.max and are evicted like the rest.
 func TestMachineChatsCountAndGetEvicted(t *testing.T) {
 	r := newMachineRig(t, 1)
 	if _, err := r.turn(t, "chat-c1", "hola"); err != nil {
@@ -198,7 +189,6 @@ func TestMachineChatsCountAndGetEvicted(t *testing.T) {
 	}
 }
 
-// Case 58: moving the profile to or from a machine recreates the chat where it runs now.
 func TestChatFollowsItsPlacement(t *testing.T) {
 	r := newMachineRig(t, 5)
 	r.placeOn = ""

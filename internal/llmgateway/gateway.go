@@ -88,8 +88,7 @@ func New(resolve Resolver) (*Gateway, error) {
 			// Rewrite (unlike Director) adds no X-Forwarded-* headers, so the agent's in-cluster
 			// address never reaches the provider.
 		},
-		Transport: newUpstreamTransport(),
-		// Model responses stream over SSE; flush every write.
+		Transport:     newUpstreamTransport(),
 		FlushInterval: -1,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			t := targetFrom(r.Context())
@@ -148,8 +147,6 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Delete every client credential header first, then set the real one. Signed routes get theirs
-	// in the transport.
 	for _, h := range scrubbedHeaders {
 		r.Header.Del(h)
 	}

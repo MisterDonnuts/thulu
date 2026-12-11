@@ -1,6 +1,6 @@
 // Deliberately not pods/exec: the daemon's ClusterRole withholds that verb (deploy/helm rbac.yaml).
-// Commands are untrusted tenant code; isolation is the Kata microVM, the bearer token only gates
-// who drives the pod.
+// Commands are untrusted tenant code; isolation is the Kata microVM, the bearer token only gates who
+// drives the pod.
 package execagent
 
 import (
@@ -30,15 +30,9 @@ type ExecRequest struct {
 	TimeoutMs  int               `json:"timeout_ms,omitempty"`
 	Stdin      string            `json:"stdin,omitempty"`
 	InheritEnv bool              `json:"inherit_env,omitempty"`
-	// Stream asks for the command's stdout as it prints: the answer is NDJSON, one StreamFrame per
-	// line, the last one with the result. An agent from before streaming ignores it and answers the
-	// result alone, as JSON.
-	Stream bool `json:"stream,omitempty"`
+	Stream     bool              `json:"stream,omitempty"`
 }
 
-// StreamFrame is one line of a streamed answer: a piece of stdout, or the result at the end. The
-// result still carries the whole stdout. A piece is bytes (base64 in JSON): it may end inside a
-// character.
 type StreamFrame struct {
 	Stdout []byte      `json:"stdout,omitempty"`
 	Result *ExecResult `json:"result,omitempty"`
@@ -56,25 +50,22 @@ type ExecResult struct {
 const defaultTimeout = 10 * time.Minute
 
 type Server struct {
-	token  string
-	maxOut int
-	// live, when set, gets the command's stdout as it prints (a streamed request).
+	token   string
+	maxOut  int
 	runFunc func(ctx context.Context, req ExecRequest, live io.Writer) ExecResult
 	getenv  func(string) string
 	livec   *http.Client
 }
 
 func NewServer(token string) *Server {
-	// No timeout on the live client: the stream lasts as long as someone watches.
 	s := &Server{token: token, maxOut: 10 << 20, getenv: os.Getenv, livec: &http.Client{}}
 	s.runFunc = s.runCommand
 	return s
 }
 
-// BrowserLivePath streams the pod's thulu-browser live view (GET /live) to the daemon.
 const BrowserLivePath = "/browser/live"
 
-// browserURLEnv is browserrun.URLEnv: the per-run browser's MCP URL, on the pod's loopback.
+// Must equal browserrun.URLEnv.
 const browserURLEnv = "MCP_THULU_BROWSER_URL"
 
 var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -110,8 +101,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(res)
 }
 
-// serveStream answers a streamed request: each piece of stdout as a frame, flushed at once, then the
-// result.
 func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, req ExecRequest) {
 	w.Header().Set("Content-Type", streamContentType)
 	fw := &frameWriter{enc: json.NewEncoder(w)}
@@ -122,8 +111,6 @@ func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, req ExecReq
 	fw.frame(StreamFrame{Result: &res})
 }
 
-// frameWriter turns the command's stdout into frames. exec copies stdout from its own goroutine,
-// and the result frame comes after Run returned, so the lock only orders pieces of stdout.
 type frameWriter struct {
 	mu      sync.Mutex
 	enc     *json.Encoder
@@ -135,7 +122,6 @@ func (f *frameWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// A daemon that hung up gets nothing more; the command still runs to its end, as it would unstreamed.
 func (f *frameWriter) frame(fr StreamFrame) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -147,9 +133,8 @@ func (f *frameWriter) frame(fr StreamFrame) {
 	}
 }
 
-// serveBrowserLive relays the browser sidecar's live view: the sidecar listens on the pod's loopback
-// only, which the daemon cannot reach. Only X-API-Key (the chat's run key, which thulu-browser checks
-// against the sessions it owns) and a UUID session go upstream.
+// The sidecar listens on the pod's loopback only. Only X-API-Key (checked by thulu-browser against
+// the sessions it owns) and a UUID session go upstream.
 func (s *Server) serveBrowserLive(w http.ResponseWriter, r *http.Request) {
 	if !s.authorized(r) {
 		apperr.WriteJSON(w, r, 0, apperr.Unauthenticated("execagent.errors.unauthorized"))
@@ -270,8 +255,6 @@ func Exec(ctx context.Context, httpc *http.Client, baseURL, token string, req Ex
 	return do(ctx, httpc, baseURL, token, req, nil)
 }
 
-// ExecStream is Exec with the command's stdout handed to live as it prints. An agent from before
-// streaming answers only at the end; live then gets nothing and the result carries it all.
 func ExecStream(ctx context.Context, httpc *http.Client, baseURL, token string, req ExecRequest, live io.Writer) (*ExecResult, error) {
 	req.Stream = true
 	return do(ctx, httpc, baseURL, token, req, live)
@@ -313,8 +296,6 @@ func do(ctx context.Context, httpc *http.Client, baseURL, token string, req Exec
 	return &res, nil
 }
 
-// readStream hands each piece of stdout to live and returns the result frame. A stream cut before
-// it is an error, as a cut JSON answer is.
 func readStream(body io.Reader, live io.Writer) (*ExecResult, error) {
 	dec := json.NewDecoder(body)
 	for {
@@ -348,7 +329,7 @@ type limitedWriter struct {
 
 func (l *limitedWriter) Write(p []byte) (int, error) {
 	if l.n <= 0 {
-		return len(p), nil // Report success past the cap so the command keeps running instead of failing on a short write.
+		return len(p), nil // Report success past the cap so the command does not fail on a short write.
 	}
 	if len(p) > l.n {
 		p = p[:l.n]

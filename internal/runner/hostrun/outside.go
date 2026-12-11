@@ -19,38 +19,22 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// A run's TMPDIR is its own folder, but an agent can still write to the machine's /tmp by hand: one
-// copied the client's repo twice to /tmp/rb3043 (3.7 GB) and left `ng serve` running from there.
-// outsideWatch notes what /tmp and the machine's Docker hold when the run starts, and at its end
-// removes what is provably the run's and reports the rest on the run.
-
-// The most new /tmp entries one run reports by name; the rest are counted.
 const outsideReportMax = 10
 
-// How long a docker call may take before the runner stops asking it.
 var dockerTimeout = 2 * time.Second
 
-// The docker CLI the runner asks; tests point it at a fake.
 var dockerCmd = "docker"
 
 type outsideWatch struct {
 	job string
 	// tmpRoot resolved (/private/tmp on macOS).
-	tmp    string
-	before map[string]bool
-	// The admin folders (<mirror>/.git/worktrees/<name>) of the run's own worktrees: a /tmp copy
-	// whose .git file points at one is a copy of this run's code.
-	gitdirs []string
-	// Container ids when the run started; nil when docker did not answer.
+	tmp        string
+	before     map[string]bool
+	gitdirs    []string
 	containers map[string]bool
-	// The run's own folders, resolved: its folder and its task worktrees. A container created during
-	// the run whose compose project or bind mount sits in one of them, or in a /tmp entry removed as
-	// the run's, is the run's.
-	own []string
+	own        []string
 }
 
-// watchOutside notes the same-user entries of /tmp and the machine's containers before the run's
-// script starts. root is the run's folder, wts its task worktrees.
 func watchOutside(ctx context.Context, job, root string, wts []string) *outsideWatch {
 	w := &outsideWatch{job: job, tmp: realPath(tmpRoot), before: map[string]bool{}}
 	for _, dir := range append([]string{root}, wts...) {
@@ -75,7 +59,6 @@ func watchOutside(ctx context.Context, job, root string, wts []string) *outsideW
 	return w
 }
 
-// ownEntries lists the top-level entries of dir that belong to this user.
 func ownEntries(dir string) []string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -96,7 +79,6 @@ func ownedBy(info fs.FileInfo, uid int) bool {
 	return ok && int(st.Uid) == uid
 }
 
-// worktreeGitdir reads the gitdir a worktree's .git file names, resolved; empty when it has none.
 func worktreeGitdir(wt string) string {
 	b, err := os.ReadFile(filepath.Join(wt, ".git")) //nolint:gosec // G304: a .git file under the runner's own folders or /tmp
 	if err != nil {
@@ -135,8 +117,6 @@ func (w *outsideWatch) finish(ctx context.Context, cwds, commands map[int]string
 	return append(w.reportLeft(left), w.finishContainers(ctx, owned)...)
 }
 
-// runsEntry tells whether a new /tmp entry is provably the run's: a killed process worked in it (pid),
-// or it holds a copy of one of the run's worktrees (gitdir).
 func (w *outsideWatch) runsEntry(path string, cwds map[int]string) (pid int, gitdir string, ok bool) {
 	if pid, ok := cwdIn(path, cwds); ok {
 		return pid, "", true
@@ -147,8 +127,6 @@ func (w *outsideWatch) runsEntry(path string, cwds map[int]string) (pid int, git
 	return 0, "", false
 }
 
-// removeRunsEntry removes an entry runsEntry tied to the run and tells whether it is gone; one that
-// is not is reported on the run.
 func (w *outsideWatch) removeRunsEntry(path, size string, pid int, gitdir string, commands map[int]string) bool {
 	if !removeOutside(path) {
 		return false
@@ -181,7 +159,6 @@ func (w *outsideWatch) newEntries() []string {
 	return out
 }
 
-// reportLeft turns the "<path>\x00<size>" entries the run left and the runner kept into warnings.
 func (w *outsideWatch) reportLeft(left []string) []string {
 	slices.Sort(left)
 	var warnings []string
@@ -207,7 +184,6 @@ func removeOutside(path string) bool {
 	return true
 }
 
-// cwdIn tells whether one of the killed processes worked in path or under it.
 func cwdIn(path string, cwds map[int]string) (int, bool) {
 	pids := make([]int, 0, len(cwds))
 	for pid := range cwds {
@@ -223,8 +199,6 @@ func cwdIn(path string, cwds map[int]string) (int, bool) {
 	return 0, false
 }
 
-// How deep under a new /tmp entry the runner looks for the .git file of a copied worktree:
-// /tmp/rb3043/after/.git is two levels down.
 const copyDepth = 3
 
 // copyOf returns the worktree admin folder a .git file under path points at when it is one of the
@@ -260,8 +234,6 @@ type dockerContainer struct {
 	id, name, state string
 }
 
-// dockerContainers lists every container of the machine's Docker; false when docker is not there
-// or does not answer within dockerTimeout.
 func dockerContainers(ctx context.Context) ([]dockerContainer, bool) {
 	if _, err := exec.LookPath(dockerCmd); err != nil {
 		return nil, false
@@ -323,12 +295,8 @@ func (w *outsideWatch) finishContainers(ctx context.Context, owned []string) []s
 	return warnings
 }
 
-// How long docker inspect, and each docker rm, may take.
 var dockerChangeTimeout = 10 * time.Second
 
-// containerOwners returns, by container id, the folder that makes a container the run's: the
-// working directory of its compose project, or the source of one of its bind mounts, inside owned.
-// Containers it cannot tie to the run are not in the map.
 func containerOwners(ctx context.Context, list []dockerContainer, owned []string) map[string]string {
 	out := map[string]string{}
 	if len(owned) == 0 {
@@ -353,8 +321,6 @@ func containerOwners(ctx context.Context, list []dockerContainer, owned []string
 	return out
 }
 
-// parseContainerOwner reads one line of containerOwners' inspect and returns the container's id and
-// the path inside owned that ties it to the run, empty when none does.
 func parseContainerOwner(line string, owned []string) (id, path string) {
 	f := strings.SplitN(strings.TrimSpace(line), "\t", 3)
 	if len(f) != 3 || f[0] == "" {
@@ -400,7 +366,6 @@ func resolvedPath(p string) string {
 	return filepath.Join(resolvedPath(parent), filepath.Base(p))
 }
 
-// removeContainer removes a container of the run, running or not, and tells whether it is gone.
 func removeContainer(ctx context.Context, id string) bool {
 	ctx, cancel := context.WithTimeout(ctx, dockerChangeTimeout)
 	defer cancel()

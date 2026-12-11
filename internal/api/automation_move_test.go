@@ -12,8 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testpg"
 )
 
-// The automation move step goes through the same gate as a person's move and never jumps an
-// approval; a held move is an answer, a task it must not touch is an error.
 func TestAutomationMoveTask(t *testing.T) {
 	e := newBatchEnv(t)
 	ctx := t.Context()
@@ -110,9 +108,6 @@ func TestAutomationMoveStepRefsAreChecked(t *testing.T) {
 	}
 }
 
-// The task.stage_changed a move step causes names the automation and its chain depth: without them
-// two recipes that move a task back and forth would fire each other forever, since the chain guard
-// reads the depth from the event.
 func TestAutomationMoveStampsTheChainOnStageChanged(t *testing.T) {
 	e := newBatchEnv(t)
 	autoStore, err := automation.NewStore(testpg.New(t))
@@ -143,8 +138,6 @@ func TestAutomationMoveStampsTheChainOnStageChanged(t *testing.T) {
 	}
 }
 
-// A move into a stage whose agent the task has assigned launches that agent, so it asks the
-// engine's budget first and reports the agent; a refused budget leaves the task where it was.
 func TestAutomationMoveAsksTheBudgetBeforeWakingAnAgent(t *testing.T) {
 	e := newBatchEnv(t)
 	ops := e.srv.AutomationDeps().Tasks

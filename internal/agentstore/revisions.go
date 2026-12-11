@@ -362,8 +362,8 @@ func (s *Store) Vacuum(ctx context.Context, tenant string, keepPerFile int) (pru
 	return prunedRevisions, freedBlobs, nil
 }
 
-// Settings history path in content_revisions. ValidatePath refuses a leading dot, so no file can
-// be written over it and the file routes cannot restore it.
+// ValidatePath refuses a leading dot, so no file can be written over this path and the file routes
+// cannot restore it.
 const SettingsPath = ".settings"
 
 func (t *Tx) RecordSettings(tenant, agent string, before, after []byte, actor string) error {

@@ -30,9 +30,6 @@ func (s *Server) automationsAvailable(w http.ResponseWriter, r *http.Request) bo
 	return true
 }
 
-// Dev installs with no workspace row keep boards and tasks under defaultWorkspaceID, so recipes go
-// there too.
-// With two or more workspaces return "" rather than guess a tenant.
 func (s *Server) automationWorkspace(r *http.Request) string {
 	wid, unrestricted := s.callerWorkspace(r)
 	if wid != "" || !unrestricted {
@@ -58,8 +55,6 @@ func (s *Server) parseWithRefs(ctx context.Context, ws, src string) error {
 	return s.checkAutomationRefs(ctx, ws, spec)
 }
 
-// A deploy_watch step reads a watch's endpoint or cloud with the daemon's own access, so only the
-// automation the daemon generates for that watch may carry one.
 func refuseDeployWatchStep(spec *automation.Spec) error {
 	if automation.HasDeployWatchStep(spec.Steps) {
 		return apperr.Invalid("api.automations.errors.deploy_watch_step_reserved")
@@ -199,8 +194,6 @@ func (s *Server) handleUpdateAutomation(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, a)
 }
 
-// Separate endpoint so suspending never resends the recipe, which would let a stale editor tab undo
-// another edit.
 func (s *Server) handleSetAutomationEnabled(w http.ResponseWriter, r *http.Request) {
 	if !s.automationsAvailable(w, r) {
 		return
@@ -265,8 +258,6 @@ func (s *Server) handleValidateAutomation(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if err := s.checkAutomationRefs(r.Context(), s.automationWorkspace(r), spec); err != nil {
-		// Return the trigger even when only a reference is wrong, or the guided editor shows
-		// "manual" and rewrites the trigger on the next edit.
 		writeJSON(w, http.StatusOK, map[string]any{
 			"valid": false, "error": apperr.LocalizeCtx(r.Context(), err),
 			"name": spec.Name, "trigger": spec.Trigger.Kind(), "parsed": spec,

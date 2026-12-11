@@ -92,8 +92,7 @@ func (s *Server) repoRequirementError(ctx context.Context, t *task.Task, stage t
 	return "", "", false
 }
 
-// A real lookup, not len(): links can predate the delete-project cascade (databases written by
-// older builds).
+// A real lookup, not len(): links can predate the delete-project cascade.
 func (s *Server) hasLiveProject(ctx context.Context, t *task.Task) bool {
 	for _, pid := range t.ProjectIDs {
 		if _, err := s.projectStore.Get(ctx, pid); err == nil {
@@ -125,8 +124,8 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 	if parentID != "" {
 		tasks, err = s.taskStore.ListChildren(r.Context(), parentID)
 	} else {
-		// Workspace filter must be in the query, not applied afterwards, or the cursor leaks other
-		// tenants' rows.
+		// The workspace filter must be in the query, not applied afterwards, or the cursor leaks
+		// other tenants' rows.
 		f := task.CardFilter{
 			Board:    r.URL.Query().Get("board"),
 			Stage:    r.URL.Query().Get("stage"),
@@ -176,12 +175,11 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		writeErrKey(w, r, http.StatusBadRequest, "api.tasks.errors.title_required")
 		return
 	}
-	// Back-compat: older clients send singular project_id.
+	// Older clients send singular project_id.
 	if len(body.ProjectIDs) == 0 && body.ProjectID != "" {
 		body.ProjectIDs = []string{body.ProjectID}
 	}
 
-	// Out-of-scope projects are reported exactly like missing ones.
 	templates, badProject := s.projectStageTemplates(r, body.ProjectIDs)
 	if badProject != "" {
 		writeErrKey(w, r, http.StatusBadRequest, "api.tasks.errors.project_not_found", "project", badProject)
@@ -218,8 +216,8 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		TypeID:           typeID,
 		OriginTaskID:     runOriginTask(r),
 	}
-	// Gates run before the insert: a refusal after it left the task created, so a retry made a
-	// second one.
+	// Gates run before the insert, so a refusal never leaves the task created for a retry to
+	// duplicate.
 	moveTo := body.Stage
 	if moveTo != "" {
 		t.Stage = s.stagesFor(t).Initial()
@@ -246,8 +244,6 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, full)
 }
 
-// Every candidate, including project defaults, is checked against the caller's workspace; an
-// invisible board reads as unknown.
 func (s *Server) resolveTaskBoard(r *http.Request, explicit string, projectIDs []string) (string, error) {
 	if explicit != "" {
 		if !s.boardVisibleToCaller(r, explicit) {
@@ -481,8 +477,7 @@ func (s *Server) handleRelaunchTask(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		Turns int `json:"turns,omitempty"`
-		// Optional: with one, the relaunch is posted as a decision answering the open stop.
+		Turns  int     `json:"turns,omitempty"`
 		Reason *string `json:"reason,omitempty"`
 	}
 	if !decodeOptionalBody(w, r, &body) {
@@ -505,8 +500,6 @@ func (s *Server) handleRelaunchTask(w http.ResponseWriter, r *http.Request) {
 	if !s.relaunchNow(w, r, t, author, turns) {
 		return
 	}
-	// A relaunch without a reason is only this event; with one, the reason is a decision in
-	// Comments and the event points at it. The dispatcher records EventAgentRunStarted on launch.
 	commentID := s.postDecision(r.Context(), t.ID, stop, author, reason, task.CommentMeta{
 		Action: task.DecisionRelaunch, FromStage: t.Stage, ToStage: t.Stage,
 	})
@@ -517,8 +510,6 @@ func (s *Server) handleRelaunchTask(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"task": full, "turns": turns})
 }
 
-// relaunchNow starts the task's stage again with turns. On a refusal it writes the answer and
-// returns false.
 func (s *Server) relaunchNow(w http.ResponseWriter, r *http.Request, t *task.Task, author auth.Author, turns int) bool {
 	if err := s.taskDispatcher.RelaunchStage(launchCtx(r.Context()), t, turns); err != nil {
 		var notStarted *task.NotStartedError
@@ -534,8 +525,8 @@ func (s *Server) relaunchNow(w http.ResponseWriter, r *http.Request, t *task.Tas
 		return false
 	}
 	s.cancelQuestionsFor(r, t, "task.questions.reply.canceled_relaunch")
-	// A person taking a task out of blocked starts the send-back count again; the move-by-hand
-	// reset is in applyUpdateSideEffects.
+	// A person taking a task out of blocked restarts the send-back count; the move-by-hand reset is
+	// in applyUpdateSideEffects.
 	if t.Status == task.StatusBlocked && !author.Agent {
 		s.recordEvent(r.Context(), t.ID, task.EventKickBackReset, "", author.Label(),
 			i18n.Text("api.tasks.timeline.kick_back_reset"), map[string]string{"stage": string(t.Stage)})
@@ -543,8 +534,6 @@ func (s *Server) relaunchNow(w http.ResponseWriter, r *http.Request, t *task.Tas
 	return true
 }
 
-// recordRelaunchRequested leaves the relaunch on the timeline; commentID is the decision that
-// carries its reason, "" when there was none.
 func (s *Server) recordRelaunchRequested(ctx context.Context, t *task.Task, author auth.Author, turns int, commentID string) {
 	payload := map[string]any{"stage": string(t.Stage), "turns": turns}
 	if commentID != "" {
@@ -609,7 +598,6 @@ func (s *Server) checkStageTransition(ctx context.Context, id string, prev *task
 	if !s.boards.Board(board).Valid(*p.Stage) {
 		return http.StatusBadRequest, keyedRefusal(ctx, nil, "api.tasks.errors.invalid_stage", "stage", *p.Stage), false
 	}
-	// Refused, not allowed: a task in a stage its type skips never auto-advances out of it.
 	if reg := s.boards.BoardFor(board, typeID); !reg.Valid(*p.Stage) {
 		return http.StatusConflict, keyedRefusal(ctx, map[string]any{
 			"task_type":        typeID,
@@ -651,9 +639,7 @@ func (s *Server) checkStageTransition(ctx context.Context, id string, prev *task
 }
 
 // Not task.Patch: its daemon-owned fields include worktree_paths, which the launcher bind-mounts (a
-// caller could mount any host path).
-// Those fields are declared here only to refuse them by name; a silent drop would make the caller
-// think the write took.
+// caller could mount any host path). Those fields are declared here only to refuse them by name.
 type taskPatchRequest struct {
 	Title            *string               `json:"title,omitempty"`
 	Body             *string               `json:"body,omitempty"`
@@ -666,14 +652,9 @@ type taskPatchRequest struct {
 	BoardID          *string               `json:"board_id,omitempty"`
 	TypeID           *string               `json:"type_id,omitempty"`
 	Archived         *bool                 `json:"archived,omitempty"`
-	// A person's call: an agent sets them only through flags.yaml in a stage with ingest_flags.
-	FlowFlags *[]string `json:"flow_flags,omitempty"`
-	// Why the stage changes. Required from a person moving the task back (a send-back); optional
-	// moving it forward. With one, it is posted as a decision answering the open stop.
-	Reason *string `json:"reason,omitempty"`
-	// With a move back: when the column the task goes to finishes, the task comes straight back to
-	// the one it leaves (task.ReturnLane), unless the fix grew.
-	ReturnHere bool `json:"return_here,omitempty"`
+	FlowFlags        *[]string             `json:"flow_flags,omitempty"`
+	Reason           *string               `json:"reason,omitempty"`
+	ReturnHere       bool                  `json:"return_here,omitempty"`
 
 	// Edited through POST /tasks/{id}/stage-skips and .../remove, which check who may add one.
 	StageSkips json.RawMessage `json:"stage_skips,omitempty"`
@@ -727,7 +708,7 @@ func (req *taskPatchRequest) patch() task.Patch {
 	}
 }
 
-// The flow flags decide which conditional stages run; an agent of a later stage could drop "ui" and
+// The flow flags decide which conditional stages run; a later stage's agent could drop "ui" and
 // skip its own QA, so only a person edits them here.
 func personFlowFlags(w http.ResponseWriter, r *http.Request, in *[]string, p *task.Patch) bool {
 	if in == nil {
@@ -751,10 +732,9 @@ func personFlowFlags(w http.ResponseWriter, r *http.Request, in *[]string, p *ta
 	return true
 }
 
-// A run moving the task it works on picks which stages run after it: a forward move skips their
-// agents and the approvals they would open, and the gate only holds approvals already opened.
-// Retyping or moving it to another board does the same. The parent counts too: a subtask's code
-// travels in its PR. A delegated chat acts for a person and keeps the person's hand.
+// A run moving its own task picks which stages run after it, skipping their agents and approvals;
+// retyping or changing board does the same. The parent counts too. A delegated chat acts for a
+// person.
 func (s *Server) runMovesOwnTask(ctx context.Context, prev *task.Task, p task.Patch) bool {
 	scope := auth.APIKeyRunScope(ctx)
 	if !scope.IsRun() || scope.Delegated() || scope.TaskID == "" {
@@ -773,8 +753,6 @@ func (s *Server) runMovesOwnTask(ctx context.Context, prev *task.Task, p task.Pa
 	return err != nil || own == nil || own.ParentID == prev.ID
 }
 
-// callerPatch turns the request into the patch this caller may apply: fields the daemon owns, flow
-// flags from an agent and a run moving its own task are refused with the answer already written.
 func (s *Server) callerPatch(w http.ResponseWriter, r *http.Request, prev *task.Task, req *taskPatchRequest) (task.Patch, bool) {
 	if len(req.StageSkips) > 0 {
 		writeErrKey(w, r, http.StatusBadRequest, "api.tasks.errors.stage_skips_patch")
@@ -812,8 +790,6 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// A subtask archived alone vanished from both board and archived list, and blocked deleting its
-	// parent.
 	if p.Archived != nil && prev.IsSubtask() {
 		writeErrKey(w, r, http.StatusBadRequest, "api.tasks.errors.archive_subtask")
 		return
@@ -847,7 +823,6 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 		idle := task.StatusIdle
 		p.Status = &idle
 	}
-	// Moving the task into a column it skips drops that skip in the mover's name.
 	p.By = authorLabel(r)
 
 	// Stored before the move: the run the move launches must already know it returns.
@@ -940,7 +915,6 @@ func (s *Server) checkBoardTransition(r *http.Request, prev *task.Task, p *task.
 		return 0, nil, true
 	}
 	dest := *p.BoardID
-	// Another workspace's board is reported as unknown, never as existing.
 	if !s.boardVisibleToCaller(r, dest) {
 		return http.StatusBadRequest, keyedRefusal(r.Context(), nil, "api.boards.errors.unknown_board", "board", dest), false
 	}
@@ -962,7 +936,6 @@ func (s *Server) checkBoardTransition(r *http.Request, prev *task.Task, p *task.
 	return 0, nil, true
 }
 
-// Missing and out-of-scope projects look identical on purpose.
 func (s *Server) invisiblePatchProject(r *http.Request, p task.Patch) string {
 	if p.ProjectIDs == nil {
 		return ""
@@ -977,16 +950,11 @@ func (s *Server) invisiblePatchProject(r *http.Request, p task.Patch) string {
 	return ""
 }
 
-// moveDecision is the reason a PATCH gave for its stage change and whether that change goes back.
 type moveDecision struct {
 	reason string
 	back   bool
 }
 
-// moveReason reads the reason of a stage change: a person moving the task back must give one.
-// moveGate runs what a stage or board change must pass, after the board and type gates: the reason
-// a person owes for moving back, then the stage's exit gate (or the approvals a board change leaves
-// behind). It writes the refusal and returns false when the change may not go on.
 func (s *Server) moveGate(w http.ResponseWriter, r *http.Request, prev *task.Task, p task.Patch, raw *string) (moveDecision, bool) {
 	stageChanged := p.Stage != nil && *p.Stage != prev.Stage
 	back := stageChanged && (p.BoardID == nil || *p.BoardID == prev.BoardID) && s.movesBackOn(prev, prev.Stage, *p.Stage)
@@ -1025,7 +993,7 @@ func (s *Server) applyUpdateSideEffects(r *http.Request, prev, updated *task.Tas
 ) {
 	if stageChanged {
 		// Only a person's move resets the board's send-back count: an agent moving its own task
-		// through the API must not wipe it.
+		// must not wipe it.
 		m := stageMove{To: updated.Stage, Cause: task.GateManual, Via: task.ViaManual, Actor: "user", req: r}
 		if a, err := auth.AuthorFromRequest(r); err == nil {
 			if a.Agent {
@@ -1104,13 +1072,9 @@ func (s *Server) handleAddComment(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Body          string   `json:"body"`
 		AttachmentIDs []string `json:"attachment_ids"`
-		// A person's comment reaches the task's live stage run unless this says false: an answer
-		// left only in a thread is one the agent never reads.
-		NotifyAgent *bool  `json:"notify_agent"`
-		ParentID    string `json:"parent_id"`
-		// A person's reply that also resumes the stage with the whole thread: one action, so the
-		// reply never posts without the agent getting it.
-		Resume bool `json:"resume"`
+		NotifyAgent   *bool    `json:"notify_agent"`
+		ParentID      string   `json:"parent_id"`
+		Resume        bool     `json:"resume"`
 	}
 	if !decodeBody(w, r, &body) {
 		return
@@ -1157,8 +1121,6 @@ func (s *Server) handleAddComment(w http.ResponseWriter, r *http.Request) {
 	s.deliverComment(w, r, t, c, src, body.NotifyAgent)
 }
 
-// deliverComment sends a person's new comment to the task's live stage run, unless notifyAgent says
-// false, launches the mention runs it calls for and answers the request.
 func (s *Server) deliverComment(w http.ResponseWriter, r *http.Request, t *task.Task, c *task.Comment, src task.Source, notifyAgent *bool) {
 	ctx := context.WithoutCancel(r.Context())
 	deliver := src == task.SourceUser && s.taskDispatcher != nil && (notifyAgent == nil || *notifyAgent)
@@ -1173,7 +1135,7 @@ func (s *Server) deliverComment(w http.ResponseWriter, r *http.Request, t *task.
 		AgentAnswers: len(mentioned) > 0,
 	})
 	// The run that read the comment answers it in its own session; a mention run of the same agent
-	// would be a second, read-only copy of it answering the same thing.
+	// would answer it twice.
 	if notifyErr == nil && notice.Delivery == task.DeliverySteered {
 		mentioned = slices.DeleteFunc(mentioned, func(at *types.AgentType) bool { return at.Name == notice.Agent })
 	}
@@ -1321,15 +1283,12 @@ func (s *Server) converseMention(
 
 var mentionRe = regexp.MustCompile(`@([A-Za-z0-9][A-Za-z0-9_-]*)`)
 
-// Who a comment may launch comes from commentSource (the credential), never the body.
-// An agent never falls back to the thread's last agent: that would be itself or the one it just
-// answered.
+// Who a comment may launch comes from commentSource (the credential), never the body. An agent
+// never falls back to the thread's last agent: that would be itself or the one it just answered.
 func (s *Server) dispatchMentions(ctx context.Context, taskID string, c *task.Comment) {
 	s.launchMentions(ctx, taskID, c, s.mentionTargets(ctx, taskID, c))
 }
 
-// mentionTargets are the agents a comment launches: the ones it names, else, for a person's reply,
-// the thread's last agent when it answers mentions.
 func (s *Server) mentionTargets(ctx context.Context, taskID string, c *task.Comment) []*types.AgentType {
 	if c == nil {
 		return nil
@@ -1378,8 +1337,6 @@ func (s *Server) agentMentions(ctx context.Context, c *task.Comment) []*types.Ag
 	if !ok {
 		return nil
 	}
-	// Stops agents mentioning each other forever on the workspace's tokens; a person's message
-	// resets the count.
 	limit := s.agentTurnsPerThread(ctx, s.taskWorkspace(ctx, c.TaskID))
 	if th.AgentTurnsSincePerson() < limit {
 		return named
@@ -1547,8 +1504,6 @@ func (s *Server) commentOnTask(w http.ResponseWriter, r *http.Request, taskID, c
 	return true, nil
 }
 
-// Nanosecond prefix: same filename uploads otherwise shared one path and the second overwrote the
-// first.
 func (s *Server) storeAttachment(ctx context.Context, taskID string, spec attachmentSpec, src io.Reader) (*task.Attachment, error) {
 	attachmentsDir := s.taskStore.AttachmentsDir()
 	if err := os.MkdirAll(attachmentsDir, 0o750); err != nil {
@@ -1651,9 +1606,8 @@ func (s *Server) handleServeAttachment(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Accept-Ranges", "bytes")
 	// The viewer iframes PDFs/text, so framing by self is allowed; `sandbox allow-scripts` without
-	// allow-same-origin puts uploaded HTML
-	// in an opaque origin so its scripts can't reach this origin's cookies or DOM, while Chrome's
-	// PDF viewer still works.
+	// allow-same-origin puts uploaded HTML in an opaque origin, away from this origin's cookies and
+	// DOM, while Chrome's PDF viewer still works.
 	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 	w.Header().Set("Content-Security-Policy", "sandbox allow-scripts; frame-ancestors 'self'") //i18n:ignore HTTP header value
 	// Attachment bytes never change for an ID. Private, not public: a shared cache would serve
@@ -1795,13 +1749,12 @@ func (s *Server) handleImportFlags(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// Author comes from the credential, so a run cannot raise flags in another agent's name.
 	author, ok := requireAuthor(w, r)
 	if !ok {
 		return
 	}
-	// Same rule as the Docker path (postStageRun): only a stage with ingest_flags reads flags.yaml.
-	// Its surface decides which stages run, so a later stage's agent must not rewrite it.
+	// Same rule as the Docker path (postStageRun): only a stage with ingest_flags reads flags.yaml,
+	// so a later stage's agent cannot rewrite which stages run.
 	if author.Agent && !s.runIngestsFlags(r, author, t) {
 		writeErrKey(w, r, http.StatusForbidden, "api.tasks.errors.flags_import_stage",
 			"stage", auth.APIKeyRunScope(r.Context()).Stage)
@@ -1830,7 +1783,6 @@ func (s *Server) handleImportFlags(w http.ResponseWriter, r *http.Request) {
 
 const maxReportBody = 256 << 10
 
-// The auditor never ingests: it judges the stage, it does not write its spec.
 func (s *Server) runIngestsFlags(r *http.Request, author auth.Author, t *task.Task) bool {
 	stage := auth.APIKeyRunScope(r.Context()).Stage
 	if author.IsAuditor() || stage == "" {
@@ -1884,19 +1836,15 @@ func (s *Server) handleImportAuditorFeedback(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusCreated, rep)
 }
 
-// The stage's own agent files its verdict.md here under Kubernetes; postStageRun reads it after the
-// container exits (Dispatcher.agentVerdict), as it does the auditor's feedback.
+// Kubernetes path; postStageRun reads it after the container exits (Dispatcher.agentVerdict).
 func (s *Server) handleImportStageVerdict(w http.ResponseWriter, r *http.Request) {
 	s.importStageRunFile(w, r, task.ReportKindStageVerdict)
 }
 
-// locked-tests.txt of a lock_tests stage, uploaded by its pod; postStageRun reads it back like
-// verdict.md.
 func (s *Server) handleImportLockedTests(w http.ResponseWriter, r *http.Request) {
 	s.importStageRunFile(w, r, task.ReportKindLockedTests)
 }
 
-// The test files a lock_tests stage locked, with the blob each must keep.
 func (s *Server) handleListLockedFiles(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if _, ok := s.taskForCaller(w, r, id); !ok {
@@ -1910,8 +1858,8 @@ func (s *Server) handleListLockedFiles(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"files": files})
 }
 
-// A file the stage's own agent leaves for the daemon, stored as a report of its run. The run key's
-// scope must name the instance, so the file lands only on the run that key was minted for.
+// The run key's scope must name the instance, so the file lands only on the run that key was minted
+// for.
 func (s *Server) importStageRunFile(w http.ResponseWriter, r *http.Request, kind string) {
 	id := r.PathValue("id")
 	if _, ok := s.taskForCaller(w, r, id); !ok {
@@ -2163,7 +2111,6 @@ func (s *Server) recordEvent(ctx context.Context, taskID string, kind task.Event
 	}
 }
 
-// Limited to the caller's boards so another tenant's column labels never arrive here.
 func (s *Server) handleListStages(w http.ResponseWriter, r *http.Request) {
 	withVirtual := false
 	if v := r.URL.Query().Get("include_virtual"); v == "1" || v == "true" {
@@ -2258,9 +2205,8 @@ func (s *Server) writeBriefBoard(b *strings.Builder, t *task.Task) {
 		if info.AgentVerdict {
 			b.WriteString(i18n.Text("api.tasks.prompts.brief_stage_verdict"))
 		}
-		// Same rule for flags.yaml's surface and locked-tests.txt: octopus-run documents them, the
-		// brief says when they count. The surface only matters on a board with conditional stages;
-		// older boards ingest flags.yaml in review stages that have no spec to write.
+		// octopus-run documents flags.yaml's surface and locked-tests.txt; the brief says when they
+		// count. The surface matters only on a board with conditional stages.
 		if info.IngestFlags && hasConditionalStage(stages) {
 			b.WriteString(i18n.Text("api.tasks.prompts.brief_stage_surface"))
 		}
@@ -2283,8 +2229,6 @@ func hasConditionalStage(stages []types.StageInfo) bool {
 	return false
 }
 
-// A later stage learns which tests it may not touch before it touches them, not from the approval
-// its run opens.
 func (s *Server) writeBriefLockedTests(ctx context.Context, b *strings.Builder, t *task.Task) {
 	files, err := s.taskStore.ListLockedFiles(ctx, t.ID)
 	if err != nil || len(files) == 0 {
@@ -2338,8 +2282,6 @@ func (s *Server) writeBriefRepos(ctx context.Context, b *strings.Builder, t *tas
 
 const briefThreadReplies = 6
 
-// System notes stay out: they repeat the run lifecycle and verdicts the brief already carries in
-// its own sections. A system note that people replied to stays as the root of their thread.
 func writeBriefComments(b *strings.Builder, t *task.Task, fullThread string) {
 	threads := briefThreads(t.Comments)
 	if len(threads) == 0 {
@@ -2434,7 +2376,6 @@ func writeBriefComment(b *strings.Builder, heading string, c *task.Comment) {
 	if c.Author != "" {
 		label = fmt.Sprintf("%s (%s)", c.Source, c.Author)
 	}
-	// A decision or a stop says what it is, so the agent reads a send-back's reason as one.
 	if c.Kind != "" && c.Kind != task.CommentPlain {
 		kind := string(c.Kind)
 		if c.Meta != nil && c.Meta.Action != "" {

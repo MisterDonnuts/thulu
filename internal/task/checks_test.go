@@ -12,7 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// checksBoard: verify asks for a merge approval that waits for the PR's required checks.
 func checksBoard() stagepkg.Registry {
 	return stagepkg.NewSnapshot([]types.StageInfo{
 		{ID: "build", Label: "Build", Position: 10, Initial: true},
@@ -25,7 +24,6 @@ func checksBoard() stagepkg.Registry {
 	})
 }
 
-// fakeChecks answers what the test sets and counts the reads, which stand for GitHub calls.
 type fakeChecks struct {
 	holds atomic.Pointer[[]ChecksHold]
 	reads atomic.Int32
@@ -118,9 +116,6 @@ func TestChecksGateWithoutReaderHoldsNothing(t *testing.T) {
 	}
 }
 
-// The run of an auto-advancing stage ends with the merge approved and the build still running: the
-// task parks with a note naming the check, and the first re-evaluation after the checks pass moves
-// it once, however many times it is repeated.
 func TestAutoAdvanceWaitsForChecksThenMovesOnce(t *testing.T) {
 	d, store, checks := newChecksStore(t)
 	ctx := context.Background()
@@ -140,7 +135,6 @@ func TestAutoAdvanceWaitsForChecksThenMovesOnce(t *testing.T) {
 		t.Errorf("parking note = %q, want the running check and the approval", c)
 	}
 
-	// A check finished but another still runs: nothing moves.
 	d.ApprovalsSettled(ctx, tk.ID)
 	if still, _ := store.Get(ctx, tk.ID); still.Stage != "verify" || still.Status != StatusAwaitingApproval {
 		t.Fatalf("still running: %s/%s", still.Stage, still.Status)

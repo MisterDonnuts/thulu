@@ -1,7 +1,3 @@
-// deps: known vulnerabilities, from every scanner installed (osv-scanner for any lockfile,
-// govulncheck for reachable Go code, npm audit, pip-audit, cargo audit). A HIGH or CRITICAL
-// vulnerability with a fix, in a dependency this diff adds or bumps (or, for govulncheck, reached
-// from changed code), blocks. Other new ones warn; preexisting ones are only counted.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -44,8 +40,6 @@ export function parseOsv(doc) {
           groupOf.set(id, gi);
         }
       });
-      // One advisory published by several databases (RUSTSEC-2021-0003 and GHSA-43w2-9j62-hq99,
-      // PYSEC-2020-96 and GHSA-6757-jp84-gxfx) comes as one group: one finding, not one per id.
       const emitted = new Map();
       for (const v of pkg.vulnerabilities || []) {
         const fixed = (v.affected || []).some((a) => (a.ranges || []).some((r) => (r.events || []).some((e) => e.fixed)));
@@ -93,8 +87,8 @@ export function parseGovulncheck(text) {
     if (!ev.finding) continue;
     const f = ev.finding;
     const trace = f.trace || [];
-    // Symbol-level findings (a called function) are the reachable ones; module- and package-level
-    // findings only say the dependency is present.
+    // Only symbol-level findings are reachable; module- and package-level ones only say the dependency
+    // is present.
     if (!trace[0]?.function) continue;
     const frames = trace.filter((fr) => fr.position?.filename);
     out.push({
@@ -216,8 +210,6 @@ export async function run(ctx) {
   }
 
   const changed = await changedDeps(ctx);
-  // Scanners and manifests spell names differently (PyPI: typing_extensions vs
-  // typing-extensions, case), and an npm alias is reported under its real name.
   const norm = (s) => String(s || "").toLowerCase().replace(/[-_.]+/g, "-");
   const depFor = new Map();
   for (const d of changed) {
@@ -237,8 +229,6 @@ export async function run(ctx) {
       preexisting++;
       continue;
     }
-    // A scanner that publishes no severity (govulncheck, pip-audit) is read as high: a gate
-    // cannot shrug off a known, fixable vulnerability for lack of a score.
     const sev = v.severity === "unknown" ? "high" : v.severity;
     const blocks = v.fixed && (sev === "high" || sev === "critical");
     const dep = depFor.get(name);

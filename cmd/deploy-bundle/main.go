@@ -1,15 +1,6 @@
-// Command deploy-bundle writes octopus_<version>_deploy.tar.gz: the deploy
-// tree a release installs (compose files, Caddyfile, backup.sh, the chart),
-// taken from the same embedded set the binary materializes (deploy.Files).
-//
-//	go run ./cmd/deploy-bundle -o dist/octopus_0.3.0_deploy.tar.gz
-//
-// The archive is reproducible: entries sorted, fixed timestamps and owners,
-// so two builds of one commit give the same bytes and the sha256 in the
-// release manifest can be checked by rebuilding. Paths are relative to deploy/
-// ("docker-compose.yml", "helm/octopus/Chart.yaml"), with no directory
-// entries, links or absolute paths: what `thulu apply` extracts is plain
-// files under deploy/ and nothing else.
+// Command deploy-bundle writes octopus_<version>_deploy.tar.gz from deploy.Files.
+// The archive must stay reproducible (sorted entries, fixed timestamps and owners)
+// so the manifest sha256 can be rebuilt, and hold only plain files relative to deploy/.
 package main
 
 import (

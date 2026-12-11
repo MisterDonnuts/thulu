@@ -19,11 +19,9 @@ const (
 )
 
 type RunnerSpec struct {
-	Batch    Batch
-	Env      map[string]string
-	Deadline time.Duration
-	// On Kubernetes the runner pod carries it as its sandbox root, which the sandbox's preview
-	// policies admit.
+	Batch        Batch
+	Env          map[string]string
+	Deadline     time.Duration
 	SandboxOwner string
 }
 
@@ -50,14 +48,10 @@ type Service struct {
 	MaxRunners    int
 	BatchDeadline time.Duration
 	Sandbox       SandboxStarter
-	// Admit refuses a batch when the workspace has no hours left, its trial ended or its plan is
-	// inactive. nil admits everything (self-hosted).
-	Admit func(ctx context.Context, workspaceID string) error
-	// IsProduction is the API's rule (the env's flag or its project's release_environment); nil reads
-	// the flag. Collection batches on production run only the cases marked safe.
-	IsProduction func(ctx context.Context, e *Environment) bool
-	// OnBatchHandled runs once for every closed batch, after it closed (candidates' main verification,
-	// collection alerts). Survives restarts through handled_at.
+	Admit         func(ctx context.Context, workspaceID string) error
+	IsProduction  func(ctx context.Context, e *Environment) bool
+	// OnBatchHandled runs once for every closed batch, after it closed; handled_at carries that across
+	// restarts.
 	OnBatchHandled func(ctx context.Context, b *Batch)
 
 	mu          sync.Mutex
@@ -268,8 +262,7 @@ type SandboxBatchSpec struct {
 	Locale     string
 	SafeOnly   bool
 	TaskID     string
-	// Runs every case this many times (candidates' main verification runs each twice).
-	Repeat int
+	Repeat     int
 }
 
 func (s *Service) QueueSandbox(ctx context.Context, ws, author string, spec SandboxBatchSpec) (*Batch, error) {
@@ -322,15 +315,11 @@ func (s *Service) isProduction(ctx context.Context, e *Environment) bool {
 	return s.Store.isProduction(ctx, e)
 }
 
-// RunEnvError is why a collection could not run on one environment.
 type RunEnvError struct {
 	EnvironmentID string
 	Err           error
 }
 
-// RunCollection queues one batch of the collection per environment (default: all of its own). A
-// production environment runs only the cases marked safe. An environment that cannot run (no URL,
-// nothing to run, only unsafe cases) is reported and does not stop the others.
 func (s *Service) RunCollection(ctx context.Context, ws, author string, c *Collection, envIDs []string,
 	trigger, ref, locale string) ([]Batch, []RunEnvError) {
 	if len(envIDs) == 0 {
@@ -362,7 +351,6 @@ func (s *Service) RunCollection(ctx context.Context, ws, author string, c *Colle
 	return out, errs
 }
 
-// A daemon that was down fires once, not once per missed slot.
 func (s *Service) FireSchedules(ctx context.Context, now time.Time) {
 	if s.Schedule == nil {
 		return
@@ -395,7 +383,6 @@ func (s *Service) FireSchedules(ctx context.Context, now time.Time) {
 	}
 }
 
-// processClosed hands every closed batch to OnBatchHandled once and marks it handled.
 func (s *Service) processClosed(ctx context.Context) {
 	s.mu.Lock()
 	if s.handledBusy {
@@ -422,10 +409,8 @@ func (s *Service) processClosed(ctx context.Context) {
 	}
 }
 
-// ProcessClosed runs the post-close hook now (tests and the API after a batch closes).
 func (s *Service) ProcessClosed(ctx context.Context) { s.processClosed(ctx) }
 
-// expireCandidates runs at most once an hour.
 func (s *Service) expireCandidates(ctx context.Context, now time.Time) {
 	s.mu.Lock()
 	if !s.lastExpiry.IsZero() && now.Sub(s.lastExpiry) < time.Hour {
@@ -464,9 +449,6 @@ func deployMatches(e *Environment, name string) bool {
 	return e.Name == DeploySlug(name) || (e.DisplayName != "" && strings.EqualFold(e.DisplayName, strings.TrimSpace(name)))
 }
 
-// OnDeploy queues, for each environment of the repo the deploy matches, one batch per deploy
-// collection that targets it, and returns their ids, so the automation event for the same deploy can
-// hand them to a release agent instead of a second smoke.
 func (s *Service) OnDeploy(ctx context.Context, d Deploy) []string {
 	if d.Repo == "" || len(d.Workspaces) == 0 {
 		return nil

@@ -1,7 +1,5 @@
-// chartHTML() and chartLegendHTML() must match Chart.astro and ChartLegend.astro; classes live in
-// styles/primitives/chart.css.
-// Non-series colors come from .chart-* classes: SVG presentation attributes don't follow a custom
-// property's theme switch reliably.
+// chartHTML() and chartLegendHTML() must match Chart.astro and ChartLegend.astro. Non-series
+// colors come from .chart-* classes: SVG presentation attributes don't follow a theme switch.
 
 import { locale } from "../../i18n";
 import { attrsHTML, esc, type Attrs } from "./dom";
@@ -237,8 +235,6 @@ function timeLabel(ms: number): string {
   return new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 }
 
-// A label like "02:36 AM" takes about 50px at the tick size; narrower plots get fewer intervals so
-// labels don't collide.
 export function timeTicks(plotWidth: number): number {
   if (plotWidth < 300) return 2;
   if (plotWidth < 480) return 3;

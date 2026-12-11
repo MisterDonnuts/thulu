@@ -12,8 +12,7 @@ import (
 func (s *Store) PruneSessions(ctx context.Context, cutoff time.Time) (sessions, toolEvents int64, err error) {
 	day := utcMidnight(cutoff)
 	// Events first: a failure between deletes leaves sessions without events, which the next sweep
-	// retries.
-	// NOT EXISTS keeps events of a session that spans the cut.
+	// retries. NOT EXISTS keeps events of a session that spans the cut.
 	toolEvents, err = dbpkg.DeleteBatched(ctx, s.db, "session_tool_events",
 		`ts < ? AND NOT EXISTS (SELECT 1 FROM sessions s
 			WHERE s.id = session_tool_events.session_id AND s.finished_at >= ?)`, day, day)

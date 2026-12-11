@@ -3,7 +3,6 @@ description: How a chat administers Thulu boards and tasks for a person with oct
 type: knowledge
 enforcement: on_demand
 requires: []
-# Bump on every change: the daemon syncs this skill at boot only when version exceeds the stored
-# one.
+# Bump on every change: the daemon syncs this skill at boot only when the version increases.
 version: 2
 mcp: octopus-api

@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// chatTurnRoot lays out chat-turn.sh next to the real i18n.sh and an engine-run.sh that prints the
-// HOME it got, the message it read and the turn kind the adapter sees.
 func chatTurnRoot(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
@@ -29,8 +27,6 @@ printf '{"home":"%s","message":"%s","kind":"%s"}\n' "$HOME" "$(tail -n 1)" "${EN
 	return root
 }
 
-// Case 45: on a machine the turn keeps the person's HOME, where the engine's login lives; a
-// container still points it at node's.
 func TestChatTurnKeepsTheMachinesHome(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("as root the container path runs gosu")
@@ -54,7 +50,6 @@ func TestChatTurnKeepsTheMachinesHome(t *testing.T) {
 			if err != nil {
 				t.Fatalf("chat-turn.sh: %v\n%s", err, out)
 			}
-			// kind chat keeps Workflow for the person in the chat (claude-code.sh).
 			if want := `{"home":"` + c.wantHome + `","message":"hola","kind":"chat"}`; strings.TrimSpace(string(out)) != want {
 				t.Errorf("turn printed %q, want %q", out, want)
 			}
@@ -62,7 +57,6 @@ func TestChatTurnKeepsTheMachinesHome(t *testing.T) {
 	}
 }
 
-// chatModeBlock is the entrypoint's chat mode, from its if to the matching fi.
 func chatModeBlock(t *testing.T) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(filepath.Dir(snippetsDir(t)), "entrypoint-base.sh"))
@@ -81,8 +75,6 @@ func chatModeBlock(t *testing.T) string {
 	return src[start : start+end+len("\nfi\n")]
 }
 
-// On a machine, chat mode runs the turn with the message the runner wrote instead of waiting for
-// an exec that never comes.
 func TestEntrypointChatModeRunsTheTurnOnAMachine(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "snippets", "chat-turn.sh"), "#!/usr/bin/env bash\necho \"turn read: $(cat)\"\n")
@@ -103,8 +95,6 @@ func TestEntrypointChatModeRunsTheTurnOnAMachine(t *testing.T) {
 	}
 }
 
-// Case 45 through the whole chain on a machine: the entrypoint's chat mode hands the real
-// chat-turn.sh the message the runner wrote, and the engine reads it with the person's HOME.
 func TestEntrypointRunsTheRealChatTurnOnAMachine(t *testing.T) {
 	root := chatTurnRoot(t)
 	if err := os.Chmod(filepath.Join(root, "snippets", "chat-turn.sh"), 0o755); err != nil {

@@ -297,8 +297,6 @@ func TestForkData(t *testing.T) {
 		t.Fatalf("ForkData: %v", err)
 	}
 
-	// The comment and the thread the flag's approval opened; the copied thread names the fork's
-	// approval, not the source's.
 	cs, _ := s.ListComments(t.Context(), dst.ID)
 	if len(cs) != 2 {
 		t.Errorf("fork: want 2 comments, got %d", len(cs))
@@ -358,7 +356,6 @@ func TestCountRunsSinceStageEntry(t *testing.T) {
 		t.Errorf("want 0 for in_progress, got %d", n)
 	}
 
-	// Entering another stage does not reset refinement; coming back to it does.
 	s.RecordEvent(t.Context(), tk.ID, EventStageEntered, "", "octopus", "",
 		map[string]string{"from": "refinement", "to": "in_progress"})
 	if n := s.CountRunsSinceStageEntry(t.Context(), tk.ID, types.StageRefinement); n != 2 {
@@ -402,7 +399,6 @@ func TestGet_IncludesSubCollections(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	// The comment and the thread the flag's approval opened.
 	if len(got.Comments) != 2 {
 		t.Errorf("Get: want 2 comments, got %d", len(got.Comments))
 	}

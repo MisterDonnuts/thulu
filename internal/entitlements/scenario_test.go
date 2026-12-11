@@ -10,9 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/entitlements"
 )
 
-// sim plays a workspace through days of work: agents ask AdmitRun before starting, as the
-// dispatcher does, their pods run for a fixed time, and the meter samples every tick. It is the
-// whole loop the daemon runs, minus Kubernetes.
 type sim struct {
 	t     *testing.T
 	s     *entitlements.Store
@@ -22,7 +19,7 @@ type sim struct {
 	seq   int
 	pods  []*simPod
 	log   []simEvent
-	limit int // agents at a time
+	limit int
 }
 
 type simPod struct {
@@ -69,7 +66,6 @@ func (m *sim) running() int {
 	return n
 }
 
-// launch asks for one run of d and starts its pod when admitted.
 func (m *sim) launch(d time.Duration) simEvent {
 	m.t.Helper()
 	a, err := m.s.AdmitRun(context.Background(), m.ws)
@@ -85,7 +81,6 @@ func (m *sim) launch(d time.Duration) simEvent {
 	return ev
 }
 
-// sample is what the runtime lists: running pods, and each finished pod once more with its end.
 func (m *sim) sample() []entitlements.PodSample {
 	var out []entitlements.PodSample
 	keep := m.pods[:0]
@@ -112,8 +107,6 @@ func (m *sim) meterNow() {
 	}
 }
 
-// busy keeps every agent slot working on runs of d until the clock reaches until, metering each
-// tick. Refused launches are retried every tick, as a board with work waiting would.
 func (m *sim) busy(until time.Time, d time.Duration) {
 	m.t.Helper()
 	for m.now().Before(until) {
@@ -127,7 +120,6 @@ func (m *sim) busy(until time.Time, d time.Duration) {
 	}
 }
 
-// idle lets the clock pass with whatever is still running, metering each tick.
 func (m *sim) idle(until time.Time) {
 	m.t.Helper()
 	for m.now().Before(until) {
@@ -178,9 +170,6 @@ func (m *sim) report() []entitlements.ExtraHoursReport {
 
 func day(d, h int) time.Time { return time.Date(2026, 12, d, h, 0, 0, 0, time.UTC) }
 
-// A Starter workspace with both agents busy all month: notices at 80% and 100% once each, extra hours
-// until the $10 default cap, then every launch is refused until January. The runs going when the cap
-// hits finish; Stripe is billed for the cap and not a cent more.
 func TestScenario_StarterBusyAllMonth(t *testing.T) {
 	m := newSim(t, entitlements.PlanStarter, 0, day(1, 0))
 	m.busy(day(31, 23), 3*time.Hour)
@@ -204,7 +193,6 @@ func TestScenario_StarterBusyAllMonth(t *testing.T) {
 			t.Fatalf("launch admitted at %v after the cap was reached at %v", e.at, first.at)
 		}
 	}
-	// Two runs of 3 h can be going when the cap hits: they finish and their time counts.
 	dec, err := m.s.HourUsage(context.Background(), m.ws)
 	if err != nil {
 		t.Fatal(err)
@@ -220,14 +208,11 @@ func TestScenario_StarterBusyAllMonth(t *testing.T) {
 		t.Fatalf("Stripe report = %+v, want 200 extra hours for 2026-12 ($10 cap)", got)
 	}
 
-	// January starts clean: admitted, and the notices come back at 80%.
 	if ev := m.launch(3 * time.Hour); !ev.ok || ev.used != 0 {
 		t.Fatalf("first January launch = %+v, want admitted with 0 h", ev)
 	}
 }
 
-// The trial's 50 hours are for the whole 30 days. A trial that starts in December and runs out its
-// hours does not get 50 more on January 1.
 func TestScenario_TrialHoursDoNotResetWithTheMonth(t *testing.T) {
 	m := newSim(t, entitlements.PlanTrial, 0, day(20, 9))
 	m.busy(day(31, 23), 2*time.Hour)
@@ -253,7 +238,6 @@ func TestScenario_TrialHoursDoNotResetWithTheMonth(t *testing.T) {
 	}
 }
 
-// The trial ends on day 30 even with hours left, and moving to Starter lets runs start again.
 func TestScenario_TrialEndsByDateThenUpgrade(t *testing.T) {
 	m := newSim(t, entitlements.PlanTrial, 0, day(1, 9))
 	m.launch(time.Hour)
@@ -269,11 +253,9 @@ func TestScenario_TrialEndsByDateThenUpgrade(t *testing.T) {
 	}
 }
 
-// Stripe cancels mid-month: launches stop at once, the run going finishes and is metered, and the
-// month is billed with the terms it had while it was paid.
 func TestScenario_CanceledMidMonth(t *testing.T) {
 	m := newSim(t, entitlements.PlanStarter, 0, day(1, 0))
-	m.busy(day(10, 0), 4*time.Hour) // 2 agents × 216 h = 432 h: past the cap
+	m.busy(day(10, 0), 4*time.Hour)
 	m.busy(day(10, 0), 4*time.Hour)
 	if err := m.s.SetExtraHoursCap(m.ws, 100); err != nil {
 		t.Fatal(err)
@@ -294,7 +276,7 @@ func TestScenario_CanceledMidMonth(t *testing.T) {
 	if after-before < 2.9 || after-before > 3.1 {
 		t.Errorf("the run going at cancel added %v h, want the 3 h it had left", after-before)
 	}
-	m.clk.Add(30 * 24 * time.Hour) // January
+	m.clk.Add(30 * 24 * time.Hour)
 	got := m.report()
 	want := int(math.Floor(after - 200))
 	if len(got) != 1 || got[0].Hours != want {
@@ -302,12 +284,10 @@ func TestScenario_CanceledMidMonth(t *testing.T) {
 	}
 }
 
-// Plan changes in the middle of a month take effect on the next launch.
 func TestScenario_PlanChangesMidMonth(t *testing.T) {
 	m := newSim(t, entitlements.PlanTeam, 4, day(1, 0))
 	addHours(t, m.s, m.ws, "2026-12", 350)
 
-	// Team with 4 agents (400 h) → Starter (200 h): 150 h are extra now, $7.50 of the $10 cap.
 	if err := m.s.ApplyPlan(m.ws, entitlements.PlanStarter, 0, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -319,8 +299,6 @@ func TestScenario_PlanChangesMidMonth(t *testing.T) {
 		t.Fatalf("410 h on Starter = %+v, want the cap", ev)
 	}
 
-	// Starter at the cap → Team with 10 agents (1,000 h): runs start again, and the 80% notice comes
-	// back when the workspace reaches 80% of the new hours.
 	if err := m.s.ApplyPlan(m.ws, entitlements.PlanTeam, 10, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -333,10 +311,9 @@ func TestScenario_PlanChangesMidMonth(t *testing.T) {
 	}
 }
 
-// The spending cap moves both ways during the month.
 func TestScenario_CapChanges(t *testing.T) {
-	m := newSim(t, entitlements.PlanTeam, 2, day(1, 0)) // 200 h, default cap $10
-	addHours(t, m.s, m.ws, "2026-12", 300)              // $5 of extra hours
+	m := newSim(t, entitlements.PlanTeam, 2, day(1, 0))
+	addHours(t, m.s, m.ws, "2026-12", 300)
 	if ev := m.launch(time.Hour); !ev.ok {
 		t.Fatalf("$5 under a $10 cap = %+v", ev)
 	}
@@ -360,8 +337,6 @@ func TestScenario_CapChanges(t *testing.T) {
 	}
 }
 
-// A run admitted on December 31 that ends on January 1 counts in both months, and December's part is
-// billed with December.
 func TestScenario_RunAcrossNewYear(t *testing.T) {
 	m := newSim(t, entitlements.PlanStarter, 0, day(31, 22))
 	addHours(t, m.s, m.ws, "2026-12", 250)
@@ -378,14 +353,11 @@ func TestScenario_RunAcrossNewYear(t *testing.T) {
 	}
 }
 
-// If the daemon is down for a few hours, the pods that kept running are counted when it comes back.
-// A pod that ended and was deleted while it was down loses only the time after the last tick.
 func TestScenario_DaemonDownForHours(t *testing.T) {
 	m := newSim(t, entitlements.PlanStarter, 0, day(5, 8))
 	m.launch(10 * time.Hour)
 	m.launch(2 * time.Hour)
 	m.idle(day(5, 9))
-	// Down from 09:00 to 13:00: no ticks. The 2 h pod ended at 10:00 and was deleted meanwhile.
 	m.clk.Add(4 * time.Hour)
 	m.pods = m.pods[:1]
 	m.meterNow()
@@ -398,7 +370,6 @@ func TestScenario_DaemonDownForHours(t *testing.T) {
 	}
 }
 
-// Sandboxes count half: a day with one agent and one sandbox busy is 36 hours, not 48.
 func TestScenario_SandboxHalf(t *testing.T) {
 	m := newSim(t, entitlements.PlanStarter, 0, day(2, 0))
 	m.launch(24 * time.Hour)
@@ -409,7 +380,6 @@ func TestScenario_SandboxHalf(t *testing.T) {
 	}
 }
 
-// The operator's workspace and self-hosted installs are never refused, whatever the meter says.
 func TestScenario_NeverRefused(t *testing.T) {
 	m := newSim(t, entitlements.PlanSelfHosted, 0, day(1, 0))
 	addHours(t, m.s, m.ws, "2026-12", 5000)

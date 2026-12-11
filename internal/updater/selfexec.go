@@ -33,8 +33,6 @@ func (u *updateRun) delegate(ctx context.Context, m *release.Manifest, args []st
 		return false, nil
 	}
 	if u.opts.Delegated {
-		// The fetched binary disagrees with the manifest it was verified against: stop instead of
-		// fetching again in a loop.
 		return false, apperr.Conflict("updater.errors.delegated_version_mismatch", "self", self, "target", m.Version)
 	}
 	if u.opts.NoFetchCLI {
@@ -62,13 +60,13 @@ func (u *updateRun) delegate(ctx context.Context, m *release.Manifest, args []st
 	return true, run(ctx, bin, args)
 }
 
-// The API key goes in the environment, never argv, where other users could read it with ps.
-// Cancel sends an interrupt, not SIGKILL: the child backs out its changes, records the result and
+// The API key goes in the environment, never argv, where other users could read it with ps. Cancel
+// sends an interrupt, not SIGKILL, so the child backs out its changes, records the result and
 // releases the lock.
 func (u *updateRun) execBinary(ctx context.Context, bin string, args []string) error {
 	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // a binary whose sha256 matched the verified manifest
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
-	cmd.WaitDelay = 0 // never kill: wait for the child to finish backing out
+	cmd.WaitDelay = 0
 	cmd.Dir = u.in.Root
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Env = os.Environ()
@@ -104,7 +102,6 @@ func (u *updateRun) delegatedArgs(cmd ...string) []string {
 	value("-chart-registry", u.opts.ChartRegistry)
 	value("-operator", u.opts.Operator)
 	if u.opts.Values != "" {
-		// The child runs in the install root, so a relative path must be resolved here.
 		values, err := filepath.Abs(u.opts.Values)
 		if err != nil {
 			values = u.opts.Values
