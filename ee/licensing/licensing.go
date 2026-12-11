@@ -14,7 +14,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Mister.D's license signing key. Replacing it invalidates every license already issued.
+// VendorPublicKeyHex is the license signing public key; replacing it invalidates every license already
+// issued.
 var VendorPublicKeyHex = "ee3ff3b1a516839ad8ab23feb1a418199310f6ffd121f17bde00c87bfd6ea672"
 
 type Claims struct {
@@ -55,7 +56,7 @@ func Sign(priv ed25519.PrivateKey, c Claims) (string, error) {
 	return payloadB64 + "." + base64.RawURLEncoding.EncodeToString(sig), nil
 }
 
-// Does not check expiry or not-before; use Evaluate for that.
+// Verify checks a token's signature but not expiry or not-before; use Evaluate for that.
 func Verify(pub ed25519.PublicKey, token string) (*Claims, error) {
 	if len(pub) != ed25519.PublicKeySize {
 		return nil, apperr.Invalid("licensing.errors.public_key_size", "size", len(pub), "want", ed25519.PublicKeySize)

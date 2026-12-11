@@ -30,8 +30,6 @@ type agentRollup struct {
 	WallTimePerTask    task.Dist `json:"wall_time_per_task"`
 }
 
-// The path's project overrides any ?project_id= so the response never describes a project the
-// caller was not authorized for.
 func (s *Server) handleProjectMetrics(w http.ResponseWriter, r *http.Request) {
 	proj, ok := s.projectForCaller(w, r, r.PathValue("id"))
 	if !ok {
@@ -66,8 +64,6 @@ func (s *Server) handleProjectMetrics(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Uses all tasks in the window, not TopTasks, which only covers the expensive tail and would bias
-// averages upward.
 func (s *Server) agentRollupFor(r *http.Request, f usage.Filter) (agentRollup, error) {
 	eff, err := s.usageStore.Efficiency(r.Context(), f)
 	if err != nil {

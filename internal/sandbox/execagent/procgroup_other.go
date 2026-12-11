@@ -4,6 +4,5 @@ package execagent
 
 import "os/exec"
 
-// Deliberate no-op: the exec agent only runs in Linux sandboxes; this keeps the client building
-// elsewhere.
+// No-op: the exec agent runs only in Linux sandboxes.
 func ownProcessGroup(*exec.Cmd) {}

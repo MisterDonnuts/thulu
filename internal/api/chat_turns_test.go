@@ -49,7 +49,6 @@ func TestChats_TaskCanBeLinkedChangedAndRemoved(t *testing.T) {
 		t.Fatalf("unlink = %d %q", code, id)
 	}
 
-	// The daemon's own chats keep their task.
 	got, err := srv.chatSvc.Store().GetChat(t.Context(), c.ID)
 	if err != nil {
 		t.Fatal(err)

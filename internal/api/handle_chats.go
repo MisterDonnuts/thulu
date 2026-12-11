@@ -22,15 +22,13 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/webhook"
 
 	// Registers the claude-code engine so chat turns resolve the default engine even if no task
-	// agent was ever launched.
+	// agent was launched.
 	_ "github.com/MisterDonnuts/thulu/internal/engine/claudecode"
 )
 
 type chatView struct {
 	chat.Chat
-	Archived bool `json:"archived"`
-	// Status is running (a turn is on), needs_you (an action waits for confirmation), error (the
-	// last turn failed) or idle.
+	Archived           bool                 `json:"archived"`
 	Status             string               `json:"status"`
 	Queue              []chat.QueuedMessage `json:"queue"`
 	LastMessagePreview string               `json:"last_message_preview,omitempty"`
@@ -96,8 +94,8 @@ func (s *Server) chatHasPendingAction(ctx context.Context, chatID string) bool {
 	return err == nil && len(pending) > 0
 }
 
-// The drawer renders markdown before cutting to one line; 600 runes lets opening markup ("**Cambio
-// de criterio:** …") close inside the preview.
+// The drawer renders markdown before cutting to one line; 600 runes lets opening markup close
+// inside the preview.
 const previewRunes = 600
 
 func chatPreview(text string) string {
@@ -174,9 +172,6 @@ func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, s.chatView(r.Context(), c, false))
 }
 
-// Must match the workspace GET /types listed the agent from (targetWorkspace); newResourceWorkspace
-// 400s
-// on dev-mode installs with zero or two workspaces, and the chat could not be opened.
 func (s *Server) chatWorkspace(w http.ResponseWriter, r *http.Request, linked *task.Task) (string, bool) {
 	if linked != nil && linked.WorkspaceID != "" {
 		return linked.WorkspaceID, true
@@ -241,8 +236,7 @@ func (s *Server) handlePatchChat(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Title    *string `json:"title"`
 		Archived *bool   `json:"archived"`
-		// TaskID links the chat to a task; "" unlinks it.
-		TaskID *string `json:"task_id"`
+		TaskID   *string `json:"task_id"`
 	}
 	if !decodeBody(w, r, &body) {
 		return
@@ -274,8 +268,6 @@ func (s *Server) handlePatchChat(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.chatView(r.Context(), updated, true))
 }
 
-// relinkChatTask moves a person's chat to another task (or none). The chat's container mounted the
-// old task's code, so it goes and the next turn starts one with the new task's.
 func (s *Server) relinkChatTask(w http.ResponseWriter, r *http.Request, c *chat.Chat, taskID string) bool {
 	switch {
 	case !c.Personal() || c.ThreadID != "":
@@ -384,14 +376,10 @@ func (s *Server) handlePostChatMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Text string `json:"text"`
-		// Mode is what the message does while a turn runs: "queue" waits for it, "steer" stops it
-		// and goes first. Empty refuses, as before queues existed.
-		Mode string `json:"mode"`
-		// Refs are the tasks the text mentions with #; the agent reads their context with it.
-		Refs []string `json:"refs"`
-		// HandoffFrom names a chat whose conversation this one continues, with another agent.
-		HandoffFrom string `json:"handoff_from"`
+		Text        string   `json:"text"`
+		Mode        string   `json:"mode"`
+		Refs        []string `json:"refs"`
+		HandoffFrom string   `json:"handoff_from"`
 	}
 	if !decodeBody(w, r, &body) {
 		return
@@ -476,8 +464,6 @@ func (s *Server) answerMentionByChat(ctx context.Context, t *task.Task, at *type
 		unseen = th.Since(at.Name)
 	}
 
-	// Uses the same mention_started/mention_finished events as a mention container so the typing
-	// indicator tracks it.
 	instanceID := task.MentionInstanceID(at.Name, t.ID, thread)
 	notice(task.NoteOf("api.chats.comments.mention_started", "agent", at.Name, "instance", instanceID))
 	logx.Warn(s.taskStore.RecordEvent(ctx, t.ID, task.EventMentionStarted, instanceID, "agent:"+at.Name,

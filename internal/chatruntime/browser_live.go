@@ -9,18 +9,13 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// LiveTarget is where the daemon reads a chat's live browser view from (thulu-browser's GET /live,
-// directly or through the chat pod's exec agent) and the headers that open it. The raw run key in
-// Header never leaves the daemon except toward thulu-browser.
+// The raw run key in Header never leaves the daemon except toward thulu-browser.
 type LiveTarget struct {
-	URL    string
-	Header http.Header
-	// ViaExec: the stream goes through the chat pod's exec agent, whose 404 and 405 mean an image
-	// built before the live view (or a pod without a browser) rather than an old thulu-browser.
+	URL     string
+	Header  http.Header
 	ViaExec bool
 }
 
-// Why a chat has no live view. The API turns each into an `unavailable` event with LiveCode's code.
 var (
 	ErrLiveNotRunning = apperr.Conflict("chatruntime.errors.live_not_running")
 	ErrLiveKeyLost    = apperr.Conflict("chatruntime.errors.live_key_lost")
@@ -28,7 +23,6 @@ var (
 
 const liveUnsupportedKey = "chatruntime.errors.live_unsupported"
 
-// Reasons for ErrLiveUnsupported.
 const (
 	LiveNoSharedBrowser = "no_shared_browser"
 	LivePerRunDocker    = "per_run_docker"
@@ -38,8 +32,6 @@ func errLiveUnsupported(reason string) error {
 	return apperr.Conflict(liveUnsupportedKey, "reason", reason)
 }
 
-// LiveCode names a BrowserLive failure for the dashboard: not_running, key_lost, no_shared_browser,
-// per_run_docker, or "" for any other error.
 func LiveCode(err error) string {
 	switch {
 	case errors.Is(err, ErrLiveNotRunning):
@@ -60,15 +52,10 @@ func LiveCode(err error) string {
 	return ""
 }
 
-// liveBackend is implemented by backends whose chats get their own browser (the Kubernetes pod's
-// sidecar); podName is the runtime's container id.
 type liveBackend interface {
 	BrowserLive(ctx context.Context, podName string) (LiveTarget, error)
 }
 
-// BrowserLive resolves where the chat's agent browser streams from. A chat on a runner machine, or
-// any chat when the browser is shared, reads the shared thulu-browser with the chat's key; a per-run
-// browser is reached through the chat pod.
 func (m *Manager) BrowserLive(ctx context.Context, chatID string) (LiveTarget, error) {
 	rt, err := m.store.Get(chatID)
 	if err != nil || rt == nil || rt.Status != StatusReady || rt.ContainerID == "" {
@@ -86,7 +73,6 @@ func (m *Manager) BrowserLive(ctx context.Context, chatID string) (LiveTarget, e
 	case machineOf(rt.ContainerID) != "":
 		return m.sharedLive(header)
 	case m.noPerRunBrowser:
-		// Docker with per-run browsers: chat containers get none (noPerRunBrowser).
 		return LiveTarget{}, errLiveUnsupported(LivePerRunDocker)
 	case !m.browser.PerRun():
 		return m.sharedLive(header)
@@ -125,7 +111,6 @@ func (m *Manager) sharedLive(header http.Header) (LiveTarget, error) {
 	return LiveTarget{URL: u.String(), Header: header}, nil
 }
 
-// rememberRawKey keeps the chat's raw run key for its live view; forgetRawKey drops it with the key.
 func (m *Manager) rememberRawKey(chatID, raw string) {
 	m.keyMu.Lock()
 	defer m.keyMu.Unlock()
@@ -140,7 +125,6 @@ func (m *Manager) forgetRawKeyLocked(chatID string) {
 	delete(m.rawByChat, chatID)
 }
 
-// BrowserLive is the Manager's, for the API.
 func (s *Service) BrowserLive(ctx context.Context, chatID string) (LiveTarget, error) {
 	if s.rt == nil {
 		return LiveTarget{}, ErrLiveNotRunning

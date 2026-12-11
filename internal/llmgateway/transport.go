@@ -17,10 +17,8 @@ import (
 
 var errPrivateUpstream error = apperr.Forbidden("llmgateway.errors.private_upstream")
 
-// A workspace admin sets base_url; without this guard the gateway would read internal services from
-// the daemon's network position.
-// Non-vouched targets are refused at connect time for internal addresses; configured egress proxies
-// may still be dialed.
+// A workspace admin sets base_url, so non-vouched targets are refused at connect time for internal
+// addresses; configured egress proxies may still be dialed.
 type upstreamTransport struct {
 	open    http.RoundTripper
 	guarded http.RoundTripper

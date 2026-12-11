@@ -245,8 +245,6 @@ func TestValidateChecksWhatTheRecipeNames(t *testing.T) {
 		})
 	}
 
-	// The engine hands these fields to the task store unrendered, so a template there would fail
-	// every run with "unknown board".
 	for _, tc := range []struct{ name, spec, field string }{
 		{"task board", "name: n\ntrigger: {manual: true}\nsteps:\n  - id: t\n    task: {title: x, board: \"{{trigger.payload.board}}\"}\n", "board"},
 		{"task stage", "name: n\ntrigger: {manual: true}\nsteps:\n  - id: t\n    task: {title: x, stage: \"{{ vars.stage }}\"}\n", "stage"},

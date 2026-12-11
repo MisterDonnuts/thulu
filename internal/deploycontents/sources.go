@@ -7,15 +7,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/project"
 )
 
-// How much history after a merge is read to look for its revert: 3 GitHub pages, or as many commits
-// from the clone.
 const (
 	githubPages  = 3
 	gitMaxCommit = 300
 )
 
-// GitHubRepo reads GET /repos/{owner}/{repo}/compare. The only source for a project whose code lives
-// on a runner.
 type GitHubRepo struct {
 	Token, Owner, Name string
 }
@@ -39,7 +35,6 @@ func (g GitHubRepo) Compare(ctx context.Context, base, head string, commits bool
 	return out, nil
 }
 
-// GitRepo reads the daemon's clone: uploaded projects, and projects without a GitHub credential.
 type GitRepo struct {
 	History project.History
 }

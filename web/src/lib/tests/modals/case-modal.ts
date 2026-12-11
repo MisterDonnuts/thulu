@@ -1,6 +1,3 @@
-// "Editar pasos" (#case-modal in tests.astro): a library case's title, description, steps, expected
-// result and the production flag.
-
 import { t } from "../../../i18n";
 import { bindModal } from "../../modal";
 import { patchCase, type Case, type CasePatch } from "../../tests-api";

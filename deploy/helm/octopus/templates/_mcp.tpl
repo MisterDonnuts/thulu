@@ -1,9 +1,7 @@
 {{/*
-MCP servers shipped with Thulu. `key` is the section under .Values.mcp,
 `name` is the server's identity everywhere else: the image
-(<registry>/octopus-mcp-<name>), the MCP_<NAME>_URL the daemon forwards to
-agents, and the name agents enable per stage (thulu.mcp.default.<stage>).
-thulu-sandbox is not listed: the daemon serves it itself at /sandbox/sse.
+(<registry>/octopus-mcp-<name>), MCP_<NAME>_URL and the per-stage MCP name.
+thulu-sandbox is not listed: the daemon serves it at /sandbox/sse.
 */}}
 {{- define "octopus.mcpCatalog" -}}
 servers:
@@ -19,17 +17,14 @@ servers:
     name: thulu-figma
 {{- end -}}
 
-{{/* Resource name of one MCP server: <release fullname>-<server name>. */}}
 {{- define "octopus.mcpFullname" -}}
 {{- printf "%s-%s" (include "octopus.fullname" .root) .name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{/*
-Labels for one MCP server. The daemon's MCP page (internal/mcp/k8s.go) lists
-pods by part-of=octopus-mcp and names each server by app.kubernetes.io/name,
-so name is the bare server name. It is deliberately NOT octopus.selectorLabels:
-the daemon's Deployment selects on name=octopus + instance, and a pod carrying
-both would be counted as one of its replicas.
+The daemon (internal/mcp/k8s.go) lists pods by part-of=octopus-mcp and names
+each by app.kubernetes.io/name. Not octopus.selectorLabels: the daemon's
+Deployment would count such a pod as one of its replicas.
 */}}
 {{- define "octopus.mcpSelectorLabels" -}}
 app.kubernetes.io/name: {{ .name }}
@@ -45,7 +40,6 @@ app.kubernetes.io/version: {{ .root.Chart.AppVersion | quote }}
 app.kubernetes.io/managed-by: {{ .root.Release.Service }}
 {{- end -}}
 
-{{/* Image reference of one MCP server. */}}
 {{- define "octopus.mcpImage" -}}
 {{- $cfg := index .root.Values.mcp .key -}}
 {{- $repo := default (printf "%s/octopus-mcp-%s" (trimSuffix "/" .root.Values.mcp.imageRegistry) .name) $cfg.image.repository -}}
@@ -54,9 +48,8 @@ app.kubernetes.io/managed-by: {{ .root.Release.Service }}
 {{- end -}}
 
 {{/*
-Where a run's thulu-browser runs (OCTOPUS_BROWSER_MODE, internal/browserrun):
-the daemon's own default, per-run when OCTOPUS_SAAS_MODE is on and shared
-otherwise, read from the same extraEnv the daemon gets.
+Mirrors the daemon's OCTOPUS_BROWSER_MODE default (internal/browserrun):
+per-run with OCTOPUS_SAAS_MODE, shared otherwise.
 */}}
 {{- define "octopus.browserMode" -}}
 {{- $mode := lower (trim (toString (.Values.extraEnv.OCTOPUS_BROWSER_MODE | default ""))) -}}
@@ -71,11 +64,8 @@ shared
 {{- end -}}
 
 {{/*
-Daemon env for the enabled MCP servers: MCP_<NAME>_URL, which the daemon
-forwards to every agent pod, and OCTOPUS_MCP_FORWARD_CREDENTIAL, which hands
-these first-party servers the run's own API key. A key already set through
-extraEnv wins, so an operator can point one server elsewhere without a
-duplicate env entry.
+OCTOPUS_MCP_FORWARD_CREDENTIAL hands these first-party servers the run's own
+API key. A key already set through extraEnv wins.
 */}}
 {{- define "octopus.mcpEnv" -}}
 {{- $forward := list -}}

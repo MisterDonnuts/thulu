@@ -1,7 +1,7 @@
 package agentstore
 
-// treeManifest and storeManifest must mirror what GET /run/bundle writes. Comparing manifests
-// proves identical archives only while the bundle uses fixed mode, zero mtime and sorted paths.
+// treeManifest and storeManifest must mirror what GET /run/bundle writes (fixed mode, zero mtime,
+// sorted paths).
 
 import (
 	"context"
@@ -51,8 +51,6 @@ func (s *Store) VerifyAgainstTree(ctx context.Context, tenant, root string) (Ver
 		}
 		rep.Agents++
 
-		// A stage in SkillsByStage or MCPByStage but not in ValidStages still produces a bundle, so
-		// it is checked too.
 		for _, stage := range stagesToCheck(at) {
 			fromFiles, fileErr := treeManifest(root, at, stage)
 			if fileErr != nil {
@@ -166,8 +164,6 @@ func (s *Store) storeManifest(ctx context.Context, tenant string, a Agent, stage
 	}
 	for _, entry := range a.MCPByStage[stage] {
 		name, _, _ := strings.Cut(strings.TrimSpace(entry), "@")
-		// Only the manual goes into the bundle. Manuals are install-wide (GlobalTenant), whatever
-		// workspace runs the agent.
 		files, err := s.ListOwner(ctx, GlobalTenant, KindTool, name)
 		if err != nil {
 			return nil, err

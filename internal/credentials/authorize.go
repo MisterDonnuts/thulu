@@ -20,7 +20,6 @@ const (
 	ReasonNoCredentialNeeded Reason = "no_credential_needed" //nolint:gosec // G101: an outcome code, not a credential
 	// Covers both "no such credential" and "not granted to your task" on purpose: splitting them
 	// lets an agent enumerate other tenants' environments.
-	// Same reasoning as the 404-on-scope-miss in internal/api/scope.go.
 	ReasonNoCredential Reason = "no_credential" //nolint:gosec // G101: an outcome code, not a credential
 	// Never guess between candidates: they are usually staging and production.
 	ReasonAmbiguous           Reason = "ambiguous_credential"

@@ -275,7 +275,6 @@ type OptimizerRow struct {
 	DelegationsCostUSD float64 `json:"delegations_cost_usd"`
 }
 
-// Only attributed runs: older runs have no level recorded and would pass for "off".
 func (s *Store) ByTokenOptimizer(ctx context.Context, f Filter) ([]OptimizerRow, error) {
 	where, args := f.where("s.")
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT COALESCE(NULLIF(s.token_optimizer, ''), 'off'), COUNT(*), COALESCE(SUM(s.cost_usd), 0),
@@ -322,7 +321,6 @@ type DelegationAgentRow struct {
 	CostUSD float64 `json:"cost_usd"`
 }
 
-// Engine, model, project and service tier are session columns; delegations do not have them.
 func (f Filter) delegationWhere() (string, []any) {
 	f = f.Defaults()
 	conds := []string{"created_at >= ?", "created_at < ?"}

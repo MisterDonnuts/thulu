@@ -21,8 +21,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/sandbox/execagent"
 )
 
-// execAgentRecorder stands in for the chat pod's exec agent: it records each request and answers
-// with an empty, successful result.
 type execAgentRecorder struct {
 	mu   sync.Mutex
 	urls []string
@@ -75,9 +73,6 @@ func kubeChatRig(t *testing.T) (*kubeBackend, *fake.Clientset, *execAgentRecorde
 	return b, client, rec
 }
 
-// The exec agent kills a turn's group only on a timeout or a cancel. A turn that ends normally
-// leaves its background processes in the chat pod, which lives on while the chat is in use: each
-// turn carries its own marker, and a reap of that marker follows it.
 func TestKubeChatTurnReapsWhatItLeft(t *testing.T) {
 	b, _, rec := kubeChatRig(t)
 	b.tokens["chat-1"] = "tok"
@@ -104,8 +99,6 @@ func TestKubeChatTurnReapsWhatItLeft(t *testing.T) {
 	}
 }
 
-// A turn the runtime follows live asks the pod for its stdout as it prints; the reap that follows
-// it does not.
 func TestKubeChatTurnAsksForItsStdoutLive(t *testing.T) {
 	b, _, rec := kubeChatRig(t)
 	b.tokens["chat-1"] = "tok"
@@ -123,8 +116,6 @@ func TestKubeChatTurnAsksForItsStdoutLive(t *testing.T) {
 	}
 }
 
-// After a restart the daemon holds no exec token for a chat pod, so it can neither drive nor reap
-// it: the boot sweep removes the pod, the way its next turn would.
 func TestKubeChatSweepRemovesAPodItCannotDrive(t *testing.T) {
 	b, client, rec := kubeChatRig(t)
 

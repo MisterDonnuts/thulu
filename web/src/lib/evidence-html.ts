@@ -267,7 +267,6 @@ export function caseCardHTML(c: EvCase, ctx: ListCtx): string {
   });
 }
 
-// ev-col-project: the page hides this column under a project heading.
 export function caseListColumns(): TableColumn[] {
   return [
     { label: t("evidence.columns.key"), mono: true, width: "shrink" },
@@ -848,7 +847,6 @@ export function checksTableHTML(checks: EvCheck[]): string {
   return tableHTML(cols, rows, { compact: true, top: true, stack: true, cls: "ev-checks" });
 }
 
-// Page errors never change a verdict: the list says what the page complained about, by step.
 export function findingsHTML(findings: EvFinding[]): string {
   if (!findings.length) return "";
   return `<ul class="ev-findings">${findings
@@ -859,13 +857,11 @@ export function findingsHTML(findings: EvFinding[]): string {
     .join("")}</ul>`;
 }
 
-// A step without a label (an empty string included) shows as "Step n".
 function stepName(s: { step: number; label?: string }): string {
   if (s.label) return s.label;
   return t("evidence.detail.step", { step: String(s.step + 1) });
 }
 
-// The runner's timing per step, lab numbers from one run. Empty when the run measured nothing.
 export function timingHTML(m: EvMetrics | undefined): string {
   const steps = m?.steps ?? [];
   const notes: string[] = [];

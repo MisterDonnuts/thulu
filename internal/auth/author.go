@@ -68,8 +68,6 @@ func AuthorFromContext(ctx context.Context) (Author, error) {
 	return Author{}, ErrUnsigned
 }
 
-// Stable id of the credential, for ownership: unlike Author it survives an email change or a key
-// rename. A run key owns nothing; it reaches a chat only through its RunScope.
 func OwnerFromContext(ctx context.Context) string {
 	if IsAPIKeyAuthed(ctx) {
 		if APIKeyRunScope(ctx).IsRun() || APIKeyID(ctx) == "" {

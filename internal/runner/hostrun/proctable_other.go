@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-// Without a process table the runner cannot find what a run started outside its process group, so
-// Preflight refuses to take runs.
 const procTableSupported = false
 
 func listProcs() ([]procInfo, error) { return nil, errors.ErrUnsupported }

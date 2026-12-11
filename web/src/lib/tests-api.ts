@@ -1,16 +1,6 @@
-// Types and wrappers for the Pruebas (tests) API, documented in docs/evidence.md. The UI was
-// renamed but the routes stay under /evidence/. Every view calls the new routes through this
-// module only.
-//
-// Arrays in the new response shapes are always present (never null); fields of the older Case, Run and
-// Batch JSON keep their nullable/optional spelling.
 import { api, ApiError } from "./api";
 
-// ---------------------------------------------------------------- enums
-
-/** What a result means for a case: the five states of the case page. `flaky` is rendered but nothing writes it yet. */
 export type Outcome = "pass" | "fail" | "blocked" | "flaky" | "not_run";
-/** A batch's square: `none` = nothing could run (gray). */
 export type SquareKind = "ok" | "bad" | "warn" | "none";
 export type EnvKind = "project" | "standalone" | "sandbox";
 export type CaseState = "library" | "candidate" | "draft" | "archived" | "retired";
@@ -21,11 +11,10 @@ export type BatchStatus = "queued" | "running" | "done" | "canceled" | "error";
 export type BatchTrigger =
   "manual" | "schedule" | "deploy" | "api" | "recording" | "agent" | "candidate";
 export type Priority = "low" | "medium" | "high" | "critical";
-/** A task test case's run verdict (test_case_runs.verdict). */
 export type TaskVerdict = "pass" | "fail" | "blocked" | "waived";
 
 export type CollectionMode = "pick" | "all";
-/** `task` is reserved and refused by the API in this release. */
+/** The API refuses `task`: it is reserved. */
 export type CollectionTrigger = "deploy" | "schedule" | "manual";
 export type OnFail = "task" | "warn";
 export type PresetDays = "daily" | "weekdays" | "mondays";
@@ -37,26 +26,24 @@ export type CandidateState = "pending" | "approved" | "merged" | "discarded" | "
 export type MainResult = "pending" | "pass" | "fail" | "not_run";
 export type ProdSafeCode = "read_only" | "writes" | "side_effect_step" | "not_verified";
 export type CandidateReasonCode =
-  | "main_passed" // {passed, total}
-  | "main_failed" // {passed, total, check}
-  | "main_not_run" // {why: no_sandbox | not_merged | sandbox_failed | no_init_script | no_preview_port | sandbox_unavailable}
+  | "main_passed"
+  | "main_failed"
+  | "main_not_run"
   | "main_pending"
-  | "same_as_library" // {key}
-  | "same_as_candidate" // {test_case_key, task_key}
-  | "pair_same_steps" // {keys: string[]}
-  | "no_recording"; // {why: waived | blocked | no_take}
+  | "same_as_library"
+  | "same_as_candidate"
+  | "pair_same_steps"
+  | "no_recording";
 export type DecisionAction =
   "approve" | "merge" | "add_new" | "approve_merged" | "separate" | "discard";
 export type BulkAction = "approve" | "discard";
 
 export type BandCode =
   "passed" | "check_failed" | "step_failed" | "blocked" | "app_unavailable" | "runner_failed";
-/** Corridas filter chips. */
 export type BatchWhere = "all" | "staging" | "production" | "branches";
 export type LibraryFilter = "all" | "failing" | "archived";
 export type CandidateListState = "pending" | "decided";
 
-/** Known `Notice.kind` values: projects list `attention` and Resumen `todo`. */
 export type AttentionKind = "case_failing" | "candidates" | "flaky" | "closed_untested";
 export type TodoKind =
   "critical_feature_without_cases" | "task_closed_untested" | "candidates_pending";
@@ -65,7 +52,6 @@ export type TodoKind =
 // look for them in the dashboard catalog.
 const storeErr = <N extends string>(name: N) => `evidence.errors.${name}` as const;
 
-/** `code` of an error body (`ApiError.body.code`) that the UI branches on. */
 export const ERR = {
   collectionChanged: storeErr("collection_changed"),
   collectionAllMode: storeErr("collection_all_mode"),
@@ -83,14 +69,11 @@ export const ERR = {
   projectNotFound: "api.evidence.errors.project_not_found",
 } as const;
 
-/** The catalog key of a failed call ("" when the error carries none). */
 export function errorCode(err: unknown): string {
   if (!(err instanceof ApiError)) return "";
   const body = err.body as { code?: unknown } | undefined;
   return typeof body?.code === "string" ? body.code : "";
 }
-
-// ---------------------------------------------------------------- shared shapes
 
 export interface EnvRef {
   id: string;
@@ -99,10 +82,8 @@ export interface EnvRef {
   is_production: boolean;
 }
 
-/** One batch as a square of a strip. `failed_keys`/`blocked_keys` hold at most 5 each, by position. */
 export interface Square {
   batch_id: string;
-  /** queued/running: the counts are partial and `kind` is no result yet. Older daemons omit it. */
   status?: BatchStatus;
   kind: SquareKind;
   passed: number;
@@ -116,7 +97,6 @@ export interface Square {
   blocked_keys: string[];
 }
 
-/** One run of one case. */
 export interface RunSquare {
   run_id: string;
   batch_id: string;
@@ -124,11 +104,9 @@ export interface RunSquare {
   at: string;
 }
 
-/** Something to tell the person; the UI translates `kind` with `args`. */
 export interface Notice {
   kind: AttentionKind | TodoKind | (string & {});
   args: Record<string, string | number>;
-  /** Tab slug the notice links to: resumen | biblioteca | revisar | tarea. */
   href_tab: string;
 }
 
@@ -147,8 +125,6 @@ export interface NameRef {
   name: string;
 }
 
-// ---------------------------------------------------------------- cases and runs
-
 export interface LatestResult {
   run_id: string;
   status: RunStatus;
@@ -156,7 +132,6 @@ export interface LatestResult {
   poster_id: string;
 }
 
-/** Last result of a case on one environment (evidence_case_results). */
 export interface CaseResult {
   environment_id: string;
   run_id: string;
@@ -168,7 +143,6 @@ export interface CaseResult {
   last_pass_at: string | null;
 }
 
-/** A library case (evidence_cases) as the API returns it. */
 export interface Case {
   id: string;
   workspace_id: string;
@@ -186,7 +160,6 @@ export interface Case {
   take_updated_at: string | null;
   source_task_id: string;
   source_case_key: string;
-  /** Worst outcome across environments, ignoring not_run. */
   status: CaseStatus;
   last_run_at: string | null;
   created_by: string;
@@ -198,7 +171,6 @@ export interface Case {
   feature_id: string;
   state: CaseState;
   source_test_case_id: string;
-  /** Key = environment id. */
   results?: Record<string, CaseResult>;
 }
 
@@ -210,7 +182,6 @@ export interface Check {
   measured: boolean;
   metric?: string;
   value?: number | null;
-  /** Index into the take's steps (absent on runs from older runners). */
   step?: number;
 }
 
@@ -244,11 +215,9 @@ export interface TimelineEntry {
   step: number;
   start_ms: number;
   end_ms: number;
-  /** Waiting cut from the step's video, when the runner cut any. */
   wait_ms?: number;
 }
 
-/** A write request the runner saw during a run (S6 fills it). */
 export interface Write {
   method: string;
   path: string;
@@ -285,7 +254,6 @@ export interface Run {
   artifacts?: Artifact[];
   metrics?: unknown;
   findings?: RunFinding[];
-  /** "" while queued or running. */
   outcome: Outcome | "";
   outcome_cause: string;
   timeline: TimelineEntry[];
@@ -301,7 +269,6 @@ export interface Batch {
   status: BatchStatus;
   total: number;
   passed: number;
-  /** Runs with outcome fail only (an app-unavailable fail counts in not_run). */
   failed: number;
   blocked: number;
   errored: number;
@@ -329,17 +296,14 @@ export interface Batch {
   skipped_unsafe?: string[];
   runs?: Run[];
   collection_id: string;
-  /** "" when the collection was deleted (Corridas: "colección borrada") or the batch has none. */
   collection_name: string;
   kind: SquareKind;
-  /** null until the batch finished. */
   duration_ms: number | null;
   environment_label: string;
   environment_kind: EnvKind;
   environment_is_production: boolean;
 }
 
-/** An environment as GET /evidence/environments lists it, with the collections that target it. */
 export interface Environment {
   id: string;
   workspace_id: string;
@@ -353,10 +317,8 @@ export interface Environment {
   is_production: boolean;
   allowed_hosts: string[] | null;
   secret_names: string[] | null;
-  /** Derived from the first schedule collection targeting the env (read-only). */
   schedule: string;
   schedule_tz: string;
-  /** Derived: some deploy collection targets the env (read-only). */
   on_deploy: boolean;
   schedule_project_id: string;
   schedule_tag: string;
@@ -382,23 +344,17 @@ export interface EnvironmentsResponse {
   environments: Environment[];
 }
 
-// ---------------------------------------------------------------- projects
-
 export interface ProjectEntry {
   id: string;
   name: string;
   tasks_with_tests: number;
-  /** Cases in the library, archived ones left out (Biblioteca tab count, "Todos" chip). */
   library_cases: number;
   library_passing: number;
   task_cases: number;
   task_cases_with_video: number;
   blocked_runs: number;
-  /** Por revisar tab count. */
   candidates_pending: number;
-  /** Colecciones tab count (0 before the first seed). */
   collections: number;
-  /** Projects sharing tasks with tests with this one, most first, at most 3. */
   shared: Array<{ project_id: string; name: string; tasks: number }>;
   attention: Notice[];
   score: number;
@@ -406,11 +362,8 @@ export interface ProjectEntry {
 
 export interface ProjectsResponse {
   projects: ProjectEntry[];
-  /** Non-zero only when cases or migrated collections have no project: the "Sin proyecto" card. */
   unassigned: { library_cases: number; collections: number };
 }
-
-// ---------------------------------------------------------------- Resumen
 
 export interface EscapedBreak {
   case_key: string;
@@ -427,7 +380,6 @@ export interface SummaryRow {
   trigger: CollectionTrigger;
   schedule: string;
   schedule_tz: string;
-  /** Last 14 batches of the (collection, env) pair, oldest first. */
   squares: Square[];
   last: Square | null;
 }
@@ -439,12 +391,10 @@ export interface LibraryFailing {
   environment: EnvRef;
   outcome: Outcome;
   since: string;
-  /** Last 10 runs of the case on that env. */
   history: RunSquare[];
   need_kind: string;
   need_label: string;
   action: "video" | "account" | "runs";
-  /** Run id for `video`. */
   action_ref: string;
 }
 
@@ -488,7 +438,6 @@ export interface TaskFailing {
   outcome: "fail" | "blocked";
   since: string;
   need_kind: string;
-  /** Last 10 verdicts, oldest first. */
   history: TaskVerdict[];
 }
 
@@ -505,25 +454,19 @@ export interface TasksSummary {
 
 export interface Summary {
   mode: "library" | "tasks";
-  /** null in tasks mode. */
   library: LibrarySummary | null;
   tasks: TasksSummary;
   todo: Notice[];
 }
 
-// ---------------------------------------------------------------- Biblioteca
-
 export interface LibraryCaseRow {
   id: string;
   key: string;
   title: string;
-  /** Last outcome on the primary environment; null without runs. */
   outcome: Outcome | null;
   safe_for_prod: boolean;
   has_take: boolean;
-  /** Last 10 runs on the primary environment. */
   history: RunSquare[];
-  /** `runs_here` false draws the dotted mark. */
   envs: Array<{ environment_id: string; runs_here: boolean; outcome: Outcome | null }>;
   collection_ids: string[];
 }
@@ -539,22 +482,17 @@ export interface LibraryFeature {
 }
 
 export interface LibraryResponse {
-  /** null when the project has no environment yet. */
   primary_environment: EnvRef | null;
   environments: EnvRef[];
   counts: { all: number; failing: number; archived: number };
   features: LibraryFeature[];
-  /** Cases without a feature ("Sin funcionalidad"). */
   no_feature: LibraryCaseRow[];
 }
-
-// ---------------------------------------------------------------- case page
 
 export interface StepCheck {
   label: string;
   expected: string;
   observed: string;
-  /** null when the step view has no run (take only). */
   pass: boolean | null;
   measured: boolean;
   metric: string;
@@ -565,12 +503,10 @@ export interface StepView {
   index: number;
   kind: string;
   label: string;
-  /** null for runs from older runners and for take-only views. */
   start_ms: number | null;
   end_ms: number | null;
   wait_cut_ms: number;
   shot_artifact_ids: string[];
-  /** false for steps after the first failure's step, and without a run. */
   ran: boolean;
   error: string;
   checks: StepCheck[];
@@ -582,7 +518,6 @@ export interface Finding {
   url: string;
   status: number;
   count: number;
-  /** Step indexes the finding was filed under. */
   steps: number[];
 }
 
@@ -600,7 +535,6 @@ export interface ChangedDeploy {
   batch_id: string;
   trigger: BatchTrigger;
   trigger_ref: string;
-  /** GitHub commit URL, "" when unknown. */
   url: string;
   at: string;
 }
@@ -608,7 +542,6 @@ export interface ChangedDeploy {
 export interface Band {
   outcome: Outcome;
   code: BandCode;
-  /** blocked: need_*; app_unavailable / runner_failed: cause; check_failed / step_failed: step, check. */
   args: { step?: number; check?: string; need_kind?: string; need_label?: string; cause?: string };
   since: string;
   last_pass: { run_id: string; at: string } | null;
@@ -643,7 +576,6 @@ export interface SelectedRun {
 export interface CaseEnvResults {
   environment: EnvRef;
   latest: CaseResult | null;
-  /** Last 20 runs on that env. */
   history: RunSquare[];
 }
 
@@ -656,7 +588,6 @@ export interface CasePage {
   origin: CaseOrigin | null;
   results: CaseEnvResults[];
   selected: SelectedRun | null;
-  /** Take-only step view; set when `selected` is null. */
   steps?: StepView[];
 }
 
@@ -668,25 +599,18 @@ export interface CasePatch {
   priority?: Priority;
   tags?: string[];
   project_id?: string;
-  /** Person only. */
   safe_for_prod?: boolean;
   feature_id?: string;
-  /** Creates the feature (active for a person, proposed for an API key). */
   new_feature_name?: string;
-  /** Only library <-> archived and draft -> library. */
   state?: "library" | "archived";
 }
 
 export interface CaseFromTaskBody {
   task_id: string;
-  /** Test case id or key. */
   case: string;
   project_id?: string;
-  /** Skip the duplicate check (409 case_duplicate). */
   force?: boolean;
 }
-
-// ---------------------------------------------------------------- features
 
 export interface Feature {
   id: string;
@@ -708,7 +632,6 @@ export interface FeatureInput {
   critical?: boolean;
 }
 
-/** `status` and `critical` need a person. */
 export interface FeaturePatch {
   name?: string;
   critical?: boolean;
@@ -716,17 +639,13 @@ export interface FeaturePatch {
   position?: number;
 }
 
-// ---------------------------------------------------------------- collections
-
 export interface SchedulePreset {
   days: PresetDays;
-  /** "HH:MM", 00:00-23:59. */
   time: string;
 }
 
 export interface Collection {
   id: string;
-  /** "" only for migrated schedules with no project. */
   project_id: string;
   name: string;
   /** Send it back on save: optimistic lock. */
@@ -736,29 +655,22 @@ export interface Collection {
   trigger: CollectionTrigger;
   schedule: string;
   schedule_tz: string;
-  /** null when the cron is not a preset: show the cron as text. */
   schedule_preset: SchedulePreset | null;
   environment_ids: string[];
   environments: EnvRef[];
   on_fail: OnFail;
-  /** Pick mode members; [] for mode=all. */
   case_ids: string[];
   case_count: number;
-  /** Cases that also run on production envs. */
   safe_count: number;
-  /** Schedule only; null for deploy/manual and for a schedule with no environment. */
   next_run_at: string | null;
-  /** Short repo names of the target envs ("con el próximo deploy de web-app"). */
   deploy_repos: string[];
   last: Array<{ environment: EnvRef; square: Square | null }>;
-  /** Last 10 batches across its envs, oldest first. */
   squares: Square[];
   can: { edit: Permission; delete: Permission; run: Permission };
 }
 
 export interface CollectionsResponse {
   collections: Collection[];
-  /** Envs a collection may target (the "dónde" menu). */
   environments: EnvRef[];
 }
 
@@ -774,7 +686,6 @@ export interface CollectionCase {
 }
 
 export interface CollectionDetail extends Collection {
-  /** For mode=all, every library case of the project; ordered by feature then key. */
   cases: CollectionCase[];
 }
 
@@ -782,13 +693,11 @@ export interface CollectionInput {
   name: string;
   mode?: CollectionMode;
   trigger?: CollectionTrigger;
-  /** Raw cron; or send `schedule_preset`. */
   schedule?: string;
   schedule_preset?: SchedulePreset;
   schedule_tz?: string;
   environment_ids?: string[];
   on_fail?: OnFail;
-  /** Case ids or keys. On save it replaces the member list. */
   case_ids?: string[];
 }
 
@@ -800,25 +709,18 @@ export interface RunCollectionResponse {
 }
 
 export interface MembershipRequest {
-  /** Case ids or keys. */
   case_ids: string[];
   add: string[];
   remove: string[];
 }
 
 export interface MembershipResponse {
-  /** The touched collections. */
   collections: Collection[];
-  /** Collection id -> case keys actually added. */
   added: Record<string, string[]>;
   removed: Record<string, string[]>;
-  /** Added to a collection with a production env but not safe_for_prod. */
   prod_staging_only: Record<string, string[]>;
-  /** The exact body to POST for Deshacer. */
   undo: MembershipRequest;
 }
-
-// ---------------------------------------------------------------- Corridas
 
 export interface BatchListParams {
   project_id?: string;
@@ -832,11 +734,8 @@ export interface BatchListParams {
 
 export interface BatchesResponse {
   batches: Batch[];
-  /** Ignore `where`, honour the other filters. */
   counts: Record<BatchWhere, number>;
 }
-
-// ---------------------------------------------------------------- accounts
 
 export interface AccountRequest {
   label: string;
@@ -854,8 +753,6 @@ export interface AccountRequestsResponse {
   credentials_url: string;
 }
 
-// ---------------------------------------------------------------- Por revisar
-
 export interface CandidateRow {
   id: string;
   task_id: string;
@@ -864,16 +761,13 @@ export interface CandidateRow {
   title: string;
   suggestion: CandidateSuggestion;
   merge_into: { id: string; key: string; title: string; collections: NameRef[] } | null;
-  /** Primary candidate id on a secondary of an add_merged pair; "" otherwise. */
   pair_of: string;
-  /** On a primary: the pair's candidate ids. */
   pair: string[] | null;
   pair_keys: string[] | null;
   main_result: MainResult;
   main_passed: number;
   main_total: number;
   main_runs: Array<{ run_id: string; outcome: Outcome; at: string }>;
-  /** suggestion in add | merge | add_merged. */
   recommended: boolean;
   state: CandidateState;
   result_case: KeyRef | null;
@@ -921,9 +815,7 @@ export interface CandidateDetail extends CandidateRow {
 
 export interface CandidateDetailResponse {
   candidate: CandidateDetail;
-  /** Case page of the staging case; null for `blocked` (no recording). */
   page: CasePage | null;
-  /** The test case's text, for listing grayed steps when `page` is null. */
   steps_text: { steps: string; expected: string; preconditions: string } | null;
 }
 
@@ -939,10 +831,8 @@ export interface Decision {
 export interface DecisionResponse {
   candidate: CandidateRow;
   case: KeyRef | null;
-  /** UI translates: approved {key}, merged {key}, discarded, … */
   message: { code: string; args: Record<string, string | number> };
   next_id: string | null;
-  /** Checks of the secondary take that approve_merged could not place. */
   dropped_checks: string[];
 }
 
@@ -951,7 +841,6 @@ export interface BulkResult {
   ok: boolean;
   action?: DecisionAction;
   case?: KeyRef | null;
-  /** Catalog key when !ok. */
   code?: string;
   error?: string;
 }
@@ -965,8 +854,6 @@ export interface UndoResponse {
   results: BulkResult[];
 }
 
-// ---------------------------------------------------------------- task tab
-
 export interface TaskLibraryLink {
   candidate_id: string;
   candidate_state: CandidateState | "";
@@ -975,15 +862,11 @@ export interface TaskLibraryLink {
 }
 
 export interface TaskLibraryLinks {
-  /** Key = task test case id. */
   links: Record<string, TaskLibraryLink>;
 }
 
-// ---------------------------------------------------------------- wrappers
-
 const enc = encodeURIComponent;
 
-/** `{project}` path segment: a project id, or "none" for cases/collections without a project. */
 function projectPath(projectId: string): string {
   return `/evidence/projects/${enc(projectId || "none")}`;
 }
@@ -1015,7 +898,6 @@ export function getLibrary(
   );
 }
 
-// Every state a case page opens (a retired case is gone).
 const CASE_PAGE_STATES = "library,candidate,draft,archived";
 
 /** The case list searches by substring: EV-1 also finds EV-10, which is not EV-1. */
@@ -1023,11 +905,6 @@ export function caseKeyListed(cases: ReadonlyArray<{ key: string }> | null, key:
   return (cases ?? []).some((c) => c.key === key);
 }
 
-/**
- * Whether a library key names a case in any project, asked before the case page so a key that
- * exists nowhere logs no failed request (the list answers 200 either way). A list that fails says
- * "maybe" (true) and the case page decides.
- */
 export async function caseListed(key: string): Promise<boolean> {
   try {
     const res = await api.get<{ cases: Array<{ key: string }> | null } | null>(
@@ -1039,7 +916,6 @@ export async function caseListed(key: string): Promise<boolean> {
   }
 }
 
-/** `ref` = case id or key; works for library, archived, candidate and draft cases. */
 export function getCasePage(ref: string, envId?: string, runId?: string): Promise<CasePage> {
   return api.get<CasePage>(
     `/evidence/cases/${enc(ref)}/page${query({ environment_id: envId, run_id: runId })}`,
@@ -1054,7 +930,6 @@ export function caseFromTask(body: CaseFromTaskBody): Promise<Case> {
   return api.post<Case>("/evidence/cases/from-task", body);
 }
 
-/** Correr ahora: one batch of the given cases on one environment. */
 export function runCases(environmentId: string, caseIds: string[]): Promise<Batch> {
   return api.post<Batch>("/evidence/runs", { environment_id: environmentId, case_ids: caseIds });
 }
@@ -1085,8 +960,6 @@ export function getAccountRequests(projectId: string): Promise<AccountRequestsRe
   return api.get<AccountRequestsResponse>(`${projectPath(projectId)}/account-requests`);
 }
 
-// Features
-
 export function listFeatures(projectId: string): Promise<FeaturesResponse> {
   return api.get<FeaturesResponse>(`${projectPath(projectId)}/features`);
 }
@@ -1103,9 +976,6 @@ export async function deleteFeature(id: string): Promise<void> {
   await api.del(`/evidence/features/${enc(id)}`);
 }
 
-// Collections
-
-/** Seeds the two default collections on the project's first call; `tz` is used only by that seed. */
 export function listCollections(projectId: string, tz: string): Promise<CollectionsResponse> {
   return api.get<CollectionsResponse>(`${projectPath(projectId)}/collections${query({ tz })}`);
 }
@@ -1118,7 +988,6 @@ export function createCollection(projectId: string, body: CollectionInput): Prom
   return api.post<Collection>(`${projectPath(projectId)}/collections`, body);
 }
 
-/** 409 `ERR.collectionChanged` when `version` is stale: reload and keep the draft. */
 export function saveCollection(
   id: string,
   version: number,
@@ -1127,12 +996,10 @@ export function saveCollection(
   return api.patch<Collection>(`/evidence/collections/${enc(id)}`, { ...patch, version });
 }
 
-/** Person only. */
 export async function deleteCollection(id: string): Promise<void> {
   await api.del(`/evidence/collections/${enc(id)}`);
 }
 
-/** Without `envIds`, every environment of the collection. 412 when every env was skipped. */
 export function runCollection(id: string, envIds?: string[]): Promise<RunCollectionResponse> {
   return api.post<RunCollectionResponse>(
     `/evidence/collections/${enc(id)}/run`,
@@ -1140,14 +1007,10 @@ export function runCollection(id: string, envIds?: string[]): Promise<RunCollect
   );
 }
 
-/** Applied at once; POST `res.undo` back for Deshacer. */
 export function setMembership(body: MembershipRequest): Promise<MembershipResponse> {
   return api.post<MembershipResponse>("/evidence/collections/membership", body);
 }
 
-// Candidates
-
-/** `decided` lists the ones decided after `since` (server default: 24 h ago). */
 export function listCandidates(
   projectId: string,
   state: CandidateListState = "pending",
@@ -1162,22 +1025,17 @@ export function getCandidate(id: string): Promise<CandidateDetailResponse> {
   return api.get<CandidateDetailResponse>(`/evidence/candidates/${enc(id)}`);
 }
 
-/** Person only. */
 export function decideCandidate(id: string, body: Decision): Promise<DecisionResponse> {
   return api.post<DecisionResponse>(`/evidence/candidates/${enc(id)}/decide`, body);
 }
 
-/** Person only. `approve` gives each candidate the approving action of its suggestion. */
 export function decideCandidates(ids: string[], action: BulkAction): Promise<BulkDecisionResponse> {
   return api.post<BulkDecisionResponse>("/evidence/candidates/decide", { ids, action });
 }
 
-/** Person only. 409 per id (`ERR.candidateUndoStale`) after 24 h or a new take/run. */
 export function undoCandidates(ids: string[]): Promise<UndoResponse> {
   return api.post<UndoResponse>("/evidence/candidates/undo", { ids });
 }
-
-// Task tab
 
 export function getTaskLibraryLinks(taskId: string): Promise<TaskLibraryLinks> {
   return api.get<TaskLibraryLinks>(`/evidence/tasks/${enc(taskId)}/library`);

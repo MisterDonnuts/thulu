@@ -19,20 +19,16 @@ func (l license) Status() edition.Status {
 	return s
 }
 
-// Enable installs a license for the rest of the test: the given features, or every feature when
-// none is named.
 func Enable(t testing.TB, features ...edition.Feature) {
 	t.Helper()
 	swap(t, license(features))
 }
 
-// Community removes any license for the rest of the test.
 func Community(t testing.TB) {
 	t.Helper()
 	swap(t, nil)
 }
 
-// EnableAll installs a license with every feature for a whole test binary, from TestMain.
 func EnableAll() { edition.SetLicense(license(nil)) }
 
 func swap(t testing.TB, l edition.License) {

@@ -21,8 +21,8 @@ const (
 	// Only applied at creation: an existing network keeps its interface.
 	EnvBridge = "OCTOPUS_DOCKER_NETWORK_BRIDGE"
 	EnvPeers  = "OCTOPUS_DOCKER_NETWORK_PEERS"
-	// Native Linux engines need this for agents to reach the daemon; Docker Desktop and Colima
-	// already resolve the name to the real host, which this would override.
+	// Native Linux engines need this to reach the daemon; Docker Desktop and Colima already resolve the
+	// name to the real host, which this would override.
 	EnvHostGateway = "OCTOPUS_AGENT_HOST_GATEWAY"
 )
 
@@ -34,7 +34,6 @@ const (
 
 const ManagedLabel = "thulu.dev/managed-by"
 
-// Both `docker compose` and the daemon's MCP manager stamp this label on MCP containers.
 const composeServiceLabel = "com.docker.compose.service"
 
 func Name() string { return nameFrom(os.Getenv) }

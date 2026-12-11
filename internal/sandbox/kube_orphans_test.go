@@ -31,8 +31,6 @@ func newKubeManager(t *testing.T, k *Kube) (*Manager, *Store) {
 	return NewManager(st, sett, k, ManagerConfig{}), st
 }
 
-// A daemon that restarted has no record of the pod and must List to find it. When that List fails,
-// the old Remove answered nil, Destroy deleted the row, and nothing ever looked at the pod again.
 func TestKubeRemoveReportsAFailedLookupAndDestroyKeepsTheRow(t *testing.T) {
 	ctx := context.Background()
 	client := uidClient()
@@ -70,8 +68,6 @@ func TestKubeRemoveReportsAFailedLookupAndDestroyKeepsTheRow(t *testing.T) {
 	}
 }
 
-// The GC removes a sandbox pod no live row records once it is older than the grace, keeps the
-// pod of a live row, and keeps a pod young enough to be a create in flight.
 func TestKubeOrphanSweepRemovesSandboxPodsWithoutALiveRow(t *testing.T) {
 	ctx := context.Background()
 	client := uidClient()

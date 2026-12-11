@@ -235,7 +235,6 @@ describe("flags", () => {
     });
     expect(flagState(list[0], "recheck", list).disabled).toBe(true);
     expect(flagState(list[2], "recheck", list).disabled).toBe(true);
-    // A control column that becomes the finish drops the mark in the same write.
     expect(flagPatch(list[1], "terminal", true)).toEqual({ terminal: true, recheck: false });
   });
 

@@ -10,8 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// How many people the license covers is a term of the license, never a gate: this only lets the
-// members page tell an admin. Nothing leaves the install.
 type licenseSeats struct {
 	Applies  bool `json:"applies"`
 	People   int  `json:"people,omitempty"`
@@ -19,8 +17,6 @@ type licenseSeats struct {
 	Licensed bool `json:"licensed,omitempty"`
 }
 
-// People who signed in at least once and belong to a workspace. The placeholder owner that
-// `thulu init` creates has no identity, and pending invitations are not members yet.
 func (s *UserStore) countSignedInMembers(ctx context.Context) (int, error) {
 	var n int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT m.user_id) FROM workspace_members m
@@ -29,7 +25,6 @@ func (s *UserStore) countSignedInMembers(ctx context.Context) (int, error) {
 }
 
 func (h *Handler) licenseSeats(ctx context.Context) (licenseSeats, error) {
-	// A hosted install bills by workspace plan; the license terms are for self-hosted installs.
 	if SaaSMode() {
 		return licenseSeats{}, nil
 	}

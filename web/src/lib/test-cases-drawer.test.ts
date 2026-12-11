@@ -133,7 +133,6 @@ describe("the fields of a change by hand", () => {
     const cov = q<HTMLInputElement>(box, 'label.check > input[data-tc-act="covered"]');
     expect(cov.checked).toBe(true);
     expect(cov.getAttribute("aria-label")).toContain("TC-1");
-    // Edit, move and delete live in the case's More menu now.
     expect(box.querySelector("button")).toBeNull();
   });
 

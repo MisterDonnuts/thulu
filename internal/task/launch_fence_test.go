@@ -8,7 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Holds every launch inside LaunchForStage until the test lets it go.
 type gatedLauncher struct {
 	*knownAgentLauncher
 	entered chan struct{}
@@ -46,8 +45,6 @@ func fenceTask(t *testing.T, store *Store) *Task {
 
 var fenceAgent = &types.AgentType{Name: "dev"}
 
-// The launch was decided with the task in code, but something moved it before the container
-// started: the run for code never starts on a task that is no longer there.
 func TestLaunchSkipsATaskThatLeftTheStage(t *testing.T) {
 	d, store := newKickDispatcher(t, 0)
 	l := &knownAgentLauncher{recordingLauncher: newRecordingLauncher(), agent: fenceAgent}
@@ -68,8 +65,6 @@ func TestLaunchSkipsATaskThatLeftTheStage(t *testing.T) {
 	}
 }
 
-// A mover outside the dispatcher (a merge) must not move a task whose run is starting: the
-// container would work on a task that already sits in the next stage, next to that stage's run.
 func TestFencedMoveRefusesAStartingOrRunningRun(t *testing.T) {
 	d, store := newKickDispatcher(t, 0)
 	l := newGatedLauncher(fenceAgent)

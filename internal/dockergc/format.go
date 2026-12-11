@@ -2,7 +2,6 @@ package dockergc
 
 import "fmt"
 
-// Decimal units, matching `docker images`.
 func HumanBytes(n int64) string {
 	const unit = 1000
 	if n < unit {

@@ -40,10 +40,8 @@ const c = (over: Partial<KindedComment> & { id: string }): KindedComment => ({
   ...over,
 });
 
-const stageLabel = (id: string) => ({ testing: "Testing", in_progress: "Fix local" })[id] ?? id;
+const stageLabel = (id: string) => ({ testing: "Testing", in_progress: "Rework" })[id] ?? id;
 
-// One task as the daemon returns it after W1: a stop with a decision answering it, an approval
-// thread, a question, a plain conversation with a pause, and the flow's own notes.
 const comments: KindedComment[] = [
   c({
     id: "run-note",
@@ -254,7 +252,7 @@ describe("decision labels and tags", () => {
       t("lib.comments.decision.moved_to", { stage: "Testing" }),
     );
     expect(decisionLabel({ action: "send_back", to_stage: "in_progress" }, stageLabel).text).toBe(
-      t("lib.comments.decision.sent_back_to", { stage: "Fix local" }),
+      t("lib.comments.decision.sent_back_to", { stage: "Rework" }),
     );
     expect(
       decisionLabel({ action: "relaunch", from_stage: "testing", to_stage: "testing" }, stageLabel)

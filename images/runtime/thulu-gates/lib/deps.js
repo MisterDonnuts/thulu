@@ -1,5 +1,3 @@
-// Direct dependencies a diff adds or bumps, read from the manifests at base and at head. The deps,
-// licenses and phantom_deps checks share this list.
 
 import { basename, join } from "node:path";
 
@@ -14,11 +12,8 @@ export function parseNpm(text) {
   for (const s of NPM_SECTIONS) {
     for (const [name, spec] of Object.entries(doc[s] || {})) {
       if (typeof spec !== "string") continue;
-      // workspace:, file:, link:, git and URL specs do not come from the registry.
       if (/^(workspace:|file:|link:|portal:|git|https?:|github:)/.test(spec) || spec.includes("/") && !spec.startsWith("npm:")) continue;
       const dep = { name, version: spec, dev: s !== "dependencies" && s !== "optionalDependencies" };
-      // "alias": "npm:real-name@^1.2" installs real-name under another name; the registry only
-      // knows the real one.
       if (spec.startsWith("npm:")) {
         const target = spec.slice(4);
         const at = target.lastIndexOf("@");
@@ -90,7 +85,6 @@ export function parseRequirements(text) {
   return out;
 }
 
-// parsePyproject reads PEP 621 dependencies and optional-dependencies arrays, and Poetry tables.
 export function parsePyproject(text) {
   const out = new Map();
   const s = text || "";
@@ -166,8 +160,6 @@ function lineOf(text, name) {
   return i >= 0 ? i + 1 : 0;
 }
 
-// changedDeps returns [{ecosystem, name, version, oldVersion, file, line, dev, indirect}] for
-// every dependency that is new at head or whose version spec changed.
 export async function changedDeps(ctx) {
   if (ctx._changedDeps) return ctx._changedDeps;
   const out = [];
@@ -187,7 +179,6 @@ export async function changedDeps(ctx) {
   return out;
 }
 
-// exactVersion strips range operators when the spec pins one version; null for ranges.
 export function exactVersion(eco, spec) {
   if (!spec || spec === "*") return null;
   if (eco === "go") return spec;

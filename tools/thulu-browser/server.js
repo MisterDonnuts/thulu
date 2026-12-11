@@ -38,20 +38,16 @@ const PORT = Number(process.env.PORT || 3000);
 const LISTEN_HOST = process.env.LISTEN_HOST || "0.0.0.0";
 const REQUIRED_KEY = (process.env.MCP_REQUIRED_KEY || "").trim();
 const CATALOG_ONLY = ["1", "true"].includes(String(process.env.MCP_CATALOG_ONLY || "").trim().toLowerCase());
-// ?tools= may narrow this grant, never widen it (lib/session-auth.js).
 const GRANTED_TOOLS = String(process.env.MCP_ALLOWED_TOOLS || "").trim();
 const DEFAULT_TIMEOUT_MS = 30_000;
 const SESSION_IDLE_MS = Number(process.env.SESSION_IDLE_MS || 10 * 60 * 1000);
 const AGENTS_ROOT = process.env.AGENTS_ROOT || "/agents-shared";
 const MAX_STEPS = 500;
 const METRICS_STEPS = 20;
-// The live view (GET /live): what a person watching the agent's browser gets.
 const LIVE_MAX_VIEWERS = Number(process.env.LIVE_MAX_VIEWERS || 4);
 const LIVE_MAX_FPS = Number(process.env.LIVE_MAX_FPS || 4);
 const LIVE_JPEG_QUALITY = Number(process.env.LIVE_JPEG_QUALITY || 60);
 const LIVE_MAX_WIDTH = Number(process.env.LIVE_MAX_WIDTH || 1024);
-// While someone watches, a session stays open this long after the agent's last tool call (a paused
-// recording), then the usual idle expiry runs.
 const LIVE_KEEPALIVE_MS = Number(process.env.LIVE_KEEPALIVE_MS || 20 * 60 * 1000);
 const LIVE_PING_MS = Number(process.env.LIVE_PING_MS || 15_000);
 
@@ -78,12 +74,10 @@ function ownedSession(id) {
   return s;
 }
 
-/** The caller key's sessions, newest first. */
 function ownedSessions() {
   return [...sessions.values()].filter(ownsSession).sort((a, b) => b.createdAt - a.createdAt);
 }
 
-// A closed or expired session tells its live viewers, then forgets its bus.
 function sessionEnded(id, s) {
   busFor(id).emit("session", { state: "closed", session_id: id });
   notifyKey(s.owner, "closed", id);
@@ -93,7 +87,6 @@ function sessionEnded(id, s) {
 setInterval(async () => {
   const now = Date.now();
   for (const [id, s] of sessions) {
-    // Watched and the agent acted recently: a paused recording stays open for the person watching.
     if (s.viewers > 0 && now - s.lastToolAt < LIVE_KEEPALIVE_MS) {
       s.lastActivity = now;
       continue;
@@ -209,8 +202,6 @@ async function handleScreenshot(args) {
   const content = [];
   let summary = t("text.screenshot_of", { url, width: viewport_width, height: viewport_height, full_page, bytes: buf.length });
 
-  // On successful upload, do not also return base64 inline: the bytes must stay out of the model's
-  // context.
   if (task_id) {
     const fn = withExtension(filename || slugFromURL(url) + `-${Date.now()}`, "png", "screenshot");
     try {
@@ -261,7 +252,6 @@ async function handleNewSession(args) {
     ignore_errors = [],
     blind = false,
   } = args;
-  // Refuse a bad profile or pattern before a context exists.
   const profile = emulation(args);
   ignorePatterns(ignore_errors);
   const browser = await getBrowser();
@@ -322,13 +312,9 @@ async function handleNewSession(args) {
   };
 }
 
-// Every action runs through here: it opens a step (findings that arrive from now until the next step
-// starts belong to it) and, when measured, times how long the page took to respond. `from: "end"`
-// starts the clock after fn returns, for typing, where the keystrokes themselves are not the wait.
 async function act(s, tool, fn, { measure = true, from = "start", what = "", box } = {}) {
   const bus = busFor(s.id);
   const activity = { tool, what: String(what ?? ""), url: s.page.url() };
-  // The live view draws its own pointer outside a take (a take draws the cinema cursor in the page).
   const where = box && !s.take && bus.subscribers ? await box().catch(() => null) : null;
   bus.emit("activity", { ...activity, state: "start", ...(where ? { box: boxOf(where) } : {}), at: new Date().toISOString() });
   const step = { n: (s.steps.at(-1)?.n ?? 0) + 1, tool, start: Date.now() };
@@ -362,7 +348,6 @@ function boxOf(b) {
   return { x: b.x, y: b.y, width: b.width, height: b.height };
 }
 
-// A take's viewport step resizes the page: viewers rescale their pointer.
 function liveViewport(s) {
   const vp = s.page.viewportSize();
   if (!vp) return;
@@ -372,7 +357,6 @@ function liveViewport(s) {
   if (!first) busFor(s.id).emit("viewport", { width: vp.width, height: vp.height });
 }
 
-// The element an index or a selector points at, for the live pointer.
 function targetBox(s, index, selector) {
   return async () => {
     if (index !== undefined) return (await getElementAt(s.page, index)).boundingBox();
@@ -381,8 +365,6 @@ function targetBox(s, index, selector) {
   };
 }
 
-// How a person got through the page, which a blind tester's run is judged on. The stage agent
-// compares it with the spec's shortest path; the tool only counts.
 function newJourney() {
   return { actions: 0, navigations: 0, backs: 0, dead: 0, errors: 0, first: 0, last: 0, seen: new Set() };
 }
@@ -396,7 +378,6 @@ function trackJourney(j, step, { before, after, back }) {
   const moved = Boolean(after) && after !== before && after !== "about:blank";
   if (moved || back) {
     j.navigations += 1;
-    // A page already seen is a way back, whether by go_back or by clicking to it again.
     if (back || j.seen.has(pageKey(after))) j.backs += 1;
   }
   if (after && after !== "about:blank") j.seen.add(pageKey(after));
@@ -418,12 +399,10 @@ function pageKey(u) {
   }
 }
 
-// A blind session hides how the page is built: no selectors, no code, no log of them.
 function refuseBlind(s, tool) {
   if (s?.meta?.blind) throw new Error(t("errors.blind_tool", { tool }));
 }
 
-// What a step adds to its log entry: the step number, its timing and what the page complained about.
 function stepFields(step) {
   return {
     step: step.n,
@@ -432,7 +411,6 @@ function stepFields(step) {
   };
 }
 
-// The lines a step adds to the tool's answer.
 function stepLines(step) {
   const lines = [];
   if (step.perf) lines.push(describeAction(step.perf));
@@ -493,7 +471,6 @@ async function handleCloseSession(args) {
   };
 }
 
-// Inside a take the Director plays and times the action; the step takes its measure from there.
 async function recorded(s, tool, kind, args) {
   if (kind === "type" && args.secret) findingsFor(s.page).protect(args.text);
   const before = s.take.metrics.length;
@@ -509,7 +486,6 @@ async function recorded(s, tool, kind, args) {
   if (played.st.target) logged.selector = played.st.target;
   s.log.push({ t: Date.now(), tool, args: logged, ...stepFields(step) });
   const st = played.st;
-  // A blind tester hears neither the selector the take resolved nor the address, as in browser_get_state.
   const what = st.label || (s.meta.blind ? st.kind
     : [st.kind, st.target || st.url || st.key || st.direction || ""].join(" ").trim());
   const said = s.meta.blind ? t("text.recorded_blind", { what, title: await s.page.title() })
@@ -520,8 +496,6 @@ async function recorded(s, tool, kind, args) {
 async function handleNavigate(args) {
   const { session_id, url, wait_until = "networkidle" } = args;
   const s = ownedSession(session_id);
-  // A blind tester gets the start URL and finds the rest through the page, as a person would. A
-  // first navigation that failed does not use it up.
   if (s.meta.blind && s.meta.navigated) throw new Error(t("errors.blind_navigate"));
   if (s.take) {
     const out = await recorded(s, "browser_navigate", "goto", args);
@@ -569,7 +543,6 @@ function stateLabel(state) {
   }
 }
 
-// What a screen reader would announce: role, name and state, the page title and its host only.
 async function blindState(s) {
   const elements = await accessibleElements(s.page);
   let host = "";
@@ -862,7 +835,6 @@ async function handleRunScript(args) {
     throw new Error(t("errors.script_source_required"));
   }
 
-  // A script opens a step for page errors, but is not timed: it may do anything, waits included.
   const { out: result, step } = await act(s, "browser_run_script", async () => {
     if (/^\s*export\s+default\s/.test(scriptCode)) {
       const tmpFile = path.join("/tmp", `thulu-script-${randomUUID()}.mjs`);
@@ -1518,9 +1490,8 @@ function buildServer({ allowedTools, listOnly = false } = {}) {
   return server;
 }
 
-// The dashboard stores the allowlist "+"-separated (commas would break the MCP_TOOLS/label
-// encoding); mcp-config.sh turns it into commas,
-// but stale agent images still send "+", which query parsing decodes as a space.
+// Accept "+" and commas as separators: stale agent images still send "+", which query parsing
+// decodes as a space.
 const TOOL_LIST_SEP = /[\s,+]+/;
 
 function splitToolList(raw) {
@@ -1529,7 +1500,7 @@ function splitToolList(raw) {
 }
 
 const app = express();
-// Do not use express.json(): SSEServerTransport reads the raw request stream itself.
+// Do not use express.json(): SSEServerTransport.handlePostMessage reads the raw request stream.
 
 const transports = new Map();
 const sessionLocales = new Map();
@@ -1591,10 +1562,6 @@ app.post("/messages", async (req, res) => {
   );
 });
 
-// GET /live: a read-only stream of the key's own browser for the person watching the agent (the
-// daemon proxies it to the dashboard). Server-sent events: the session, the take's steps and checks,
-// tool activity and JPEG frames, at most LIVE_MAX_FPS a second.
-// No body parser: nothing here reads a body.
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const liveOpen = new Map();
 
@@ -1623,7 +1590,6 @@ class LiveStream {
     return this.#res.write(`event: ${event}\ndata: ${body}\n\n`); // i18n-ignore SSE protocol
   }
 
-  // A slow viewer skips frames instead of piling them up in memory; events always go out.
   #frame(frame) {
     if (this.#blocked || this.#closed) return;
     const ok = this.send("frame", Buffer.from(frame.data).toString("base64"));
@@ -1681,7 +1647,7 @@ class LiveStream {
   }
 
   #onBus(s, event, data) {
-    if (event === "session") return; // closures arrive through the key watcher
+    if (event === "session") return;
     if (event === "take" && data?.state === "started") {
       installLiveRedaction(s.page, s.take?.redactCss ?? []).catch(() => {});
     }

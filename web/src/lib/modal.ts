@@ -2,7 +2,7 @@
 // a listener here would close two layers per press.
 
 // Links by tag: a bare [href] also matches the <use href> inside icons, which can't take focus and
-// broke the Tab trap.
+// break the Tab trap.
 const FOCUSABLE =
   // i18n-ignore a CSS selector, not a message
   'input, select, textarea, button, a[href], area[href], [tabindex]:not([tabindex="-1"])';

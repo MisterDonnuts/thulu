@@ -29,12 +29,8 @@ type QueueAcquireResult struct {
 
 type SlotGrantedCallback func(taskID, stage string)
 
-// 30s covers a typical RelaunchStage round-trip without holding the slot hostage if the agent
-// crashed.
 const pendingGrantTTL = 30 * time.Second
 
-// All scheduling decisions take mu; Docker creates and removes happen outside it so slow IO never
-// blocks the scheduler.
 type Queue struct {
 	store    *Store
 	settings *settings.Store
@@ -156,7 +152,6 @@ func (q *Queue) Release(ctx context.Context, taskID string) error {
 func (q *Queue) grantToLocked(next *QueueEntry) {
 	q.pendingGrants[next.TaskID] = time.Now()
 	if notifyCh, hasWaiter := q.waiters[next.TaskID]; hasWaiter {
-		// Non-blocking send: never block under q.mu if the waiter already gave up.
 		select {
 		case notifyCh <- struct{}{}:
 		default:
@@ -244,7 +239,6 @@ func (q *Queue) tryGrant(ctx context.Context, taskID, _ string) (bool, error) {
 		return false, err
 	}
 	if idle != nil {
-		// The queue only marks the row evicted; Manager.ReapEvicted removes the container.
 		if err := q.store.MarkReleased(ctx, idle.TaskID); err != nil {
 			return false, err
 		}

@@ -10,9 +10,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Kill the whole group on timeout or cancel, else a timed-out bash -lc's children survive
-// reparented to PID 1.
-// A normal return keeps background children; setsid children (init_run's script) are never touched.
+// A group of its own lets timeout or cancel kill a bash -lc's children, which would survive
+// reparented to PID 1. setsid children (init_run's script) are never touched.
 func ownProcessGroup(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {

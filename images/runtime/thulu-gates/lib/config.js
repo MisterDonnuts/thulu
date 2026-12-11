@@ -1,14 +1,8 @@
-// Thresholds and per-project settings. Defaults follow the new-code conditions of SonarQube's
-// "Sonar way" gate (zero new issues, 80% coverage, 3% duplication); a repo overrides them in
-// .thulu/gates.json, the project's gate profile (profile.js) overrides the repo, and flags override
-// all three.
 
 import { tryJSON } from "./util.js";
 
 export const CONFIG_PATH = ".thulu/gates.json";
 
-// Licenses that never block. With no licenses_allow in the repo, anything outside this list is a
-// warning; once the repo declares its own list, a license outside it blocks.
 export const DEFAULT_LICENSES = [
   "MIT",
   "MIT-0",
@@ -27,13 +21,8 @@ export const DEFAULT_LICENSES = [
   "BlueOak-1.0.0",
 ];
 
-// Jest, Vitest and Stryker start one process per core but one when nobody caps them, 250-500 MB
-// each: on a 10-core machine a suite takes 3-4.5 GB by itself and passes a runner's 4 GB limit
-// per run, which stops the run and its agent. Two keep a suite near 1 GB; a project's profile
-// raises it (`workers`).
 export const DEFAULT_WORKERS = 2;
 
-// workerCount is cfg.workers when it is a whole number of at least 1, else DEFAULT_WORKERS.
 export function workerCount(cfg) {
   const n = cfg?.workers;
   return Number.isInteger(n) && n >= 1 ? n : DEFAULT_WORKERS;
@@ -50,7 +39,6 @@ export function defaults() {
     mutation_min_efficacy: 70,
     new_package_days: 30,
     critical: [],
-    // Test processes a suite or a mutation run may start at once (workerCount).
     workers: DEFAULT_WORKERS,
     licenses_allow: null,
     semgrep: { configs: ["p/default"], exclude_rules: [] },
@@ -61,8 +49,6 @@ export function defaults() {
       typecheck: 900,
       mutation: 600,
       perf: 1800,
-      // A test suite that prints nothing and reports no test for this long is cut as stuck; 0
-      // turns it off.
       test_stall: 300,
     },
     commands: {},
@@ -79,11 +65,8 @@ function merge(base, over) {
   return out;
 }
 
-// loadConfig reads the repo config from the base revision first: a branch cannot loosen its own
-// gates. Only when base has none does the working tree's copy apply (and the suppressions check
-// flags the new file as a gate-config change). The profile comes from Thulu, not the branch, so it
-// merges over the repo's file; accept_unverified is read only from it, because accepting a check
-// that did not finish is a person's decision recorded in Thulu.
+// The repo config is read from base first so a branch cannot loosen its own gates.
+// accept_unverified is read only from the Thulu profile, never from the repo.
 export function loadConfig({ baseText, headText, flags, profile = null }) {
   let cfg = defaults();
   const fileText = baseText ?? headText;

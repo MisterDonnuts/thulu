@@ -39,7 +39,6 @@ func TestMeter_CountsEachSecondOnce(t *testing.T) {
 	if got := hoursOf(t, s, "ws"); got != 1.5 {
 		t.Fatalf("after 90 min = %v h, want 1.5", got)
 	}
-	// The pod ended at minute 100; a later tick counts up to the end only.
 	agent.EndedAt = t0.Add(100 * time.Minute)
 	meter(t, s, t0.Add(3*time.Hour), agent)
 	if got := hoursOf(t, s, "ws"); got != 1.67 {
@@ -73,7 +72,6 @@ func TestMeter_RunAcrossMidnightSplitsMonths(t *testing.T) {
 	}
 }
 
-// A daemon restart opens a new store on the same database: the pod's counted time survives.
 func TestMeter_SurvivesRestart(t *testing.T) {
 	db := testpg.New(t)
 	t0 := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
@@ -145,10 +143,10 @@ func TestReportClosedMonths(t *testing.T) {
 	if err := s.ApplyPlan("ws-under", entitlements.PlanStarter, 0, 0); err != nil {
 		t.Fatal(err)
 	}
-	addHours(t, s, "ws-paid", "2026-12", 237.9) // 37.9 extra → 37 billed
-	addHours(t, s, "ws-nocust", "2026-12", 300) // nobody to charge yet
-	addHours(t, s, "ws-under", "2026-12", 120)  // no extra hours
-	addHours(t, s, "ws-paid", "2027-01", 500)   // current month: not closed
+	addHours(t, s, "ws-paid", "2026-12", 237.9)
+	addHours(t, s, "ws-nocust", "2026-12", 300)
+	addHours(t, s, "ws-under", "2026-12", 120)
+	addHours(t, s, "ws-paid", "2027-01", 500)
 	r := &recordingReporter{}
 	if err := s.ReportClosedMonths(ctx, r); err != nil {
 		t.Fatal(err)
@@ -178,7 +176,6 @@ func TestReportClosedMonths(t *testing.T) {
 	}
 }
 
-// The spending cap stops new runs; a run that finished past it is not billed beyond the cap.
 func TestReportClosedMonths_NeverPastTheCap(t *testing.T) {
 	s, _ := storeAt(t, entitlements.PlanTrial, time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC))
 	if err := s.ApplyPlan("ws", entitlements.PlanStarter, 0, 0); err != nil {
@@ -218,7 +215,6 @@ func TestReportClosedMonths_RetriesAfterProviderError(t *testing.T) {
 	}
 }
 
-// A workspace that cancels before the month closes is billed by the plan it had while it ran.
 func TestReportClosedMonths_CanceledWorkspaceKeepsItsMonthTerms(t *testing.T) {
 	s, c := storeAt(t, entitlements.PlanTrial, time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC))
 	_ = s.ApplyPlan("ws", entitlements.PlanStarter, 0, 0)

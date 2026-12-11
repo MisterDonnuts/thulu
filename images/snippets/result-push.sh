@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Forced, as in git-native.sh: a rebased branch is rewritten. A clone's origin may embed a key:
-# strip it and push through the env helper.
-# Sourced by entrypoint-base.sh: never `exit` (it still has to save the session and run the auditor)
-# or change shell options outside a subshell.
-: "${OCTOPUS_ROOT:=/workspace}" # a runner on a host points it at its run dir
+# Forced: a rebased branch is rewritten. A clone's origin may embed a key: strip it and push through
+# the env helper. Sourced by entrypoint-base.sh: never `exit` or change shell options.
+: "${OCTOPUS_ROOT:=/workspace}"
 
 if [ -n "${OCTOPUS_RESULT_REF:-}" ]; then
   # Literal on purpose: git expands ${OCTOPUS_API_KEY} when it runs the helper.
@@ -28,8 +26,7 @@ if [ -n "${OCTOPUS_RESULT_REF:-}" ]; then
       if [ -n "${OCTOPUS_API_KEY:-}" ]; then
         helper_args=(-c credential.helper= -c "credential.helper=${_octopus_git_helper}")
       fi
-      # The mark (gitremote.FinalPushHeader) has the daemon integrate this push and leave GitHub to the
-      # column: only a push the agent makes mid-run is published at once.
+      # gitremote.FinalPushHeader makes the daemon integrate this push and leave GitHub to the column.
       # i18n-ignore an HTTP header, not a message
       if ! git "${helper_args[@]}" -c "http.extraHeader=X-Octopus-Final-Push: 1" \
         push origin "+HEAD:${OCTOPUS_RESULT_REF}" >/dev/null 2>&1; then

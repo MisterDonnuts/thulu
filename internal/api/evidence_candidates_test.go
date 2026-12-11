@@ -11,8 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/evidence"
 )
 
-// A project that has its Sandbox but cannot start it must not read "the project has no Sandbox": the
-// candidate says what its Entornos card says.
 func TestMainNotRunWhyMatchesTheEnvironmentsCard(t *testing.T) {
 	ready := &evidence.SandboxInfo{Available: true}
 	cases := []struct {
@@ -38,10 +36,6 @@ func TestMainNotRunWhyMatchesTheEnvironmentsCard(t *testing.T) {
 	}
 }
 
-// A candidate whose main check did not run is checked again the next time its task reaches Done, with
-// the Sandbox as it is now: the "no Sandbox" it was given before the project's Sandbox counted stops
-// contradicting the Entornos card. Running it again neither copies the candidate nor touches one whose
-// check is queued.
 func TestReenteringDoneRechecksCandidatesNotRunOnMain(t *testing.T) {
 	srv, h, store := evidenceServer(t)
 	token, ws := registerUserInWorkspace(t, h, "owner@example.com", "Owner", "")

@@ -76,7 +76,6 @@ func applyEngineEnvForName(env map[string]string, name, agentName string) {
 
 	eng, err := engine.Get(name)
 	if err != nil {
-		// Unregistered in Go: don't gate, the shell side may still know how to run it.
 		log.Printf("[dispatcher] %s", i18n.Log("task.log.engine_not_registered", "agent", agentName, "engine", name))
 		return
 	}
@@ -108,10 +107,9 @@ func resolveSkillsMode(declared string, engineHasSkills bool) string {
 	}
 }
 
-// Never copy the operator's master OCTOPUS_API_KEY into containers: agents run untrusted
-// LLM-generated code and one prompt injection would get daemon admin.
-// Run keys cap at developer role, are pinned to their task, and their scope is how the daemon later
-// learns which agent and stage the run is.
+// Never copy the operator's OCTOPUS_API_KEY into containers: agents run untrusted code and a prompt
+// injection would get daemon admin. Run keys cap at developer role, are pinned to their task, and
+// their scope tells the daemon which agent and stage the run is.
 func (d *Dispatcher) applyRunAPIKey(ctx context.Context, env map[string]string, t *Task, agentName string, stage Stage) (keyID string) {
 	return d.mintRunKey(ctx, env, t, auth.RunScope{TaskID: t.ID, Agent: agentName, Stage: string(stage)})
 }
@@ -171,9 +169,8 @@ func (d *Dispatcher) applyBYOKKey(ctx context.Context, env map[string]string, wo
 	return true
 }
 
-// ApplyLLMAuth authorizes a chat. Call after the run's OCTOPUS_API_KEY is in env: with the LLM
-// gateway on, that key is what the CLI presents. A task's chat (TASK_ID in env) is placed by the
-// task's projects and the profile, as its runs are.
+// Call after the run's OCTOPUS_API_KEY is in env: with the LLM gateway on, that key is what the CLI
+// presents.
 func (d *Dispatcher) ApplyLLMAuth(
 	ctx context.Context, env map[string]string, workspaceID string, agentType *types.AgentType, agentName string,
 ) error {
@@ -188,7 +185,6 @@ func (d *Dispatcher) chatTask(ctx context.Context, taskID string) (*Task, error)
 	if taskID == "" || d.store == nil {
 		return nil, nil
 	}
-	// A deleted task leaves its chats behind; those are placed by their profile alone.
 	t, err := d.store.GetRow(ctx, taskID)
 	if errors.Is(err, ErrNotFound) {
 		return nil, nil
@@ -205,15 +201,11 @@ func (d *Dispatcher) applyLLMAuth(
 	return d.authorizeRun(ctx, env, taskLLMRun(workspaceID, agentType, agentName, t))
 }
 
-// LLMCredentialReady answers, without side effects, whether ApplyLLMAuth would let the agent chat.
 func (d *Dispatcher) LLMCredentialReady(ctx context.Context, workspaceID string, agentType *types.AgentType, agentName string) error {
 	env := map[string]string{"ENGINE": resolveEngineName(agentType)}
 	return d.authorizeRun(ctx, env, llmRun{workspaceID: workspaceID, agentType: agentType, agentName: agentName})
 }
 
-// llmRun is what a run's credential is resolved for. place is the task whose projects decide where
-// the run goes; audit, set on task runs, gets the resolution audited and makes the gateway insist on
-// the run key. personal lets the triggering person's own login pay a run that stays in a container.
 type llmRun struct {
 	workspaceID string
 	agentType   *types.AgentType
@@ -242,7 +234,6 @@ func (d *Dispatcher) authorizeRun(ctx context.Context, env map[string]string, ru
 		return err
 	}
 	if runnerID != "" {
-		// The machine's login pays, never the triggering person's.
 		applyMachineRun(env, runnerID, resolved, run.agentType, run.agentName)
 		if run.touch && d.llmProfTouch != nil && resolved.RunnerID != "" {
 			d.llmProfTouch(ctx, run.workspaceID, resolved.ProfileID)
@@ -264,7 +255,6 @@ func (d *Dispatcher) authorizeRun(ctx context.Context, env map[string]string, ru
 	return err
 }
 
-// resolveProfile resolves the run's profile once; every later step reads this one answer.
 func (d *Dispatcher) resolveProfile(ctx context.Context, run llmRun) (secrets.ResolvedLLM, error) {
 	fallback := resolveEngineName(run.agentType)
 	if d.llmResolver == nil || run.workspaceID == "" {
@@ -280,9 +270,6 @@ func (d *Dispatcher) resolveProfile(ctx context.Context, run llmRun) (secrets.Re
 	return resolved, nil
 }
 
-// refuseUnusableKinds stops a run whose resolved credential is a kind this runtime does not allow
-// (a Claude subscription token in Kubernetes without the operator's opt-in), wherever it came from:
-// a stored key, a profile or the host's env.
 func refuseUnusableKinds(env map[string]string) error {
 	eng, err := engine.Get(env["ENGINE"])
 	if err != nil {
@@ -405,8 +392,6 @@ func applyDirectProfileEnv(env map[string]string, caps engine.Capabilities, reso
 	}
 	kind, ok := engine.MatchKeyKind(caps.KeyKinds, resolved.Credential)
 	if resolved.BaseURL != "" {
-		// A custom endpoint's key prefix means nothing; the profile's auth_header decides the env
-		// var.
 		kind, ok = caps.CustomEndpointKind(resolved.AuthHeader)
 	}
 	if !ok {
@@ -512,7 +497,6 @@ func buildStageEnv(t *Task, stage Stage, agentName, instanceID, baseURL string, 
 	if t.WorkspaceID != "" {
 		env["WORKSPACE_ID"] = t.WorkspaceID
 	}
-	// Multi-project tasks get no PROJECT_ID so usage is not misattributed to the first project.
 	if len(t.ProjectIDs) == 1 {
 		env["PROJECT_ID"] = t.ProjectIDs[0]
 	}

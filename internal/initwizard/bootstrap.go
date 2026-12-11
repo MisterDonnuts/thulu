@@ -11,8 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/db"
 )
 
-// Runs before the daemon starts: no HTTP route can create the first workspace or key without a
-// workspace-scoped credential.
 type Bootstrap struct {
 	store  *auth.UserStore
 	handle *sql.DB

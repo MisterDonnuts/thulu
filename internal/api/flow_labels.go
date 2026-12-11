@@ -6,8 +6,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/workshop"
 )
 
-// The catalog flow a board was installed from, when this build still ships it. Its names were
-// written in the installer's locale; these helpers render them in the viewer's.
 func boardFlow(b stagepkg.BoardInfo) (*workshop.FlowItem, bool) {
 	if b.Flow == nil {
 		return nil, false

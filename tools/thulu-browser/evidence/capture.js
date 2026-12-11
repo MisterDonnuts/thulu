@@ -8,10 +8,7 @@ import { hubFor } from "../lib/screencast-hub.js";
 import { Reel } from "./reel.js";
 
 const JPEG_QUALITY = Number(process.env.EVIDENCE_JPEG_QUALITY || 88);
-// A wait shorter than this gets no mark: the staging pauses are of that order.
 export const GAP_MIN_MS = Number(process.env.EVIDENCE_GAP_MIN_MS || 800);
-// What the app made the viewer wait for. Holds and scripts are the take's own staging, never the
-// app's, so they are cut without a mark even when waits are filmed.
 export const WAIT_REASONS = new Set(["nav", "settle", "wait", "check"]);
 
 export class FrameCapture {
@@ -45,25 +42,20 @@ export class FrameCapture {
     return this.#cutWaits;
   }
 
-  /** Every wait of at least GAP_MIN_MS so far: {step, ms, reason, cut}. */
   get gaps() {
     return this.#gaps;
   }
 
-  /** The step now playing: a wait before its first filmed frame (a slow goto) belongs to it. */
   begin(step, label) {
     if (!this.#open) this.#last = { step, label: label || "" };
   }
 
-  /** The waiting cut since the last call, in ms, so the next filmed moment can say so. */
   takeCut() {
     const ms = this.#pending;
     this.#pending = 0;
     return ms;
   }
 
-  // The screencast is shared with the live view (lib/screencast-hub.js): the take asks for the full
-  // viewport, so a person watching sees the take's frames while it films.
   async start() {
     this.#unsubscribe = await hubFor(this.#page).subscribe({
       quality: JPEG_QUALITY,
@@ -87,8 +79,7 @@ export class FrameCapture {
   }
 
   // Screencast sends a frame for a single change late, or never when a screenshot takes the same
-  // paint;
-  // if nothing arrives, force an invisible repaint and wait once more.
+  // paint; if nothing arrives, force an invisible repaint and wait once more.
   async fresh(timeoutMs = 700) {
     if (!this.#started) return;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -136,9 +127,6 @@ export class FrameCapture {
   }
 
   /**
-   * Run fn off camera. With a wait reason, a wait of at least GAP_MIN_MS is recorded; when waits are
-   * filmed (cutWaits=false) fn runs on camera instead, in a segment of its own under the last step
-   * filmed when none is open (the settle after a click runs between two segments).
    * @param {() => Promise<any>} fn
    * @param {{ reason?: string, waited?: (result: any, startedAt: number) => number }} [opts]
    *   waited: how much of the time was the app's, when part of it was the tool's own quiet window

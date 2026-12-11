@@ -1,5 +1,4 @@
-// Keyset, not OFFSET: lists order by timestamps that change (updated_at on every card drag), so
-// offsets skip and repeat rows.
+// Keyset, not OFFSET: lists order by timestamps that change, so offsets skip and repeat rows.
 package listpage
 
 import (
@@ -25,8 +24,6 @@ func (r Request) Clamp(ceiling int) Request {
 	return r
 }
 
-// ID breaks ties: timestamps are not unique, and comparing (At, ID) is what lets `<` skip and
-// repeat nothing.
 type Key struct {
 	At time.Time
 	ID string

@@ -9,8 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Knows the spec agent (audited in spec) and the code agent, so a task can go from one to the
-// other while the first still works.
 type twoAgentLauncher struct {
 	*recordingLauncher
 	agents map[string]*types.AgentType
@@ -42,8 +40,6 @@ func outlivedSetup(t *testing.T, audited bool) (*Dispatcher, *Store, *twoAgentLa
 	return d, store, l, full
 }
 
-// A person's move, as the PATCH handler makes it: the task lands idle in the new stage and the
-// dispatcher handles the entry.
 func personMoves(t *testing.T, d *Dispatcher, store *Store, tk *Task, to Stage) *Task {
 	t.Helper()
 	idle := StatusIdle
@@ -70,10 +66,6 @@ func launchedAgents(l *twoAgentLauncher) []string {
 	return out
 }
 
-// On a real task the refiner was still writing the spec when a person moved the task to the next stage.
-// The next stage's agent must wait for the refiner instead of sharing the branch with it, and the
-// refiner's run, once it ends, must not launch its stage's auditor, point the task at it or touch
-// the task's status.
 func TestMoveWhileTheAgentWorksWaitsForItAndDropsItsResult(t *testing.T) {
 	d, store, l, tk := outlivedSetup(t, true)
 	ctx := context.WithoutCancel(t.Context())
@@ -109,7 +101,6 @@ func TestMoveWhileTheAgentWorksWaitsForItAndDropsItsResult(t *testing.T) {
 		t.Errorf("task = %s/%s run %q, want code/running on the tester's run", after.Stage, after.Status, after.CurrentRunID)
 	}
 
-	// The tester's own run is not outlived: it finishes as usual.
 	l.exit(t, "ctr-b")
 	done, _ := store.Get(ctx, tk.ID)
 	if done.Status != StatusIdle {
@@ -117,8 +108,6 @@ func TestMoveWhileTheAgentWorksWaitsForItAndDropsItsResult(t *testing.T) {
 	}
 }
 
-// The task moved while the auditor checked the run: its verdict must not block, kick back or
-// advance the task from a stage it left, and the next stage's agent starts once it ends.
 func TestAuditorOutlivedByAMoveDropsItsVerdict(t *testing.T) {
 	d, store, l, tk := outlivedSetup(t, true)
 	ctx := context.WithoutCancel(t.Context())
@@ -131,7 +120,6 @@ func TestAuditorOutlivedByAMoveDropsItsVerdict(t *testing.T) {
 	personMoves(t, d, store, tk, "code")
 	waitFor(t, func() bool { return hasEvent(t, store, tk.ID, EventStageLaunchDeferred) })
 
-	// No verdict: in spec this blocks the task (auditor_no_verdict).
 	l.exit(t, "ctr-b")
 	waitFor(t, func() bool { return len(l.launches()) == 3 })
 	if hasEvent(t, store, tk.ID, EventTaskBlocked) {
@@ -146,7 +134,6 @@ func TestAuditorOutlivedByAMoveDropsItsVerdict(t *testing.T) {
 	}
 }
 
-// The auditor decided to launch, but the task moved before it started: it never runs.
 func TestAuditorLaunchSkipsATaskThatMoved(t *testing.T) {
 	d, store, l, tk := outlivedSetup(t, true)
 	ctx := context.WithoutCancel(t.Context())
@@ -163,8 +150,6 @@ func TestAuditorLaunchSkipsATaskThatMoved(t *testing.T) {
 	}
 }
 
-// A stage's own approval vouches for its agent's work: it cannot be approved while that agent is
-// still producing it. On a real task "definition ready" was approved before the refiner wrote the spec.
 func TestStageApprovalWaitsForTheStageAgent(t *testing.T) {
 	d, store, l, tk := outlivedSetup(t, false)
 	ctx := context.WithoutCancel(t.Context())
@@ -194,8 +179,6 @@ func TestStageApprovalWaitsForTheStageAgent(t *testing.T) {
 	}
 }
 
-// After a restart the exit callback is gone and the replay reads the task's stage at launch from
-// the run-started event.
 func TestReplayKnowsTheTaskStageAtLaunch(t *testing.T) {
 	d, store, l, tk := outlivedSetup(t, false)
 	ctx := context.WithoutCancel(t.Context())

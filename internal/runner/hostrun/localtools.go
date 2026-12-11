@@ -18,22 +18,14 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// What of the machine's own tooling a run gets. Thulu's MCPs are wired in every mode.
 const (
-	// Only the MCPs Thulu wires (--strict-mcp-config).
-	LocalToolsThulu = runner.LocalToolsThulu
-	// Thulu's MCPs plus the machine's MCPs listed in local_mcp.
+	LocalToolsThulu    = runner.LocalToolsThulu
 	LocalToolsSelected = runner.LocalToolsSelected
-	// Every MCP the machine has, claude.ai connectors included.
-	LocalToolsAll = runner.LocalToolsAll
+	LocalToolsAll      = runner.LocalToolsAll
 )
 
-// LocalMCPConfigEnv, in the runner's environment, names the file of local MCP definitions over
-// runner.json's local_mcp_config.
 const LocalMCPConfigEnv = "OCTOPUS_LOCAL_MCP_CONFIG"
 
-// ConnectorPrefix starts the name claude gives a claude.ai connector, the name `claude mcp list`
-// shows and local_mcp holds.
 const ConnectorPrefix = "claude.ai "
 
 func IsConnector(name string) bool { return strings.HasPrefix(name, ConnectorPrefix) }
@@ -42,8 +34,6 @@ func ValidLocalTools(v string) bool {
 	return v == LocalToolsThulu || v == LocalToolsSelected || v == LocalToolsAll
 }
 
-// LocalMCPFile is the file of local MCP definitions a run reads: the environment's, else
-// runner.json's.
 func (c *Config) LocalMCPFile() string {
 	if p := strings.TrimSpace(os.Getenv(LocalMCPConfigEnv)); p != "" {
 		return p
@@ -51,8 +41,7 @@ func (c *Config) LocalMCPFile() string {
 	return c.LocalMCPConfig
 }
 
-// Mode is the local_tools a run uses. A runner.json from before the setting with a local MCP file
-// meant selected.
+// A runner.json without local_tools but with a local MCP file means selected.
 func (c *Config) Mode() string {
 	if ValidLocalTools(c.LocalTools) {
 		return c.LocalTools
@@ -63,12 +52,10 @@ func (c *Config) Mode() string {
 	return LocalToolsThulu
 }
 
-// Selection is what LocalToolsSelected adds to a run.
 type Selection struct {
 	Servers    map[string]json.RawMessage
 	Connectors []string
-	// Listed in local_mcp with no definition in the file.
-	Missing []string
+	Missing    []string
 }
 
 func (s Selection) Names() []string {
@@ -144,14 +131,12 @@ func writeMCPFile(path string, servers map[string]json.RawMessage) error {
 	return nil
 }
 
-// FoundMCP is one MCP server claude has on this machine, and where it is defined.
 type FoundMCP struct {
 	Name   string
 	Origin string
 	Def    json.RawMessage
 }
 
-// ClaudeJSONPath is the file where claude keeps the user's and each project's MCP servers.
 func ClaudeJSONPath() (string, error) {
 	if dir := strings.TrimSpace(os.Getenv("CLAUDE_CONFIG_DIR")); dir != "" {
 		return filepath.Join(dir, ".claude.json"), nil
@@ -217,12 +202,10 @@ func FindLocalMCPs(claudeJSON, project string) ([]FoundMCP, error) {
 	return out, nil
 }
 
-// DefaultLocalMCPPath is where `thulu runner mcp` keeps definitions when runner.json names no file.
 func DefaultLocalMCPPath(configPath string) string {
 	return filepath.Join(filepath.Dir(configPath), "local-mcp.json")
 }
 
-// MCPChange is what an import, add or remove did to runner.json.
 type MCPChange struct {
 	Names    []string
 	File     string
@@ -230,8 +213,6 @@ type MCPChange struct {
 	Switched bool
 }
 
-// ImportMCPs copies the found servers named in names (all of them when names is empty) into the
-// local MCP file and lists them in local_mcp.
 func ImportMCPs(configPath string, found []FoundMCP, names []string) (MCPChange, error) {
 	pick := map[string]FoundMCP{}
 	for _, f := range found {
@@ -263,8 +244,6 @@ func ImportMCPs(configPath string, found []FoundMCP, names []string) (MCPChange,
 
 var serverName = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 
-// AddMCP lists one server. A connector needs no definition; any other name needs one, unless the
-// local MCP file already has it.
 func AddMCP(configPath, name string, def json.RawMessage) (MCPChange, error) {
 	name = strings.TrimSpace(name)
 	if !IsConnector(name) && !serverName.MatchString(name) {
@@ -301,7 +280,7 @@ func changeMCPs(configPath string, add map[string]json.RawMessage, list, drop []
 	if err != nil {
 		return MCPChange{}, err
 	}
-	// An empty list meant every server in the file; spell that out before it gets a first entry.
+	// An empty list means every server in the file; spell that out before adding a first entry.
 	if len(cfg.LocalMCP) == 0 {
 		cfg.LocalMCP = slices.Collect(maps.Keys(defs))
 	}
@@ -323,8 +302,6 @@ func changeMCPs(configPath string, add map[string]json.RawMessage, list, drop []
 	return ch, nil
 }
 
-// addMCPs lists each name, storing its definition from add; a name with no definition in add or in
-// the file must be a connector, which claude.ai defines.
 func (c *Config) addMCPs(defs, add map[string]json.RawMessage, list []string) error {
 	for _, n := range list {
 		_, given := add[n]
@@ -354,7 +331,6 @@ func (c *Config) dropMCPs(defs map[string]json.RawMessage, drop []string) error 
 	return nil
 }
 
-// SetLocalTools writes local_tools; the running runner reads it on its next job.
 func SetLocalTools(configPath, mode string) error {
 	if !ValidLocalTools(mode) {
 		return apperr.Invalid("hostrun.errors.bad_local_tools", "value", mode)
@@ -367,7 +343,6 @@ func SetLocalTools(configPath, mode string) error {
 	return cfg.Save(cfg.path)
 }
 
-// SetAllowedTools replaces allowed_tools; no rules clears it.
 func SetAllowedTools(configPath string, rules []string) error {
 	cfg, err := LoadConfig(configPath)
 	if err != nil {
@@ -382,9 +357,6 @@ func SetAllowedTools(configPath string, rules []string) error {
 	return cfg.Save(cfg.path)
 }
 
-// current reads the file again for the settings a job takes at its start, so `thulu runner config`
-// and `thulu runner mcp` count from the next job without a restart. On a read error the config the
-// runner started with stands.
 func (c *Config) current() *Config {
 	if c.path == "" {
 		return c
@@ -396,7 +368,6 @@ func (c *Config) current() *Config {
 	return fresh
 }
 
-// ToolsState is what the runner reports about its local_tools.
 func (c *Config) ToolsState(ctx context.Context) *runner.LocalToolsState {
 	st := &runner.LocalToolsState{Mode: c.Mode(), AllowedTools: len(c.AllowedTools)}
 	if st.Mode == LocalToolsSelected {

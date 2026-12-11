@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-: "${OCTOPUS_ROOT:=/workspace}" # a runner on a host points it at its run dir
+: "${OCTOPUS_ROOT:=/workspace}"
 
 if [ -z "${MERGED:-}" ] || [ ! -f "$MERGED" ]; then
   echo "WARN: $(msg_en agent.log.skills_needs_merged)" >&2
@@ -47,7 +47,7 @@ fi
 if [ -n "${SKILLS:-}" ]; then
   IFS=',' read -ra _SKILL_LIST <<< "$SKILLS"
   for skill in "${_SKILL_LIST[@]}"; do
-    skill=$(echo "$skill" | xargs)  # trim
+    skill=$(echo "$skill" | xargs)
     [ -z "$skill" ] && continue
     if [ ! -d "$SKILLS_DIR/$skill" ]; then
       echo "WARN: $(msg_en agent.log.skill_not_found name "$skill" dir "$SKILLS_DIR")" >&2

@@ -10,8 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testgit"
 )
 
-// Regression: a project named ".worktrees" cloned into the store's own dir, so other projects'
-// worktrees landed in that tenant's checkout and its delete removed them.
 func TestCreateRefusesReservedProjectNames(t *testing.T) {
 	store := newTestStore(t)
 	for _, d := range []string{worktreesDirName, projectStageDirName} {
@@ -48,8 +46,6 @@ func TestImportRefusesReservedProjectPath(t *testing.T) {
 	}
 }
 
-// Regression: workspace B's "app--x" worktrees start with "app--", so deleting workspace A's "app"
-// removed them.
 func TestDeleteKeepsWorktreesOfAProjectSharingTheNamePrefix(t *testing.T) {
 	store := newTestStore(t)
 	repo := testgit.BareRepo(t)

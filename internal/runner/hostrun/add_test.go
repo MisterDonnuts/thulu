@@ -15,7 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// fakeDaemon answers inventory and projects like the daemon would, and keeps what it was sent.
 type fakeDaemon struct {
 	mu        sync.Mutex
 	inventory runner.Inventory
@@ -68,7 +67,6 @@ func TestAddFolderAllowsTheRepoAndCreatesTheProject(t *testing.T) {
 	srv := d.serve(t)
 	path := writeRunnerConfig(t, srv.URL, root)
 
-	// From a subfolder of a repository outside the allowed folders.
 	sub := filepath.Join(outside, "src")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)

@@ -14,7 +14,6 @@ type RunFiles struct {
 	OutputDir string
 }
 
-// usage_daily is kept on purpose: it is spend history and carries no task id.
 func (s *Store) DeleteByTask(ctx context.Context, taskID string) ([]RunFiles, error) {
 	if taskID == "" {
 		// '' would match every unattributed session.

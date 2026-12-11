@@ -9,8 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// In a systemd scope the kernel holds the cap: it kills the process that grows, and the runner then
-// stops the whole run and says why.
 func TestMemoryLimitKillsRunInScope(t *testing.T) {
 	sup := probeScopes()
 	if !sup.ok {

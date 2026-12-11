@@ -23,8 +23,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// setsidEscapee is the shell lines of a process that leaves its run on its own: a double fork into
-// a session of its own, the middle process gone at once. $H is the helper and $N its name.
 const setsidEscapee = `if command -v perl >/dev/null 2>&1; then
   THULU_TEST_HELPER=sleep perl -e 'use POSIX; fork and exit; POSIX::setsid(); fork and exit; exec @ARGV' "$H" "$N" >/dev/null 2>&1
 else
@@ -36,7 +34,6 @@ os.execv(sys.argv[1], sys.argv[1:])' "$H" "$N" >/dev/null 2>&1
 fi
 `
 
-// procsNamed returns the live processes whose command line holds name.
 func procsNamed(t *testing.T, name string) []int {
 	t.Helper()
 	out, err := exec.Command("ps", "-A", "-o", "pid=,command=").Output()
@@ -69,8 +66,6 @@ func waitNamed(t *testing.T, name string) []int {
 	return nil
 }
 
-// leftAlive polls for up to d until no marked process is left but the ones in except, and returns
-// the ones still running.
 func leftAlive(t *testing.T, mark string, d time.Duration, except ...int) []int {
 	t.Helper()
 	var left []int
@@ -92,7 +87,6 @@ func alive(pid int) bool {
 	return ok && !p.Zombie
 }
 
-// testEnv is this process's environment without what would tie a child to a real run, plus extra.
 func testEnv(extra map[string]string) []string {
 	var env []string
 	for _, kv := range os.Environ() {
@@ -108,7 +102,6 @@ func testEnv(extra map[string]string) []string {
 	return env
 }
 
-// startEscapee leaves a helper named name running outside any process group of the test, with env.
 func startEscapee(t *testing.T, env map[string]string, name string) int {
 	t.Helper()
 	helper, err := os.Executable()
@@ -128,8 +121,6 @@ func newMark(prefix string) string {
 	return fmt.Sprintf("%s%d_%d", prefix, os.Getpid(), time.Now().UnixNano())
 }
 
-// ---- a whole runner in a process of its own -------------------------------------------------------
-
 type runnerProc struct {
 	t        *testing.T
 	mark     string
@@ -141,7 +132,6 @@ type runnerProc struct {
 	finished chan runner.FinishRequest
 }
 
-// newRunnerProc serves one job to whichever runner claims first, from a fake daemon.
 func newRunnerProc(t *testing.T) *runnerProc {
 	t.Helper()
 	if !procTableSupported {
@@ -205,8 +195,6 @@ type startedRunner struct {
 	exited chan struct{}
 }
 
-// start runs `thulu runner run` with script as every run's entrypoint. Whatever the test does, the
-// process is gone when it ends.
 func (f *runnerProc) start(script string) *startedRunner {
 	f.t.Helper()
 	entry := filepath.Join(f.t.TempDir(), "agent.sh")
@@ -261,7 +249,6 @@ func (f *runnerProc) waitStarted() {
 	f.t.Fatal("the run never started")
 }
 
-// waitRecorded waits until the run's record names pid.
 func (f *runnerProc) waitRecorded(pid int) {
 	f.t.Helper()
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
@@ -289,9 +276,6 @@ func (f *runnerProc) assertNothingLeft(except ...int) {
 	}
 }
 
-// The incident: the runner dies with no cleanup at all while a run's server runs outside its process
-// group. The next start finds the server by the run's record and its marker, kills it, and only then
-// removes the folder and the record.
 func TestCrashedRunnerLeavesNothingAfterTheNextStart(t *testing.T) {
 	const script = `H="$HELPER"; M="$THULU_TEST_MARK"; N="helper-$M-server"
 ` + setsidEscapee + `touch "$OCTOPUS_ROOT/tmp/started"
@@ -309,7 +293,6 @@ THULU_TEST_HELPER=sleep "$H" "helper-$M-wait"
 			server := waitNamed(t, "helper-"+f.mark+"-server")[0]
 			f.waitRecorded(server)
 
-			// SIGKILL: no handler, no cleanup, the run's processes keep running.
 			if err := run.cmd.Process.Kill(); err != nil {
 				t.Fatal(err)
 			}
@@ -333,8 +316,6 @@ THULU_TEST_HELPER=sleep "$H" "helper-$M-wait"
 	}
 }
 
-// SIGHUP, as when the terminal running `thulu runner run` closes, stops the runner the clean way: the
-// run is canceled, everything it started is killed, and the daemon hears how it ended.
 func TestSIGHUPStopsTheRunnerAndItsRuns(t *testing.T) {
 	f := newRunnerProc(t)
 	run := f.start(escapees + `touch "$OCTOPUS_ROOT/tmp/started"
@@ -372,8 +353,6 @@ func TestSignalsIncludeSIGHUP(t *testing.T) {
 	}
 }
 
-// A chat's turn died with the runner: its process group, named by the pid file, and a server it
-// double-forked are killed at the next start. The chat keeps its folder for its next turn.
 func TestSweepKillsChatLeftovers(t *testing.T) {
 	if !procTableSupported {
 		t.Skip("no process table on this system")
@@ -450,8 +429,6 @@ wait
 	}
 }
 
-// Within one tick the janitor kills a process of a job that is no longer running, and leaves alone a
-// running job's process and a process of another runner's work dir.
 func TestJanitorKillsProcessOfFinishedJob(t *testing.T) {
 	if !procTableSupported {
 		t.Skip("no process table on this system")
@@ -481,7 +458,6 @@ func TestJanitorKillsProcessOfFinishedJob(t *testing.T) {
 		cancel()
 		<-stopped
 	}()
-	// One tick, plus the SIGTERM the helper obeys at once.
 	gone := false
 	for deadline := time.Now().Add(tick + 2*time.Second); time.Now().Before(deadline) && !gone; time.Sleep(50 * time.Millisecond) {
 		gone = !alive(done)
@@ -498,7 +474,6 @@ func TestJanitorKillsProcessOfFinishedJob(t *testing.T) {
 	}
 }
 
-// The runner stops a run that goes over the limit the daemon sent, on its own, and says why.
 func TestLocalDeadlineEndsRun(t *testing.T) {
 	f := newKillFixture(t)
 	old := deadlineMargin
@@ -512,8 +487,6 @@ func TestLocalDeadlineEndsRun(t *testing.T) {
 	}
 }
 
-// A job that carries no limit (a chat turn from an older daemon, a workspace without one) still has
-// one on the machine.
 func TestRunWithoutLimitGetsTheFallbackDeadline(t *testing.T) {
 	f := newKillFixture(t)
 	old := fallbackDeadline
@@ -527,8 +500,6 @@ func TestRunWithoutLimitGetsTheFallbackDeadline(t *testing.T) {
 	}
 }
 
-// A daemon that answers no heartbeat for longer than the lease and the restart grace (an error, or
-// no answer at all) gets its run stopped by the runner.
 func TestDaemonLossEndsRun(t *testing.T) {
 	old := daemonRestartGrace
 	daemonRestartGrace = 0
@@ -547,8 +518,6 @@ func TestDaemonLossEndsRun(t *testing.T) {
 	}
 }
 
-// A daemon restart slower than the lease must not cost the run: the new daemon adopts the job with a
-// fresh lease (runner.Store.AdoptRunning), so the runner keeps it through the restart grace.
 func TestDaemonSilentWithinRestartGraceKeepsRun(t *testing.T) {
 	old := daemonRestartGrace
 	daemonRestartGrace = time.Minute

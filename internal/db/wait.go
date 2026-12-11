@@ -31,7 +31,7 @@ var DefaultWait = WaitPolicy{
 	PingTimeout: 5 * time.Second,
 }
 
-// In some clusters the pod's NetworkPolicy lands after the container starts, so the first connects are
+// The pod's NetworkPolicy can land after the container starts, so the first connects may be
 // refused.
 func WaitReady(ctx context.Context, p Pinger, pol WaitPolicy) error {
 	deadline := time.Now().Add(pol.Budget)
@@ -78,8 +78,6 @@ func ping(ctx context.Context, p Pinger, timeout time.Duration) error {
 	return p.PingContext(attemptCtx)
 }
 
-// Class 57 (starting/shutting down) and 53300 (too many connections) clear on their own; auth or
-// missing-database errors do not.
 func retryable(err error) bool {
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) {

@@ -2,8 +2,6 @@ package sandbox
 
 // The source reaches the sandbox as a plain tree with no .git, so the project's token never leaves
 // the daemon.
-// Cloning through the daemon's git proxy instead would need a credential in the pod and a route
-// that also accepts pushes.
 
 import (
 	"bufio"
@@ -28,7 +26,6 @@ const PrewarmStage = "prewarm"
 
 const prewarmOwnerPrefix = "prewarm:"
 
-// The queue's concurrency policy and the janitors recognize prewarm owners by this prefix.
 func PrewarmOwner(projectID string) string { return prewarmOwnerPrefix + projectID }
 
 func PrewarmProjectID(owner string) (string, bool) {
@@ -44,8 +41,8 @@ var (
 )
 
 const (
-	// Base64 of 512 KiB (~700 KiB) stays under the Kubernetes exec agent's 1 MiB request limit with
-	// room for the JSON around it.
+	// Its base64 stays under the Kubernetes exec agent's 1 MiB request limit with room for the JSON
+	// around it.
 	prewarmChunk      = 512 << 10
 	prewarmMaxArchive = 2 << 30
 )
@@ -99,7 +96,6 @@ func (m *Manager) Prewarm(ctx context.Context, spec PrewarmSpec) (PrewarmResult,
 	if spec.HostPath != "" {
 		opts.ProjectsPaths = map[string]string{spec.Dir: spec.HostPath}
 	}
-	// Always start fresh: a sandbox left over by a crash holds another commit.
 	logx.Warn(m.Destroy(ctx, owner), "sandbox.log.prewarm_teardown", "project", spec.ProjectID)
 	defer func() {
 		dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
@@ -272,8 +268,6 @@ echo "alive=$a"`, shellSingleQuote(d))
 		case p.exited:
 			return p.exitCode, nil
 		case p.answered && !p.alive:
-			// The exit file is written just after the process ends; allow one more round before
-			// calling the run lost.
 			gone++
 			if gone > 1 {
 				return 0, apperr.Internal("sandbox.errors.prewarm_lost")

@@ -165,13 +165,11 @@ export const CARD_TAGS = 2;
 
 export interface CardMeta {
   repos: string[];
-  // The machines whose runners the task's projects run on; empty when agents run in Thulu.
   machines?: string[];
   tags: string[];
   blocked: string;
   blocks: number;
   next?: NextAgent | null;
-  // The labels of the columns ahead that the task skips (stage_skips).
   skips?: string[];
 }
 

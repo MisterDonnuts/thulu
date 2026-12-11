@@ -8,15 +8,8 @@ import (
 	"testing"
 )
 
-// On a real task's rerun four of seven stops for a person were ones a rule could decide: locked specs
-// test design left unformatted, failures base has too (asked twice), and a diff over the size budget
-// that was mostly deletions the spec asked for, after refinement had decided not to split. The
-// prompts now carry those rules; this test keeps them from being edited out.
-
 var spaces = regexp.MustCompile(`\s+`)
 
-// flat reads a shipped file with every run of whitespace turned into one space, so a phrase that a
-// rewrap splits across lines still matches.
 func flat(t *testing.T, fsys fs.FS, p string) string {
 	t.Helper()
 	b, err := fs.ReadFile(fsys, p)
@@ -79,9 +72,6 @@ func TestPromptsCarryTheRulesThatReplacedStops(t *testing.T) {
 	}
 }
 
-// Shapes that sent a task to a person for nothing: a non-blocking question with no default (the API
-// refuses it, task.questions.errors.default_required), and a size budget over changed lines, which
-// counts the deletions a spec asks for.
 func TestNoPromptAsksWithoutADefaultOrCountsDeletions(t *testing.T) {
 	banned := regexp.MustCompile(`(?i)task_ask` + "`?" + ` with a non-blocking question|400 changed (production )?lines`)
 	walked := 0

@@ -12,9 +12,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testgit"
 )
 
-// POST /credentials ignores ?workspace= (dev mode resolves the default workspace) while project
-// creation reads it.
-// Leave it unnamed on both calls, or the project can never see the credential.
+// POST /credentials ignores ?workspace= while project creation reads it: leave it unnamed on both
+// calls, or the project can never see the credential.
 func mustCredential(t *testing.T, srv *Server, h http.Handler, name, token string) string {
 	t.Helper()
 	w := postJSON(t, h, "/credentials", map[string]any{

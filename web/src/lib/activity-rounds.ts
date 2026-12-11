@@ -1,10 +1,3 @@
-// The Activity tab of a task: its journey across the columns and one card per round, each with the
-// visits to a column in that round, how each visit ended and what happened in it (agent runs,
-// questions, stops and what a person decided). It reads the structured trail the daemon keeps:
-// stage_entered with by_person, round and comment_id, comment kinds and meta, relaunch_requested and
-// test_cases_access_given. An older task without comment ids still reads: the move says "a person"
-// and has no link to a reason.
-
 import { SLOT, t, tParts } from "../i18n";
 import {
   authorLabel,
@@ -37,7 +30,6 @@ import {
   sectionHeadHTML,
 } from "./ui";
 
-// Rounds shown at first, and added by each "Show earlier rounds".
 export const ROUND_STEP = 3;
 
 export type EndKind =
@@ -54,7 +46,6 @@ export type EndKind =
 export interface VisitEnd {
   kind: EndKind;
   to: string;
-  // The agent that sent it back, or the person who moved it (raw author; empty when unknown).
   who: string;
   whoSource: string;
   commentID: string;
@@ -67,7 +58,6 @@ export interface ActivityItem {
   kind: ItemKind;
   at: string;
   run?: RunInfo;
-  // A run's last note: the last comment its agent wrote while it ran.
   note?: KindedComment;
   comment?: KindedComment;
   reply?: KindedComment;
@@ -88,9 +78,7 @@ export interface VisitCard {
 export interface RoundCard {
   n: number;
   at: string;
-  // The visit that opened the round, for "why"; the first visit of the task opens round 1.
   opener: Visit;
-  // Who opened the round and why: the agent's verdict reason, or the start of a person's comment.
   openedBy: { who: string; whoSource: string; back: boolean; from: string; reason: string };
   visits: VisitCard[];
 }
@@ -100,15 +88,11 @@ export interface RoundsInput {
   runs: readonly RunInfo[];
   comments: readonly KindedComment[];
   events: readonly StreamEvent[];
-  // The task's state now, for the visit it is still in.
   running: boolean;
   waiting: boolean;
-  // The comments an agent question lives in (task_ask records), for comments written before the
-  // daemon typed them.
   questionComments?: ReadonlySet<string>;
 }
 
-// A visit's key, stable while the task's trail only grows: its round and its place in the trail.
 export function visitKey(v: Pick<Visit, "round">, index: number): string {
   return `${v.round}:${index}`;
 }
@@ -123,8 +107,6 @@ function str(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
 
-// The comments a visit's end points at and the relaunches' reasons: they show in their own line,
-// not again as a decision.
 function referencedComments(input: RoundsInput): Set<string> {
   const ids = new Set<string>();
   for (const v of input.visits) {
@@ -202,7 +184,7 @@ function visitItems(
   const stopped = items.filter((x) => x.kind === "stop").map((x) => Date.parse(x.at));
   for (const e of input.events) {
     if (!inVisit(v, e.created_at)) continue;
-    // A stop the daemon recorded with no typed comment for it (an older task): the event stands in.
+    // Older tasks have a stop event with no typed comment: the event stands in.
     if (e.kind === "task_blocked") {
       const at = Date.parse(e.created_at);
       if (!stopped.some((x) => Math.abs(x - at) <= NEAR_MS))
@@ -220,8 +202,6 @@ function visitItems(
 
 const NEAR_MS = 5 * 60 * 1000;
 
-// The last comment a run's agent wrote while it ran (not a question or a stop, which have their
-// own line).
 function runNote(r: RunInfo, input: RoundsInput): KindedComment | undefined {
   if (!r.agent || !r.startedAt) return undefined;
   const end = r.finishedAt ? Date.parse(r.finishedAt) + NEAR_MS : Infinity;
@@ -235,13 +215,10 @@ function runNote(r: RunInfo, input: RoundsInput): KindedComment | undefined {
     .at(-1);
 }
 
-// The verdict that sent a visit on: its last one, the kick-back when there is one.
 function backVerdict(v: Visit): VerdictMark | undefined {
   return [...v.verdicts].reverse().find((x) => x.kickBackTo) ?? v.verdicts.at(-1);
 }
 
-// What a verdict says in words: its reason when it is a sentence, else its headline, else the
-// reason code.
 export function verdictText(v: Pick<VerdictMark, "reason" | "headline"> | undefined): string {
   const reason = (v?.reason ?? "").trim();
   const headline = (v?.headline ?? "").trim();
@@ -301,7 +278,6 @@ export interface RoundFilter {
   agent: string;
 }
 
-// A round stays when any of its visits matches; the visits that do not match leave it.
 export function filterRounds(rounds: readonly RoundCard[], f: RoundFilter): RoundCard[] {
   const match = (v: VisitCard) =>
     (!f.stage || v.visit.stage === f.stage) &&
@@ -311,8 +287,6 @@ export function filterRounds(rounds: readonly RoundCard[], f: RoundFilter): Roun
     .filter((r) => r.visits.length);
 }
 
-// The visit a comment belongs to, for "See in Activity": the visit whose end it explains (a
-// person's reason for moving the task on), else the one it opened, else the one it was written in.
 export function visitForComment(
   visits: readonly Visit[],
   c: { id: string; at: string },
@@ -328,7 +302,6 @@ export function visitForComment(
   return pick(visits.findIndex((v) => inVisit(v, c.at)));
 }
 
-// How many rounds to show so that `round` is among them: at least `shown`, in whole pages.
 export function shownToInclude(
   visits: ReadonlyArray<Pick<Visit, "round">>,
   round: number,
@@ -341,7 +314,6 @@ export function shownToInclude(
   return Math.max(shown, Math.ceil(need / ROUND_STEP) * ROUND_STEP);
 }
 
-// The newest `shown` rounds, in the order asked, and how many earlier ones are left out.
 export function pageRounds(
   rounds: readonly RoundCard[],
   shown: number,
@@ -354,16 +326,12 @@ export function pageRounds(
   };
 }
 
-// ---------- HTML ----------
-
 export interface RoundsView {
   ctx: ActivityCtx;
   viewer?: Viewer | null;
   stageLabel: (id: string) => string;
   open: ReadonlySet<string>;
-  // An agent's avatar colour: the colour of the column it works on.
   agentColor?: (agent: string, stage: string) => string;
-  // A comment body as sanitized markdown HTML, for a run's last note.
   noteHTML?: (body: string) => string;
 }
 
@@ -376,7 +344,6 @@ function agentName(who: string): string {
   return who || t("lib.activity.the_agent");
 }
 
-// A catalog line with its actor in bold: tParts splits it at the slot.
 function boldHTML(parts: readonly string[], who: string): string {
   return parts.map((p, i) => (i % 2 ? `<b>${esc(who)}</b>` : esc(p))).join("");
 }
@@ -413,8 +380,6 @@ export function visitEndText(
   }
 }
 
-// How a visit ended, as the Task View Lab's outcome icon: a check when it passed on, a return
-// arrow in warn when an agent sent it back, violet when a person moved it.
 const END_LOOK: Record<EndKind, { icon: string; st: string }> = {
   passed: { icon: "check", st: "pass" },
   agent_back: { icon: "back", st: "blocked" },
@@ -427,7 +392,6 @@ const END_LOOK: Record<EndKind, { icon: string; st: string }> = {
   idle: { icon: "circle", st: "waived" },
 };
 
-// The agent that opened a round, with the column it sent the task back from: "Review (reviewer)".
 function roundAgent(r: RoundCard, view: Pick<RoundsView, "stageLabel">): string {
   const who = agentName(r.openedBy.who);
   return r.openedBy.who && r.openedBy.from
@@ -438,7 +402,6 @@ function roundAgent(r: RoundCard, view: Pick<RoundsView, "stageLabel">): string 
     : who;
 }
 
-// Why a round started: who moved the task and the reason they gave, the actor in bold for HTML.
 function roundWhy(
   r: RoundCard,
   view: Pick<RoundsView, "stageLabel" | "viewer">,
@@ -484,7 +447,6 @@ export function roundWhyText(
   return roundWhy(r, view, false);
 }
 
-// "who · reason" for each round a return opened, for the journey's tooltips.
 export function roundWhys(
   rounds: readonly RoundCard[],
   view: Pick<RoundsView, "stageLabel" | "viewer">,
@@ -512,13 +474,10 @@ function clockHTML(at: string): string {
   return at ? `<span class="t" title="${esc(fmtDate(at))}">${esc(fmtClock(at))}</span>` : "";
 }
 
-// One line inside a visit: an icon chip, the text, the time and a link to the thread.
 function evHTML(tone: string, icon: string, textHTML: string, at: string, link = "", cls = "") {
   return `<div class="ar-ev${cls ? ` ${cls}` : ""}"><span class="ar-bdg-i ${tone}">${icoSvg(icon, { size: "sm" })}</span><span>${textHTML}</span>${clockHTML(at)}${link}</div>`;
 }
 
-// The verdict a run wrote: the visit's verdict by the same agent between its start and a few
-// minutes after it finished.
 const VERDICT_SLACK_MS = 5 * 60 * 1000;
 export function runVerdict(run: RunInfo, visit: Visit): VerdictMark | undefined {
   const end = run.finishedAt ? Date.parse(run.finishedAt) + VERDICT_SLACK_MS : Infinity;
@@ -532,7 +491,6 @@ export function runVerdict(run: RunInfo, visit: Visit): VerdictMark | undefined 
     );
 }
 
-// How a run ended as the Task View Lab says it: stopped for a person, sent back, else its state.
 function runOutcomeHTML(
   run: RunInfo,
   v: VisitCard,
@@ -740,8 +698,6 @@ function itemHTML(x: ActivityItem, v: VisitCard, view: RoundsView): string {
   }
 }
 
-// A badge read by its label: role="img" with the same text as the tooltip, so a screen reader
-// announces the questions, the stop or the failed runs the icon shows.
 function chipHTML(tone: string, icon: string, label: string): string {
   return `<span class="ar-bdg-i ${tone}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${icoSvg(icon, { size: "sm" })}</span>`;
 }
@@ -866,7 +822,6 @@ export function roundsHTML(
     <div class="ar-feed">${c.newestFirst ? "" : more}${list}${c.newestFirst ? more : ""}</div></div>`;
 }
 
-// What the outcome icons on the visits mean.
 export function roundsLegendHTML(): string {
   const st = (cls: string, icon: string) =>
     `<span class="ar-st ${cls}">${icoSvg(icon, { size: "sm" })}</span>`;
@@ -880,8 +835,6 @@ export interface CostFacts {
   span: string;
 }
 
-// Cost and size: what the agents spent, how many runs, the tokens and how long the task has been
-// going.
 export function costCardsHTML(c: CostFacts): string {
   const card = (v: string, l: string) =>
     `<div class="ar-card ar-cost-c"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`;

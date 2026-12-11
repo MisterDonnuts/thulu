@@ -70,8 +70,7 @@ var transportPrefix = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*::`)
 // The part before the colon must have no slash, otherwise git reads it as a local path.
 var scpLike = regexp.MustCompile(`^(?:([^@/:\s]+)@)?([^@/:\s]+):(.+)$`)
 
-// Also run before every git call that takes the URL: rows written before this check existed are not
-// trusted.
+// Also run before every git call that takes the URL: stored rows are not trusted.
 func ValidateRepoURL(raw string) error {
 	_, err := classifyRepoURL(raw, currentRemotePolicy())
 	return err
@@ -332,7 +331,7 @@ func githubSSHToHTTPS(raw string) string {
 	return raw
 }
 
-// Rows written before ValidateRepoURL rejected credentials may still carry them.
+// Stored rows may predate the credential check and still carry credentials.
 func redactURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil || u.User == nil {

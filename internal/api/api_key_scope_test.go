@@ -199,8 +199,6 @@ func TestAPIKey_ListAndRevokeStayInsideTheWorkspace(t *testing.T) {
 	}
 }
 
-// Key-management routes check the permission themselves, outside RequireRole; the path they check
-// must map to a resource group or every key, wildcard included, gets 403.
 func TestAPIKey_WildcardKeyCanManageKeys(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)

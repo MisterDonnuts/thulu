@@ -21,10 +21,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Regression: chat pods lacked the MCP forward credential, so octopus-api/thulu-github answered 401
-// and
-// the engine fell back to an OAuth registration the daemon does not serve.
-
 const chatMCPTools = "thulu-browser,thulu-github,octopus-api@write"
 
 const chatAPIBase = "http://octopus:8585"

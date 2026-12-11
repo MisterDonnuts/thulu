@@ -18,10 +18,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/netguard"
 )
 
-// A node's public IP is outside the private ranges, so open egress on 443 would reach the node's
-// host-network listeners.
-// Node addresses are excluded from the world rule and fed to netguard, which never sees them on the
-// daemon pod's interfaces.
+// A node's public IP is outside the private ranges, so open egress on 443 would
+// reach its host-network listeners: node addresses are excluded from the world
+// rule and fed to netguard.
 
 const nodeListTimeout = 10 * time.Second
 
@@ -33,8 +32,8 @@ type nodeAddrCache struct {
 	failing bool
 }
 
-// A failed listing keeps the last good set (dropping it would reopen the nodes to tenant pods).
-// It is logged, not returned: the private ranges still hold and a launch must not fail on it.
+// RefreshNodeAddrs reloads the node addresses, keeping the last good set on a failed listing so the
+// nodes stay closed to tenant pods.
 func (r *Runtime) RefreshNodeAddrs(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, nodeListTimeout)
 	defer cancel()

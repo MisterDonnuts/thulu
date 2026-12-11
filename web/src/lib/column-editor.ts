@@ -694,8 +694,6 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     return flagCheckHTML(flag, flagState(st, flag, editor.stages));
   }
 
-  // The column's own agent: every new task on this board gets it unless its project template or its
-  // task type names another.
   function boardAgentRowHTML(st: Stage): string {
     const picker = opts.agentPicker;
     if (!picker || !takesAgent(st)) return "";
@@ -719,8 +717,6 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     });
   }
 
-  // Values of the task's flow flags (surface: in flags.yaml) that make the column run; empty runs it
-  // for every task.
   function skipUnlessRowHTML(st: Stage): string {
     const lock = skipUnlessLock(st);
     return fieldHTML({
@@ -733,8 +729,6 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     });
   }
 
-  // brief_view is a string on the board ("core" or ""), shown as a checkbox. Only a column whose agent
-  // runs reads it.
   function briefRowHTML(st: Stage): string {
     if (!takesAgent(st)) return "";
     return checkHTML({
@@ -749,7 +743,6 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     });
   }
 
-  // Any column whose agent can send a task back with a return reads it, control column or not.
   function returnLinesRowHTML(st: Stage): string {
     if (!takesAgent(st)) return "";
     const value = st.return_max_lines ? String(st.return_max_lines) : "";
@@ -779,15 +772,12 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     );
   }
 
-  // Why the column cannot become skippable (an edge column, approvals, publishing flags, a column
-  // that sends changes back to it); "" when it can. One that already is stays editable.
   function skipUnlessLock(st: Stage): string {
     if (st.skip_unless?.length) return "";
     if (st.no_skip) return t("lib.board_editor.locks.skip_unless_no_skip");
     return stagePatchLock(editor.stages, st.id, { skip_unless: ["skip"] });
   }
 
-  // The add button follows the board: a column that becomes skippable takes no approvals.
   function refreshApprovalsAdd(st: Stage) {
     const add = behaviorBody?.querySelector<HTMLButtonElement>("[data-ra-add]");
     const note = behaviorBody?.querySelector<HTMLElement>("[data-ra-add-lock]");
@@ -1136,8 +1126,6 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
       approvalsProblem(read.problem);
       return false;
     }
-    // The daemon's flow rules: a skippable or resource-freeing column, a kick-back target that may
-    // be skipped, required checks with no pull request yet.
     const lock = read ? stagePatchLock(editor.stages, id, read) : "";
     if (lock) {
       approvalsProblem(lock);
@@ -1347,8 +1335,8 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     head.setPointerCapture(e.pointerId);
   });
 
-  // Listen on window: moving the column in the DOM drops the head's pointer capture, and a release
-  // root never hears would leave the drag open and commit on the next click.
+  // Listen on window: moving the column in the DOM drops the head's pointer capture, and a missed
+  // release would leave the drag open.
   window.addEventListener(
     "pointermove",
     (e) => {

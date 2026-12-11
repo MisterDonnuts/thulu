@@ -10,15 +10,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// machineSteerer steers only the runs placed on a machine, as the routed launcher does on Kubernetes.
 type machineSteerer struct{ *recordingLauncher }
 
 func (machineSteerer) SteerRun(context.Context, string, []byte) error { return nil }
 
 func (machineSteerer) CanSteer(env map[string]string) bool { return env[runner.RunnerIDEnv] != "" }
 
-// Case 37: a Claude Code run on a machine is armed for mid-run messages even when containers could
-// not take them; a container run on the same launcher is not.
 func TestMachineRunIsArmedForSteering(t *testing.T) {
 	f := newMachineFixture(t)
 	l := machineSteerer{f.l}

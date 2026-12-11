@@ -62,7 +62,6 @@ func TestStageVerdictInput_CheckNamesEachProblem(t *testing.T) {
 	}
 }
 
-// What verdict_submit stores reads back as the verdict.md an agent would have written.
 func TestStageVerdictInput_MarkdownReadsBack(t *testing.T) {
 	t.Parallel()
 	in := StageVerdictInput{Verdict: " kick_back ", KickBackTo: "refinement", Return: "here", Scope: "grew",

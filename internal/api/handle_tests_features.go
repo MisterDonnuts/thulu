@@ -6,8 +6,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/evidence"
 )
 
-// Funcionalidades.
-
 func (s *Server) handleListTestsFeatures(w http.ResponseWriter, r *http.Request) {
 	ws, projectID, ok := s.testsProject(w, r)
 	if !ok {
@@ -55,7 +53,6 @@ func (s *Server) handleUpdateTestsFeature(w http.ResponseWriter, r *http.Request
 	if !decodeBody(w, r, &p) {
 		return
 	}
-	// Accepting a proposed feature and marking one critical are a person's call.
 	if p.Status != nil || p.Critical != nil {
 		if _, ok := requirePerson(w, r, "api.evidence.labels.person_feature"); !ok {
 			return

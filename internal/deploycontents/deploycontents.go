@@ -1,7 +1,3 @@
-// Package deploycontents answers which tasks a deployed commit carries: a task is in the deploy when
-// the commit its merge left on the default branch is an ancestor of the deployed one (git
-// merge-base --is-ancestor), and it is reverted when the deployed history holds "This reverts
-// commit <merge_sha>" after it.
 package deploycontents
 
 import (
@@ -20,15 +16,11 @@ type Commit struct {
 }
 
 type Comparison struct {
-	// base is head or one of its ancestors.
 	Ancestor bool
-	// The commits in base..head, any order. Only read when the caller asked for them.
-	Commits []Commit
-	// False when Commits stopped at the source's limit.
+	Commits  []Commit
 	Complete bool
 }
 
-// Repo is one repository's history, read through GitHub's compare API or the daemon's clone.
 type Repo interface {
 	Compare(ctx context.Context, base, head string, commits bool) (Comparison, error)
 }
@@ -41,8 +33,7 @@ type Candidate struct {
 	MergeSHA string
 }
 
-// Included marshals as true, false or "unknown": unknown is a question the source could not answer
-// (a commit it does not have, GitHub down), never a no.
+// Unknown means the source could not answer; never read it as false.
 type Included int
 
 const (
@@ -78,57 +69,45 @@ func (i *Included) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// Reasons a task's inclusion is unknown.
 const (
 	ReasonNoMergeSHA    = "no_merge_sha"
 	ReasonCompareFailed = "compare_failed"
 )
 
 type TaskResult struct {
-	TaskID   string   `json:"task_id"`
-	Title    string   `json:"title"`
-	Stage    string   `json:"stage"`
-	BoardID  string   `json:"board_id,omitempty"`
-	MergeSHA string   `json:"merge_sha,omitempty"`
-	Included Included `json:"included"`
-	// Already in the previous deploy; only set when the caller gave one.
-	AlreadyDeployed bool `json:"already_deployed,omitempty"`
-	// A commit after the merge, inside the deployed history, reverts it: the change is not live.
-	Reverted bool     `json:"reverted,omitempty"`
-	RevertBy []string `json:"revert_shas,omitempty"`
-	// The history after the merge was longer than the source reads: a revert may have gone unseen.
-	RevertsPartial bool   `json:"reverts_partial,omitempty"`
-	Reason         string `json:"reason,omitempty"`
-	Detail         string `json:"detail,omitempty"`
+	TaskID          string   `json:"task_id"`
+	Title           string   `json:"title"`
+	Stage           string   `json:"stage"`
+	BoardID         string   `json:"board_id,omitempty"`
+	MergeSHA        string   `json:"merge_sha,omitempty"`
+	Included        Included `json:"included"`
+	AlreadyDeployed bool     `json:"already_deployed,omitempty"`
+	Reverted        bool     `json:"reverted,omitempty"`
+	RevertBy        []string `json:"revert_shas,omitempty"`
+	RevertsPartial  bool     `json:"reverts_partial,omitempty"`
+	Reason          string   `json:"reason,omitempty"`
+	Detail          string   `json:"detail,omitempty"`
 }
 
 type Revert struct {
 	SHA     string `json:"sha"`
 	Subject string `json:"subject"`
-	// The commit it reverts, as the message names it (often abbreviated).
 	Reverts string `json:"reverts"`
 	TaskID  string `json:"task_id,omitempty"`
 }
 
 type Report struct {
-	DeployedSHA string       `json:"deployed_sha"`
-	PreviousSHA string       `json:"previous_sha,omitempty"`
-	Tasks       []TaskResult `json:"tasks"`
-	// Every revert in previous..deployed; empty without a previous SHA.
-	Reverts []Revert `json:"reverts"`
-	// The range previous..deployed was longer than the source reads.
-	RangePartial bool `json:"range_partial,omitempty"`
-	// previous is not an ancestor of deployed: a rollback, or another branch.
-	RangeNotLinear bool   `json:"range_not_linear,omitempty"`
-	RangeError     string `json:"range_error,omitempty"`
+	DeployedSHA    string       `json:"deployed_sha"`
+	PreviousSHA    string       `json:"previous_sha,omitempty"`
+	Tasks          []TaskResult `json:"tasks"`
+	Reverts        []Revert     `json:"reverts"`
+	RangePartial   bool         `json:"range_partial,omitempty"`
+	RangeNotLinear bool         `json:"range_not_linear,omitempty"`
+	RangeError     string       `json:"range_error,omitempty"`
 }
 
-// Parallel compares per report: GitHub answers each in a few hundred ms, and 50 tasks one after
-// another would keep the agent waiting.
 const workers = 4
 
-// Build checks every candidate against deployed. prev is optional. Errors per task or on the range
-// end up in the report; Build itself fails only on a bad deployed SHA.
 func Build(ctx context.Context, repo Repo, deployed, prev string, cands []Candidate) (Report, error) {
 	if deployed == "" {
 		return Report{}, apperr.Invalid("deploycontents.errors.sha_required")
@@ -182,7 +161,6 @@ func checkTask(ctx context.Context, repo Repo, deployed, prev string, c Candidat
 		res.Reason = ReasonNoMergeSHA
 		return res
 	}
-	// One compare answers both: whether the merge is in, and what came after it.
 	cmp, err := repo.Compare(ctx, c.MergeSHA, deployed, true)
 	if err != nil {
 		res.Reason, res.Detail = ReasonCompareFailed, err.Error()
@@ -204,7 +182,6 @@ func checkTask(ctx context.Context, repo Repo, deployed, prev string, c Candidat
 	return res
 }
 
-// A revert chain longer than this is not followed further: past it a revert counts as standing.
 const maxRevertChain = 8
 
 func revertsIn(commits []Commit) []Commit {
@@ -217,8 +194,6 @@ func revertsIn(commits []Commit) []Commit {
 	return out
 }
 
-// standingReverts lists the commits among reverts that revert target and were not themselves
-// reverted later: reverting the revert ("Reapply ...") puts the change back.
 func standingReverts(target string, reverts []Commit, depth int) []string {
 	var out []string
 	for _, c := range reverts {
@@ -233,12 +208,9 @@ func standingReverts(target string, reverts []Commit, depth int) []string {
 	return out
 }
 
-// git revert writes "This reverts commit <full sha>."; people shorten it by hand.
-//
 //i18n:ignore git's fixed revert message, matched and never shown
 var revertRe = regexp.MustCompile(`(?m)This reverts commit ([0-9a-fA-F]{7,40})`)
 
-// RevertedSHA returns the commit a revert's message names, or "".
 func RevertedSHA(message string) string {
 	m := revertRe.FindStringSubmatch(message)
 	if m == nil {
@@ -247,7 +219,6 @@ func RevertedSHA(message string) string {
 	return strings.ToLower(m[1])
 }
 
-// Either may be abbreviated; 7 characters is git's shortest default.
 func sameCommit(a, b string) bool {
 	a, b = strings.ToLower(a), strings.ToLower(b)
 	if len(a) < 7 || len(b) < 7 {

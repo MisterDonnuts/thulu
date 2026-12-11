@@ -37,8 +37,7 @@ type SetupPrewarm struct {
 	ID          string `json:"id"`
 	ProjectID   string `json:"project_id"`
 	WorkspaceID string `json:"workspace_id,omitempty"`
-	// Computed by the daemon from git objects; backoff and freshness decisions use it.
-	SetupKey string `json:"setup_key"`
+	SetupKey    string `json:"setup_key"`
 	// Computed by the sandbox from the checkout and names the snapshot file; differs from SetupKey
 	// when git and the checkout disagree on a key file.
 	SnapshotKey string     `json:"snapshot_key,omitempty"`
@@ -239,8 +238,6 @@ const (
 	PrewarmDueNoKey   = "no_key"
 )
 
-// manual skips the backoff and reruns a succeeded key: the snapshot may have gone with the cache
-// volume.
 func PrewarmDue(m InitManifest, key string, history []SetupPrewarm, now time.Time, manual bool) (bool, string) {
 	switch {
 	case !m.HasSetupSnapshot():

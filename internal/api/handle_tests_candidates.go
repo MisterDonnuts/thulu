@@ -8,8 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/evidence"
 )
 
-// Por revisar: the candidates routes (docs/evidence.md, Candidates).
-
 type candidateTask struct {
 	ID       string  `json:"id"`
 	BoardID  string  `json:"board_id"`

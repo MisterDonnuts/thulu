@@ -18,7 +18,6 @@ import (
 
 const evidenceOwnerPrefix = "evidence:"
 
-// The queue's concurrency policy and the boot cleanup recognize Evidence owners by this prefix.
 func EvidenceOwner(batchID string) string { return evidenceOwnerPrefix + batchID }
 
 func EvidenceBatchID(owner string) (string, bool) {
@@ -66,13 +65,12 @@ func (e *AppError) Error() string {
 func (e *AppError) Unwrap() error { return e.Err }
 
 type AppSpec struct {
-	WorkspaceID string
-	ProjectID   string
-	Name        string
-	Dir         string
-	Script      *project.InitScript
-	HostPath    string
-	// Archive's Close reports whether the whole archive was produced.
+	WorkspaceID  string
+	ProjectID    string
+	Name         string
+	Dir          string
+	Script       *project.InitScript
+	HostPath     string
 	Archive      func() (io.ReadCloser, error)
 	Owner, Stage string
 	Progress     func(phase string)
@@ -94,8 +92,6 @@ func (m *Manager) RunApp(ctx context.Context, spec AppSpec) (AppResult, error) {
 	if (spec.HostPath == "") == (spec.Archive == nil) || spec.Owner == "" {
 		return AppResult{}, apperr.Internal("sandbox.errors.app_source")
 	}
-	// Params get their defaults as init_run gives them: a script reading ${WEB_PORT} under set -u
-	// stops on an unset one.
 	params, err := resolveInitParams(spec.Script.Manifest, nil)
 	if err != nil {
 		return AppResult{}, &AppError{Reason: AppParamsMissing, Log: apperr.Text(err), Err: err}
@@ -107,7 +103,6 @@ func (m *Manager) RunApp(ctx context.Context, spec AppSpec) (AppResult, error) {
 	if spec.HostPath != "" {
 		opts.ProjectsPaths = map[string]string{spec.Dir: spec.HostPath}
 	}
-	// Always a fresh sandbox: a leftover one holds another commit.
 	logx.Warn(m.Destroy(ctx, spec.Owner), "sandbox.log.app_teardown", "owner", spec.Owner)
 
 	t := &initTarget{owner: spec.Owner, stage: spec.Stage, opts: opts, params: params,
@@ -173,8 +168,6 @@ func appSourceError(ctx context.Context, err error) error {
 	return &AppError{Reason: AppSourceFailed, Log: apperr.Text(err), Err: err}
 }
 
-// No timeout here: the run's own deadline (launchInit, capped by project.InitMaxTimeoutSeconds)
-// bounds the wait.
 func (m *Manager) waitApp(ctx context.Context, t *initTarget, run InitRun, progress func(string)) (InitRun, error) {
 	seen := ""
 	for {

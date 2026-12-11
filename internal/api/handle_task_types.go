@@ -37,7 +37,6 @@ func (s *Server) handleListBoardTypes(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// One grouped query per board: the editor calls this on every render.
 func (s *Server) boardTypesWithCounts(ctx context.Context, boardID string) []stagepkg.TaskTypeInfo {
 	tt := s.boards.BoardTypes(boardID)
 	counts := s.taskCountsByType(ctx, boardID)
@@ -86,8 +85,6 @@ func (s *Server) handleSetBoardTypes(w http.ResponseWriter, r *http.Request) {
 		if req.Types[i].Skips == nil {
 			req.Types[i].Skips = []types.Stage{}
 		}
-		// The owning board's workspace, never the body's: otherwise a request could file a type
-		// under another tenant.
 		req.Types[i].WorkspaceID = board.WorkspaceID
 	}
 

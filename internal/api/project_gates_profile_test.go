@@ -14,8 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testgit"
 )
 
-// A person sets a project's gate profile; a bad one is refused with the reason; an agent run's key
-// never changes it, since the profile decides what that run's own gates accept.
 func TestPatchProjectGatesProfile(t *testing.T) {
 	t.Setenv("OCTOPUS_GIT_ALLOW_LOCAL_REMOTES", "1")
 	srv, h := newIntegrationServer(t)
@@ -49,7 +47,6 @@ func TestPatchProjectGatesProfile(t *testing.T) {
 	if entries[0].Metadata["gates_profile"] != string(got.GatesProfile) || entries[0].Metadata["previous"] != "" {
 		t.Errorf("audit metadata = %v", entries[0].Metadata)
 	}
-	// Saving the same profile again changes nothing and logs nothing.
 	if w = patchJSONAuth(t, h, path, token, map[string]any{"gates_profile": profile}); w.Code != http.StatusOK {
 		t.Fatalf("PATCH same profile = %d", w.Code)
 	}
@@ -82,8 +79,6 @@ func TestPatchProjectGatesProfile(t *testing.T) {
 	}
 }
 
-// A job on a runner's machine carries each project's profile, which the runner writes for
-// thulu-gates.
 func TestRunnerJobProjectsCarryGatesProfile(t *testing.T) {
 	f := newRunnerFixture(t, "ws1")
 	prof := json.RawMessage(`{"accept_unverified":{"tests":"Karma hangs on base"}}`)
@@ -99,8 +94,6 @@ func TestRunnerJobProjectsCarryGatesProfile(t *testing.T) {
 	}
 }
 
-// The sandbox of a task, and of its subtasks, gets the profiles of the owner's projects under the
-// directory names it mounts them by.
 func TestSandboxGatesProfileFollowsTheSandboxOwner(t *testing.T) {
 	t.Setenv("OCTOPUS_GIT_ALLOW_LOCAL_REMOTES", "1")
 	srv, _ := newIntegrationServer(t)

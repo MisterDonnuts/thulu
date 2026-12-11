@@ -15,13 +15,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Name prefix of the sandbox pods internal/sandbox creates.
+// SandboxPodPrefix is the name prefix of the sandbox pods internal/sandbox creates.
 const SandboxPodPrefix = "sandbox-"
 
-// Brings every tenant namespace that already exists to the current labels, policies and claim
-// labels, so the sweeps (which select on LabelPlane) and the admission policy see what an older
-// release created. Works from names only. A workspace without a namespace is left to its first
-// launch.
+// ReconcileTenantNamespaces brings existing tenant namespaces to the current labels, policies and
+// claim labels so the sweeps and the admission policy see them.
 func (r *Runtime) ReconcileTenantNamespaces(ctx context.Context, workspaceIDs []string) int {
 	done := 0
 	for _, ws := range workspaceIDs {
@@ -46,7 +44,6 @@ func (r *Runtime) ReconcileTenantNamespaces(ctx context.Context, workspaceIDs []
 	return done
 }
 
-// Claims are found by name: the worktree prefix and the cache claim name are the daemon's own.
 func (r *Runtime) labelClaims(ctx context.Context, ns, workspaceID string) {
 	cl := r.client.CoreV1().PersistentVolumeClaims(ns)
 	list, err := cl.List(ctx, metav1.ListOptions{})
@@ -83,11 +80,8 @@ func (r *Runtime) labelClaims(ctx context.Context, ns, workspaceID string) {
 	}
 }
 
-// Every pod the daemon creates in a tenant namespace carries LabelManagedBy (runs, chats) or
-// LabelPlane (sandboxes). One with neither, built the way only the daemon builds pods
-// (madeByDaemon), was made by a release that used other label keys, and no sweep or lookup finds
-// it any more. It is removed once it cannot be doing work: when it has ended, or when it is a
-// sandbox (the next acquire recreates it by name). A run still going is left until it ends.
+// SweepUnlabeledPods removes daemon-made pods that carry neither current label key once they cannot be
+// doing work.
 func (r *Runtime) SweepUnlabeledPods(ctx context.Context) (int, error) {
 	namespaces, err := r.ListManagedNamespaces(ctx)
 	if err != nil {

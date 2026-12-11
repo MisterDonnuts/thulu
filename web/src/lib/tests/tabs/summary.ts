@@ -1,6 +1,3 @@
-// Resumen: how the project's tests are doing. With a library it shows the collections' runs; before
-// one exists it shows the tester's rounds in the project's tasks (summary.mode).
-
 import { t } from "../../../i18n";
 import { listOf } from "../../format";
 import { taskAnchor } from "../../test-cases";
@@ -59,8 +56,6 @@ const KIND_TONE: Record<SquareKind, BadgeTone> = {
   none: "neutral",
 };
 
-// The blocked bar's segments: one categorical tone per kind, each also on its legend swatch, so a
-// segment maps to its label. Six kinds plus "other" fit in the eight tones without repeating.
 const BAR_TONES: ProgressTone[] = [
   "viz-1",
   "viz-2",
@@ -80,8 +75,6 @@ const KNOWN_NEEDS = new Set([
   "judgment",
 ]);
 
-// The kinds with blocked runs, in the daemon's order (most first), with every kind the UI has no
-// name for folded into one "other" at the end: the catch-all never sits among the real kinds.
 export function blockedKinds(
   byKind: Array<{ kind: string; count: number }>,
 ): Array<{ kind: string; count: number }> {
@@ -96,10 +89,6 @@ function ofHTML(part: number, whole: number): string {
   return `${esc(String(part))} <small class="tp-of">${esc(t("tests.summary.of", { total: whole }))}</small>`;
 }
 
-// ---------------------------------------------------------------- metrics
-
-// Where a library break can land: the collections' environments, Sandbox aside (a break is a
-// pass→fail anywhere but a Sandbox). One entry per environment, in the rows' order.
 export function breakEnvs(rows: SummaryRow[]): EnvRef[] {
   const seen = new Set<string>();
   const out: EnvRef[] = [];
@@ -153,7 +142,6 @@ function libraryMetrics(lib: LibrarySummary, v: SummaryView): string[] {
   const cr = lib.critical;
   const missing = cr.missing.map((f) => f.name);
   let critSub: string;
-  // Features belong to a project: Sin proyecto gets no prompt to mark one.
   if (!cr.total && v.projectId === "none")
     critSub = esc(t("tests.summary.metric.no_features_here"));
   else if (!cr.total)
@@ -226,8 +214,6 @@ export function metricsHTML(s: Summary, v: SummaryView): string {
   return `<div class="tp-mets">${statGroupHTML(tiles, { layout: "strip", label: t("tests.summary.metrics_label") })}</div>`;
 }
 
-// ---------------------------------------------------------------- runs panel
-
 function batchTip(sq: Square, now?: Date): string {
   const tip = t("tests.summary.square.tip", {
     when: whenShort(sq.at, now),
@@ -258,9 +244,6 @@ export function libraryRowHTML(r: SummaryRow, v: SummaryView): string {
       `<span class="tp-rr-sqs tp-muted">${esc(t("tests.summary.never_ran"))}</span><span class="tp-rl"></span></a>`
     );
   }
-  // A queued or running batch has a partial count and no result: as a green "2/6" it read like a
-  // finished partial pass. It stays out of the strip and the badge says it is running, as in
-  // Corridas; its square lands when it finishes.
   const done = r.squares.filter((sq) => !squareLive(sq));
   const strip = done.length
     ? squareStripHTML(
@@ -311,9 +294,6 @@ export function roundTip(r: TaskRound, now?: Date): string {
   });
 }
 
-// A task title often starts with its own key ("SHOP-9001: Theme setting"); the row already shows
-// the key on the line above. A note in parentheses right after the key ("SHOP-3043 (v2): Login…")
-// belongs to the key: the key line reads "SHOP-3043 (v2)" and the title "Login…".
 export function keyAndTitle(title: string, key: string): { key: string; title: string } {
   const k = key.trim();
   if (!k || !title.startsWith(k)) return { key, title };
@@ -376,8 +356,6 @@ export function runsPanelHTML(s: Summary, v: SummaryView): string {
     cls: "tp-panel",
   });
 }
-
-// ---------------------------------------------------------------- failing now
 
 const VERDICT_OUTCOME: Record<TaskVerdict, Outcome> = {
   pass: "pass",
@@ -493,8 +471,6 @@ export function failingPanelHTML(s: Summary, v: SummaryView): string {
   });
 }
 
-// ---------------------------------------------------------------- to do
-
 const num = (x: string | number | undefined): number => Number(x ?? 0) || 0;
 const str = (x: string | number | undefined): string => (x === undefined ? "" : String(x));
 
@@ -573,8 +549,6 @@ export function summaryHTML(s: Summary, v: SummaryView): string {
     `<div class="tp-two">${failingPanelHTML(s, v)}${todoPanelHTML(s, v)}</div>`
   );
 }
-
-// ---------------------------------------------------------------- mount
 
 function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   let data: Summary | null = null;

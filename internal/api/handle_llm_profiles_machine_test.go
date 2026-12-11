@@ -46,8 +46,6 @@ func (f *machineProfileFixture) machine(t *testing.T, ws, name string) string {
 	return reg.RunnerID
 }
 
-// Cases 1 and 5: a machine profile is created without a key, gets no key check, and lists its
-// machine with what that machine reported.
 func TestMachineProfileCreateAndList(t *testing.T) {
 	t.Parallel()
 	f := newMachineProfileFixture(t)
@@ -88,7 +86,6 @@ func TestMachineProfileCreateAndList(t *testing.T) {
 	}
 }
 
-// Cases 2-4: what a machine profile refuses.
 func TestMachineProfileRefusals(t *testing.T) {
 	t.Parallel()
 	f := newMachineProfileFixture(t)
@@ -129,7 +126,6 @@ func TestMachineProfileRefusals(t *testing.T) {
 	}
 }
 
-// Case 5: the kind is locked both ways; the machine may change.
 func TestMachineProfileKindIsLocked(t *testing.T) {
 	t.Parallel()
 	f := newMachineProfileFixture(t)
@@ -158,7 +154,6 @@ func TestMachineProfileKindIsLocked(t *testing.T) {
 	}
 }
 
-// Cases 7 and 9: a machine profile binds, and effective-llm says where it runs and when it cannot.
 func TestMachineProfileBindingAndEffectiveLLM(t *testing.T) {
 	t.Parallel()
 	f := newMachineProfileFixture(t)
@@ -195,7 +190,6 @@ func TestMachineProfileBindingAndEffectiveLLM(t *testing.T) {
 	}
 }
 
-// Case 8: GET /engines says which engines can run on a machine.
 func TestEnginesExposeMachineLogin(t *testing.T) {
 	t.Parallel()
 	_, h := newIntegrationServer(t)
@@ -219,8 +213,6 @@ func TestEnginesExposeMachineLogin(t *testing.T) {
 	}
 }
 
-// Case 5 through PUT /llm-key: the old key endpoint cannot turn a default machine profile into a key
-// profile, and GET /engines does not report a key for it.
 func TestLegacyKeyEndpointKeepsAMachineDefault(t *testing.T) {
 	t.Parallel()
 	f := newMachineProfileFixture(t)

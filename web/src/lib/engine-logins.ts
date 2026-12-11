@@ -57,8 +57,6 @@ export function loginMeta(l: EngineLogin, label = l.engine): string {
   return t("settings.engine_login.meta_none");
 }
 
-// The three steps of the dialog, from what the daemon reports and whether the person already
-// opened the sign-in page.
 export function loginSteps(
   label: string,
   flow: LoginFlow,
@@ -103,7 +101,6 @@ const path = (engine: string) => `/me/engine-logins/${encodeURIComponent(engine)
 
 const POLL_MS = 1000;
 
-// The open dialog's state. One sign-in at a time: the dialog is modal.
 const dlg = {
   engine: "",
   label: "",
@@ -120,8 +117,6 @@ let logins: EngineLogin[] = [];
 let labels: Record<string, string> = {};
 let listFailed = "";
 
-// Settings renders each engine's card with an empty [data-el-slot] for this section; the cards are
-// re-rendered whenever a profile changes, so paint fills them again from what was last loaded.
 export async function loadEngineLogins(): Promise<void> {
   bind();
   try {
@@ -129,8 +124,7 @@ export async function loadEngineLogins(): Promise<void> {
     listFailed = "";
   } catch (err) {
     logins = [];
-    // 404: this install does not offer it (Kubernetes). 403: the caller is an API key, not a
-    // person. Either way the section stays out of the cards.
+    // 404: this install does not offer it. 403: the caller is an API key, not a person.
     listFailed =
       err instanceof ApiError && (err.status === 404 || err.status === 403)
         ? ""
@@ -228,7 +222,6 @@ function section(l: EngineLogin): Node[] {
   return nodes;
 }
 
-// The modal markup is rendered once per Settings visit, so rebind when it changes.
 function bind(): void {
   const overlay = $("el-modal");
   if (boundTo === overlay) return;
@@ -238,7 +231,6 @@ function bind(): void {
       const engine = dlg.engine;
       stopPolling();
       dlg.engine = "";
-      // Closing the dialog gives up the sign-in; a reload does not, and the card offers to resume.
       if (engine)
         void api
           .post(`${path(engine)}/cancel`)
@@ -251,7 +243,6 @@ function bind(): void {
     if (dlg.flow.phase === "failed") void restart();
     else if (dlg.flow.phase === "waiting_code") void complete();
   });
-  // Someone may copy the link another way; reaching for the code field is enough.
   $("el-code").addEventListener("focus", () => {
     if (dlg.opened || dlg.flow.phase !== "waiting_code") return;
     dlg.opened = true;
@@ -323,7 +314,6 @@ function poll(): void {
       const flow = await api.get<LoginFlow>(`${path(engine)}/flow`);
       if (dlg.engine !== engine) return;
       if (flow.phase === "") {
-        // Closed elsewhere: cancelled from another tab, or the 10 minutes ran out.
         dlg.flow = { phase: "failed", error: t("settings.engine_login.errors.lost") };
       } else {
         dlg.flow = flow;
@@ -333,13 +323,12 @@ function poll(): void {
     }
     render();
     if (dlg.flow.phase === "preparing") dlg.timer = window.setTimeout(() => void tick(), POLL_MS);
-    else void loadEngineLogins(); // the card behind the dialog still says "Preparing…"
+    else void loadEngineLogins();
   };
   if (dlg.flow.phase === "preparing") {
-    // Each poll also redraws the elapsed seconds.
     dlg.timer = window.setTimeout(() => void tick(), POLL_MS);
   } else if (dlg.flow.phase === "waiting_code" && !dlg.flow.url) {
-    void tick(); // resumed after a reload: fetch the link
+    void tick();
   }
 }
 
@@ -391,7 +380,6 @@ async function complete(): Promise<void> {
     toast(t("settings.engine_login.toast.connected", { who: loginWho(st) || dlg.label }), "ok");
   } catch (err) {
     code.value = "";
-    // 409: the sign-in closed under us (cancelled, timed out, the CLI exited). Start over.
     if (err instanceof ApiError && err.status === 409) {
       dlg.flow = { phase: "failed", error: errText(err, t("settings.engine_login.errors.lost")) };
     } else {

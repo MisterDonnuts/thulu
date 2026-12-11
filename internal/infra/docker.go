@@ -26,8 +26,6 @@ type DockerAPI interface {
 	DiskUsage(ctx context.Context, options types.DiskUsageOptions) (types.DiskUsage, error)
 }
 
-// Each stats call is a round trip through dockerd's cgroup reader; don't open one per container
-// every sample.
 const statsParallel = 6
 
 const statsTimeout = 5 * time.Second
@@ -218,7 +216,6 @@ func memoryUsed(m container.MemoryStats) uint64 {
 	return m.Usage - cache
 }
 
-// dockerd walks every volume to size it, too slow for the fast loop on a disk of worktrees.
 func (d *dockerCollector) diskUsage(ctx context.Context, info *DockerInfo) error {
 	du, err := d.api.DiskUsage(ctx, types.DiskUsageOptions{})
 	if err != nil {

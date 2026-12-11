@@ -22,8 +22,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A group whose tasks all reached a stage with release_resources has no more use for its claim,
-// even though the task is not done.
 func TestKubeJanitorReleasesAGroupInAReleaseStage(t *testing.T) {
 	ctx := context.Background()
 	db := testpg.New(t)
@@ -57,7 +55,6 @@ func TestKubeJanitorReleasesAGroupInAReleaseStage(t *testing.T) {
 	released := create(&task.Task{Title: "released", Stage: "release"})
 	waiting := create(&task.Task{Title: "parent", Stage: "release"})
 	create(&task.Task{Title: "child still coding", Stage: "in_progress", ParentID: waiting.ID})
-	// Its release agent is at work: the sweep leaves the group alone until the run ends.
 	releasing := create(&task.Task{Title: "release agent running", Stage: "release", Status: task.StatusRunning})
 
 	claim := func(owner string) string { return kuberuntime.WorktreeClaimPrefix + owner }

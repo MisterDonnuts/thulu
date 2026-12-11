@@ -12,8 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// diffRepo is a clone with main and a task branch "task-r" checked out in a worktree, the shape the
-// daemon's clone has.
 type diffRepoT struct {
 	t    *testing.T
 	repo string
@@ -151,7 +149,6 @@ func TestTaskDiffGeneratedReadsAttributesFromBase(t *testing.T) {
 	r.write(r.wt, "web/package-lock.json", "{}\n")
 	r.write(r.wt, "dist/app.min.js", "x\n")
 	r.write(r.wt, "src/own.ts", "mine\n")
-	// The agent marks its own file generated on the task branch: ignored.
 	r.write(r.wt, ".gitattributes", "gen/** linguist-generated\nsrc/** linguist-generated=true\n")
 	r.commit(r.wt, "task")
 
@@ -167,7 +164,6 @@ func TestTaskDiffGeneratedReadsAttributesFromBase(t *testing.T) {
 			t.Errorf("%s: a generated file got a patch in full mode: %+v", p, f)
 		}
 	}
-	// Path mode still returns the generated file's patch.
 	one := r.diff(TaskDiffOpts{Mode: DiffPath, Path: "gen/api.ts"})
 	if len(one.Files) != 1 || one.Files[0].Patch == "" {
 		t.Errorf("path mode = %+v", one.Files)
@@ -217,8 +213,6 @@ func TestCapPatchKeepsWholeHunksAndRecountsTheCutOne(t *testing.T) {
 	r.write(r.repo, "f.txt", base.String())
 	r.commit(r.repo, "base")
 	r.branch()
-	// Hunk 1: lines 10-12 changed (6 changed lines). Hunk 2: lines 100-120, every other line changed
-	// (so context sits between changes).
 	var head strings.Builder
 	for i := 1; i <= 200; i++ {
 		switch {
@@ -250,7 +244,6 @@ func TestCapPatchKeepsWholeHunksAndRecountsTheCutOne(t *testing.T) {
 		t.Errorf("uncapped: truncated %v shown %d", truncAll, shownAll)
 	}
 
-	// Byte cap: only the header and the first hunk fit.
 	idx := strings.LastIndex(patch, "\n@@ ")
 	out, _, truncated = capPatch(patch, 1500, idx+1)
 	if !truncated || strings.Count(out, "\n@@ ") != 1 {
@@ -266,7 +259,6 @@ func TestCapPatchNoNewlineAndCountlessHeaders(t *testing.T) {
 		t.Errorf("countless header: shown %d truncated %v\n%q", shown, truncated, out)
 	}
 
-	// A new file cut in the middle: the "\ No newline" line counts toward neither side.
 	added := "diff --git a/n b/n\nnew file mode 100644\n--- /dev/null\n+++ b/n\n@@ -0,0 +1,4 @@\n+a\n+b\n+c\n+d\n\\ No newline at end of file\n"
 	out, shown, truncated = capPatch(added, 2, 1<<20)
 	if !truncated || shown != 2 || !strings.Contains(out, "@@ -0,0 +1,2 @@\n+a\n+b\n") {
@@ -277,7 +269,6 @@ func TestCapPatchNoNewlineAndCountlessHeaders(t *testing.T) {
 	}
 }
 
-// hunkCounts reads the counts of the last @@ header.
 func hunkCounts(patch string) (string, int, int, bool) {
 	i := strings.LastIndex(patch, "@@ -")
 	if i < 0 {
@@ -323,7 +314,6 @@ func TestTaskDiffBudgetAcrossProjectsAndFileCount(t *testing.T) {
 		t.Errorf("first file has no patch or files dropped: %d", len(d.Files))
 	}
 
-	// The second project of the response starts with nothing left.
 	other := newDiffRepo(t)
 	other.write(other.repo, "README", "x\n")
 	other.commit(other.repo, "base")
@@ -335,7 +325,6 @@ func TestTaskDiffBudgetAcrossProjectsAndFileCount(t *testing.T) {
 		t.Errorf("second project = %+v", d2.Files)
 	}
 
-	// Bytes: a budget smaller than the patch drops it, a later small file still fits.
 	tiny := &DiffBudget{Bytes: 200, Files: 10}
 	r := newDiffRepo(t)
 	r.write(r.repo, "README", "x\n")
@@ -396,8 +385,6 @@ func TestSplitPatchAndFallback(t *testing.T) {
 		t.Error("mismatched chunks paired")
 	}
 
-	// diffPatches falls back to one diff per path when the split does not pair (here: a path given
-	// twice, which git answers once).
 	r := newDiffRepo(t)
 	r.write(r.repo, "README", "x\n")
 	r.commit(r.repo, "base")
@@ -462,7 +449,6 @@ func TestTaskDiffFrom(t *testing.T) {
 		t.Errorf("from == head = %+v", same.Files)
 	}
 
-	// main moves and the task branch is rebased onto it: the approved commit's merge base differs.
 	r.write(r.repo, "main.txt", "upstream\n")
 	r.commit(r.repo, "upstream")
 	gitRunT(t, r.wt, "rebase", "-q", "main")

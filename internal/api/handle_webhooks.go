@@ -23,7 +23,8 @@ func (s *Server) handleListWebhooks(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	// The dashboard does whs.length on the answer; null throws and leaves the panel on "Loading…".
+	// The dashboard does whs.length on the answer; null throws and leaves the panel on
+	// "Loading...".
 	endpoints = nonNil(endpoints)
 	writeJSON(w, http.StatusOK, endpoints)
 }
@@ -50,8 +51,8 @@ func (s *Server) handleCreateWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The delivery client refuses loopback, private and metadata addresses on every connect; this
-	// check only surfaces it at save time.
-	// An unresolved host is not a policy verdict, so it passes and the connect-time check decides.
+	// check only surfaces it at save time. An unresolved host passes and the connect-time check
+	// decides.
 	if err := netguard.CheckURL(r.Context(), body.URL); err != nil && !errors.Is(err, netguard.ErrUnresolved) {
 		writeError(w, r, http.StatusBadRequest, apperr.WrapKind(apperr.KindInvalid, err, "api.webhooks.errors.invalid_url"))
 		return

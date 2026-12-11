@@ -23,28 +23,20 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/workshop"
 )
 
-// The Thulu flow end to end: the Workshop installs the flow the way POST /workshop/apply does, and
-// tasks walk the board through the real dispatcher. Agent runs are fake: the test plays each
-// container, writes into the task's worktree what the agent would commit and into the run's output
-// dir what it would leave (flags.yaml, verdict.md, locked-tests.txt, feedback.md), then fires the
-// exit the launcher would report.
-
 const (
 	thuluBoardID = "thulu"
 	thuluPRURL   = "https://github.com/acme/widgets/pull/7"
 )
 
 type e2eRun struct {
-	cid   string
-	inst  string
-	agent string
-	stage Stage
-	audit bool
-	// Comment bodies on the task when the run started: what the agent reads in the discussion.
+	cid        string
+	inst       string
+	agent      string
+	stage      Stage
+	audit      bool
 	discussion []string
 }
 
-// Starts nothing: it records each launch and hands its exit to the test.
 type e2eLauncher struct {
 	mu     sync.Mutex
 	store  *Store
@@ -105,7 +97,6 @@ func (l *e2eLauncher) ScanExitedTaskAgents(context.Context) ([]ExitedTaskAgent, 
 	return nil, nil
 }
 
-// The run at index i once its exit is wired, or nil.
 func (l *e2eLauncher) ready(i int) (*e2eRun, func(int, string, string)) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -129,7 +120,6 @@ func (l *e2eLauncher) exited(cid string) {
 	delete(l.exits, cid)
 }
 
-// GitHub as the flow sees it: one repository, acme/widgets, whose PR 7 opens as a draft.
 type ghFake struct {
 	mu    sync.Mutex
 	calls []string
@@ -179,8 +169,7 @@ type thuluRig struct {
 	rel      *countingReleaser
 	gh       *ghFake
 	pid      string
-	// Runs the test already played.
-	played int
+	played   int
 }
 
 func newThuluRig(t *testing.T) *thuluRig {
@@ -212,7 +201,6 @@ func newThuluRig(t *testing.T) *thuluRig {
 	if err != nil {
 		t.Fatalf("create project: %v", err)
 	}
-	// The clone pushes to its local origin; the PR calls go to GitHub, which needs a github.com remote.
 	if _, err := db.ExecContext(ctx, store.rb(`UPDATE projects SET repo_url = ? WHERE id = ?`),
 		"https://github.com/acme/widgets", proj.ID); err != nil {
 		t.Fatal(err)
@@ -224,8 +212,6 @@ func newThuluRig(t *testing.T) *thuluRig {
 	return &thuluRig{d: d, store: store, boards: boards, projects: projects, l: l, rel: rel, gh: gh, pid: proj.ID}
 }
 
-// The apply POST /workshop/apply runs for {"items":[{"kind":"flow","name":"thulu"}]}: the plan, then
-// the agents and skills, then the board.
 func installThuluFlow(t *testing.T, agents *agentstore.Store, boards *stagepkg.Store) {
 	t.Helper()
 	ctx := t.Context()
@@ -258,8 +244,6 @@ func installThuluFlow(t *testing.T, agents *agentstore.Store, boards *stagepkg.S
 	}
 }
 
-// Who runs each stage of a new task, as the API layers it: the column's default agent, then the
-// task type's own agents on the board (an empty name clears the column).
 func thuluAssignments(boards stagepkg.Boards, typeID string) map[Stage]string {
 	columns, byType := stagepkg.BoardAgents(boards, thuluBoardID, typeID)
 	out := maps.Clone(columns)
@@ -297,8 +281,6 @@ func (r *thuluRig) get(t *testing.T, id string) *Task {
 	return got
 }
 
-// A person drags the card, as moveTaskStage does for PATCH /tasks/{id} with a stage: the exit gate,
-// the write, the timeline, the next stage's launch.
 func (r *thuluRig) personMove(t *testing.T, tk *Task, to Stage) GateVerdict {
 	t.Helper()
 	return r.adminMove(t, tk, to, GateManual, ViaManual, "ana@x")
@@ -329,8 +311,6 @@ func (r *thuluRig) adminMove(t *testing.T, tk *Task, to Stage, cause GateCause, 
 	return v
 }
 
-// GitHub reports the PR merged: what onPRMerged does for the pull_request webhook (save the merge
-// SHA, move to the merge_target stage past whatever the merge decided).
 func (r *thuluRig) merged(t *testing.T, tk *Task, sha string) {
 	t.Helper()
 	if _, _, err := r.store.SetMergeSHA(t.Context(), tk.ID, r.pid, sha); err != nil {
@@ -339,7 +319,6 @@ func (r *thuluRig) merged(t *testing.T, tk *Task, sha string) {
 	r.adminMove(t, tk, "release", GateMerge, ViaMerge, "github:ana")
 }
 
-// The next launch the test has not played yet, waiting for the dispatcher's goroutine.
 func (r *thuluRig) next(t *testing.T) (*e2eRun, func(int, string, string)) {
 	t.Helper()
 	deadline := time.Now().Add(20 * time.Second)
@@ -354,14 +333,11 @@ func (r *thuluRig) next(t *testing.T) (*e2eRun, func(int, string, string)) {
 	return nil, nil
 }
 
-// What one fake container does before it exits 0: files in the task's worktree (committed by the
-// daemon after the run) and files in its output dir.
 type runOutput struct {
 	code map[string]string
 	out  map[string]string
 }
 
-// play takes the next launch, checks it is the stage and agent the flow expects there, and ends it.
 func (r *thuluRig) play(t *testing.T, tk *Task, stage Stage, agent string, o runOutput) *e2eRun {
 	t.Helper()
 	run, exit := r.next(t)
@@ -372,7 +348,6 @@ func (r *thuluRig) play(t *testing.T, tk *Task, stage Stage, agent string, o run
 	return run
 }
 
-// audit takes the next launch, which must be the auditor of stage, and ends it with feedback.md.
 func (r *thuluRig) audit(t *testing.T, tk *Task, stage Stage, feedback, comment string) *e2eRun {
 	t.Helper()
 	run, exit := r.next(t)
@@ -425,8 +400,6 @@ func (r *thuluRig) wantAt(t *testing.T, tk *Task, stage Stage, status RunStatus)
 	return got
 }
 
-// Only the stage: a stage that launches an agent does it on its own goroutine, so the status may
-// still be idle.
 func (r *thuluRig) wantStage(t *testing.T, tk *Task, stage Stage) {
 	t.Helper()
 	if got := r.get(t, tk.ID); got.Stage != stage {
@@ -485,8 +458,6 @@ func verdictOut(body string) runOutput {
 	return runOutput{out: map[string]string{"verdict.md": body}}
 }
 
-// Refinement has no auditor in the catalog. Every type but chore and release then has its spec
-// reviewed; a feature waits there for "Definition ready".
 func (r *thuluRig) refine(t *testing.T, tk *Task, surface string) {
 	t.Helper()
 	r.refineWith(t, tk, refinementOut(surface))
@@ -500,27 +471,21 @@ func (r *thuluRig) refineWith(t *testing.T, tk *Task, o runOutput) {
 	}
 }
 
-// The reviewer reads the spec and says continue; spec review has no auditor.
 func (r *thuluRig) reviewSpec(t *testing.T, tk *Task) {
 	t.Helper()
 	r.play(t, tk, "spec_review", "thulu-reviewer", verdictOut(verdictPass))
 }
 
-// AI review finds nothing and says continue.
 func (r *thuluRig) review(t *testing.T, tk *Task) {
 	t.Helper()
 	r.play(t, tk, "ai_review", "thulu-reviewer", verdictOut(verdictPass))
 }
 
-// Test design writes a test, locks it and says continue (the column takes a verdict); it has no
-// auditor either.
 func (r *thuluRig) designTests(t *testing.T, tk *Task, test string) {
 	t.Helper()
 	r.play(t, tk, "test_design", "thulu-test-designer", testDesignOut(test))
 }
 
-// Development makes the test pass and says continue. Its auditor runs on every run (mode always),
-// a clean low-risk one included.
 func (r *thuluRig) develop(t *testing.T, tk *Task, code map[string]string) {
 	t.Helper()
 	o := verdictOut(verdictPass)
@@ -529,7 +494,6 @@ func (r *thuluRig) develop(t *testing.T, tk *Task, code map[string]string) {
 	r.audit(t, tk, "in_progress", auditPass, "")
 }
 
-// Agentic testing says continue and its auditor, which runs on every run, agrees.
 func (r *thuluRig) test(t *testing.T, tk *Task, o runOutput) {
 	t.Helper()
 	r.play(t, tk, "testing", "thulu-agentic-tester", o)
@@ -560,7 +524,6 @@ func stagesEntered(t *testing.T, store *Store, taskID string) []string {
 	return out
 }
 
-// The verdict body travels in the stage_verdict report, which the next brief carries.
 func hasVerdictReport(t *testing.T, store *Store, taskID, part string) bool {
 	t.Helper()
 	reports, err := store.ListReports(t.Context(), taskID)
@@ -590,9 +553,6 @@ func hasComment(t *testing.T, store *Store, taskID, part string) bool {
 	return slices.ContainsFunc(full.Comments, func(c Comment) bool { return strings.Contains(c.Body, part) })
 }
 
-// (a) A feature with UI walks every column: refinement, the spec review and its approval, locked
-// tests, development, a draft PR on entering AI review, agentic testing asking for a UX review
-// decided later, human review with the PR ready, the merge, the release and done.
 func TestThuluFlowE2E_FeatureWithUI(t *testing.T) {
 	r := newThuluRig(t)
 	ctx := t.Context()
@@ -611,7 +571,6 @@ func TestThuluFlowE2E_FeatureWithUI(t *testing.T) {
 		t.Fatal("test design left cart/cart_test.go unlocked")
 	}
 
-	// Development runs the quality gates itself; the draft PR waits for AI review.
 	o := verdictOut(verdictPass)
 	o.code = map[string]string{"cart/cart.go": cartCode}
 	r.play(t, tk, "in_progress", "thulu-developer", o)
@@ -625,7 +584,6 @@ func TestThuluFlowE2E_FeatureWithUI(t *testing.T) {
 
 	r.review(t, tk)
 
-	// The tester asks a person for a UX review in human review; testing itself is not held.
 	run, exit := r.next(t)
 	if run.stage != "testing" || run.agent != "thulu-agentic-tester" {
 		t.Fatalf("launch = %s/%s, want testing/thulu-agentic-tester", run.stage, run.agent)
@@ -682,7 +640,6 @@ func TestThuluFlowE2E_FeatureWithUI(t *testing.T) {
 	r.noMoreLaunches(t, "done")
 }
 
-// Up to AI review for a task that needs no approval to leave the spec review.
 func (r *thuluRig) toAIReview(t *testing.T, tk *Task, surface string) {
 	t.Helper()
 	r.personMove(t, tk, "refinement")
@@ -691,9 +648,6 @@ func (r *thuluRig) toAIReview(t *testing.T, tk *Task, surface string) {
 	r.develop(t, tk, map[string]string{"cart/cart.go": cartCode})
 }
 
-// (b) A feature that touches no UI still runs agentic testing: the column has no skip_unless, and
-// the tester reads the diff, finds no screen and continues. Which work a change needs is the
-// agent's call, not the column's.
 func TestThuluFlowE2E_FeatureWithoutUIStillRunsTheTester(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "feature")
@@ -713,20 +667,16 @@ func TestThuluFlowE2E_FeatureWithoutUIStillRunsTheTester(t *testing.T) {
 	}
 }
 
-// Production readiness finds nothing and hands the task to human review.
 func (r *thuluRig) ready(t *testing.T, tk *Task) {
 	t.Helper()
 	r.play(t, tk, "readiness", "thulu-readiness", verdictOut("---\nverdict: continue\n---\nReady: 0 behind main, 9 checks pass.\n"))
 }
 
-// The tester on a change with no screen: it reads the diff and continues.
 func (r *thuluRig) testNothingToSee(t *testing.T, tk *Task) {
 	t.Helper()
 	r.test(t, tk, verdictOut("---\nverdict: continue\n---\nThe diff touches no screen.\n"))
 }
 
-// A board whose owner made agentic testing conditional again, the way the column editor's
-// "Only run for" does.
 func (r *thuluRig) testingOnlyForUI(t *testing.T) {
 	t.Helper()
 	stages := r.boards.Board(thuluBoardID).List()
@@ -740,9 +690,6 @@ func (r *thuluRig) testingOnlyForUI(t *testing.T) {
 	}
 }
 
-// (b2) On a board with skip_unless [ui] on testing, the refiner says the change touches no UI and
-// then the developer edits a component: the daemon reads the branch diff before passing over the
-// column, adds "ui" and runs it.
 func TestSkipUnlessUI_DeveloperTouchesUITheSpecDidNotMark(t *testing.T) {
 	r := newThuluRig(t)
 	r.testingOnlyForUI(t)
@@ -780,14 +727,11 @@ func TestSkipUnlessUI_DeveloperTouchesUITheSpecDidNotMark(t *testing.T) {
 	}
 }
 
-// (b3) Same board: a diff the daemon cannot read runs the column instead of trusting the spec's
-// surface.
 func TestSkipUnlessUI_UnreadableDiffRunsTheStage(t *testing.T) {
 	r := newThuluRig(t)
 	r.testingOnlyForUI(t)
 	ctx := t.Context()
 	tk := r.newTask(t, "feature")
-	// Straight into AI review with no worktree: there is no branch to diff.
 	flags := []string{"api"}
 	ai := Stage("ai_review")
 	if _, err := r.store.Update(ctx, tk.ID, Patch{Stage: &ai, FlowFlags: &flags}); err != nil {
@@ -803,7 +747,6 @@ func TestSkipUnlessUI_UnreadableDiffRunsTheStage(t *testing.T) {
 	}
 }
 
-// (b4) Same board: a Go-only diff confirms the spec, and the column is passed over unopened.
 func TestSkipUnlessUI_GoOnlyDiffSkipsTheStage(t *testing.T) {
 	r := newThuluRig(t)
 	r.testingOnlyForUI(t)
@@ -826,7 +769,6 @@ func TestSkipUnlessUI_GoOnlyDiffSkipsTheStage(t *testing.T) {
 	}
 }
 
-// (c) A chore has no spec review, no test design and no agentic testing: its type skips them.
 func TestThuluFlowE2E_ChoreSkipsSpecReviewTestDesignAndTesting(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "chore")
@@ -852,8 +794,6 @@ func TestThuluFlowE2E_ChoreSkipsSpecReviewTestDesignAndTesting(t *testing.T) {
 	}
 }
 
-// (d) A release task goes from the backlog straight to Release, where thulu-release runs it; a
-// verified deploy takes the release task to Done.
 func TestThuluFlowE2E_ReleaseTask(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "release")
@@ -873,7 +813,6 @@ func TestThuluFlowE2E_ReleaseTask(t *testing.T) {
 		t.Errorf("stages entered = %v", got)
 	}
 
-	// A deploy a person has to judge holds the release task in Release.
 	held := r.newTask(t, "release")
 	r.personMove(t, held, "release")
 	r.play(t, held, "release", "thulu-release", runOutput{out: map[string]string{
@@ -884,7 +823,6 @@ func TestThuluFlowE2E_ReleaseTask(t *testing.T) {
 	if b := r.get(t, held.ID).Block; b == nil || *b != want {
 		t.Errorf("block = %+v, want %+v", b, want)
 	}
-	// With no ask, the stop shows the verdict's first sentence; the rest stays in the report.
 	if !hasVerdictReport(t, r.store, held.ID, "error rate doubled") || hasComment(t, r.store, held.ID, "error rate doubled") {
 		t.Error("the block verdict's body is not in its report, or it is quoted in the discussion")
 	}
@@ -898,8 +836,6 @@ func TestThuluFlowE2E_ReleaseTask(t *testing.T) {
 	r.noMoreLaunches(t, "release tasks settled")
 }
 
-// (e) Development edits a test that test design locked: a person is asked, and the task waits in
-// Development until the change is approved.
 func TestThuluFlowE2E_BugEditingALockedTestWaitsForAPerson(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
@@ -931,8 +867,6 @@ func TestThuluFlowE2E_BugEditingALockedTestWaitsForAPerson(t *testing.T) {
 
 const reviewKickBack = "---\nverdict: kick_back\nreason: review_blocking\nkick_back_to: in_progress\n---\nTC-1 fails: Total(2, 3) returns 6.\n"
 
-// (f) AI review sends the task back to Development twice; the third time the board's cap of two
-// returns blocks it where it is, with a comment saying who sent it back and why.
 func TestThuluFlowE2E_KickBackLimitBlocksOnTheThirdReturn(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
@@ -964,8 +898,6 @@ func TestThuluFlowE2E_KickBackLimitBlocksOnTheThirdReturn(t *testing.T) {
 	r.noMoreLaunches(t, "blocked at the cap")
 }
 
-// (g) Mutants survive: AI review sends the task to test design, not to Development, and the
-// stronger test test design writes there becomes the locked baseline.
 func TestThuluFlowE2E_MutantsSurvivedGoBackToTestDesign(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
@@ -996,8 +928,6 @@ func TestThuluFlowE2E_MutantsSurvivedGoBackToTestDesign(t *testing.T) {
 	r.wantAt(t, tk, "review", StatusIdle)
 }
 
-// (h) The Development auditor sends the run back to its own stage; the next developer run starts
-// with the auditor's notes in the discussion.
 func TestThuluFlowE2E_DevelopmentAuditorRedoesItsStage(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
@@ -1032,7 +962,6 @@ func TestThuluFlowE2E_DevelopmentAuditorRedoesItsStage(t *testing.T) {
 	}
 }
 
-// the discussion, walks the flow again on the PR it already has, and the Merge approval asks again.
 func TestThuluFlowE2E_ChangesRequestedInReviewGoBackToDevelopment(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
@@ -1078,7 +1007,6 @@ func TestThuluFlowE2E_ChangesRequestedInReviewGoBackToDevelopment(t *testing.T) 
 	}
 }
 
-// Up to production readiness for a bug that touches no screen.
 func (r *thuluRig) toReadiness(t *testing.T, tk *Task) {
 	t.Helper()
 	r.toAIReview(t, tk, "api")
@@ -1090,8 +1018,6 @@ func readinessKickBack(to Stage, reason, body string) runOutput {
 	return verdictOut("---\nverdict: kick_back\nkick_back_to: " + string(to) + "\nreason: " + reason + "\n---\n" + body + "\n")
 }
 
-// (i) Production readiness sends the task back to any earlier column it names; the task walks the
-// flow from there, through readiness again, to human review.
 func TestThuluFlowE2E_ReadinessSendsBackToEachColumn(t *testing.T) {
 	cases := []struct {
 		to     Stage
@@ -1141,9 +1067,6 @@ func TestThuluFlowE2E_ReadinessSendsBackToEachColumn(t *testing.T) {
 	}
 }
 
-// (j) The loop guard: readiness sends the task back to rebase, the next round comes back still
-// behind, and the second send-back for the same reason blocks the task in readiness instead of
-// moving it, under the board's cap of two.
 func TestThuluFlowE2E_ReadinessBlocksOnTheSameReasonTwice(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
@@ -1172,7 +1095,6 @@ func TestThuluFlowE2E_ReadinessBlocksOnTheSameReasonTwice(t *testing.T) {
 	}
 	r.noMoreLaunches(t, "blocked on a repeated send-back")
 
-	// A person relaunching the stage resets the count: the same reason may send it back again.
 	if err := r.store.RecordEvent(t.Context(), tk.ID, EventKickBackReset, "", "ana@x", "reset",
 		map[string]string{"stage": "readiness"}); err != nil {
 		t.Fatal(err)
@@ -1184,7 +1106,6 @@ func TestThuluFlowE2E_ReadinessBlocksOnTheSameReasonTwice(t *testing.T) {
 	r.wantStage(t, tk, "in_progress")
 }
 
-// (k) A reason a second round may fail for anew (review findings) keeps only the board's cap.
 func TestThuluFlowE2E_ReviewFindingsTwiceStillMove(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
@@ -1199,8 +1120,6 @@ func TestThuluFlowE2E_ReviewFindingsTwiceStillMove(t *testing.T) {
 	}
 }
 
-// (l) Agentic testing exits cleanly with its kick_back written only in the report: no verdict.md,
-// so the task is blocked in testing instead of reaching human review.
 func TestThuluFlowE2E_TestingWithoutVerdictBlocks(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
@@ -1224,9 +1143,6 @@ func refinementSkipping(surface, stage, reason string) runOutput {
 	return o
 }
 
-// (s1) The refiner skips test design for a bug; development comes next. In AI review a person decides
-// the tests are needed after all: the task goes back to test design, the test designer runs, and the
-// task walks forward again to human review.
 func TestThuluFlowE2E_RefinerSkipsTestDesignAndAPersonBringsItBack(t *testing.T) {
 	r := newThuluRig(t)
 	ctx := t.Context()
@@ -1244,7 +1160,6 @@ func TestThuluFlowE2E_RefinerSkipsTestDesignAndAPersonBringsItBack(t *testing.T)
 		t.Errorf("stage_skipped = %v", skipped)
 	}
 
-	// The reviewer is running when the person decides; its run outlives the move.
 	reviewer, exit := r.next(t)
 	if reviewer.stage != "ai_review" {
 		t.Fatalf("launch = %s, want ai_review", reviewer.stage)
@@ -1283,8 +1198,6 @@ func TestThuluFlowE2E_RefinerSkipsTestDesignAndAPersonBringsItBack(t *testing.T)
 	}
 }
 
-// (s2) Testing waits on "ui" and the refiner skipped it, but the developer edits a component: the
-// daemon removes the skip itself and testing runs, without a second "ui" in the flags.
 func TestThuluFlowE2E_UIDiffRemovesATaskSkip(t *testing.T) {
 	r := newThuluRig(t)
 	r.testingOnlyForUI(t)
@@ -1313,8 +1226,6 @@ func TestThuluFlowE2E_UIDiffRemovesATaskSkip(t *testing.T) {
 	}
 }
 
-// (s3) Same board, a person skipped testing and the diff cannot be read: the skip goes and testing
-// runs.
 func TestThuluFlowE2E_UnreadableDiffRemovesATaskSkip(t *testing.T) {
 	r := newThuluRig(t)
 	r.testingOnlyForUI(t)
@@ -1337,9 +1248,6 @@ func TestThuluFlowE2E_UnreadableDiffRemovesATaskSkip(t *testing.T) {
 	}
 }
 
-// The catalog audits Development and Testing on every run, whatever the risk, and no other column,
-// spec review included: play fails on an auditor launch where none is expected, so walking the flow
-// checks both halves.
 func TestThuluFlowE2E_AuditorsRunOnDevelopmentAndTestingOnly(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
@@ -1351,9 +1259,6 @@ func TestThuluFlowE2E_AuditorsRunOnDevelopmentAndTestingOnly(t *testing.T) {
 	}
 }
 
-// Testing stops on two cases only a person can run; waiving both moves the task to readiness and
-// starts its agent. The waiver comes from an HTTP request whose context ends when the answer goes
-// out, so the launch must not die with it.
 func TestThuluFlowE2E_WaivingTheNeedsPersonCasesStartsReadiness(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")
@@ -1385,9 +1290,6 @@ Two cases need a person.
 	r.wantAt(t, tk, "review", StatusIdle)
 }
 
-// (m) Test design finds a contradiction in a spec whose "Definition ready" is approved and sends the
-// task back to refinement with return: here. The refiner rewrites the spec and the task returns
-// straight to test design: the spec review does not run again and nobody is asked again.
 func TestThuluFlowE2E_SpecChangeAfterDefinitionReadyDoesNotAskAgain(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "feature")
@@ -1433,9 +1335,6 @@ func TestThuluFlowE2E_SpecChangeAfterDefinitionReadyDoesNotAskAgain(t *testing.T
 	}
 }
 
-// (n) Agentic testing sends the task back to Development with return: here. The fix is small, so
-// the task returns straight to testing past AI review. Before it leaves the last control column,
-// AI review runs once more on the new code; then the task goes on to human review.
 func TestThuluFlowE2E_AIReviewRechecksAFixThatSkippedIt(t *testing.T) {
 	r := newThuluRig(t)
 	tk := r.newTask(t, "bug")

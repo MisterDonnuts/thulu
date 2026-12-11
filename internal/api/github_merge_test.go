@@ -22,8 +22,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/workshop"
 )
 
-// The merge flow board: backlog → work → review (opens the PR, needs a sign-off) → release
-// (merge_target) → done.
 const (
 	mtBoard   = "mt"
 	mtBacklog = types.Stage("mt_backlog")
@@ -75,7 +73,6 @@ func (e mergeEnv) project(t *testing.T, name string) *project.Project {
 	return p
 }
 
-// task creates a task on board in stage, with one PR per project (prs maps project id to URL).
 func (e mergeEnv) task(t *testing.T, board string, stage types.Stage, prs map[string]string) *task.Task {
 	t.Helper()
 	ctx := t.Context()
@@ -185,7 +182,6 @@ func TestPRMerge_MovesToMergeTarget(t *testing.T) {
 		t.Errorf("approvals = %+v, %v; want the sign-off waived by the merger", aps, err)
 	}
 
-	// GitHub redelivers, and the reconciler may report the same merge: nothing repeats.
 	e.deliver(t, mergedPayload(100, url, sha40('a'), p.DefaultBranch))
 	if n := e.notes(t, tk.ID, "api.merges.comments.moved"); n != 1 {
 		t.Errorf("moved comments = %d, want 1", n)
@@ -195,8 +191,6 @@ func TestPRMerge_MovesToMergeTarget(t *testing.T) {
 	}
 }
 
-// installThulu writes the thulu flow into ws as POST /workshop/apply would: agents and skills, then
-// the board.
 func (e mergeEnv) installThulu(t *testing.T, ws string) {
 	t.Helper()
 	ctx := t.Context()
@@ -228,8 +222,6 @@ func (e mergeEnv) installThulu(t *testing.T, ws string) {
 	}
 }
 
-// On the thulu board a merge in human review lands in Release with the merge SHA, waives the Merge
-// and UX review approvals in the merger's name and frees the task's worktrees.
 func TestPRMerge_ThuluFlowReviewToRelease(t *testing.T) {
 	e := newMergeEnv(t)
 	e.installThulu(t, mergeWS)
@@ -335,7 +327,6 @@ func TestPRMerge_StaysPut(t *testing.T) {
 		{name: "already past", stage: mtDone, install: 100, sha: sha40('e'), wantSHA: true},
 		{name: "closed unmerged", stage: mtReview, install: 100, note: "api.merges.comments.closed_unmerged"},
 		{name: "other branch", stage: mtReview, install: 100, sha: sha40('e'), base: "develop", note: "api.merges.comments.other_branch"},
-		// A run recorded someone else's merged PR on its task (RecordAgentPR takes any PR of the repo).
 		{name: "other head", stage: mtReview, install: 100, sha: sha40('e'), head: "feature-x", note: "api.merges.comments.other_head"},
 		{name: "other workspace's installation", stage: mtReview, install: 200, sha: sha40('e')},
 		{name: "running", stage: mtReview, install: 100, sha: sha40('e'), running: true, wantSHA: true, note: "api.merges.comments.deferred"},
@@ -375,8 +366,6 @@ func TestPRMerge_StaysPut(t *testing.T) {
 	}
 }
 
-// A merge seen while an agent worked on the task moves it once the run is over, on the
-// reconciler's next round, without asking GitHub again.
 func TestPRReconcile_MovesDeferredMerge(t *testing.T) {
 	e := newMergeEnv(t)
 	p := e.project(t, "app")
@@ -405,7 +394,6 @@ func TestPRReconcile_MovesDeferredMerge(t *testing.T) {
 		t.Errorf("stage_entered = %+v, want one credited to github:ana", entered)
 	}
 
-	// A person moves it back on purpose: the reconciler leaves it there.
 	back := mtReview
 	if _, err := e.srv.taskStore.Update(t.Context(), tk.ID, task.Patch{Stage: &back}); err != nil {
 		t.Fatal(err)
@@ -416,8 +404,6 @@ func TestPRReconcile_MovesDeferredMerge(t *testing.T) {
 	}
 }
 
-// The merge flow board with auto-advancing stages: work → verify (opens the PR) → check → ship
-// (merge_target).
 const (
 	mtaBoard  = "mt_auto"
 	mtaWork   = types.Stage("mta_work")
@@ -448,8 +434,6 @@ func (e mergeEnv) setStatus(t *testing.T, id string, st task.RunStatus) {
 	}
 }
 
-// The run in a stage ends and the board moves the task on by itself, through the dispatcher's
-// auto-advance.
 func (e mergeEnv) autoAdvance(t *testing.T, id string, want types.Stage) {
 	t.Helper()
 	e.setStatus(t, id, task.StatusAwaitingApproval)
@@ -459,9 +443,6 @@ func (e mergeEnv) autoAdvance(t *testing.T, id string, want types.Stage) {
 	}
 }
 
-// A merge seen while the run of an auto-advancing stage worked on the task: the run ends by moving
-// the task to the next stage, and that move must not swallow the merge. Once the task rests, the
-// reconciler takes it to the merge_target stage.
 func TestPRReconcile_DeferredMergeSurvivesAutoAdvance(t *testing.T) {
 	e := newMergeEnv(t)
 	e.autoBoard(t)
@@ -484,8 +465,6 @@ func TestPRReconcile_DeferredMergeSurvivesAutoAdvance(t *testing.T) {
 	}
 }
 
-// A merge ahead of the flow (before the stage that opens the PR) stays recorded only, also once the
-// board has moved the task on into the stages after the PR.
 func TestPRReconcile_OutOfOrderMergeStaysAfterAutoAdvance(t *testing.T) {
 	e := newMergeEnv(t)
 	e.autoBoard(t)
@@ -509,8 +488,7 @@ func TestPRReconcile_OutOfOrderMergeStaysAfterAutoAdvance(t *testing.T) {
 type reconcileGitHub struct {
 	reads atomic.Int32
 	state string
-	// The PR's head branch; "b" (the branch mergeEnv's tasks carry) when empty.
-	head string
+	head  string
 }
 
 func (g *reconcileGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -553,7 +531,6 @@ func TestPRReconcile_ReadsSilentRepos(t *testing.T) {
 		t.Fatalf("open PR round = %+v, want one read (the task before the PR stage is skipped)", st)
 	}
 
-	// The repository's webhooks arrive: the reconciler leaves it to them.
 	e.srv.prMerges.sawHook("acme/app", now)
 	gh.state = "merged"
 	if st := e.srv.reconcileMergedPRs(t.Context(), now); st.Read != 0 {
@@ -601,8 +578,6 @@ func TestPRReconcile_ClosedPRGoesQuiet(t *testing.T) {
 	}
 }
 
-// A merged PR whose head is another branch is not the task's merge: the reconciler records nothing,
-// leaves the task where it is and stops reading the PR.
 func TestPRReconcile_OtherHeadGoesQuiet(t *testing.T) {
 	gh := &reconcileGitHub{state: "merged", head: "someone-elses-branch"}
 	fake := httptest.NewServer(gh)
@@ -625,7 +600,6 @@ func TestPRReconcile_OtherHeadGoesQuiet(t *testing.T) {
 	}
 }
 
-// A merge a person confirms from a chat records the commit on the task that owns the PR.
 func TestHeldMerge_RecordsMergeSHA(t *testing.T) {
 	merge := sha40('8')
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -661,7 +635,6 @@ func TestHeldMerge_RecordsMergeSHA(t *testing.T) {
 	}
 }
 
-// The gate stays closed for a person's move and opens for a merge, which waives what it skips.
 func TestMoveTaskStage_Gates(t *testing.T) {
 	e := newMergeEnv(t)
 	tk := e.task(t, mtBoard, mtReview, nil)
@@ -684,7 +657,6 @@ func TestMoveTaskStage_Gates(t *testing.T) {
 	if n := len(e.events(t, tk.ID, task.EventApprovalWaived)); n != 1 {
 		t.Errorf("approval_waived events = %d, want 1", n)
 	}
-	// tk still says mt_review: a move from a stale read must not land.
 	if _, _, err := e.srv.moveTaskStage(ctx, tk, stageMove{To: mtDone, Cause: task.GateMerge}); !task.IsStageChanged(err) {
 		t.Errorf("move from a stale read: err = %v, want stage changed", err)
 	}

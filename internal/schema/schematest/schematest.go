@@ -42,9 +42,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/webhook"
 )
 
-// Must match internal/daemon openStores: some migrations inspect another component's columns
-// (usage's backfill reads task tables, stage migration 4 reads tasks). Every component must be
-// listed.
+// Must match internal/daemon openStores: some migrations inspect another component's columns. Every
+// component must be listed.
 var bootOrder = []string{
 	usage.MigrationComponent,
 	project.MigrationComponent,
@@ -134,8 +133,6 @@ func bootedFingerprint(board []types.StageInfo) (string, error) {
 }
 
 func seed(ctx context.Context, db *sql.DB, board []types.StageInfo) error {
-	// usage.NewStore imports a usage.json from its data dir; an empty scratch dir keeps the
-	// working directory's out.
 	dataDir, err := os.MkdirTemp("", "schematest-usage-")
 	if err != nil {
 		return err
@@ -209,9 +206,6 @@ func checkBootOrder() error {
 	return nil
 }
 
-// Two passes, like a second boot: migrations guarded on other components' columns skipped the first
-// time
-// (usage's backfill runs before task tables exist) run now, so the template is a fixed point.
 func build(ctx context.Context, db *sql.DB) error {
 	lists := map[string]func(migrate.Inspector) ([]migrate.Migration, error){}
 	for _, c := range schema.Components() {
@@ -220,8 +214,6 @@ func build(ctx context.Context, db *sql.DB) error {
 	for range 2 {
 		for _, name := range bootOrder {
 			if name == task.MigrationComponent {
-				// The task store creates its base tables outside its migration list; only its
-				// constructor does both.
 				if _, err := task.NewStore(db, ""); err != nil {
 					return err
 				}

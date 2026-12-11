@@ -1,5 +1,3 @@
-/* actionBarHTML() in lib/ui/action-bar.ts: inverted, so it reads as a layer over the list. */
-
 .action-bar {
   display: flex;
   flex-wrap: wrap;
@@ -55,7 +53,6 @@
 .action-bar .btn-primary[aria-disabled="true"] {
   opacity: 0.5;
 }
-/* A trigger that opens a menu draws its caret. */
 .action-bar .btn[aria-haspopup="menu"]::after {
   content: "";
   flex: none;
@@ -67,8 +64,6 @@
 .action-bar .check-input {
   accent-color: var(--color-bg);
 }
-/* A light box with a light-grey dash reads as unchecked on the inverted bar: the mixed state
-   takes the accent, a filled box with a white dash. */
 .action-bar .check-input:indeterminate {
   accent-color: var(--accent);
 }

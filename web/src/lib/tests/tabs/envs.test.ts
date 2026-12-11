@@ -38,7 +38,6 @@ describe("Entornos y cuentas", () => {
     const r = envLineAndBadge(sb, true);
     expect(r.line[0]).toContain("init script");
     expect(r.badge).toContain("badge-warn");
-    // The badge stays short; the reason is said once, under the row, with its fix.
     expect(r.badge).toContain("unavailable");
     expect(r.badge).not.toContain("init script");
     expect(r.why).not.toBe("");

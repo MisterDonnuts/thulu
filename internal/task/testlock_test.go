@@ -125,7 +125,6 @@ func newLockRig(t *testing.T) *lockRig {
 	return &lockRig{d: d, store: store, projects: projects, remote: remote, pid: proj.ID, tk: tk, wt: wt}
 }
 
-// What a run does to the code: edit, then the daemon commits as postStageRun would.
 func (r *lockRig) commit(t *testing.T, files map[string]string) {
 	t.Helper()
 	for rel, body := range files {
@@ -136,7 +135,6 @@ func (r *lockRig) commit(t *testing.T, files map[string]string) {
 	}
 }
 
-// Starts a lock_tests run the way launch records it, and returns its instance id.
 func (r *lockRig) startLockRun(t *testing.T, n string) string {
 	t.Helper()
 	inst := "tester-task-" + r.tk.ID + "-test_design-" + n
@@ -151,7 +149,6 @@ func (r *lockRig) startLockRun(t *testing.T, n string) string {
 	return inst
 }
 
-// An upstream commit on main, pushed to the remote and fetched into the clone.
 func (r *lockRig) upstream(t *testing.T, files map[string]string) {
 	t.Helper()
 	src := filepath.Join(t.TempDir(), "up")
@@ -193,13 +190,11 @@ func pendingTestChange(t *testing.T, d *Dispatcher, taskID string) *Approval {
 func TestLockTestsRecordsWhatTheStageWrote(t *testing.T) {
 	r := newLockRig(t)
 	ctx := context.Background()
-	// A test file already on main before the task; it changes upstream during the lock run.
 	r.upstream(t, map[string]string{"pkg/up_test.go": "package pkg // v1\n"})
 	lockGit(t, r.wt, "rebase", "origin/main")
 
 	inst := r.startLockRun(t, "1")
 	r.upstream(t, map[string]string{"pkg/up_test.go": "package pkg // v2\n"})
-	// The run rebases onto main (bringing up_test.go v2) and writes its own tests.
 	lockGit(t, r.wt, "rebase", "origin/main")
 	r.commit(t, map[string]string{
 		"pkg/a_test.go":           "package pkg // contract\n",
@@ -244,7 +239,6 @@ func TestLockedTestChangeHoldsTheTaskUntilAPersonDecides(t *testing.T) {
 	r.d.lockTests(ctx, r.tk, "test_design", inst, "", nil)
 
 	tk := moveTo(t, r.store, r.tk.ID, "code")
-	// Code that leaves the tests alone passes.
 	r.commit(t, map[string]string{"pkg/a.go": "package pkg\n"})
 	if res := r.d.checkLockedTests(ctx, tk, "code", nil); res != (lockedTestsResult{}) {
 		t.Errorf("result = %+v with the tests untouched, want nothing for the auditor", res)
@@ -253,7 +247,6 @@ func TestLockedTestChangeHoldsTheTaskUntilAPersonDecides(t *testing.T) {
 		t.Fatalf("approval opened with the tests untouched: %+v", a)
 	}
 
-	// Weakening a test opens the approval in the current stage and holds auto-advance.
 	r.commit(t, map[string]string{"pkg/a_test.go": "package pkg // weakened\n"})
 	if res := r.d.checkLockedTests(ctx, tk, "code", nil); !res.Touched || res.Unchecked {
 		t.Errorf("result = %+v, want the change reported to the auditor", res)
@@ -271,14 +264,12 @@ func TestLockedTestChangeHoldsTheTaskUntilAPersonDecides(t *testing.T) {
 		t.Fatalf("after auto-advance: %q/%q, want code/awaiting_approval", held.Stage, held.Status)
 	}
 
-	// The run after the fix restores the test: the approval is waived by the daemon.
 	r.commit(t, map[string]string{"pkg/a_test.go": "package pkg // contract\n"})
 	r.d.checkLockedTests(ctx, tk, "code", nil)
 	if a := pendingTestChange(t, r.d, tk.ID); a != nil {
 		t.Fatalf("approval still pending after the test came back: %+v", a)
 	}
 
-	// Deleting a locked test counts too; a person approves, and the deletion becomes the baseline.
 	if err := os.Remove(filepath.Join(r.wt, "pkg/keep_test.go")); err != nil {
 		t.Fatal(err)
 	}
@@ -288,8 +279,6 @@ func TestLockedTestChangeHoldsTheTaskUntilAPersonDecides(t *testing.T) {
 	if a == nil {
 		t.Fatal("deleting a locked test opened no approval")
 	}
-	// Idle, so the decision leaves the task in code and the next check still has its worktree
-	// (moving on would enter release, which frees it).
 	r.d.setStatus(ctx, tk.ID, StatusIdle)
 	if _, err := r.d.DecideApproval(ctx, tk, a.ID, ApprovalApproved, "ana@x", "the test was wrong"); err != nil {
 		t.Fatalf("approve: %v", err)
@@ -297,7 +286,6 @@ func TestLockedTestChangeHoldsTheTaskUntilAPersonDecides(t *testing.T) {
 	if f := lockedPaths(t, r.store, tk.ID)["pkg/keep_test.go"]; f.BlobSHA != "" || f.Stage != "test_design" {
 		t.Errorf("after approval the lock is %+v, want the deletion as baseline, still owned by test_design", f)
 	}
-	// The next run does not ask again about the same edit, and the approval did not reopen.
 	r.d.checkLockedTests(ctx, tk, "code", nil)
 	if a := pendingTestChange(t, r.d, tk.ID); a != nil {
 		t.Errorf("approved change asked again: %+v", a)
@@ -319,7 +307,6 @@ func TestLockedTestTakingTheDefaultBranchVersionIsNotAChange(t *testing.T) {
 	r.d.lockTests(ctx, r.tk, "test_design", inst, "", nil)
 	tk := moveTo(t, r.store, r.tk.ID, "code")
 
-	// Someone lands the same file on main; the task rebases and takes main's version.
 	r.upstream(t, map[string]string{"pkg/a_test.go": "package pkg // main's\n"})
 	lockGit(t, r.wt, "checkout", "origin/main", "--", "pkg/a_test.go")
 	r.commit(t, nil)
@@ -329,8 +316,6 @@ func TestLockedTestTakingTheDefaultBranchVersionIsNotAChange(t *testing.T) {
 	}
 }
 
-// Sent back to test design, the stage deletes a test it had locked. The deletion is its call: the
-// next stage must not be asked about it.
 func TestLockStageDeletingItsOwnTestMovesTheBaseline(t *testing.T) {
 	r := newLockRig(t)
 	ctx := context.Background()
@@ -359,8 +344,6 @@ func TestLockStageDeletingItsOwnTestMovesTheBaseline(t *testing.T) {
 	}
 }
 
-// A worktree the check cannot read proves nothing: the pending approval stays, or the task would
-// advance past a changed test.
 func TestUnreadableWorktreeKeepsTheTestChangePending(t *testing.T) {
 	r := newLockRig(t)
 	ctx := context.Background()
@@ -399,9 +382,6 @@ func TestLockedTestsOnARunnerOnlyWarn(t *testing.T) {
 	}
 }
 
-// Test design rewrote a test that already existed on main; Development puts main's version back.
-// Main never touched the file after the task left it, so taking its blob is a revert of the locked
-// work, not a rebase.
 func TestRevertingALockedTestToTheDefaultBranchVersionOpensAnApproval(t *testing.T) {
 	r := newLockRig(t)
 	ctx := context.Background()
@@ -429,8 +409,6 @@ func TestRevertingALockedTestToTheDefaultBranchVersionOpensAnApproval(t *testing
 	}
 }
 
-// Main changed a locked test after the task branched, and a real rebase resolved the conflict with
-// main's side: the blob the task now has is main's, and nobody on the task chose it.
 func TestARebaseOntoAMovedDefaultBranchOpensNoApproval(t *testing.T) {
 	r := newLockRig(t)
 	ctx := context.Background()
@@ -454,8 +432,6 @@ func TestARebaseOntoAMovedDefaultBranchOpensNoApproval(t *testing.T) {
 	}
 }
 
-// A directory in locked-tests.txt locks every file it holds, including the ones the run did not
-// write, and a later edit to one of them asks a person.
 func TestALockedDirectoryLocksTheFilesInIt(t *testing.T) {
 	r := newLockRig(t)
 	ctx := context.Background()
@@ -485,8 +461,6 @@ func TestALockedDirectoryLocksTheFilesInIt(t *testing.T) {
 	}
 }
 
-// The agent of a lock_tests run commits in its first seconds, before the daemon would have read
-// the worktree after the container started. That commit is the run's and gets locked.
 type committingLauncher struct {
 	*recordingLauncher
 	onLaunch func()

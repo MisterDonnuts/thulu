@@ -83,8 +83,7 @@ type githubEventPayload struct {
 		Login string `json:"login"`
 		Type  string `json:"type"`
 	} `json:"sender"`
-	Ref string `json:"ref"`
-	// A push's commits: before and after it.
+	Ref    string `json:"ref"`
 	Before string `json:"before"`
 	After  string `json:"after"`
 }
@@ -100,15 +99,12 @@ func (s *Server) githubEventWorkspace(ctx context.Context, ev githubEventPayload
 		return ""
 	}
 	if inst.WorkspaceID == "" && !githubapp.InstallerProofRequired() {
-		// Self-hosted, unclaimed install: with one workspace nobody else can be reached, so events
-		// keep flowing; with several, or in SaaS mode, they wait for a claim.
 		return s.soleWorkspaceID(ctx)
 	}
 	return inst.WorkspaceID
 }
 
-// Payload keys are read by stored recipes (trigger.payload.action == "created"); renaming one
-// breaks them.
+// Stored recipes read these payload keys; renaming one breaks them.
 func (s *Server) automationPayload(ctx context.Context, event, workspaceID string, ev githubEventPayload) (payload map[string]any, dedupeKey string) {
 	prURL := ev.PullRequest.HTMLURL
 	if prURL == "" && ev.Issue.PR != nil {
@@ -159,9 +155,6 @@ func (s *Server) automationPayload(ctx context.Context, event, workspaceID strin
 	return payload, dedupeKey
 }
 
-// addGithubCommitFields adds the commits a release recipe keys on: a push's head_sha and before
-// with whether it landed on the default branch, and a pull request's head, base and merge commit.
-// Every key is present on every GitHub event, empty when it does not apply.
 func addGithubCommitFields(payload map[string]any, ev githubEventPayload) {
 	def := ev.Repository.DefaultBranch
 	head := ev.PullRequest.Head.SHA
@@ -181,8 +174,7 @@ func addGithubCommitFields(payload map[string]any, ev githubEventPayload) {
 	payload["merge_sha"] = mergeSHA
 }
 
-// Only workspaceID's tasks: pr_urls is written by agents, so a URL on another tenant's card proves
-// nothing.
+// Only workspaceID's tasks: agents write pr_urls, so a URL on another tenant's card proves nothing.
 func (s *Server) taskForPR(ctx context.Context, workspaceID, prURL string) *task.Task {
 	t, err := s.taskStore.FindByPRURL(ctx, workspaceID, prURL)
 	if err != nil {

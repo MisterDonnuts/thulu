@@ -39,7 +39,7 @@
 .check-body:has(.check-hint) .check-label {
   font-weight: 500;
 }
-/* --fg-2: checks also sit in modals (surface-3), where --fg-3 is under 4.5:1 in the dark theme. */
+/* --fg-2: checks also sit in modals (surface-3), where --fg-3 is under 4.5:1 in dark. */
 .check-hint,
 .check-reason {
   font-size: var(--t-xs);

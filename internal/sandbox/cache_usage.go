@@ -1,7 +1,7 @@
 package sandbox
 
-// Measurements ride on an existing sandbox through the runtime's exec, never Manager.Exec (which
-// could start one), and must never fail or slow the run.
+// Measurements use the runtime's exec on an existing sandbox, never Manager.Exec (which could start
+// one), and must never fail or slow the run.
 
 import (
 	"bufio"
@@ -145,7 +145,6 @@ func scanCacheUsage(r rowScanner) (CacheUsage, error) {
 		return u, apperr.Wrap(err, "sandbox.errors.cache_usage_load")
 	}
 	u.MeasuredAt = u.MeasuredAt.UTC()
-	// A damaged row reads as empty rather than hiding the workspace.
 	for _, col := range []struct {
 		raw string
 		dst any
@@ -381,9 +380,6 @@ type cacheQuotaRuntime interface {
 	CacheQuotaBytes() int64
 }
 
-// Storage classes that do not enforce sizes (k3s local-path) make df report the whole node disk
-// (1.8 TB for a 20 GiB claim),
-// so the "disk full" signal never fired; measure against the claim instead.
 func applyCacheQuota(u *CacheUsage, quota int64) {
 	if quota <= 0 || (u.CapacityBytes > 0 && u.CapacityBytes <= quota) {
 		return
@@ -409,7 +405,6 @@ func (m *Manager) measureAfterInit(ctx context.Context, workspaceID, container s
 	if workspaceID == "" || container == "" || !m.meter.due(workspaceID, time.Now(), cacheMeasureEvery) {
 		return
 	}
-	// Detached from the triggering probe so the tool call answers now.
 	mctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cacheMeasureTimeoutMs*time.Millisecond+10*time.Second)
 	go func() {
 		defer cancel()

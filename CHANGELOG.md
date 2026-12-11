@@ -8,6 +8,16 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-11
+
+A cleanup of the published code, with no behavior changes and no migrations.
+
+### Changed
+
+- Comments that a reader doesn't need to understand the code are gone. CONTRIBUTING.md has rules for writing comments, and a maintainer reads every remaining comment before each release.
+- The examples in the `octopus-test-cases` (v8) and `quality-gates` (v9) skills, the thulu-gates docs and the octopus-api tools use generic routes and names. Workshop offers the new `quality-gates` version.
+- The release workflow reads the AWS signing role from a secret and masks the account id in the log.
+
 ## [1.3.0] - 2026-12-10
 
 A default Thulu flow that reviews the spec before any test is written and runs the quality gates inside Development, a Tests area with collections and candidates, a Changes tab on every task, and runs that no longer hang on background work or fill a runner's disk.

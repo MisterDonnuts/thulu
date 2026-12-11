@@ -48,7 +48,7 @@ type Store struct {
 
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
-// Never change: the name keys the migration history, so another one would rerun every migration.
+// Never change: the name keys the migration history.
 const MigrationComponent = "githubapp"
 
 // Append only: a published migration never changes.

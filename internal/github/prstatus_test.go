@@ -126,7 +126,6 @@ func TestCheckRunsCI_Counts(t *testing.T) {
 	}
 }
 
-// counts drops the per-check list, so a status compares by its tallies.
 func counts(c CIStatus) CIStatus {
 	c.Checks = nil
 	return c

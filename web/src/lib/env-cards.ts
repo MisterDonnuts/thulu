@@ -1,5 +1,5 @@
-// Strings, not an .astro component: the list is redrawn from JavaScript every minute, so scoped
-// component styles would not reach it (COMPONENTS.md, same call as lib/badges.ts).
+// Strings, not an .astro component: the list is redrawn from JavaScript, so scoped component styles
+// would not reach it.
 
 import { t } from "../i18n";
 import { scheduleLabel } from "./evidence-view";
@@ -108,7 +108,6 @@ export interface EnvCardDeps {
 
 export interface EnvTesting {
   id: string;
-  // The Pruebas project the environment belongs to; "" or absent for a workspace one.
   project_id?: string;
   base_url: string;
   secret_names?: string[] | null;
@@ -321,8 +320,6 @@ export function dashboardsHTML(e: Environment, d: EnvCardDeps): string {
   const open = dashboards.find((x) => x.id === openID);
   const prefix = `dash-${e.id}-`;
   const panelId = `${prefix}panel`;
-  // active is null while no dashboard is open: a proposal is not opened unasked (loadOpenDashboard
-  // in project.astro).
   const tabs = live.length
     ? tabsHTML({
         variant: "pill",

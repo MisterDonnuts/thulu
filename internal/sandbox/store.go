@@ -100,8 +100,8 @@ func (s *Store) Upsert(ctx context.Context, sb *Sandbox) error {
 	if err != nil {
 		return err
 	}
-	// workspace_id is deliberately not in the update set: later Upserts don't carry it and would
-	// wipe the tenant tag.
+	// workspace_id is not in the update set on purpose: later Upserts don't carry it and would wipe the
+	// tenant tag.
 	_, err = s.db.ExecContext(ctx, s.rb(`
 		INSERT INTO task_sandboxes(
 			task_id, workspace_id, container_id, image, status, host_ports_json,
@@ -243,8 +243,6 @@ func (s *Store) CountLive(ctx context.Context) (int, error) {
 	return n, err
 }
 
-// Evidence apps are never candidates: the runner tests them over the preview URL, so no exec marks
-// them active.
 func (s *Store) IdleEvictionCandidate(ctx context.Context, cutoff time.Time) (*Sandbox, error) {
 	row := s.db.QueryRowContext(ctx, s.rb(`
 		SELECT task_id, workspace_id, container_id, image, status, host_ports_json,
@@ -262,8 +260,6 @@ func (s *Store) IdleEvictionCandidate(ctx context.Context, cutoff time.Time) (*S
 	return sb, err
 }
 
-// enqueued_at is deliberately not updated on conflict, so FIFO within a priority survives an agent
-// re-pinging.
 func (s *Store) Enqueue(ctx context.Context, taskID, stage string, priority int) error {
 	_, err := s.db.ExecContext(ctx, s.rb(`
 		INSERT INTO sandbox_queue(task_id, stage, priority, enqueued_at)

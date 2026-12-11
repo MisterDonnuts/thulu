@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# Flags and --json schema checked against codex-cli 0.142.0, the pin in
-# images/kube-agent/Dockerfile.
-# EFFORT is unwired because Capabilities() declares EffortFlag=false; enabling needs both -c
-# model_reasoning_effort and that flag.
+# Flags and --json schema match the codex-cli pin in images/kube-agent/Dockerfile. EFFORT stays
+# unwired while Capabilities() declares EffortFlag=false.
 
-: "${OCTOPUS_ROOT:=/workspace}" # a runner on a host points it at its run dir
+: "${OCTOPUS_ROOT:=/workspace}"
 
 ENGINE_BIN=codex
 
@@ -18,10 +16,8 @@ engine_auth_check() {
   fi
 }
 
-# codex authenticates from ~/.codex/auth.json, not OPENAI_API_KEY. The key digest catches a rotated
-# key in a codex home that outlives its container.
-# login reads the key from its own stdin so engine_run's stdin prompt stays intact for `codex exec
-# -`.
+# codex authenticates from ~/.codex/auth.json, not OPENAI_API_KEY; the key digest catches a rotated
+# key. login reads the key from its own stdin so the prompt on engine_run's stdin stays intact.
 codex_ensure_auth() {
   [ -n "${OPENAI_API_KEY:-}" ] || return 0
   local marker="${CODEX_HOME:-$HOME/.codex}/.octopus-key-sha256" sum
@@ -52,7 +48,7 @@ codex_quiet_args() {
   printf '%s\n' -c analytics.enabled=false -c check_for_update_on_startup=false -c feedback.enabled=false
 }
 
-# codex-cli 0.142 ignores OPENAI_BASE_URL: the base URL only arrives through its config.
+# codex-cli ignores OPENAI_BASE_URL: the base URL only arrives through its config.
 codex_base_url_args() {
   [ -n "${OPENAI_BASE_URL:-}" ] || return 0
   printf '%s\n' -c "openai_base_url=\"$OPENAI_BASE_URL\""
@@ -66,9 +62,8 @@ codex_rollout() {
   find "$(codex_home)/sessions" -type f -name "rollout-*-$1.jsonl" 2>/dev/null | head -1
 }
 
-# `codex exec resume` needs only the rollout file (checked against codex-cli 0.142); never export
-# auth.json, config.toml or sqlite state.
-# The newest rollout is the run's: a run container starts with no sessions.
+# `codex exec resume` needs only the rollout file; never export auth.json, config.toml or sqlite
+# state. A run container starts with no sessions, so the newest rollout is the run's.
 engine_session_save() {
   local dir="$1" root files f rel sid
   root="$(codex_home)/sessions"
@@ -100,8 +95,8 @@ codex_resume_failed() {
   return 1
 }
 
-# --dangerously-bypass-approvals-and-sandbox: the run is unattended and the container is the
-# boundary; codex's prompts and inner sandbox would deadlock it.
+# The run is unattended and the container is the boundary; codex's prompts and inner sandbox would
+# deadlock it.
 codex_cli() {
   local mcp_args=()
   mapfile -t mcp_args < <(codex_mcp_args)

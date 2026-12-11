@@ -25,9 +25,7 @@ func perRunBrowserConfig(t *testing.T) browserrun.Config {
 	return cfg
 }
 
-// credentialForwarder forwards the MCP URLs and the run credential as the daemon does. It and
-// perRunBrowserConfig live in an untagged file because the foss build's tests use them too
-// (mcpenv_test.go is !foss).
+// Lives in an untagged file because the foss build's tests use it too (mcpenv_test.go is !foss).
 func credentialForwarder() *mcp.Forwarder {
 	fwd := mcp.NewForwarder()
 	fwd.SetMany(map[string]string{

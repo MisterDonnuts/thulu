@@ -179,8 +179,6 @@ func (s *Store) PruneCacheMetricsBefore(ctx context.Context, cutoff time.Time) (
 	return runs + usage, err
 }
 
-// setup.result writes the exit code right after the failed status: wait for it (or the run's end)
-// so the row carries it.
 func setupSettled(r *InitRun) bool {
 	if r.Setup == nil {
 		return false
@@ -196,8 +194,6 @@ func setupSettled(r *InitRun) bool {
 	return false
 }
 
-// The key must survive a daemon restart: the run id comes from the sandbox's setup.result.
-// Scripts that predate the id fall back to the start second.
 func initRunKey(owner, dir string, run InitRun) string {
 	id := strconv.FormatInt(run.StartedAt.Unix(), 10)
 	if run.Setup != nil && run.Setup.RunID != "" {
@@ -235,9 +231,6 @@ func taskSetupRun(t *initTarget, run InitRun) SetupRun {
 	return r
 }
 
-// setupLogged is claimed under the registry lock so init_run's wait loop and init_status polls log
-// once;
-// the unique run_key covers restarts and other replicas.
 func (m *Manager) noteInitRun(ctx context.Context, t *initTarget, run InitRun) {
 	if m == nil || m.store == nil {
 		return

@@ -60,8 +60,7 @@ type Config struct {
 	ImageRegistry string `json:"image_registry,omitempty"`
 	ImageTag      string `json:"image_tag,omitempty"`
 
-	// nil means the step never ran (older answers file) and leaves existing config alone; empty
-	// means "none".
+	// nil means the step never ran and leaves existing config alone; empty means "none".
 	MCPServers []string `json:"mcp_servers"`
 
 	Bind string `json:"bind,omitempty"`
@@ -83,12 +82,9 @@ type Config struct {
 	// Kept across reruns: Postgres fixes it when the volume is initialized.
 	PGPassword string `json:"-"`
 
-	DatabaseURL string `json:"-"`
-	// Differs from DatabaseURL in compose: pg:5432 inside the network, localhost:5433 from the
-	// host, or the port in PGHostPort.
+	DatabaseURL  string `json:"-"`
 	BootstrapDSN string `json:"-"`
 
-	// The loopback port of the bundled Postgres when 5433 was taken; empty means 5433.
 	PGHostPort string `json:"-"`
 
 	Domain         string `json:"domain"`
@@ -113,13 +109,10 @@ type Config struct {
 
 	Runner RunnerPlan `json:"runner"`
 
-	// The Workshop flow installed once the daemon answers, as the default board: ThuluFlow or
-	// MinimalFlow. Empty when the install never took one.
-	Board string `json:"board,omitempty"`
-	// This run leaves the boards alone; Board still names what the install has.
-	KeepBoard bool `json:"-"`
-	// Answers files written before Board existed: true meant the Thulu flow. LoadAnswers moves it
-	// into Board, so the setup never writes it.
+	Board     string `json:"board,omitempty"`
+	KeepBoard bool   `json:"-"`
+	// Legacy answers files: true meant the Thulu flow. LoadAnswers moves it into Board; the setup never
+	// writes it.
 	InstallFlow bool `json:"install_flow,omitempty"`
 
 	GitToken         string             `json:"-"`

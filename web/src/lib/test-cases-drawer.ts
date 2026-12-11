@@ -132,8 +132,6 @@ const STATUS_ICON: Record<TestCaseStatus, string> = {
   pending: "i-circle",
 };
 
-// The tools of the Tests tab's list: import from the brief, run with an agent, add a case, and
-// the notices that go with them.
 export function testCasesToolsHTML(
   input: TestCasesInput,
   deps: Pick<TestCasesDeps, "runCases" | "readOnly">,
@@ -161,7 +159,6 @@ export function testCasesToolsHTML(
           attrs: { "data-tc-act": "run" },
         })
       : "";
-  // Tooltips never show on a phone, so a blocked "Run cases" also explains itself in the block.
   const runNote =
     run?.block && cases.length
       ? calloutHTML({
@@ -200,8 +197,6 @@ export function testCasesToolsHTML(
   return { actions: importBtn + runBtn + add, notes: runNote + removeNote };
 }
 
-// The status and covered fields of "Change the result by hand", under the Pass / Fail / Skip bar:
-// the status a person sets without a run, and whether someone already tested it outside Thulu.
 export function manualFieldsHTML(c: TestCase): string {
   return `<div class="tc-bar">
             <label class="tc-bar-field"><span>${esc(t("lib.test_cases_drawer.labels.status"))}</span>${statusSelectHTML(c)}</label>
@@ -230,7 +225,6 @@ function statusSelectHTML(c: TestCase): string {
   return `<select class="${statusPillClasses(c.status, "tc-status-select")}" data-tc-act="status" aria-label="${esc(t("lib.test_cases_drawer.labels.status_of", { key: c.key }))}">${opts}</select>`;
 }
 
-// A run's verdict as a pill, in the words of the Tests tab.
 function verdictPillHTML(v: TestCaseStatus): string {
   const { tone, edge } = statusLook(v);
   return badgeHTML(caseStatusWord(v), tone, { shape: "pill", edge });

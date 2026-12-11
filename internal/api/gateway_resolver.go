@@ -22,10 +22,8 @@ type gatewayDeps struct {
 	upstreams     map[string]string
 }
 
-// Fails closed at every link and never falls back to the host credential: a run with no workspace
-// key gets 403.
-// Liveness is the key being active: the dispatcher revokes it on run exit, with a TTL for lost
-// exits.
+// Fails closed at every link and never falls back to the host credential. Liveness is the key being
+// active: the dispatcher revokes it on run exit, with a TTL for lost exits.
 func resolveGatewayTarget(ctx context.Context, d gatewayDeps, token, provider string) (llmgateway.Target, error) {
 	info, err := liveRunKey(ctx, d, token)
 	if err != nil {
@@ -34,7 +32,6 @@ func resolveGatewayTarget(ctx context.Context, d gatewayDeps, token, provider st
 	scope := info.Scope
 	llmAgent := firstNonEmpty(scope.LLMAgent, scope.Agent)
 	if scope.LLMEngine != "" {
-		// On another engine the audited agent's bound profile does not apply.
 		llmAgent = scope.Agent
 	}
 	fallback := firstNonEmpty(scope.LLMEngine, d.agentEngine(info.WorkspaceID, llmAgent), engine.DefaultName)
@@ -71,7 +68,6 @@ func resolveGatewayTarget(ctx context.Context, d gatewayDeps, token, provider st
 		return llmgateway.Target{}, apperr.WrapKind(apperr.KindForbidden, llmgateway.ErrForbidden, "api.gateway.errors.credential_not_served")
 	}
 	if engine.ProviderNeedsBaseURL(provider) && strings.TrimSpace(res.BaseURL) == "" {
-		// Profile validation refuses this now; rows written before it still exist.
 		return llmgateway.Target{}, apperr.WrapKind(apperr.KindForbidden, llmgateway.ErrForbidden,
 			"api.gateway.errors.base_url_required", "provider", provider)
 	}
@@ -112,8 +108,8 @@ func liveRunKey(ctx context.Context, d gatewayDeps, token string) (*auth.APIKeyI
 		return nil, llmgateway.ErrUnauthorized
 	}
 	if !info.Scope.IsRun() || info.Scope.Agent == "" || info.WorkspaceID == "" {
-		// Operator keys have no agent or profile; letting them through would let any API key spend
-		// a workspace's model budget.
+		// Operator keys have no agent or profile; letting them through would let any API key spend a
+		// workspace's model budget.
 		return nil, apperr.WrapKind(apperr.KindForbidden, llmgateway.ErrForbidden, "api.gateway.errors.run_keys_only")
 	}
 	if info.Scope.TaskID != "" {
@@ -126,8 +122,7 @@ func liveRunKey(ctx context.Context, d gatewayDeps, token string) (*auth.APIKeyI
 }
 
 // Re-validated per request so removing a host from OCTOPUS_LLM_ALLOW_HTTP_HOSTS takes effect at
-// once.
-// Operator defaults may reach private addresses; a workspace admin's base_url only if its host is
+// once. Operator defaults may reach private addresses; a workspace base_url only if its host is
 // listed.
 func gatewayUpstream(profileBase, providerDefault string) (u *url.URL, allowPrivate bool, err error) {
 	base := strings.TrimSpace(profileBase)
@@ -190,8 +185,7 @@ func (s *Server) LLMGatewayResolver(upstreams map[string]string) llmgateway.Reso
 }
 
 // Mounted ahead of the API middleware: the operator-key gate would refuse run tokens, the request
-// timeout would cut model streams,
-// and the per-IP rate limit would count every agent on a Docker host as one client.
+// timeout would cut model streams and the per-IP limit would count a Docker host's agents as one.
 func (s *Server) MountLLMGateway(h http.Handler) error {
 	if s.srv == nil || s.srv.Handler == nil {
 		return apperr.Internal("api.gateway.errors.server_not_built")

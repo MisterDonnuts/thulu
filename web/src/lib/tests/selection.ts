@@ -1,5 +1,3 @@
-// Checkbox selection over rows, with a tri-state box per group. Hidden rows stay selected.
-
 export class Selection {
   private picked = new Set<string>();
 
@@ -29,7 +27,6 @@ export class Selection {
     return [...this.picked];
   }
 
-  // Over the visible ids of one group.
   groupState(ids: string[]): "all" | "some" | "none" {
     if (!ids.length) return "none";
     const n = ids.filter((id) => this.picked.has(id)).length;
@@ -37,7 +34,6 @@ export class Selection {
     return n === ids.length ? "all" : "some";
   }
 
-  // All in: take them out. Otherwise add the missing ones.
   toggleGroup(ids: string[]): void {
     if (!ids.length) return;
     if (this.groupState(ids) === "all") for (const id of ids) this.picked.delete(id);

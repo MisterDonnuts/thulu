@@ -25,11 +25,8 @@ import (
 type postRunOpts struct {
 	NoAdvance bool
 	NoAudit   bool
-	// The task's stage when the run was launched; empty reads as the run's own stage.
 	TaskStage Stage
-	// A continuation answers the person who wrote to the agent, so its comment.md is posted; a
-	// stage run hands off through verdict.md and its report instead.
-	Reply bool
+	Reply     bool
 }
 
 func (d *Dispatcher) postStageRun(
@@ -84,7 +81,6 @@ func (d *Dispatcher) postStageRun(
 		finished["outcome"] = outcome
 		finished["turns"] = turns
 	}
-	// Whether a later message resumes this session or starts a fresh run (resumableSession).
 	if n := runContextTokens(outputDir); n > 0 {
 		finished["context_tokens"] = n
 	}
@@ -99,8 +95,6 @@ func (d *Dispatcher) postStageRun(
 
 	d.captureSession(ctx, taskID, wsID, stage, agentName, outputDir, containerID)
 
-	// Everything above keeps the run's work. What follows decides for the stage the task is in,
-	// so a run the task outlived stops here.
 	if d.outlivedAfterRun(ctx, taskID, outlivedRun{
 		Stage: stage, Agent: agentName, Instance: instanceID, ContainerID: containerID, Exit: exitCode,
 	}, opts) {
@@ -116,17 +110,14 @@ func (d *Dispatcher) postStageRun(
 	if d.holdForQuestions(ctx, taskID, containerID) {
 		return
 	}
-	// The run a person's access relaunched is over: a case it left queued did not run.
 	d.store.ReleaseQueuedTestCases(ctx, taskID, "octopus")
 
 	// Must run after holdForQuestions: a run that parks for answers has not done the work yet.
 	d.resetApprovalsAfterRun(ctx, t, stage, exitCode, instanceID)
 
-	// The auditor would hit the same wall, and there is no work to judge.
 	opts.NoAudit = opts.NoAudit || d.engineNeverWorked(wsID, agentName, containerID, outputDir, exitCode)
 
 	run := auditedRun{Agent: agentName, Instance: instanceID, OutputDir: outputDir, Exit: exitCode, NoAdvance: opts.NoAdvance}
-	// A stage that declared itself failed has nothing for the auditor to certify.
 	own, took := d.takeStageVerdict(ctx, t, stage, run)
 	if took {
 		d.finishStageRun(ctx, taskID, t, stage, run, own)
@@ -148,7 +139,6 @@ func (d *Dispatcher) postStageRun(
 }
 
 func (d *Dispatcher) finishStageRun(ctx context.Context, taskID string, t *Task, stage Stage, run auditedRun, verdict stageVerdict) {
-	// takeStageVerdict already recorded the agent's own verdict.
 	if verdict.Verdict != "" && !verdict.fromAgent() {
 		logx.Warn(d.store.RecordEvent(ctx, taskID, EventAuditorVerdict, "", auth.AuditorAgent,
 			fmt.Sprintf("%s · %s", stage, verdict.Verdict),
@@ -157,7 +147,6 @@ func (d *Dispatcher) finishStageRun(ctx context.Context, taskID string, t *Task,
 	}
 
 	if !verdict.fromAgent() && verdict.Agent == "" {
-		// The auditor speaks for the agent it audited; the block label names that agent.
 		verdict.Agent = run.Agent
 	}
 	if d.applyVerdict(ctx, t, taskID, stage, verdict) {
@@ -173,8 +162,6 @@ func (d *Dispatcher) finishStageRun(ctx context.Context, taskID string, t *Task,
 		return
 	}
 
-	// The run removed the skip of a column the task had passed: now that it is over, the task goes
-	// back there.
 	if run.Exit == 0 && d.returnForSkip(ctx, t, stage) {
 		return
 	}
@@ -186,7 +173,6 @@ func (d *Dispatcher) finishStageRun(ctx context.Context, taskID string, t *Task,
 	d.autoAdvanceStage(ctx, t, taskID, stage, run)
 }
 
-// Re-read the task: the finished run just wrote its session id and may have moved it.
 func (d *Dispatcher) deliverPending(ctx context.Context, taskID, pending string) {
 	t, err := d.store.Get(ctx, taskID)
 	if err != nil || t == nil {
@@ -231,8 +217,6 @@ func (d *Dispatcher) postRunArtifacts(ctx context.Context, taskID, agentName, in
 	return d.countRunReports(ctx, taskID, instanceID)
 }
 
-// Count from the store: under Kubernetes the agent uploads reports through the API and nothing is
-// in outputDir.
 func (d *Dispatcher) countRunReports(ctx context.Context, taskID, instanceID string) int {
 	if taskID == "" || instanceID == "" {
 		return 0
@@ -251,8 +235,6 @@ func (d *Dispatcher) countRunReports(ctx context.Context, taskID, instanceID str
 	return n
 }
 
-// Applies the auditor's verdict or the stage agent's own; true means the run's end must not settle
-// or move the task.
 func (d *Dispatcher) applyVerdict(ctx context.Context, t *Task, taskID string, stage Stage, verdict stageVerdict) bool {
 	switch verdict.Verdict {
 	case verdictKickBack:
@@ -290,8 +272,6 @@ func (d *Dispatcher) applyKickBackVerdict(ctx context.Context, t *Task, stage St
 	stages := d.stagesFor(t)
 	body := quotedVerdictBody(verdict.Body)
 	if info, _ := stages.Get(stage); verdict.fromAgent() && info.ReleaseResources {
-		// The branch is merged and the worktree gone: going back would rebuild it from merged
-		// work. A broken deploy is a new task.
 		d.systemComment(ctx, t.ID, NoteOf("task.comments.verdict_kick_back_released",
 			"agent", verdict.Agent, "stage", d.stageNote(t, stage), "reason", verdict.reasonCode(), "body", body))
 		b := verdictBlockInfo(verdict)
@@ -304,8 +284,6 @@ func (d *Dispatcher) applyKickBackVerdict(ctx context.Context, t *Task, stage St
 	if redo {
 		target = stage
 	}
-	// A skip removed during this run sent the task further back than the verdict does: the
-	// verdict's send-back must not lose that return.
 	if back := d.skipReturnTarget(ctx, t, stage); back != "" && (target == "" || d.stageBefore(t, back, target)) {
 		target, redo = back, false
 	}
@@ -338,14 +316,11 @@ func (d *Dispatcher) applyKickBackVerdict(ctx context.Context, t *Task, stage St
 	}
 }
 
-// A second send-back from stage for the same single-round reason blocks the task where it is. The
-// verdict being applied is already recorded, so a count of two means it happened before.
 func (d *Dispatcher) repeatedKickBack(ctx context.Context, t *Task, stage, target Stage, verdict stageVerdict) bool {
 	code := verdict.reasonCode()
 	if !singleRoundReasons[code] || d.store.CountVerdictKickBacks(ctx, t.ID, stage, code) < 2 {
 		return false
 	}
-	// Same rule as kickBack: a person who moved the task meanwhile wins.
 	if cur, err := d.store.GetRow(ctx, t.ID); err != nil || cur.Stage != stage {
 		return true
 	}
@@ -360,7 +335,6 @@ func (d *Dispatcher) repeatedKickBack(ctx context.Context, t *Task, stage, targe
 
 func (d *Dispatcher) handleNeedsMoreTurns(ctx context.Context, t *Task, taskID string, stage Stage) {
 	const maxAutoRelaunches = 3
-	// Per entry into the stage: a task the flow sends back here gets its relaunches again.
 	runs := d.store.CountRunsSinceStageEntry(ctx, taskID, stage)
 	if runs >= maxAutoRelaunches {
 		d.systemComment(ctx, taskID, NoteOf("task.comments.auditor_relaunch_limit", "max", maxAutoRelaunches))
@@ -389,7 +363,6 @@ func (d *Dispatcher) autoAdvanceStage(ctx context.Context, t *Task, taskID strin
 		d.setStatus(ctx, taskID, StatusIdle)
 		return
 	}
-	// Re-read: flags.yaml of this very run may just have set the flow flags.
 	if fresh, err := d.store.GetRow(ctx, taskID); t != nil && err == nil && fresh != nil {
 		t.FlowFlags = fresh.FlowFlags
 		t.StageSkips = fresh.StageSkips
@@ -413,7 +386,6 @@ func (d *Dispatcher) autoAdvanceStage(ctx context.Context, t *Task, taskID strin
 	// Reset before the move: HandleStageEntered sets running if it launches, and a later reset
 	// would clobber it.
 	d.setStatus(ctx, taskID, StatusIdle)
-	// Only from stage: a person, or a merge on GitHub, may have moved the task while it ran.
 	updated, err := d.store.UpdateIfStage(ctx, taskID, stage, Patch{Stage: &next})
 	if err != nil {
 		log.Printf("[task] %s", i18n.Log("task.log.auto_advance_update_failed", "err", err))
@@ -479,32 +451,20 @@ func (d *Dispatcher) recordPromptFileEvent(ctx context.Context,
 		}), "task.log.record_prompt_event", "kind", kind, "task", taskID)
 }
 
-// The auditor's feedback.md and a stage agent's verdict.md share this front matter.
 type stageVerdict struct {
-	Verdict    string `yaml:"verdict"`
-	KickBackTo string `yaml:"kick_back_to,omitempty"`
-	// With kick_back: VerdictReturnHere brings the task straight back to this stage once the fix
-	// is done (return_lane.go).
-	Return string `yaml:"return,omitempty"`
-	// In a return lane: VerdictScopeGrew says the fix outgrew a quick round, so the task walks the
-	// board instead of jumping back.
-	Scope  string `yaml:"scope,omitempty"`
-	Score  string `yaml:"score,omitempty"`
-	Reason string `yaml:"reason,omitempty"`
-	// The optional fields for people and the next stage (headline, needs_person, delta, next).
+	Verdict      string `yaml:"verdict"`
+	KickBackTo   string `yaml:"kick_back_to,omitempty"`
+	Return       string `yaml:"return,omitempty"`
+	Scope        string `yaml:"scope,omitempty"`
+	Score        string `yaml:"score,omitempty"`
+	Reason       string `yaml:"reason,omitempty"`
 	verdictFacts `yaml:",inline"`
-	// What follows the front matter: the feedback the target stage reads.
-	Body string `yaml:"-"`
-	// "" is the auditor; verdictFromAgent is the stage's own agent.
-	Source string `yaml:"-"`
-	Agent  string `yaml:"-"`
-	// The stage takes the agent's verdict and the run left none that reads; applyVerdict blocks.
-	missing bool
-	// With missing: the run's outputs did not all reach the daemon, so the verdict may be among
-	// what the upload lost.
-	undelivered bool
-	// The run instance whose verdict this is; set for a stage agent's own verdict.
-	instance string
+	Body         string `yaml:"-"`
+	Source       string `yaml:"-"`
+	Agent        string `yaml:"-"`
+	missing      bool
+	undelivered  bool
+	instance     string
 }
 
 const (
@@ -516,8 +476,6 @@ const (
 
 func (v stageVerdict) fromAgent() bool { return v.Source == verdictFromAgent }
 
-// Who stopped the task with this verdict: the stage's agent with its reason code, or the auditor of
-// the agent it audited.
 func verdictBlockInfo(v stageVerdict) BlockInfo {
 	if v.fromAgent() {
 		return BlockInfo{Cause: BlockVerdict, Agent: v.Agent, Reason: v.reasonCode()}
@@ -525,9 +483,6 @@ func verdictBlockInfo(v stageVerdict) BlockInfo {
 	return BlockInfo{Cause: BlockAuditor, Agent: v.Agent}
 }
 
-// Docker bind-mounts the run dir; a pod uploads feedback.md to /tasks/{id}/auditor-feedback, so
-// fall back to the stored report.
-// Disk wins: a stored report may be an earlier upload for the same instance.
 func (d *Dispatcher) auditorVerdict(ctx context.Context, taskID, instanceID, outputDir string) stageVerdict {
 	return d.readVerdict(ctx, taskID, instanceID, outputDir, "feedback.md", ReportKindAuditorFeedback)
 }
@@ -678,9 +633,6 @@ type flagYAMLItem struct {
 	Payload map[string]interface{} `yaml:"payload,omitempty"`
 }
 
-// UnmarshalYAML also takes a bare string as a custom flag with that label. Agents write
-// `flags: ["..."]` often enough, and refusing it threw away the whole file, surface and risk
-// included.
 func (f *flagYAMLItem) UnmarshalYAML(value *yaml.Node) error {
 	if value.Kind == yaml.ScalarNode {
 		f.Label = value.Value
@@ -691,8 +643,8 @@ func (f *flagYAMLItem) UnmarshalYAML(value *yaml.Node) error {
 }
 
 // Also used by POST /tasks/{id}/flags/import, where Kubernetes agents upload flags.yaml; both paths
-// must produce identical flags, flow flags and skips. actor.By signs what the file raises; the rest
-// of actor decides whether its `skip:` list may add skips (MayAddSkips).
+// must produce identical flags, flow flags and skips. actor decides whether the file's `skip:` list
+// may add skips (MayAddSkips).
 func ParseAndAddFlags(ctx context.Context, store *Store, taskID string, actor SkipActor, data []byte) (FlagsImport, error) {
 	createdBy := actor.By
 	var doc flagsYAMLDoc
@@ -730,8 +682,6 @@ func ParseAndAddFlags(ctx context.Context, store *Store, taskID string, actor Sk
 }
 
 func (d *Dispatcher) ingestFlagsYAML(ctx context.Context, taskID string, stage Stage, agentName, outputDir string) int {
-	// The agent may upload flags itself and leave flags.posted; in Docker mode the dir is shared,
-	// so ingesting again would raise every flag twice.
 	if _, err := os.Stat(filepath.Join(outputDir, "flags.posted")); err == nil {
 		return 0
 	}
@@ -749,7 +699,6 @@ func (d *Dispatcher) ingestFlagsYAML(ctx context.Context, taskID string, stage S
 	return res.Created
 }
 
-// How a run ended, for its comment.
 type runEnd struct {
 	WorkspaceID, Agent, ContainerID, OutputDir string
 	Exit, Posted, Flags, Turns                 int
@@ -757,9 +706,6 @@ type runEnd struct {
 	StoppedBy, Outcome                         string
 }
 
-// A clean exit is the agent_run_finished event alone; a person reads a comment only when the run
-// failed, ran out of turns or was stopped. runFailureNote still runs on a clean exit: it records the
-// LLM profile's outcome.
 func (d *Dispatcher) noteRunEnd(ctx context.Context, t *Task, taskID string, stage Stage, r runEnd) {
 	note := NoteOf("task.comments.run_finished", "stage", d.stageNote(t, stage), "code", r.Exit, "count", r.Posted)
 	if r.Stopped {

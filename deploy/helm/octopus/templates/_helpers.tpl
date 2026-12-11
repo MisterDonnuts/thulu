@@ -1,4 +1,3 @@
-{{/* Common naming + label helpers. */}}
 
 {{- define "octopus.name" -}}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
@@ -42,7 +41,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- end -}}
 
-{{/* Name of the Secret holding env credentials (created or referenced). */}}
 {{- define "octopus.secretName" -}}
 {{- if .Values.secrets.existingSecret -}}
 {{- .Values.secrets.existingSecret -}}
@@ -60,38 +58,29 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- end -}}
 
-{{/* Sibling release image (<repository>-<suffix>:<tag>), e.g. octopus-agent. */}}
 {{- define "octopus.siblingImage" -}}
 {{- $tag := default .root.Chart.AppVersion .root.Values.image.tag -}}
 {{- printf "%s-%s:%s" .root.Values.image.repository .suffix $tag -}}
 {{- end -}}
 
-{{/* The daemon ServiceAccount's username as the API server sees it. */}}
 {{- define "octopus.serviceAccountUser" -}}
 {{- printf "system:serviceaccount:%s:%s" .Release.Namespace (include "octopus.serviceAccountName" .) -}}
 {{- end -}}
 
-{{/* Name of the Secret the chart creates for an inline database.url. */}}
 {{- define "octopus.databaseSecretName" -}}
 {{- printf "%s-database" (include "octopus.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{/* ClusterRole the daemon binds to itself in each tenant namespace (rbac.yaml). */}}
 {{- define "octopus.tenantSecretsRole" -}}
 {{- printf "%s-tenant-secrets" (include "octopus.fullname" .) -}}
 {{- end -}}
 
-{{/*
-In-cluster URL of the daemon's API: https when tls.enabled, so agents and MCP
-servers dial the scheme the pod serves.
-*/}}
 {{- define "octopus.daemonURL" -}}
 {{- printf "%s://%s.%s.svc:%v" (ternary "https" "http" .Values.tls.enabled) (include "octopus.fullname" .) .Release.Namespace .Values.service.port -}}
 {{- end -}}
 
 {{/*
-GitHub Enterprise Server API base: github.apiUrl, else <github.url>/api/v3,
-else empty (github.com). Mirrors internal/githubcfg.
+Mirrors internal/githubcfg: github.apiUrl, else <github.url>/api/v3, else empty (github.com).
 */}}
 {{- define "octopus.githubAPIURL" -}}
 {{- if .Values.github.apiUrl -}}
@@ -101,7 +90,6 @@ else empty (github.com). Mirrors internal/githubcfg.
 {{- end -}}
 {{- end -}}
 
-{{/* Agent image build (agentRuntime.imageBuild): on only in kubernetes mode. */}}
 {{- define "octopus.imageBuild.enabled" -}}
 {{- if and (eq .Values.agentRuntime.mode "kubernetes") .Values.agentRuntime.imageBuild.enabled -}}true{{- end -}}
 {{- end -}}
@@ -110,7 +98,6 @@ else empty (github.com). Mirrors internal/githubcfg.
 {{- .Values.agentRuntime.imageBuild.namespace | default (printf "%s-builder" .Release.Name) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{/* No registry configured: the chart runs one in the builder namespace. */}}
 {{- define "octopus.imageBuild.bundled" -}}
 {{- if not .Values.agentRuntime.imageBuild.registry -}}true{{- end -}}
 {{- end -}}
@@ -131,7 +118,6 @@ else empty (github.com). Mirrors internal/githubcfg.
 {{- end -}}
 {{- end -}}
 
-{{/* The dockerconfigjson Secret in the builder namespace: the chart's for the bundled registry. */}}
 {{- define "octopus.imageBuild.authSecret" -}}
 {{- if include "octopus.imageBuild.bundled" . -}}registry-auth{{- else -}}{{ .Values.agentRuntime.imageBuild.pushSecret }}{{- end -}}
 {{- end -}}

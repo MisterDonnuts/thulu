@@ -16,7 +16,6 @@ export type AvatarStatus = "ok" | "warn" | "danger" | "muted";
 
 const SIZES = new Set<string>(["xs", "sm", "md"]);
 
-// Agent avatars take one of five colours from their name, so two agents side by side tell apart.
 export const AVATAR_HUES = 5;
 
 export function avatarHue(name: string | null | undefined): number {

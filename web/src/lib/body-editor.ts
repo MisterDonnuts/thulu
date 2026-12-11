@@ -31,8 +31,6 @@ export function pastedName(blob: File | Blob, now = Date.now()): string {
   return `paste-${now}.${ext}`;
 }
 
-// The timestamp keeps placeholders unique: replacePlaceholder() swaps the first match, so two files
-// pasted together must not share one.
 export function uploadPlaceholder(filename: string, now = Date.now()): string {
   return `![${t("lib.body_editor.uploading", { filename })}](#uploading-${now})`;
 }

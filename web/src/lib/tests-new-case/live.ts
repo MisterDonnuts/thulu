@@ -1,6 +1,3 @@
-// Nuevo caso while the agent works: its chat, its browser live and the case it films, with a bar
-// to pause it and, once the replay without the agent passed, the save section.
-
 import { t } from "../../i18n";
 import { ApiError, api } from "../api";
 import {
@@ -39,7 +36,6 @@ import { SaveSection, savedHTML } from "./save";
 const POLL_MS = 3000;
 const LIVE_RETRY_MS = 5000;
 const WHAT_MAX = 80;
-// The least room left under the panels; the page's own bottom padding counts when it is larger.
 const FIT_GAP_PX = 12;
 
 const ACTIVITY_KEYS: Record<string, string> = {
@@ -59,7 +55,6 @@ function cut(s: string): string {
   return one.length > WHAT_MAX ? `${one.slice(0, WHAT_MAX - 1)}…` : one;
 }
 
-// What the bar says for an action outside a take: "Toca Guardar".
 export function activityText(tool: string, what: string): string {
   const key = ACTIVITY_KEYS[tool];
   return key ? t(key, { what: cut(what) }) : t("tests.new.activity.other");
@@ -76,10 +71,6 @@ export type BarState =
   | { kind: "failed"; reason: string }
   | { kind: "idle" };
 
-// One line over the browser, by priority: the replay, the agent's turn, a pause, the replay's
-// verdict, waiting. Once a take of this turn finished (awaiting names the replay from before it),
-// its own replay passed and no browser action came since, the agent is writing its report: the bar
-// says so, with no stale step and no Pausar that would cut the report.
 export function barState(o: {
   rec: RecordingView | null;
   running: boolean;
@@ -106,10 +97,6 @@ export function barState(o: {
   return { kind: "idle" };
 }
 
-// Whether to read the recording again in POLL_MS. While its replay is queued or running, yes. After
-// a take finished and while the agent's turn still runs, the agent is saving it and its tool waits
-// on the replay: keep looking until the recording names a replay other than the one it named when
-// the take finished (awaiting), so the bar shows the replay as it happens.
 export function pollWanted(
   rec: RecordingView | null,
   running: boolean,
@@ -170,7 +157,6 @@ const CHECK_KINDS = new Set(["verify", "a11y"]);
 
 export function caseHTML(m: CaseModel, replayed: boolean): string {
   let n = 0;
-  // A check on camera shows under "Pasa si", never as a numbered step.
   const doingCheck = m.doing && CHECK_KINDS.has(m.doing.kind) ? m.doing : null;
   const doing = doingCheck ? null : m.doing;
   const steps = m.steps.length
@@ -247,8 +233,6 @@ const narrow = (): boolean => window.matchMedia("(max-width: 820px)").matches;
 
 const px = (v: string): number => parseFloat(v) || 0;
 
-// What lies under the grid down to the end of the page: its own bottom margin and the bottom
-// padding, border and margin of every box around it (the page pads 48 px under #tp-main).
 function spaceBelow(el: HTMLElement): number {
   let sum = 0;
   for (let n: HTMLElement | null = el; n && n !== document.documentElement; n = n.parentElement) {
@@ -259,14 +243,10 @@ function spaceBelow(el: HTMLElement): number {
   return sum;
 }
 
-// The grid's height so that it ends inside the window: from its top (in the document) to the
-// window's bottom, less what the page puts under it, and never less than FIT_GAP_PX of room.
 export function fitHeight(viewport: number, top: number, below: number): number {
   return Math.floor(viewport - top - Math.max(FIT_GAP_PX, below));
 }
 
-// A turn stopped by Pausar leaves a canceled assistant message as the chat's last one; reopening
-// the recording reads it back so the bar offers Seguir again.
 export function pausedFrom(last: readonly ChatMsg[] | unknown): boolean {
   if (!Array.isArray(last) || !last.length) return false;
   const m = last.at(-1) as ChatMsg;
@@ -290,9 +270,7 @@ export function mountLive(host: HTMLElement, ctx: TestsCtx, recordingId: string)
   let paused = false;
   let pausing = false;
   let activity = "";
-  // The take's entry whose label the bar shows (step_start); its step, check or failure ends it.
   let activityStep: number | null = null;
-  // The replay the recording named when the last take finished (see pollWanted); null otherwise.
   let awaiting: string | null = null;
   let saved: SaveResult | null = null;
   let pollTimer = 0;
@@ -317,8 +295,6 @@ export function mountLive(host: HTMLElement, ctx: TestsCtx, recordingId: string)
     tabs?.select(id);
   }
 
-  // The panels fill the window below the page head, whatever the head's height (a phone wraps the
-  // crumbs and the top line): a fixed calc() left the save button and the composer out of view.
   function fitGrid(): void {
     const grid = $(".tnc-grid");
     if (!grid) return;
@@ -370,8 +346,6 @@ export function mountLive(host: HTMLElement, ctx: TestsCtx, recordingId: string)
     paintPoster();
   }
 
-  // Once no turn runs, the replay's poster stands in for the last screen when no frame came this
-  // visit (the live view ignores it once it drew one).
   function paintPoster(): void {
     const id = rec?.replay?.run?.poster_id;
     if (!live || !id || running) return;
@@ -466,8 +440,6 @@ export function mountLive(host: HTMLElement, ctx: TestsCtx, recordingId: string)
         }
       }
       if (state === "finished") {
-        // The agent saves the take next and its tool waits on the replay while the turn runs. The
-        // last step's label is over: the bar follows the replay, then the report.
         awaiting = rec?.replay?.batch_id ?? "";
         activity = "";
         window.setTimeout(() => void poll(), 1000);
@@ -475,8 +447,6 @@ export function mountLive(host: HTMLElement, ctx: TestsCtx, recordingId: string)
     }
     if (event === "activity") {
       const a = (data ?? {}) as { tool?: string; what?: string; state?: string };
-      // Inside a take the step's own label (step_start) is the bar's text; the activity templates
-      // ("Toca {what}") are for tools outside one, where `what` is a target and not a label.
       if (a.state !== "error" && !model.filming) {
         activity = activityText(a.tool ?? "", a.what ?? "");
         activityStep = null;
@@ -491,8 +461,6 @@ export function mountLive(host: HTMLElement, ctx: TestsCtx, recordingId: string)
       }
       paintBar();
     }
-    // The entry the bar names landed (done, checked or failed): until the agent's next action the
-    // bar says it works, instead of a finished check with a spinner.
     if (event === "step" || event === "check" || event === "step_failed") {
       const index = (data as { index?: number } | null)?.index;
       if (activityStep !== null && index === activityStep) {
@@ -535,16 +503,13 @@ export function mountLive(host: HTMLElement, ctx: TestsCtx, recordingId: string)
     paintBar();
   }
 
-  // True once the case is in the library and the done state is painted over the form.
   async function doSave(body: SaveBody): Promise<boolean> {
     try {
       const res = await saveRecording(recordingId, body);
       if (gone()) return true;
       saved = res;
       window.clearTimeout(pollTimer);
-      // Nothing films a saved case: the live view keeps its last screen, or says it is over.
       live?.rest(t("tests.new.live.over"));
-      // The agent can no longer save anything: a message would start a paid turn for nothing.
       conv?.setDisabled(true);
       for (const w of res.warnings ?? []) ctx.toast(w.message, "warn");
       paintSave();
@@ -664,15 +629,12 @@ export function mountLive(host: HTMLElement, ctx: TestsCtx, recordingId: string)
       placeholder: t("tests.new.live.placeholder"),
     });
     void conv.load();
-    // The person reads this chat here: what the agent says does not count as unread in the panel.
     offs.push(readingChat(chat.id));
-    // A saved or discarded recording has no agent to talk to: the chat is read-only.
     if (!open) conv.setDisabled(true);
     live = new LiveView(host.querySelector("[data-vp]") as HTMLElement, chat.id, {
       onEvent: onLive,
     });
     live.setRunning(running);
-    // A saved or discarded recording has no agent to open a browser: the stream would wait forever.
     if (open) live.open();
     else live.rest(t("tests.new.live.over"));
     offs.push(
@@ -690,7 +652,6 @@ export function mountLive(host: HTMLElement, ctx: TestsCtx, recordingId: string)
     if (open && !running) void readPaused(chat.id);
   }
 
-  // paused lives in memory: a recording left paused and reopened reads it from the chat.
   async function readPaused(chatId: string): Promise<void> {
     let last: unknown;
     try {

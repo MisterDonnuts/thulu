@@ -9,8 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// Case 25: runners of protocol 1 and 2 are served and recorded; anything else is told to
-// update.
 func TestRunnerProtocolRange(t *testing.T) {
 	f := newRunnerFixture(t, "ws1")
 	srv := &Server{runnerStore: f.store, runnerRoute: &routedLauncher{runner: f.launcher}}

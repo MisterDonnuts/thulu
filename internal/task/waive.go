@@ -13,11 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// A waiver is a Testing decision: a person skips cases that need them (a real account, a device, a
-// data write) and says why. Each case gets a test_case_runs row with verdict waived, the person as
-// author and the reason as note, so the tally, the History grid and the readiness check all read
-// it as a known gap.
-
 func checkWaiveReason(reason *string) error {
 	*reason = strings.TrimSpace(*reason)
 	switch {
@@ -29,7 +24,6 @@ func checkWaiveReason(reason *string) error {
 	return nil
 }
 
-// WaiveTestCases records a waiver run on each case in one transaction: an unknown ref waives none.
 func (s *Store) WaiveTestCases(ctx context.Context, taskID string, refs []string, author, reason, headRef string) ([]TestCase, error) {
 	if err := checkWaiveReason(&reason); err != nil {
 		return nil, err
@@ -72,17 +66,13 @@ func (s *Store) WaiveTestCases(ctx context.Context, taskID string, refs []string
 	return waived, nil
 }
 
-// WaiveResult is what POST /tasks/{id}/test-cases/waive answers.
 type WaiveResult struct {
-	Waived   int   `json:"waived"`
-	Advanced bool  `json:"advanced"`
-	Stage    Stage `json:"stage"`
-	// The keys of the cases waived.
-	Cases []string `json:"cases"`
+	Waived   int      `json:"waived"`
+	Advanced bool     `json:"advanced"`
+	Stage    Stage    `json:"stage"`
+	Cases    []string `json:"cases"`
 }
 
-// WaiveTestCases records the waiver and, when the task is blocked in a stage whose needs-person
-// cases are now all passed or waived, unblocks it and moves it on as a continue verdict would.
 func (d *Dispatcher) WaiveTestCases(ctx context.Context, t *Task, refs []string, author, reason string) (WaiveResult, error) {
 	waived, err := d.store.WaiveTestCases(ctx, t.ID, refs, author, reason, d.currentRef(ctx, t))
 	if err != nil {
@@ -117,8 +107,6 @@ func (d *Dispatcher) WaiveTestCases(ctx context.Context, t *Task, refs []string,
 	return res, nil
 }
 
-// Whether every case the current stage left to a person is now passed or waived. A stage that named
-// no case (or a verdict about something else) never counts as settled by a waiver.
 func (d *Dispatcher) needsPersonSettled(ctx context.Context, t *Task) bool {
 	refs := d.needsPersonCases(t, d.stageContext(ctx, t))
 	if len(refs) == 0 {

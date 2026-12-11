@@ -704,8 +704,6 @@ func TestParseStagesLabel(t *testing.T) {
 	if got := parseStagesLabel(""); got != nil {
 		t.Errorf("empty → %v, want nil", got)
 	}
-	// Unknown but well-formed slugs are kept so per-stage config survives stage deletion/recreation
-	// (the UI shows them as orphaned).
 	got := parseStagesLabel("refinement, custom_qa, done")
 	if len(got) != 3 || got[0] != StageRefinement || got[1] != Stage("custom_qa") || got[2] != StageDone {
 		t.Errorf("mixed = %v, want [refinement custom_qa done]", got)
@@ -810,7 +808,6 @@ func TestParseAuditorLabels_ModelAndSkillsInvalidSuffix(t *testing.T) {
 	}
 }
 
-// A spec stored before modes existed has no mode and keeps running after every run.
 func TestAuditorSpec_Mode(t *testing.T) {
 	var none *AuditorSpec
 	if none.EffectiveMode() != AuditorModeAlways {

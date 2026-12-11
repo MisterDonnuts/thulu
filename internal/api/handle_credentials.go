@@ -23,7 +23,6 @@ func (s *Server) requireCredentials(w http.ResponseWriter, r *http.Request) bool
 	return true
 }
 
-// Another workspace's credential and a missing one answer the same 404 (see forCaller in scope.go).
 func (s *Server) credentialForCaller(w http.ResponseWriter, r *http.Request) (*credentials.Credential, bool) {
 	id := r.PathValue("id")
 	callerWID, ok := s.workspaceIDFromRequest(w, r)
@@ -102,8 +101,6 @@ func (s *Server) handleCreateCredential(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if credentials.IsOAuth(req.Provider) {
-		// OAuth payloads are tokens from an authorization server; only the Connect flow may write
-		// them.
 		writeErrKey(w, r, http.StatusBadRequest, "api.credentials.errors.oauth_use_connect")
 		return
 	}
@@ -356,12 +353,11 @@ func (s *Server) handleInternalAvailableCredentials(w http.ResponseWriter, r *ht
 		return
 	}
 	tools, err := s.credAuth.ListAvailable(r.Context(), credentials.ListRequest{
-		Reach:  sess.reach,
-		TaskID: sess.taskID,
-		Agent:  sess.agent,
-		Stage:  sess.stage,
-		Server: r.URL.Query().Get("server"),
-		// The allowlist the run was offered, never one the caller names.
+		Reach:      sess.reach,
+		TaskID:     sess.taskID,
+		Agent:      sess.agent,
+		Stage:      sess.stage,
+		Server:     r.URL.Query().Get("server"),
 		StageTools: sess.stageTools,
 	})
 	if err != nil {
@@ -375,8 +371,6 @@ func (s *Server) handleInternalAvailableCredentials(w http.ResponseWriter, r *ht
 	})
 }
 
-// This grant check is the boundary: the daemon holds the secret. The MCP-side check is only defense
-// in depth.
 func (s *Server) handleInternalResolveCredential(w http.ResponseWriter, r *http.Request) {
 	if !s.requireCredentials(w, r) || !s.requireInternalCaller(w, r, true) {
 		return
@@ -425,7 +419,6 @@ func (s *Server) handleInternalResolveCredential(w http.ResponseWriter, r *http.
 		return
 	}
 	if credentials.IsOAuth(cred.Provider) {
-		// OAuth tokens never leave the daemon; only the MCP proxy uses them.
 		writeJSON(w, http.StatusForbidden, map[string]any{"decision": credentials.Decision{
 			Reason: credentials.ReasonProviderUnsupported, CredentialID: cred.ID, Provider: cred.Provider,
 			Detail: i18n.TCtx(r.Context(), "api.credentials.errors.oauth_not_resolvable"),
@@ -465,7 +458,6 @@ type credSession struct {
 	stageTools []string
 }
 
-// ?task= is only a hint: a scoped key wins and a mismatch is refused.
 func (s *Server) credentialSession(w http.ResponseWriter, r *http.Request) (credSession, bool) {
 	runScope := auth.APIKeyRunScope(r.Context())
 	scoped := runScope.TaskID
@@ -476,15 +468,12 @@ func (s *Server) credentialSession(w http.ResponseWriter, r *http.Request) (cred
 		writeErrKey(w, r, http.StatusForbidden, "api.github.errors.key_scoped_to_other_task")
 		return credSession{}, false
 	case scoped == "" && runScope.IsRun():
-		// A run with no task (unlinked chat) must not borrow reach by naming one.
 		writeErrKey(w, r, http.StatusForbidden, "api.credentials.errors.run_without_task")
 		return credSession{}, false
 	case scoped == "":
 		taskID = claimed
 	}
 	if taskID == "" {
-		// Unreachable for runs: a task-scoped key always yields its task above, so omitting ?task=
-		// cannot widen an agent's reach.
 		return s.subjectSession(w, r)
 	}
 	t, err := s.taskStore.Get(r.Context(), taskID)
@@ -502,8 +491,6 @@ func (s *Server) credentialSession(w http.ResponseWriter, r *http.Request) (cred
 	}, true
 }
 
-// Reach is exactly the named environment/project, not the whole workspace; a cross-workspace miss
-// answers like a missing environment.
 func (s *Server) subjectSession(w http.ResponseWriter, r *http.Request) (credSession, bool) {
 	q := r.URL.Query()
 	envID := strings.TrimSpace(q.Get("environment_id"))
@@ -550,14 +537,11 @@ func (s *Server) reachForTask(ctx context.Context, t *task.Task) credentials.Rea
 		ProjectIDs:  t.ProjectIDs,
 	}
 	if reach.WorkspaceID == "" {
-		// Tasks with no workspace belong, with their credentials, to the default
-		// workspace.
 		reach.WorkspaceID = defaultWorkspaceID
 	}
 	for _, pid := range t.ProjectIDs {
 		envs, envErr := s.projectStore.ListEnvironments(ctx, pid)
 		if envErr != nil {
-			// Skip rather than fail: one project's listing error must not break every cloud tool.
 			logx.Warn(envErr, "api.credentials.log.list_environments_failed", "project", pid)
 			continue
 		}
@@ -606,9 +590,8 @@ func (s *Server) introspectCredential(ctx context.Context, workspaceID, id strin
 	res, err := s.credRegistry.Introspect(ctx, c.Provider, c.Kind, payload,
 		s.credAuth.Catalog().Permissions())
 	if err != nil {
-		// Unreachable provider is not a verdict: keep the last introspection. Blanking it would
-		// mean no capabilities,
-		// which is treated as capable of everything. See Store.SetIntrospectionError.
+		// An unreachable provider is not a verdict: keep the last introspection. Blanking it would
+		// mean no capabilities, which reads as capable of everything.
 		logx.Warn(err, "api.credentials.log.provider_unreachable", "provider", c.Provider, "id", id)
 		return s.credStore.SetIntrospectionError(ctx, workspaceID, id, credentials.IntrospectUnreachable)
 	}
@@ -644,7 +627,6 @@ func writeCredentialError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
-// Logs and continues: an audit write must never fail a tool call.
 func (s *Server) recordCredentialDecision(ctx context.Context, sess credSession, req credentials.Request, d credentials.Decision) {
 	logx.Warn(s.credStore.RecordDecision(ctx, credentials.DecisionRecord{
 		WorkspaceID:  sess.reach.WorkspaceID,

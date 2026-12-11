@@ -17,9 +17,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Frames are SSE `msg` events with {"topic","type","data"}; `lag` is its own event name.
-// The first event is `hello` (not `open`, which EventSource already dispatches) carrying the stream
-// id.
+// Frames are SSE `msg` events with {"topic","type","data"}; `lag` is its own event name. The first
+// event is `hello` (not `open`, which EventSource already dispatches) carrying the stream id.
 
 const (
 	topicChat    = "chat"
@@ -47,8 +46,8 @@ func (s *Server) hubScope(r *http.Request) eventhub.Scope {
 	return eventhub.Scope{WorkspaceID: wid, Unrestricted: unrestricted}
 }
 
-// Each API key must be its own owner: keying by run scope made every workspace key, in every
-// tenant, one owner.
+// Each API key is its own owner: workspace keys carry no run scope, so keying by run scope would
+// merge every tenant's keys.
 func hubOwner(r *http.Request) string {
 	return callerPrincipal(r)
 }
@@ -59,14 +58,11 @@ func (s *Server) resolveTopic(ctx context.Context, topic string, sc eventhub.Sco
 		if s.chatBus == nil {
 			return nil, eventhub.ErrUnknownTopic
 		}
-		// The chat feed carries every conversation in the workspace; a run may only reach its own
-		// chat, so it gets none.
 		if auth.APIKeyRunScope(ctx).IsRun() {
 			return nil, eventhub.ErrUnknownTopic
 		}
-		// The key must include scope, reader and locale: two tenants or two members must never
-		// share a source, since each one's list holds only their own chats, and frames are
-		// localized per reader.
+		// The key must include scope, reader and locale: two tenants or members must never share a
+		// source, and frames are localized per reader.
 		loc := i18n.FromContext(ctx)
 		viewer := chatViewerOf(ctx)
 		key := strings.Join([]string{topicChat, sc.Key(), viewer.Owner, viewer.Author, loc}, "|")
@@ -93,7 +89,6 @@ func (s *Server) resolveTopic(ctx context.Context, topic string, sc eventhub.Sco
 		if id == "" {
 			return nil, eventhub.ErrUnknownTopic
 		}
-		// Same error as an unknown run id, so subscribing cannot reveal which runs exist.
 		if !workspaceVisible(s.runWorkspace(ctx, id), sc.WorkspaceID, sc.Unrestricted) {
 			return nil, eventhub.ErrUnknownTopic
 		}
@@ -141,8 +136,6 @@ func busSource[T any](
 	}
 }
 
-// Resolve inside the goroutine so a run without logs yet is reported on its topic instead of
-// failing the subscribe batch.
 func (s *Server) runLogSource(id string) func(context.Context, eventhub.Emit) {
 	return func(ctx context.Context, emit eventhub.Emit) {
 		src, err := s.waitForSessionLogs(ctx, id, func() {

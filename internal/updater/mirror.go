@@ -137,8 +137,6 @@ func ManifestName(version string) string { return version + "/" + release.Manife
 func mirrorImages(ctx context.Context, m *release.Manifest, opts MirrorOptions, deps *Deps, rec *MirrorRecord, p printer) error {
 	verify := deps.imageVerifier(m)
 	names := m.ImageNames()
-	// Verify at the source before copying and again at the mirror: the second check proves the
-	// signatures traveled.
 	for _, n := range names {
 		if err := verify(ctx, m.Images[n]); err != nil {
 			return apperr.Wrap(err, "updater.errors.at_source", "name", n)

@@ -59,7 +59,6 @@ func (c *Client) do(ctx context.Context, method, path, contentType string, body 
 	}
 	req.Header.Set(runner.ProtocolHeader, strconv.Itoa(runner.ProtocolVersion))
 	req.Header.Set("User-Agent", "octopus-runner/"+c.version) //i18n:ignore HTTP user agent
-	// The daemon's refusals reach the person at this terminal (`thulu add`), in their language.
 	req.Header.Set("Accept-Language", i18n.DaemonLocale())
 	if c.credential != "" {
 		req.Header.Set("Authorization", "Bearer "+c.credential) //i18n:ignore HTTP auth scheme
@@ -116,7 +115,6 @@ func (c *Client) Heartbeat(ctx context.Context, jobID string) (*runner.Heartbeat
 	return &out, err
 }
 
-// Steer reports what became of the messages taken last time and long-polls for the next ones.
 func (c *Client) Steer(ctx context.Context, jobID string, acks []runner.SteerAck) (*runner.SteerResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, runner.ClaimWait+30*time.Second)
 	defer cancel()
@@ -129,14 +127,11 @@ func (c *Client) Log(ctx context.Context, jobID string, chunk []byte) error {
 	return c.do(ctx, http.MethodPost, "jobs/"+jobID+"/log", "text/plain", bytes.NewReader(chunk), nil)
 }
 
-// Stdout sends a chat turn's engine output as it prints; offset is what was sent before chunk.
 func (c *Client) Stdout(ctx context.Context, jobID string, offset int64, chunk []byte) error {
 	path := "jobs/" + jobID + "/stdout?" + runner.StdoutOffsetParam + "=" + strconv.FormatInt(offset, 10)
 	return c.do(ctx, http.MethodPost, path, "text/plain", bytes.NewReader(chunk), nil)
 }
 
-// Outputs uploads dir and returns the files left out: the ones over the runner's budget, then any
-// the daemon refused to keep.
 func (c *Client) Outputs(ctx context.Context, jobID, dir string) ([]runner.SkippedOutput, error) {
 	pr, pw := io.Pipe()
 	packed := make(chan []runner.SkippedOutput, 1)
@@ -152,7 +147,6 @@ func (c *Client) Outputs(ctx context.Context, jobID, dir string) ([]runner.Skipp
 	return append(skipped, answer.Skipped...), err
 }
 
-// DiffSnapshot sends one project's diff (project.DiffSnapshot as gzip JSON) while the job is held.
 func (c *Client) DiffSnapshot(ctx context.Context, jobID string, gz []byte) error {
 	return c.do(ctx, http.MethodPost, "jobs/"+jobID+"/"+runner.DiffSnapshotPath, "application/gzip", bytes.NewReader(gz), nil)
 }

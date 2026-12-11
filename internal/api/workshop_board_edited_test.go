@@ -6,8 +6,6 @@ import (
 	stagepkg "github.com/MisterDonnuts/thulu/internal/stage"
 )
 
-// GET /boards says whether a flow board changed since the Workshop wrote it, so the board card can
-// show Conflict instead of Update.
 func TestIntegration_BoardListMarksAnEditedFlowBoard(t *testing.T) {
 	t.Parallel()
 	srv, h, token := newFlowServer(t)

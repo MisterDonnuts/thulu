@@ -21,8 +21,7 @@ import (
 const orphanGrace = 2 * time.Minute
 
 // The current run's container counts as accounted for even without a start event: current_instance
-// is written first and a failed RecordEvent is only logged.
-// A database error answers false: only call it an orphan when Thulu knows.
+// is written first and a failed RecordEvent is only logged. A database error answers false.
 func (s *Server) orphanAgent(ctx context.Context, c *infra.Container, now time.Time) bool {
 	if c.Kind != infra.KindAgent || !c.IsRunning() || c.Instance == "" || s.taskStore == nil {
 		return false

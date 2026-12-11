@@ -1,6 +1,3 @@
-# pytest plugin thulu-gates loads with -p: one JSON line per test that starts or ends, appended to
-# $THULU_GATES_PROGRESS, so a run cut short by a hang still says which test never finished. The
-# id is pytest's own node id, the one --deselect takes.
 
 import json
 import os

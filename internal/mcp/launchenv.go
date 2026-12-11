@@ -10,15 +10,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// Read only by agent images built before OCTOPUS_MCP_SERVERS. Remove once no supported image
-// predates it.
+// Compatibility for agent images that predate OCTOPUS_MCP_SERVERS.
 const ForwardKeyEnv = "MCP_FORWARD_KEY"
 
 // Not proxied: the daemon serves it and checks the run key itself.
 const sandboxServer = "thulu-sandbox"
 
-// SandboxServer has no container or registration: the daemon serves it per task whenever it has a
-// sandbox manager.
 const SandboxServer = sandboxServer
 
 // Callers must set MCP_TOOLS, OCTOPUS_API, AGENT_NAME, STAGE, TASK_ID or CHAT_ID and OCTOPUS_LOCALE
@@ -43,8 +40,8 @@ func ApplyLaunchEnv(ctx context.Context, env map[string]string, f *Forwarder, br
 }
 
 // PrepareMachineEnv marks a run or chat placed on a machine. A machine has no per-run browser
-// container, and a per-run daemon keeps runs apart on purpose, so with the browser per run it loses
-// thulu-browser rather than get the shared one. Reports whether it did. Call before ApplyLaunchEnv.
+// container, so with a per-run browser the run loses thulu-browser instead of sharing one. Call
+// before ApplyLaunchEnv.
 func PrepareMachineEnv(env map[string]string, perRunBrowser bool) (dropped bool) {
 	env[runner.HostRunEnv] = "1"
 	if !perRunBrowser || !browserrun.Granted(env["MCP_TOOLS"]) {
@@ -83,8 +80,8 @@ func LaunchServers(env map[string]string, f *Forwarder) []ServerEntry {
 	return out
 }
 
-// Images built before OCTOPUS_MCP_SERVERS read MCP_<NAME>_URL and write every entry as SSE, so only
-// SSE servers go here.
+// Agent images that predate OCTOPUS_MCP_SERVERS read MCP_<NAME>_URL as SSE, so only SSE servers go
+// here.
 func applyLegacyEnv(env map[string]string, servers []ServerEntry) {
 	var forward []string
 	for _, s := range servers {

@@ -256,7 +256,6 @@ func (f *changeFlags) options() (updater.Options, error) {
 	return opts, nil
 }
 
-// Runs from the host: the process that replaces the container cannot be the one being replaced.
 func runUpdate(args []string) error {
 	fs := flag.NewFlagSet("update", flag.ExitOnError)
 	common := addChangeFlags(fs)
@@ -469,8 +468,6 @@ func runRunner(args []string) error {
 	return apperr.Invalid("main.errors.usage_runner")
 }
 
-// runAdd makes the repository around a folder (the current one by default) a project that runs on
-// this machine's runner.
 func runAdd(args []string) error {
 	fs := flag.NewFlagSet("add", flag.ExitOnError)
 	defPath, err := hostrun.DefaultConfigPath()
@@ -510,7 +507,6 @@ func runAdd(args []string) error {
 	return nil
 }
 
-// The running runner picks a change up on its next report, within a minute; no restart needed.
 func runnerFolders(verb, config string, dirs []string) error {
 	switch verb {
 	case "allow", "disallow":
@@ -579,7 +575,6 @@ func usage() {
 	fmt.Println(i18n.Text("main.cli.usage"))
 }
 
-// The daemon ignores the terminal locale: its locale is a deployment setting.
 func configureLocale(cmd string) {
 	if v := os.Getenv("OCTOPUS_LOCALE"); v != "" {
 		if !i18n.SetDaemonLocale(v) {

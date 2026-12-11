@@ -120,8 +120,6 @@ func TestNext_IsStrictlyAfter(t *testing.T) {
 	}
 }
 
-// Regression: rebuilding the instant from wall-clock fields on DST fall-back made Next loop forever
-// at 100% CPU.
 func TestNext_TerminatesAcrossDSTFallBack(t *testing.T) {
 	done := make(chan struct{})
 	go func() {

@@ -1,5 +1,3 @@
-// Short dates, schedule summaries and environment lists, the way Pruebas writes them.
-
 import { locale, t } from "../../i18n";
 import { listOf } from "../format";
 import { fmtClock } from "../time";
@@ -12,8 +10,7 @@ function sameDay(a: Date, b: Date): boolean {
   );
 }
 
-// "02/12" or "12/02/25" in the locale's order. ICU writes Spanish 2-digit days as "2/12", so the
-// day and the month are padded here.
+// ICU writes Spanish 2-digit days as "2/12", so the day and the month are padded here.
 function dayDigits(d: Date, now: Date): string {
   return new Intl.DateTimeFormat(locale, {
     day: "2-digit",
@@ -25,7 +22,6 @@ function dayDigits(d: Date, now: Date): string {
     .join("");
 }
 
-// "hoy 03:00", "ayer 17:20", "28/11 03:00" (with the year when it is not this one). Local time.
 export function whenShort(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   if (!iso || isNaN(d.getTime())) return "";
@@ -46,7 +42,6 @@ function browserZone(): string {
   }
 }
 
-// The wall clock a zone shows at an instant, to compare zones by what they show.
 function wallClock(tz: string, d: Date): string {
   return new Intl.DateTimeFormat("en-US", {
     timeZone: tz,
@@ -73,8 +68,7 @@ export function sameZone(a: string, b: string, now: Date = new Date()): boolean 
   }
 }
 
-// Weekday names for "Los martes y jueves" / "Tuesdays and Thursdays", Monday first, as a table of
-// literal keys (the i18n guard reads them). Index 0 is Sunday, as in cron.
+// Index 0 is Sunday, as in cron. Literal keys so the i18n guard can read them.
 const DAY_NAME: ReadonlyArray<() => string> = [
   () => t("tests.common.schedule.days.sun"),
   () => t("tests.common.schedule.days.mon"),
@@ -86,8 +80,6 @@ const DAY_NAME: ReadonlyArray<() => string> = [
 ];
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-// The days a cron day-of-week field names ("2,4", "1-3", "6,0", "*"), Sunday as 0 (7 is Sunday
-// too); null for steps or anything else this does not read.
 export function cronDays(field: string): Set<number> | null {
   if (field === "*") return new Set([0, 1, 2, 3, 4, 5, 6]);
   const out = new Set<number>();
@@ -118,8 +110,6 @@ function presetText(cron: string): string {
   return t("tests.common.schedule.on_days", { days: listOf(names), time });
 }
 
-// When a collection runs: "Después de cada deploy", "Todos los días a las 03:00", "A mano". The
-// zone is named only when it does not tell the browser's time.
 export function scheduleText(trigger: string, schedule: string, tz: string): string {
   switch (trigger) {
     case "deploy":
@@ -137,26 +127,22 @@ export function scheduleText(trigger: string, schedule: string, tz: string): str
   }
 }
 
-// "Staging y Producción".
 export function envList(envs: ReadonlyArray<{ label: string }>): string {
   return listOf(envs.map((e) => e.label));
 }
 
-// "Staging o Producción": after a negation ("Ninguna llegó a …") or a choice.
 export function envOrList(envs: ReadonlyArray<{ label: string }>): string {
   return new Intl.ListFormat(locale, { style: "long", type: "disjunction" }).format(
     envs.map((e) => e.label),
   );
 }
 
-// "28/11" (with the year when it is not this one). Local time.
 export function dayShort(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   if (!iso || isNaN(d.getTime())) return "";
   return dayDigits(d, now);
 }
 
-// Since when something holds: "hoy 03:00", "ayer", "el 06/12". Reads after "desde".
 export function whenSince(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   if (!iso || isNaN(d.getTime())) return "";
@@ -166,7 +152,6 @@ export function whenSince(iso: string, now: Date = new Date()): string {
   return t("tests.common.since.day", { day: dayShort(iso, now) });
 }
 
-// A share as a whole percentage: "97 %" in Spanish, "97%" in English.
 export function pctWhole(part: number, whole: number): string {
   if (!whole) return "";
   return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(
@@ -174,8 +159,6 @@ export function pctWhole(part: number, whole: number): string {
   );
 }
 
-// What a blocked run lacked, as it reads after "bloqueado desde ayer: ": "falta una cuenta de
-// prueba". A kind the table does not know falls back to the need's own label.
 export function needMissing(kind: string, label = ""): string {
   switch (kind) {
     case "account":
@@ -193,7 +176,6 @@ export function needMissing(kind: string, label = ""): string {
   }
 }
 
-// The short word of a need kind in Resumen's blocked bar: "Cuenta 9", "Entorno 7".
 export function needShort(kind: string): string {
   switch (kind) {
     case "account":
@@ -211,7 +193,6 @@ export function needShort(kind: string): string {
   }
 }
 
-// A run's length the way the prototype writes it: "48 s", "4 min 50 s", "2 min". Empty for none.
 export function durationText(ms: number | null | undefined): string {
   if (!ms || ms < 0) return "";
   const total = Math.max(1, Math.round(ms / 1000));
@@ -222,7 +203,6 @@ export function durationText(ms: number | null | undefined): string {
   return t("tests.common.duration.min_s", { m, s });
 }
 
-// Search text without case or accents: "titulo" finds "título", as people type without accents.
 export function folded(s: string): string {
   return s
     .normalize("NFD")

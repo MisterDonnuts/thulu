@@ -15,9 +15,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Only a person may reach these routes; any API key, a run's included, gets 403.
-// Never return, log or record the code or anything the CLI keeps in the volume. The URL goes only
-// to the person whose sign-in it is, while that sign-in is open, and is never logged.
+// Only a person may reach these routes; any API key gets 403. Never return, log or record the code
+// or anything the CLI keeps in the volume; the URL goes only to the person signing in.
 
 func (s *Server) wirePersonalLogins() {
 	if s.kube != nil || s.docker == nil || s.taskDispatcher == nil {
@@ -102,8 +101,6 @@ func (s *Server) handleStartEngineLogin(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusAccepted, flowBody(r, s.personalLogins.Flow(id, name)))
 }
 
-// The dashboard polls this while the CLI is prepared: the first sign-in installs it, which takes
-// several seconds before there is a link to show.
 func (s *Server) handleEngineLoginFlow(w http.ResponseWriter, r *http.Request) {
 	id, name, ok := s.engineLoginCaller(w, r, true)
 	if !ok {

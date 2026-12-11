@@ -36,7 +36,6 @@ type CollectCredential struct {
 
 type TargetResolver interface {
 	ResolveCollectTarget(ctx context.Context, envID string) (*CollectTarget, error)
-	// The credential the environment is granted for thulu-cloud's deploys tool.
 	ResolveDeployTarget(ctx context.Context, envID string) (*CollectTarget, error)
 }
 
@@ -58,8 +57,8 @@ func (t *Targets) ResolveDeployTarget(ctx context.Context, envID string) (*Colle
 	return t.resolve(ctx, envID, "deploys")
 }
 
-// The environment is the named subject, so only a credential granted to it serves; a workspace-wide
-// grant does not, same as for an agent's call to the same tool.
+// Only a credential granted to the environment serves; a workspace-wide grant does not, as for an
+// agent's call to the same tool.
 func (t *Targets) resolve(ctx context.Context, envID, tool string) (*CollectTarget, error) {
 	env, err := t.Projects.FindEnvironment(ctx, envID)
 	if err != nil {

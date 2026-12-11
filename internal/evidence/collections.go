@@ -16,7 +16,6 @@ const (
 	ModeAll  = "all"
 )
 
-// When a collection runs. CollectionOnTask is reserved: per-task collections are not in this release.
 const (
 	CollectionOnDeploy   = "deploy"
 	CollectionOnSchedule = "schedule"
@@ -37,7 +36,6 @@ const (
 
 const maxCollectionName = 80
 
-// A schedule the token menu can say in words; any other cron shows as text.
 type Preset struct {
 	Days string `json:"days"`
 	Time string `json:"time"`
@@ -45,7 +43,6 @@ type Preset struct {
 
 var presetDow = map[string]string{"*": PresetDaily, "1-5": PresetWeekdays, "1": PresetMondays}
 
-// PresetFromCron reads "M H * * *", "M H * * 1-5" and "M H * * 1"; nil for anything else.
 func PresetFromCron(expr string) *Preset {
 	f := strings.Fields(expr)
 	if len(f) != 5 || f[2] != "*" || f[3] != "*" {
@@ -80,7 +77,6 @@ func CronFromPreset(p Preset) (string, error) {
 	return fmt.Sprintf("%d %d * * %s", t.Minute(), t.Hour(), dow), nil
 }
 
-// NextRun is the next time a cron fires after from; nil when it does not parse.
 func NextRun(expr, tz string, from time.Time) *time.Time {
 	if strings.TrimSpace(expr) == "" {
 		return nil
@@ -122,7 +118,6 @@ func normalizeCollectionName(name string) (string, error) {
 	return name, nil
 }
 
-// validateCollection checks everything but the environments and members, which need the store.
 func validateCollection(c *Collection) error {
 	var err error
 	if c.Name, err = normalizeCollectionName(c.Name); err != nil {

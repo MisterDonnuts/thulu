@@ -43,21 +43,16 @@ type Project struct {
 	RunnerPath string    `json:"runner_path,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
 
-	// '' | auto | batch; see releaseMigration.
 	ReleaseMode        string `json:"release_mode,omitempty"`
 	ReleaseEnvironment string `json:"release_environment,omitempty"`
 
-	// The quality-gate profile, a JSON object or empty; see gatesProfileMigration.
 	GatesProfile json.RawMessage `json:"gates_profile,omitempty"`
 
-	// Whether the runner sends the task's changes to Thulu for the Cambios tab (diffsnapshot.go):
-	// the stored choice, or the install's default when nobody chose.
 	ShowChanges bool `json:"show_changes"`
-	// The stored choice: "", ShowChangesOn or ShowChangesOff (showChangesMigration).
 	showChanges string
 }
 
-// Empty means the clone is on disk, which every project created before background clones has.
+// Empty means the clone is on disk.
 const (
 	CloneCloning = "cloning"
 	CloneFailed  = "failed"
@@ -112,8 +107,7 @@ type CreateOpts struct {
 	GitHubToken          string
 	WorkspaceID          string
 	GithubInstallationID int64
-	// Runner projects only.
-	RunnerPath string
+	RunnerPath           string
 }
 
 type Patch struct {
@@ -285,7 +279,6 @@ func sanitizeDirName(name string) string {
 	return out
 }
 
-// Generous on purpose: it only stops a stalled connection from hanging the request.
 const landingWriteTimeout = 30 * time.Second
 
 func createInput(ctx context.Context, name, repoURL string, opts CreateOpts) (string, error) {
@@ -465,14 +458,11 @@ func (s *Store) Update(ctx context.Context, id string, p Patch) (*Project, error
 		proj.ReleaseMode, proj.ReleaseEnvironment, string(proj.GatesProfile), proj.showChanges, proj.ID,
 	)
 	if err == nil && stopsShowing {
-		// Off means the code stays on the machine: what Thulu already kept goes too.
 		err = s.DeleteProjectDiffSnapshots(ctx, proj.ID)
 	}
 	return proj, err
 }
 
-// applyRunnerPatch moves the project between Thulu and a runner, and sets its folder there. Moving
-// to another runner without naming a folder drops the old one: it was on the old machine.
 func (p *Project) applyRunnerPatch(runnerID, runnerPath *string) error {
 	if runnerID != nil {
 		id := strings.TrimSpace(*runnerID)
@@ -596,7 +586,6 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 	if watchErr := s.deleteDeployWatchesForProject(ctx, id); watchErr != nil {
 		return watchErr
 	}
-	// The code the runner sent goes with the project.
 	if snapErr := s.DeleteProjectDiffSnapshots(ctx, id); snapErr != nil {
 		return snapErr
 	}
@@ -634,8 +623,8 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 	return err
 }
 
-// The project dir is tenant input that may contain "--", so split at the last "--task-": a prefix
-// match let deleting "app" remove another workspace's "app--x" worktrees.
+// The project dir is tenant input that may contain "--": split at the last "--task-", since a
+// prefix match would take another workspace's "app--x" worktrees for "app"'s.
 func worktreeOf(entry string) string {
 	i := strings.LastIndex(entry, "--"+taskBranchName(""))
 	if i <= 0 {

@@ -12,7 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/engine"
 )
 
-// What `thulu runner doctor` says about one MCP server, as a run of this machine would see it.
 const (
 	MCPLoaded       = "loaded"
 	MCPNotSelected  = "not_selected"
@@ -32,8 +31,6 @@ type DoctorMCP struct {
 	State  string
 }
 
-// Where the mode came from: runner.json's local_tools, a local_mcp_config from before it, or the
-// default.
 const (
 	ModeFromConfig  = "config"
 	ModeFromLegacy  = "legacy"
@@ -41,33 +38,26 @@ const (
 )
 
 type DoctorReport struct {
-	Config      string
-	Mode        string
-	ModeFrom    string
-	EnvOverride string
-	MCPFile     string
-	MCPs        []DoctorMCP
-	// Why the machine's MCPs could not be listed (claude missing or failing); the rows then come from
-	// runner.json alone.
-	ListErr      string
-	Policy       Policy
-	AllowedTools []string
-	UserSettings bool
-	Memory       MemoryLimits
-	// The work dir and how much it holds ("" when it does not exist yet), and the build cache limit
-	// in MB, zero or less for none.
-	WorkDir         string
-	WorkDirSize     string
-	BuildCacheMaxMB int64
-	// min_free_disk_mb and machine_disk_floor_mb, zero or less for off.
+	Config             string
+	Mode               string
+	ModeFrom           string
+	EnvOverride        string
+	MCPFile            string
+	MCPs               []DoctorMCP
+	ListErr            string
+	Policy             Policy
+	AllowedTools       []string
+	UserSettings       bool
+	Memory             MemoryLimits
+	WorkDir            string
+	WorkDirSize        string
+	BuildCacheMaxMB    int64
 	MinFreeDiskMB      int64
 	MachineDiskFloorMB int64
 }
 
-// How long doctor walks the work dir to measure it.
 var doctorSizeLimit = 20 * time.Second
 
-// Doctor reads the runner's config and asks claude, as a job would, which MCPs this machine has.
 func Doctor(ctx context.Context, configPath string) (DoctorReport, error) {
 	cfg, err := LoadConfig(configPath)
 	if err != nil {
@@ -130,7 +120,6 @@ func Doctor(ctx context.Context, configPath string) (DoctorReport, error) {
 	return rep, nil
 }
 
-// workDirSize measures the work dir; empty when it does not exist yet.
 func workDirSize(dir string) string {
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 		return ""

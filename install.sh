@@ -291,8 +291,8 @@ release_path() {
 	fi
 }
 
-# The API pretty-prints JSON (`"tag_name": "v0.1.0"`), hence the whitespace class.
-# Release fields precede the free-text body, so the first match is the structural one.
+# The API pretty-prints JSON, hence the whitespace class. Release fields precede the free-text
+# body, so the first match is the structural one.
 first_number() { grep -oE "\"$1\"[[:space:]]*:[[:space:]]*[0-9]+" | head -n1 | grep -oE "[0-9]+"; }
 first_string() { grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" | head -n1 | cut -d'"' -f4; }
 
@@ -302,7 +302,6 @@ resolve_release() {
 		TAG="v${VERSION#v}"
 		return
 	fi
-	# Without a token, github.com itself: the API allows 60 anonymous requests an hour per address.
 	if [ -z "$TOKEN" ]; then
 		if [ -n "$VERSION" ]; then
 			TAG="v${VERSION#v}"
@@ -328,8 +327,7 @@ resolve_release() {
 }
 
 asset_id() {
-	# Each line runs from an asset's `{` to its uploader's `}`; the first id is the asset's, the
-	# second the uploader's.
+	# Each line runs from an asset's `{` to its uploader's `}`; the first id is the asset's.
 	_name=$(printf '%s' "$1" | sed 's/[].[^$*\\]/\\&/g')
 	printf '%s' "$ASSETS_JSON" |
 		tr -d '\n\r\t' |
@@ -352,7 +350,6 @@ fetch() {
 		curl -fSL "$_meter" "$WEB/$REPO/releases/download/$TAG/$1" -o "$2"
 		return
 	fi
-	# With a token, the asset API: it also serves a private repository.
 	_asset=$(asset_id "$1") || true
 	[ -n "$_asset" ] || return 1
 	curl -fSL "$_meter" -H "Accept: application/octet-stream" -H "Authorization: Bearer $TOKEN" \
@@ -419,7 +416,7 @@ read_checksum() {
 }
 
 verify_checksum() {
-	[ -s "$TMP/$ASSET.sha256" ] || return 0 # unverified() already said so
+	[ -s "$TMP/$ASSET.sha256" ] || return 0
 	if command -v sha256sum >/dev/null 2>&1; then
 		(cd "$TMP" && sha256sum -c "$ASSET.sha256" >/dev/null) || die "$(msg install.errors.checksum_mismatch)"
 	elif command -v shasum >/dev/null 2>&1; then
@@ -445,8 +442,7 @@ unpack() {
 	esac
 }
 
-# Stage in DEST and rename: a same-directory rename is atomic, so a running octopus keeps its file
-# and nobody runs a half-written one.
+# Stage in DEST and rename: a same-directory rename is atomic, so nobody runs a half-written binary.
 install_binary() {
 	STAGED="$DEST/.$BIN_NAME.install.$$"
 	if ! { cp "$FILE" "$STAGED" && chmod 755 "$STAGED" && mv -f "$STAGED" "$DEST/$BIN_NAME"; }; then
@@ -517,7 +513,7 @@ main() {
 	COSIGN="${OCTOPUS_COSIGN_BIN:-cosign}"
 	SKIP_VERIFY="${OCTOPUS_INSECURE_SKIP_VERIFY:-}"
 	BIN_NAME="thulu"
-	# The release archive still holds the binary as `octopus`.
+	# The release archive holds the binary as `octopus`.
 	ARCHIVE_NAME="octopus"
 	TOKEN="" ASSETS_JSON="" TMP="" STAGED=""
 

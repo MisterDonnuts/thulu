@@ -26,14 +26,10 @@ func TestMain(m *testing.M) {
 	if err := testgit.IsolateHostConfig(); err != nil {
 		panic(err)
 	}
-	// This machine's Claude Code policy and MCPs stay out of the tests: each test that needs them
-	// sets its own.
 	managedSettingsDir = func() string { return "" }
 	managedPlists = func() []string { return nil }
 	userSettingsPath = func() string { return "" }
 	listMCPs = func(context.Context, []string, string) ([]ListedMCP, error) { return nil, nil }
-	// The machine's /tmp and Docker stay out of the tests: a run's end scans both. Runner
-	// subprocesses share the parent's folder through the environment.
 	dockerCmd = "thulu-test-no-docker"
 	if dir := os.Getenv(testTmpRootEnv); dir != "" {
 		tmpRoot = dir
@@ -53,19 +49,13 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// The folder a test binary uses as the machine's /tmp.
 const testTmpRootEnv = "THULU_TEST_TMPROOT"
 
-// helperRunner turns the test binary into `thulu runner run`, for the tests that crash a runner or
-// signal it.
 const helperRunner = "runner"
 
-// runRunner runs a whole runner against the daemon at THULU_TEST_DAEMON, in the work dir
-// THULU_TEST_WORK, with THULU_TEST_ENTRY as every run's script, until a stop signal.
 func runRunner() int {
 	cfg := &Config{DaemonURL: os.Getenv("THULU_TEST_DAEMON"), WorkDir: os.Getenv("THULU_TEST_WORK"),
 		Entrypoint: os.Getenv("THULU_TEST_ENTRY"), Concurrency: 1, ChatConcurrency: 1,
-		// The machine running the tests may be short of memory; these tests are about other things.
 		MinFreeMemoryMB: -1, MachineMemoryFloorMB: -1}
 	ctx, stop := signal.NotifyContext(context.Background(), StopSignals...)
 	defer stop()
@@ -76,8 +66,6 @@ func runRunner() int {
 	return 0
 }
 
-// runHelper sleeps for ten minutes: sleep as it is, ignore-term deaf to SIGTERM, alloc after it
-// takes THULU_TEST_ALLOC_MB of memory (64 by default).
 func runHelper(mode string) {
 	switch mode {
 	case "ignore-term":

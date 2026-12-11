@@ -1,5 +1,4 @@
-// Keys must be literals at the call site: scripts/i18n-guard.test.mjs checks each one exists and
-// every catalog key is used.
+// Keys must be literals at the call site: scripts/i18n-guard.test.mjs checks each one exists.
 
 import { locale, locales, messages, sourceLocale, type Message } from "virtual:octopus-messages";
 
@@ -42,7 +41,7 @@ export function has(key: string): boolean {
   return Object.hasOwn(messages, key);
 }
 
-// Must match the cookie name the daemon reads to pick the dashboard's language.
+// Must match the cookie name the daemon reads.
 export const LOCALE_COOKIE = "octopus_locale";
 
 export function switchLocale(next: string): void {

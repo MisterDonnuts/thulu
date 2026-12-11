@@ -26,7 +26,6 @@ func TestReleaseSettingsRoundTrip(t *testing.T) {
 		t.Errorf("after Update release = %q/%q", got.ReleaseMode, got.ReleaseEnvironment)
 	}
 
-	// A patch that names only the mode keeps the environment.
 	mode = ReleaseAuto
 	if _, err := s.Update(ctx, "p1", Patch{ReleaseMode: &mode}); err != nil {
 		t.Fatalf("Update mode: %v", err)

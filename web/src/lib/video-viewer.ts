@@ -1,9 +1,3 @@
-// The large video viewer: every inline video in a task (markdown, Pruebas results) and on the
-// Pruebas pages is a button that opens the video in a big modal with native controls, and, when the
-// steps of the recording are known, a list of them beside it. Playback carries over both ways: the
-// viewer starts where the inline video stands, and closing leaves the inline video paused where the
-// viewer stopped.
-
 import { t } from "../i18n";
 import { clockLabel } from "./evidence-view";
 import { buttonHTML } from "./ui/button";
@@ -12,31 +6,22 @@ import { icoSvg } from "./ui/icon";
 import { bindModal, modalEl } from "./ui/modal";
 
 export interface VideoChapter {
-  // Seconds into the video.
   start: number;
   title: string;
 }
 
 export interface VideoFrameOptions {
   src: string;
-  // What the viewer's head reads: a file name, or the test case.
   title: string;
-  // Classes on the button that wraps the video, besides vv-frame.
   cls?: string;
-  // Attributes of the <video> itself (class, poster, aria-label...).
   video?: Record<string, string | boolean | undefined>;
-  // <track> elements to put inside the video, already escaped.
+  // <track> elements, inserted as raw HTML: callers escape them.
   tracksHTML?: string;
-  // The round play glyph in the middle; off where the page draws its own play button.
   play?: boolean;
-  // Attributes on the button: data-* hooks of the page.
   attrs?: Record<string, string | boolean | undefined>;
-  // Opened by the delegated listener (default), or by the page's own handler.
   delegated?: boolean;
 }
 
-// The inline video, wrapped in a button: a click anywhere on it, Enter or Space opens the viewer.
-// The video has no controls (a click must not toggle play) and takes no pointer events.
 export function videoFrameHTML(o: VideoFrameOptions): string {
   installVideoViewer();
   const title = o.title.trim() || t("lib.video_viewer.untitled");
@@ -65,10 +50,7 @@ export function videoFrameHTML(o: VideoFrameOptions): string {
   return `<button${attrsHTML(btn)}><video${attrsHTML(video)}>${o.tracksHTML ?? ""}</video>${play}${expand}</button>`;
 }
 
-// ---------- pure helpers ----------
-
-// The chapter a time falls in: the last one that starts at or before it (a hair of slack, since
-// currentTime reads a seek back a fraction early).
+// The 0.001 s slack covers currentTime reading a seek back a fraction early.
 export function chapterAt(chapters: readonly VideoChapter[], sec: number): number {
   let at = -1;
   chapters.forEach((c, i) => {
@@ -77,7 +59,6 @@ export function chapterAt(chapters: readonly VideoChapter[], sec: number): numbe
   return at;
 }
 
-// A VTT track's cues as chapters, in time order, without empty titles.
 export function chaptersFromCues(
   cues: ArrayLike<{ startTime: number; text?: string }> | null | undefined,
 ): VideoChapter[] {
@@ -89,8 +70,6 @@ export function chaptersFromCues(
   return out.sort((a, b) => a.start - b.start);
 }
 
-// Where the inline video should stand after the viewer closes: the viewer's time once it knows
-// the video, else where it was asked to start (a close before the metadata loads keeps the start).
 export function resumeTime(
   viewer: { readyState: number; currentTime: number },
   start: number,
@@ -99,21 +78,13 @@ export function resumeTime(
   return Number.isFinite(now) && now >= 0 ? now : 0;
 }
 
-// ---------- the viewer ----------
-
 export interface OpenVideoOptions {
   src: string;
   title: string;
-  // The inline video it opens from: paused while the viewer plays, and left where the viewer
-  // stopped.
   source?: HTMLVideoElement | null;
-  // Seconds to start at; the inline video's time when absent.
   at?: number;
-  // The steps of the recording; read from the video's VTT track when absent.
   chapters?: VideoChapter[];
-  // Where focus goes back on close.
   opener?: HTMLElement | null;
-  // The inline frames that prev/next walk, and this one's place among them.
   set?: HTMLElement[];
   index?: number;
 }
@@ -149,7 +120,6 @@ let installed = false;
 
 function viewerDom(): ViewerDom {
   if (dom?.overlay.isConnected) return dom;
-  // A router swap replaced the body: build it again.
   dom = null;
   const nav = (dir: "prev" | "next") =>
     buttonHTML({
@@ -196,11 +166,9 @@ function viewerDom(): ViewerDom {
     const at = el.closest<HTMLElement>("[data-vv-at]");
     if (at) seekVideoViewer(Number(at.dataset.vvAt));
   });
-  // Keys stay in the viewer: the page's shortcuts (and its Escape cascade) must not act behind it.
   overlay.addEventListener("keydown", (e) => {
     if (!modal.isOpen()) return;
     e.stopPropagation();
-    // On the video the arrows seek (native controls); elsewhere they walk the set.
     const onVideo = e.target === d.video;
     if (!onVideo && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
       if (state && state.set.length > 1) {
@@ -229,8 +197,6 @@ function lockScroll(on: boolean) {
   }
 }
 
-// The inline video to hand the time back to: the one it opened from, or, when the page drew its
-// list again meanwhile, the inline video now playing the same file.
 function liveSource(s: ViewerState): HTMLVideoElement | null {
   if (s.source?.isConnected) return s.source;
   if (!s.source) return null;
@@ -241,7 +207,6 @@ function liveSource(s: ViewerState): HTMLVideoElement | null {
   );
 }
 
-// Hands the viewer's time back to the inline video, paused there.
 function handBack(d: ViewerDom, s: ViewerState) {
   const time = resumeTime(d.video, s.start);
   const src = liveSource(s);
@@ -250,12 +215,11 @@ function handBack(d: ViewerDom, s: ViewerState) {
     try {
       src.currentTime = time;
     } catch {
-      // A video with no metadata yet takes the time when it loads; nothing to keep otherwise.
+      // Without metadata the video takes the time when it loads.
     }
   }
 }
 
-// Stops playback and unloads the file, so no audio or download goes on after the viewer.
 function unload(d: ViewerDom) {
   d.video.pause();
   d.video.removeAttribute("src");
@@ -299,8 +263,7 @@ function renderChapters(d: ViewerDom, chapters: VideoChapter[]) {
   paintCurrent();
 }
 
-// Marks the step playing now and keeps it in sight inside the list (not scrollIntoView, which
-// would also scroll the page behind).
+// Scrolls the list by hand: scrollIntoView would also scroll the page behind the modal.
 function paintCurrent() {
   const d = dom;
   const s = state;
@@ -321,8 +284,6 @@ function paintCurrent() {
   }
 }
 
-// Copies the inline video's tracks and, when no steps were given, reads them from the first one
-// once it loads.
 function loadTracks(d: ViewerDom, source: HTMLVideoElement | null, wantChapters: boolean) {
   const tracks = source ? [...source.querySelectorAll("track")] : [];
   tracks.forEach((tr, i) => {
@@ -330,7 +291,6 @@ function loadTracks(d: ViewerDom, source: HTMLVideoElement | null, wantChapters:
     d.video.appendChild(copy);
     if (i !== 0 || !wantChapters) return;
     const src = state?.src;
-    // Missing in test DOMs.
     const track = copy.track as TextTrack | undefined;
     copy.addEventListener("load", () => {
       if (state?.src !== src) return;
@@ -341,8 +301,7 @@ function loadTracks(d: ViewerDom, source: HTMLVideoElement | null, wantChapters:
   });
 }
 
-// play() refuses without a gesture on some browsers and is missing in test DOMs: the person then
-// presses play.
+// play() rejects without a user gesture on some browsers and is missing in test DOMs.
 function playQuietly(v: HTMLVideoElement) {
   try {
     const p = v.play() as Promise<void> | undefined;
@@ -361,7 +320,6 @@ export function openVideoViewer(o: OpenVideoOptions): void {
   const d = viewerDom();
   const wasOpen = isVideoViewerOpen();
   if (wasOpen && state) {
-    // Walking the set: the video left behind keeps where it stopped.
     handBack(d, state);
     unload(d);
   }
@@ -394,14 +352,13 @@ export function openVideoViewer(o: OpenVideoOptions): void {
   if (!wasOpen) {
     lockScroll(true);
     d.modal.open();
-    // After openModal's own focus: the video, so Space and the arrows drive playback.
+    // After openModal's own focus, so Space and the arrows drive playback.
     requestAnimationFrame(() => {
       if (state) d.video.focus({ preventScroll: true });
     });
   }
 }
 
-// Seeks the open viewer; false when it is closed.
 export function seekVideoViewer(sec: number): boolean {
   if (!isVideoViewerOpen() || !dom || !Number.isFinite(sec)) return false;
   const v = dom.video;
@@ -415,15 +372,12 @@ export function closeVideoViewer(): void {
   if (isVideoViewerOpen()) dom?.modal.close();
 }
 
-// The frames prev/next walk from this one: the other videos of the same comment or body.
 function setOf(frame: HTMLElement): HTMLElement[] {
   const group = frame.closest("[data-vv-group], .md");
   if (!group) return [frame];
   return [...group.querySelectorAll<HTMLElement>(".vv-frame[data-vv]")];
 }
 
-// Opens the viewer from an inline frame (a .vv-frame), at a time when given. When the viewer is
-// already showing that video, it seeks instead.
 export function openVideoFrame(
   frame: HTMLElement | null | undefined,
   at?: number,
@@ -459,7 +413,6 @@ function step(delta: number) {
   openVideoFrame(next);
 }
 
-// One delegated listener for every frame the builder writes, on any page. Installed on first use.
 export function installVideoViewer(): void {
   if (installed || typeof document === "undefined") return;
   installed = true;
@@ -470,8 +423,8 @@ export function installVideoViewer(): void {
     e.preventDefault();
     openVideoFrame(frame);
   });
-  // Escape closes the viewer before any page cascade sees it: behind it may sit the task drawer,
-  // which the same key would close.
+  // Capture phase: Escape must close the viewer before the page cascade closes the task drawer
+  // behind it.
   document.addEventListener(
     "keydown",
     (e) => {

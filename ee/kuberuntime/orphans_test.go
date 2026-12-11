@@ -59,8 +59,6 @@ func podNames(t *testing.T, client *fake.Clientset, ns string) []string {
 	return out
 }
 
-// A task's teardown finds its pods by label, whoever launched them, and leaves its chats and the
-// pods of other tasks.
 func TestDeleteTaskPodsDeletesOnlyTheTasksRunPods(t *testing.T) {
 	rt, client := newFakeRuntime(t, Config{})
 	ctx := context.Background()
@@ -118,8 +116,6 @@ func TestSweepOrphanAgentPodsDeletesRunsOfGoneTasksAfterTheGrace(t *testing.T) {
 	}
 }
 
-// activeDeadlineSeconds never starts for a pod no node took; the sweep deletes it after its deadline
-// plus the grace and says which one it took.
 func TestSweepUnscheduledPods(t *testing.T) {
 	rt, client := newFakeRuntime(t, Config{})
 	ctx := context.Background()
@@ -146,8 +142,6 @@ func TestSweepUnscheduledPods(t *testing.T) {
 	}
 }
 
-// An env Secret whose pod is gone holds a run's credentials for nothing: the sweep deletes it once it
-// is older than the launch window, and keeps one whose pod lives.
 func TestSweepOrphanEnvSecrets(t *testing.T) {
 	rt, client := newFakeRuntime(t, Config{})
 	ctx := context.Background()

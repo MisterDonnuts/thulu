@@ -21,8 +21,7 @@ type File struct {
 	Body      []byte    `json:"-"`
 }
 
-// ORDER BY path is required: the run bundle archive is written in this order and must be
-// byte-identical across runs.
+// ORDER BY path is required: the run bundle archive must be byte-identical across runs.
 func (s *Store) ListOwner(ctx context.Context, tenant, kind, owner string) ([]File, error) {
 	if err := ValidateKind(kind); err != nil {
 		return nil, err
@@ -103,8 +102,7 @@ func (s *Store) ReadFile(ctx context.Context, tenant, kind, owner, path string) 
 	return f, nil
 }
 
-// The secret scan lives in the store, not the handlers, so every write path (API, importer,
-// restore) gets it.
+// The secret scan lives in the store, not the handlers, so every write path gets it.
 func (s *Store) PutFile(ctx context.Context, tenant, kind, owner, path string, body []byte, actor string) (File, error) {
 	return s.putFile(ctx, tenant, kind, owner, path, body, actor, "")
 }
@@ -176,8 +174,6 @@ func (s *Store) putFileTx(ctx context.Context, tx *sql.Tx, tenant, kind, owner, 
 		return File{}, apperr.Wrap(err, "agentstore.errors.put_file", "kind", kind, "owner", owner, "path", path)
 	}
 
-	// Recorded in the same transaction as the change: a history with holes reads as complete.
-	// Rewriting identical bytes records nothing.
 	if !prev.Valid || prev.String != sha {
 		action := ActionUpdated
 		if !prev.Valid {
@@ -198,7 +194,6 @@ func (s *Store) putFileTx(ctx context.Context, tx *sql.Tx, tenant, kind, owner, 
 		Size: len(body), UpdatedAt: now, UpdatedBy: actor, Body: body}, nil
 }
 
-// The blob stays: other tenants and revisions may still reference it; GCBlobs collects it.
 func (s *Store) DeleteFile(ctx context.Context, tenant, kind, owner, path, actor string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -258,8 +253,6 @@ func (s *Store) ListOwners(ctx context.Context, tenant, kind string) ([]string, 
 		  WHERE tenant_id = ? AND kind = ? ORDER BY owner`, tenant, kind)
 }
 
-// The bundle path uses this to tell whether the store is populated, which lets a daemon roll out
-// before the import has run.
 func (s *Store) CountFiles(ctx context.Context, tenant string) (int, error) {
 	var n int
 	err := s.db.QueryRowContext(ctx, s.rb(
@@ -270,8 +263,6 @@ func (s *Store) CountFiles(ctx context.Context, tenant string) (int, error) {
 	return n, nil
 }
 
-// A blob goes only when no file and no revision references it: it may be the only copy a restore
-// needs.
 func (s *Store) GCBlobs(ctx context.Context) (int64, error) {
 	res, err := s.db.ExecContext(ctx,
 		`DELETE FROM content_blobs b

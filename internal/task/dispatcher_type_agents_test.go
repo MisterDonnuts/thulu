@@ -14,8 +14,6 @@ func TestMissingAgentFollowsTheTaskType(t *testing.T) {
 		{ID: "ship", Label: "Ship", Position: 30},
 		{ID: "shipped", Label: "Shipped", Position: 40, Terminal: true},
 	})
-	// The task types give the ship column different agents: a release task gets shipper, a
-	// feature none; verify has a column default a chore clears.
 	boards := &fakeBoards{def: "board", regs: map[string]stagepkg.Registry{"board": reg},
 		types: map[string][]stagepkg.TaskTypeInfo{"board": {
 			{ID: "feature", Label: "Feature", Default: true, Agents: map[types.Stage]string{"ship": ""}},

@@ -15,7 +15,6 @@ import (
 
 const KindRead = "read"
 
-// The delegations table keeps old write rows; a run that still asks for one gets ErrWriteRemoved.
 const kindWrite = "write"
 
 const (
@@ -51,9 +50,7 @@ var (
 	ErrWorkerInPod         error = apperr.Precondition("tokenopt.errors.worker_in_pod")
 	ErrWorkerNotInPod      error = apperr.Precondition("tokenopt.errors.worker_not_in_pod")
 	ErrWriteRemoved        error = apperr.Invalid("tokenopt.errors.write_removed")
-	// Error code the run's pod reports to finish; the pod also sends ErrTimeout,
-	// tokenopt.errors.upstream_response and tokenopt.errors.empty_answer.
-	ErrCLIFailed error = apperr.Unavailable("tokenopt.errors.cli_failed")
+	ErrCLIFailed           error = apperr.Unavailable("tokenopt.errors.cli_failed")
 )
 
 type File struct {
@@ -212,7 +209,6 @@ func buildBody(t Target, model string, req Request) ([]byte, string, error) {
 				payload["temperature"] = temperature
 			}
 		} else {
-			// Chat Completions clones (vLLM, Ollama, DeepSeek, OpenRouter) read max_tokens.
 			payload["max_tokens"] = maxOut
 			payload["temperature"] = temperature
 		}

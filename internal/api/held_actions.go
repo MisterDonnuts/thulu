@@ -15,13 +15,13 @@ import (
 )
 
 // A delegated chat administers boards and decides for its person, but the writes below wait for
-// that person's "Confirmar" in the chat (holdForConfirmation). Confirming replays the request with
-// the person's session, so the handler sees the person as author and the person-only checks pass.
+// that person's confirmation in the chat (holdForConfirmation). Confirming replays the request with
+// the person's session.
 
 const boardTypesRoute = "/boards/{id}/types"
 
-// What personOnlyWrite refuses every other run, plus the two Testing decisions their handlers keep
-// to a signed-in person. A task's conversation and project uploads stay refused.
+// What personOnlyWrite refuses every other run, plus the two Testing decisions kept to a signed-in
+// person. A task's conversation and project uploads stay refused.
 var heldDecisionRoutes = map[string]bool{
 	"/tasks/{id}/approvals/{aid}/decide":     true,
 	"/tasks/{id}/approvals/{aid}":            true,
@@ -35,8 +35,6 @@ var heldDecisionRoutes = map[string]bool{
 	"/tasks/{id}/test-cases/waive":           true,
 }
 
-// heldFlowsWrite covers deletes that drop a board, a column or an automation, and every write to an
-// agent definition: those change what runs on every task. method is never a read.
 func heldFlowsWrite(method, route string) bool {
 	switch {
 	case method == http.MethodDelete && (route == "/boards/{id}" || route == "/stages/{id}" || route == "/automations/{id}"):
@@ -47,8 +45,7 @@ func heldFlowsWrite(method, route string) bool {
 	return false
 }
 
-// boardTypesHeld holds a change of a board's task types only when it moves tasks to another type or
-// column. It reads the body and puts it back for the handler or holdAction.
+// Reads the body and puts it back for the handler or holdAction.
 func (s *Server) boardTypesHeld(w http.ResponseWriter, r *http.Request) (held, ok bool) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxHeldBody))
 	if err != nil {
@@ -59,9 +56,6 @@ func (s *Server) boardTypesHeld(w http.ResponseWriter, r *http.Request) (held, o
 	return s.boardTypesMoves(r, body) > 0, true
 }
 
-// boardTypesMoves counts the tasks PUT /boards/{id}/types would move. It answers 0 when the request
-// moves none, or when the handler will refuse it anyway (unknown board, bad body, a removed type
-// that holds tasks with no ?move_to).
 func (s *Server) boardTypesMoves(r *http.Request, body []byte) int {
 	id := r.PathValue("id")
 	if s.boards == nil || s.taskStore == nil || !s.boardVisibleToCaller(r, id) {
@@ -224,7 +218,6 @@ func (s *Server) describeHeldDecision(w http.ResponseWriter, r *http.Request, ro
 	return r.Method + " " + r.URL.Path, true
 }
 
-// heldApproval answers 404 for an approval of another task, like deleteTaskApproval.
 func (s *Server) heldApproval(w http.ResponseWriter, r *http.Request, t *task.Task, aid string) (*task.Approval, bool) {
 	a, err := s.taskStore.GetApproval(r.Context(), aid)
 	if err != nil || a.TaskID != t.ID {
@@ -258,7 +251,7 @@ func (s *Server) describeHeldApprovalDecision(w http.ResponseWriter, r *http.Req
 	case task.ApprovalWaived:
 		return i18n.Text("api.chats.labels.held_approval_waive", "approval", a.Label, "title", t.Title), true
 	case task.ApprovalApproved, task.ApprovalPending:
-		// IsDecision turned pending down above.
+		// IsDecision refused pending above.
 	}
 	return i18n.Text("api.chats.labels.held_approval_approve", "approval", a.Label, "title", t.Title), true
 }

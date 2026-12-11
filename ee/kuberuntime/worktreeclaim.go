@@ -22,8 +22,8 @@ import (
 
 const WorktreeClaimPrefix = "octopus-wt-"
 
-// The thulu.dev/task-id label holds the sanitized id; this annotation holds the exact one the
-// sweep asks about.
+// AnnotationOwnerID holds the exact owner id; the thulu.dev/task-id label holds only the sanitized
+// one.
 const AnnotationOwnerID = "thulu.dev/owner-id"
 
 const defaultWorktreeClaimSize = "10Gi"
@@ -43,7 +43,8 @@ type WorktreeClaim struct {
 	WorkspaceID string
 }
 
-// A claim without AnnotationOwnerID carries only the sanitized id, in its name.
+// ClaimOwnerID returns the claim's owner id, or the sanitized id from its name when AnnotationOwnerID
+// is missing.
 func ClaimOwnerID(pvc *corev1.PersistentVolumeClaim) string {
 	if id := pvc.Annotations[AnnotationOwnerID]; id != "" {
 		return id
@@ -51,7 +52,8 @@ func ClaimOwnerID(pvc *corev1.PersistentVolumeClaim) string {
 	return strings.TrimPrefix(pvc.Name, WorktreeClaimPrefix)
 }
 
-// A claim without these labels carries only thulu.dev/plane; only the sweep finds it.
+// WorktreeClaimSelector selects ownerID's worktree claims; a claim without these labels carries only
+// thulu.dev/plane and only the sweep finds it.
 func WorktreeClaimSelector(ownerID string) string {
 	return fmt.Sprintf("%s=%s,%s=%s", LabelManagedBy, managedByValue, LabelTaskID, sanitizeDNS1123(ownerID))
 }
@@ -86,8 +88,8 @@ func buildWorktreeClaim(c WorktreeClaim) *corev1.PersistentVolumeClaim {
 	}
 }
 
-// A terminating claim (a release raced a relaunch) must be waited out and recreated: a pod created
-// against it stays Pending forever.
+// EnsureWorktreeClaim creates the worktree claim, waiting out and recreating a terminating one, since
+// a pod created against it stays Pending forever.
 func EnsureWorktreeClaim(ctx context.Context, client kubernetes.Interface, c WorktreeClaim) error {
 	return ensureClaim(ctx, client, c.Namespace, buildWorktreeClaim(c), claimErrKeys{
 		create:      "kuberuntime.errors.create_worktree_claim",
@@ -129,9 +131,9 @@ func ensureClaim(ctx context.Context, client kubernetes.Interface, ns string, wa
 	}
 }
 
-// Quota refusals fail the launch: the sandbox side would be refused too, so the pod would wait
-// forever.
-// Other errors are only logged; the pod stays Pending until the sandbox side creates the claim.
+// Quota refusals fail the launch, since the sandbox side would be refused too.
+// Other errors are only logged; the pod stays Pending until the sandbox side
+// creates the claim.
 func (r *Runtime) ensureWorktreeClaim(ctx context.Context, ns string, spec LaunchSpec) error {
 	owner := spec.WorktreeOwnerID
 	if owner == "" {
@@ -226,8 +228,8 @@ func ReleaseWorktreeClaims(ctx context.Context, client kubernetes.Interface, own
 	return deleted, nil
 }
 
-// ownerID is the sandbox-root task id: the answer must cover the whole subtask group sharing the
-// claim.
+// ClaimReleasable reports whether ownerID's claim can go; ownerID is the sandbox-root task id, so the
+// answer covers the whole subtask group.
 type ClaimReleasable func(ctx context.Context, ownerID string) (bool, error)
 
 func (r *Runtime) SweepWorktreeClaims(ctx context.Context, releasable ClaimReleasable) (int, error) {

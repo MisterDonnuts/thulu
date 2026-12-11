@@ -42,3 +42,9 @@ regexes = [
 paths = [
   '''docs/.*''',
 ]
+
+[[allowlists]]
+description = "The comment ledger: content hashes next to copies of comments that gitleaks scans in their own files"
+paths = [
+  '''scripts/public/comments-kept''',
+]

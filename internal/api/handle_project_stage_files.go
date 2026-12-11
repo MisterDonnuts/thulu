@@ -36,12 +36,11 @@ type ProjectStageFilesResponse struct {
 	Orphans  []string          `json:"orphans,omitempty"`
 }
 
-// Only these two subdirs; callers never choose an arbitrary path inside the sidecar.
 func validKind(kind string) bool {
 	return kind == "prompts" || kind == "hooks"
 }
 
-// Stage check is shape-only (slug, cannot traverse) so files of a removed stage stay readable and
+// Shape-only stage check (slug, cannot traverse) so files of a removed stage stay readable and
 // deletable.
 func stageFilePath(stageDir, kind, stage string) string {
 	if !validKind(kind) || !types.ValidStageID(stage) {
@@ -54,7 +53,6 @@ func stageFilePath(stageDir, kind, stage string) string {
 	return filepath.Join(stageDir, kind, stage+ext)
 }
 
-// Out-of-scope projects must look exactly like missing ones.
 func (s *Server) projectStageDir(r *http.Request, id string) (string, error) {
 	proj, err := s.projectStore.Get(r.Context(), id)
 	if err != nil {
@@ -73,7 +71,6 @@ func (s *Server) handleListProjectStageFiles(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Use the caller's columns, not the install's: other tenants' column labels must not leak.
 	board := s.visibleCatalog(r)
 
 	sets := []ProjectStageSet{
@@ -168,7 +165,6 @@ func (s *Server) handleWriteProjectStageFile(w http.ResponseWriter, r *http.Requ
 		writeErrKey(w, r, http.StatusBadRequest, "api.projects.errors.invalid_kind_or_stage")
 		return
 	}
-	// Reads and deletes tolerate orphaned stages; writes require the stage to exist.
 	if !s.catalogHas(types.Stage(stageID)) {
 		writeErrKey(w, r, http.StatusBadRequest, "api.projects.errors.unknown_stage", "stage", stageID)
 		return

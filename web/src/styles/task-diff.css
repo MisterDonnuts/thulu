@@ -1,14 +1,12 @@
-/* The task drawer's Cambios tab (lib/diff/). Global because lib/diff/view.ts builds the markup at
-   runtime (COMPONENTS.md, "two-layer rule"). Shared primitives inside it (chip, segmented, badge,
-   button, check, callout, search, skeleton) keep their own look: rules here only place them. */
+/* Global because lib/diff/view.ts builds the markup at runtime. */
 
 .df {
   --df-bar-h: 53px;
   --df-fh-top: var(--df-bar-h);
   --df-view-h: 70vh;
   --df-approve-h: 0px;
-  /* The scroll root's (drawer body's) top and bottom padding, measured by task-tab.ts. Sticky
-     offsets count from inside that padding, so the bars subtract it to meet the drawer's edges. */
+  /* The drawer body's padding, measured by task-tab.ts. Sticky offsets count from inside that
+     padding, so the bars subtract it to meet the drawer's edges. */
   --df-pad-t: 18px;
   --df-pad-b: 40px;
   --df-tree-w: 248px;
@@ -37,7 +35,6 @@
   flex: 1;
 }
 
-/* ---- project chips and range ---- */
 .df-projs {
   display: flex;
   flex-wrap: wrap;
@@ -70,7 +67,6 @@
   margin-top: var(--s-2);
 }
 
-/* Where a runner project's diff comes from: one quiet line above the summary bar. */
 .df-snap {
   display: flex;
   gap: var(--s-2);
@@ -83,7 +79,6 @@
   margin-top: 0;
 }
 
-/* ---- summary bar (sticks to the top of the drawer body) ---- */
 .df-bar {
   position: sticky;
   top: calc(-1 * var(--df-pad-t));
@@ -136,7 +131,6 @@
   flex: none;
 }
 
-/* ---- tree + cards ---- */
 .df-grid {
   display: grid;
   grid-template-columns: var(--df-tree-w) minmax(0, 1fr);
@@ -214,7 +208,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A file's name and its lock: the name truncates, the lock stays visible after it. */
 .df-nmw {
   display: flex;
   align-items: center;
@@ -292,9 +285,8 @@
   margin-left: 0;
 }
 
-/* Phone: a button above the cards opens the tree as a sheet. It and the file headers tuck 1 px
-   under the bar above them: the measured heights are whole pixels, and a rounded-down one left a
-   strip where the code scrolling past showed. */
+/* Tucked 1px under the bar above: the measured heights are whole pixels, and a rounded-down
+   one leaves a strip where scrolling code shows. */
 .df-picker {
   position: sticky;
   top: calc(var(--df-bar-h) - var(--df-pad-t) - 1px);
@@ -330,16 +322,14 @@
 .df-files {
   display: flex;
   flex-direction: column;
-  /* Twice the card's own padding, so each file reads as its own block. */
   gap: var(--s-8);
   min-width: 0;
 }
 .df[data-phone] .df-files {
   gap: var(--s-7);
 }
-/* The card clips to its rounded border, so its sticky header can keep square corners: rounded
-   ones left notches where the code scrolling under a stuck header showed. clip, unlike hidden,
-   makes no scroll container, so the header still sticks to the drawer body. */
+/* The card clips to its rounded border so its sticky header can keep square corners. clip,
+   unlike hidden, makes no scroll container, so the header still sticks to the drawer body. */
 .df-card {
   min-width: 0;
   overflow: clip;
@@ -379,7 +369,7 @@
 .df-card.is-shut .df-tg .ico {
   transform: rotate(-90deg);
 }
-/* Long paths keep their file name: the ellipsis eats the folders on the left. */
+/* direction: rtl puts the ellipsis on the left, so long paths keep their file name. */
 .df-path {
   flex: 0 1 auto;
   min-width: 0;
@@ -495,8 +485,8 @@
   margin: 0 var(--s-1);
   color: var(--fg-4);
 }
-/* Until a file paints, its holder keeps the height its rows will take (task-tab.ts sets
-   --df-est), so painting the cards above a jump target does not push the target away. */
+/* Until a file paints, its holder keeps the height task-tab.ts estimates (--df-est), so
+   painting cards above a jump target does not push the target away. */
 .df-diff:empty {
   min-height: var(--df-est, 0);
 }
@@ -510,8 +500,8 @@
   margin: var(--s-4) var(--s-5) 0;
 }
 
-/* @pierre/diffs: Thulu's colours through the custom properties its theme reads; they inherit
-   into the shadow root (lib/diff/render.ts explains why the theme cannot inject its own CSS). */
+/* @pierre/diffs reads these custom properties, which inherit into its shadow root; see
+   lib/diff/render.ts for why the theme cannot inject its own CSS. */
 .df-diff,
 .df-diff diffs-container {
   --diffs-bg: var(--surface-1);
@@ -523,7 +513,6 @@
   --diffs-header-font-family: var(--font-sans);
   --diffs-font-size: 12px;
   --diffs-line-height: 20px;
-  /* Air above the first and below the last line of each file. */
   --diffs-gap-block: var(--s-4);
   --diffs-foreground: var(--syn-fg);
   --diffs-background: var(--surface-1);
@@ -551,7 +540,6 @@
     "calt" 0;
 }
 
-/* ---- approval bar (sticks to the bottom of the drawer body, edge to edge) ---- */
 .df-approve {
   position: sticky;
   bottom: calc(-1 * var(--df-pad-b));

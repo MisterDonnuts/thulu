@@ -17,8 +17,7 @@ import (
 )
 
 // Without DOCKER_HOST, ask the CLI's current context: Colima and Docker Desktop expose their socket
-// only there,
-// and the SDK alone would dial a missing /var/run/docker.sock.
+// only there, and the SDK alone dials a missing /var/run/docker.sock.
 func OpenDocker() (*client.Client, error) {
 	opts := []client.Opt{client.FromEnv, client.WithAPIVersionNegotiation()}
 	if os.Getenv("DOCKER_HOST") == "" {
@@ -74,7 +73,6 @@ func (i *Install) GCOptions(ctx context.Context, api dockergc.API) (dockergc.Opt
 		Registries:   dockergc.RegistriesFromEnv(getenv),
 		AgentNetwork: strings.TrimSpace(getenv(agentnet.EnvNetwork)),
 	}
-	// A rollback window written by an older updater is still honored until it ends.
 	opts.Rollback, opts.RollbackUntil = dockergc.RollbackFromEnv(getenv)
 	deployDir := filepath.Join(i.Root, "deploy")
 	fallback := strings.ToLower(strings.TrimSpace(getenv("COMPOSE_PROJECT_NAME")))

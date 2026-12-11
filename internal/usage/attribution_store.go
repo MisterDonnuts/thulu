@@ -13,7 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// Matched on the raw log because every engine receives this line and no engine parser knows it.
 var optimizerLine = regexp.MustCompile(`"type"\s*:\s*"octopus\.token_optimizer"\s*,\s*"level"\s*:\s*"([a-z]+)"`)
 
 func TokenOptimizerLevel(logs string) string {
@@ -104,15 +103,11 @@ func (s *Store) delegatedCosts(ctx context.Context, att Attribution) (map[string
 	return out, nil
 }
 
-// The delegations table has no run id; a run's delegations are matched by task, agent, stage and
-// time window.
 type runScope struct {
 	taskID, agent, stage string
 	started, finished    time.Time
 }
 
-// Clock skew: the daemon stamps a delegation when it answers, the collector stamps a session when
-// it reads the log.
 const delegationSlack = time.Minute
 
 func (s *Store) runDelegationCost(ctx context.Context, run runScope) (float64, error) {
@@ -216,8 +211,6 @@ func (s *Store) replaceCalls(ctx context.Context, tx *sql.Tx, sessionID string, 
 	return nil
 }
 
-// Delegations are billed by the worker's provider, not the run's engine, so this category adds to
-// the run's cost instead of being a share of it.
 func (s *Store) replaceBreakdown(ctx context.Context, tx *sql.Tx, sessionID string, att Attribution,
 	delegated map[string]float64, runDelegated float64) error {
 	if _, err := tx.ExecContext(ctx, s.rb(`DELETE FROM session_cost_breakdown WHERE session_id = ?`), sessionID); err != nil {

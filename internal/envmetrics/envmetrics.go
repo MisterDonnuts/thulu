@@ -107,10 +107,11 @@ type Store struct{ db *sql.DB }
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 func (s *Store) DB() *sql.DB        { return s.db }
 
-// Never change: the name keys the migration history, so another one would rerun every migration.
+// Never change: the name keys the migration history.
 const MigrationComponent = "envmetrics"
 
-// A published migration never changes; internal/schema reads this for the migrations lock and lint.
+// Append only: a published migration never changes. internal/schema reads this for the migrations
+// lock and lint.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	migrations := make([]migrate.Migration, 0, 16)
 	migrations = append(migrations, []migrate.Migration{
@@ -363,8 +364,7 @@ func (s *Store) DeleteForEnvironment(ctx context.Context, envID string) error {
 	return deleteDashboardsForEnvironment(ctx, s, envID)
 }
 
-// Last value wins: summing a p95 is meaningless. This is where it differs from usage_daily, which
-// accumulates.
+// Last value wins: summing a p95 is meaningless (usage_daily, unlike this, accumulates).
 func (s *Store) WritePoints(ctx context.Context, pts []Point) error {
 	if len(pts) == 0 {
 		return nil

@@ -18,9 +18,7 @@ type queuedRun struct {
 	Turns      string            `json:"turns,omitempty"`
 	Reason     string            `json:"reason"`
 	ReasonI18n map[string]string `json:"reason_i18n,omitempty"`
-	// Read by the run card, which links each value (room, install, workspace, line) to where it is
-	// set.
-	Wait string `json:"wait"`
+	Wait       string            `json:"wait"`
 
 	triggeredBy string
 }
@@ -91,7 +89,6 @@ func (d *Dispatcher) CancelQueued(ctx context.Context, t *Task, by string) error
 	if ok && q.PrevStatus != "" && RunStatus(q.PrevStatus) != StatusQueued {
 		prev = RunStatus(q.PrevStatus)
 	}
-	// Status first: the wait's own cleanup only resets a task still queued.
 	d.store.casStatus(ctx, t.ID, StatusQueued, prev)
 	d.room.drop(t.ID)
 	d.dropSlotWait(t.ID)
@@ -137,8 +134,6 @@ func (d *Dispatcher) stillQueued(ctx context.Context, taskID string, stage Stage
 	return err == nil && t.Stage == stage && t.Status == StatusQueued
 }
 
-// The queue lives in memory. Call once at startup, before ReconcileQuestions, which reads the
-// statuses this restores.
 func (d *Dispatcher) ResumeQueued(ctx context.Context) {
 	ids, err := d.store.tasksWithStatus(ctx, StatusQueued)
 	if err != nil {

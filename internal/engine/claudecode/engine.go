@@ -58,7 +58,6 @@ func (c *claudeCode) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 		TurnBudget:   true,
 		Pricing:      pricing,
 
-		// Each kind clears the others' env vars so the CLI can't fall back to the wrong credential.
 		Label:            i18n.TCtx(ctx, "engine.labels.claude_code"),
 		Provider:         "anthropic",
 		BaseURLEnv:       "ANTHROPIC_BASE_URL",
@@ -72,13 +71,11 @@ func (c *claudeCode) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 				Clears:  []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"},
 			},
 			{
-				ID:      "oauth",
-				Label:   i18n.TCtx(ctx, "engine.labels.claude_oauth_token"),
-				Prefix:  "sk-ant-oat",
-				EnvVars: []string{"CLAUDE_CODE_OAUTH_TOKEN"},
-				Clears:  []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"},
-				// The OAuth token is bound to the Claude Code client; the gateway cannot present
-				// it.
+				ID:        "oauth",
+				Label:     i18n.TCtx(ctx, "engine.labels.claude_oauth_token"),
+				Prefix:    "sk-ant-oat",
+				EnvVars:   []string{"CLAUDE_CODE_OAUTH_TOKEN"},
+				Clears:    []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"},
 				NoGateway: true,
 				// It bills one person's subscription, so only the installation owner may use it.
 				OwnerOnly: true,
@@ -91,8 +88,7 @@ func (c *claudeCode) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 				Label:     i18n.TCtx(ctx, "engine.labels.anthropic_federation"),
 				Federated: true,
 				EnvVars:   federationVars,
-				// These outrank federation in the CLI's credential order; a leftover one would win
-				// silently.
+				// These outrank federation in the CLI's credential order; a leftover one would silently win.
 				Clears:    []string{"ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"},
 				NoGateway: true,
 			},
@@ -113,8 +109,6 @@ func (c *claudeCode) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 	}
 }
 
-// KubeOAuthOptInEnv lets the installation owner store and use a Claude subscription token
-// (sk-ant-oat) when agents run in Kubernetes.
 const KubeOAuthOptInEnv = "OCTOPUS_KUBE_ALLOW_CLAUDE_OAUTH_TOKEN"
 
 var pricing = []engine.ModelPrice{
@@ -128,9 +122,8 @@ var pricing = []engine.ModelPrice{
 
 const FederationAudience = "https://api.anthropic.com"
 
-// The CLI reads the token from ANTHROPIC_IDENTITY_TOKEN_FILE;
-// images/snippets/engines/claude-code.sh writes this var to disk, points that var at it and unsets
-// this one.
+// The CLI reads the token from ANTHROPIC_IDENTITY_TOKEN_FILE: claude-code.sh writes this var to
+// disk, points that var at it and unsets this one.
 const IdentityJWTEnv = "OCTOPUS_ANTHROPIC_IDENTITY_JWT"
 
 var federationVars = []string{
@@ -141,8 +134,6 @@ var federationVars = []string{
 	"ANTHROPIC_WORKSPACE_ID",
 }
 
-// Names per platform.claude.com/docs/en/manage-claude/wif-reference#environment-variables; the
-// token file is written by the adapter.
 func federationEnv(c engine.FederationConfig, identityToken string) map[string]string {
 	env := map[string]string{}
 	set := func(k, v string) {
@@ -158,11 +149,10 @@ func federationEnv(c engine.FederationConfig, identityToken string) map[string]s
 	return env
 }
 
-// The Google SDK reads a file; images/snippets/engines/claude-code.sh decodes this to disk and sets
+// The Google SDK reads a file: claude-code.sh decodes this to disk and sets
 // GOOGLE_APPLICATION_CREDENTIALS before the CLI starts.
 const VertexKeyFileEnv = "OCTOPUS_VERTEX_CREDENTIALS_B64"
 
-// Env names per code.claude.com/docs/en/amazon-bedrock and …/google-vertex-ai.
 // Absent secrets stay unset so the SDK's default credential chain (instance role, IRSA, workload
 // identity) supplies them.
 func cloudEnv(c engine.CloudConfig) map[string]string {
@@ -192,7 +182,7 @@ func cloudEnv(c engine.CloudConfig) map[string]string {
 	default:
 		return env
 	}
-	// ANTHROPIC_SMALL_FAST_MODEL is deprecated but older CLIs in pinned images still read it.
+	// ANTHROPIC_SMALL_FAST_MODEL is deprecated, but older CLIs in pinned images still read it.
 	set("ANTHROPIC_DEFAULT_HAIKU_MODEL", c.SmallFastModel)
 	set("ANTHROPIC_SMALL_FAST_MODEL", c.SmallFastModel)
 	return env
@@ -217,5 +207,4 @@ func cloudGatewayEnv(c engine.CloudConfig, runToken string) map[string]string {
 	return env
 }
 
-// Default-config instance; the daemon's main() swaps in the configured one via engine.Replace.
 func init() { engine.Register(New(Config{})) }

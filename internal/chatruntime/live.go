@@ -15,15 +15,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// A turn's engine output, line by line, while it runs: what the chat shows live and what a late
-// viewer replays. Each line also lands in the turn's transcript file, read back once the turn ended.
-
-// Bounds what one turn keeps in memory for late viewers; past it they get the transcript's tail
-// from the file once the turn ends.
 const liveTurnMaxBytes = 8 << 20
 
-// One line past this is not published live (it is still written to the transcript): a tool result
-// that size is a file dump the browser has no use for mid-turn.
 const liveLineMaxBytes = 256 << 10
 
 type liveTurn struct {
@@ -62,7 +55,6 @@ func (t *liveTurn) add(line string) {
 	t.wake = make(chan struct{})
 }
 
-// reset drops what an attempt on a dead container printed; the retry prints the turn again.
 func (t *liveTurn) reset() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -109,8 +101,6 @@ func validID(id string) bool {
 	return id != "" && id != "." && id != ".." && filepath.Base(id) == id
 }
 
-// TranscriptPath is where a turn's engine output is kept; "" when the daemon has no data dir or
-// an id cannot name a file.
 func (m *Manager) TranscriptPath(chatID, turnID string) string {
 	if m.dataDir == "" || !validID(chatID) || !validID(turnID) {
 		return ""
@@ -118,8 +108,8 @@ func (m *Manager) TranscriptPath(chatID, turnID string) string {
 	return filepath.Join(m.dataDir, "chats", chatID, "turns", turnID+".jsonl")
 }
 
-// BeginLive opens a turn to viewers before its container exists: a viewer that subscribes while
-// the container starts waits for the first line instead of seeing the turn end.
+// Opens the turn before its container exists, so a viewer that subscribes while the container
+// starts waits for the first line instead of seeing the turn end.
 func (m *Manager) BeginLive(chatID, turnID string) {
 	t := &liveTurn{wake: make(chan struct{})}
 	if path := m.TranscriptPath(chatID, turnID); path != "" {
@@ -150,7 +140,6 @@ func (m *Manager) liveTurn(chatID, turnID string) *liveTurn {
 	return m.live.m[turnKey(chatID, turnID)]
 }
 
-// EndLive closes the turn: viewers get the end, later ones read the transcript file.
 func (m *Manager) EndLive(chatID, turnID string) {
 	m.live.mu.Lock()
 	t := m.live.m[turnKey(chatID, turnID)]
@@ -161,8 +150,6 @@ func (m *Manager) EndLive(chatID, turnID string) {
 	}
 }
 
-// FollowTurn hands emit every line of the turn, live while it runs and from its transcript once it
-// ended, and returns when the turn is over or emit says stop.
 func (m *Manager) FollowTurn(ctx context.Context, chatID, turnID string, emit func(line string) bool) {
 	if t := m.liveTurn(chatID, turnID); t != nil {
 		followLive(ctx, t, emit)
@@ -179,7 +166,6 @@ func (m *Manager) FollowTurn(ctx context.Context, chatID, turnID string, emit fu
 	}
 }
 
-// followLive emits a running turn's lines as they come, until it ends or emit says stop.
 func followLive(ctx context.Context, t *liveTurn, emit func(line string) bool) {
 	from := 0
 	for {
@@ -201,8 +187,6 @@ func followLive(ctx context.Context, t *liveTurn, emit func(line string) bool) {
 	}
 }
 
-// Transcript reads a finished turn's engine output. A turn with no file (older than transcripts,
-// or a daemon without a data dir) is fs.ErrNotExist.
 func (m *Manager) Transcript(chatID, turnID string) ([]string, error) {
 	path := m.TranscriptPath(chatID, turnID)
 	if path == "" {
@@ -226,7 +210,6 @@ func (m *Manager) Transcript(chatID, turnID string) ([]string, error) {
 	return out, nil
 }
 
-// lineWriter splits a stream into lines for sink; Flush hands over a last line without newline.
 type lineWriter struct {
 	sink func(line string)
 	buf  []byte
@@ -238,7 +221,6 @@ func (w *lineWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// feed is Write for callers that hold the whole output already; it cannot fail.
 func (w *lineWriter) feed(p []byte) {
 	w.n += len(p)
 	w.buf = append(w.buf, p...)
@@ -255,7 +237,6 @@ func (w *lineWriter) feed(p []byte) {
 	}
 }
 
-// turnFeed hands each line of a turn to its live feed and, through a pipe, to the engine's parser.
 // The parser drains the pipe to its end, so a write fails only once close ran.
 type turnFeed struct {
 	live   *liveTurn
@@ -291,7 +272,6 @@ func (f *turnFeed) line(line string) {
 	}
 }
 
-// close ends the parser's input and waits for the turn it read.
 func (f *turnFeed) close() *TurnResult {
 	logx.Warn(f.pw.Close(), "chatruntime.log.turn_parse_feed")
 	return <-f.parsed

@@ -456,7 +456,6 @@ func collapse(groups map[string]*group, order []string, buckets []time.Time, tim
 		if timeAxis {
 			sd.Points, all = g.timeline(buckets)
 		} else {
-			// Chronological order matters for AggLast; map iteration order is random.
 			for _, b := range sortedBuckets(g.byBucket) {
 				all = append(all, applyAgg(g.byBucket[b], g.agg))
 			}
@@ -468,8 +467,6 @@ func collapse(groups map[string]*group, order []string, buckets []time.Time, tim
 	return out
 }
 
-// Counters zero-fill only between their first and last observation: the edges were never measured
-// and the newest bucket is still open.
 func (g *group) timeline(buckets []time.Time) ([]*float64, []float64) {
 	points := make([]*float64, len(buckets))
 	all := make([]float64, 0, len(g.byBucket))

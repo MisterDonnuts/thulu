@@ -17,23 +17,14 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// Memory on a runner's machine. Every run has a cap on what its processes take together (the agent
-// CLI and everything it starts, in its process group or out of it); the runner stops its largest run
-// when the machine's available memory drops under a floor; and it claims no new run while the
-// machine has less available than min_free_memory_mb.
-
-// The defaults of the memory settings in runner.json, in MB.
 const (
 	DefaultRunMemoryLimitMB = 4096
 	DefaultMinFreeMemoryMB  = 2048
 	DefaultMachineFloorMB   = 768
 )
 
-// How often a run's watcher adds up the memory of the run's processes, and the runner compares the
-// machine's available memory with its floor.
 var memEvery = 2 * time.Second
 
-// The exit code a run stopped for memory reports, as if the system had killed it.
 const memoryExitCode = 137
 
 // orDefault is v, or def when v is 0. A negative v stays: it turns the check off.
@@ -50,10 +41,6 @@ func (c *Config) machineFloorMB() int64 {
 	return orDefault(c.MachineMemoryFloorMB, DefaultMachineFloorMB)
 }
 
-// runMemoryLimitMB is the cap of a run of spec in MB, zero or less for none. A project's cap in
-// runner.json comes first: the largest among the run's projects, or none when one of them turns it
-// off. Then the daemon's value for the run, never above the machine's run_memory_limit_mb. Then the
-// machine's run_memory_limit_mb.
 func (c *Config) runMemoryLimitMB(spec *runner.JobSpec) int64 {
 	var project int64
 	for i := range spec.Projects {
@@ -74,10 +61,8 @@ func (c *Config) runMemoryLimitMB(spec *runner.JobSpec) int64 {
 	return machine
 }
 
-// withHeapCap adds a V8 heap cap to NODE_OPTIONS for a run capped at limitMB, so a node process that
-// grows fails on its own heap limit before the run's cap stops the whole run. A value that sets one
-// already stays as it is, and so do the other options. A script that runs
-// `node --max-old-space-size=…` keeps its own value: node reads its command line after NODE_OPTIONS.
+// A value that already sets a heap cap stays. A script running `node --max-old-space-size=...`
+// keeps its own value: node reads its command line after NODE_OPTIONS.
 func withHeapCap(opts string, limitMB int64) string {
 	if limitMB <= 0 || strings.Contains(opts, "--max-old-space-size") || strings.Contains(opts, "--max_old_space_size") {
 		return opts
@@ -86,8 +71,6 @@ func withHeapCap(opts string, limitMB int64) string {
 	return strings.TrimSpace(opts + " --max-old-space-size=" + strconv.FormatInt(heap, 10))
 }
 
-// MemoryLimits is what runner.json sets about memory, defaults filled in, in MB. Zero or less means
-// the check is off.
 type MemoryLimits struct {
 	RunMB, MinFreeMB, FloorMB int64
 	Projects                  map[string]int
@@ -98,10 +81,8 @@ func (c *Config) MemoryLimits() MemoryLimits {
 		FloorMB: c.machineFloorMB(), Projects: c.ProjectMemoryLimitMB}
 }
 
-// SizeText is sizeText for the CLI.
 func SizeText(mb int64) string { return sizeText(mb) }
 
-// sizeText writes an amount of MB the way the runner's messages show it: "768 MB", "1.2 GB", "4 GB".
 func sizeText(mb int64) string {
 	if mb < 1024 {
 		return strconv.FormatInt(mb, 10) + " MB" //i18n:ignore a unit, the same in every language
@@ -110,7 +91,6 @@ func sizeText(mb int64) string {
 	return strconv.FormatFloat(gb, 'f', -1, 64) + " GB" //i18n:ignore a unit, the same in every language
 }
 
-// memoryProbe reads how much memory the machine can still give, in MB (memprobe_*.go).
 type memoryProbe interface {
 	AvailableMB() (int64, error)
 }
@@ -122,7 +102,6 @@ func (r *Runner) memory() memoryProbe {
 	return r.mem
 }
 
-// memSampler reads how much memory each process holds, in KB (memprobe_*.go).
 type memSampler interface {
 	sample(ctx context.Context, procs []procInfo) map[procKey]int64
 }
@@ -134,15 +113,11 @@ func (r *Runner) sampler() memSampler {
 	return r.newSampler()
 }
 
-// memStop is why a run's watcher stopped it: the reason the run reports and the message it shows.
 type memStop struct {
 	reason string
 	err    error
 }
 
-// memWatch follows the memory of one run. Over the run's limit (or, in a systemd scope, once the
-// kernel killed one of its processes for it) it kills the whole run. The runner's floor check asks
-// it to kill the run through request.
 type memWatch struct {
 	job     string
 	limitMB int64
@@ -150,8 +125,7 @@ type memWatch struct {
 	sampler memSampler
 	tracker *runTracker
 	scope   *runScope
-	// The run's own log, which gets the kill's lines too.
-	out io.Writer
+	out     io.Writer
 
 	usedKB  atomic.Int64
 	ended   atomic.Bool
@@ -170,7 +144,6 @@ func newMemWatch(job string, limitMB int64, t *runTracker, s memSampler, scope *
 		stopReq: make(chan memStop, 1), quit: make(chan struct{}), done: make(chan struct{})}
 }
 
-// start watches until stop, or until it killed the run.
 func (w *memWatch) start(ctx context.Context) {
 	go func() {
 		defer close(w.done)
@@ -193,13 +166,11 @@ func (w *memWatch) start(ctx context.Context) {
 	}()
 }
 
-// stop ends the watching; a kill under way finishes first.
 func (w *memWatch) stop() {
 	w.quitOnce.Do(func() { close(w.quit) })
 	<-w.done
 }
 
-// request asks the watcher to kill the run; false when a stop is already on its way.
 func (w *memWatch) request(s memStop) bool {
 	if !w.ended.CompareAndSwap(false, true) {
 		return false
@@ -208,20 +179,16 @@ func (w *memWatch) request(s memStop) bool {
 	return true
 }
 
-// ending tells whether the watcher kills, or killed, its run.
 func (w *memWatch) ending() bool { return w.ended.Load() }
 
-// usedMB is what the run's processes held at the last check.
 func (w *memWatch) usedMB() int64 { return w.usedKB.Load() / 1024 }
 
-// result is why the watcher stopped the run; nil when it did not.
 func (w *memWatch) result() *memStop {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.stopped
 }
 
-// check reads the run's memory once and tells whether the run went over its limit.
 func (w *memWatch) check(ctx context.Context) (memStop, bool) {
 	if w.scope != nil {
 		w.usedKB.Store(w.scope.currentKB())
@@ -252,8 +219,7 @@ func (w *memWatch) check(ctx context.Context) (memStop, bool) {
 		"total", sizeText(sum/1024))}, true
 }
 
-// noteKernelKill records a kill the kernel made in the run's scope after the watcher's last check,
-// once the run ended: systemd may have stopped the whole scope before the next check read it.
+// systemd may stop the whole scope before the watcher's next check reads it.
 func (w *memWatch) noteKernelKill(ctx context.Context) {
 	if w.scope == nil || w.result() != nil || !w.scope.killedForMemory(ctx) {
 		return
@@ -267,7 +233,6 @@ func (w *memWatch) noteKernelKill(ctx context.Context) {
 	log.Printf("[runner] %s", i18n.Log("hostrun.log.memory_stop", "job", w.job, "reason", apperr.Text(s.err)))
 }
 
-// kill ends every process of the run, before the run reports.
 func (w *memWatch) kill(ctx context.Context, s memStop) {
 	w.ended.Store(true)
 	w.mu.Lock()
@@ -280,7 +245,6 @@ func (w *memWatch) kill(ctx context.Context, s memStop) {
 	}
 }
 
-// watchMemory starts the run's watcher; out is the run's own log.
 func (j *job) watchMemory(ctx context.Context, scope *runScope, out io.Writer) *memWatch {
 	w := newMemWatch(j.spec.ID, j.memLimit, j.tracker, j.r.sampler(), scope)
 	w.out = out
@@ -289,8 +253,6 @@ func (j *job) watchMemory(ctx context.Context, scope *runScope, out io.Writer) *
 	return w
 }
 
-// memoryFloor stops the largest run whenever the machine's available memory drops under
-// machine_memory_floor_mb, until ctx ends.
 func (r *Runner) memoryFloor(ctx context.Context, every time.Duration) {
 	if r.cfg.machineFloorMB() <= 0 {
 		return
@@ -307,8 +269,6 @@ func (r *Runner) memoryFloor(ctx context.Context, every time.Duration) {
 	}
 }
 
-// checkFloor stops the run holding the most memory when the machine has less available than its
-// floor. One at a time: while a run stops, the next check waits for its memory to come back.
 func (r *Runner) checkFloor() {
 	floor := r.cfg.machineFloorMB()
 	if floor <= 0 {
@@ -341,24 +301,18 @@ func (r *Runner) checkFloor() {
 		"used", sizeText(largest.usedMB()))})
 }
 
-// admission is whether the runner claims runs, as its last memory and disk checks found it.
 type admission struct {
-	mu     sync.Mutex
-	known  bool
-	paused bool
-	// The pause is the disk's: availableMB and minFreeMB are then the disk's free and minimum.
-	disk        bool
-	availableMB int64
-	minFreeMB   int64
-	since       time.Time
-	probeFailed bool
-	// The free disk could not be read once; said in the log once.
+	mu              sync.Mutex
+	known           bool
+	paused          bool
+	disk            bool
+	availableMB     int64
+	minFreeMB       int64
+	since           time.Time
+	probeFailed     bool
 	diskProbeFailed bool
 }
 
-// admit tells whether the runner may claim a run now: not while the disk has less free than
-// min_free_disk_mb, nor while the machine has less memory available than min_free_memory_mb. It
-// logs, and reports to the daemon, only when that changes.
 func (r *Runner) admit() bool {
 	if short, free, minDisk := r.diskShort(); short {
 		r.noteAdmission(true, true, free, minDisk)
@@ -370,7 +324,6 @@ func (r *Runner) admit() bool {
 		diskPaused := r.adm.paused && r.adm.disk
 		r.adm.mu.Unlock()
 		if diskPaused {
-			// The disk came back and memory is not checked: say so once, then report nothing.
 			r.noteAdmission(false, true, 0, 0)
 		}
 		return true
@@ -391,8 +344,6 @@ func (r *Runner) admit() bool {
 	return !paused
 }
 
-// noteAdmission records what admit found: paused or not, whether for the disk, and the free and
-// minimum it compared. It logs and reports to the daemon only a change.
 func (r *Runner) noteAdmission(paused, disk bool, avail, minFree int64) {
 	r.adm.mu.Lock()
 	wasDisk := r.adm.disk
@@ -423,7 +374,6 @@ func (r *Runner) noteAdmission(paused, disk bool, avail, minFree int64) {
 	}
 }
 
-// admissionState is what the runner reports about admit; nil before its first check.
 func (r *Runner) admissionState() *runner.AdmissionState {
 	r.adm.mu.Lock()
 	defer r.adm.mu.Unlock()
@@ -441,7 +391,6 @@ func (r *Runner) admissionState() *runner.AdmissionState {
 	return st
 }
 
-// logMemory says at start what the runner does about memory, and warns about each check turned off.
 func (r *Runner) logMemory() {
 	limit := orDefault(r.cfg.RunMemoryLimitMB, DefaultRunMemoryLimitMB)
 	checks := []struct {
@@ -469,7 +418,6 @@ func (r *Runner) logMemory() {
 	}
 }
 
-// stillRunning is the processes of left that still run as themselves.
 func stillRunning(procs procOS, left []procInfo) []procInfo {
 	var out []procInfo
 	for _, p := range left {

@@ -1,6 +1,3 @@
-// The Cambios tab's markup, built from the shared UI helpers only; task-diff.css places them and
-// styles the df- classes. Pure functions of their arguments: task-tab.ts owns the state.
-
 import { locale, SLOT, t, tParts } from "../../i18n";
 import { fmtBytes } from "../health";
 import { fmtClock, fmtDayClock } from "../time";
@@ -35,8 +32,7 @@ import {
 
 export type DiffRange = "all" | "since";
 
-// "always": Spanish CLDR data leaves 4-digit numbers ungrouped (1048), next to 25.000 in the same
-// bar; the tab groups every count the same way (+1.347 −1.048).
+// "always": Spanish CLDR data leaves 4-digit numbers ungrouped, so every count groups the same way.
 const numFmt = new Intl.NumberFormat(locale, { useGrouping: "always" });
 export function num(n: number, lang?: string): string {
   return lang ? new Intl.NumberFormat(lang, { useGrouping: "always" }).format(n) : numFmt.format(n);
@@ -52,7 +48,6 @@ function codeHTML(text: string): string {
   return `<code class="code-inline">${esc(text)}</code>`;
 }
 
-// tParts with each slot filled by ready-made HTML and the rest escaped.
 function partsHTML(
   key: string,
   params: Record<string, string | number>,
@@ -63,8 +58,6 @@ function partsHTML(
   const parts = tParts(key, marked);
   return parts.map((p, i) => (i % 2 ? (slots[p] ?? "") : esc(p))).join("");
 }
-
-// ---- project chips and range ----
 
 export function projectChipsHTML(
   projects: DiffProject[],
@@ -107,13 +100,10 @@ export function rangeHTML(range: DiffRange, mine: DiffMine | null | undefined): 
     range,
     { size: "sm", label: t("tasks.diff.range.label"), cls: "df-range" },
   ).replace(
-    // The since option carries the number of files, in the warn tone, after its label.
     /(<label[^>]*data-df-since[^>]*>[\s\S]*?<\/span>)(<\/label>)/,
     `$1${countHTML(mine.files, { pill: true, size: "sm", tone: "warn", cls: "df-range-count" })}$2`,
   );
 }
-
-// ---- notices ----
 
 function sameDay(a: Date, b: Date): boolean {
   return (
@@ -162,13 +152,11 @@ export function sinceBannerHTML(
 }
 
 export interface NoticeContext {
-  // Names of the task's other projects that have files.
   others: string[];
   range: DiffRange;
   mineLabel: string;
 }
 
-// The block a project shows instead of files: its error, or why it has none.
 export function projectNoticeHTML(p: DiffProject, ctx: NoticeContext): string {
   const branch = p.head.branch;
   if (p.error?.code === "api.diff.errors.branch_missing") {
@@ -195,7 +183,6 @@ export function projectNoticeHTML(p: DiffProject, ctx: NoticeContext): string {
     });
   }
   if (p.error?.code === "api.diff.errors.snapshots_off") {
-    // A person who may change the project gets the way there; the rest only read why.
     const actions = p.can_edit_project
       ? buttonHTML({
           label: t("tasks.diff.notices.snapshots_off_open"),
@@ -292,8 +279,6 @@ export function rangeNoticesHTML(p: DiffProject, range: DiffRange): string {
   return out;
 }
 
-// Where the diff of a runner project comes from: the run that sent it, and a warning when the task
-// has moved on since.
 export function snapshotHTML(p: DiffProject, now = new Date()): string {
   const s = p.snapshot;
   if (!s || p.error) return "";
@@ -328,8 +313,6 @@ export function loadFailedHTML(message: string): string {
     cls: "df-notice",
   });
 }
-
-// ---- summary bar ----
 
 function sparkHTML(added: number, deleted: number): string {
   const boxes = sparkBoxes(added, deleted)
@@ -376,8 +359,6 @@ export function summaryBarHTML(p: DiffProject, files: DiffFile[], o: BarOptions)
   return `<div class="df-bar">${stat}${refs}<span class="df-sp"></span>${style}${fold}</div>`;
 }
 
-// ---- tree ----
-
 export interface TreeOptions {
   filter: string;
   closedDirs: ReadonlySet<string>;
@@ -394,7 +375,6 @@ export function treeHTML(root: TreeDir, o: TreeOptions): string {
   const q = o.filter.trim().toLowerCase();
   const hit = (f: DiffFile) => !q || f.path.toLowerCase().includes(q);
   const any = (d: TreeDir): boolean => d.files.some(hit) || [...d.dirs.values()].some(any);
-  // A folder's +/− add up the files the filter leaves listed, so they describe what shows below.
   const sums = (d: TreeDir): { added: number; deleted: number } => {
     if (!q) return { added: d.added, deleted: d.deleted };
     let added = 0;
@@ -500,19 +480,14 @@ export function pickerHTML(n: number, inner: string, open: boolean): string {
   );
 }
 
-// ---- file cards ----
-
 export interface CardView {
   open: boolean;
   seen: boolean;
   loading: boolean;
-  // Its path load failed: offer it again instead of retrying on its own.
   failed: boolean;
   range: DiffRange;
-  // The patch came from path mode: there is nothing more to load.
   full: boolean;
   stageLabel: (id: string) => string;
-  // The project's code lives on a runner: what the snapshot left out stays on the machine.
   onMachine?: boolean;
 }
 
@@ -536,7 +511,6 @@ function binaryText(f: DiffFile): string {
   return t("tasks.diff.binary_size", { old: fmtBytes(f.old_size), new: fmtBytes(f.new_size) });
 }
 
-// Why a card is folded, in one sentence; "" when it is folded only because someone folded it.
 export function foldNote(
   f: DiffFile,
   range: DiffRange,
@@ -586,7 +560,6 @@ export function capHTML(f: DiffFile, full: boolean, onMachine = false): string {
   return `<div class="df-cap">${icoSvg("warn", { size: "sm" })}<span class="df-cap-t">${esc(text)}</span>${btn}</div>`;
 }
 
-// What an open card shows under its header.
 export function cardBodyHTML(f: DiffFile, v: CardView): string {
   if (v.loading) return skeletonBodyHTML();
   if (f.patch)
@@ -595,7 +568,6 @@ export function cardBodyHTML(f: DiffFile, v: CardView): string {
       (f.truncated ? capHTML(f, v.full, v.onMachine) : "")
     );
   if (f.binary) return `<div class="df-why">${esc(binaryText(f))}</div>`;
-  // The machine kept it: a path request would get the same answer.
   if (f.omitted === "on_machine" || (v.onMachine && f.omitted === "too_large"))
     return `<div class="df-why"><span class="df-why-t">${esc(foldNote(f, v.range, v.stageLabel, true))}</span></div>`;
   if (v.failed || f.omitted === "too_large" || f.omitted === "budget" || f.truncated)
@@ -608,7 +580,6 @@ export function cardBodyHTML(f: DiffFile, v: CardView): string {
       }) +
       `</div>`
     );
-  // generated or deleted without a patch yet: task-tab.ts loads it.
   return skeletonBodyHTML();
 }
 
@@ -632,8 +603,6 @@ export function cardHTML(f: DiffFile, v: CardView): string {
     cls: "df-seen",
     inputAttrs: { "data-df-seen": "" },
   });
-  // An open card says why it is there only for a locked test that changed: it is why the task
-  // stopped. The other notes explain a fold.
   const note = v.open && !f.locked_changed ? "" : foldNote(f, v.range, v.stageLabel, v.onMachine);
   const shutnote = !note
     ? ""
@@ -659,8 +628,6 @@ export function cardHTML(f: DiffFile, v: CardView): string {
   );
 }
 
-// ---- loading ----
-
 export function loadingHTML(): string {
   const tree = `<div class="df-tree df-tree-ph">${skeletonHTML({ lines: 8 })}</div>`;
   const card =
@@ -671,8 +638,6 @@ export function loadingHTML(): string {
     `<div class="df-files">${card.repeat(3)}</div></div>`
   );
 }
-
-// ---- approval bar ----
 
 export interface PendingApproval {
   id: string;

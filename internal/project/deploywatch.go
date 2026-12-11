@@ -13,9 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// A deploy watch tells Thulu where a project's production deploys show up, so each new one opens a
-// release task without anyone asking. The release agent registers it; the daemon turns it into an
-// automation it owns (automation_id). One per project, source and target.
 var deployWatchMigration = migrate.Migration{ID: 33, SQL: `
 	CREATE TABLE IF NOT EXISTS project_deploy_watches (
 		id               TEXT PRIMARY KEY,
@@ -41,7 +38,6 @@ var deployWatchMigration = migrate.Migration{ID: 33, SQL: `
 		ON project_deploy_watches(project_id, source, target);
 	CREATE INDEX IF NOT EXISTS idx_project_deploy_watch_ws ON project_deploy_watches(workspace_id)`}
 
-// The closed menu of sources. GitHub ones ride webhooks; cloud and http are polled.
 const (
 	WatchGitHubWorkflow   = "github_workflow"
 	WatchGitHubDeployment = "github_deployment"
@@ -49,15 +45,12 @@ const (
 	WatchHTTP             = "http"
 )
 
-// Polling bounds: a shorter interval hammers the customer's endpoint, a longer one finds a deploy a
-// day late.
 const (
 	MinWatchInterval     = 5 * time.Minute
 	MaxWatchInterval     = 24 * time.Hour
 	DefaultWatchInterval = 15 * time.Minute
 )
 
-// Observed states of a polled source.
 const (
 	WatchStateSuccess = "success"
 	WatchStateFailure = "failure"
@@ -66,34 +59,28 @@ const (
 var ErrDeployWatchNotFound error = apperr.NotFound("project.errors.deploy_watch_not_found")
 
 type DeployWatch struct {
-	ID          string `json:"id"`
-	WorkspaceID string `json:"workspace_id"`
-	ProjectID   string `json:"project_id"`
-	Source      string `json:"source"`
-	Target      string `json:"target"`
-	// Seconds between polls; 0 for the webhook sources.
-	IntervalSeconds int `json:"interval_seconds,omitempty"`
-	// Where the release tasks land: the board and task type of the run that registered the watch.
-	BoardID string `json:"board_id"`
-	TypeID  string `json:"type_id,omitempty"`
-	// The automation the daemon generated for this watch and owns.
-	AutomationID string `json:"automation_id,omitempty"`
-	// The agent and task that registered it, or the person who did.
-	CreatedBy     string `json:"created_by,omitempty"`
-	CreatedByTask string `json:"created_by_task,omitempty"`
-	// What the last poll saw (polled sources only).
-	LastState     string     `json:"last_state,omitempty"`
-	LastVersion   string     `json:"last_version,omitempty"`
-	LastError     string     `json:"last_error,omitempty"`
-	LastCheckedAt *time.Time `json:"last_checked_at,omitempty"`
-	LastChangedAt *time.Time `json:"last_changed_at,omitempty"`
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     time.Time  `json:"updated_at"`
+	ID              string     `json:"id"`
+	WorkspaceID     string     `json:"workspace_id"`
+	ProjectID       string     `json:"project_id"`
+	Source          string     `json:"source"`
+	Target          string     `json:"target"`
+	IntervalSeconds int        `json:"interval_seconds,omitempty"`
+	BoardID         string     `json:"board_id"`
+	TypeID          string     `json:"type_id,omitempty"`
+	AutomationID    string     `json:"automation_id,omitempty"`
+	CreatedBy       string     `json:"created_by,omitempty"`
+	CreatedByTask   string     `json:"created_by_task,omitempty"`
+	LastState       string     `json:"last_state,omitempty"`
+	LastVersion     string     `json:"last_version,omitempty"`
+	LastError       string     `json:"last_error,omitempty"`
+	LastCheckedAt   *time.Time `json:"last_checked_at,omitempty"`
+	LastChangedAt   *time.Time `json:"last_changed_at,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 func (w *DeployWatch) Interval() time.Duration { return time.Duration(w.IntervalSeconds) * time.Second }
 
-// Polled reports whether the daemon reads the source on a schedule instead of waiting for a webhook.
 func (w *DeployWatch) Polled() bool { return PolledWatchSource(w.Source) }
 
 func PolledWatchSource(source string) bool { return source == WatchCloud || source == WatchHTTP }
@@ -197,9 +184,6 @@ const deployWatchCols = `id, workspace_id, project_id, source, target, interval_
 	automation_id, created_by, created_by_task, last_state, last_version, last_error,
 	last_checked_at, last_changed_at, created_at, updated_at`
 
-// UpsertDeployWatch stores w, or updates the watch of the same project, source and target. On an
-// update the interval, board, type and author change; the observation and the automation stay.
-// It returns the stored row and whether it was new.
 func (s *Store) UpsertDeployWatch(ctx context.Context, w *DeployWatch) (*DeployWatch, bool, error) {
 	now := time.Now().UTC()
 	var id string
@@ -287,7 +271,6 @@ func (s *Store) deleteDeployWatchesForProject(ctx context.Context, projectID str
 	return err
 }
 
-// DeployObservation is one poll of a watched source.
 type DeployObservation struct {
 	State   string
 	Version string

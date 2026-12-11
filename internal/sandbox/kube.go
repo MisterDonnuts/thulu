@@ -68,16 +68,13 @@ type sbRec struct {
 	token     string
 }
 
-// SandboxPodDeadline is the backstop on a sandbox pod's life: whatever a lost row or a failed
-// remove leaves behind, Kubernetes ends it after this long. A sandbox still in use is recreated by
-// its next exec.
 const SandboxPodDeadline = 24 * time.Hour
 
 const (
 	sandboxContainerName = "sandbox"
 	execAgentAuthEnv     = "OCTOPUS_EXEC_TOKEN"
 	sandboxLabel         = kuberuntime.LabelSandbox
-	podDeleteTimeout     = 2 * time.Minute // Kata pods are slow to unwind.
+	podDeleteTimeout     = 2 * time.Minute
 	podDeletePoll        = 500 * time.Millisecond
 )
 
@@ -102,8 +99,7 @@ type KubeConfig struct {
 
 	CABundle bool
 
-	// Travels in the per-pod Secret, never as literals in the pod spec: proxy URLs can embed
-	// credentials.
+	// Travels in the per-pod Secret, never as literals in the pod spec: proxy URLs can embed credentials.
 	Env map[string]string
 }
 
@@ -179,9 +175,8 @@ func NewKube(client kubernetes.Interface, cfg KubeConfig) *Kube {
 		env:          cfg.Env,
 		//nolint:gosec // G115: ExecPort is bounds-checked to a valid TCP port (1-65535) just above.
 		execPort: int32(cfg.ExecPort),
-		// No client-wide timeout: each Exec bounds its own request (execRequestTimeout).
-		httpc: &http.Client{},
-		pods:  map[string]sbRec{},
+		httpc:    &http.Client{},
+		pods:     map[string]sbRec{},
 	}
 }
 
@@ -232,8 +227,6 @@ func (k *Kube) Create(ctx context.Context, opts CreateOpts) (*CreateResult, erro
 	k.mu.Lock()
 	k.pods[name] = sbRec{namespace: ns, token: token}
 	k.mu.Unlock()
-	// Kubernetes has no host ports: each app port maps to itself, which is what preview_url checks
-	// the port against.
 	exposed := make(map[int]int, len(ports))
 	for _, p := range ports {
 		exposed[int(p)] = int(p)
@@ -247,8 +240,6 @@ func (k *Kube) cacheFor(opts CreateOpts) bool {
 	return k.cacheOn && opts.WorkspaceID != ""
 }
 
-// On failure, start without the cache: a pod naming a claim that does not exist stays Pending
-// forever.
 func (k *Kube) ensureCache(ctx context.Context, ns string, opts CreateOpts) bool {
 	if !k.cacheFor(opts) {
 		return false
@@ -289,9 +280,8 @@ func (k *Kube) ensurePreviewAccess(ctx context.Context, pod *corev1.Pod, taskID 
 }
 
 // Sandbox pods are bare (RestartPolicy=Never, no controller), so an evicted pod is never collected
-// and blocks Create by name.
-// Inspect the existing pod BEFORE writing anything: minting first would overwrite the token of a
-// pod we are about to adopt.
+// and blocks Create by name. Inspect the existing pod before writing anything: minting first would
+// overwrite the token of a pod about to be adopted.
 func (k *Kube) ensurePod(ctx context.Context, ns, name string, opts CreateOpts, cache bool) (string, *corev1.Pod, error) {
 	existing, err := k.client.CoreV1().Pods(ns).Get(ctx, name, metav1.GetOptions{})
 	switch {
@@ -299,8 +289,6 @@ func (k *Kube) ensurePod(ctx context.Context, ns, name string, opts CreateOpts, 
 	case err != nil:
 		return "", nil, apperr.Wrap(err, "sandbox.errors.inspect_existing_pod", "ns", ns, "name", name)
 	default:
-		// A pod without the current sandbox label was made by an older release: no lookup or
-		// network policy selects it any more, so it is replaced instead of adopted.
 		if podUsable(existing) && existing.Labels[sandboxLabel] == sanitizeDNS(opts.TaskID) {
 			if tok := k.execTokenOf(ctx, existing); tok != "" {
 				log.Printf("[sandbox] %s", i18n.Log("sandbox.log.adopting_pod", "ns", ns, "name", name, "phase", existing.Status.Phase))
@@ -312,8 +300,6 @@ func (k *Kube) ensurePod(ctx context.Context, ns, name string, opts CreateOpts, 
 		if err := k.deletePodAndWait(ctx, ns, name); err != nil {
 			return "", nil, err
 		}
-		// Delete the corpse's Secret and Service ourselves: an object rewritten in place keeps its
-		// UID and owner and could still be garbage-collected from under the fresh pod.
 		k.deleteEnvSecret(ctx, ns, name)
 		k.deleteService(ctx, ns, name)
 		kuberuntime.DeleteSandboxPreview(ctx, k.client, ns, name)
@@ -363,7 +349,6 @@ func (k *Kube) deleteEnvSecret(ctx context.Context, ns, pod string) {
 	}
 }
 
-// Waits until the API no longer serves the pod so the following Create cannot race the deletion.
 func (k *Kube) deletePodAndWait(ctx context.Context, ns, name string) error {
 	err := k.client.CoreV1().Pods(ns).Delete(ctx, name, metav1.DeleteOptions{})
 	if err != nil && !apierrors.IsNotFound(err) {
@@ -389,7 +374,6 @@ func podUsable(pod *corev1.Pod) bool {
 	return pod.Status.Phase == corev1.PodRunning || pod.Status.Phase == corev1.PodPending
 }
 
-// Pods created by older daemons carry the token as a literal env value instead of a Secret ref.
 func (k *Kube) execTokenOf(ctx context.Context, pod *corev1.Pod) string {
 	for i := range pod.Spec.Containers {
 		c := &pod.Spec.Containers[i]
@@ -424,9 +408,7 @@ func (k *Kube) recFor(ctx context.Context, podName string) (sbRec, bool) {
 	return rec, ok
 }
 
-// lookupRec finds the pod by its label in any namespace when this daemon has no record of it, as
-// after a restart. A failed List is an error, never "no such pod": the caller would forget a pod
-// that still runs.
+// A failed List is an error, never "no such pod": the caller would forget a pod that still runs.
 func (k *Kube) lookupRec(ctx context.Context, podName string) (sbRec, bool, error) {
 	k.mu.Lock()
 	rec, ok := k.pods[podName]
@@ -451,8 +433,8 @@ func (k *Kube) lookupRec(ctx context.Context, podName string) (sbRec, bool, erro
 	return rec, true, nil
 }
 
-// With a provisioner, failure is fatal: a sandbox runs untrusted tenant code and must not land in
-// an unfenced namespace.
+// With a provisioner, failure is fatal: a sandbox runs untrusted tenant code and must not land in an
+// unfenced namespace.
 func (k *Kube) ensureNamespace(ctx context.Context, ns, workspaceID string) error {
 	if k.provisioner != nil {
 		tenant := ""
@@ -472,7 +454,6 @@ func (k *Kube) ensureNamespace(ctx context.Context, ns, workspaceID string) erro
 		logx.Warn(err, "sandbox.log.ensure_namespace", "ns", ns)
 		return nil
 	}
-	// An existing namespace from an older release may lack the current label.
 	existing, err := nsClient.Get(ctx, ns, metav1.GetOptions{})
 	if err != nil || existing.Labels[kuberuntime.LabelPlane] == "data" {
 		logx.Warn(err, "sandbox.log.ensure_namespace", "ns", ns)
@@ -500,7 +481,6 @@ func (k *Kube) buildPod(name string, opts CreateOpts, cache bool) *corev1.Pod {
 	}
 	automount := false
 	nonRoot := true
-	// Mirrors kuberuntime's agentFSGroup: a fresh PVC mounts root-owned and both pods run non-root.
 	uid := int64(sandboxUID)
 	labels := map[string]string{
 		sandboxLabel:           sanitizeDNS(opts.TaskID),
@@ -515,8 +495,6 @@ func (k *Kube) buildPod(name string, opts CreateOpts, cache bool) *corev1.Pod {
 		mounts = append(mounts, kubeCacheMounts(opts.SnapshotsWritable)...)
 		env = append(env, cacheEnvVars()...)
 	}
-	// OnRootMismatch avoids chowning the cache's hundreds of thousands of files on every sandbox
-	// start.
 	fsGroupPolicy := corev1.FSGroupChangeOnRootMismatch
 	deadline := int64(SandboxPodDeadline / time.Second)
 	pod := &corev1.Pod{
@@ -526,8 +504,6 @@ func (k *Kube) buildPod(name string, opts CreateOpts, cache bool) *corev1.Pod {
 			AutomountServiceAccountToken: &automount,
 			RuntimeClassName:             rc,
 			ActiveDeadlineSeconds:        &deadline,
-			// Numeric non-root uid so restricted Pod Security can verify it; overrides the image's
-			// root user, so apt-get does not work here.
 			SecurityContext: &corev1.PodSecurityContext{
 				SeccompProfile:      &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},
 				RunAsNonRoot:        &nonRoot,
@@ -536,8 +512,6 @@ func (k *Kube) buildPod(name string, opts CreateOpts, cache bool) *corev1.Pod {
 				FSGroup:             &uid,
 				FSGroupChangePolicy: &fsGroupPolicy,
 			},
-			// RWO pins the worktree claim to one node, which co-schedules the agent pod mounting
-			// the same claim (kuberuntime, kubelauncher).
 			Volumes: append([]corev1.Volume{{
 				Name: "workspace",
 				VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
@@ -549,8 +523,7 @@ func (k *Kube) buildPod(name string, opts CreateOpts, cache bool) *corev1.Pod {
 				Image: k.image,
 				Ports: []corev1.ContainerPort{{Name: "exec", ContainerPort: k.execPort}},
 				Env:   env,
-				// Must equal kuberuntime.worktreeMountRoot: sandbox and agent see the same
-				// worktrees at the same paths.
+				// Must equal kuberuntime.worktreeMountRoot: sandbox and agent see the same worktrees at the same paths.
 				VolumeMounts: append([]corev1.VolumeMount{{Name: "workspace", MountPath: "/workspace/projects"}}, mounts...),
 				Resources:    k.resourcesFor(opts),
 				SecurityContext: &corev1.SecurityContext{
@@ -566,7 +539,7 @@ func (k *Kube) buildPod(name string, opts CreateOpts, cache bool) *corev1.Pod {
 
 func (k *Kube) resourcesFor(opts CreateOpts) corev1.ResourceRequirements {
 	memLimit := k.resources.memLimit
-	if opts.MemoryBytes >= 256*1024*1024 { // same floor as the Docker runtime
+	if opts.MemoryBytes >= 256*1024*1024 {
 		memLimit = *resource.NewQuantity(opts.MemoryBytes, resource.BinarySI)
 	}
 	memRequest := k.resources.memRequest
@@ -644,8 +617,6 @@ func (k *Kube) buildSandboxService(pod *corev1.Pod, opts CreateOpts, appPorts []
 	}
 }
 
-// A Service not owned by this pod is replaced: an unowned one (older daemon) would leak, and one
-// owned by a replaced pod is about to be garbage-collected.
 func (k *Kube) ensureService(ctx context.Context, pod *corev1.Pod, opts CreateOpts, appPorts []int32) error {
 	svcs := k.client.CoreV1().Services(pod.Namespace)
 	want := k.buildSandboxService(pod, opts, appPorts)
@@ -726,12 +697,10 @@ func (k *Kube) Exec(ctx context.Context, containerID string, opts ExecOpts) (*Ex
 	}
 	baseURL := fmt.Sprintf("http://%s.%s.svc:%d", containerID, rec.namespace, k.execPort)
 	req := execagent.ExecRequest{
-		Command:   []string{"bash", "-lc", opts.Command},
-		Cwd:       opts.Cwd,
-		Env:       opts.Env,
-		TimeoutMs: opts.TimeoutMs,
-		// opts.Env goes on top of the pod's env, as with `docker exec`; without it a command with
-		// its own env loses HOME, proxy and cache vars.
+		Command:    []string{"bash", "-lc", opts.Command},
+		Cwd:        opts.Cwd,
+		Env:        opts.Env,
+		TimeoutMs:  opts.TimeoutMs,
 		InheritEnv: true,
 		Stdin:      opts.Stdin,
 	}
@@ -769,8 +738,6 @@ func (k *Kube) Alive(ctx context.Context, containerID string) bool {
 	return podUsable(pod)
 }
 
-// Remove reports a pod it could not look up: the manager then keeps the row, evicted, and its GC
-// retries. Only a pod no namespace has is gone.
 func (k *Kube) Remove(ctx context.Context, containerID string) error {
 	rec, ok, err := k.lookupRec(ctx, containerID)
 	if err != nil {
@@ -782,8 +749,6 @@ func (k *Kube) Remove(ctx context.Context, containerID string) error {
 	return k.removePod(ctx, rec.namespace, containerID)
 }
 
-// ListSandboxes lists the sandbox pods of every namespace, row or not, for the manager's orphan
-// sweep. A pod already being deleted is left out.
 func (k *Kube) ListSandboxes(ctx context.Context) ([]ListedContainer, error) {
 	list, err := k.client.CoreV1().Pods("").List(ctx, metav1.ListOptions{LabelSelector: sandboxLabel})
 	if err != nil {
@@ -803,8 +768,6 @@ func (k *Kube) ListSandboxes(ctx context.Context) ([]ListedContainer, error) {
 	return out, nil
 }
 
-// Owner references are best-effort (they may have failed to attach), and an explicit delete frees
-// the names at once.
 func (k *Kube) removePod(ctx context.Context, ns, name string) error {
 	k.mu.Lock()
 	delete(k.pods, name)

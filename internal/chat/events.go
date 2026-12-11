@@ -19,11 +19,9 @@ const (
 	EventTurnFailed    EventType = "turn_failed"
 	EventActionPending EventType = "action_pending"
 	EventActionDecided EventType = "action_decided"
-	// EventQueueChanged carries the messages waiting for the chat's turn (Queue).
-	EventQueueChanged EventType = "queue_changed"
+	EventQueueChanged  EventType = "queue_changed"
 )
 
-// QueuedMessage waits for the chat's running turn to end; it is not stored until it goes out.
 type QueuedMessage struct {
 	ID        string    `json:"id"`
 	Author    string    `json:"author"`
@@ -49,7 +47,6 @@ type Event struct {
 	audience *audience
 }
 
-// For stamps the event with its chat: ids, and who may receive it.
 func (e Event) For(c *Chat) Event {
 	e.ChatID, e.WorkspaceID, e.TaskID = c.ID, c.WorkspaceID, c.TaskID
 	a := audienceOf(c)
@@ -59,7 +56,6 @@ func (e Event) For(c *Chat) Event {
 
 func (e Event) VisibleTo(v Viewer) bool { return e.audience != nil && e.audience.includes(v) }
 
-// Listed is Chat.Listed for the event's chat: what a chat list subscribed to the feed may receive.
 func (e Event) Listed(v Viewer) bool { return e.VisibleTo(v) && !e.audience.shared }
 
 type Bus = syncx.Bus[Event]

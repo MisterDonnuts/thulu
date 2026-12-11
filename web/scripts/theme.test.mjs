@@ -1,18 +1,4 @@
 // @vitest-environment jsdom
-//
-// Light and dark: the guards that keep the two themes whole.
-//
-// 1. tokens.css writes the light theme twice (explicit choice, and "System"
-//    on a light OS). The two bodies must match, and the light theme must
-//    redefine every colour the dark one defines, or a page shows a dark
-//    value on a white page.
-// 2. Every text and control pair meets WCAG AA in the light theme (text
-//    4.5:1, control edges, focus ring and chart marks 3:1), including the
-//    stage colours that come from data and reach labels through
-//    --mix-data-ink. The dark theme is checked for the pairs DESIGN.md says
-//    pass; the ones it lists as known misses are not asserted here.
-// 3. public/boot/theme.js applies the stored choice to <html> and the meta
-//    tags, before a router swap and after it, and follows the system.
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

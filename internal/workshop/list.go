@@ -31,19 +31,16 @@ type Entry struct {
 	Image       string   `json:"image,omitempty"`
 	Engine      string   `json:"engine,omitempty"`
 	Model       string   `json:"model,omitempty"`
-	// Flows: the agents the flow assigns and the boards installed from it.
-	Agents []string `json:"agents,omitempty"`
-	Boards []string `json:"boards,omitempty"`
+	Agents      []string `json:"agents,omitempty"`
+	Boards      []string `json:"boards,omitempty"`
 }
 
 type Detail struct {
 	Entry
-	Files []File `json:"files"`
-	// Flows: the board as it installs, in the reader's locale.
-	Flow *FlowView `json:"flow,omitempty"`
+	Files []File    `json:"files"`
+	Flow  *FlowView `json:"flow,omitempty"`
 }
 
-// boards may be nil: flows then list as available.
 func List(ctx context.Context, st State, boards BoardState, c *Catalog, locale string) ([]Entry, error) {
 	out := []Entry{}
 	flows := c.Flows()

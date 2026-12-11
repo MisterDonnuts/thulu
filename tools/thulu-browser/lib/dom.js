@@ -46,9 +46,6 @@ export async function serializeDOM(page) {
 }
 
 /**
- * The page as a person sees it, for a blind tester: each interactive element (same numbering as
- * serializeDOM, so an index clicks the same element) with its role, its accessible name and its
- * state. No ids, names, classes or paths: only the host a link goes to, when it leaves this one.
  * @returns {Promise<{ n: number, role: string, name: string, value: string, states: string[], host: string }[]>}
  */
 export async function accessibleElements(page) {

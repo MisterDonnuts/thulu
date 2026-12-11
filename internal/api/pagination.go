@@ -7,8 +7,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/listpage"
 )
 
-// Cursor goes in a header so a paginated response stays the same bare JSON array existing clients
-// read.
+// Cursor goes in a header so a paginated response stays the bare JSON array existing clients read.
 const nextCursorHeader = "X-Next-Cursor"
 
 // A bad cursor is a 400, never a restart at page one: a paging client would loop over the first

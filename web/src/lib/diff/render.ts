@@ -1,18 +1,7 @@
-// Paints one file's patch with @pierre/diffs, loaded on demand so the board never pays for it.
-//
-// Under the daemon's CSP (internal/middleware/security.go: script-src 'self', no
-// wasm-unsafe-eval, style-src-elem 'self'):
-// - preferredHighlighter "shiki-js": shiki's JavaScript regex engine, no WASM, no eval.
-// - no worker pool: a blob: worker is blocked; files paint on the main thread as they near the
-//   viewport (task-tab.ts).
-// - colours: the library's core CSS arrives through adoptedStyleSheets, which CSP allows. Its
-//   per-instance theme CSS would be a <style data-theme-css> inside the shadow root, which
-//   style-src-elem 'self' refuses with a console error per file. astro.config.mjs swaps the
-//   library's utils/hostTheme.js for host-theme.ts, which puts that CSS in a constructable sheet
-//   on the same root and never inserts the <style>. task-diff.css also sets every --diffs-*
-//   variable the theme reads on the host (custom properties inherit into the shadow root).
-//   astro dev may pre-bundle the library without the swap; it sends no CSP, so the <style> works
-//   there.
+// Under the daemon's CSP (internal/middleware/security.go: script-src 'self', no wasm-unsafe-eval,
+// style-src-elem 'self'): shiki's JS regex engine instead of WASM, no blob: worker pool, and theme
+// CSS through host-theme.ts, which astro.config.mjs swaps in. astro dev may pre-bundle the library
+// without the swap; it sends no CSP.
 
 import type * as Diffs from "@pierre/diffs";
 
@@ -106,9 +95,6 @@ export class DiffPainter {
     return true;
   }
 
-  // Without the library: the patch as text, under a notice. The chunk almost always failed
-  // because a deploy replaced it while the page was open (the daemon answers 404 for a missing
-  // /_astro/ file), so the notice asks for a reload.
   private plain(holder: HTMLElement, patch: string, warn = true): void {
     holder.innerHTML = (warn ? libFailedHTML() : "") + `<pre class="df-plain">${esc(patch)}</pre>`;
     holder.querySelector(".df-reload")?.addEventListener("click", () => this.reload());

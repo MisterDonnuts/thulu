@@ -1,11 +1,3 @@
-// The Tests tab of a task: which acceptance criteria the cases prove, what a person must bring so
-// the agent can finish (grouped by the kind of need the agent declared, from the daemon's catalog),
-// and each case as one line that opens result first: what happened, how it is tested, and one line of
-// facts with the "More" menu. Everything here reads the structured
-// fields the daemon keeps (criteria, covers, preconditions, needs, tried, writes_data, round); an
-// older task without them falls back to what it has: criteria parsed from the brief, a blocked case
-// with no needs in the "other" row, the round of a run read from the stage moves.
-
 import { t } from "../i18n";
 import { splitBrief } from "./brief";
 import { clockLabel, type Chapter } from "./evidence-view";
@@ -45,8 +37,6 @@ export interface TvAttachment {
   mime_type?: string;
 }
 
-// The summary's bar: one segment per status, as wide as its share of the cases. Not run fills the
-// rest with the track.
 const BAR_GROUPS = ["pass", "fail", "blocked", "queued", "waived"] as const;
 
 export function barSegments(
@@ -66,8 +56,6 @@ function barHTML(cases: readonly TestCase[]): string {
   return cases.length ? `<div class="tv-bar" aria-hidden="true">${segs}</div>` : "";
 }
 
-// ---------- criteria ----------
-
 export interface CriterionLite {
   key: string;
   text: string;
@@ -77,8 +65,6 @@ export interface CriterionLite {
 const CRITERION_LINE =
   /^\s*(?:[-*+]\s+|\d+[.)]\s+)?(?:\[[ xX]\]\s+)?(?:\*\*|__)?(AC-\d+)(?:\*\*|__|\b)\s*[:.)\-–—]?\s*(?:\*\*|__)?\s*(.*)$/;
 
-// The criteria of a task: the daemon's list, or for a task written before it kept one, the AC-n
-// lines of the brief's acceptance-criteria section.
 export function criteriaOf(task: {
   criteria?: CriterionLite[] | null;
   body?: string;
@@ -100,9 +86,6 @@ export function coversOf(c: Pick<TestCase, "covers">): string[] {
   return (c.covers ?? []).filter(Boolean);
 }
 
-// How far the cases that cover a criterion prove it: every one passes (ok), passes with some skipped
-// by a person (waived), some pass (part), one waits for a person or runs again (wait), one fails
-// (fail), none ran yet (untested), no case covers it (none).
 export function criterionState(
   key: string,
   cases: ReadonlyArray<Pick<TestCase, "covers" | "status">>,
@@ -137,8 +120,6 @@ export function criterionStateLabel(s: CriterionState): string {
   }
 }
 
-// ---------- needs ----------
-
 export type NeedAction = "access" | "by_hand" | "skip" | "rerun" | "review_video";
 
 export interface NeedKindEntry {
@@ -151,7 +132,6 @@ export interface NeedKindEntry {
   help?: string;
 }
 
-// The sprite has no glyph for some catalog icons; these stand in.
 const ICON_FALLBACK: Partial<Record<string, string>> = {
   smartphone: "monitor",
   globe: "link",
@@ -176,8 +156,6 @@ export function needIcon(icon: string | undefined): string {
   return SPRITE.has(name) ? name : "help";
 }
 
-// A kind the catalog does not list (an older daemon, a catalog that did not load) still gets a
-// row: it offers testing by hand and skipping, like "other".
 function unknownKind(kind: string): NeedKindEntry {
   return { kind, icon: "help", order: 1000, actions: ["by_hand", "skip"], secrets: false };
 }
@@ -193,7 +171,6 @@ export function newestRuns(c: Pick<TestCase, "runs">): TestCaseRun[] {
   );
 }
 
-// The run that says why the case waits for a person: its newest blocked run.
 export function blockingRun(c: Pick<TestCase, "runs">): TestCaseRun | undefined {
   return newestRuns(c).find((r) => r.verdict === "blocked");
 }
@@ -208,8 +185,6 @@ export interface NeedGroup {
   writesData: number;
 }
 
-// The blocked cases grouped by what a person has to bring. A case with several needs falls in the
-// hardest one to get (lowest catalog order); one without needs (an older agent) falls in "other".
 export function needGroups(
   cases: readonly TestCase[],
   catalog: readonly NeedKindEntry[],
@@ -257,16 +232,11 @@ export function groupActions(k: NeedKindEntry): NeedAction[] {
   return k.actions.filter((a): a is NeedAction => (known as string[]).includes(a));
 }
 
-// The actions that start the column again: "Re-run" and "Give access" (the server stores the access
-// and relaunches the column in one step, and refuses both where no agent would run).
 const RELAUNCHING: readonly string[] = ["access", "rerun"];
 
-// Whether an action can be offered: one that re-runs the column needs a column with an agent.
 export function actionOffered(a: string, canRerun: boolean): boolean {
   return canRerun || !RELAUNCHING.includes(a);
 }
-
-// ---------- rounds ----------
 
 export function runRound(
   r: Pick<TestCaseRun, "round" | "ran_at">,
@@ -296,10 +266,7 @@ export function caseRounds(
   return out;
 }
 
-// ---------- groups of the list ----------
-
 export type CaseGroup = "blocked" | "queued" | "fail" | "pass" | "waived" | "untested";
-// What breaks first, then what waits for a person, then what is on its way; what passed goes last.
 export const CASE_GROUPS: readonly CaseGroup[] = [
   "fail",
   "blocked",
@@ -315,9 +282,6 @@ export function groupOf(s: TestCaseStatus): CaseGroup {
     : "untested";
 }
 
-// The word for a case's status in this tab, the same set its groups and result blocks use (Passed,
-// Failed, Skipped…), for the row icons, round squares, tooltips and the status select of "Change
-// the result by hand".
 export function caseStatusWord(s: TestCaseStatus): string {
   switch (s) {
     case "pass":
@@ -370,12 +334,9 @@ export function stepsOf(c: Pick<TestCase, "steps">): string[] {
     .filter(Boolean);
 }
 
-// The person who skipped a waived case and why: its newest waived run.
 export function waiver(c: Pick<TestCase, "runs">): TestCaseRun | undefined {
   return newestRuns(c).find((r) => r.verdict === "waived");
 }
-
-// ---------- forms ----------
 
 export type HandVerdict = "pass" | "fail" | "waived";
 
@@ -383,11 +344,9 @@ export function verdictNeedsNote(v: HandVerdict, note: string): boolean {
   return v !== "pass" && !note.trim();
 }
 
-// The daemon keeps observed to one short sentence (280 characters) and the detail in note.
+// Must match the daemon's limit on observed; the rest of the text goes in note.
 export const OBSERVED_MAX = 280;
 
-// What a person's note becomes in a run: observed alone when it fits, else its first sentence (cut to
-// OBSERVED_MAX) as observed and the whole text as note, the way thulu-browser records a long one.
 export function personRunFields(text: string): { observed: string; note?: string } {
   const all = text.trim();
   const chars = [...all];
@@ -405,12 +364,9 @@ export interface HandState {
   at: number;
   ticks: Partial<Record<string, number[]>>;
   results: Partial<Record<string, { v: HandVerdict; note: string }>>;
-  // Walking the cases again after every one has a result: the runner shows the case at `at`, with
-  // its result, instead of the summary.
   reviewing?: boolean;
 }
 
-// The summary shows once every case has a result, unless the person went back to review one.
 export function handSummary(h: Pick<HandState, "keys" | "results" | "reviewing">): boolean {
   return handDone(h) && !h.reviewing;
 }
@@ -435,7 +391,6 @@ export interface AccessDraft {
 
 export type AccessProblem = "secret" | "environment" | null;
 
-// Every secret the agent named needs a value, and with secrets an environment to keep them in.
 export function accessProblem(
   names: readonly string[],
   d: AccessDraft,
@@ -450,8 +405,6 @@ export function secretIsHidden(name: string): boolean {
   return /PASS|SECRET|TOKEN|KEY|CODE|PIN/i.test(name);
 }
 
-// ---------- HTML ----------
-
 export interface EnvChoice {
   id: string;
   label: string;
@@ -465,29 +418,18 @@ export interface TestsViewInput {
   visits: readonly Visit[];
   attachments: TvAttachment[];
   environments: EnvChoice[];
-  // The environments are still loading: the access form waits instead of saying there is none.
   environmentsLoading?: boolean;
-  // The thread of the agent's stop, for "See the stop in Comments"; empty when there is none.
   stopThread: string;
   md: (src: string) => string;
   attachmentURL: (id: string) => string;
-  // inSentence: the name goes inside a sentence ("by you"), not at the start of a line.
   authorName: (author: string, inSentence?: boolean) => string;
-  // The agent that wrote the brief's acceptance criteria section; empty when unknown.
   criteriaBy?: string;
-  // The status select and the covered box of "Change the result by hand" (writers only).
   manualHTML: (c: TestCase) => string;
-  // One run in full (the old run card: verdict, author, links, note, evidence, report).
   runHTML: (r: TestCaseRun) => string;
-  // The thumbnails of a run's captures and, when withVideo, its video.
   capturesHTML: (r: TestCaseRun, withVideo: boolean) => string;
-  // The task, and the project its library links go to (its first project; empty when it has none).
   taskId: string;
   projectId: string;
-  // Each test case's link to the library, by test case id; null while unknown (not loaded, or the
-  // fetch failed): rows then carry no tag and nothing is proposed.
   links: Record<string, TaskLibraryLink> | null;
-  // The checks a run's take measured: loading, ready, or null when the run has no take to read.
   checks: (r: TestCaseRun) => ChecksState;
 }
 
@@ -497,23 +439,16 @@ export interface TestsViewState {
   open: ReadonlySet<string>;
   criterion: string;
   criteriaOpen: boolean;
-  // The need form open: "access:<kind>" or "skip:<kind>"; empty when none.
   form: string;
   readOnly: boolean;
-  // Every passed case shows, not only the first three.
   passAll: boolean;
-  // "How it's tested" opened or closed by the person, by case key; a case not in it follows the rule.
   how: ReadonlyMap<string, boolean>;
-  // Cases with "Change the result by hand" open, and with their runs and technical detail open.
   manual: ReadonlySet<string>;
   tech: ReadonlySet<string>;
   hand: HandState | null;
   stageLabel: string;
   canSendBack: boolean;
-  // The task's column has an agent to run again: false on the first and the last columns and on a
-  // column nobody staffs, where "Re-run" and "Give access" (which re-runs it) would start nothing.
   canRerun: boolean;
-  // Add / import / run with an agent, and the notices that go with them.
   toolsHTML: string;
   notesHTML: string;
 }
@@ -538,8 +473,6 @@ function keyChipHTML(c: Pick<TestCase, "key" | "title" | "status">, withStatus =
   return `<button type="button" class="tv-key-chip" data-tv-open="${esc(c.key)}" title="${esc(c.title)}">${withStatus ? stIconHTML(c.status) : ""}<span>${esc(c.key)}</span></button>`;
 }
 
-// Whether re-running the task's column starts an agent: only a working column (not the first, the
-// last or a virtual one) with an agent assigned to the task or to the column's template.
 export function stageReruns(
   stage: { id: string; initial?: boolean; terminal?: boolean; virtual?: boolean } | undefined,
   assigned: Readonly<Record<string, string>> | null | undefined,
@@ -875,7 +808,6 @@ function verdictBarHTML(
   mode: "hand" | "case",
   chosen?: HandVerdict,
 ): string {
-  // In the runner the result already given stays pressed, so walking back shows it.
   const btn = (v: HandVerdict, icon: string, label: string) =>
     buttonHTML({
       label,
@@ -906,8 +838,6 @@ function verdictBarHTML(
     </div>`;
 }
 
-// Where focus goes when the hand runner opens: the case's first step to tick, else its note, else
-// the panel itself.
 export function handFocusTarget(root: ParentNode): HTMLElement | null {
   const panel = root.querySelector<HTMLElement>(".tv-hand");
   if (!panel) return null;
@@ -978,12 +908,8 @@ export function handRunnerHTML(h: HandState, input: Pick<TestsViewInput, "cases"
       </div>`);
 }
 
-// ---------- the library link of a case ----------
-
 export type OriginKind = "library" | "proposed" | "expired" | "discarded";
 
-// Where a case of this task stands with the library: in it (its EV key), proposed and waiting for a
-// person, a proposal that expired, or one a person discarded. No link, no tag.
 export function originOf(
   link: TaskLibraryLink | undefined,
 ): { kind: OriginKind; key: string } | null {
@@ -1015,13 +941,10 @@ function originTagHTML(o: { kind: OriginKind; key: string }): string {
   return `<span class="${tagClasses({ size: "sm", cls: `tv-orig tv-orig-${o.kind}` })}"><span class="tag-label">${esc(ORIGIN_LABEL[o.kind]())}</span>${key}</span>`;
 }
 
-// ---------- checks of a run ----------
-
 export interface TakeCheck {
   label: string;
   expected: string;
   observed: string;
-  // Seconds into the run's video; null when no chapter matches.
   at: number | null;
 }
 
@@ -1037,7 +960,6 @@ interface TakeStep {
   observed?: string;
 }
 
-// Steps that never get a chapter of their own to point a check at.
 const NOT_ACTIONS = new Set(["verify", "note", "beat", "hold", "shot", "viewport", "a11y"]);
 
 // What a step's chapter title carries: its label, else the URL it opens or the name it acts on
@@ -1051,21 +973,12 @@ function stepHint(s: TakeStep): string {
   return (s.key ?? s.text ?? "").trim();
 }
 
-// How a take names the case a verify step checks: by its key ("TC-1", "EV-3", "F3") when one take
-// films several cases, else by a sentence.
 const CASE_KEY = /^[A-Za-z]{1,8}-?\d+$/;
 
 function isCaseKey(s: string): boolean {
   return CASE_KEY.test(s);
 }
 
-// The checks a take measured for one case, each with the minute of the video where it happens.
-// A take that films several cases names each verify step's case by key: only the steps of caseKey
-// count, and when none is its own the case has no measured checks. A take of one case names its
-// checks by sentence and every verify step counts. A check reads as the step's label (the sentence
-// thulu-browser shows as its chapter), else the sentence its case is named by; repeated steps with
-// the same sentence fold into one. The minute is the first chapter, from where the last check
-// landed, whose title names the check, else the chapter of the action right before it.
 export function takeChecks(take: unknown, chapters: readonly Chapter[], caseKey = ""): TakeCheck[] {
   const root = take as { steps?: unknown; take?: { steps?: unknown } } | null;
   const raw = Array.isArray(root?.steps) ? root.steps : root?.take?.steps;
@@ -1122,8 +1035,6 @@ export function takeChecks(take: unknown, chapters: readonly Chapter[], caseKey 
   return out;
 }
 
-// ---------- a case opened ----------
-
 const ROW_GLYPH: Record<CaseGroup, string> = {
   pass: "check",
   fail: "x",
@@ -1133,7 +1044,6 @@ const ROW_GLYPH: Record<CaseGroup, string> = {
   untested: "",
 };
 
-// The row's status circle: filled in the status colour with a light glyph; blocked is "!".
 function rowIconHTML(s: TestCaseStatus): string {
   const g = groupOf(s);
   const label = caseStatusWord(s);
@@ -1145,7 +1055,6 @@ function isPlayable(a: TvAttachment | undefined): a is TvAttachment {
   return !!a && (/^video\//.test(a.mime_type ?? "") || /\.(mp4|webm|mov)$/i.test(a.filename));
 }
 
-// The run's video as a frame that opens the large viewer; its VTT track gives the viewer the steps.
 function videoHTML(c: TestCase, r: TestCaseRun, input: TestsViewInput): string {
   const v = input.attachments.find((a) => a.id === r.video_attachment_id);
   if (!r.video_attachment_id || !isPlayable(v)) return "";
@@ -1161,20 +1070,14 @@ function videoHTML(c: TestCase, r: TestCaseRun, input: TestsViewInput): string {
   });
 }
 
-// The first of these texts that says something, trimmed.
 function firstText(...texts: Array<string | undefined>): string {
   return texts.map((x) => x?.trim() ?? "").find(Boolean) ?? "";
 }
 
-// The newest run whose verdict is the case's status: the run the result block speaks for.
 export function resultRun(c: Pick<TestCase, "runs" | "status">): TestCaseRun | undefined {
   return newestRuns(c).find((r) => r.verdict === c.status);
 }
 
-// The run whose recording the result block shows: the newest run with the case's verdict that has
-// a video, a take or captures still attached. A person who confirms a failure by hand records a run
-// with no recording, and the agent's video of the same failure stays in view. Without any, the
-// result run.
 export function evidenceRun(
   c: Pick<TestCase, "runs" | "status">,
   has: (attachmentId: string) => boolean = () => true,
@@ -1191,7 +1094,6 @@ export function evidenceRun(
   );
 }
 
-// A piece of text as a check would quote it: no surrounding quotes, closing punctuation or case.
 function quotedForm(s: string): string {
   return s
     .trim()
@@ -1200,9 +1102,6 @@ function quotedForm(s: string): string {
     .toLowerCase();
 }
 
-// What an agent recorded as observed, when it reads as a sentence. Raw text (a URL, key=value
-// pairs, a hash, or the values of several checks joined by semicolons) stays in the runs' technical
-// detail. checks are the take's checks, when they have loaded.
 export function readableObserved(
   text: string | undefined,
   checks: readonly TakeCheck[] = [],
@@ -1213,11 +1112,7 @@ export function readableObserved(
   if (/\b[\w.-]+=\S/.test(s)) return "";
   if (/\b[0-9a-f]{12,}\b/i.test(s)) return "";
   if ((s.match(/;/g) ?? []).length >= 2) return "";
-  // A semicolon after a full stop, or before a capital, joins two checks' values ("Name is
-  // required.; Surname is required.", "Email is required; Enter a valid email."): a list, not a
-  // sentence, which would go on in lower case.
   if (/[.!?]\s*;|;\s*\p{Lu}/u.test(s)) return "";
-  // Every piece is a value one of the checks below already quotes.
   if (s.includes(";") && checks.length) {
     const quoted = checks.map((k) => `${k.label}\n${k.observed}`.toLowerCase());
     const parts = s.split(";").map(quotedForm);
@@ -1248,8 +1143,6 @@ function checksHTML(c: TestCase, r: TestCaseRun | undefined, input: TestsViewInp
       ? [{ label: c.expected.trim(), expected: "", observed: "", at: null }]
       : [];
   if (!list.length) return "";
-  // A pass vouches for every check; a failed task run keeps no per-check verdict, so the checks go
-  // unmarked and Expected / Saw above carry the failure.
   const ok = r?.verdict === "pass" || (!r && c.status === "pass");
   const items = list
     .map((k) => {
@@ -1265,7 +1158,6 @@ function checksHTML(c: TestCase, r: TestCaseRun | undefined, input: TestsViewInp
   return `<div class="tv-chk-col">${head}<ul class="tv-chk">${items}</ul></div>`;
 }
 
-// The video (or the captures, when there is no video) beside the checks.
 function evidenceRowHTML(c: TestCase, r: TestCaseRun | undefined, input: TestsViewInput): string {
   const video = r ? videoHTML(c, r, input) : "";
   const media = video || (r?.capture_attachment_ids.length ? input.capturesHTML(r, true) : "");
@@ -1278,8 +1170,6 @@ function resultBlockHTML(tone: "ok" | "danger" | "warn", title: string, sub: str
   return `<div class="tv-res tv-res-${tone}"><h4 class="tv-res-t">${esc(title)}${sub}</h4>${body}</div>`;
 }
 
-// The blocked case's need kind: the hardest one its newest blocked run named, as the needs block
-// groups it.
 function needKindOf(c: TestCase, catalog: readonly NeedKindEntry[]): NeedKindEntry {
   return needGroups([{ ...c, status: "blocked" }], catalog)[0]?.kind ?? unknownKind("other");
 }
@@ -1347,7 +1237,6 @@ function blockedResultHTML(c: TestCase, input: TestsViewInput, state: TestsViewS
   );
 }
 
-// The result first, with one message per status.
 export function resultHTML(c: TestCase, input: TestsViewInput, state: TestsViewState): string {
   const g = groupOf(c.status);
   if (g === "pass" || g === "fail") {
@@ -1404,8 +1293,6 @@ export function resultHTML(c: TestCase, input: TestsViewInput, state: TestsViewS
   return `<p class="tv-res-none">${esc(text)}</p>`;
 }
 
-// "How it's tested" starts open only when the case waits for a person: blocked, or the hand runner
-// is walking it.
 export function howStartsOpen(
   c: Pick<TestCase, "key" | "status">,
   state: Pick<TestsViewState, "hand">,
@@ -1452,7 +1339,6 @@ const PRIORITY_META: Record<TestCase["priority"], () => string> = {
   critical: () => t("lib.tests_view.meta.priority.critical"),
 };
 
-// One square per round the case ran in, the colour of its last result there.
 function roundsHTML(c: TestCase, input: TestsViewInput): string {
   const cells = [...caseRounds(c, input.visits)].sort((a, b) => a[0] - b[0]);
   if (!cells.length) return "";
@@ -1465,8 +1351,6 @@ function roundsHTML(c: TestCase, input: TestsViewInput): string {
   return `<span class="tv-rds"><span>${esc(t("lib.tests_view.meta.rounds"))}</span><span class="tv-rds-sq" role="img" aria-label="${esc(words.join(", "))}">${squares}</span></span>`;
 }
 
-// The "More" menu of a case. Write items are left out for a reader; with nothing left there is no
-// menu.
 export function moreEntries(
   c: TestCase,
   index: number,
@@ -1545,14 +1429,10 @@ function metaHTML(c: TestCase, index: number, input: TestsViewInput, state: Test
   return `<div class="tv-meta">${parts.join("")}${moreHTML(c, index, input, state)}</div>`;
 }
 
-// What the case showed before the redesign, behind "See the runs and the technical detail": the
-// agent's raw text, the full note, the history by round and every run in full.
 function techHTML(c: TestCase, input: TestsViewInput): string {
   const runs = newestRuns(c);
   const last = runs.at(0);
   if (!last) return "";
-  // An agent's run reads "What the agent saw"; a person's verdict by hand, or one sent with an API
-  // key, reads neutral.
   const sawTitle = last.author.startsWith("agent:")
     ? t("lib.tests_view.detail.saw")
     : t("lib.tests_view.detail.seen");
@@ -1620,7 +1500,6 @@ function caseRowHTML(c: TestCase, index: number, input: TestsViewInput, state: T
     </div>`;
 }
 
-// Passed cases past this many fold behind "+ N more cases that passed".
 export const PASS_SHOWN = 3;
 
 export function caseListHTML(input: TestsViewInput, state: TestsViewState): string {
@@ -1676,13 +1555,11 @@ export function caseListHTML(input: TestsViewInput, state: TestsViewState): stri
     </section>`;
 }
 
-// The whole tab: summary, what a person must bring, and the list.
 export function testsViewHTML(input: TestsViewInput, state: TestsViewState): string {
   const summary = input.cases.length ? testsSummaryHTML(input, state) : "";
   return `${summary}${needsBlockHTML(input, state)}${caseListHTML(input, state)}`;
 }
 
-// The tab's count: the cases that wait for a person, else every case.
 export function testsTabCount(cases: ReadonlyArray<Pick<TestCase, "status">>): {
   n: number;
   warn: boolean;
@@ -1691,7 +1568,6 @@ export function testsTabCount(cases: ReadonlyArray<Pick<TestCase, "status">>): {
   return blocked ? { n: blocked, warn: true } : { n: cases.length, warn: false };
 }
 
-// The tab's accessible name, with what its count means.
 export function testsTabName(c: { n: number; warn: boolean }): string {
   if (!c.n) return t("lib.tests_view.tab.plain");
   return c.warn

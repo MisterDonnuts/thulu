@@ -35,37 +35,25 @@ type job struct {
 	wts       map[string]string
 	readOnly  []string
 	checkouts []checkoutState
-	// The job's env for git calls that reach the daemon; built on first use.
-	gitEnv []string
-	// Lets go of the chat a turn holds.
-	unlock func()
+	gitEnv    []string
+	unlock    func()
 	// A clone holds work found nowhere else, so the job's folder stays for the next start to save.
-	keep bool
-	// How the run reaches the machine's own tooling (local_tools, policy).
-	tools runTools
-	// The heads a lock_tests run started from, by project (testlock.go).
-	starts map[string]string
-	// The processes the agent's script started (runtrack.go); nil until it starts.
+	keep    bool
+	tools   runTools
+	starts  map[string]string
 	tracker *runTracker
 	// What was still running after killRun gave up. The run's folder and record stay while it is not
 	// empty, for the next sweep.
-	survivors []procInfo
-	// What the run left outside its folder that the runner kept: new /tmp entries it could not tie
-	// to the run, containers created meanwhile (outside.go).
+	survivors    []procInfo
 	leftWarnings []string
-	// How long the daemon keeps the job without a heartbeat (ClaimResponse.LeaseSeconds).
-	lease time.Duration
+	lease        time.Duration
 	// When the run must be over by the wall clock (runLimit). The heartbeat checks it too: a timer
 	// does not count the time the machine slept.
-	deadline time.Time
-	// The run's tracker, for the janitor, which runs on another goroutine.
+	deadline   time.Time
 	trackerRef atomic.Pointer[runTracker]
-	// The run's memory cap in MB, zero or less for none (memory.go).
-	memLimit int64
-	// The run's memory watcher while the script runs, for the floor check on another goroutine.
-	memRef atomic.Pointer[memWatch]
-	// Why the memory watcher stopped the run; nil when it did not.
-	memStop *memStop
+	memLimit   int64
+	memRef     atomic.Pointer[memWatch]
+	memStop    *memStop
 }
 
 // The runner stops a run this long after the daemon's limit: the daemon's own stop, which says why on
@@ -77,7 +65,6 @@ var (
 	errDaemonLost = errors.New("daemon did not answer the heartbeat") //i18n:ignore context cause, never shown
 )
 
-// stopReason is why the runner stopped the run on its own, from ctx's cause.
 func stopReason(ctx context.Context) string {
 	switch cause := context.Cause(ctx); {
 	case errors.Is(cause, errDeadline):
@@ -112,7 +99,6 @@ func (j *job) execute(ctx context.Context) {
 	defer func() {
 		j.finish(ctx, runnerCtx.Err() != nil, ship, &res)
 		endLease()
-		// The heartbeat ends with the job: none keeps calling the daemon for a job already reported.
 		<-beating
 		j.cleanup(reportCtx)
 	}()
@@ -144,7 +130,6 @@ func (j *job) execute(ctx context.Context) {
 		res.Error = apperr.Text(err)
 		_, _ = fmt.Fprintf(ship, "[runner] %s\n", res.Error)
 	}
-	// A chat turn reads the code and has nothing to save.
 	if spec.ChatTurn() {
 		return
 	}
@@ -169,13 +154,10 @@ func (j *job) execute(ctx context.Context) {
 	}
 }
 
-// The longest a run whose job carries no limit may take: a daemon from before chat turns carried
-// one, or a workspace without a limit. The run's key lives 24 hours (settings.MaxRunMinutesCeiling),
+// Used when the job carries no limit. The run's key lives 24 hours (settings.MaxRunMinutesCeiling),
 // so nothing a run does can succeed after it.
 var fallbackDeadline = 24 * time.Hour
 
-// runLimit is how long the run may take on this machine: deadlineMargin after the daemon's limit, or
-// fallbackDeadline when the job carries none.
 func (j *job) runLimit() time.Duration {
 	if j.spec.DeadlineSeconds <= 0 {
 		return fallbackDeadline
@@ -183,7 +165,6 @@ func (j *job) runLimit() time.Duration {
 	return time.Duration(j.spec.DeadlineSeconds)*time.Second + deadlineMargin
 }
 
-// withDeadline ends ctx once the run's limit passes. Every run has one.
 func (j *job) withDeadline(ctx context.Context) (context.Context, context.CancelFunc) {
 	limit := j.runLimit()
 	// Round(0): the wall clock, which keeps counting while the machine sleeps.
@@ -191,8 +172,6 @@ func (j *job) withDeadline(ctx context.Context) (context.Context, context.Cancel
 	return context.WithTimeoutCause(ctx, limit, errDeadline)
 }
 
-// finish reports how the run ended, after run killed what it started. ctx is the job's own,
-// stopping says the runner is on its way out.
 func (j *job) finish(ctx context.Context, stopping bool, ship *logShipper, res *runner.FinishRequest) {
 	if res.ExitCode == runner.ExitCanceled {
 		res.StopReason = stopReason(ctx)
@@ -272,7 +251,6 @@ func (j *job) prepare(ctx context.Context) error {
 	return j.writeGatesProfile()
 }
 
-// The name the agent finds the project under, and the one /git/ serves it by.
 func mountName(p runner.JobProject) string { return filepath.Base(filepath.Clean("/" + p.Name)) }
 
 func (j *job) linkProject(ctx context.Context, p runner.JobProject) error {
@@ -419,7 +397,6 @@ func (j *job) env() []string {
 		m[engine.LLMSourceEnv] = runner.SourceRunnerLogin
 	}
 	j.tools.env(m)
-	// From the spec or the machine's own environment; a value that caps the heap already stays.
 	if opts := withHeapCap(m["NODE_OPTIONS"], j.memLimit); opts != "" {
 		m["NODE_OPTIONS"] = opts
 	}
@@ -445,8 +422,6 @@ func withJavaTmp(opts, tmp string) string {
 	return strings.TrimSpace(opts + " " + flag)
 }
 
-// How long Wait waits, after a cancel or after bash exits, for a child that still holds the run's
-// output pipe; then it closes the pipe and returns.
 var killGrace = 10 * time.Second
 
 func (j *job) runJob(ctx context.Context, ship io.Writer) (int, error) {
@@ -466,7 +441,6 @@ func (j *job) run(ctx context.Context, stdout, stderr io.Writer) (int, error) {
 		entry = j.r.cfg.Entrypoint
 	}
 	name, args := bash, []string{entry}
-	// With a systemd scope the kernel holds the run's memory cap; otherwise the watcher does.
 	var scope *runScope
 	if j.memLimit > 0 && j.r.scope.ok {
 		scope = newRunScope(j.spec.ID)
@@ -511,7 +485,6 @@ func (j *job) run(ctx context.Context, stdout, stderr io.Writer) (int, error) {
 	cwds, commands := j.memberCwds(context.WithoutCancel(ctx))
 	j.survivors = killRun(context.WithoutCancel(ctx), j.tracker, stderr)
 	if scope != nil {
-		// What the tracker missed is still in the scope's cgroup.
 		scope.kill(context.WithoutCancel(ctx))
 		j.survivors = stillRunning(j.r.procOS(), j.survivors)
 	}
@@ -543,8 +516,6 @@ func (j *job) run(ctx context.Context, stdout, stderr io.Writer) (int, error) {
 	return 0, nil
 }
 
-// memberCwds reads, before killRun stops them, where the run's processes work, and their names: a
-// folder in /tmp that one of them works in is the run's.
 func (j *job) memberCwds(ctx context.Context) (cwds, commands map[int]string) {
 	procs := j.r.procOS()
 	if procs.cwds == nil {
@@ -561,7 +532,6 @@ func (j *job) memberCwds(ctx context.Context) (cwds, commands map[int]string) {
 	return procs.cwds(ctx, pids), commands
 }
 
-// track starts following the processes of the script whose pid is leader.
 func (j *job) track(leader int) *runTracker {
 	kind := "run"
 	if j.spec.ChatTurn() {
@@ -577,9 +547,6 @@ func (j *job) track(leader int) *runTracker {
 	return t
 }
 
-// heartbeat keeps the job's lease. A cancel or a job the daemon no longer holds stops the job; so
-// does a daemon that answers nothing for longer than the lease plus daemonRestartGrace, by the wall
-// clock, so a daemon that never comes back does not leave the run going until its deadline.
 func (j *job) heartbeat(ctx context.Context, stop context.CancelCauseFunc) {
 	t := time.NewTicker(j.every)
 	defer t.Stop()
@@ -600,11 +567,9 @@ func (j *job) heartbeat(ctx context.Context, stop context.CancelCauseFunc) {
 	}
 }
 
-// daemonRestartGrace is how long past the lease the runner keeps a run while the daemon answers
-// nothing. A daemon that starts gives every running job a fresh lease (runner.Store.AdoptRunning), so
-// a restart slower than the lease (an upgrade, an image pull, a pod rescheduled) must not cost the
-// run. A daemon that stayed up and called the job lost answers job_not_held to the first heartbeat
-// that reaches it, which stops the run at once.
+// A starting daemon gives every running job a fresh lease (runner.Store.AdoptRunning), so a restart
+// slower than the lease must not cost the run. A daemon that stayed up answers job_not_held, which
+// stops the run at once.
 var daemonRestartGrace = 5 * time.Minute
 
 type leaseState struct {
@@ -613,12 +578,10 @@ type leaseState struct {
 	failures int
 }
 
-// beat sends one heartbeat and tells whether the job must stop, and why (nil: the daemon said so).
 func (j *job) beat(ctx context.Context, l *leaseState) (bool, error) {
 	if !j.deadline.IsZero() && time.Now().Round(0).After(j.deadline) {
 		return true, errDeadline
 	}
-	// A call that hangs counts as a failed one once the lease is gone.
 	callCtx, cancel := context.WithTimeout(ctx, l.lease)
 	hb, err := j.r.client.Heartbeat(callCtx, j.spec.ID)
 	cancel()
@@ -675,7 +638,6 @@ func (j *job) afterRun(ctx context.Context, code int) ([]runner.PushedBranch, er
 	return pushed, nil
 }
 
-// saveProject commits what the agent left in wt and pushes it when it has to go somewhere.
 func (j *job) saveProject(ctx context.Context, p runner.JobProject, wt, msg string, push bool) (*runner.PushedBranch, error) {
 	// A Thulu project's clone goes with the job, so its HEAD is saved wherever the agent left it.
 	if ok, head := onTaskBranch(ctx, wt, p.Branch); !ok && !p.FromDaemon() {
@@ -700,8 +662,6 @@ func (j *job) saveProject(ctx context.Context, p runner.JobProject, wt, msg stri
 	return &runner.PushedBranch{ProjectID: p.ID, Branch: p.Branch, Commit: commit, Remote: remote}, nil
 }
 
-// sendResult pushes a Thulu project's work to the daemon. Work that does not get there waits in the
-// mirror for the task's next job; a clone holding work that is in neither place keeps the job's folder.
 func (j *job) sendResult(ctx context.Context, p runner.JobProject, wt string, commitErr error) (*runner.PushedBranch, error) {
 	err := commitErr
 	if err == nil {
@@ -724,13 +684,10 @@ func (j *job) sendResult(ctx context.Context, p runner.JobProject, wt string, co
 
 const reportAttempts = 6
 
-// The wait after the first failed report; it doubles after each one.
 var reportBackoff = time.Second
 
-// How long each call of a quick report may take: one try, no retry.
 var quickReportTimeout = 10 * time.Second
 
-// report sends the run's outputs and its end. quick makes each call one try of quickReportTimeout.
 func (j *job) report(ctx context.Context, res runner.FinishRequest, quick bool) {
 	attempts := reportAttempts
 	call := func(f func(context.Context) error) func() error {
@@ -777,8 +734,6 @@ func (j *job) report(ctx context.Context, res runner.FinishRequest, quick bool) 
 	log.Printf("[runner] %s", i18n.Log("hostrun.log.job_finished", "job", j.spec.ID, "code", res.ExitCode))
 }
 
-// retry returns the last error once the attempts run out. A job the daemon no longer holds is not
-// an error: nobody waits for its report.
 func retry(ctx context.Context, attempts int, f func() error, what, jobID string) error {
 	wait := reportBackoff
 	var err error
@@ -847,7 +802,6 @@ func (j *job) removedAgain(ctx context.Context) {
 	logx.Warn(os.RemoveAll(j.root), "hostrun.log.remove_failed", "path", j.root)
 }
 
-// dropRecord removes the job's record and pid file once nothing of the run is left running.
 func (j *job) dropRecord() {
 	if j.tracker == nil || len(j.survivors) > 0 {
 		return

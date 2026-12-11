@@ -1,6 +1,3 @@
-// Biblioteca: the project's library cases grouped by feature, with search, a "No pasan" filter, the
-// features' own menu, and a multi-select whose action bar puts cases in collections or runs them.
-
 import { t } from "../../../i18n";
 import {
   createFeature,
@@ -43,7 +40,6 @@ export function filterOf(p: URLSearchParams): LibraryFilter {
   return f === "failing" || f === "archived" ? f : "all";
 }
 
-// A state word for an environment mark's title: "Staging: falla", "Producción: no corre".
 const ENV_STATE: Record<Outcome | "none" | "off", () => string> = {
   pass: () => t("tests.library.env_state.pass"),
   fail: () => t("tests.library.env_state.fail"),
@@ -74,7 +70,6 @@ export interface LibraryView {
   now?: Date;
 }
 
-// "Prod" when the project has one production environment; otherwise its own name.
 export function envShort(env: EnvRef, all: EnvRef[]): string {
   if (env.is_production && all.filter((e) => e.is_production).length === 1)
     return t("tests.common.env.prod_short");
@@ -235,7 +230,6 @@ function featureHeadHTML(f: LibraryFeature, ids: string[], v: LibraryView): stri
   );
 }
 
-// What deleting a feature does to its cases; a feature without cases has nothing to move.
 export function deleteMessage(count: number): string {
   return count
     ? t("tests.library.feature.delete_message", { count })
@@ -343,7 +337,6 @@ export function chipsHTML(d: LibraryResponse, filter: LibraryFilter): string {
 
 export function toolbarHTML(v: Pick<LibraryView, "projectId" | "q" | "canWrite">): string {
   const viewer = v.canWrite ? undefined : t("tests.common.viewer");
-  // Features belong to a project: cases without one get no "Nueva funcionalidad".
   const newFeature =
     v.projectId === "none"
       ? ""
@@ -383,7 +376,6 @@ export function toolbarHTML(v: Pick<LibraryView, "projectId" | "q" | "canWrite">
 export function selectionBarHTML(n: number, canRun: boolean, runTitle?: string): string {
   if (!n) return "";
   const actions =
-    // The action bar draws the menu caret of an aria-haspopup button itself.
     buttonHTML({
       label: t("tests.common.cols_menu.label"),
       variant: "primary",
@@ -405,8 +397,6 @@ export function selectionBarHTML(n: number, canRun: boolean, runTitle?: string):
   });
 }
 
-// How far above the window's bottom the toast stack must start so it clears the selection bar:
-// the distance from the bar's top to the bottom edge. Zero when the bar is out of the window.
 export function barLift(bar: { top: number; bottom: number }, viewportHeight: number): number {
   if (bar.bottom <= 0 || bar.top >= viewportHeight) return 0;
   return Math.max(0, Math.round(viewportHeight - bar.top));
@@ -415,8 +405,6 @@ export function barLift(bar: { top: number; bottom: number }, viewportHeight: nu
 function allRows(d: LibraryResponse): LibraryCaseRow[] {
   return [...d.features.flatMap((f) => f.cases), ...d.no_feature];
 }
-
-// ---------------------------------------------------------------- mount
 
 function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   let filter = filterOf(ctx.route.params);
@@ -483,7 +471,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     }
   }
 
-  // A pick only changes boxes, row tints and the bar: the list keeps its focus.
   function paintSelection(): void {
     for (const row of list.querySelectorAll<HTMLElement>("[data-tp-row]")) {
       const on = sel.has(row.dataset.tpRow ?? "");
@@ -517,8 +504,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     measureLift();
   }
 
-  // The toast stack follows the bar's real top: its height changes when it wraps, and its place
-  // when the list ends and it stops riding the window's bottom.
   let liftFrame = 0;
   let barObserver: ResizeObserver | null = null;
   function measureLift(): void {
@@ -566,7 +551,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     }
   }
 
-  // The URL carries filter and q; onRoute reloads when they change.
   function setParams(next: { filter?: LibraryFilter; q?: string }): void {
     const f = next.filter ?? filter;
     const text = (next.q ?? q).trim();

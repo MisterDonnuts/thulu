@@ -18,8 +18,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// pusher commits to a clone of the project's remote and pushes main, the way a merge on the forge
-// would land.
 type pusher struct {
 	t   *testing.T
 	dir string
@@ -84,7 +82,6 @@ func getDeployContents(t *testing.T, h http.Handler, token, path string) (int, d
 	return w.Code, v
 }
 
-// A project on GitHub with a credential is answered by the compare API, never the clone.
 func TestDeployContents_GitHub(t *testing.T) {
 	const deployed = "9f2c1e7"
 	var mu sync.Mutex
@@ -140,8 +137,6 @@ func TestDeployContents_GitHub(t *testing.T) {
 	}
 }
 
-// From the daemon's clone (the project's remote is not on GitHub), with a two-repo task, a task
-// that merged elsewhere, one with no merge, and one still in review.
 func TestDeployContents_LocalGit(t *testing.T) {
 	e := newMergeEnv(t)
 	token, wsID := mintWorkspaceUser(t, e.srv, "deploy@test.com", "Deploy")
@@ -234,8 +229,6 @@ func TestDeployContents_LocalGit(t *testing.T) {
 	}
 }
 
-// The cap counts only the tasks that qualify: tasks in a stage of the same name on a board where it
-// is not the merge_target must not use it up before the filter drops them.
 func TestDeployCandidates_CapAppliesAfterTheBoardFilter(t *testing.T) {
 	e := newMergeEnv(t)
 	ctx := t.Context()
@@ -256,7 +249,6 @@ func TestDeployCandidates_CapAppliesAfterTheBoardFilter(t *testing.T) {
 		}
 		return tk
 	}
-	// Listed newest first: the one that counts is the oldest.
 	want := mk(mtBoard)
 	for range deployContentsMax + 1 {
 		mk(other)

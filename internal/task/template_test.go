@@ -13,8 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testpg"
 )
 
-// This package cannot use internal/schema/schematest (it imports this one), so the template is the
-// task store's alone.
 func newTaskDB(t *testing.T) *sql.DB {
 	t.Helper()
 	key, err := taskTemplateKey()
@@ -40,8 +38,6 @@ var taskTemplateKey = sync.OnceValues(func() (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 })
 
-// Opens the store twice, as two boots would: a guarded migration that qualifies only after an
-// earlier one ran lands in the template.
 func buildTaskTemplate(_ context.Context, db *sql.DB) error {
 	for range 2 {
 		if _, err := NewStore(db, ""); err != nil {

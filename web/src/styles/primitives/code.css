@@ -1,6 +1,6 @@
-/* Depends only on tokens.css, base.css and button.css: the login page imports it without Layout. */
+/* Depends only on tokens.css, base.css and button.css: the login page imports it without
+   Layout. */
 
-/* Global: the pollers in lib/llm-profiles.ts write it. */
 .code-inline {
   padding: 1px 5px;
   background: var(--surface-4);

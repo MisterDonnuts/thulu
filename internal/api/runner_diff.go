@@ -12,14 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// POST /runner/v1/jobs/{id}/diff: a project's diff at the end of a run on a machine
-// (project.DiffSnapshot), for the Cambios tab of a project whose code lives there.
-//
-// Taken only from the runner holding the job, for a project the job marked (DiffSnapshot) and whose
-// show_changes is still on now: an owner who turned it off after the job was queued gets nothing
-// stored. A range must be one the job asked for.
-
-// The gzip body the daemon reads; inflated, project.DecodeDiffSnapshot caps it again.
 const maxDiffUpload = project.MaxDiffSnapshotBytes
 
 func (s *Server) handleRunnerDiff(w http.ResponseWriter, r *http.Request) {
@@ -45,7 +37,6 @@ func (s *Server) handleRunnerDiff(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// checkRunnerDiff returns where the snapshot is stored, or why it is refused.
 func (s *Server) checkRunnerDiff(ctx context.Context, j *runner.Job, snap *project.DiffSnapshot) (project.DiffSnapshotMeta, error) {
 	i := slices.IndexFunc(j.Spec.Projects, func(p runner.JobProject) bool { return p.ID == snap.ProjectID })
 	if i < 0 || !j.Spec.Projects[i].DiffSnapshot {
@@ -75,8 +66,6 @@ func (s *Server) checkRunnerDiff(ctx context.Context, j *runner.Job, snap *proje
 		InstanceID: j.InstanceID, CreatedAt: time.Now().UTC()}, nil
 }
 
-// approvalDiffFroms is runnerLauncher.diffFrom: per project, the commits the approvals of the task
-// and of its root recorded, newest decision first, at most runner.MaxDiffFrom each.
 func (s *Server) approvalDiffFroms(ctx context.Context, t *task.Task) map[string][]string {
 	ids := []string{t.ID}
 	if root := t.SandboxRootID(); root != t.ID {

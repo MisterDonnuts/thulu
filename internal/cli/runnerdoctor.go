@@ -48,8 +48,6 @@ var (
 	}
 )
 
-// RunnerDoctor prints what a run on this machine gets: the local_tools mode and the MCPs it
-// resolves to, the Claude Code policy, the versions of every copy of Thulu, and the service.
 func RunnerDoctor(ctx context.Context, out io.Writer, config string) error {
 	rep, err := runnerDoctor(ctx, config)
 	if err != nil {
@@ -137,7 +135,6 @@ func RunnerDoctor(ctx context.Context, out io.Writer, config string) error {
 	return nil
 }
 
-// printMemory says what the runner does about memory, as runner.json sets it.
 func printMemory(out io.Writer, m hostrun.MemoryLimits) {
 	say := func(key string, args ...any) { fmt.Fprintln(out, i18n.Text(key, args...)) }
 	size := func(mb int64) string {
@@ -160,7 +157,6 @@ func printMemory(out io.Writer, m hostrun.MemoryLimits) {
 	}
 }
 
-// printDisk says how much the runner's work dir holds and when build caches go.
 func printDisk(out io.Writer, rep hostrun.DoctorReport) {
 	say := func(key string, args ...any) { fmt.Fprintln(out, i18n.Text(key, args...)) }
 	fmt.Fprintln(out)
@@ -218,7 +214,6 @@ func printServiceEnv(ctx context.Context, out io.Writer) {
 	}
 }
 
-// lookIn finds name in a PATH that is not this process's.
 func lookIn(pathList, name string) string {
 	for _, dir := range filepath.SplitList(pathList) {
 		if dir == "" {

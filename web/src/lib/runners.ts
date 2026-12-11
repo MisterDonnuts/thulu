@@ -18,10 +18,6 @@ import {
 } from "./ui";
 import { t } from "../i18n";
 
-// A runner runs agents on a person's machine with their git and their claude login; the code never
-// leaves it. These helpers back the Runners section in Settings and the "On a machine" origin in
-// New project.
-
 export interface Runner {
   id: string;
   name: string;
@@ -31,11 +27,9 @@ export interface Runner {
   last_seen_at?: string;
   revoked_at?: string;
   online: boolean;
-  // The protocol the runner spoke last; 0 or missing until it first connects.
   protocol?: number;
 }
 
-// What a machine reports about one engine's CLI: whether it is on the PATH and whose login it holds.
 export interface EngineState {
   engine: string;
   installed: boolean;
@@ -57,8 +51,6 @@ export interface RunnerRepo {
   project_name?: string;
 }
 
-// What the machine lets its runs reach of its own tooling. Decided on the machine
-// (runner.json); the dashboard only shows it.
 export interface RunnerLocalTools {
   mode: "thulu" | "selected" | "all";
   mcp?: string[];
@@ -66,8 +58,6 @@ export interface RunnerLocalTools {
   allowed_tools?: number;
 }
 
-// Whether the machine takes new runs, or waits for memory or disk to free up (min_free_memory_mb
-// and min_free_disk_mb in its runner.json). With paused_low_disk the two sizes are the disk's.
 export interface RunnerAdmission {
   state: "accepting" | "paused_low_memory" | "paused_low_disk";
   available_mb?: number;
@@ -85,14 +75,11 @@ export interface RunnerRepos {
   admission?: RunnerAdmission;
 }
 
-// sizeText writes MB the way the runner's own log does: "768 MB", "1.2 GB", "2 GB".
 function sizeText(mb: number): string {
   if (mb < 1024) return `${Math.round(mb)} MB`;
   return `${Math.round((mb / 1024) * 10) / 10} GB`;
 }
 
-// admissionLines says, for an online runner's row, that it takes no runs while memory or disk is
-// short.
 export function admissionLines(a: RunnerAdmission | undefined): string[] {
   if (a?.state !== "paused_low_memory" && a?.state !== "paused_low_disk") return [];
   const sizes = { available: sizeText(a.available_mb ?? 0), needs: sizeText(a.min_free_mb ?? 0) };
@@ -103,7 +90,6 @@ export function admissionLines(a: RunnerAdmission | undefined): string[] {
   ];
 }
 
-// localToolsLines describes a runner's local_tools for its row, one sentence per line.
 export function localToolsLines(lt: RunnerLocalTools | undefined): string[] {
   if (!lt) return [];
   let mode: string;
@@ -138,7 +124,7 @@ export async function loadRunners(ws = ""): Promise<Runner[]> {
 }
 
 // null only when this daemon runs nothing on machines (503). Any other failure reads as no machine
-// known, so one failed request neither hides machine profiles nor blames the runners for it.
+// known.
 export async function loadRunnersOrOff(ws = ""): Promise<Runner[] | null> {
   try {
     return await loadRunners(ws);
@@ -168,13 +154,10 @@ export function runnerStatus(
   };
 }
 
-// "Mac de Ana · conectado": what a select option or a badge says about a runner.
 export function runnerLabel(r: Runner, now = Date.now()): string {
   return `${r.name} · ${runnerStatus(r, now).label}`;
 }
 
-// The three commands that put a machine to work, in the order a person runs them. The token is
-// single use and lasts an hour; the folder is a placeholder the person changes.
 export function setupCommands(
   token: string,
   base = apiBase(),
@@ -222,7 +205,6 @@ export async function createRunnerToken(ws = "", name = ""): Promise<RunnerToken
   return api.post<RunnerToken>(withWs("/runners/tokens", ws), { name });
 }
 
-// Polls until a runner that was not in `known` shows up, the signal is aborted, or ten minutes pass.
 export async function waitForNewRunner(
   known: Set<string>,
   ws: string,
@@ -248,8 +230,6 @@ export async function waitForNewRunner(
 function errorText(e: unknown): string {
   return e instanceof ApiError ? e.message : t("lib.runners.errors.unknown");
 }
-
-// --- Settings → Runners ---------------------------------------------------------------------
 
 interface PanelState {
   runners: Runner[];
@@ -289,7 +269,6 @@ function runnerRowHTML(r: Runner, repos: RunnerRepos | undefined, projects: numb
           : t("lib.runners.row.no_folders")
         : t("lib.runners.row.not_reported"),
       ...localToolsLines(repos?.local_tools),
-      // A runner that went offline last said this, and may say otherwise when it comes back.
       ...(r.online ? admissionLines(repos?.admission) : []),
     );
   }
@@ -401,8 +380,6 @@ async function addMachine(slot: HTMLElement) {
   panel.token = null;
   toast(t("lib.runners.toast.registered", { name: fresh.name }), "ok");
   await refreshPanel(slot);
-  // The runner reports its folders right after its first claim, a moment after it shows up: look a
-  // few more times so the row doesn't stay on "hasn't reported" until the next visit.
   const stopped = () => wait.signal.aborted;
   for (let i = 0; i < 5 && !stopped() && !panel.repos.get(fresh.id)?.reported; i++) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -410,8 +387,6 @@ async function addMachine(slot: HTMLElement) {
   }
 }
 
-// What revoking a machine stops: its projects, and every AI-engine profile on it by name, an
-// engine's default included, since every agent without a profile of its own follows that one.
 export function revokeMessage(id: string, profiles: MachineProfileRef[]): string {
   const names = profiles
     .filter((p) => p.runner_id === id)
@@ -430,7 +405,6 @@ async function machineProfiles(): Promise<MachineProfileRef[]> {
   try {
     return (await api.get<{ profiles: LLMProfile[] | null }>("/llm-profiles")).profiles ?? [];
   } catch {
-    // The dialog still warns about profiles in general.
     return [];
   }
 }
@@ -460,8 +434,6 @@ export function stopRunnersPanel(): void {
   panel.wait = null;
 }
 
-// "On Ana's Mac": the badge a project, a board card or a task shows when its agents run on a
-// machine. A project whose runner was revoked keeps the badge so nobody wonders why runs stopped.
 export function runnerBadgeHTML(runnerID: string | undefined, list: Runner[]): string {
   if (!runnerID) return "";
   const r = list.find((x) => x.id === runnerID);
@@ -473,8 +445,8 @@ export function runnerBadgeHTML(runnerID: string | undefined, list: Runner[]): s
   });
 }
 
-// A task runs on at most one machine; its Thulu projects travel to that machine. The daemon refuses
-// two machines, so the new-task form says it before the task exists.
+// A task runs on at most one machine; the daemon refuses two, so the new-task form says it before
+// the task exists.
 export function mixWarning(
   picked: Array<{ name: string; runner_id?: string }>,
   list: Runner[],

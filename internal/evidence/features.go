@@ -10,7 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// A functionality of a project; library cases group under one.
 const (
 	FeatureActive   = "active"
 	FeatureProposed = "proposed"
@@ -98,8 +97,6 @@ func (s *Store) CreateFeature(ctx context.Context, ws, author string, in Feature
 	return s.GetFeature(ctx, ws, id)
 }
 
-// insertFeature adds a feature at the end of its project's list and returns its id; q is the store's
-// database or a transaction the feature must live or die with.
 func (s *Store) insertFeature(ctx context.Context, q queryer, ws, author string, in Feature, byPerson bool) (string, error) {
 	name, err := normalizeFeatureName(in.Name)
 	if err != nil {
@@ -160,7 +157,6 @@ func (s *Store) UpdateFeature(ctx context.Context, ws, id string, p FeaturePatch
 	return s.GetFeature(ctx, ws, id)
 }
 
-// Its cases stay, under "Sin funcionalidad".
 func (s *Store) DeleteFeature(ctx context.Context, ws, id string) error {
 	f, err := s.GetFeature(ctx, ws, id)
 	if err != nil {

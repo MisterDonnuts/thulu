@@ -22,7 +22,6 @@ func newFakeDisk(mb int64) *fakeDisk {
 	return f
 }
 
-// writeCache leaves a build cache of sizeMB in the worktree, last written age ago.
 func writeCache(t *testing.T, wt string, sizeMB int, age time.Duration) string {
 	t.Helper()
 	path := filepath.Join(wt, ".angular", "cache", "20.3", "angular-webpack", "key", "0.pack")
@@ -39,7 +38,6 @@ func writeCache(t *testing.T, wt string, sizeMB int, age time.Duration) string {
 	return filepath.Join(wt, ".angular", "cache")
 }
 
-// startedRun is a job whose command started: its watcher is set and its worktree known.
 func startedRun(r *Runner, id, wt string) (*job, *memWatch) {
 	j := &job{r: r, spec: &runner.JobSpec{ID: id}, wts: map[string]string{"p1": wt}}
 	w := newMemWatch(id, 0, nil, nil, nil)
@@ -48,8 +46,6 @@ func startedRun(r *Runner, id, wt string) (*job, *memWatch) {
 	return j, w
 }
 
-// While a run runs, a cache over the limit goes once nothing wrote it for a while; one a build is
-// writing stays, unless the disk is short.
 func TestBuildCacheTrimmedDuringTheRun(t *testing.T) {
 	logs := captureLog(t)
 	r := &Runner{cfg: &Config{BuildCacheMaxMB: 1}, diskp: newFakeDisk(100 << 10)}
@@ -72,14 +68,12 @@ func TestBuildCacheTrimmedDuringTheRun(t *testing.T) {
 		t.Errorf("log = %q, want the trim during the run", logs.String())
 	}
 
-	// Under min_free_disk_mb the cache a build writes goes too.
 	r.diskp = newFakeDisk(DefaultMinFreeDiskMB - 1)
 	r.checkDisk()
 	mustBeGone(t, busyCache)
 	mustExist(t, smallCache)
 }
 
-// A run whose command has not started yet is left alone: its worktrees may still be on their way.
 func TestDiskGuardSkipsRunsNotStarted(t *testing.T) {
 	r := &Runner{cfg: &Config{BuildCacheMaxMB: 1}, diskp: newFakeDisk(1)}
 	wt := t.TempDir()
@@ -89,7 +83,6 @@ func TestDiskGuardSkipsRunsNotStarted(t *testing.T) {
 	mustExist(t, cache)
 }
 
-// Under machine_disk_floor_mb, after the trim, every started run stops with the disk as its reason.
 func TestDiskFloorStopsEveryRun(t *testing.T) {
 	logs := captureLog(t)
 	r := &Runner{cfg: &Config{}, diskp: newFakeDisk(1000)}
@@ -113,7 +106,6 @@ func TestDiskFloorStopsEveryRun(t *testing.T) {
 		t.Errorf("log = %q, want a line per stopped run", logs.String())
 	}
 
-	// Between the minimum and the floor the runs go on; a negative floor turns the stop off.
 	for _, r := range []*Runner{
 		{cfg: &Config{}, diskp: newFakeDisk(DefaultMachineDiskFloorMB + 1)},
 		{cfg: &Config{MachineDiskFloorMB: -1}, diskp: newFakeDisk(1)},
@@ -126,8 +118,6 @@ func TestDiskFloorStopsEveryRun(t *testing.T) {
 	}
 }
 
-// Under min_free_disk_mb the runner claims nothing, says why once, and says so again when the disk
-// comes back.
 func TestAdmissionPausesForTheDisk(t *testing.T) {
 	logs := captureLog(t)
 	disk := newFakeDisk(2000)

@@ -28,19 +28,17 @@ import (
 )
 
 type fakeDocker struct {
-	mu       sync.Mutex
-	volumes  map[string]volume.Volume
-	created  []*container.Config
-	hosts    []*container.HostConfig
-	removed  []string
-	codes    []string
-	loggedIn bool
-	next     int
-	ctrs     map[string]*fakeCtr
-	// statusExit is what `auth status` exits with; Claude Code exits 1 when nothing is stored.
+	mu         sync.Mutex
+	volumes    map[string]volume.Volume
+	created    []*container.Config
+	hosts      []*container.HostConfig
+	removed    []string
+	codes      []string
+	loggedIn   bool
+	next       int
+	ctrs       map[string]*fakeCtr
 	statusExit int64
-	// gate, when set, holds every container create until it is closed.
-	gate chan struct{}
+	gate       chan struct{}
 }
 
 type fakeCtr struct {
@@ -193,7 +191,6 @@ func newTestManager(d *fakeDocker) *Manager {
 	return NewManager(Config{Docker: d, Image: func(string) (string, string) { return "octopus-agent:test", "" }})
 }
 
-// startLogin begins a sign-in and waits for its link, the way the dashboard polls for it.
 func startLogin(ctx context.Context, m *Manager, user string) (string, error) {
 	if err := m.Begin(ctx, user, claudecode.Name); err != nil {
 		return "", err
@@ -232,7 +229,6 @@ func TestManager_LoginRelaysTheCodeAndKeepsTheVolume(t *testing.T) {
 	if len(host.Mounts) != 2 || host.Mounts[0].Source != vol || host.Mounts[0].Target != claudecode.LoginConfigDir {
 		t.Errorf("mounts = %+v", host.Mounts)
 	}
-	// The CLI installs itself on first use into the person's own engine volume, never a workspace's.
 	if m := host.Mounts[1]; m.Source != enginecache.VolumeName(enginecache.UserScope("ada")) || m.Target != enginecache.MountPath {
 		t.Errorf("engine mount = %+v", m)
 	}
@@ -424,7 +420,7 @@ func TestManager_PreparationOutlivesTheRequest(t *testing.T) {
 	if err := m.Begin(reqCtx, "ada", claudecode.Name); err != nil {
 		t.Fatal(err)
 	}
-	cancelReq() // the browser reloaded while the CLI was still being prepared
+	cancelReq()
 
 	if fs := m.Flow("ada", claudecode.Name); fs.Phase != PhasePreparing || fs.URL != "" {
 		t.Errorf("flow while preparing = %+v", fs)
@@ -475,7 +471,7 @@ func TestManager_CancelWhilePreparingLeavesNothing(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	m.Cancel(ctx, "ada", claudecode.Name)
-	close(d.gate) // the container create that was in flight lands after the cancel
+	close(d.gate)
 
 	deadline = time.Now().Add(5 * time.Second)
 	for {

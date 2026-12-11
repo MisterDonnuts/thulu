@@ -21,8 +21,8 @@ const (
 	KindUpdatePackage  EventKind = "system.update_package"
 )
 
-// Serializes the version check across replicas booting together (one event per rolling update).
-// Must differ from auditChainLockKey, which Log takes inside its own transaction.
+// Serializes the version check across replicas booting together. Must differ from
+// auditChainLockKey, which Log takes inside its own transaction.
 const versionLockKey int64 = 0x6f63746f76657273
 
 type VersionChange struct {

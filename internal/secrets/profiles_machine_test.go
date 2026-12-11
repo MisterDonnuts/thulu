@@ -7,8 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Case 6: a machine profile may be the engine's default, and resolution carries its machine both
-// through a binding and as the default.
 func TestMachineProfileResolvesWithItsRunner(t *testing.T) {
 	t.Setenv("OCTOPUS_JWT_SECRET", testJWTSecret)
 	s := newTestStore(t)
@@ -41,8 +39,6 @@ func TestMachineProfileResolvesWithItsRunner(t *testing.T) {
 	}
 }
 
-// Case 5 through the legacy key endpoint: a key set for an engine whose default is a machine
-// profile is refused, and the profile stays a machine one. The key status says no key.
 func TestLegacyKeyDoesNotTurnAMachineDefaultIntoAKeyProfile(t *testing.T) {
 	t.Setenv("OCTOPUS_JWT_SECRET", testJWTSecret)
 	s := newTestStore(t)

@@ -6,9 +6,8 @@ import (
 	"testing"
 )
 
-// machineEnv makes this process look like a machine a runner can work on: a `claude` that does
-// nothing on PATH, a config dir of its own and a git identity. Without it a test passes only where
-// the host has Claude Code installed and git can guess an identity from the hostname.
+// Without a fake `claude` on PATH, its own config dir and a git identity, a test passes only where
+// the host has Claude Code and git can guess an identity.
 func machineEnv(t *testing.T) {
 	t.Helper()
 	tmp := t.TempDir()

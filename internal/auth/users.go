@@ -64,7 +64,6 @@ func (s *UserStore) rb(q string) string { return dbpkg.Rebind(q) }
 // Never change: the name keys the migration history, so another one would rerun every migration.
 const MigrationComponent = "auth"
 
-// internal/schema reads this for the migrations lock and lint; a published migration never changes.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return authMigrations(), nil
 }
@@ -478,8 +477,7 @@ func (s *UserStore) memberIDs(ctx context.Context, workspaceID string) ([]string
 }
 
 // The owner's row is never rewritten (the WHERE stops an admin demoting the owner by re-adding
-// them).
-// invited_at is kept on re-add: it orders GetDefaultWorkspace.
+// them). invited_at is kept on re-add: it orders GetDefaultWorkspace.
 func (s *UserStore) AddMember(ctx context.Context, workspaceID, userID string, role Role) error {
 	if !isKnownRole(role) {
 		return apperr.Invalid("auth.errors.member_role_invalid", "role", role)
@@ -833,8 +831,8 @@ func (s *UserStore) GetDefaultWorkspace(ctx context.Context, userID string) (wsI
 
 var ErrPendingAccess error = apperr.Forbidden("auth.errors.pending_access")
 
-// New sign-ins must never auto-join an existing tenant's workspace.
-// With no workspace in the install, the first user gets one anyway, or nobody could administer it.
+// New sign-ins must never auto-join an existing tenant's workspace. With no workspace in the
+// install, the first user gets one anyway, or nobody could administer it.
 func (s *UserStore) ProvisionSSOWorkspace(ctx context.Context, u *User) (wsID string, role Role, err error) {
 	if slug := strings.ToLower(strings.TrimSpace(os.Getenv("OCTOPUS_SSO_DEFAULT_WORKSPACE"))); slug != "" {
 		defaultRole, roleErr := SSODefaultRole()
@@ -916,7 +914,6 @@ type KeyGrant struct {
 
 var ErrKeyTTLTooLong error = apperr.Invalid("auth.errors.key_ttl_too_long")
 
-// 90 days: the rotation period most enterprise policies require.
 const defaultAPIKeyMaxTTL = 90 * 24 * time.Hour
 
 // `thulu keys mint` and `thulu init` read this same variable from deploy/.env when their
@@ -968,8 +965,6 @@ func (s *UserStore) CreateAPIKey(ctx context.Context, name, createdBy string, gr
 	if grant.Role == "" {
 		grant.Role = RoleDeveloper
 	}
-	// Both human mint paths (HTTP handler, `thulu keys mint`) funnel through here; run keys
-	// bypass via createAPIKey.
 	if dead := PermissionsAboveRole(grant.Permissions, grant.Role); len(dead) > 0 {
 		if len(dead) == 1 {
 			return "", nil, apperr.Wrap(ErrPermissionsAboveRole, "auth.errors.permission_above_role_detail",

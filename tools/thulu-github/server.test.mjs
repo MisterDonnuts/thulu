@@ -264,7 +264,6 @@ test("a task run merges with its own token", async () => {
     assert.ok(!r.isError, r.content[0].text);
     assert.equal(daemonCalls.length, 1);
     assert.equal(daemonCalls[0].path, "/internal/tasks/t9/github-token");
-    // A run's default token reads contents; merging needs contents:write, asked for by name.
     assert.equal(daemonCalls[0].query.get("permissions"), "contents:write");
     assert.equal(githubCalls.length, 1);
     assert.equal(githubCalls[0].method, "PUT");

@@ -27,8 +27,6 @@ func envMap(j *job) map[string]string {
 	return out
 }
 
-// thulu-gates' cache outlives the job: every run of a project on this machine reuses base results,
-// stored reports and the quarantine, and none of it lands in the job's tmp or a client repo.
 func TestJobEnvPointsThuluGatesAtTheRunnersCache(t *testing.T) {
 	t.Setenv(gatesprofile.CacheEnv, "")
 	j := gatesJob(t)
@@ -40,7 +38,6 @@ func TestJobEnvPointsThuluGatesAtTheRunnersCache(t *testing.T) {
 	if strings.HasPrefix(got, j.root) {
 		t.Errorf("the cache %q is inside the job's folder, which goes with the job", got)
 	}
-	// The person running the runner may keep it elsewhere.
 	t.Setenv(gatesprofile.CacheEnv, "/srv/gates")
 	if got := envMap(j)[gatesprofile.CacheEnv]; got != "/srv/gates" {
 		t.Errorf("%s = %q, want the runner's own", gatesprofile.CacheEnv, got)
@@ -77,7 +74,6 @@ func TestJobWritesTheProjectsGateProfile(t *testing.T) {
 		t.Errorf("profile mode = %v, want 0600", fi.Mode().Perm())
 	}
 
-	// No project with a profile: no file, and the shell's variable does not reach the job either.
 	none := gatesJob(t, runner.JobProject{ID: "p2", Name: "api"})
 	if err := none.writeGatesProfile(); err != nil {
 		t.Fatal(err)
@@ -87,15 +83,12 @@ func TestJobWritesTheProjectsGateProfile(t *testing.T) {
 	}
 }
 
-// The job runs the gates of the runner binary that started it: the CLI is written into the job,
-// first on its PATH and named in $THULU_GATES_HOME, so a copy installed by hand hands over to it.
 func TestJobShipsItsOwnThuluGates(t *testing.T) {
 	t.Setenv("PATH", "/home/me/.local/bin:/usr/bin")
 	j := gatesJob(t)
 	if err := j.writeGatesCLI(); err != nil {
 		t.Fatal(err)
 	}
-	// Twice: a resumed job writes it again over the first copy.
 	if err := j.writeGatesCLI(); err != nil {
 		t.Fatal(err)
 	}

@@ -17,7 +17,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// The runner can stop process groups here; with a readable process table it takes runs.
 const processControl = true
 
 func setProcessGroup(cmd *exec.Cmd) {
@@ -36,7 +35,6 @@ func kill(cmd *exec.Cmd) {
 	}
 }
 
-// ownGroup is the runner's own process group, which no kill may reach.
 func ownGroup() int { return syscall.Getpgrp() }
 
 func signalGroup(pgid int, sig syscall.Signal) {
@@ -46,8 +44,7 @@ func signalGroup(pgid int, sig syscall.Signal) {
 }
 
 func commandLine(ctx context.Context, pid int) (string, error) {
-	// G204: a fixed program and a number.
-	out, err := exec.CommandContext(ctx, "ps", "-p", strconv.Itoa(pid), "-o", "command=").Output() //nolint:gosec // see above
+	out, err := exec.CommandContext(ctx, "ps", "-p", strconv.Itoa(pid), "-o", "command=").Output() //nolint:gosec // fixed program, numeric pid
 	if err != nil {
 		return "", apperr.Wrap(err, "hostrun.errors.ps", "pid", pid)
 	}
@@ -69,8 +66,6 @@ func groupHasMembers(ctx context.Context, pgid int) bool {
 	return false
 }
 
-// signalPid signals one process, or with a negative pid its group. A process already gone is not an
-// error.
 func signalPid(pid int, sig syscall.Signal) error {
 	err := unix.Kill(pid, sig)
 	if err == nil || errors.Is(err, unix.ESRCH) {
@@ -79,12 +74,8 @@ func signalPid(pid int, sig syscall.Signal) error {
 	return apperr.Wrap(err, "hostrun.errors.signal", "pid", pid, "signal", sig.String())
 }
 
-// How long ps and lsof get to describe the processes a run leaves.
 const detailsTimeout = 5 * time.Second
 
-// procDetails reads every process's memory and command line from one ps call, and the TCP ports
-// they listen on from one lsof call. Either may come back empty: they describe the kill, they do not
-// decide it.
 func procDetails(ctx context.Context) (map[int]procDetail, map[int][]string) {
 	ctx, cancel := context.WithTimeout(ctx, detailsTimeout)
 	defer cancel()
@@ -95,7 +86,7 @@ func procDetails(ctx context.Context) (map[int]procDetail, map[int][]string) {
 	} else {
 		logx.Warn(apperr.Wrap(err, "hostrun.errors.ps_all"), "hostrun.log.details_failed")
 	}
-	// lsof exits 1 when nothing matches, and some machines do not have it.
+	// lsof exits 1 when nothing matches, and may be missing.
 	out, err = exec.CommandContext(ctx, "lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn").Output()
 	if err != nil && len(out) == 0 {
 		return details, nil

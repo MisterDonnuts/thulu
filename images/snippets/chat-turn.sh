@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-: "${OCTOPUS_ROOT:=/workspace}" # a runner on a host points it at its run dir
+: "${OCTOPUS_ROOT:=/workspace}"
 
 set -eo pipefail
 
@@ -43,13 +43,11 @@ else
         printf "%s" "$MESSAGE" > "$INPUT_FILE"
     fi
 fi
-# A runner's machine runs the turn as its own user, with the person's HOME: that is where the
-# engine's login lives (Keychain and ~/.claude on a Mac).
 HOST_RUN=""
 [ "${OCTOPUS_HOST_RUN:-}" = "1" ] && HOST_RUN=1
 [ -n "$HOST_RUN" ] || chown node:node "$INPUT_FILE" 2>/dev/null || true
 
-# max_turns exits 1; that is still a valid turn whose output we want.
+# max_turns exits 1; the turn's output is still valid.
 set +eo pipefail
 
 OUTPUT_LOG="${OCTOPUS_ROOT}/runs/${CHAT_ID:-chat}.jsonl"
@@ -57,9 +55,8 @@ OUTPUT_LOG="${OCTOPUS_ROOT}/runs/${CHAT_ID:-chat}.jsonl"
 TURN_HOME=""
 [ -n "$HOST_RUN" ] || TURN_HOME="export HOME=/home/node" # i18n-ignore a shell command, not a message
 
-# Adapters expect MCP_CONFIG_ARGS; ENGINE_TURN_KIND=chat tells them a person drives the turn
-# (claude-code.sh keeps Workflow for chats). Kubernetes runs as uid 1000 without setuid, where gosu fails
-# "operation not permitted".
+# ENGINE_TURN_KIND=chat tells the adapter a person drives the turn (claude-code.sh keeps Workflow
+# for chats). Kubernetes runs without setuid, where gosu fails "operation not permitted".
 # i18n-ignore a shell script, not a message
 TURN_SCRIPT="
     $TURN_HOME

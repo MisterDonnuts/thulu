@@ -34,16 +34,12 @@ RUN set -eux; \
 ARG NPM_CONFIG_FETCH_RETRIES=5
 ARG NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=120000
 
-# Node 22's bundled npm vendors a `tar` with a CRITICAL advisory (fixed in 7.5.19), and npm stays on
+# Node 22's bundled npm vendors a `tar` with a CRITICAL advisory, and npm stays on
 # PATH for agents.
 ARG NPM_VERSION=11.20.0
 RUN npm install -g "npm@${NPM_VERSION}" \
     && npm cache clean --force \
     && rm -rf /root/.npm /tmp/*
 
-# Pinned: internal/engine/opencode/parse.go reads this version's events
-# (internal/engine/testdata/opencode).
-# Only the platform package is installed; the opencode-ai launcher pulls two ~185 MB binaries. x64
-# build needs AVX2.
 RUN mkdir -p /workspace
 WORKDIR /workspace

@@ -19,9 +19,7 @@ import (
 
 const givenValue = "value-that-never-leaks"
 
-// Giving access stores the secret in the project's evidence environment, queues the cases, answers
-// the stop with a decision that names the secret, relaunches Testing and briefs it. The value shows
-// up nowhere but the environment's store. Not parallel: it captures the process log.
+// Not parallel: it captures the process log.
 func TestGiveTestCaseAccess(t *testing.T) {
 	var logs bytes.Buffer
 	prevLog := log.Writer()
@@ -72,7 +70,6 @@ func TestGiveTestCaseAccess(t *testing.T) {
 	if w := keyDo(t, h, http.MethodPost, path, runKey, body); w.Code != http.StatusForbidden || codeOf(t, w.Body.Bytes()) != "api.tasks.errors.access_person_only" {
 		t.Errorf("run key = %d %s, want 403 access_person_only", w.Code, w.Body)
 	}
-	// An operator or automation key with the developer role is not a person either.
 	operator := mintKey(t, srv, ws, auth.RoleDeveloper, auth.PermAll)
 	if w := keyDo(t, h, http.MethodPost, path, operator, body); w.Code != http.StatusForbidden || codeOf(t, w.Body.Bytes()) != "api.tasks.errors.access_person_only" {
 		t.Errorf("operator key = %d %s, want 403 access_person_only", w.Code, w.Body)
@@ -142,8 +139,6 @@ func TestGiveTestCaseAccess(t *testing.T) {
 		}
 	}
 
-	// The access belongs to the stage it was given in: a run of another stage is not told to run
-	// only these cases.
 	setStage := func(stage task.Stage) {
 		t.Helper()
 		if _, err := srv.taskStore.Update(ctx, id, task.Patch{Stage: &stage}); err != nil {
@@ -156,7 +151,6 @@ func TestGiveTestCaseAccess(t *testing.T) {
 	}
 	setStage("backlog")
 
-	// The value appears in no answer, comment, event, brief or log line.
 	comments, _ := srv.taskStore.ListComments(ctx, id)
 	events, _ := srv.taskStore.ListEvents(ctx, id)
 	everything, _ := json.Marshal(map[string]any{"comments": comments, "events": events})
@@ -171,7 +165,6 @@ func TestGiveTestCaseAccess(t *testing.T) {
 		}
 	}
 
-	// The next run of the case takes it out of the queue, and the brief stops naming it.
 	if w := postJSONAuth(t, h, "/tasks/"+id+"/test-cases/TC-1/runs", token, map[string]any{"verdict": "pass"}); w.Code != http.StatusOK && w.Code != http.StatusCreated {
 		t.Fatalf("record run = %d: %s", w.Code, w.Body)
 	}
@@ -183,7 +176,6 @@ func TestGiveTestCaseAccess(t *testing.T) {
 	}
 }
 
-// Access without secrets (a device handed over, an environment fixed) only queues and relaunches.
 func TestGiveTestCaseAccess_WithoutSecrets(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)
@@ -230,7 +222,6 @@ func TestCriteriaEndpoints(t *testing.T) {
 		t.Errorf("section not rewritten: %s", sections)
 	}
 
-	// Writing the section as markdown fills the table.
 	if w := putJSON(t, h, "/tasks/"+id+"/sections/acceptance-criteria", map[string]any{"content": "- **AC-1**: logs in\n- **AC-3**: resets the password"}, token); w.Code != http.StatusOK {
 		t.Fatalf("set section = %d: %s", w.Code, w.Body)
 	}
@@ -239,7 +230,6 @@ func TestCriteriaEndpoints(t *testing.T) {
 		t.Errorf("rows after a markdown section = %+v", got)
 	}
 
-	// Covers must name a criterion the task has.
 	w = postJSONAuth(t, h, "/tasks/"+id+"/test-cases", token, map[string]any{"title": "reset", "covers": []string{"AC-2"}})
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "AC-1, AC-3") {
 		t.Errorf("unknown covers = %d: %s", w.Code, w.Body)
@@ -307,9 +297,6 @@ func TestNeedKindsEndpoint(t *testing.T) {
 	}
 }
 
-// A task run reads a secret only when a person gave it to that task with "Give the agent access",
-// and only with a key of the stage the task is in. Another secret of the same environment, a key of
-// another column and a key of another task all get the same 404.
 func TestTaskRunReadsGivenSecret(t *testing.T) {
 	srv, h, evStore := evidenceServer(t)
 	token, ws := registerUserInWorkspace(t, h, "secret-reader@example.com", "Owner", "")

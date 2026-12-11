@@ -58,8 +58,6 @@ func TestEntitlements_GetDefaultAndSetPlan(t *testing.T) {
 	}
 }
 
-// The plan's cap on people applies in the SaaS only. A self-hosted install with a plan row (say an
-// operator set Starter by hand, or it runs on Kubernetes) never blocks anyone.
 func TestSeatLimit_OnlyInSaaS(t *testing.T) {
 	srv, _ := newIntegrationServer(t)
 	es, err := entitlements.NewStore(testpg.New(t), entitlements.PlanStarter)

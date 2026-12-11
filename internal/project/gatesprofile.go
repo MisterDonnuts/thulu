@@ -11,15 +11,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// The project's quality-gate profile: settings a person keeps in Thulu for thulu-gates, outside
-// the client repo (images/runtime/thulu-gates/README.md, "Project profile"). Every run of the
-// project gets it as a file named in $THULU_GATES_PROFILE. A branch cannot touch it, so it may
-// relax the repo's .thulu/gates.json, and only it can accept a check that cannot be verified. An
-// empty column is no profile. How it reaches a run: internal/gatesprofile.
+// A branch cannot change the gate profile, so it may relax the repo's .thulu/gates.json and is the
+// only place that can accept an unverifiable check. Empty means no profile.
 var gatesProfileMigration = migrate.Migration{ID: 34, SQL: `ALTER TABLE projects
 	ADD COLUMN IF NOT EXISTS gates_profile TEXT NOT NULL DEFAULT ''`}
 
-// A profile is a few thresholds and reasons; this keeps a pasted log out of every run's files.
 const (
 	maxGatesProfileBytes = 16 << 10
 	maxAcceptReasonRunes = 500
@@ -45,9 +41,6 @@ var gatesNumberKeys = []string{
 	"complexity_max", "mutation_min_efficacy", "new_package_days",
 }
 
-// NormalizeGatesProfile checks a profile and returns it compacted, or "" for an empty one (no
-// body, null or {}). It checks shape and names, not every value thulu-gates may reject: an unknown
-// key is refused here because a typo would otherwise apply nothing without anyone noticing.
 func NormalizeGatesProfile(raw json.RawMessage) (string, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {

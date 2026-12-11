@@ -17,10 +17,6 @@ function vttTime(ms) {
   return `${h}:${m}:${s}.${String(t % 1000).padStart(3, "0")}`;
 }
 
-/**
- * The waiting cut out of a chapter, for its label: " · ⏱ 3.2 s", or both sides of a before/after
- * (" · ⏱ 0.9 s | 3.2 s"). Empty when nothing was cut there.
- */
 export function waitTag(c) {
   if (c.waitMs) return t("text.chapter_wait", { wait: formatMetric("response", c.waitMs) });
   if (c.waitLeft || c.waitRight) {
@@ -82,7 +78,6 @@ function verdictTable(verdicts, chapters) {
   ];
 }
 
-// For a perf check measured on both sides, the after's difference against the before: "+420 ms".
 function perfDelta(l, r) {
   if (!l?.metric || l.metric !== r?.metric || typeof l.value !== "number" || typeof r.value !== "number") return "";
   const d = r.value - l.value;
@@ -90,7 +85,6 @@ function perfDelta(l, r) {
   return t("text.report_perf_delta", { delta: `${sign}${formatMetric(l.metric, Math.abs(d))}` });
 }
 
-// A check names its case; an accessibility scan may not, and then its label stands in.
 const caseKey = (v) => v.case || v.label;
 
 function pairTable(left, right, labels) {
@@ -114,8 +108,6 @@ function stepName(chapters, step) {
   return { at: at ? clock(at.start) : "—", label: at?.label || t("text.report_step", { step: step + 1 }) };
 }
 
-// What the page complained about, by step. It never changes the verdict: a red page with green
-// checks is still green, and the reviewer reads why here.
 function pageErrorsSection(runs, chapters, compare) {
   const rows = runs.flatMap((run) => (run.findings ?? []).map((f) => ({ run, f })));
   if (!rows.length) return [];
@@ -131,8 +123,6 @@ function pageErrorsSection(runs, chapters, compare) {
 
 const value = (m, metric) => (m?.[metric] === null || m?.[metric] === undefined ? "—" : formatMetric(metric, m[metric]));
 
-// Timing shows when the take asked for it: a throttled profile or a perf check. Reports of takes
-// that ask for neither stay as they were.
 export function timingWanted(runs) {
   const wanted = runs.some((run) => throttled(run.profile) || run.verdicts.some((v) => v.metric));
   return wanted && runs.some((run) => run.metrics?.length);
@@ -191,7 +181,6 @@ function notesSection(notes, failures) {
   return out;
 }
 
-// What a blind tester said while working the page out, at the second of the video it said it.
 function thinkSection(notes, chapters) {
   const said = notes.filter((n) => n.level === "think");
   if (!said.length) return [];
@@ -199,7 +188,6 @@ function thinkSection(notes, chapters) {
     ...said.map((n) => t("text.report_think_line", { at: stepName(chapters, n.step).at, text: n.text })), ""];
 }
 
-// "· 7.4 s of waiting cut (3)" per run, or that the waits were filmed as they happened.
 function waitsNote(runs, compare) {
   const parts = runs.map((run) => {
     const prefix = compare && run.label ? `${run.label}: ` : "";

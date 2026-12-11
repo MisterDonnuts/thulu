@@ -1,7 +1,3 @@
-// The chat panel's unread counts, by chat, kept in localStorage across pages. A message counts as
-// unread when nobody is looking at its chat: not the chat open in the panel, and not one a view
-// shows elsewhere (reading.ts). A chat that is gone from the list takes its count with it.
-
 import { isReadingChat } from "./reading";
 
 export const UNREAD_KEY = "octopus.chat.unread";
@@ -25,8 +21,6 @@ export class ChatUnread {
     }
   }
 
-  // A message landed in the chat. activeChatId is the chat open in the panel, if any. True when
-  // the count changed.
   added(chatId: string, role: string, activeChatId: string | null): boolean {
     if (!chatId || role === "user" || chatId === activeChatId || isReadingChat(chatId))
       return false;
@@ -35,15 +29,12 @@ export class ChatUnread {
     return true;
   }
 
-  // The chat was read, or deleted. True when it had a count.
   clear(chatId: string): boolean {
     if (!this.counts.delete(chatId)) return false;
     this.save();
     return true;
   }
 
-  // Keeps the counts of the chats the panel lists and drops the rest (deleted elsewhere, or never
-  // listed), so the badge never counts a chat nobody can open. True when one went.
   keepOnly(chatIds: Iterable<string>): boolean {
     const keep = new Set(chatIds);
     let changed = false;

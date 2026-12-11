@@ -101,8 +101,6 @@ func (s *Server) mcpProxyTarget(w http.ResponseWriter, r *http.Request) (mcpprox
 		KeyID: auth.APIKeyID(ctx), TaskID: scope.TaskID, ChatID: scope.ChatID,
 		Agent: scope.Agent, Stage: scope.Stage, WorkspaceID: auth.APIKeyWorkspace(ctx),
 	}
-	// Not granted and not registered answer alike, so a run cannot enumerate servers it was not
-	// given.
 	entry, grant, granted := s.mcpProxyGrant(ctx, scope, run.WorkspaceID, name)
 	up, registered := s.mcp.fwd.Lookup(name)
 	if !granted || !registered {
@@ -133,8 +131,6 @@ func (s *Server) mcpProxyTarget(w http.ResponseWriter, r *http.Request) (mcpprox
 	return target, run, true
 }
 
-// Falls back to the agent definition for keys minted before run grants were recorded, or after a
-// failed write.
 func (s *Server) mcpProxyGrant(ctx context.Context, scope auth.RunScope, workspaceID, server string) (mcp.ToolEntry, mcp.RunGrant, bool) {
 	ref := scope.ChatID
 	if ref == "" {
@@ -199,8 +195,6 @@ func (s *Server) mcpProxyCredentialHeaders(
 		return nil, nil, false
 	}
 	if renewer, isRenewer := s.mcp.proxy.auth.(mcpproxy.Renewer); isRenewer {
-		// Renewal reuses the resolved run, reach included, so it is held to the same grant as the
-		// first try.
 		resolved := *run
 		renew = func(ctx context.Context, rejected http.Header) (http.Header, error) {
 			return renewer.RenewHeaders(ctx, reg, resolved, rejected)

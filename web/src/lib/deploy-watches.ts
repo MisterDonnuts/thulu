@@ -2,10 +2,6 @@ import { t } from "../i18n";
 import { relTime } from "./activity";
 import { badgeHTML, emptyRowHTML, esc, tableRowHTML, type BadgeTone, type TableColumn } from "./ui";
 
-// The deploy watches of a project, on its settings tab. The release agent registers them (or an admin
-// through the API); the daemon owns the automation each one generates, so the page only lists them
-// and deletes them.
-
 export interface DeployWatch {
   id: string;
   project_id: string;
@@ -45,7 +41,6 @@ export function sourceLabel(source: string): string {
   return source;
 }
 
-// GitHub sources have no interval: their webhook fires them.
 export function intervalLabel(seconds: number | undefined): string {
   if (!seconds) return t("project.deploy_watches.on_event");
   if (seconds % 3600 === 0)
@@ -60,7 +55,6 @@ interface Seen {
 }
 
 export function lastSeen(w: DeployWatch, now = Date.now()): Seen {
-  // Thulu never reads a GitHub source: its webhook opens the release task.
   if (w.source === "github_workflow" || w.source === "github_deployment") {
     return { label: t("project.deploy_watches.state.webhook"), tone: "muted", sub: "" };
   }

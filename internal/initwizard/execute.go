@@ -269,7 +269,6 @@ func HelmArgs(cfg *Config, valuesPath string) []string {
 	}
 }
 
-// A first --build compiles the daemon and installs dashboard deps; minutes is normal.
 const readyTimeout = 6 * time.Minute
 
 func WaitForDaemon(ctx context.Context, baseURL string) error {

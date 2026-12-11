@@ -1,6 +1,3 @@
-// --reuse: a clean tree's results are stored in the cache under (head, base, version, effective
-// config, quarantine), and a later run with --reuse on the same key hands them back without
-// running the checks; with --only it runs the listed checks again and merges.
 
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,7 +18,6 @@ const GO_BASE = {
 };
 const SUB = "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return a - b }\n";
 
-// go fakes `go test` with full coverage, counting its calls.
 function goFake() {
   const fn = (args) => {
     if (args[0] === "test") {
@@ -75,7 +71,6 @@ test("--reuse on the head a clean run measured returns the stored report without
   assert.equal(second.report.reused.out, first.out);
   assert.deepEqual(second.report.reused.rerun, []);
   assert.match(second.md, new RegExp(`Reused from ${first.report.started_at.replace(/[.]/g, "\\.")} \\(the run in \`${first.out}\`\\): no check ran again\\.`));
-  // The SARIF each reused check had comes back in the new --out.
   for (const c of second.report.checks.filter((x) => x.sarif)) assert.ok(existsSync(join(second.out, c.sarif)), c.sarif);
 });
 
@@ -129,7 +124,6 @@ test("--reuse with --only runs the listed checks again and keeps the rest from t
   assert.deepEqual(merged.report.reused.checks, ["tests", "coverage_new"]);
   assert.deepEqual(merged.report.reused.rerun, ["lint"]);
   assert.match(merged.md, /ran again: lint\./);
-  // Checks the first run never measured stay out, as --only leaves them.
   assert.equal(merged.check("sast").status, "skip");
 });
 
@@ -151,7 +145,6 @@ test("a check that ended in error runs again on reuse, unless the profile accept
   const dir = cacheDir(t);
   const profile = join(dir, "profile.json");
   writeFileSync(profile, JSON.stringify({ accept_unverified: { tests: "Karma hangs on base" } }));
-  // Accepting changes no check result, so the key is the same and the stored error is reused.
   const accepted = await gates(repo, t, { args: ["--cache-dir", cache, "--reuse", "--profile", profile], go: hang });
   assert.equal(calls, 2, "accepted: not run again");
   assert.equal(accepted.check("tests").status, "accepted");

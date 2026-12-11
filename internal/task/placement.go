@@ -13,35 +13,23 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// RunnerLookup reads what the daemon knows of a registered machine. An empty workspace skips the
-// workspace check.
 type RunnerLookup interface {
 	Get(ctx context.Context, workspaceID, id string) (*runner.Runner, error)
 }
 
-// Without it every run that needs a machine is refused: runners are off on this daemon.
 func (d *Dispatcher) WithRunners(r RunnerLookup) *Dispatcher {
 	d.runners = r
 	return d
 }
 
-// placement is everything that decides where a run goes, gathered so decide stays pure.
 type placement struct {
-	// The machines the task's projects live on, distinct and in task order.
 	projectRunners []string
-	// A project whose code lives on a machine the daemon no longer knows: it must not run in a
-	// container with no code.
-	lostProject   string
-	profileRunner string
-	profileName   string
-	// What the daemon knows of each machine above; nil when runners are off, a missing entry when
-	// the machine is unknown.
-	runners map[string]*runner.Runner
+	lostProject    string
+	profileRunner  string
+	profileName    string
+	runners        map[string]*runner.Runner
 }
 
-// decide returns the machine a run goes to, or "" for a container. The task's projects choose
-// first; a machine profile chooses when they don't. The machine must be able to take the run now:
-// nothing is queued for a machine that would only let it expire.
 func (p placement) decide() (string, error) {
 	if p.lostProject != "" {
 		return "", apperr.Precondition("task.errors.project_runner_lost", "project", p.lostProject)
@@ -94,8 +82,6 @@ func (p placement) names(ids []string) string {
 	return strings.Join(out, ", ")
 }
 
-// placementFor gathers what places a run of t under resolved. A nil t (a chat without a task, a
-// readiness check) is placed by the profile alone.
 func (d *Dispatcher) placementFor(ctx context.Context, workspaceID string, t *Task, resolved secrets.ResolvedLLM) (placement, error) {
 	p := placement{profileRunner: resolved.RunnerID, profileName: resolved.ProfileName}
 	p.projectRunners, p.lostProject = d.taskRunners(ctx, t)
@@ -135,10 +121,6 @@ func (d *Dispatcher) taskRunners(ctx context.Context, t *Task) (runners []string
 	return runners, lost
 }
 
-// applyMachineRun points a run at its machine. The machine's CLI login pays, so no credential,
-// endpoint or profile var is left in env. A machine profile also names the engine and model, as a
-// key profile for another engine does; a key profile on a run its project put on a machine only
-// lends its model.
 func applyMachineRun(env map[string]string, runnerID string, resolved secrets.ResolvedLLM, agentType *types.AgentType, agentName string) {
 	if resolved.RunnerID != "" {
 		engineName := strings.TrimSpace(resolved.Engine)
@@ -158,8 +140,8 @@ func applyMachineRun(env map[string]string, runnerID string, resolved secrets.Re
 	env[engine.LLMSourceEnv] = engine.LLMSourceRunnerLogin
 }
 
-// ClearMachineCredentials removes from env every credential, endpoint and profile var of its engine:
-// the machine's own login pays, and a key must never travel to a machine.
+// ClearMachineCredentials removes from env every credential, endpoint and profile var of its
+// engine: the machine's own login pays, and a key must never travel to a machine.
 func ClearMachineCredentials(env map[string]string) {
 	eng, err := engine.Get(env["ENGINE"])
 	if err != nil {
@@ -170,9 +152,6 @@ func ClearMachineCredentials(env map[string]string) {
 	}
 }
 
-// applyRunnerModel gives a run its project put on a machine the model and effort a key profile
-// would: a profile bound to the agent first, else the agent's own, else the default profile's. A
-// profile for another engine or provider names models the login can't run; those keep the agent's.
 func applyRunnerModel(env map[string]string, resolved secrets.ResolvedLLM, agentType *types.AgentType) {
 	engineName := cmp.Or(env["ENGINE"], engine.DefaultName)
 	if resolved.Engine != "" && resolved.Engine != engineName {

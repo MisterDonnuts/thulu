@@ -1,6 +1,3 @@
-// The chat composer: # names a task, @ picks an agent, / runs a command. While a turn runs, Enter
-// queues the message and ⌘Enter stops the turn and sends it now.
-
 import { t } from "../../i18n";
 import { chordText, MOD_KEY } from "../shortcuts";
 import {
@@ -40,7 +37,6 @@ export interface ChatComposerOptions {
   agent: string;
   agentLabel?: string;
   workspace?: string;
-  // The agent pick shows in the bar; started means picking another one opens a new chat.
   pickAgent: boolean;
   started: boolean;
   commands: ComposerCommand[];
@@ -53,10 +49,7 @@ export interface ChatComposerOptions {
   onTask?: (task: TaskPick) => void;
   onUnqueue?: (id: string) => void;
   onInput?: (text: string) => void;
-  // "steer": a message typed while a turn runs cuts the agent's action and is read first; there is
-  // no queue, no send menu and no shortcut hint (Pruebas → Nuevo caso). Idle sends plainly.
   sendMode?: "steer";
-  // No # button and no hint line: a composer for one plain conversation.
   plain?: boolean;
 }
 
@@ -186,8 +179,6 @@ export class ChatComposer {
     this.form.querySelectorAll<HTMLButtonElement>("button").forEach((b) => (b.disabled = disabled));
   }
 
-  // In steer mode nothing waits in a queue: a message typed during a turn shows as the person's
-  // bubble and goes out first, so the queue the daemon reports for that moment draws no chip.
   setQueue(items: readonly QueuedChip[]): void {
     this.queued = this.opts.sendMode === "steer" ? [] : [...items];
     this.renderChips();
@@ -205,21 +196,17 @@ export class ChatComposer {
     this.detect();
   }
 
-  // ── rendering ──
-
   private renderPick(label?: string): void {
     if (!this.pickBtn) return;
     this.pickBtn.innerHTML = `${chatAvatarHTML(this.agent, { size: "xs" })}<span class="cx-pick-name">${esc(label ?? this.agent)}</span>${icoSvg("chevron-down")}`;
   }
 
   private renderPlaceholder(): void {
-    // In steer mode a message typed during a turn goes out at once: no "sends when the turn ends".
     const queues = this.live && this.opts.sendMode !== "steer";
     this.input.placeholder =
       queues && this.opts.livePlaceholder ? this.opts.livePlaceholder : this.opts.placeholder;
   }
 
-  // What a plain Enter does: send now when idle; while a turn runs, queue it or, in steer mode, cut in.
   enterMode(): SendMode {
     if (!this.live) return "";
     return this.opts.sendMode === "steer" ? "steer" : "queue";
@@ -278,12 +265,9 @@ export class ChatComposer {
     this.input.style.height = Math.min(this.input.scrollHeight, MAX_LINES_PX) + "px";
   }
 
-  // ── popovers ──
-
   private detect(): void {
     const before = this.input.value.slice(0, this.input.selectionStart);
     const m = before.match(/(^|\s)([#@/])([^\s]*)$/);
-    // / only as the first thing written: a path in the middle of a sentence is not a command.
     if (
       !m ||
       (m[2] === "/" && before.trim() !== "/" + m[3]) ||
@@ -358,7 +342,6 @@ export class ChatComposer {
       const tools = a.mcp?.length ? `<span class="cx-opt-tools">${mcpTagsHTML(a.mcp)}</span>` : "";
       return `<button type="button" class="cx-opt" role="option" data-agent="${esc(a.type)}" aria-selected="${a.type === this.agent}"${ready ? "" : ' aria-disabled="true"'}${a.type === this.agent ? " data-hl" : ""}>${chatAvatarHTML(a.type)}<span class="cx-opt-main"><span class="cx-opt-name">${esc(a.name)}${meta ? `<span class="cx-opt-meta">${esc(meta)}</span>` : ""}</span><span class="cx-opt-desc">${esc(desc)}</span>${tools}</span>${side}</button>`;
     };
-    // Before the first message the chosen agent is only the last one used, not this chat's.
     const head = q
       ? t("chat.pop.agents_query", { q })
       : this.opts.started
@@ -409,8 +392,6 @@ export class ChatComposer {
     opts[i].setAttribute("data-hl", "");
     opts[i].scrollIntoView({ block: "nearest" });
   }
-
-  // ── input ──
 
   private keydown(e: KeyboardEvent): void {
     if (e.isComposing) return;

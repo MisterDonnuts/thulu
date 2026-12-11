@@ -84,8 +84,6 @@ func TestExecEnvStampsTheSessionsRun(t *testing.T) {
 	}
 }
 
-// A subtask's runs work in its parent's sandbox, which outlives the subtask: each exec carries the
-// run's task, so deleting the subtask finds what its runs left there.
 func TestExecEnvStampsTheRunsTask(t *testing.T) {
 	sub := &mcpSession{runInstance: "dev-task-sub1-dev-1", taskID: "sub1"}
 	got := sub.execEnv(map[string]string{EnvRunTask: "parent"})

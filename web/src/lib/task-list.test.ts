@@ -237,7 +237,6 @@ describe("groups", () => {
     expect(flat).toHaveLength(1);
     expect(flat[0].id).toBe(ALL_GROUP);
     expect(flat[0].stage).toBeNull();
-    // The board's order read left to right: todo's cards, then doing's.
     expect(ids(flat[0].tasks)).toEqual(["t1", "t2", "g1"]);
     const sorted = listGroups(
       cards,

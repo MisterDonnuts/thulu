@@ -191,7 +191,6 @@ func TestGitTransport_PushConfinedToTheTasksBranch(t *testing.T) {
 		t.Errorf("main was overwritten by a refused push")
 	}
 
-	// A chat's key, delegated or not, reads the task's code and never pushes it.
 	chatKey, _, err := srv.authStore.CreateRunScopedAPIKey(t.Context(), auth.RunScope{TaskID: taskID, ChatID: "chat-1",
 		Agent: "manager", Stage: "chat", DelegatedBy: "gitpush@test.com"}, ws, time.Hour)
 	if err != nil {

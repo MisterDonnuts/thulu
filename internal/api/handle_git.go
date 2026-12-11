@@ -37,10 +37,9 @@ func (s *Server) registerGitRoutes(mux *http.ServeMux) {
 	log.Printf("[git] %s", i18n.Log("api.git.log.transport_mounted", "path", "/git/"))
 }
 
-// All tasks of a project share this repo with receive-pack on, and git-http-backend applies any ref
-// update sent: refuse unless every command updates the task's own branch.
-// Deletes refused; force-push allowed (rebases). Not a pre-receive hook: it would live in a repo
-// the agent can push into.
+// Every task of a project shares this repo and git-http-backend applies any ref update sent: refuse
+// unless every command updates the task's own branch. Deletes refused, force-push allowed. Not a
+// pre-receive hook: it would live in a repo the agent can push into.
 func (s *Server) guardGitPush(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		repoPath, isPush := strings.CutSuffix(r.URL.Path, "/git-receive-pack")
@@ -61,8 +60,6 @@ func (s *Server) guardGitPush(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		// A chat reads its task's code and never writes it, delegated or not: the task's next run
-		// would integrate whatever it pushed.
 		if scope.ChatID != "" {
 			writeError(w, r, http.StatusForbidden, apperr.Forbidden("api.git.errors.chat_push"))
 			return
@@ -110,8 +107,6 @@ type receivePackCommand struct {
 	Old, New, Ref string
 }
 
-// A task pushes one branch; the bound only stops a hostile request from making the daemon buffer an
-// unbounded command list.
 const maxPushCommands = 64
 
 func readReceivePackCommands(r *http.Request) (io.ReadCloser, []receivePackCommand, error) {
@@ -191,8 +186,6 @@ func refusePushCommands(cmds []receivePackCommand, allowed []string) error {
 	return nil
 }
 
-// gitAuthorize returns the scope of the request's key when it may reach repoPath: only a key of the
-// task the path names may.
 func gitAuthorize(lookup func(ctx context.Context, rawKey string) (auth.RunScope, bool), r *http.Request, repoPath string) (auth.RunScope, bool) {
 	taskID, _, ok := strings.Cut(repoPath, "/")
 	if !ok || taskID == "" {

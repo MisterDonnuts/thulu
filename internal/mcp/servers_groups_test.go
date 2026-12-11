@@ -11,8 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/tools"
 )
 
-// The proxy lets a list through unfiltered when it names a group the server expands; a group added
-// to a tool.yaml but missing here would be filtered by name and refuse every one of its tools.
 func TestServerGroupsMatchToolYAML(t *testing.T) {
 	files, err := fs.Glob(tools.Native(), "*/tool.yaml")
 	if err != nil {

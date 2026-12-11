@@ -26,7 +26,7 @@ export function writePref(
     if (pref === "system") storage?.removeItem(THEME_KEY);
     else storage?.setItem(THEME_KEY, pref);
   } catch {
-    // deliberate: the choice still applies to this page, it just is not remembered
+    // The choice still applies to this page; it is just not remembered.
   }
 }
 

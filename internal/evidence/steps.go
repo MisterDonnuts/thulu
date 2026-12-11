@@ -6,9 +6,6 @@ import (
 	"strings"
 )
 
-// One step of the case page: an action with the checks and shots that follow it. Index is the
-// position in this list; checks, failures and findings that name a take step land on the action that
-// owns it.
 type StepView struct {
 	Index           int         `json:"index"`
 	Kind            string      `json:"kind"`
@@ -58,7 +55,6 @@ type rawStep struct {
 
 var droppedKinds = map[string]bool{"note": true, "beat": true, "hold": true, "viewport": true}
 
-// Checks and shots fold into the action before them.
 var foldedKinds = map[string]bool{"verify": true, "a11y": true, "shot": true}
 
 func stepLabel(st rawStep) string {
@@ -83,8 +79,6 @@ func parseRawSteps(take json.RawMessage) []rawStep {
 	return t.Steps
 }
 
-// BuildStepView lays the take out as the case page shows it; run nil gives the take alone (nothing
-// ran, no verdicts).
 func BuildStepView(take json.RawMessage, run *Run) []StepView {
 	l := layoutSteps(parseRawSteps(take))
 	if run == nil {
@@ -103,8 +97,6 @@ func BuildStepView(take json.RawMessage, run *Run) []StepView {
 	return views
 }
 
-// stepLayout is the take folded into views: owner maps a take step to its view, verifyOrder and
-// shotOrder list the take steps that are checks and shots, in order.
 type stepLayout struct {
 	views       []StepView
 	owner       map[int]int
@@ -141,11 +133,8 @@ func layoutSteps(steps []rawStep) stepLayout {
 	return l
 }
 
-// markRan puts each failure's error on its view and marks as ran every view up to the furthest one the
-// run left a trace on: a failure, a check verdict or a timeline entry (all of them when no failure names a step).
-// The replay goes on past a failed step, so a failure alone does not say where it stopped; only a
-// guard stop ends it early, and then the views past the last trace never ran. Call it after fillChecks
-// and fillTimeline.
+// The replay goes on past a failed step, so only the furthest trace (failure, check verdict or
+// timeline entry) says how far it got. Call after fillChecks and fillTimeline.
 func markRan(views []StepView, owner map[int]int, failures []Failure) {
 	reached := -1
 	for _, f := range failures {
@@ -170,8 +159,6 @@ func markRan(views []StepView, owner map[int]int, failures []Failure) {
 		}
 		for j := range views[i].Checks {
 			c := &views[i].Checks[j]
-			// A check the run reported on a step the take does not own lands on the last view; it does
-			// not say that view was reached.
 			if vi, ok := owner[c.takeStep]; ok && vi == i && c.Pass != nil {
 				reached = max(reached, i)
 			}
@@ -182,8 +169,6 @@ func markRan(views []StepView, owner map[int]int, failures []Failure) {
 	}
 }
 
-// fillChecks joins the run's checks to the take's verify steps by Check.Step, or by order for runs
-// from before that field.
 func fillChecks(views []StepView, owner map[int]int, verifyOrder []int, checks []Check) {
 	byStep := checksByStep(checks, verifyOrder)
 	for i := range views {
@@ -197,7 +182,6 @@ func fillChecks(views []StepView, owner map[int]int, verifyOrder []int, checks [
 			delete(byStep, sc.takeStep)
 		}
 	}
-	// A check whose step the take does not have (an older take) lands on the step it names, or the last.
 	if len(views) == 0 {
 		return
 	}
@@ -218,7 +202,6 @@ func fillChecks(views []StepView, owner map[int]int, verifyOrder []int, checks [
 	}
 }
 
-// checksByStep keys the run's checks by take step; the first check for a step wins.
 func checksByStep(checks []Check, verifyOrder []int) map[int]Check {
 	byStep := map[int]Check{}
 	for n := range checks {
@@ -237,7 +220,6 @@ func checksByStep(checks []Check, verifyOrder []int) map[int]Check {
 	return byStep
 }
 
-// applyCheck copies what the run saw onto the take's check; the run's label and expectation win when set.
 func applyCheck(sc *StepCheck, c *Check) {
 	pass := c.Pass
 	sc.Pass, sc.Observed, sc.Measured, sc.Metric, sc.Value = &pass, c.Observed, c.Measured, c.Metric, c.Value
@@ -267,7 +249,6 @@ func fillTimeline(views []StepView, owner map[int]int, timeline []TimelineEntry)
 	}
 }
 
-// GroupFindings sums repeated findings and lists the steps (StepView indexes) they were filed under.
 func GroupFindings(take json.RawMessage, findings []Finding) []FindingGroup {
 	owner := map[int]int{}
 	pos := -1

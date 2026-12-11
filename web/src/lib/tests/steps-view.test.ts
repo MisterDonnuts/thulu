@@ -105,7 +105,6 @@ describe("steps, player and technical details", () => {
     Object.defineProperty(video, "currentTime", {
       get: () => now,
       set: (v: number) => {
-        // What Chrome reports back after a seek to 4.068.
         now = Math.floor(v * 1e6 - 1) / 1e6;
       },
     });
@@ -221,7 +220,6 @@ describe("steps, player and technical details", () => {
     document.body.append(host);
     const frame = host.querySelector<HTMLElement>(".tp-phone > button.vv-frame[data-tp-expand]");
     if (!frame) throw new Error("no frame");
-    // The page's own handler opens it (with the steps), not the delegated one.
     expect(frame.hasAttribute("data-vv")).toBe(false);
     expect(frame.querySelector(".vv-play")).toBeNull();
     const inline = frame.querySelector<HTMLVideoElement>("video.tp-video");

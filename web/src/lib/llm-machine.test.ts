@@ -42,7 +42,6 @@ function machineProfile(over: Partial<LLMProfile> = {}): LLMProfile {
 }
 
 describe("credentialKinds", () => {
-  // Design case 47: the kind appears only when the engine can run on a machine.
   it("offers the machine kind only with machine_login and machines on this daemon", () => {
     const offered = (machineLogin: boolean | undefined, runners: Runner[] | null) =>
       credentialKinds(keyKinds, machineLogin, null, runners).map((k) => k.id);
@@ -138,7 +137,6 @@ describe("validateMachineForm", () => {
   });
 });
 
-// Design case 48: the row shows the machine and the login there instead of the key hint.
 describe("machineRow", () => {
   it("shows the machine, its connection and the account", () => {
     const row = machineRow(machineProfile(), { ...CC, runner: rn() }, NOW);
@@ -178,7 +176,6 @@ describe("machineRow", () => {
     expect(row.trouble?.html).toContain("Codex is not signed in on mac");
   });
 
-  // The command comes from GET /engines, not from a list kept in the web app.
   it("proposes whatever login command the engine declares", () => {
     const p = machineProfile({
       engine: "codex",
@@ -208,7 +205,6 @@ describe("machineRow", () => {
     expect(missing.trouble?.html).toContain("PATH");
   });
 
-  // An unreported CLI is unknown: a current runner that has not started yet reports nothing.
   it("does not call an unreported CLI missing, and asks to start a current runner", () => {
     const unreported = machineProfile({ engine_state: undefined });
     for (const runner of [
@@ -235,7 +231,6 @@ describe("machineRow", () => {
     expect(row.trouble?.html).toContain("Update the runner");
   });
 
-  // With runners off, nothing about the machine or its CLI matters.
   it("says runners are off instead of blaming the runner", () => {
     const row = machineRow(
       machineProfile({ engine_state: undefined }),

@@ -21,7 +21,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/secretbox"
 )
 
-// Recorded in schema_migrations. Never change it.
+// Never change: the name keys the migration history.
 const MigrationComponent = "evidence"
 
 // internal/secretbox lists this column so key rotation rewraps it.
@@ -150,9 +150,8 @@ const migration1 = `
 			);
 			CREATE INDEX IF NOT EXISTS idx_evidence_recordings_chat ON evidence_recordings(chat_id, status);`
 
-// Expand only: existing rows default to standalone; deploy_repo/deploy_match stay for the previous
-// build.
-// Reads projects and project_environments, so Evidence must migrate after project.
+// Expand only: deploy_repo/deploy_match stay for the previous build. Reads projects and
+// project_environments, so Evidence must migrate after project.
 //
 //i18n:ignore SQL migration
 const migration2 = `
@@ -197,9 +196,6 @@ const migration2 = `
 			WHERE p.workspace_id <> ''
 			ON CONFLICT DO NOTHING;`
 
-// Expand only. metrics and findings hold what the runner measured; safe_for_prod is set by a person;
-// safe_only and task_id record how a batch was queued from a task.
-//
 //i18n:ignore SQL migration
 const migration5 = `
 			ALTER TABLE evidence_runs
@@ -210,9 +206,6 @@ const migration5 = `
 				ADD COLUMN IF NOT EXISTS safe_only BOOLEAN NOT NULL DEFAULT FALSE,
 				ADD COLUMN IF NOT EXISTS task_id TEXT NOT NULL DEFAULT '';`
 
-// Expand only: features, per-environment results, breaks, collections and candidates. Old runs keep
-// outcome = ” and are read through RunOutcomeSQL.
-//
 //i18n:ignore SQL migration
 const migration6 = `
 			CREATE TABLE IF NOT EXISTS evidence_features (
@@ -362,9 +355,7 @@ const migration6 = `
 			CREATE INDEX IF NOT EXISTS idx_evidence_candidates_task ON evidence_candidates(task_id);
 			CREATE INDEX IF NOT EXISTS idx_evidence_candidates_expiry ON evidence_candidates(expires_at) WHERE state = 'pending';`
 
-// Fills the tables migration 6 created: the last result of each case on each environment (task
-// branch runs on a Sandbox left out), and the environments' schedules and on-deploy flags as
-// collections. The old env columns stay for a binary from before; this one never reads them.
+// The old env columns stay for the previous binary; this one never reads them.
 //
 //i18n:ignore SQL migration
 const migration7 = `
@@ -414,7 +405,7 @@ const migration7 = `
 			SELECT DISTINCT project_id, workspace_id, NOW() FROM evidence_collections WHERE project_id <> ''
 			ON CONFLICT DO NOTHING;`
 
-// A published migration never changes.
+// Append only: a published migration never changes.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: migration1},
@@ -435,15 +426,11 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 
 // Owns no files: callers delete the paths a delete returns.
 type Store struct {
-	db *sql.DB
-	// Production says whether an environment counts as production (the API adds the project's
-	// release_environment). nil reads the environment's own flag.
+	db         *sql.DB
 	Production func(ctx context.Context, e *Environment) bool
-	// TaskRef names a task for links (its short key and board); nil leaves both empty.
-	TaskRef func(ctx context.Context, taskID string) (key, boardID string)
+	TaskRef    func(ctx context.Context, taskID string) (key, boardID string)
 }
 
-// taskRefs caches TaskRef over one response.
 type taskRefs struct {
 	s    *Store
 	seen map[string][2]string
@@ -510,7 +497,7 @@ func timePtr(t sql.NullTime) *time.Time {
 	return &u
 }
 
-// Older daemons left rows with a take as 'draft' (a take saved again after removal).
+// Some rows hold a take with status 'draft'; they read as ready.
 //
 //i18n:ignore SQL fragment
 const caseStatus = `CASE WHEN c.take IS NOT NULL AND c.status = 'draft' THEN 'ready' ELSE c.status END`
@@ -560,7 +547,7 @@ func (s *Store) nextKey(ctx context.Context, tx *sql.Tx, ws string) (string, err
 	return "EV-" + strconv.FormatInt(n.Int64+1, 10), nil
 }
 
-// A draft or candidate gets a provisional key, so discarding one leaves no gap in EV-n. Call under
+// Drafts and candidates get a provisional key so discarding one leaves no gap in EV-n. Call under
 // lockWorkspace.
 func (s *Store) keyForState(ctx context.Context, tx *sql.Tx, ws, state string) (string, error) {
 	switch state {
@@ -572,7 +559,7 @@ func (s *Store) keyForState(ctx context.Context, tx *sql.Tx, ws, state string) (
 	return s.nextKey(ctx, tx, ws)
 }
 
-// Take, when present, must have passed ValidateTake. SafeForProd is the caller's to check: only a person
+// Take, when present, must have passed ValidateTake. The caller checks SafeForProd: only a person
 // may set it.
 func (s *Store) CreateCase(ctx context.Context, ws, author string, in Case) (*Case, error) {
 	title, err := normalizeTitle(in.Title)
@@ -816,8 +803,6 @@ func (s *Store) caseCounts(ctx context.Context, base string, args []any) (map[st
 	return counts, rows.Err()
 }
 
-// Case orders for queryCases: the case list shows the newest first; the library and collections list
-// by key, EV-1 first, so a draft built from the library keeps its order once saved.
 const (
 	caseOrderNewest = ` ORDER BY CAST(SUBSTRING(c.key FROM '[0-9]+$') AS INTEGER) DESC NULLS LAST, c.created_at DESC`
 	caseOrderByKey  = ` ORDER BY CAST(SUBSTRING(c.key FROM '[0-9]+$') AS INTEGER) NULLS LAST, c.created_at`
@@ -841,8 +826,6 @@ func (s *Store) queryCases(ctx context.Context, base, order string, args []any) 
 	return out, rows.Err()
 }
 
-// Latest and Results come from evidence_case_results: the last result of each case on each
-// environment, task-branch runs on a Sandbox left out.
 func (s *Store) attachLatest(ctx context.Context, ws string, cases []Case) error {
 	if len(cases) == 0 {
 		return nil
@@ -925,7 +908,6 @@ func (s *Store) UpdateCase(ctx context.Context, ws, ref, author string, p CasePa
 	return c, nil
 }
 
-// saveCase writes the patched case, giving it a library key when it enters the library.
 func (s *Store) saveCase(ctx context.Context, ws, author string, c *Case, newState string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -951,7 +933,6 @@ func (s *Store) saveCase(ctx context.Context, ws, author string, c *Case, newSta
 	return wrapCommit(tx.Commit())
 }
 
-// applyCaseFields copies the patch's plain fields onto c, validating title, priority and tags.
 func applyCaseFields(c *Case, p *CasePatch) error {
 	var err error
 	if p.Title != nil {
@@ -988,8 +969,6 @@ func applyCaseFields(c *Case, p *CasePatch) error {
 	return nil
 }
 
-// applyCaseFeature sets the case's feature: an existing one of the case's project, none, or a new one
-// created by name (which wins over feature_id).
 func (s *Store) applyCaseFeature(ctx context.Context, ws, author string, c *Case, p *CasePatch) error {
 	if p.FeatureID != nil {
 		c.FeatureID = ""
@@ -1014,7 +993,6 @@ func (s *Store) applyCaseFeature(ctx context.Context, ws, author string, c *Case
 	return nil
 }
 
-// Only these move by PATCH; candidates move through DecideCandidate.
 func stateTransitionAllowed(from, to string) bool {
 	switch {
 	case from == StateLibrary && to == StateArchived, from == StateArchived && to == StateLibrary,
@@ -1026,9 +1004,8 @@ func stateTransitionAllowed(from, to string) bool {
 
 func isLibraryKey(key string) bool { return strings.HasPrefix(key, "EV-") }
 
-// keepSafe says a person wrote the take. safe_for_prod judged the take it was set on, so a take written
-// by anyone else (an agent's key, a recording) clears it in the same statement: a safe_only batch
-// never replays steps a person did not see.
+// keepSafe says a person wrote the take. A take written by anyone else clears safe_for_prod in the
+// same statement, so a safe_only batch never replays steps a person did not see.
 func (s *Store) SetTake(ctx context.Context, ws, ref, author string, take json.RawMessage, source string,
 	keepSafe bool) (*Case, error) {
 	c, err := s.GetCase(ctx, ws, ref, false)
@@ -1121,7 +1098,6 @@ func scanEnv(r rowScanner, extra ...any) (Environment, error) {
 	if e.SecretNames == nil {
 		e.SecretNames = []string{}
 	}
-	// The project page writes this URL too and does not trim it.
 	e.BaseURL = strings.TrimRight(strings.TrimSpace(e.BaseURL), "/")
 	e.LastScheduledAt = timePtr(last)
 	e.CreatedAt, e.UpdatedAt = e.CreatedAt.UTC(), e.UpdatedAt.UTC()
@@ -1250,7 +1226,6 @@ func (s *Store) CreateProjectEnvironment(ctx context.Context, ws, author string,
 	return s.GetEnvironment(ctx, ws, id)
 }
 
-// The project store returns a taken name as the raw database error.
 func projectEnvError(err error, name string) error {
 	if isUniqueViolation(err) {
 		return apperr.Conflict("evidence.errors.env_name_taken", "name", name)
@@ -1464,8 +1439,6 @@ func (s *Store) UpdateEnvironment(ctx context.Context, ws, id string, p Environm
 		}
 	}
 	e.UpdatedAt = time.Now().UTC()
-	// For a project row these hold a snapshot of the project environment, read only if the row is
-	// detached.
 	_, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_environments SET name = ?, base_url = ?, is_production = ?,
 		allowed_hosts = CAST(? AS jsonb), updated_at = ? WHERE id = ?`), e.Name, e.BaseURL, e.IsProduction,
 		jsonText(e.AllowedHosts), e.UpdatedAt, e.ID)
@@ -1600,8 +1573,6 @@ func (s *Store) DetachProject(ctx context.Context, projectID string) ([]string, 
 	return paths, nil
 }
 
-// A deleted project's collections move to "Sin proyecto" and its features go: their cases now have
-// no project.
 func (s *Store) detachProjectRows(ctx context.Context, projectID string) error {
 	if _, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_collections SET project_id = '' WHERE project_id = ?`),
 		projectID); err != nil {

@@ -55,7 +55,6 @@ func validRef(ctx context.Context, repo, ref string) error {
 	return nil
 }
 
-// For a fetch that brings little: a folder's origin, a daemon's branch listing.
 var fetchTimeout = 60 * time.Second
 
 func baseRef(ctx context.Context, repo, defaultBranch string) string {

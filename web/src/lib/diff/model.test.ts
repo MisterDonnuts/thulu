@@ -142,7 +142,6 @@ describe("styleForMode", () => {
     expect(styleForMode(null, true, "split")).toEqual({ style: "split", expanded: true });
   });
 
-  // Opening Cambios in the drawer and then expanding it kept Unificado.
   it("applies the remembered style when the drawer expands after the tab opened", () => {
     const drawer = styleForMode(null, false, "split");
     expect(styleForMode(drawer, true, "split")).toEqual({ style: "split", expanded: true });

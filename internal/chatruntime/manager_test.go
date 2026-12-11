@@ -25,7 +25,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testpg"
 	"github.com/MisterDonnuts/thulu/internal/types"
 
-	// Register the claude-code engine for ParseStream/AuthEnv.
+	// Registers engines for ParseStream/AuthEnv.
 	_ "github.com/MisterDonnuts/thulu/internal/engine/claudecode"
 	_ "github.com/MisterDonnuts/thulu/internal/engine/opencode"
 )
@@ -57,22 +57,18 @@ func (c *fakeConn) SetReadDeadline(time.Time) error  { return nil }
 func (c *fakeConn) SetWriteDeadline(time.Time) error { return nil }
 
 type fakeDocker struct {
-	mu       sync.Mutex
-	running  map[string]bool
-	removed  []string
-	stdout   string
-	execErr  error
-	exitCode int
-	execs    []container.ExecOptions
-	// gate, when set, holds every turn's output until it is closed.
-	gate chan struct{}
-	// preGate is the output a gated turn prints before it blocks on the gate.
-	preGate string
-	// turnConns are the turns' exec connections, in order: what each turn wrote is its stdin.
+	mu        sync.Mutex
+	running   map[string]bool
+	removed   []string
+	stdout    string
+	execErr   error
+	exitCode  int
+	execs     []container.ExecOptions
+	gate      chan struct{}
+	preGate   string
 	turnConns []*fakeConn
 }
 
-// turnStdin is what the nth turn (from 0) read as its message.
 func (d *fakeDocker) turnStdin(n int) string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -82,7 +78,6 @@ func (d *fakeDocker) turnStdin(n int) string {
 	return d.turnConns[n].written()
 }
 
-// gateReader blocks until its gate closes, then reads as empty.
 type gateReader struct{ gate chan struct{} }
 
 func (g gateReader) Read([]byte) (int, error) {

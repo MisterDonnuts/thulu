@@ -23,8 +23,8 @@ function dayStart(ms: number): number {
   return Math.floor(ms / DAY_MS) * DAY_MS;
 }
 
-// The daemon omits days with no session; fill them with zeros or a quiet day draws as a slope
-// between busy ones.
+// The daemon omits days with no session; fill them with zeros so a quiet day does not draw
+// as a slope.
 export function usageDays(
   buckets: UsageBucket[],
   window: { from?: string; to?: string } = {},

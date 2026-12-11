@@ -20,7 +20,6 @@ type ImageOps interface {
 	Tag(ctx context.Context, ref, tag string) error
 }
 
-// The docker CLI, so pulls use the operator's credentials and context.
 type cliImages struct{ runner initwizard.Runner }
 
 func (c cliImages) Pull(ctx context.Context, ref string) error {
@@ -79,8 +78,6 @@ type dockerImages struct {
 	Pull []string
 }
 
-// Images the stack does not start are pinned but not pulled; their signatures are still checked so
-// a later `compose up` with the profile on starts a verified image.
 func planDockerImages(m *release.Manifest, registry string, env *initwizard.EnvFile, engines []string,
 	composeFile string, externalDB bool,
 ) (*dockerImages, error) {
@@ -139,8 +136,6 @@ func planDockerImages(m *release.Manifest, registry string, env *initwizard.EnvF
 	return out, nil
 }
 
-// The daemon pulls another engine's image on its first run, without credentials; behind a mirror
-// (usually behind a login) every engine is pulled here with the host's.
 func addAgentImages(add func(key, ref string, ours, wanted bool) error, m *release.Manifest, engines []string, mirrored bool) error {
 	for _, e := range agentimage.Engines {
 		wanted := mirrored || len(engines) == 0 || slices.Contains(engines, e)

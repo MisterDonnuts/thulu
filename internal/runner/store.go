@@ -17,7 +17,6 @@ import (
 // Recorded in schema_migrations. Never change it.
 const MigrationComponent = "runner"
 
-// A published migration never changes; add a new ID instead.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: `
@@ -100,8 +99,6 @@ func (s *Store) CreateRegistration(ctx context.Context, ws, name, by string) (to
 	if ws == "" {
 		return "", time.Time{}, apperr.Invalid("runner.errors.workspace_required")
 	}
-	// An empty name is fine: the runner takes its machine's hostname when it registers, so the
-	// dashboard can offer the token before anyone knows what to call the machine.
 	if len(name) > 80 {
 		return "", time.Time{}, apperr.Invalid("runner.errors.name_invalid")
 	}
@@ -117,8 +114,6 @@ func (s *Store) CreateRegistration(ctx context.Context, ws, name, by string) (to
 	return token, expires, nil
 }
 
-// registeredName names a runner whose token carried no name: the hostname without the local domain
-// macOS appends ("juans-mac.local" is "juans-mac"), or "runner" when the machine sent none.
 func registeredName(hostname string) string {
 	name := strings.TrimSuffix(strings.TrimSpace(hostname), ".local")
 	if name == "" {
@@ -127,8 +122,6 @@ func registeredName(hostname string) string {
 	return clip(name, 80)
 }
 
-// The token is spent in the same transaction, so two runners racing on one token get one
-// registration.
 func (s *Store) Register(ctx context.Context, req RegisterRequest) (*RegisterResponse, error) {
 	if !strings.HasPrefix(req.Token, RegistrationPrefix) {
 		return nil, apperr.Unauthenticated("runner.errors.registration_invalid")
@@ -170,7 +163,6 @@ func (s *Store) Register(ctx context.Context, req RegisterRequest) (*RegisterRes
 // Must stay well under 2*DefaultLease, the window Online is computed from.
 const seenEvery = 10 * time.Second
 
-// protocol is the version the runner declared on this call; zero keeps the recorded one.
 func (s *Store) Authenticate(ctx context.Context, credential, version string, protocol int) (*Runner, error) {
 	if !strings.HasPrefix(credential, CredentialPrefix) {
 		return nil, apperr.Unauthenticated("runner.errors.credential_invalid")
@@ -280,7 +272,6 @@ func (s *Store) Enqueue(ctx context.Context, j *Job) error {
 		return apperr.Wrap(err, "runner.errors.enqueue")
 	}
 	j.State = StateQueued
-	// At the database's precision, so the caller's copy names the same log file as the stored row.
 	j.CreatedAt = s.now().Truncate(time.Microsecond)
 	_, err = s.db.ExecContext(ctx, `INSERT INTO runner_jobs
 		(id, runner_id, workspace_id, task_id, project_id, instance_id, agent_name, agent_type, engine, stage,
@@ -294,11 +285,8 @@ func (s *Store) Enqueue(ctx context.Context, j *Job) error {
 	return nil
 }
 
-// The env and the stdin leave the database with the claim: they hold the run's API key and the
-// person's message, which have no reason to stay at rest. protocol is the version the claiming runner
-// speaks: a job it would misread stays queued. kinds are the pools the runner has a free slot in
-// (ClaimRun, ClaimChat); empty takes any job. One statement takes the job and drops its secrets, so a
-// failure can't leave a job marked taken that nobody was handed.
+// Env and stdin hold the run's API key and the person's message: the statement that takes the job
+// also drops them. A job the claiming runner's protocol would misread stays queued.
 func (s *Store) Claim(ctx context.Context, runnerID string, protocol int, projects []string, lease time.Duration, kinds ...string) (*JobSpec, error) {
 	now := s.now()
 	runs, chats := len(kinds) == 0 || slices.Contains(kinds, ClaimRun), len(kinds) == 0 || slices.Contains(kinds, ClaimChat)
@@ -352,7 +340,6 @@ func (s *Store) Held(ctx context.Context, runnerID, jobID string) (*Job, error) 
 	return j, nil
 }
 
-// Reporting the same end twice succeeds: a runner that lost the answer to its first call retries.
 func (s *Store) Finish(ctx context.Context, runnerID, jobID string, res FinishRequest) error {
 	b, err := json.Marshal(res)
 	if err != nil {
@@ -390,13 +377,8 @@ func (s *Store) RequestCancel(ctx context.Context, jobID string) error {
 	return nil
 }
 
-// AdoptRunning gives each running job whose lease ends before now+grace a lease that lasts that
-// long, so the runner still holding it can prove so with its next heartbeat. A daemon calls it once
-// as it starts: while no daemon answered, no heartbeat could land, and Expire would otherwise call a
-// run lost before its runner had a chance to speak. Nothing else changes: the job stays its
-// runner's, and a job that ended, was revoked or was never claimed is left alone. A runner that
-// does not come back loses the job when the new lease runs out. Only the daemon holding the
-// singleton lease runs this, so two daemons never adopt the same job.
+// AdoptRunning extends leases ending before now+grace so their runners can heartbeat after a daemon
+// restart. Only the daemon holding the singleton lease calls it, once at start.
 func (s *Store) AdoptRunning(ctx context.Context, grace time.Duration) (int64, error) {
 	out, err := s.db.ExecContext(ctx, `UPDATE runner_jobs SET lease_until = $1
 		WHERE state = $2 AND (lease_until IS NULL OR lease_until < $1)`, s.now().Add(grace), StateRunning)
@@ -435,7 +417,6 @@ func (s *Store) Settled(ctx context.Context) ([]Job, error) {
 	return out, rows.Err()
 }
 
-// PendingChatTurns lists the chat turns created before a time that are still queued or running.
 func (s *Store) PendingChatTurns(ctx context.Context, before time.Time) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id FROM runner_jobs
 		WHERE launch_kind = $1 AND state IN ($2, $3) AND created_at < $4`,
@@ -527,8 +508,6 @@ func (s *Store) SaveInventory(ctx context.Context, runnerID string, inv Inventor
 	return nil
 }
 
-// A runner that never reported (one from before folders in the dashboard) has an empty inventory
-// and a nil error.
 func (s *Store) Inventory(ctx context.Context, ws, id string) (*Inventory, error) {
 	if _, err := s.Get(ctx, ws, id); err != nil {
 		return nil, err

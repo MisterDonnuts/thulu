@@ -34,8 +34,6 @@ func writeJSON(t *testing.T, path string, v any) {
 	}
 }
 
-// claudeJSONFixture is a ~/.claude.json with a user-scope server, a local-scope one for project and
-// a name both scopes define.
 func claudeJSONFixture(t *testing.T, project string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), ".claude.json")
@@ -228,7 +226,6 @@ func TestLocalToolsModeAndOverride(t *testing.T) {
 	}{
 		{"default", &Config{}, "", LocalToolsThulu},
 		{"explicit", &Config{LocalTools: LocalToolsAll}, "", LocalToolsAll},
-		// A runner.json from 1.1.0 with only local_mcp_config meant "load these".
 		{"legacy file", &Config{LocalMCPConfig: file}, "", LocalToolsSelected},
 		{"env override", &Config{}, file, LocalToolsSelected},
 		{"explicit wins over env", &Config{LocalTools: LocalToolsThulu}, file, LocalToolsThulu},

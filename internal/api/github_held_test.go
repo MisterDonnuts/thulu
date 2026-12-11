@@ -129,9 +129,6 @@ func TestDelegatedChatGithub_MergeWaitsForThePerson(t *testing.T) {
 	if a.Status != chat.ActionConfirmed || a.ResultCode != http.StatusOK {
 		t.Fatalf("confirmed merge = %+v", a)
 	}
-	// Before the merge the daemon reads the PR's required checks (this fake has no PR, so the read
-	// fails and the merge goes on: GitHub enforces its own protection). After it, the daemon reads
-	// the PR back for its base and merge commit (tasks.merge_shas).
 	calls := gh.seen()
 	if len(calls) != 3 || !strings.HasPrefix(calls[0], "GET /repos/acme/widgets/pulls/7 ") ||
 		!strings.HasPrefix(calls[1], "PUT /repos/acme/widgets/pulls/7/merge ") ||

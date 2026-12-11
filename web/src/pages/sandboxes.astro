@@ -124,7 +124,6 @@ const EXEC_CMD = "exec";
       margin-bottom: var(--s-4);
     }
 
-    /* Settings */
     .settings-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -133,7 +132,6 @@ const EXEC_CMD = "exec";
     .priority-list {
       max-width: 480px;
     }
-    /* A weight is a short number: the box keeps to it. */
     .priority-list input {
       width: calc(5ch + 2 * var(--control-pad-x));
     }
@@ -203,7 +201,6 @@ const EXEC_CMD = "exec";
         task_id: string;
         task_title?: string;
         project_name?: string;
-        // False on Kubernetes, where killing also deletes the work volume.
         publishes_ports?: boolean;
         container_id: string;
         image: string;
@@ -403,8 +400,8 @@ const EXEC_CMD = "exec";
 
       async function loadSettings() {
         const all = await api.get<Record<string, unknown>>("/settings");
-        // A stored 0 is valid (0 minutes = never evict); only an absent or non-numeric setting
-        // falls back to the default.
+        // A stored 0 is valid (never evict); only an absent or non-numeric setting falls back to the
+        // default.
         const prio = all["sandbox.priorities"];
         const settings: Settings = {
           "sandbox.priorities":
@@ -447,8 +444,6 @@ const EXEC_CMD = "exec";
           t("sandboxes.hints.install_wide"),
           panel.querySelectorAll("input, button"),
         );
-        // Force a redraw on the next load so an edit the server refused is replaced by the stored
-        // values.
         delete $("priority-list").dataset.sig;
       }
       void mayWriteInstallWide().then((ok) => {
@@ -457,8 +452,7 @@ const EXEC_CMD = "exec";
 
       function renderPriorities(prio: Record<string, number>) {
         const list = $("priority-list") as HTMLUListElement;
-        // Priority keys with no matching stage are deliberately not rendered, so the next save
-        // drops them.
+        // Priority keys with no matching stage are not rendered, so the next save drops them.
         const rows: Array<{ id: string; label: string; weight: number }> = boardStages.map(
           (st) => ({
             id: st.id,
@@ -572,8 +566,8 @@ const EXEC_CMD = "exec";
         }
         setStatus(t("common.status.saving"));
         try {
-          // One PATCH: the daemon stores all four values or none, so a refused value never leaves
-          // the others half saved.
+          // One PATCH: the daemon stores all values or none, so a refused value never leaves the
+          // others half saved.
           await api.patch("/settings", {
             "sandbox.max": check.values.max,
             "sandbox.idle_evict_seconds": check.values.idleEvictSeconds,
@@ -626,8 +620,7 @@ const EXEC_CMD = "exec";
 
           const sbList = $("sandbox-list")!;
           if (sandboxes.length === 0) {
-            // Compare the text, not just .row-empty: the markup ships a "Loading…" empty row that
-            // would otherwise never be replaced.
+            // Compare the text, not just .row-empty: the markup ships a "Loading…" empty row.
             const noSandboxes = t("sandboxes.empty.no_sandboxes");
             if (emptyRowText(sbList) !== noSandboxes) {
               sbList.innerHTML = emptyRowHTML(noSandboxes, { cols: 6 });

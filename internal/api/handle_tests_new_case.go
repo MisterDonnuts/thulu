@@ -16,10 +16,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// "Nuevo caso" (docs/evidence.md, Nuevo caso and the live view): a new library case filmed by a
-// chat agent while the person watches its browser. The case is a draft (key D-…) until the take
-// replays on its own and the person saves it with Guardar en la biblioteca.
-
 const (
 	newCaseWhatMax        = 4000
 	newCaseWhatInBrief    = 1000
@@ -28,7 +24,6 @@ const (
 	newCaseFeatureNameMax = 60
 )
 
-// Values of can_save.code.
 const (
 	canSaveOK            = "ok"
 	canSaveReplayPending = "replay_pending"
@@ -63,7 +58,6 @@ type newCaseRequest struct {
 	FeatureID string `json:"feature_id"`
 }
 
-// newCasePlan is a checked POST /evidence/recordings: everything needed before anything is created.
 type newCasePlan struct {
 	ws        string
 	author    auth.Author
@@ -147,7 +141,6 @@ func (s *Server) validateNewCasePlan(ctx context.Context, plan *newCasePlan, acc
 	return nil
 }
 
-// newCaseFrom prefills from a task's test case ("Grabar con el agente" in Por revisar).
 func (s *Server) newCaseFrom(w http.ResponseWriter, r *http.Request, plan *newCasePlan, taskID, testCaseID string) bool {
 	ctx := r.Context()
 	t, ok := s.taskForCaller(w, r, taskID)
@@ -167,8 +160,6 @@ func (s *Server) newCaseFrom(w http.ResponseWriter, r *http.Request, plan *newCa
 	return true
 }
 
-// startNewCase creates the draft, the chat, the recording and the brief; a failure removes what it
-// had created.
 func (s *Server) startNewCase(w http.ResponseWriter, r *http.Request, plan *newCasePlan) {
 	ctx := r.Context()
 	draft := evidence.Case{ProjectID: plan.projectID, Title: draftTitle(plan.what), Description: plan.what,
@@ -251,8 +242,6 @@ func validateNewCase(what string, in *newCaseAccount, env *evidence.Environment)
 
 type pickedAgent struct{ typ, name string }
 
-// newCaseAgent picks the chat agent like the old record modal does, and checks its credential and
-// chat prompt before anything is created.
 func (s *Server) newCaseAgent(w http.ResponseWriter, r *http.Request, ws string) (pickedAgent, bool) {
 	ctx := r.Context()
 	_, agentType := s.recordingAgents(ctx, ws)
@@ -296,8 +285,6 @@ func (s *Server) taskLabel(ctx context.Context, t *task.Task) string {
 	return t.Title
 }
 
-// draftTitle is the first non-empty line of what the person asked, a placeholder until the take
-// brings its own title.
 func draftTitle(what string) string {
 	for _, line := range strings.Split(what, "\n") {
 		if line = strings.TrimSpace(line); line != "" {
@@ -345,7 +332,6 @@ func newCaseInstructions(r *http.Request, env *evidence.Environment, what string
 	return b.String()
 }
 
-// newCaseRecording loads a recording for the person whose chat it is; anyone else gets 404.
 func (s *Server) newCaseRecording(w http.ResponseWriter, r *http.Request) (string, *evidence.Recording, *evidence.RecordingMeta, bool) {
 	ws, ok := s.evidenceWorkspace(w, r)
 	if !ok {
@@ -422,7 +408,6 @@ func (s *Server) envRefOf(ctx context.Context, e *evidence.Environment) evidence
 	return evidence.EnvRef{ID: e.ID, Label: e.Label(), Kind: e.Kind, IsProduction: s.evidenceEnvIsProduction(ctx, e)}
 }
 
-// newCaseReplay is what the replay of the latest take says, and what the person may do with it.
 type newCaseReplay struct {
 	Replay   map[string]any `json:"replay"`
 	Proposal map[string]any `json:"proposal"`
@@ -505,8 +490,6 @@ func (s *Server) newCaseProposal(ctx context.Context, ws string, meta *evidence.
 	}
 }
 
-// proposedFeature: the agent's feature name (an existing feature when the name matches one), else the
-// feature the person started from, else none.
 func (s *Server) proposedFeature(ctx context.Context, ws string, meta *evidence.RecordingMeta, c *evidence.Case) map[string]string {
 	features, err := s.evidenceStore.ListFeatures(ctx, ws, c.ProjectID)
 	if err != nil {
@@ -528,7 +511,6 @@ func (s *Server) proposedFeature(ctx context.Context, ws string, meta *evidence.
 	return nil
 }
 
-// projectEnvRefs splits the project's non-sandbox environments by production.
 func (s *Server) projectEnvRefs(ctx context.Context, ws, projectID string) (prod, other []evidence.EnvRef) {
 	prod, other = []evidence.EnvRef{}, []evidence.EnvRef{}
 	envs, err := s.evidenceStore.ListEnvironments(ctx, ws, projectID)
@@ -548,8 +530,6 @@ func (s *Server) projectEnvRefs(ctx context.Context, ws, projectID string) (prod
 	return prod, other
 }
 
-// proposedCollections: every-case collections are checked and locked; deploy collections are
-// checked when the case may run in production; the rest start unchecked.
 func (s *Server) proposedCollections(ctx context.Context, ws, projectID string, safe bool) []map[string]any {
 	out := []map[string]any{}
 	list, err := s.evidenceStore.ListCollections(ctx, ws, projectID)
@@ -610,7 +590,6 @@ type saveWarning struct {
 }
 
 func (s *Server) handleSaveNewCase(w http.ResponseWriter, r *http.Request) {
-	// safe_for_prod is a person's call.
 	author, ok := requirePerson(w, r, "api.evidence_new_case.labels.save")
 	if !ok {
 		return
@@ -670,8 +649,6 @@ func (s *Server) handleSaveNewCase(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// patch moves the draft into the library: its EV-n key, the feature ("Sin funcionalidad" when
-// neither is set), production safety and the title the person kept.
 func (b newCaseSave) patch() evidence.CasePatch {
 	library, safe := evidence.StateLibrary, b.SafeForProd
 	p := evidence.CasePatch{State: &library, SafeForProd: &safe, ByPerson: true}
@@ -687,8 +664,6 @@ func (b newCaseSave) patch() evidence.CasePatch {
 	return p
 }
 
-// addToCollections adds the saved case to the picked collections of its project. A failure goes to
-// the warnings: the case stays saved.
 func (s *Server) addToCollections(ctx context.Context, ws, author string, c *evidence.Case, ids []string,
 	warn func(error)) (cols []evidence.Collection, added []string) {
 	cols, err := s.evidenceStore.ListCollections(ctx, ws, c.ProjectID)

@@ -14,25 +14,16 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// ExecFile is a file Thulu keeps in the sandbox for a command: written before the command runs
-// whenever its content changed, and named in Env for the command. The project's gate profile
-// reaches thulu-gates this way ($THULU_GATES_PROFILE).
 type ExecFile struct {
 	Path    string
 	Content string
 	Env     string
 }
 
-// SandboxGatesProfilePath is where the task's gate profile is written in the sandbox: outside every
-// repo and outside the /tmp/thulu-gates folders a run cleans up.
 const SandboxGatesProfilePath = "/tmp/.thulu/gates-profile.json"
 
 const execFileTimeoutMs = 20_000
 
-// execFiles remembers what each container already holds, so an exec writes a file only when it is
-// new there or changed: one extra command per container and change, not one per exec. The manager
-// forgets a container when it creates or removes it: a Kubernetes sandbox pod is named after its
-// task, so the one that replaces it has the same id and an empty /tmp.
 type execFiles struct {
 	mu      sync.Mutex
 	written map[string]string
@@ -64,9 +55,6 @@ func (f *execFiles) mark(container, p, sum string) {
 	f.written[container+"\x00"+p] = sum
 }
 
-// placeFiles writes exec's files into the container and names each in the command's environment.
-// A file that cannot be written is logged and left out of the environment: the command still runs,
-// and thulu-gates without its profile is only stricter.
 func (m *Manager) placeFiles(ctx context.Context, container string, exec *ExecOpts) {
 	for _, file := range exec.Files {
 		if err := m.placeFile(ctx, container, file); err != nil {

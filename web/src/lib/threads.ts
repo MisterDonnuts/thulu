@@ -52,7 +52,6 @@ export interface InflightMention {
   thread: string;
 }
 
-// mention_started and mention_finished both carry the run's instance id in ref_id.
 export function inflightMentions(events: MentionEvent[]): InflightMention[] {
   const started = new Map<string, InflightMention>();
   const finished = new Set<string>();
@@ -73,23 +72,17 @@ export function inflightMentions(events: MentionEvent[]): InflightMention[] {
 // internal/api/handle_threads.go.
 export const THREAD_SENT_KEY = "api.threads.comments.applied";
 
-// While that note is the thread's last word, offering "Send to" again would hand the agent the
-// same thread twice.
 export function sentToAgent(th: { replies: ReadonlyArray<{ key?: string }> }): boolean {
   return th.replies[th.replies.length - 1]?.key === THREAD_SENT_KEY;
 }
 
 export interface ResumeInput {
   rootID: string;
-  // The stop the task waits on, as the daemon's attention names it.
   attention?: { kind?: string; thread_id?: string } | null;
   running: boolean;
-  // Who the thread would go to; "" when nobody can take it.
   agent: string;
 }
 
-// A reply to the stop the task waits on also resumes the stage: one action, so the person never
-// has to send the same words twice. Questions resume on their own; approvals have their own button.
 export function resumesOnReply(i: ResumeInput): boolean {
   const att = i.attention;
   if (!att?.thread_id || i.running || !i.agent) return false;

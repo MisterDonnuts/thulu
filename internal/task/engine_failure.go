@@ -40,8 +40,6 @@ func (d *Dispatcher) lastEngineResult(workspaceID, agentName, runID, outputDir s
 	return engine.LastResult([]byte(logs), preferred)
 }
 
-// A run that failed before doing anything: it never started, or the provider refused it. Running out
-// of turns or a crashing tool do not count, those leave work an auditor can judge.
 func (d *Dispatcher) engineNeverWorked(workspaceID, agentName, runID, outputDir string, exitCode int) bool {
 	if exitCode == 0 {
 		return false
@@ -78,7 +76,6 @@ func engineFailureText(ev engine.Event) Note {
 var (
 	longToken      = regexp.MustCompile(`[A-Za-z0-9_\-+/=.]{32,}`)
 	apiErrorPrefix = regexp.MustCompile(`(?i)\bAPI Error:\s*\d{3}\s*`)
-	// What reqwest appends to codex's errors: the gateway's address and request ids, of no use on a task.
 	requestDetails = regexp.MustCompile(`(?i),\s*url:\s.*$`)
 	// Provider messages can echo credentials back; redact them before the message lands on a task.
 	secretShapes = []*regexp.Regexp{
@@ -89,8 +86,6 @@ var (
 	whitespace = regexp.MustCompile(`\s+`)
 )
 
-// The part of a URL after "https:". Providers send a billing or docs link people need; every piece
-// of a path too short to be a key stays.
 func plainURLTail(tok string) bool {
 	rest, ok := strings.CutPrefix(tok, "//")
 	if !ok || strings.Contains(rest, "=") {
@@ -182,8 +177,6 @@ func (d *Dispatcher) runFailureNote(ctx context.Context, workspaceID, agentName,
 	return engineFailureText(ev)
 }
 
-// The engine exited with an error and never reported a result: out of memory, a bad binary, a crash.
-// The exit code alone says nothing, so the note quotes what the run printed last.
 func (d *Dispatcher) engineCrashNote(runID, outputDir string) Note {
 	logs := string(readSessionLogTail(outputDir))
 	if reader, canRead := d.launcher.(RunLogReader); canRead && runID != "" {
@@ -197,7 +190,6 @@ func (d *Dispatcher) engineCrashNote(runID, outputDir string) Note {
 	return NoteOf("task.comments.run_engine_crashed_silent")
 }
 
-// Stream events are JSON lines; what a crashing engine prints is the plain text around them.
 func plainLogTail(logs string) string {
 	var plain []string
 	for _, line := range strings.Split(logs, "\n") {

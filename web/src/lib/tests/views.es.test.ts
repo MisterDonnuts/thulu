@@ -1,4 +1,3 @@
-// The views in Spanish: the prototype's texts, word for word.
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("virtual:octopus-messages", async () => {

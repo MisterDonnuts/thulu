@@ -111,8 +111,6 @@ func TestWorkspaceBackfill(t *testing.T) {
 	}
 }
 
-// An unattributed session (empty workspace_id) is visible to no scoped caller, unlike
-// workspaceVisible's unstamped-row rule elsewhere.
 func TestUnattributedSessionsAreInvisibleToScopedCallers(t *testing.T) {
 	store := newTestStore(t)
 	now := time.Now().UTC()

@@ -23,7 +23,6 @@ func (d *Dispatcher) rootTask(ctx context.Context, t *Task) *Task {
 	return t
 }
 
-// The worktree stays owned by the parent id; subtasks never create or remove one.
 func (d *Dispatcher) adoptParentWorktrees(ctx context.Context, t *Task) *Task {
 	parent, err := d.store.Get(ctx, t.ParentID)
 	if err != nil || parent == nil {
@@ -48,7 +47,6 @@ func (d *Dispatcher) adoptParentWorktrees(ctx context.Context, t *Task) *Task {
 }
 
 func (d *Dispatcher) ensureWorktrees(ctx context.Context, t *Task) *Task {
-	// The hierarchy is one level deep, so the parent is never a subtask and this does not recurse.
 	if t.IsSubtask() {
 		return d.adoptParentWorktrees(ctx, t)
 	}
@@ -131,23 +129,14 @@ func (d *Dispatcher) fetchToken(ctx context.Context, projectID string) string {
 	return tok.Token
 }
 
-// Sandbox and worktrees are owned by the root task and shared by its subtasks: tear down only once
-// the whole group is Done,
-// keyed by the root id, not the task that finished.
-// True when it freed them.
 func (d *Dispatcher) cleanupDoneTask(ctx context.Context, t *Task) bool {
 	return d.freeGroupResources(ctx, t, d.store.AllInGroupDone, false)
 }
 
-// A stage with release_resources frees what a terminal stage would, once every task of the group
-// has reached one of the two. The branch stays on the remote; the worktree paths are cleared so a
-// person moving the task back gets a fresh worktree from that branch. True when it freed them.
 func (d *Dispatcher) releaseTaskResources(ctx context.Context, t *Task) bool {
 	return d.freeGroupResources(ctx, t, d.store.AllInGroupReleased, true)
 }
 
-// Whether a run in this stage works on the task's code. The initial stage never does, and a stage
-// with release_resources already gave the worktrees up.
 func (d *Dispatcher) needsWorktree(t *Task, stage Stage) bool {
 	if t == nil || len(t.ProjectIDs) == 0 {
 		return false
@@ -212,18 +201,12 @@ func (d *Dispatcher) forgetGroupWorktrees(ctx context.Context, rootID string) {
 }
 
 func (d *Dispatcher) commitAndPushWorktrees(ctx context.Context, t *Task, taskID string, stage Stage, agentName string, exitCode int) {
-	// A stage that freed the worktree has nothing to commit, and its run had no code mounted.
 	if t == nil || d.stageReleased(t, stage) {
 		return
 	}
-	// Commit and push under the root id the worktree was created with, so the whole group lands on
-	// one branch.
 	ownerID := t.SandboxRootID()
 	d.syncRunnerBranches(ctx, t.ProjectIDs, ownerID, taskID)
 	projects := d.localProjects(ctx, t.ProjectIDs)
-	// A pod or a machine pushed a result branch; bring it onto the daemon worktree first. A run that
-	// pushed none leaves nothing to integrate. A project whose result could not be integrated must
-	// not be pushed.
 	stale := d.integrateAgentResults(ctx, projects, ownerID, taskID)
 	msg := fmt.Sprintf("%s: %s (task %s)", stage, agentName, taskID) //i18n:ignore git commit subject, kept stable across locales
 	for _, projectID := range projects {
@@ -231,8 +214,6 @@ func (d *Dispatcher) commitAndPushWorktrees(ctx context.Context, t *Task, taskID
 			log.Printf("[task] %s", i18n.Log("task.log.commit_worktree_failed", "project", projectID, "err", err))
 		}
 	}
-	// The PR is deliberately opened by the agent, which has the title, body and sandbox link; the
-	// daemon does not.
 	if info, _ := d.stagesFor(t).Get(stage); !info.PushBranch || exitCode != 0 {
 		return
 	}
@@ -254,9 +235,6 @@ func (d *Dispatcher) localProjects(ctx context.Context, ids []string) []string {
 	return out
 }
 
-// Runs after every run, not only after a reported push: the report of a run that ended while the
-// daemon was down is lost.
-// A remote without the branch costs one ls-remote.
 func (d *Dispatcher) syncRunnerBranches(ctx context.Context, ids []string, ownerID, taskID string) {
 	for _, id := range ids {
 		p := d.runnerProject(ctx, id)
@@ -286,8 +264,6 @@ func (d *Dispatcher) integrateAgentResults(ctx context.Context, projects []strin
 	return stale
 }
 
-// A result that drops the task's commits fails the same way on every later run, and a Docker run
-// never pushes a new one: set it aside so this run alone skips the push.
 func (d *Dispatcher) parkAgentResult(ctx context.Context, projectID, ref, taskID string) {
 	parked, err := d.projects.ParkAgentResult(ctx, projectID, ref)
 	if err != nil {
@@ -317,13 +293,10 @@ func (d *Dispatcher) pushTaskBranchForProject(ctx context.Context, t *Task, proj
 }
 
 // The injected pusher runs git where the commits are (the sandbox pod in K8s) with the project's
-// credential.
-// The fallback runs host git without a credential and always fails on a K8s daemon.
+// credential. The fallback runs host git without a credential and fails on a K8s daemon.
 func (d *Dispatcher) pushBranch(ctx context.Context, t *Task, projectID string) (bool, error) {
-	// The runner pushes with its machine's git credentials (OCTOPUS_STAGE_PUSH,
-	// runner.JobProject.Push).
-	// The daemon's worktree only mirrors that branch; pushing from it (Docker rebases first) would
-	// rewrite the runner's push.
+	// The runner pushes with its machine's git credentials (OCTOPUS_STAGE_PUSH). The daemon's
+	// worktree only mirrors that branch; pushing from it would rewrite the runner's push.
 	if d.projectRunsOnRunner(ctx, projectID) {
 		return false, nil
 	}

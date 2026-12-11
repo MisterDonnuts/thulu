@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-// Every modifier cap the dashboard draws reads ⌘ and ⌥ on Apple platforms
-// and Ctrl and Alt elsewhere, whichever helper drew it: kbdHTML, a button's
-// hint, a menu item's chord, or markup rendered at build time and relabeled
-// by applyPlatformKeys(). The test draws them all and walks every <kbd>.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 

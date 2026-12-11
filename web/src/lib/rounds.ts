@@ -1,10 +1,6 @@
-// Rounds of a task: the loop a task makes through its stages. Round 1 starts when the task is
-// created; round N+1 starts when the task enters a stage earlier in board order than the one it
-// left (a kick-back or a person moving it back). The daemon stamps `round` on stage_entered; older
-// events carry none and get it from the same rule here.
-//
-// The Activity tab draws a card per round (lib/activity-rounds), and Tests puts each case run in
-// the round it ran in.
+// Round N+1 starts when the task enters a stage earlier in board order than the one it left. The
+// daemon stamps `round` on stage_entered; older events carry none and get it from the same rule
+// here.
 
 import { splitFrontmatter } from "./reports";
 
@@ -49,15 +45,12 @@ export interface Visit {
   stage: string;
   round: number;
   at: string;
-  // When the task left this stage; empty while it is still there.
   until: string;
   from: string;
   via: string;
   byPerson: boolean;
   verdicts: VerdictMark[];
-  // The comment that explains the move into this stage (a person's reason); empty when none.
   commentID?: string;
-  // How the task left: to which stage, whether a person moved it, and the comment with the reason.
   next?: { stage: string; byPerson: boolean; back: boolean; via: string; commentID?: string };
 }
 
@@ -76,8 +69,6 @@ function roundOf(p: Record<string, unknown>): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-// The stage visits of a task, oldest first, each with its round. `order` is the board's stage order;
-// a stage missing from it never counts as "earlier".
 export function stageVisits(events: readonly FlowEvent[], order: readonly string[]): Visit[] {
   const pos = (id: string) => order.indexOf(id);
   const visits: Visit[] = [];
@@ -117,8 +108,6 @@ export function stageVisits(events: readonly FlowEvent[], order: readonly string
   return visits;
 }
 
-// The headline a stage verdict report carries: verdict_meta from a daemon that parses it, else the
-// verdict.md front matter, else the first line of its body.
 export function reportHeadline(r: FlowReport | undefined): string {
   if (!r) return "";
   const h = (r.verdict_meta?.headline ?? "").trim();
@@ -161,7 +150,6 @@ function closestReport(
   return best;
 }
 
-// Visits with their stage verdicts attached, each linked to the report that run wrote.
 export function visitsWithVerdicts(
   events: readonly FlowEvent[],
   order: readonly string[],
@@ -198,7 +186,6 @@ export function visitsWithVerdicts(
   return visits;
 }
 
-// The round an instant belongs to: the round of the visit open at that time, 1 before any visit.
 export function roundAt(visits: readonly Visit[], at: string): number {
   let r = 1;
   for (const v of visits) {

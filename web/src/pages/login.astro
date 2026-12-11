@@ -34,12 +34,9 @@ const CODE: Record<string, string> = {
     <script is:inline src="/boot/theme.js"></script>
     <title>{t("layout.page_title", { page: t("login.title") })}</title>
     <style is:global>
-      /* This page never loads Layout.astro — it is the screen you land on
-         before there is a session — so it imports the sheets it needs into
-         the same layers Layout uses: the tokens, the reset with the icon
-         sizing, the buttons, the callouts and the code blocks. Global like Layout's, because
-         the script builds buttons that carry no scope attribute. The page's own rules,
-         in the scoped block below, are unlayered and win over all three. */
+      /* This page never loads Layout.astro, so it imports the sheets it needs into Layout's layers,
+         globally because the script builds buttons with no scope attribute. The scoped rules below
+         are unlayered and win over them. */
       @layer octopus.tokens, octopus.base, octopus.primitives;
       @import "../styles/tokens.css" layer(octopus.tokens);
       @import "../styles/base.css" layer(octopus.base);
@@ -60,7 +57,6 @@ const CODE: Record<string, string> = {
         -webkit-font-smoothing: antialiased;
       }
 
-      /* ── Card ── */
       .login-card {
         position: relative;
         width: 380px;
@@ -72,7 +68,6 @@ const CODE: Record<string, string> = {
         box-shadow: var(--shadow-modal);
       }
 
-      /* ── Brand ── */
       .brand {
         display: flex;
         align-items: center;
@@ -84,8 +79,8 @@ const CODE: Record<string, string> = {
         height: 44px;
         width: auto;
       }
-      /* The one tentacle of the product: it comes up from behind the card, whose edge stays whole. The
-         card must not open a stacking context, or z-index would leave this in front of its background. */
+      /* The card must not open a stacking context, or z-index: -1 would put this in front of its
+         background. */
       .card-tentacle {
         position: absolute;
         z-index: -1;
@@ -98,7 +93,6 @@ const CODE: Record<string, string> = {
         pointer-events: none;
       }
 
-      /* ── Heading ── */
       .login-title {
         font-size: var(--t-xl);
         font-weight: 600;
@@ -113,16 +107,12 @@ const CODE: Record<string, string> = {
         line-height: 1.5;
       }
 
-      /* ── Callouts: an error, an invitation, a missing provider ── */
       .login-callout {
         margin-bottom: var(--s-4);
       }
 
-      /* ── Provider buttons ── */
-      /* The way forward on each screen spans the card. :global because
-         renderSSOProviders builds the provider links in a script, and Astro's
-         scoped CSS only matches elements carrying its data-astro-cid
-         attribute, which script-created nodes never do. */
+      /* :global because renderSSOProviders builds the provider links in a script, and Astro's
+         scoped CSS only matches elements carrying its data-astro-cid attribute. */
       :global(.login-wide) {
         width: 100%;
       }
@@ -140,7 +130,6 @@ const CODE: Record<string, string> = {
         line-height: 1.5;
       }
 
-      /* ── Terms and privacy, readable before signing in ── */
       .legal-links {
         display: flex;
         justify-content: center;
@@ -155,7 +144,6 @@ const CODE: Record<string, string> = {
         color: var(--fg-2);
       }
 
-      /* ── Pending access ── */
       .pending-text {
         font-size: var(--t-sm);
         color: var(--fg-2);
@@ -171,7 +159,6 @@ const CODE: Record<string, string> = {
         gap: var(--s-3);
       }
 
-      /* ── Invitation and invite-only lines ── */
       .invite-note {
         margin-top: var(--s-1);
       }
@@ -508,7 +495,7 @@ const CODE: Record<string, string> = {
           }
           banner.hidden = false;
         } catch {
-          // Deliberate no-op: the config fetch in boot() reports an unreachable daemon.
+          // The config fetch in boot() reports an unreachable daemon.
         }
       }
 
@@ -537,8 +524,8 @@ const CODE: Record<string, string> = {
           return;
         }
 
-        // Only a session the daemon confirms leaves this page: a leftover cookie sent on to the
-        // dashboard comes straight back here, in a loop that ends up rate limited.
+        // Only a session the daemon confirms leaves this page: a leftover cookie would bounce between
+        // here and the dashboard until rate limited.
         let session: SessionCheck = "none";
         if (cfg.dev_mode) session = cfg.dev_session ? "ok" : "none";
         else session = await verifySession();

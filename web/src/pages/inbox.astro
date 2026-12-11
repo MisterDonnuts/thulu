@@ -140,8 +140,6 @@ const cols = inboxColumns();
         }
       }
 
-      // Every write to a question or approval publishes on the `tasks` topic; the poller only
-      // covers dropped frames.
       const poller = startPoller({ interval: 30000, fetch: refresh });
       const offTasks = events.subscribe(TASKS_TOPIC, () => poller.poke(), { replay: false });
       const offReconnect = events.onReconnect(() => poller.poke());

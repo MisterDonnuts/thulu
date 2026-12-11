@@ -1,5 +1,3 @@
-/* tokenHTML() in lib/ui/token.ts: a word in a sentence that opens a menu. */
-
 .token-wrap {
   position: relative;
   display: inline-block;
@@ -42,7 +40,6 @@
   transform: rotate(180deg);
 }
 
-/* Changed and not saved yet: the title says what it was. */
 .token-changed,
 .token-changed:hover {
   background: var(--warn-soft);

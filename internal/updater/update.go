@@ -33,11 +33,9 @@ type Options struct {
 	BackupConfirmed bool
 	NoFetchCLI      bool
 	Delegated       bool
-	// Bring every copy of the CLI on this machine to the version installed. Only the real CLI sets
-	// it; a test that builds Options by hand never touches the binaries on its PATH.
-	SyncCLI       bool
-	Registry      string
-	ChartRegistry string
+	SyncCLI         bool
+	Registry        string
+	ChartRegistry   string
 	// Never print it or pass it on a command line.
 	APIKey      string
 	Operator    string
@@ -65,8 +63,7 @@ type Deps struct {
 	ReadyTimeout time.Duration
 	Now          func() time.Time
 	Backup       func(ctx context.Context, in *Install, out io.Writer) (string, BackupMethod, error)
-	// nil: the real PATH, binaries and runner service.
-	CLI *CLIOps
+	CLI          *CLIOps
 }
 
 func (d *Deps) now() time.Time {
@@ -148,12 +145,11 @@ func runApply(ctx context.Context, opts Options, in *Install) error {
 }
 
 type updateRun struct {
-	opts   Options
-	deps   *Deps
-	in     *Install
-	out    io.Writer
-	getenv func(string) string
-	// The binary delegate ran, for the CLI copies after it.
+	opts         Options
+	deps         *Deps
+	in           *Install
+	out          io.Writer
+	getenv       func(string) string
 	delegatedBin string
 }
 

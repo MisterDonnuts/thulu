@@ -29,7 +29,6 @@ func TestReplaceWritesANewFileOverTheOld(t *testing.T) {
 	if err := os.WriteFile(dst, []byte("old binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// A process running the old file holds it open; it must keep reading the old bytes.
 	running, err := os.Open(dst)
 	if err != nil {
 		t.Fatal(err)
@@ -85,8 +84,6 @@ func TestReplaceReportsAnUnwritableDirectory(t *testing.T) {
 	}
 }
 
-// The command printed for a directory that needs sudo does the same replace: run without sudo on a
-// writable directory, it must leave dst holding src, even with quotes and spaces in the paths.
 func TestManualCommandReplacesTheFile(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "it's a dir")
 	if err := os.Mkdir(dir, 0o755); err != nil {

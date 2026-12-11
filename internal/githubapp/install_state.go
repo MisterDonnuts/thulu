@@ -19,10 +19,8 @@ import (
 )
 
 // The state and installation_id in GitHub's redirect can be typed by anyone. A claim needs an
-// unused state presented with its browser's binder,
-// an installation unclaimed or already this workspace's (moves only via ReassignInstallation),
-// and in SaaS mode the install OAuth code proving the user can see the installation
-// (VerifyInstaller).
+// unused state with its browser's binder, an installation unclaimed or already this workspace's,
+// and in SaaS mode the install OAuth code (VerifyInstaller).
 
 const InstallStateTTL = 15 * time.Minute
 
@@ -70,9 +68,8 @@ func (s *Store) saveInstallState(ctx context.Context, stateHash, binderHash stri
 	return err
 }
 
-// Delete-and-return in one statement so two racing callbacks cannot both get the state.
-// A wrong binder leaves the row, so someone holding only the state cannot burn the real browser's
-// flow.
+// Delete-and-return in one statement so two racing callbacks cannot both get the state. A wrong
+// binder leaves the row, so a holder of the state alone cannot burn the real browser's flow.
 func (s *Store) consumeInstallState(ctx context.Context, stateHash, binderHash string, now time.Time) (*InstallState, error) {
 	var st InstallState
 	err := s.db.QueryRowContext(ctx, s.rb(

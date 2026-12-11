@@ -38,8 +38,6 @@ func TestStoredAgentImageFollowsTheEngine(t *testing.T) {
 	}
 }
 
-// Overriding Entrypoint or Cmd would put bash at PID 1 instead of the image's tini, unlike the
-// process tree a Kubernetes pod gets.
 func TestStoredAgentKeepsTheImageEntrypoint(t *testing.T) {
 	t.Setenv("OCTOPUS_AGENT_IMAGE", "ghcr.io/misterdonnuts/octopus-agent:1")
 	spec, err := launchSpec(AgentType{Name: "coder", Type: "coder"}, "")

@@ -16,8 +16,6 @@ func (s *Store) ImportTask(ctx context.Context, t *Task) (bool, error) {
 	}
 	created, updated := t.CreatedAt, t.UpdatedAt
 	if t.Status == StatusAwaitingInput || t.Status == StatusQueued {
-		// Questions and the in-memory run queue don't travel in the bundle, so nothing here could
-		// resume these; land them idle.
 		t.Status = StatusIdle
 	}
 	if err := s.Create(ctx, t); err != nil {
@@ -57,7 +55,6 @@ func (s *Store) ImportComment(ctx context.Context, c Comment) error {
 	return nil
 }
 
-// A bundle from a newer install may carry a kind this one does not know: it lands as conversation.
 func importedKind(k CommentKind) CommentKind {
 	if k = commentKindOr(k); ValidCommentKind(k) {
 		return k

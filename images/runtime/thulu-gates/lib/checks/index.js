@@ -1,4 +1,4 @@
-// Check order matters: tests leaves the coverage files coverage_new reads.
+// Order matters: tests leaves the coverage files coverage_new reads.
 
 import * as coverage from "./coverage.js";
 import * as deps from "./deps.js";
@@ -18,5 +18,4 @@ export const CHECKS = [tests, coverage, duplication, lint, typecheck, sast, secr
 
 export const CHECK_IDS = CHECKS.map((c) => c.id);
 
-// Opt-in checks: they cost minutes and only run with their flag (or when --only names them).
 export const OPT_IN = new Set(["mutation", "perf"]);

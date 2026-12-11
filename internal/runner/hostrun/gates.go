@@ -12,13 +12,10 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/gatesprofile"
 )
 
-// thulu-gates keeps base results, stored reports and the quarantine in its cache. A job's tmp
-// goes with the job, so on a machine the cache lives in the runner's work dir, never in a client
-// repo, and every job of every project finds what the last one measured. thulu-gates keeps one
-// folder per repo inside it.
+// The thulu-gates cache lives in the runner's work dir, never in a client repo or the job's tmp, so
+// every job reuses what earlier jobs measured.
 func (c *Config) gatesCacheDir() string { return filepath.Join(c.WorkDir, "cache", "thulu-gates") }
 
-// The job's copy of its projects' gate profiles, outside every repo.
 func (j *job) gatesProfilePath() string { return filepath.Join(j.root, "thulu-gates", "profile.json") }
 
 // The job's copy of the thulu-gates CLI, laid out as the images do under /opt/thulu-gates, and the
@@ -26,9 +23,6 @@ func (j *job) gatesProfilePath() string { return filepath.Join(j.root, "thulu-ga
 func (j *job) gatesHome() string { return filepath.Join(j.root, "thulu-gates", "cli") }
 func (j *job) binDir() string    { return filepath.Join(j.root, "bin") }
 
-// writeGatesCLI writes the thulu-gates this runner binary carries into the job, so the job runs the
-// gates of the runner that started it: a machine updates them by updating `thulu`, and a copy a
-// person installed by hand (which no update reaches) hands its runs over to this one.
 func (j *job) writeGatesCLI() error {
 	home := j.gatesHome()
 	err := fs.WalkDir(images.ThuluGates, images.ThuluGatesRoot, func(p string, d fs.DirEntry, err error) error {
@@ -58,8 +52,6 @@ func (j *job) writeGatesCLI() error {
 	return j.linkGatesCLI()
 }
 
-// linkGatesCLI puts `thulu-gates` in the job's bin folder, pointing at the job's copy; a link left
-// by an earlier start of the same job is replaced.
 func (j *job) linkGatesCLI() error {
 	link := filepath.Join(j.binDir(), "thulu-gates")
 	if err := os.MkdirAll(j.binDir(), 0o750); err != nil {
@@ -74,8 +66,6 @@ func (j *job) linkGatesCLI() error {
 	return nil
 }
 
-// writeGatesProfile leaves the profiles of the job's projects where $THULU_GATES_PROFILE points,
-// under the names the agent finds the projects by. No profile, no file.
 func (j *job) writeGatesProfile() error {
 	byName := map[string]string{}
 	for i := range j.spec.Projects {
@@ -96,11 +86,9 @@ func (j *job) writeGatesProfile() error {
 	return nil
 }
 
-// gatesEnv points thulu-gates at the runner's cache (unless the person running the runner chose
-// one) and at the job's profile, and puts the job's copy of the CLI first on PATH and in
-// $THULU_GATES_HOME. A shell that puts another folder with a thulu-gates ahead again (a .zshrc that
-// prepends ~/.local/bin) still runs the job's: that copy sees $THULU_GATES_HOME and hands over. A
-// profile from the person's shell is dropped: the project's lives in Thulu.
+// A shell that puts another thulu-gates first on PATH (a .zshrc prepending ~/.local/bin) still runs
+// the job's copy: that copy sees $THULU_GATES_HOME and hands over. A profile from the person's
+// shell is dropped.
 func (j *job) gatesEnv(m map[string]string) {
 	m[gatesprofile.HomeEnv] = j.gatesHome()
 	if p := m["PATH"]; p != "" {

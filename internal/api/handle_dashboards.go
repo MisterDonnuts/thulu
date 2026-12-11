@@ -163,7 +163,6 @@ func (s *Server) handleApproveDashboard(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// Editing keeps the dashboard's status; the route's admin role is the only gate on edits.
 func (s *Server) handleUpdateDashboard(w http.ResponseWriter, r *http.Request) {
 	env, ok := s.requireEnv(w, r)
 	if !ok || !s.requireEnvMetrics(w, r) {

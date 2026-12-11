@@ -52,7 +52,6 @@ type templateMatcher struct {
 	legacy      bool
 }
 
-// Templates with less fixed text, like "{reason} (row {id})", would match text from anywhere.
 const minLiteral = 8
 
 func NewRetranslator(c *Catalog, keep func(key string) bool) *Retranslator {
@@ -102,7 +101,6 @@ func compileTemplate(key, locale, tmpl string) (templateMatcher, bool) {
 		switch verb {
 		case "", "%s", "%v", "%q", "%d":
 		default:
-			// %.2f and similar verbs lose the value's exact form, so it cannot be read back.
 			return m, false
 		}
 		pattern.WriteString(`(.+?)`)

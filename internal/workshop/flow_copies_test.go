@@ -7,9 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/agentstore"
 )
 
-// An install that copied the flow's agents (the workspace had edited ones under those names) keeps
-// the copies on a later update: the column and the type override stay on writer-2 and shipper-2,
-// and the plan says so before it writes.
 func TestFlowUpdateKeepsTheAgentCopiesTheInstallNamed(t *testing.T) {
 	r, ctx := newFlowRig(t)
 	c := mustCatalog(t, flowFS(t, 1, nil))

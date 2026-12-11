@@ -9,8 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// placedInTurn answers each auth call with the next placement; "" is a container on the
-// workspace's key, so a turn resolved there carries it.
 func placedInTurn(placements ...string) LLMAuthFunc {
 	var mu sync.Mutex
 	return func(env map[string]string, _, _ string, _ *types.AgentType) error {
@@ -30,8 +28,6 @@ func placedInTurn(placements ...string) LLMAuthFunc {
 	}
 }
 
-// A profile moved to a machine between the turn's auth and the create's: the turn is placed again
-// before it runs, so the key it was resolved with for a container never reaches the machine.
 func TestTurnResolvedForAContainerNeverRunsOnAMachine(t *testing.T) {
 	r := newMachineRig(t, 5)
 	r.mgr.SetLLMAuth(placedInTurn("", "r1"))

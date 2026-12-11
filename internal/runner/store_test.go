@@ -215,9 +215,6 @@ func TestExpireLosesSilentAndUnclaimedJobs(t *testing.T) {
 	}
 }
 
-// A daemon that was down past a run's lease adopts it as it starts: the runner that still holds the
-// run renews it with its next heartbeat, and only a runner that stays silent through the grace loses
-// it. Jobs that ended, were never claimed or belong to the runner's lease alone are left as they are.
 func TestAdoptRunningKeepsARunThroughADaemonRestart(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -238,7 +235,6 @@ func TestAdoptRunningKeepsARunThroughADaemonRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The daemon comes back five minutes later: every lease ran out while nobody answered.
 	start := time.Now().UTC().Add(5 * time.Minute)
 	s.now = func() time.Time { return start }
 	n, err := s.AdoptRunning(ctx, time.Minute)
@@ -268,7 +264,6 @@ func TestAdoptRunningKeepsARunThroughADaemonRestart(t *testing.T) {
 			t.Errorf("job %s = %s, want %s", id, j.State, want)
 		}
 	}
-	// A second adoption, as a later restart would run it, never shortens a lease.
 	if n, err := s.AdoptRunning(ctx, time.Second); err != nil || n != 0 {
 		t.Errorf("AdoptRunning with a renewed lease = %d, %v; want nothing touched", n, err)
 	}
@@ -306,7 +301,6 @@ func TestGetIsScopedToWorkspace(t *testing.T) {
 	}
 }
 
-// Case 56: a protocol-1 runner keeps taking folder jobs and never gets one that needs 2.
 func TestClaimHandsOnlyJobsTheRunnerUnderstands(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -372,8 +366,6 @@ func enqueueChatTurn(t *testing.T, s *Store, runnerID, ws string) *Job {
 	return j
 }
 
-// Case 46: each pool takes only its own jobs, so a turn is claimed while every run slot is busy and a
-// run never fills the chat slots; a runner that names no pool takes both, as before pools existed.
 func TestClaimTakesOnlyThePoolsJobs(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -406,8 +398,6 @@ func TestClaimTakesOnlyThePoolsJobs(t *testing.T) {
 	}
 }
 
-// The person's message leaves the database with the claim, like the env; a runner too old for chat
-// turns never gets one.
 func TestClaimOfAChatTurn(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -432,8 +422,6 @@ func TestClaimOfAChatTurn(t *testing.T) {
 	}
 }
 
-// The caller's copy of a queued job names the same log file as the stored row: the time it keeps is
-// the one the database stores, even across a second boundary.
 func TestEnqueueKeepsTheStoredCreationTime(t *testing.T) {
 	s := newTestStore(t)
 	rn := register(t, s, "ws1", "laptop")

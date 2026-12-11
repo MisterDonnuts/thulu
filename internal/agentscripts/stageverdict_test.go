@@ -129,7 +129,6 @@ func TestPostStageVerdictWarnsWhenRefused(t *testing.T) {
 		t.Error("a refused upload left the marker: the daemon would skip its own copy")
 	}
 
-	// No verdict.md, no request.
 	empty := t.TempDir()
 	sink := &verdictSink{status: http.StatusCreated}
 	srv2 := httptest.NewServer(sink)

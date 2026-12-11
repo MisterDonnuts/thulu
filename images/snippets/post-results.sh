@@ -62,8 +62,8 @@ _thulu_post_flags() {
   fi
 }
 
-# A stage with agent_verdict reads verdict.md after the run; in a pod it reaches the daemon only
-# through this upload. The route takes the stage agent's own run key, never the auditor's.
+# In a pod verdict.md reaches the daemon only through this upload. The route takes the stage
+# agent's own run key, never the auditor's.
 _thulu_post_stage_verdict() {
   local file="$OUTPUT_DIR/verdict.md"
   local marker="$OUTPUT_DIR/verdict.posted"
@@ -76,8 +76,6 @@ _thulu_post_stage_verdict() {
   fi
 }
 
-# A lock_tests stage may list, one repo-relative path per line, tests it did not touch that must
-# not change either. Same route rules as verdict.md.
 _thulu_post_locked_tests() {
   local file="$OUTPUT_DIR/locked-tests.txt"
   local marker="$OUTPUT_DIR/locked-tests.posted"

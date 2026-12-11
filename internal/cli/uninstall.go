@@ -164,8 +164,8 @@ func runnerServiceFile(ctx context.Context) string {
 	return ""
 }
 
-// The config (the credential the kept database knows) and work dir go only with -purge-data.
-// A work_dir the config moved elsewhere is the person's folder: never touch it.
+// The config (the credential the kept database knows) and work dir go only with -purge-data. A
+// work_dir the config moved elsewhere is the person's folder: never touch it.
 func withRunnerFiles(remove, keep []string, purge bool) (removeOut, keepOut []string) {
 	config, err := hostrun.DefaultConfigPath()
 	if err != nil {
@@ -175,8 +175,6 @@ func withRunnerFiles(remove, keep []string, purge bool) (removeOut, keepOut []st
 		config = abs
 	}
 	data := existing(config, filepath.Join(filepath.Dir(config), "work"))
-	// A home install in the runner's folder lists these among its entries; strip them so only
-	// -purge-data removes them.
 	remove = slices.DeleteFunc(remove, func(p string) bool { return slices.Contains(data, p) })
 	add := hostrun.LogFiles(service.LogPath(config))
 	if purge {

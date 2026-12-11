@@ -24,13 +24,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/usage"
 )
 
-// Shared by DELETE /tasks/{id} and the workspace purge. Containers and files are best-effort;
-// database steps abort and the task row goes last, so a failed teardown can be retried.
-// A subtask shares its parent's sandbox and worktree, so the parent's teardown removes them.
+// Containers and files are best-effort; database steps abort and the task row goes last, so a
+// failed teardown can be retried.
 func (s *Server) teardownTask(ctx context.Context, t *task.Task) error {
 	id := t.ID
 	s.tornDown.Store(id, struct{}{})
-	// First: the agents mount the worktree and the sandbox about to go, and keep spending tokens.
+	// First: the agents mount the worktree and sandbox about to go.
 	stopped := s.stopTaskAgents(ctx, t)
 	if t.IsSubtask() {
 		s.reapSubtaskSandbox(ctx, t, stopped)
@@ -41,7 +40,6 @@ func (s *Server) teardownTask(ctx context.Context, t *task.Task) error {
 				"api.tasks.log.remove_worktree", "task", id, "project", pid)
 		}
 	}
-	// A subtask works on its root's branch: the root's teardown drops the snapshots of that branch.
 	if !t.IsSubtask() {
 		if err := s.projectStore.DeleteTaskDiffSnapshots(ctx, id); err != nil {
 			return apperr.Wrap(err, "api.tasks.errors.delete_diff_snapshots_failed", "task", id)
@@ -58,8 +56,8 @@ func (s *Server) teardownTask(ctx context.Context, t *task.Task) error {
 		}
 		s.removeRunFiles(files)
 	}
-	// Also needed beyond removeRunFiles: a run that died before reporting usage has no session row,
-	// but its dir exists.
+	// Needed beyond removeRunFiles: a run that died before reporting usage has no session row, but
+	// its dir exists.
 	s.removeTaskRunOutputs(id)
 	logx.Warn(task.RemoveTaskSessions(s.sessionsRoot(), t.SandboxRootID(), id),
 		"api.sessions.log.remove_task_sessions", "task", id)
@@ -71,15 +69,11 @@ func (s *Server) teardownTask(ctx context.Context, t *task.Task) error {
 	return s.taskStore.Delete(ctx, id)
 }
 
-// Every container that carries the task's label except its chats, which EvictTaskChats owns: stage
-// agents, mentions, auditors and their browsers. Each run is marked stopped before it dies, so its
-// exit reads as a stop.
 type taskContainerDocker interface {
 	ContainerList(ctx context.Context, options container.ListOptions) ([]dtypes.Container, error)
 	ContainerRemove(ctx context.Context, containerID string, options container.RemoveOptions) error
 }
 
-// stopTaskAgents returns the instances of the runs it stopped.
 func (s *Server) stopTaskAgents(ctx context.Context, t *task.Task) []string {
 	var instances []string
 	mark := func(runID, instance string) {
@@ -104,10 +98,9 @@ type subtaskReaper interface {
 	ReapRun(ctx context.Context, ownerID, instanceID string) error
 }
 
-// reapSubtaskSandbox kills what the subtask's runs left in its parent's sandbox, which stays. The
-// exit callback of a run stopped here finds the task row gone and reaps nothing, and the janitor
-// never knew the parent. The task marker finds every run's leftovers; the instance marker also
-// finds those of runs started before execs carried the task.
+// The exit callback of a run stopped here finds the task row gone and reaps nothing, and the
+// janitor never knew the parent. The instance marker also finds runs whose execs do not carry the
+// task.
 func (s *Server) reapSubtaskSandbox(ctx context.Context, t *task.Task, instances []string) {
 	if s.sandbox.mgr == nil {
 		return
@@ -127,9 +120,7 @@ type taskPodDeleter interface {
 	DeleteTaskPods(ctx context.Context, workspaceID, taskID string, stop func(kubeapi.RunningPod) bool) (int, error)
 }
 
-// removeTaskPods deletes the task's pods by their label in its tenant namespace, so it finds the
-// runs a restarted daemon no longer tracks. A pod whose instance names another task (the label is a
-// sanitized id) is left alone.
+// The label is a sanitized id, so a pod whose instance names another task is left alone.
 func removeTaskPods(ctx context.Context, k taskPodDeleter, t *task.Task, markStopped func(runID, instance string)) int {
 	n, err := k.DeleteTaskPods(ctx, t.WorkspaceID, t.ID, func(p kubeapi.RunningPod) bool {
 		if owner, ok := task.InstanceTaskID(p.InstanceID); ok && owner != t.ID {

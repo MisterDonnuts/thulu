@@ -31,7 +31,6 @@ func (b copiesBoards) FlowBoards(_ context.Context, flow string) ([]FlowBoard, e
 	return b.byFlow[flow], nil
 }
 
-// A flow whose board is gone does not stop the plan from reading the copies of the next flow.
 func TestKeptCopies_SkipsAFlowWhoseBoardIsGone(t *testing.T) {
 	flow := func(name string) FlowItem {
 		return FlowItem{Name: name, Stages: []FlowStage{{StageInfo: types.StageInfo{ID: "dev", DefaultAgent: "writer"}}}}
@@ -53,7 +52,6 @@ func TestKeptCopies_SkipsAFlowWhoseBoardIsGone(t *testing.T) {
 	}
 }
 
-// A board agent that stands for two flow agents, or two board agents for one, is ambiguous.
 func TestBoardAgentPairs_DropsAmbiguousNames(t *testing.T) {
 	f := &FlowItem{
 		Stages: []FlowStage{

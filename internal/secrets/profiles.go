@@ -30,21 +30,20 @@ type LLMProfile struct {
 	ProjectID      string                   `json:"project_id,omitempty"`
 	SmallFastModel string                   `json:"small_fast_model,omitempty"`
 	Federation     *engine.FederationConfig `json:"federation,omitempty"`
-	// Set on a profile that runs on a registered machine with that machine's CLI login; it holds no key.
-	RunnerID      string    `json:"runner_id,omitempty"`
-	KeyHint       string    `json:"key_hint,omitempty"`
-	HasKey        bool      `json:"has_key"`
-	IsDefault     bool      `json:"is_default"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
-	LastUsedAt    time.Time `json:"last_used_at,omitzero"`
-	KeyState      string    `json:"key_state,omitempty"`
-	KeyCheckedAt  time.Time `json:"key_checked_at,omitzero"`
-	KeyReason     string    `json:"key_reason,omitempty"`
-	KeyStatus     int       `json:"key_status,omitempty"`
-	KeyHost       string    `json:"key_host,omitempty"`
-	RefusedStatus int       `json:"refused_status,omitempty"`
-	RefusedAt     time.Time `json:"refused_at,omitzero"`
+	RunnerID       string                   `json:"runner_id,omitempty"`
+	KeyHint        string                   `json:"key_hint,omitempty"`
+	HasKey         bool                     `json:"has_key"`
+	IsDefault      bool                     `json:"is_default"`
+	CreatedAt      time.Time                `json:"created_at"`
+	UpdatedAt      time.Time                `json:"updated_at"`
+	LastUsedAt     time.Time                `json:"last_used_at,omitzero"`
+	KeyState       string                   `json:"key_state,omitempty"`
+	KeyCheckedAt   time.Time                `json:"key_checked_at,omitzero"`
+	KeyReason      string                   `json:"key_reason,omitempty"`
+	KeyStatus      int                      `json:"key_status,omitempty"`
+	KeyHost        string                   `json:"key_host,omitempty"`
+	RefusedStatus  int                      `json:"refused_status,omitempty"`
+	RefusedAt      time.Time                `json:"refused_at,omitzero"`
 }
 
 const (
@@ -83,15 +82,13 @@ type LLMProfileInput struct {
 	Region         string
 	ProjectID      string
 	SmallFastModel string
-	// A federating profile stores no key: set ClearKey (update) or KeyOptional (create) with it.
-	Federation engine.FederationConfig
-	// A machine profile stores no key: set KeyOptional with it.
-	RunnerID    string
-	RawKey      string
-	KeyHint     string
-	KeyOptional bool
-	ClearKey    bool
-	IsDefault   bool
+	Federation     engine.FederationConfig
+	RunnerID       string
+	RawKey         string
+	KeyHint        string
+	KeyOptional    bool
+	ClearKey       bool
+	IsDefault      bool
 }
 
 type AgentBinding struct {

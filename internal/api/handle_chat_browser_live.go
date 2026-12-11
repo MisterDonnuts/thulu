@@ -16,11 +16,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/netguard"
 )
 
-// The live view of a chat agent's browser ("Nuevo caso"): the daemon relays thulu-browser's GET /live
-// (server-sent events: frames, the take's steps and checks, tool activity) to the person who sees
-// the chat. The chat's raw run key opens it upstream and never reaches the browser.
-
-// Codes of the `unavailable` event, each with its api.chats.errors.browser_live_<code> text.
 const (
 	liveNotRunning      = "not_running"
 	liveKeyLost         = "key_lost"
@@ -50,8 +45,8 @@ var liveMessageKeys = map[string]string{
 
 var liveSessionRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-// Overridden in tests: where the chat's browser streams from, and the client that reads it (no
-// timeout: the stream lasts as long as someone watches; the request context bounds it).
+// Overridden in tests. The client has no timeout: the stream lasts as long as someone watches and
+// the request context bounds it.
 var (
 	chatBrowserLive = func(s *Server, ctx context.Context, chatID string) (chatruntime.LiveTarget, error) {
 		return s.chatSvc.BrowserLive(ctx, chatID)
@@ -63,7 +58,6 @@ func (s *Server) handleChatBrowserLive(w http.ResponseWriter, r *http.Request) {
 	if !s.chatRequired(w, r) {
 		return
 	}
-	// Frames show the app's data: people only.
 	if _, ok := requirePerson(w, r, "api.chats.labels.browser_live"); !ok {
 		return
 	}
@@ -90,7 +84,7 @@ func (s *Server) handleChatBrowserLive(w http.ResponseWriter, r *http.Request) {
 		flusher.Flush()
 		return
 	}
-	if resp == nil { // the person left while it was opening
+	if resp == nil {
 		return
 	}
 	defer resp.Body.Close()
@@ -99,8 +93,6 @@ func (s *Server) handleChatBrowserLive(w http.ResponseWriter, r *http.Request) {
 	copyFlushing(w, flusher, resp.Body)
 }
 
-// openLiveUpstream opens the chat browser's stream. A non-empty code is the `unavailable` event to
-// send instead; a nil response with no code means the request context ended.
 func (s *Server) openLiveUpstream(ctx context.Context, r *http.Request, chatID string) (*http.Response, string) {
 	target, err := chatBrowserLive(s, ctx, chatID)
 	if err != nil {
@@ -179,7 +171,6 @@ func mediaType(h http.Header) string {
 	return mt
 }
 
-// liveUpstreamRefusal maps an upstream answer that is not a stream to an `unavailable` code.
 func liveUpstreamRefusal(resp *http.Response, viaExec bool) string {
 	switch resp.StatusCode {
 	case http.StatusOK:
@@ -200,8 +191,8 @@ func liveUpstreamRefusal(resp *http.Response, viaExec bool) string {
 		if !viaExec {
 			return liveOldBrowser
 		}
-		// The exec agent's own 404 is JSON (no browser in the pod); an image from before the live
-		// view has no such route at all.
+		// The exec agent's own 404 is JSON (no browser in the pod); older images have no such route
+		// at all.
 		if mediaType(resp.Header) == "application/json" {
 			return liveNoBrowser
 		}
@@ -210,8 +201,6 @@ func liveUpstreamRefusal(resp *http.Response, viaExec bool) string {
 	return liveUnreachable
 }
 
-// watchLiveStream ends the stream when the person's credential goes (sign-out, removal, a bumped
-// token version) or the chat stops being theirs to see.
 func (s *Server) watchLiveStream(ctx context.Context, cancel context.CancelFunc, r *http.Request, chatID string) {
 	check := s.streamCredentialCheck(r)
 	viewer := chatViewer(r)

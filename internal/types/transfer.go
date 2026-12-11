@@ -23,9 +23,8 @@ const dockerSocketPath = "/var/run/docker.sock"
 
 const runsTarget = "/workspace/runs"
 
-// Must match the agent's uid in every image (the K8s image declares it numerically for PSA). Tar
-// entries default to uid 0, and the entrypoint's first write to /workspace/runs then fails with
-// EACCES.
+// Must match the agent's uid in every image. Tar entries default to uid 0, and the entrypoint's
+// first write to /workspace/runs then fails with EACCES.
 const agentUID = 1000
 
 type copyIn struct {
@@ -60,10 +59,6 @@ func buildCopyIns(spec *ComposeServiceSpec, agentType AgentType) []copyIn {
 	return ins
 }
 
-// Worktrees are live-shared, not copied: the agent commits/pushes mid-run through the daemon, which
-// must see its edits.
-// In copy mode WorkspacePaths/StagePaths are subpaths of the data volume root, set by the
-// dispatcher.
 func buildVolumeMounts(params LaunchParams) []mount.Mount {
 	if params.DataVolume == "" {
 		return nil
@@ -212,7 +207,7 @@ func writeTarEntry(tw *tar.Writer, path string, fi os.FileInfo, name string) err
 	return err
 }
 
-// Bounds a hostile agent's decompression bomb; run artifacts are well under 256 MB.
+// Bounds a hostile agent's decompression bomb.
 const maxCopyOutFile = 256 << 20
 
 func RetrieveOutputs(ctx context.Context, docker *client.Client, containerID, containerPath, dst string) error {

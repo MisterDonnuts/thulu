@@ -1,5 +1,3 @@
-// SARIF 2.1.0 in and out. Every check writes its findings as SARIF with a partialFingerprint that
-// survives line shifts, so runs on base and head deduplicate.
 
 import { fingerprint, lineText, relTo } from "./util.js";
 
@@ -14,8 +12,6 @@ export function levelOf(severity) {
   return "note";
 }
 
-// severityOf maps a SARIF result (and its rule) to our scale. security-severity (CVSS) wins when
-// present, then the result level, then the rule's default level.
 export function severityOf(result, rule) {
   const cvss = Number(result?.properties?.["security-severity"] ?? rule?.properties?.["security-severity"]);
   if (Number.isFinite(cvss) && cvss > 0) {
@@ -28,7 +24,6 @@ export function severityOf(result, rule) {
   return level === "error" ? "high" : level === "warning" ? "medium" : level === "note" ? "low" : "info";
 }
 
-// withFingerprints fills fingerprint on each finding from the flagged line's text.
 export function withFingerprints(tool, root, findings) {
   for (const f of findings) {
     if (!f.fingerprint) f.fingerprint = fingerprint(tool, f.rule, f.file, f.file && f.line ? lineText(root, f.file, f.line) : f.message);
@@ -69,7 +64,6 @@ export function toSarif(runs) {
   };
 }
 
-// fromSarif reads any tool's SARIF into findings with paths relative to root.
 export function fromSarif(doc, root) {
   const out = [];
   for (const run of doc?.runs || []) {

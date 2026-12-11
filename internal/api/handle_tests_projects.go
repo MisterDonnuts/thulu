@@ -12,14 +12,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Pruebas landing and Resumen.
-
-// testsTaskNameMax: runes of a title used as a task's name before it is cut with "…".
 const testsTaskNameMax = 60
 
-// testsTaskName is what Pruebas calls a task where it stands alone ("De SHOP-3039", a failing case's
-// task, an account request): its key when the title starts with one, else its title, cut to a line.
-// The short id is a last resort for a task without a title, which a person cannot recognize.
 func testsTaskName(t *task.Task) string {
 	if k := taskKeyPrefix.FindString(strings.TrimSpace(t.Title)); k != "" {
 		return k
@@ -34,7 +28,6 @@ func testsTaskName(t *task.Task) string {
 	return title
 }
 
-// testsTaskNameOf looks the task up; "" when it is gone.
 func (s *Server) testsTaskNameOf(ctx context.Context, taskID string) string {
 	if s.taskStore == nil || taskID == "" {
 		return ""
@@ -74,8 +67,6 @@ type testsProjectEntry struct {
 	Score              int             `json:"score"`
 }
 
-// testsProject resolves {project}: a project of the caller's workspace, or "none" for cases and
-// collections without one.
 func (s *Server) testsProject(w http.ResponseWriter, r *http.Request) (string, string, bool) {
 	ws, ok := s.evidenceWorkspace(w, r)
 	if !ok {
@@ -186,7 +177,6 @@ func (s *Server) projectsWithTaskTests(ctx context.Context, ws string) (map[stri
 	return withTasks, nil
 }
 
-// testsProjectEntry builds a project's card; st nil means no library yet.
 func (s *Server) testsProjectEntry(ctx context.Context, ws string, p *project.Project, st *evidence.ProjectLibraryStats,
 	withTasks bool, names map[string]string, since time.Time) (testsProjectEntry, error) {
 	if st == nil {
@@ -207,8 +197,6 @@ func (s *Server) testsProjectEntry(ctx context.Context, ws string, p *project.Pr
 	return e, nil
 }
 
-// fillProjectTaskSide sets the entry's task-side numbers and the projects it shares tasks with; it
-// returns how many closed tasks were never tested.
 func (s *Server) fillProjectTaskSide(ctx context.Context, ws string, e *testsProjectEntry, names map[string]string,
 	since time.Time) (int, error) {
 	ts, err := s.taskStore.ProjectTestStats(ctx, ws, e.ID, since)
@@ -248,7 +236,6 @@ func projectAttention(st *evidence.ProjectLibraryStats, closedUntested int) []te
 	return out
 }
 
-// closedUntested counts tasks in a terminal stage with test cases and no run.
 func (s *Server) closedUntested(ctx context.Context, ws, projectID string) (int, error) {
 	rows, err := s.taskStore.ProjectTestRounds(ctx, ws, projectID)
 	if err != nil {
@@ -338,7 +325,6 @@ func (s *Server) tasksSummary(ctx context.Context, ws, projectID string) (*tasks
 	return out, nil
 }
 
-// blockedKinds: blocked run counts per need kind, most first.
 func blockedKinds(byKind map[string]int) []kindCount {
 	kinds := make([]kindCount, 0, len(byKind))
 	for k, n := range byKind {
@@ -353,7 +339,6 @@ func blockedKinds(byKind map[string]int) []kindCount {
 	return kinds
 }
 
-// tasksRoundsRow: a task's row in the rounds table; false when it has no rounds and nothing untested.
 func (s *Server) tasksRoundsRow(tr *task.TestRoundsOfTask) (tasksRoundsRow, bool) {
 	terminal, label := s.isTerminal(tr.BoardID, tr.Stage)
 	row := tasksRoundsRow{TaskID: tr.TaskID, BoardID: tr.BoardID, TaskKey: taskKeyOf(&task.Task{ID: tr.TaskID, Title: tr.Title}),
@@ -364,7 +349,6 @@ func (s *Server) tasksRoundsRow(tr *task.TestRoundsOfTask) (tasksRoundsRow, bool
 	return row, len(row.Rounds) > 0 || row.UntestedCases > 0
 }
 
-// openFailing: the failing test cases of tasks not in a terminal stage, at most maxRows.
 func (s *Server) openFailing(ctx context.Context, failing []task.FailingTestCase, maxRows int) []tasksFailing {
 	out := []tasksFailing{}
 	keys := map[string]string{}

@@ -19,8 +19,7 @@ type Agent struct {
 	Instance string `json:"instance"`
 	Engine   string `json:"engine,omitempty"`
 	TaskID   string `json:"task_id,omitempty"`
-	// Empty on runs launched before thulu.workspace_id existed; the API falls back to the task's
-	// workspace.
+	// May be empty on older runs; the API then falls back to the task's workspace.
 	WorkspaceID string     `json:"workspace_id,omitempty"`
 	ProjectID   string     `json:"project_id,omitempty"`
 	Stage       string     `json:"stage,omitempty"`
@@ -53,8 +52,8 @@ const (
 	LabelProjectID = "thulu.project_id"
 	LabelStage     = "thulu.stage"
 
-	// Chat containers (internal/chatruntime) get thulu.agent="false" via
-	// LaunchParams.LabelOverrides so the watcher, registry and board ignore them.
+	// Chat containers get thulu.agent="false" via LaunchParams.LabelOverrides so the watcher, registry
+	// and board ignore them.
 	LabelChat   = "thulu.chat"
 	LabelChatID = "thulu.chat_id"
 

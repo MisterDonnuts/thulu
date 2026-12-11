@@ -297,7 +297,6 @@ func walkLogIntoSession(id string, ts time.Time, f *os.File, sess *Session) []To
 		case engine.EventToolUse:
 			evs = append(evs, toolEventFrom(id, turnIndex, ts, ev))
 		case engine.EventResult:
-			// One result per message the run answered; sum them, as the collector does.
 			sess.Turns += ev.NumTurns
 			sess.DurationMs += ev.DurationMs
 			sess.CostUSD += ev.CostUSD

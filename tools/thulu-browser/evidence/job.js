@@ -38,8 +38,6 @@ function describe(err) {
 }
 
 /**
- * The runner routes, with retries on transient failures. `fetch` and the
- * delays are injectable so tests point it at a fake daemon.
  * @param {{ api: string, key: string, fetch?: typeof fetch, retryDelays?: number[],
  *           log?: (line: string) => void }} opts
  */
@@ -88,10 +86,6 @@ export function runnerClient({ api, key, fetch: f = globalThis.fetch, retryDelay
 }
 
 /**
- * Wait until url answers at all: any HTTP status counts, since a login page
- * or an error page is still the app. A refused connection, a DNS failure or a
- * request that hangs past attemptMs does not, and is asked again every everyMs
- * until windowMs is up. `fetch` and the times are injectable for tests.
  * @returns {Promise<{ ok: boolean, error?: string }>}
  */
 export async function waitReachable(url, { fetch: f = globalThis.fetch, windowMs = REACH_WINDOW_MS,
@@ -117,7 +111,6 @@ export async function waitReachable(url, { fetch: f = globalThis.fetch, windowMs
 
 export { scrubber };
 
-/** A JSON file with scrub applied to every string in it, keys included. */
 export function scrubJson(body, scrub) {
   const walk = (v) => {
     if (typeof v === "string") return scrub(v);
@@ -167,10 +160,6 @@ async function posterOf(bundle, base) {
 }
 
 /**
- * Replay one run of the batch and upload its files. Never throws for what the
- * take or the environment did wrong: that is a result (`error` when the replay
- * could not run). Throws only when the daemon cannot be reached or refuses
- * the key.
  * @param {{ run: {id: string}, take: unknown, base_url?: string, allowed_hosts?: string[],
  *           secrets?: Record<string, string> }} job
  * @param {{ upload: (file: object) => Promise<{id: string}|null>, pace?: number, scrub: (s: string) => string,
@@ -225,14 +214,11 @@ export async function replayRun(job, { upload, pace = 1, scrub, log }) {
         ...(v.metric ? { metric: v.metric, value: v.value } : {}),
         ...(Number.isInteger(v.step) ? { step: v.step } : {}),
       })),
-      // Where each step sits in the video (ms), with the waiting cut from it.
       timeline: (bundle.chapters ?? []).map((c) => ({ step: c.step, start_ms: Math.round(c.start), end_ms: Math.round(c.end),
         ...(c.waitMs ? { wait_ms: Math.round(c.waitMs) } : {}) })),
       failures: bundle.runs.flatMap((r) => r.failures).map((x) => ({
         step: x.step, kind: x.kind, label: scrub(x.label || ""), error: scrub(x.error),
       })),
-      // Page errors and timing of the judged run. A daemon that does not store them yet ignores them;
-      // the report carries both either way.
       findings: (judged.findings ?? []).map((f) => ({ ...f, ...(f.text ? { text: scrub(f.text) } : {}),
         ...(f.url ? { url: scrub(f.url) } : {}) })),
       metrics: runMetrics(judged, scrub),
@@ -254,10 +240,6 @@ export async function replayRun(job, { upload, pace = 1, scrub, log }) {
 }
 
 /**
- * Work through a batch. Returns the exit code: 0 when the daemon says nothing
- * is left, or when the environment's URL never answered and the daemon was
- * told so; 1 on a fatal error (after trying to post `error` for the run in
- * hand); 2 when the environment is incomplete.
  * @param {{ api?: string, key?: string, batch?: string, client?: ReturnType<typeof runnerClient>,
  *           pace?: number, retryDelays?: number[], log?: (line: string) => void,
  *           reach?: Parameters<typeof waitReachable>[1] }} opts

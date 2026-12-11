@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Adapter contract (engines/<engine>.sh) and its Go half: docs/engines.md;
+# Adapter contract for engines/<engine>.sh; its Go half is in docs/engines.md and
 # internal/engine/conformance_test.go checks both.
 
-: "${OCTOPUS_ROOT:=/workspace}" # a runner on a host points it at its run dir
+: "${OCTOPUS_ROOT:=/workspace}"
 
 set -eo pipefail
 
@@ -32,10 +32,8 @@ if [ -n "${ENGINE_BIN:-}" ] && ! command -v "$ENGINE_BIN" >/dev/null 2>&1; then
   exit 3
 fi
 
-# The daemon's collector reads the octopus.token_optimizer line from the log;
-# token-optimizer-hook.js reads the failures file.
-# The worker host logs to a file, never stdout/stderr, so a host that outlives this script cannot
-# hold the engine's pipes open.
+# The daemon reads the octopus.token_optimizer log line; token-optimizer-hook.js reads the failures
+# file. The worker host never writes to stdout/stderr, so it cannot hold the engine's pipes open.
 _TOKOPT_HOST_DIR=""
 _TOKOPT_HOST_PID=""
 
@@ -66,12 +64,9 @@ _tokopt_host_start() {
     tries=$((tries + 1))
   done
   [ -S "$sock" ] || echo "WARN: $(msg_en agent.log.tokopt_host_not_ready socket "$sock")" >&2
-  # Exported even when not ready, so octopus-delegate fails as unreachable instead of starting a
-  # claude that is not logged in.
   export OCTOPUS_TOKEN_OPTIMIZER_WORKER_SOCKET="$sock"
 }
 
-# A socket inherited from an outer run is not this run's host.
 unset OCTOPUS_TOKEN_OPTIMIZER_WORKER_SOCKET
 case "${OCTOPUS_TOKEN_OPTIMIZER:-}" in
 suggest | enforce)
@@ -99,8 +94,7 @@ suggest | enforce)
   unset OCTOPUS_TOKEN_OPTIMIZER OCTOPUS_TOKEN_OPTIMIZER_THRESHOLD_BYTES
   ;;
 esac
-# The worker's token stays with the host: the engine, the agent's tools and their children must
-# never see it.
+# The worker's token stays with the host: the engine and the agent's tools must never see it.
 unset OCTOPUS_TOKEN_OPTIMIZER_WORKER_OAUTH_TOKEN
 
 # Not exec'd: the EXIT trap stops the worker host once the engine is done.

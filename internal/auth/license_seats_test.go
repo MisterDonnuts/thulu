@@ -30,7 +30,6 @@ func TestLicenseSeatsCountsSignedInMembers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The owner never signed in, like the placeholder `thulu init` leaves: it does not count.
 	for i := range 6 {
 		u, err := store.CreateUser(ctx, fmt.Sprintf("p%d@example.com", i), "P")
 		if err != nil {

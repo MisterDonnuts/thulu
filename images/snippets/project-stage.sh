@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-: "${OCTOPUS_ROOT:=/workspace}" # a runner on a host points it at its run dir
+: "${OCTOPUS_ROOT:=/workspace}"
 
 if [ -z "${STAGE:-}" ] || [ -z "${MERGED:-}" ]; then
   return 0
@@ -14,7 +14,7 @@ fi
 HOOK_LOG_DIR="$OUTPUT_DIR/.project-hooks"
 mkdir -p "$HOOK_LOG_DIR" 2>/dev/null || true
 
-# Indexed arrays, not associative: the snippet must also run on bash 3.2 (macOS) for tests.
+# Indexed arrays, not associative: tests run this on bash 3.2 (macOS).
 _HK_NAME=()
 _HK_PID=()
 _HK_LOG=()

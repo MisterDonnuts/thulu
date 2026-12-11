@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// withPolicyFixture points the policy reader at a temp managed-settings directory, plists and user
-// settings for one test.
 func withPolicyFixture(t *testing.T, plists []string, plist func(context.Context, []byte) ([]byte, error)) (dir, user string) {
 	t.Helper()
 	dir = t.TempDir()

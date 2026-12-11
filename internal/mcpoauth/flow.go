@@ -20,7 +20,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/secretbox"
 )
 
-// Never change it.
+// Never change: the name keys the migration history.
 const MigrationComponent = "mcp_oauth"
 
 const FlowLabel = "octopus-mcp-oauth-flow-v1"

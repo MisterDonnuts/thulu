@@ -9,9 +9,6 @@ const { spawn } = require("child_process");
 
 const DRIVER = path.join(__dirname, "steer-driver.js");
 
-// A stand-in for `claude --input-format stream-json`: it answers user messages the way the CLI
-// does, folding every message that arrives within foldMs of the first into one turn, and exits on
-// EOF. queuedField=false drops queued_turn_count, as older CLIs do.
 const FAKE_CLI = `
 const foldMs = Number(process.env.FOLD_MS);
 const queuedField = process.env.QUEUED_FIELD !== "0";
@@ -51,8 +48,6 @@ function setup() {
   return { dir, cli, queue };
 }
 
-// Runs the driver on prompt, appends steer after appendMs, and resolves with the exit code, or
-// with "hung" if the driver is still running after limitMs.
 function drive({ cli, queue }, env, { appendMs, limitMs }) {
   return new Promise((resolve) => {
     const child = spawn(
@@ -79,7 +74,6 @@ function drive({ cli, queue }, env, { appendMs, limitMs }) {
 }
 
 test("a message folded into the running turn still lets the run end", async () => {
-  // The queue is polled every 400 ms; the CLI folds anything within 1.5 s into the first turn.
   const r = await drive(setup(), { FOLD_MS: "1500" }, { appendMs: 200, limitMs: 8000 });
   assert.equal(r.code, 0, "driver hung waiting for a second result");
   assert.match(r.out, /one more thing/);
@@ -102,10 +96,6 @@ test("without queued_turn_count the driver counts one result per message", async
   assert.equal((r.out.match(/"type":"result"/g) || []).length, 2);
 });
 
-// A CLI that answers the first message and then stays up after EOF, the way claude does while
-// something it started in the background is still running. BG_TASKS is the task_type list it
-// reports after the answer; it writes a keep_alive every 50 ms, as claude does while it waits, and
-// with CHATTY=1 also a task_progress line, as a working subagent does.
 const LINGERING_CLI = `
 const subtype = process.env.RESULT_SUBTYPE;
 const bg = JSON.parse(process.env.BG_TASKS || "[]");
@@ -166,22 +156,18 @@ function driveLingering(subtype, limitMs, env = {}) {
   });
 }
 
-// The run then exits as claude would for that result: out of turns is an error.
 test("a session out of turns is stopped when its background work keeps claude up", async () => {
   assert.equal(await driveLingering("error_max_turns", 2000, { BG_TASKS: '["local_agent"]' }), 1);
 });
 
-// The keep_alive lines go on the whole time and do not count as work; the run keeps its success.
 test("a finished turn waiting only on a background shell is stopped once it goes quiet", async () => {
   assert.equal(await driveLingering("success", 2000, { BG_TASKS: '["local_bash"]' }), 0);
 });
 
-// The same for an older CLI that does not list its background tasks.
 test("a finished turn with no background list is stopped once it goes quiet", async () => {
   assert.equal(await driveLingering("success", 2000), 0);
 });
 
-// The subagent reports back and lets the agent finish.
 test("a finished turn waiting on a subagent is left running", async () => {
   assert.equal(
     await driveLingering("success", 1500, { BG_TASKS: '["local_bash", "local_agent"]' }),

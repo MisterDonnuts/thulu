@@ -1,7 +1,6 @@
 // Each *HTML() here must write the same markup as its Astro twin (FilterBar, FilterField,
-// SearchInput, Chip, FilterChips .astro).
-// Both read their classes from the *Classes() helpers; a variant must exist here, in the component
-// and in styles/primitives/toolbar.css.
+// SearchInput, Chip, FilterChips); a variant must exist here, in the component and in
+// styles/primitives/toolbar.css.
 
 import { t } from "../../i18n";
 import { dotHTML, type DotTone } from "./badge";
@@ -94,8 +93,6 @@ export function searchClasses(o: SearchLook = {}): string {
   return ["search", o.fluid && "search-fluid", o.cls].filter(Boolean).join(" ");
 }
 
-// Width goes through --search-w, which toolbar.css uses as the flex basis so the box still shrinks
-// on a phone.
 export function searchStyle(width?: number): string | undefined {
   if (width === undefined) return undefined;
   if (!Number.isFinite(width) || width <= 0) throw new Error(`search: bad width ${width}`); // i18n-ignore a programming error

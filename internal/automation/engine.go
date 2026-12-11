@@ -117,7 +117,6 @@ func (e *Engine) Execute(ctx context.Context, a *Automation, f Firing) (*Run, er
 		if errors.Is(runErr, errStop) && state.stopReason != nil {
 			run.ReasonMsg = state.stopReason
 		}
-	// An exhausted budget is a working limit, so the run is skipped, not failed.
 	case errors.Is(runErr, ErrBudgetExhausted):
 		run.Status = RunSkipped
 		run.ReasonMsg = msgErr(runErr)
@@ -273,7 +272,6 @@ func (e *Engine) runStep(ctx context.Context, st *runState, step *Step) (err err
 	}
 	e.finishStepRow(ctx, row)
 
-	// The budget ends the run even with continue_on_error.
 	if errors.Is(stepErr, ErrBudgetExhausted) {
 		return stepErr
 	}

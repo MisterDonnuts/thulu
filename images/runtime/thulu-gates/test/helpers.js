@@ -1,5 +1,3 @@
-// Test fixtures: throwaway git repos and a fake command runner, so tests need git and nothing
-// else (no golangci-lint, semgrep, gitleaks...).
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -8,8 +6,8 @@ import { basename, dirname, join } from "node:path";
 
 import { run as realRun } from "../lib/exec.js";
 
-// Git must not read the host's config: no credential helper (the Xcode git opens a keychain
-// dialog), no signing, no identity from ~/.gitconfig.
+// Git must not read the host's config: no credential helper (Xcode's git opens a keychain dialog),
+// no signing, no identity.
 const GIT_ENV = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
@@ -21,7 +19,6 @@ const GIT_ENV = {
 };
 Object.assign(process.env, GIT_ENV);
 
-// Base results and quarantines go to a cache of this test process, never the machine's.
 const CACHE = mkdtempSync(join(tmpdir(), "thulu-gates-cache-test-"));
 process.env.THULU_GATES_CACHE = CACHE;
 delete process.env.THULU_GATES_QUARANTINE;
@@ -31,7 +28,6 @@ delete process.env.THULU_GATES_HOME;
 delete process.env.THULU_GATES_HANDED;
 process.on("exit", () => rmSync(CACHE, { recursive: true, force: true }));
 
-// isBase tells a fake tool's call on the base checkout from the one on the repo.
 export function isBase(opts) {
   return /thulu-gates-base-/.test(opts?.cwd || "");
 }
@@ -52,7 +48,6 @@ export function writeFiles(dir, files) {
   }
 }
 
-// makeRepo commits baseFiles on main, points origin/main at it and checks out a feature branch.
 export function makeRepo(baseFiles, t) {
   const dir = mkdtempSync(join(tmpdir(), "thulu-gates-test-"));
   if (t) t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -76,8 +71,6 @@ export function makeRepo(baseFiles, t) {
   };
 }
 
-// fakeRunner answers commands from handlers keyed by binary name; git goes to the real git.
-// A handler gets (args, opts) and returns {code, stdout, stderr} (or a promise of it).
 export function fakeRunner(handlers = {}) {
   const calls = [];
   const run = async (cmd, args = [], opts = {}) => {
@@ -104,7 +97,6 @@ export function outDir(t) {
   return dir;
 }
 
-// noNetwork is a fetch that fails like an offline sandbox.
 export async function noNetwork() {
   const err = new TypeError("fetch failed");
   err.cause = { code: "ENOTFOUND" };

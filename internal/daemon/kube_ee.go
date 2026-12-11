@@ -18,9 +18,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/sandbox"
 )
 
-// The Kubernetes runtime is an Enterprise feature. Asked for without kubernetes in the license, the
-// daemon refuses to start: running the agents in Docker instead would put them somewhere the
-// operator did not choose.
+// Asked for without kubernetes in the license, the daemon refuses to start: running the agents in
+// Docker instead would put them somewhere the operator did not choose.
 func buildKubeRuntime() (*kubert.Runtime, error) {
 	if !kubeRuntimeRequested() {
 		return nil, nil
@@ -81,8 +80,6 @@ func kubeInfraSource(kubeRT *kubert.Runtime) *infra.KubeSource {
 // The daemon holds the singleton lease by now, so only one replica ever starts a build.
 func startImageBuild(ctx context.Context, kubeRT *kubert.Runtime) { kubeRT.StartImageBuild(ctx) }
 
-// A pod's end frees room and is reconciled within seconds: a run no exit watch follows (its daemon
-// restarted, or the watch was lost) is finished from its pod instead of at the janitor's next sweep.
 func startRoomWatch(ctx context.Context, kubeRT *kubert.Runtime, srv *api.Server) {
 	d := srv.Dispatcher()
 	if d == nil {
@@ -95,11 +92,8 @@ func startRoomWatch(ctx context.Context, kubeRT *kubert.Runtime, srv *api.Server
 	})
 }
 
-// podEndReconcileGap spaces the Reconciles pod ends ask for: a burst of ends runs one, then the next
-// waits this long.
 const podEndReconcileGap = 5 * time.Second
 
-// coalesced returns a trigger for fn: calls while fn runs or waits out gap fold into one more run.
 func coalesced(ctx context.Context, gap time.Duration, fn func(context.Context)) func() {
 	kick := make(chan struct{}, 1)
 	go func() {
@@ -133,8 +127,6 @@ func startKubeCleanup(ctx context.Context, kubeRT *kubert.Runtime, sandboxMgr *s
 	}
 }
 
-// Tenant namespaces an older release created get today's labels before the janitor's first sweep
-// selects on them.
 func reconcileTenantNamespaces(ctx context.Context, kubeRT *kubert.Runtime, st *stores) {
 	ids, err := st.auth.ListWorkspaceIDs(ctx)
 	if err != nil {

@@ -34,7 +34,6 @@ func machinesAB() map[string]*runner.Runner {
 	return map[string]*runner.Runner{"a": machine("a", "mac-a"), "b": machine("b", "mac-b")}
 }
 
-// Cases 11-16, 21 and 55: where a run goes, and why it cannot.
 func TestPlacementDecide(t *testing.T) {
 	revoked := machinesAB()
 	now := time.Now()
@@ -100,7 +99,6 @@ func machineProfile() secrets.ResolvedLLM {
 		Model: "opus", Effort: "high", RunnerID: "a"}
 }
 
-// Case 12: a machine profile sends the run to its machine with no credential var, with its model.
 func TestMachineProfileSendsTheRunToItsMachine(t *testing.T) {
 	d := &Dispatcher{llmResolver: resolverReturning(machineProfile(), nil), runners: fakeRunners(machinesAB())}
 	env := map[string]string{"ENGINE": "codex", "ANTHROPIC_API_KEY": "sk-ant-stale", "OPENAI_API_KEY": "sk-stale"}
@@ -120,7 +118,6 @@ func TestMachineProfileSendsTheRunToItsMachine(t *testing.T) {
 	}
 }
 
-// Case 11: a key profile without machine projects stays in a container.
 func TestKeyProfileStaysInAContainer(t *testing.T) {
 	key := secrets.ResolvedLLM{Source: "binding", ProfileID: "p2", Engine: engine.DefaultName, Credential: "sk-ant-api-x"}
 	d := &Dispatcher{llmResolver: resolverReturning(key, nil), runners: fakeRunners(machinesAB())}
@@ -133,7 +130,6 @@ func TestKeyProfileStaysInAContainer(t *testing.T) {
 	}
 }
 
-// Case 18: the triggering person's login never pays a run on a machine.
 func TestMachineProfileBeatsThePersonalLogin(t *testing.T) {
 	d := &Dispatcher{llmResolver: resolverReturning(machineProfile(), nil), runners: fakeRunners(machinesAB())}
 	d.WithPersonalLogins(fakeLogins{"ada": "octopus-claude-ada"})
@@ -147,8 +143,6 @@ func TestMachineProfileBeatsThePersonalLogin(t *testing.T) {
 	}
 }
 
-// Case 21 for the readiness check: a profile on a live machine is ready to chat, one on a revoked
-// machine is not.
 func TestCredentialReadyTakesALiveMachine(t *testing.T) {
 	ms := machinesAB()
 	d := &Dispatcher{llmResolver: resolverReturning(machineProfile(), nil), runners: fakeRunners(ms)}
@@ -162,7 +156,6 @@ func TestCredentialReadyTakesALiveMachine(t *testing.T) {
 	}
 }
 
-// Case 39 for the auth: a chat on a machine profile goes to the machine on its login.
 func TestChatOnAMachineProfileGoesToTheMachine(t *testing.T) {
 	touched := 0
 	d := &Dispatcher{
@@ -217,7 +210,6 @@ func (f *machineFixture) task(t *testing.T, projectIDs ...string) *Task {
 	return got
 }
 
-// Case 17: a Thulu project next to a machine project goes to that machine.
 func TestThuluProjectBesideAMachineProjectGoesToTheMachine(t *testing.T) {
 	t.Setenv("OCTOPUS_GIT_ALLOW_LOCAL_REMOTES", "1")
 	f := newMachineFixture(t)
@@ -238,7 +230,6 @@ func TestThuluProjectBesideAMachineProjectGoesToTheMachine(t *testing.T) {
 	}
 }
 
-// Case 40 for the auth: a task's chat goes where the task's code is, even on a key profile.
 func TestTaskChatGoesToItsProjectsMachine(t *testing.T) {
 	f := newMachineFixture(t)
 	f.d.WithLLMResolver(resolverReturning(secrets.ResolvedLLM{Source: "binding", ProfileID: "k1",
@@ -257,8 +248,6 @@ func TestTaskChatGoesToItsProjectsMachine(t *testing.T) {
 	}
 }
 
-// A chat outlives its deleted task: its next turn is placed by the profile alone, as a chat
-// without a task.
 func TestChatOfADeletedTaskFollowsItsProfile(t *testing.T) {
 	f := newMachineFixture(t)
 	f.d.WithLLMResolver(resolverReturning(machineProfile(), nil), nil, nil)
@@ -275,7 +264,6 @@ func TestChatOfADeletedTaskFollowsItsProfile(t *testing.T) {
 	}
 }
 
-// Case 19: a mention follows the same rules as a stage run.
 func TestMentionGoesWhereItsProfileRuns(t *testing.T) {
 	f := newMachineFixture(t)
 	f.d.WithLLMResolver(resolverReturning(machineProfile(), nil), nil, nil)
@@ -286,7 +274,6 @@ func TestMentionGoesWhereItsProfileRuns(t *testing.T) {
 	}
 }
 
-// Case 55 at launch: a machine that is not connected refuses the run before anything is queued.
 func TestOfflineMachineRefusesTheRunAtLaunch(t *testing.T) {
 	f := newMachineFixture(t)
 	f.runners["a"].Online = false
@@ -309,7 +296,6 @@ func TestOfflineMachineRefusesTheRunAtLaunch(t *testing.T) {
 	t.Errorf("no comment names the machine: %+v", comments)
 }
 
-// Case 20: steering follows the engine the profile resolved, not the agent's label.
 func TestSteeringFollowsTheResolvedEngine(t *testing.T) {
 	d, store, l := newConvDispatcher(t)
 	key := secrets.ResolvedLLM{Source: "binding", ProfileID: "p2", Engine: engine.DefaultName, Credential: "sk-ant-api-x"}

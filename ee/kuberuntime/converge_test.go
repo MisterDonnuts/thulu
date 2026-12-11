@@ -12,7 +12,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// A label key no release of the daemon reads, standing in for the ones an older release wrote.
 const foreignLabel = "example.com/plane"
 
 func TestReconcileTenantNamespacesRelabelsWhatExists(t *testing.T) {

@@ -19,8 +19,6 @@ const flush = async () => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
-// A ctx whose go() does what the shell does for the same mount: rewrite the route, then hand it
-// to the mounted view's onRoute.
 function mountCase() {
   const ctl = new AbortController();
   let route = parseRoute({ search: "?project=p1", hash: "#case-EV-14" });

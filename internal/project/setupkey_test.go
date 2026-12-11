@@ -112,8 +112,6 @@ func pushTree(t *testing.T, bare string, files map[string]string) string {
 	return clone
 }
 
-// TestSetupKeyGoMatchesShell (sandbox) holds the checkout key equal to the shell's; this ties the
-// git-object key to it.
 func TestSetupKeyAtDefaultMatchesCheckout(t *testing.T) {
 	store := newTestStore(t)
 	bare := testgit.BareRepo(t)

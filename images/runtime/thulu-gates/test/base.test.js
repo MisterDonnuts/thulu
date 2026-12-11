@@ -1,5 +1,3 @@
-// Where the base comes from in the sandboxes Thulu runs: a pod's clone holds only the task branch,
-// and Docker mounts the project's .git read-only.
 
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";

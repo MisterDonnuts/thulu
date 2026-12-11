@@ -31,7 +31,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           title={t("workshop.export_all_agents_hint")}
           hidden>{t("workshop.export_all_agents")}</Button
         >
-        <!-- The count's look is UPDATES_COUNT in lib/workshop.ts, which repaints it. -->
+        <!-- Must match UPDATES_COUNT in lib/workshop.ts, which repaints it. -->
         <Button id="workshop-btn" icon="box"
           >{t("workshop.open")}<Count
             id="workshop-updates"
@@ -150,15 +150,12 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
   </main>
 
   <style is:global>
-    /* The keys and the word of the list's foot, side by side. */
     .foot-hint {
       display: inline-flex;
       align-items: center;
       gap: var(--s-1);
     }
 
-    /* The strip under the editor's head that holds what the agent still
-       needs before it runs (an inline step list). */
     .ed-check {
       padding: var(--s-2) var(--s-5);
       border-bottom: 1px solid var(--line);
@@ -166,7 +163,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
     .ed-check:empty {
       display: none;
     }
-    /* The strip of tabs stays put; only the pane under it scrolls. */
     #ed-tabs {
       flex-shrink: 0;
     }
@@ -179,10 +175,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       height: 100%;
       overflow: auto;
     }
-    /* On a phone the page scrolls, not the pane (catalog.css lets the page
-       grow): with the page a fixed viewport tall, the title, the buttons,
-       the agent list, the editor head and the checklist left the active tab
-       a strip of 75 px. */
     @media (max-width: 760px) {
       .ed-pane-container,
       .ed-pane {
@@ -191,7 +183,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       }
     }
 
-    /* Settings form */
     .settings {
       padding: var(--s-5) var(--s-6);
       max-width: 720px;
@@ -201,25 +192,19 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         padding: var(--s-4);
       }
     }
-    /* The settings tab is a column of fields (.field), each a label over its
-       control. The sections are long, so they sit further apart than the
-       fields of a dialog. */
     .settings-form {
       display: flex;
       flex-direction: column;
       gap: var(--s-6);
     }
-    /* Model & credentials */
     .llm-box {
       display: flex;
       flex-direction: column;
       gap: var(--s-3);
     }
-    /* The choice sits at the start of the box, as wide as its options. */
     .llm-seg {
       align-self: flex-start;
     }
-    /* The profile select takes the row; its help lines follow under it. */
     .llm-body {
       display: flex;
       flex-direction: column;
@@ -233,7 +218,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
     .llm-eff-label {
       color: var(--fg-3);
     }
-    /* The template list the Clone box opens, under its label. */
     .m-tpl-wrap {
       margin-top: var(--s-2);
     }
@@ -246,7 +230,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       font-size: var(--t-xs);
       color: var(--fg-2);
     }
-    /* Columns and modes stack as one control under the row's label. */
     .stages-groups {
       display: flex;
       flex-direction: column;
@@ -274,8 +257,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
     .stage-row .stage-turns {
       width: 80px;
     }
-    /* The agent's engine has no turn cap (codex): nothing to set. Hidden
-       rather than removed so the saved values survive switching back. */
+    /* Hidden rather than removed so the saved values survive switching engines back. */
     .stages-list.no-turn-budget .stage-turns {
       display: none;
     }
@@ -284,9 +266,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       flex-direction: column;
       gap: var(--s-2);
     }
-    /* Turns and model share a line; skills takes the next one whole, with
-       its help under the field. Three columns left the skills field a sliver
-       with its help broken word by word. */
     .aud-overrides {
       display: grid;
       grid-template-columns: 110px minmax(160px, 1fr);
@@ -301,7 +280,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
     .aud-overrides .aud-skills-field {
       grid-column: 1 / -1;
     }
-    /* The two numbers of the signals budget share a line, the hint under them. */
     .aud-budget {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 160px));
@@ -314,14 +292,11 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       grid-column: 1 / -1;
       margin: 0;
     }
-    /* On a phone the turns and the model stack too. */
     @media (max-width: 480px) {
       .aud-overrides {
         grid-template-columns: minmax(0, 1fr);
       }
     }
-    /* Large reads (Token optimizer): the mode, then the engine and model of
-       the cheaper model on one line (lib/token-optimizer.ts). */
     .topt-box {
       display: flex;
       flex-direction: column;
@@ -338,8 +313,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         grid-template-columns: minmax(0, 1fr);
       }
     }
-    /* The per-stage blocks of the Skills and MCP tabs, and the servers in
-       an MCP block: small panels (panelHTML size sm) one under another. */
     .settings > .panel-sm,
     .mcp-servers > .panel-sm + .panel-sm {
       margin-top: var(--s-2);
@@ -356,11 +329,9 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       padding-top: var(--s-3);
       border-top: 1px dashed var(--line);
     }
-    /* Room between the intro and the cards it explains. */
     .sys-skills > .check-group {
       margin-top: var(--s-3);
     }
-    /* Clean up sits after the sentence that asks for it. */
     .hint-action {
       margin-left: var(--s-2);
     }
@@ -378,14 +349,10 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       font-size: var(--t-xs);
       color: var(--fg-4);
     }
-    /* The count sits after the button's label, behind a rule. */
     .mcp-tools-count {
       padding-left: var(--s-2);
       border-left: 1px solid var(--line);
     }
-    /* A bare grant on a server the catalog has no descriptor for: the server
-       applies a default nobody wrote down, so no box is ticked and this says
-       why. */
     .mcp-default-unknown {
       cursor: help;
     }
@@ -396,8 +363,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       cursor: help;
     }
 
-    /* ── Per-tool permissions drawer ───────────────────────────────────────
-       The Drawer component draws the shell; these lay out what it holds. */
     .mcp-drawer-list {
       display: flex;
       flex-direction: column;
@@ -428,12 +393,10 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       margin-bottom: 0;
     }
 
-    /* Prompts tab */
     .prompts-pane {
       padding: var(--s-5) var(--s-6);
       overflow-y: auto;
     }
-    /* The agent's prompts, then the auditor's: apart, each under its head. */
     .pp-set + .pp-set {
       margin-top: var(--s-8);
     }
@@ -453,8 +416,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       margin-bottom: var(--s-3);
       font-weight: 500;
     }
-    /* A quiet line of text: what the Modes heading means, and the intro of
-       the system skills. */
     .hint {
       color: var(--fg-3);
       font-size: var(--t-xs);
@@ -642,14 +603,13 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         auditor_model_by_stage: Record<string, string>;
         auditor_engine_by_stage: Record<string, string>;
         auditor_skills_by_stage: Record<string, string[]>;
-        // "always" or "signals"; 0 budgets mean the daemon's default (400 lines, 20 files).
+        // "always" or "signals"; a 0 budget means the daemon's default.
         auditor_mode?: string;
         auditor_max_diff_lines?: number;
         auditor_max_diff_files?: number;
         system_skills_off: Record<string, string[]>;
-        // system_skills_by_stage from the server is ignored: it goes stale as soon as an MCP toggle
-        // changes.
-        // The skills pane derives it live from mcp_by_stage.
+        // Ignored: it goes stale as soon as an MCP toggle changes; the skills pane derives it from
+        // mcp_by_stage.
         system_skills?: SystemSkillInfo[];
         system_skills_by_stage?: Record<string, SystemSkillRow[]>;
         unknown_stages?: string[];
@@ -658,7 +618,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
 
       type TabId = "settings" | "skills" | "mcp" | "prompts";
 
-      // Message keys spelled out for the i18n guard: a key built at runtime would read as unused.
       const NAME_PROBLEM_KEYS: Record<Exclude<NameProblem, "">, string> = {
         required: "agents.modal.name_errors.required",
         invalid: "agents.modal.name_errors.invalid",
@@ -767,8 +726,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       function engineOf(name: string): EngineLite | undefined {
         return engines.find((e) => e.name === name);
       }
-      // Mirrors the server's profile-binding rule: the engines the agent's image declares, else
-      // only the one it runs on.
+      // Mirrors the server's binding rule: the engines the agent's image declares, else only the one
+      // it runs on.
       function agentCanBind(engName: string): boolean {
         const a = agents.find((x) => x.name === activeAgent);
         const declared = a?.supported_engines ?? [];
@@ -779,9 +738,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
 
       const toast = makeToast();
 
-      // An unknown role reads as allowed and the daemon decides, which a no-login install needs.
-      // Settings, skills, MCP and prompts are admin writes; a developer may only bind a model
-      // profile.
+      // An unknown role reads as allowed and the daemon enforces roles; no-login installs need this.
+      // Settings, skills, MCP and prompts are admin writes; a developer may only bind a profile.
       let canAdmin = true;
       let canDevelop = true;
       void sessionInfo().then((me) => {
@@ -858,7 +816,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         void loadUpdates();
       }
 
-      // Only on the first load: a Workshop apply re-runs bootstrap and must not jump back.
       let deepLinkDone = false;
       function openDeepLink() {
         if (deepLinkDone) return;
@@ -887,9 +844,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         } else if (link.tab) await switchTab(link.tab);
       }
       window.addEventListener("hashchange", () => void followAgentLink(), { signal });
-      // The router handles a link here with another ?agent= as an in-page move: it pushes the entry
-      // and fires popstate,
-      // and with the same tab in the hash no hashchange follows.
+      // The router treats a link here with another ?agent= as an in-page move: it fires popstate,
+      // and no hashchange when the tab in the hash is the same.
       window.addEventListener("popstate", () => void followAgentLink(), { signal });
 
       function visibleAgents(): AgentType[] {
@@ -1046,8 +1002,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
             ${fieldHTML({
               label: t("agents.optimizer.mode"),
               for: "topt-level",
-              // Write the help line even when empty: paintOptimizer() fills or hides it as the
-              // agent's engine changes.
               helpId: "topt-level-help",
               help: note.tone === "help" ? note.text || " " : " ",
               warnId: "topt-level-warn",
@@ -1297,9 +1251,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         await showTab(tab);
       }
 
-      // Keep the address in step with the agent and tab shown: a link into the page that matches a
-      // stale address does nothing.
-      // replaceURL keeps the hash bridge in step.
       function syncURL() {
         if (!activeAgent) return;
         const want = agentLink(activeAgent, activeTab);
@@ -1486,7 +1437,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           true,
         );
 
-        // Backend gate for chat: AgentType.SupportsChat() in internal/types.
+        // Must match AgentType.SupportsChat() in internal/types.
         const chatRow = stageRowHTML(
           "chat",
           t("agents.settings.chat"),
@@ -1556,7 +1507,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
             .join("") ||
           emptyStateHTML({ size: "inline", dashed: true, title: t("agents.auditor.pick_stage") });
 
-        // An agent without an auditor reads "signals" from the daemon: the mode a new one gets.
         const auditorMode = settings.auditor_mode === "always" ? "always" : "signals";
         const auditorModeOptsHTML = [
           { v: "signals", label: t("agents.auditor.mode_signals") },
@@ -1569,8 +1519,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           .join("");
         const budgetValue = (n: number | undefined) => (n && n > 0 ? String(n) : "");
 
-        // "auto" stores no label on purpose: pinning it would freeze the agent's behavior when its
-        // engine changes.
+        // "auto" stores no value: a stored one would freeze the behavior when the engine changes.
         const skillsMode = settings!.skills_mode ?? "";
         const skillsModeOptsHTML = [
           { v: "", label: t("agents.settings.skills_mode_auto") },
@@ -1691,7 +1640,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         ].join("");
       }
 
-      // Only for an engine other than the agent's: the agent's own key status is already on screen.
       function auditorEngineNote(auditorEngine: string): string {
         if (!auditorEngine || auditorEngine === (settings?.engine || fallbackEngine())) return "";
         const e = engineOf(auditorEngine);
@@ -1940,8 +1888,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         applyRole();
       }
 
-      // Store "" rather than the fallback engine's name when the agent had no engine, so picking
-      // the default does not pin it.
+      // Store "" when the agent had no engine, so picking the default does not pin it.
       function setAgentEngine(name: string) {
         if (!settings) return;
         const original = (JSON.parse(originalSettingsJSON || "{}") as AgentSettings).engine ?? "";
@@ -1953,8 +1900,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
 
       function applyProfileChoice(v: string) {
         if (!settings) return;
-        // A developer may change only the binding: engine, model and effort are admin settings,
-        // and touching them made the save fail halfway (binding saved, settings refused).
+        // A developer may change only the binding; the server refuses engine, model and effort from
+        // them, which would leave the save half applied.
         if (!canAdmin) {
           bindingTarget = v.startsWith("default:") ? "" : v;
           return;
@@ -2074,7 +2021,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           .querySelectorAll<HTMLSelectElement>("select[data-aud-engine]")
           .forEach((sel) =>
             sel.addEventListener("change", () => {
-              // A model of the engine it had would fail on the new one.
               const st = sel.dataset.audEngine!;
               const model = $("pane-settings").querySelector<HTMLSelectElement>(
                 `select[data-aud-model="${CSS.escape(st)}"]`,
@@ -2095,7 +2041,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           });
       }
 
-      // Empty, negative or not a number means the default budget (0).
       function budgetInput(id: string): number {
         const n = Math.trunc(Number(($(id) as HTMLInputElement).value));
         return Number.isFinite(n) && n > 0 ? n : 0;
@@ -2232,8 +2177,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         );
       }
 
-      // A skill whose MCP the stage does not wire is drawn unticked; its saved state rides in
-      // data-sys-saved, which updateSettings reads instead.
+      // A skill whose MCP the stage does not wire is drawn unticked; updateSettings reads its saved
+      // state from data-sys-saved.
       function renderSystemSkills(stageId: string, rows: SystemSkillRow[]): string {
         if (rows.length === 0) return "";
         const runOff = rows.some((r) => r.name === RUN_SKILL && !r.enabled);
@@ -2294,8 +2239,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                   const granted = grantedTools(srv, entry);
                   const serverTools = srv.tools || [];
 
-                  // The hidden per-tool checkboxes are the only source of truth for the save; the
-                  // drawer is a view onto them.
+                  // The hidden per-tool checkboxes are the source of truth for the save; the drawer is a view.
                   const toolChecks = serverTools
                     .map((tool) =>
                       checkHTML({
@@ -2596,8 +2540,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         $("mcp-drawer-list").innerHTML = groups
           .map((g) => {
             const label = groupLabel(g.scope);
-            // A group the server takes as one word gets a box that ticks all of it; Save then
-            // writes the word (octopus-api@write+boards).
             const whole = groupMembers(def, g.scope).length
               ? checkHTML({
                   label: t("agents.mcp.group_whole"),
@@ -2681,7 +2623,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         mcpDrawer.open();
       }
 
-      // Dispatch change rather than only setting .checked: that runs the server toggle sync and
+      // Dispatch change instead of only setting .checked: the listener syncs the server toggle and
       // dirty tracking.
       function setMCPTool(toolName: string, checked: boolean) {
         if (!mcpDrawerCtx) return;
@@ -2730,8 +2672,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
 
       function updateSettings() {
         if (!settings) return;
-        // A developer's form is read-only; harvesting it would invent a settings change the server
-        // then refuses.
+        // A developer's form is read-only; harvesting it would send a settings change the server refuses.
         if (!canAdmin) {
           markDirty();
           return;
@@ -2787,14 +2728,12 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           settings.valid_stages,
         );
 
-        // Iterate the server toggles, not the tool checkboxes: a server /tools returns without a
-        // tool list has no checkboxes and would be dropped.
-        // No tool boxes or all ticked -> bare name; some -> "server@t1,t2"; none ticked -> dropped.
+        // Iterate the server toggles, not the tool checkboxes: a server without a tool list has no
+        // checkboxes. No boxes or all ticked -> bare name; some -> "server@t1,t2"; none -> dropped.
         const mcpByStage: Record<string, string[]> = {};
 
-        // Carry over entries for servers the picker does not render (thulu-sandbox is served per
-        // task and never appears in /tools).
-        // Dropping them strips the agent's commit/push tools on save.
+        // Carry over servers the picker does not render (thulu-sandbox is per task and never in
+        // /tools); dropping them strips the agent's commit/push tools on save.
         const renderedServers = new Set(
           Array.from(
             $("pane-mcp").querySelectorAll<HTMLInputElement>("input[data-mcp-server-toggle]"),
@@ -2818,7 +2757,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
               ? Array.from(block.querySelectorAll<HTMLInputElement>("input[data-mcp-tool]"))
               : [];
             // Keep the loaded scope keyword unless the selection narrows to a subset; dropping it
-            // downgraded read-default servers (octopus-api).
+            // downgrades read-default servers such as octopus-api.
             const loaded = block?.dataset.mcpEntry
               ? parseMCPEntry(block.dataset.mcpEntry)
               : undefined;
@@ -2939,8 +2878,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         }
         try {
           try {
-            // Binding first: the server refuses a profile on an engine the agent does not support,
-            // and then nothing should be saved.
+            // Binding first: the server refuses a profile on an engine the agent does not support, and
+            // then nothing else must be saved.
             if (bindingChanged) await putBinding(bindingTarget);
             if (settingsChanged) {
               try {
@@ -3433,8 +3372,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         createBtn.disabled = true;
         createBtn.textContent = t("agents.status.creating");
         try {
-          // Send description, stages and skills with the create so the agent's history starts
-          // empty.
           try {
             await api.post(`/types`, {
               name,
@@ -3545,8 +3482,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           e.preventDefault();
           const id = activeTab === "prompts" ? "pp-save" : "set-save";
           const btn = document.getElementById(id) as HTMLButtonElement | null;
-          // The prompt editor's own handler may have clicked already; a save in flight leaves the
-          // button disabled, so this is a no-op.
           if (btn && !btn.disabled) btn.click();
           return true;
         },

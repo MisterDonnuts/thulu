@@ -44,9 +44,8 @@ func LoadAnswers(root string) (*Config, error) {
 	return &cfg, nil
 }
 
-// Not os.WriteFile: a truncate-then-crash leaves .env without its keys and the next run mints new
-// ones for a database holding the old,
-// and os.WriteFile keeps an existing 0644 mode.
+// Not os.WriteFile: a truncate-then-crash leaves .env without its keys, and os.WriteFile keeps an
+// existing 0644 mode.
 func writePrivate(path string, body []byte) error {
 	return fsx.WriteFile(path, body, 0o600)
 }

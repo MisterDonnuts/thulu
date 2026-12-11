@@ -1,6 +1,3 @@
-// Parsers for the reports tools leave on disk: coverage (LCOV, Go cover profiles, Cobertura,
-// JaCoCo) and JUnit XML. Each coverage parser returns Map<path, Map<line, hits>> with paths as
-// the tool wrote them; the coverage check maps them to repo paths.
 
 export function decodeXml(s) {
   return String(s ?? "")
@@ -40,8 +37,6 @@ export function parseLcov(text) {
   return map;
 }
 
-// parseGoCover reads `go test -coverprofile` output. A block spans lines start..end; every line
-// in it takes the block's count. Files are import paths (module/pkg/file.go).
 export function parseGoCover(text) {
   const map = new Map();
   for (const raw of text.split("\n")) {
@@ -53,8 +48,6 @@ export function parseGoCover(text) {
   return map;
 }
 
-// parseCobertura reads Cobertura XML (coverage.py, gocover-cobertura, cargo llvm-cov, Jest).
-// Class filenames are relative to one of the <source> roots, returned alongside.
 export function parseCobertura(text) {
   const map = new Map();
   const sources = [...text.matchAll(/<source>([^<]*)<\/source>/g)].map((m) => decodeXml(m[1]).trim());
@@ -71,8 +64,6 @@ export function parseCobertura(text) {
   return { map, sources };
 }
 
-// parseJacoco reads JaCoCo XML: package name (a/b/c) plus sourcefile name; a line is covered when
-// it has covered instructions (ci > 0).
 export function parseJacoco(text) {
   const map = new Map();
   for (const pkg of text.matchAll(/<package\b([^>]*)>([\s\S]*?)<\/package>/g)) {
@@ -97,7 +88,6 @@ export function coverageFormat(path, text) {
   return null;
 }
 
-// parseJUnit returns failed and errored test cases from JUnit XML (pytest, surefire, gradle).
 export function parseJUnit(text) {
   const out = [];
   for (const m of text.matchAll(/<testcase\b([^>]*?)(\/>|>([\s\S]*?)<\/testcase>)/g)) {
@@ -118,10 +108,6 @@ export function parseJUnit(text) {
   return out;
 }
 
-// failurePlace reads where a test failed from the failure text, for reports that leave out the
-// file and line attributes: pytest's xunit2 ends with "tests/test_x.py:15: AssertionError", a
-// Surefire stack trace has "at com.example.FooTest.bar(FooTest.java:10)" (line only; the file
-// comes from the classname).
 function failurePlace(text, classname, name) {
   const py = [...text.matchAll(/^([^\s:]+\.py):(\d+): \w/gm)].pop();
   if (py) return { file: py[1], line: Number(py[2]) };
@@ -131,7 +117,6 @@ function failurePlace(text, classname, name) {
   return jv ? { file: "", line: Number(jv[1]) } : null;
 }
 
-// parseJestJson reads the --json report Jest and Vitest share.
 export function parseJestJson(doc, relPath) {
   const out = [];
   for (const suite of doc?.testResults || []) {
@@ -147,8 +132,6 @@ export function parseJestJson(doc, relPath) {
   return out;
 }
 
-// parseGoTestJson reads `go test -json`: failed tests, plus packages that failed without a
-// failing test (build errors).
 export function parseGoTestJson(text) {
   const failedTests = [];
   const failedPkgs = new Set();

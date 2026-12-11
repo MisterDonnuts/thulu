@@ -5,9 +5,9 @@ RUN echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
 ARG NPM_CONFIG_FETCH_RETRIES=5
 ARG NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=120000
 
-# No USER on purpose: `apt-get install` via exec needs root; the daemon drops to 1000:1000 in
-# rootless mode (internal/sandbox/docker.go).
-# npm is upgraded: Node 22's bundled npm vendors a `tar` with a CRITICAL advisory (fixed in 7.5.19).
+# No USER: `apt-get install` via exec needs root; the daemon drops to 1000:1000 in
+# rootless mode (internal/sandbox/docker.go). npm is upgraded: Node 22's bundled
+# npm vendors a `tar` with a CRITICAL advisory.
 ARG NPM_VERSION=11.20.0
 ARG TINI_VERSION=0.19.0
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -65,8 +65,7 @@ RUN printf '%s\n' \
  && mkdir -p /cache/npm /cache/go/mod /cache/go/build /cache/pip /cache/mise /cache/snapshots \
  && chown -R 1000:1000 /cache
 
-# thulu-gates: the quality gates CLI (images/runtime/thulu-gates/README.md). Node built-ins only,
-# so nothing to install; images/sandbox copies the same files.
+# thulu-gates uses Node built-ins only; images/sandbox copies the same files.
 COPY thulu-gates/package.json /opt/thulu-gates/package.json
 COPY thulu-gates/bin /opt/thulu-gates/bin
 COPY thulu-gates/lib /opt/thulu-gates/lib

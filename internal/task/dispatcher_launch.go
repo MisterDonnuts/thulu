@@ -35,7 +35,6 @@ const (
 	EnvLaunchKind   = "OCTOPUS_LAUNCH_KIND"
 )
 
-// Unknown or empty (runs launched before the label existed) replays as a stage run.
 func ParseLaunchKind(s string) LaunchKind {
 	switch k := LaunchKind(s); k {
 	case LaunchStage, LaunchContinuation, LaunchAnswerResume, LaunchChangesResume:
@@ -131,7 +130,6 @@ func (d *Dispatcher) runNotStarted(ctx context.Context, t *Task, stage Stage, ag
 		d.setStatus(ctx, t.ID, next)
 	}
 	if kind == LaunchStage {
-		// A relaunch after a person gave access that never started leaves its cases unrun.
 		d.store.ReleaseQueuedTestCases(ctx, t.ID, "octopus")
 	}
 	return &NotStartedError{Cause: cause, Err: reason}
@@ -198,8 +196,6 @@ func (d *Dispatcher) stageNotLaunched(ctx context.Context, t *Task, stage Stage,
 		if parked && !d.room.waitingTask(t.ID) {
 			d.store.casStatus(ctx, t.ID, StatusQueued, StatusIdle)
 		}
-		// A stage's agent waits for the run a move left on the task; a continuation or a resume
-		// asked for that run's stage cannot.
 		if opts.kind() == LaunchStage {
 			d.deferStageLaunch(ctx, t, stage, agent, busy)
 			return nil
@@ -239,7 +235,6 @@ func (d *Dispatcher) launchStage(
 		}
 		settled = true
 	}
-	// Set by the try whose container started; released once the run reads running.
 	unclaim := func() {}
 	defer func() {
 		unclaim()
@@ -278,8 +273,6 @@ func (d *Dispatcher) launchStage(
 	run, err := d.launchWithRoom(ctx, roomRun{
 		ws: slotWS, taskID: t.ID, gate: d.slots,
 		launch: func(lctx context.Context) (launched, error) {
-			// The task may have moved while the launch waited (a merge, a person): the claim
-			// re-checks its stage and keeps fenced movers off it until the run reads running.
 			release, cerr := d.claimLaunch(lctx, t)
 			if cerr != nil {
 				return launched{}, cerr
@@ -325,7 +318,6 @@ func (d *Dispatcher) launchStage(
 	go d.recordPromptEvent(ctx, t.ID, instID, containerID, agentName, string(stage), outputDir)
 
 	stageAtLaunch := stage
-	// The claim checked the task still sat here; a continuation runs another stage's agent.
 	taskStageAtLaunch := t.Stage
 	d.launcher.OnExit(ctx, containerID, func(exitCode int, finalOutputDir, _ string) {
 		stopDeadline()
@@ -346,7 +338,6 @@ func (d *Dispatcher) launchStage(
 	})
 }
 
-// applyPlacedStageEnv sets what depends on where the run was placed.
 func (d *Dispatcher) applyPlacedStageEnv(ctx context.Context, env map[string]string, t *Task, stage Stage, opts launchOpts) {
 	machine := onMachine(env)
 	applyConversationEnv(env, opts, d.launcherSteers(env))
@@ -370,8 +361,6 @@ func (d *Dispatcher) recordRunStarted(ctx context.Context, t *Task, stage Stage,
 		Status:          &runStatus,
 	})
 	logx.Warn(updErr, "task.log.update_run_state", "task", t.ID)
-	// The launch is this event alone: a comment for it would repeat the run card in the discussion
-	// and in every later brief.
 	runData := map[string]string{
 		"container_id": containerID,
 		"instance_id":  instID,
@@ -381,9 +370,7 @@ func (d *Dispatcher) recordRunStarted(ctx context.Context, t *Task, stage Stage,
 		"resumed":      strconv.FormatBool(opts.Session != ""),
 		"launch_kind":  string(opts.kind()),
 		"max_turns":    env["MAX_TURNS"],
-		// The task's stage at launch: a replay after a restart tells from it whether the task
-		// left while the run worked (runOutlived).
-		"task_stage": string(t.Stage),
+		"task_stage":   string(t.Stage),
 	}
 	if run.heads != "" {
 		runData["heads"] = run.heads
@@ -416,8 +403,6 @@ func (d *Dispatcher) credentialFaults(ctx context.Context, t *Task) []credential
 	}
 	faults, err := d.credGate(ctx, t)
 	if err != nil {
-		// Advisory gate: launch when the check fails. Tool calls are still authorized at call time,
-		// and a DB hiccup must not stop every task.
 		logx.Warn(err, "task.log.credential_gate", "task", t.ID)
 		return nil
 	}
@@ -435,13 +420,12 @@ func (d *Dispatcher) admitStage(
 			NoteOf("task.comments.launch_bad_stage_id", "stage", stage), err))
 		return false
 	}
-	// Runs before the slot is acquired so a refused run holds no capacity.
-	// Keep this the only call site: every launch path funnels through launchStage.
+	// Runs before the slot is acquired so a refused run holds no capacity. Keep this the only call
+	// site: every launch path funnels through launchStage.
 	if faults := d.credentialFaults(ctx, t); len(faults) > 0 {
 		settle(d.refuseCredentials(ctx, t, stage, agentName, opts, faults))
 		return false
 	}
-	// Checked before the slot so a refused run holds no capacity.
 	if a, ok := d.admitRun(ctx, t); !ok {
 		settle(d.runNotStarted(ctx, t, stage, agentName, opts, CauseQuota, refusalNote(a), refusalErr(a)))
 		return false
@@ -517,8 +501,6 @@ func faultNames(faults []credentials.Fault) string {
 	return strings.Join(names, ",")
 }
 
-// A stage with release_resources runs without the code: its worktrees are gone, and under
-// Kubernetes no mounts also means no worktree claim for the pod.
 func (d *Dispatcher) buildStageMounts(ctx context.Context, t *Task, stage Stage) (wtMounts, stageMounts map[string]string) {
 	wtMounts = map[string]string{}
 	stageMounts = map[string]string{}
@@ -656,8 +638,6 @@ func (d *Dispatcher) launchMention(ctx context.Context, t *Task, agentType *type
 	}
 	instanceID := MentionInstanceID(agentName, t.ID, thread)
 
-	// The locale comes from ctx: HandleMention's callers detach it with context.WithoutCancel to
-	// keep the request's values.
 	env := buildMentionEnv(t, agentName, instanceID, d.agentBaseURL, i18n.FromContext(ctx), agentType, comment)
 	runKeyID := d.applyRunAPIKey(ctx, env, t, agentName, types.StageMention)
 	giveUp := func() int {
@@ -744,8 +724,6 @@ func (d *Dispatcher) launchMention(ctx context.Context, t *Task, agentType *type
 	})
 }
 
-// A pod posts its reply through the API and its .posted marker stays in the pod, so the daemon looks
-// for what arrived since the run started.
 func (d *Dispatcher) mentionAnsweredThroughAPI(ctx context.Context, taskID, threadID, agentName, instanceID string) bool {
 	if d.countRunReports(ctx, taskID, instanceID) > 0 {
 		return true
@@ -816,7 +794,6 @@ func (d *Dispatcher) postMentionRun(ctx context.Context, taskID, threadID, agent
 		}), "task.log.record_mention_finished", "task", taskID)
 }
 
-// Older instance IDs carry the triggering root comment id here, which equals its thread id.
 func parseMentionInstanceID(instanceID string) (taskID, threadID string, ok bool) {
 	const anchor = "-mention-"
 	idx := strings.Index(instanceID, anchor)
@@ -832,7 +809,6 @@ func parseMentionInstanceID(instanceID string) (taskID, threadID string, ok bool
 		return "", "", false
 	}
 	rest := tail[:lastDash]
-	// taskID and threadID are hex (generateID) with no internal hyphens.
 	cut := strings.LastIndex(rest, "-")
 	if cut <= 0 || cut == len(rest)-1 {
 		return "", "", false

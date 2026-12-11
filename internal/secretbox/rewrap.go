@@ -38,8 +38,8 @@ const (
 // Mirrors internal/credentials secretLabel.
 func credentialLabel(provider string) string { return "octopus-credential-" + provider + "-v1" }
 
-// Every column holding secretbox values must be listed here, or its rows stay on whatever key
-// sealed them.
+// Every column holding secretbox values must be listed here, or its rows stay on whatever key sealed
+// them.
 var sealedColumns = []sealedColumn{
 	{
 		table: "llm_keys", column: "key_encrypted", label: fixedLabel(labelBYOK),
@@ -101,8 +101,6 @@ type RewrapReport struct {
 // Run after every store has migrated its schema.
 func MigrateAtStartup(ctx context.Context, db *sql.DB) (RewrapReport, error) {
 	var rep RewrapReport
-	// Validate even with the rewrite off, or a bad key config surfaces only when the first
-	// credential fails to save.
 	if err := ValidateConfig(); err != nil {
 		return rep, err
 	}
@@ -157,7 +155,6 @@ func rewrapColumn(ctx context.Context, db *sql.DB, c sealedColumn, rep *RewrapRe
 	return nil
 }
 
-// Read all rows before any UPDATE so no cursor stays open over the table being written.
 func staleRows(ctx context.Context, db *sql.DB, selectSQL string) ([]sealedRow, error) {
 	rows, err := db.QueryContext(ctx, selectSQL)
 	if err != nil {

@@ -5,8 +5,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// nil means unrestricted; an empty non-nil list allows nothing. The run key's agent and stage
-// (including mention, chat) win over the task's current stage, which may have moved on.
+// nil means unrestricted; an empty non-nil list allows nothing. The run key's agent and stage win
+// over the task's current stage, which may have moved on.
 func (s *Server) credentialStageTools(scope auth.RunScope, t *task.Task) []string {
 	if s.taskDispatcher == nil || t == nil {
 		return nil

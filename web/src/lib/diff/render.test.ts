@@ -5,7 +5,6 @@ import { t } from "../../i18n";
 import type { DiffFile } from "./model";
 import { DiffPainter } from "./render";
 
-// What a tab opened before a deploy sees: the chunk the old build named is gone.
 vi.mock("@pierre/diffs", () => {
   throw new Error("Failed to fetch dynamically imported module");
 });

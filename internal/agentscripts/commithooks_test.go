@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// hookRepo is a repository with a commit-msg hook of its own in hooksDir (relative to the
-// repository; "" is .git/hooks) that records the message it saw.
 func hookRepo(t *testing.T, hooksDir string) (repo, seen string) {
 	t.Helper()
 	repo = t.TempDir()
@@ -41,7 +39,6 @@ func git(t *testing.T, dir string, args ...string) string {
 	return string(out)
 }
 
-// commitInRun sources commit-hooks.sh the way the entrypoint does and commits msg in repo.
 func commitInRun(t *testing.T, repo, msg string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -70,8 +67,6 @@ Claude-Session: https://claude.ai/code/session_x
 
 const cleanMessage = "fix: totals round to cents\n\nRounds once, at the end.\n"
 
-// The lines that credit the engine leave the run's commits, the repository's own commit-msg hook
-// still runs (after them), and the repository's config is left as it was.
 func TestCommitHooksStripTheEngineTrailers(t *testing.T) {
 	for _, c := range []struct{ name, hooksDir string }{
 		{"hooks in .git/hooks", ""},
@@ -100,7 +95,6 @@ func TestCommitHooksStripTheEngineTrailers(t *testing.T) {
 	}
 }
 
-// A message without those lines goes through untouched, trailers of its own included.
 func TestCommitHooksKeepOtherTrailers(t *testing.T) {
 	repo, _ := hookRepo(t, "")
 	msg := "feat: export\n\nReviewed-by: Ana <ana@example.com>\nRefs: ABC-123\n"

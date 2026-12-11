@@ -27,8 +27,6 @@ func ClaimsFromContext(ctx context.Context) *Claims {
 	return c
 }
 
-// A token_version bump evicts access tokens immediately on this daemon and within the
-// tokenVersionCache TTL on others.
 func JWTMiddlewareWithStore(store *UserStore, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isPublicPath(r.URL.Path) {
@@ -159,8 +157,7 @@ func keyDenialReason(r *http.Request, minRole Role) error {
 	ctx := r.Context()
 	effective := APIKeyRole(ctx)
 	if effective == "" {
-		// Keys from before keys carried a role are denied, not assumed: the upgrade adopted every
-		// placeable key and revoked the rest.
+		// Keys without a role are denied, not assumed.
 		return apperr.Forbidden("auth.errors.key_predates_workspaces")
 	}
 	if scope := APIKeyRunScope(ctx); scope.IsRun() && !roleAtLeast(scope.RoleCeiling(), effective) {
@@ -179,7 +176,6 @@ func keyDenialReason(r *http.Request, minRole Role) error {
 	return nil
 }
 
-// KeyClears reports whether r carries an API key that RequireRole(minRole) lets through.
 func KeyClears(r *http.Request, minRole Role) bool {
 	return IsAPIKeyAuthed(r.Context()) && keyDenialReason(r, minRole) == nil
 }

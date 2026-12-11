@@ -11,7 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testpg"
 )
 
-// recordingRuntime keeps every command the manager sends, and can refuse the file writes.
 type recordingRuntime struct {
 	*fakeRuntime
 	mu        sync.Mutex
@@ -84,7 +83,6 @@ func TestExecWritesItsFilesOnceAndNamesThemInTheEnv(t *testing.T) {
 		t.Fatalf("commands = %d, want 3", len(commands))
 	}
 	for i, c := range commands {
-		// Thulu's profile wins over one the command names: the project's lives in Thulu.
 		if c.Env[gatesprofile.Env] != SandboxGatesProfilePath {
 			t.Errorf("command %d %s = %q, want %q", i, gatesprofile.Env, c.Env[gatesprofile.Env], SandboxGatesProfilePath)
 		}
@@ -108,7 +106,6 @@ func TestExecRunsWithoutAFileItCouldNotWrite(t *testing.T) {
 
 var _ Runtime = (*recordingRuntime)(nil)
 
-// sameNameRuntime names every sandbox after its task, as the Kubernetes runtime names its pods.
 type sameNameRuntime struct{ *recordingRuntime }
 
 func (r sameNameRuntime) Create(_ context.Context, opts CreateOpts) (*CreateResult, error) {
@@ -119,8 +116,6 @@ func (r sameNameRuntime) Create(_ context.Context, opts CreateOpts) (*CreateResu
 	return &CreateResult{ContainerID: id, HostPorts: map[int]int{}}, nil
 }
 
-// A sandbox that replaces one under the same id starts with an empty /tmp, so the file is written
-// again: the manager forgets what it wrote when it releases or creates a container.
 func TestExecWritesItsFilesAgainInASandboxRecreatedUnderTheSameID(t *testing.T) {
 	m, rt := newRecordingManager(t)
 	m.docker = sameNameRuntime{rt}
@@ -150,8 +145,6 @@ func TestExecWritesItsFilesAgainInASandboxRecreatedUnderTheSameID(t *testing.T) 
 	}
 }
 
-// The profile a command gets is the task's, from Thulu: one the agent names in the exec's env is
-// dropped, also when the task's projects have none.
 func TestExecToolGatesProfileComesFromThulu(t *testing.T) {
 	profiles := map[string][]byte{"t1": []byte(`{"schema":1,"projects":{"app":{}}}`)}
 	h := (&MCPHandler{}).WithGatesProfiles(func(_ context.Context, taskID string) []byte { return profiles[taskID] })

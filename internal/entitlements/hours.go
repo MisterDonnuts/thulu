@@ -11,39 +11,29 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// HourUsage is a workspace's agent time in the current calendar month (UTC).
 type HourUsage struct {
-	Period string `json:"period"`
-	// Agent hours used, rounded to two decimals.
-	UsedHours float64 `json:"used_hours"`
-	// 0 = no cap.
-	IncludedHours int     `json:"included_hours"`
-	ExtraHours    float64 `json:"extra_hours"`
-	// What the extra hours cost so far, never more than the cap.
-	ExtraUSD float64 `json:"extra_usd"`
-	CapUSD   float64 `json:"cap_usd"`
-	// Share of the included hours used, 0–1+. 0 when there is no cap.
-	Ratio       float64   `json:"ratio"`
-	ResetsAt    time.Time `json:"resets_at"`
-	TrialEndsAt time.Time `json:"trial_ends_at,omitzero"`
-	// The hours are the trial's: they cover the 30 days and never renew.
-	Trial bool `json:"trial,omitempty"`
+	Period        string    `json:"period"`
+	UsedHours     float64   `json:"used_hours"`
+	IncludedHours int       `json:"included_hours"`
+	ExtraHours    float64   `json:"extra_hours"`
+	ExtraUSD      float64   `json:"extra_usd"`
+	CapUSD        float64   `json:"cap_usd"`
+	Ratio         float64   `json:"ratio"`
+	ResetsAt      time.Time `json:"resets_at"`
+	TrialEndsAt   time.Time `json:"trial_ends_at,omitzero"`
+	Trial         bool      `json:"trial,omitempty"`
 }
 
-// Why a launch was refused, or "" when it was admitted.
 type Refusal string
 
 const (
-	RefusedHours        Refusal = "hours"         // included hours spent and no extra hours allowed
-	RefusedCap          Refusal = "cap"           // extra hours reached the workspace's spending cap
-	RefusedTrialEnded   Refusal = "trial_ended"   // the 30 days are over
-	RefusedTrialHours   Refusal = "trial_hours"   // the trial's hours are spent; they never renew
-	RefusedPlanInactive Refusal = "plan_inactive" // the subscription ended or stopped paying
+	RefusedHours        Refusal = "hours"
+	RefusedCap          Refusal = "cap"
+	RefusedTrialEnded   Refusal = "trial_ended"
+	RefusedTrialHours   Refusal = "trial_hours"
+	RefusedPlanInactive Refusal = "plan_inactive"
 )
 
-// Admission is the answer to "may this workspace start one more agent?". Notice is 80 or 100 the
-// first time this month the usage crossed that share of the included hours, so the caller tells
-// people once.
 type Admission struct {
 	OK      bool
 	Refusal Refusal
@@ -51,7 +41,6 @@ type Admission struct {
 	Usage   HourUsage
 }
 
-// period is the current calendar month (UTC) and the instant the next one starts.
 func (s *Store) period() (string, time.Time) {
 	now := s.now().UTC()
 	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
@@ -62,7 +51,7 @@ func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
 func usageOf(ent Entitlement, period string, resets time.Time, seconds int64) HourUsage {
 	if ent.Plan.isTrial() && !ent.TrialEndsAt.IsZero() {
-		resets = ent.TrialEndsAt // the trial's hours never renew; they end with it
+		resets = ent.TrialEndsAt
 	}
 	used := float64(seconds) / 3600
 	u := HourUsage{Period: period, UsedHours: round2(used), IncludedHours: ent.HourQuotaMonthly,
@@ -76,9 +65,6 @@ func usageOf(ent Entitlement, period string, resets time.Time, seconds int64) Ho
 	return u
 }
 
-// secondsUsed is the time that counts against the plan's hours, and the highest notice already
-// posted for it. A paid plan counts the current month. The trial counts every month since it started:
-// its hours are for the 30 days and do not renew on the 1st.
 func (s *Store) secondsUsed(ctx context.Context, ent Entitlement, period string) (int64, int, error) {
 	var (
 		seconds int64
@@ -113,9 +99,6 @@ func (s *Store) HourUsage(ctx context.Context, workspaceID string) (HourUsage, e
 	return usageOf(ent, period, resets, seconds), nil
 }
 
-// AdmitRun decides whether the workspace may start one more agent. It counts nothing: the meter
-// counts pod time while pods run. A run that is already going when the hours run out finishes and its
-// time counts as extra hours.
 func (s *Store) AdmitRun(ctx context.Context, workspaceID string) (Admission, error) {
 	if workspaceID == "" {
 		return Admission{OK: true}, nil
@@ -142,7 +125,6 @@ func (s *Store) AdmitRun(ctx context.Context, workspaceID string) (Admission, er
 	return Admission{OK: true, Usage: u, Notice: s.crossedNotice(ctx, workspaceID, period, u.Ratio, warned)}, nil
 }
 
-// planGate refuses an inactive plan and an expired trial, and starts the trial on its first run.
 func (s *Store) planGate(ctx context.Context, ent *Entitlement) (Refusal, error) {
 	if ent.Plan == PlanInactive {
 		return RefusedPlanInactive, nil
@@ -151,7 +133,6 @@ func (s *Store) planGate(ctx context.Context, ent *Entitlement) (Refusal, error)
 		return "", nil
 	}
 	if ent.TrialEndsAt.IsZero() {
-		// The trial starts with the workspace's first run, so a workspace nobody used keeps its 30 days.
 		ent.TrialEndsAt = s.now().UTC().AddDate(0, 0, TrialDays)
 		if err := s.startTrial(ctx, *ent); err != nil {
 			return "", err
@@ -180,7 +161,6 @@ func hoursRefusal(ent Entitlement, seconds int64) Refusal {
 	return ""
 }
 
-// crossedNotice is 100 or 80 the first time this month usage reaches that share, else 0.
 func (s *Store) crossedNotice(ctx context.Context, workspaceID, period string, ratio float64, warned int) int {
 	for _, pct := range []int{100, 80} {
 		if ratio*100 < float64(pct) || warned >= pct {
@@ -233,8 +213,6 @@ func (s *Store) markWarned(ctx context.Context, workspaceID, period string, pct 
 	return n == 1, err
 }
 
-// AddSeconds counts pod time for a workspace in a period. The meter does this through Meter; tests and
-// imports call it directly.
 func (s *Store) AddSeconds(ctx context.Context, workspaceID, period string, seconds int64) error {
 	ent, err := s.Get(workspaceID)
 	if err != nil {
@@ -243,8 +221,6 @@ func (s *Store) AddSeconds(ctx context.Context, workspaceID, period string, seco
 	return s.addSeconds(ctx, s.db, workspaceID, period, seconds, termsOf(ent))
 }
 
-// Err explains a refused admission for callers outside the task board (chats, Evidence batches).
-// nil when the run was admitted.
 func (a Admission) Err() error {
 	if a.OK {
 		return nil

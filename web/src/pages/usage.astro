@@ -192,14 +192,12 @@ import {
   </main>
 
   <style is:global>
-    /* The column of blocks; .page gives the width and the padding. */
     .usage-page {
       display: flex;
       flex-direction: column;
       gap: var(--s-6);
     }
 
-    /* ─── Dimension tables ──────────────────────────────────── */
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -214,7 +212,6 @@ import {
       grid-column: 1 / -1;
     }
 
-    /* An id: the name people know sits above it when there is one. */
     .key {
       font-family: var(--font-mono);
       font-size: var(--t-xs);
@@ -354,8 +351,7 @@ import {
         cost_per_session: number;
         label?: string;
       };
-      // A daemon from before attribution sends only cost_share_usd (an even split per session), not
-      // cost_usd.
+      // Older daemons send only cost_share_usd (an even split per session), not cost_usd.
       type ToolRow = {
         tool_name: string;
         tool_kind: string;
@@ -1107,13 +1103,13 @@ import {
 
       async function refresh() {
         // An invalid date must not read as empty: that would drop the filter from the URL and load
-        // the whole period silently.
+        // the whole period.
         if (!dateInputsValid(["f-from", "f-to"])) return;
         const f = currentFilter();
         syncURL(f);
         const q = qs(f);
         try {
-          // Older daemons answer 404 on these endpoints; the page must render without them.
+          // Older daemons answer 404 on these endpoints; the page renders without them.
           const optional = <T,>(p: Promise<T>) => p.catch((): T | null => null);
           const [
             series,

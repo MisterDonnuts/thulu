@@ -80,10 +80,9 @@ func newKubeLauncher(baseCtx context.Context, rt *kuberuntime.Runtime,
 	}
 }
 
-// The clone URL carries no key: an embedded key would land in the pod spec and in .git/config on
-// the worktree PVC.
-// The git credential helper reads OCTOPUS_API_KEY instead, so a relaunch pushes with its own live
-// key.
+// The clone URL carries no key: it would land in the pod spec and in .git/config on the worktree
+// PVC. The git credential helper reads OCTOPUS_API_KEY instead, so a relaunch pushes with its own
+// live key.
 func (l *kubeLauncher) worktreeMounts(t *task.Task, worktreePaths map[string]string, readOnly bool, taskKey string) []kuberuntime.WorktreeMount {
 	if l.gitBaseURL == "" || len(worktreePaths) == 0 {
 		return nil
@@ -156,8 +155,7 @@ func (l *kubeLauncher) LaunchForStage(
 	}
 
 	// The worktree PVC (the RWO claim shared with the sandbox pod) exists only for tasks with
-	// repos.
-	// Referencing it otherwise leaves the pod unschedulable and shadows the image's baked
+	// repos. Referencing it otherwise leaves the pod unschedulable and shadows the image's
 	// /workspace entrypoint.
 	var worktreePVC string
 	if len(worktreePaths) > 0 {
@@ -229,8 +227,7 @@ func (l *kubeLauncher) OnExit(ctx context.Context, containerID string, cb func(e
 		return
 	}
 	l.markWatched(containerID)
-	//nolint:contextcheck // deliberate: the watch must outlive the launch that
-	// registered it, so it is scoped to the daemon's context, not the caller's.
+	//nolint:contextcheck // the watch must outlive the launch that registered it
 	l.rt.WatchExit(l.baseCtx, containerID, rec.namespace, func(code int) {
 		cb(code, rec.outputDir, "")
 		// Capture logs before DeletePod: Kubernetes discards them with the pod.
@@ -261,7 +258,7 @@ func (l *kubeLauncher) captureLogs(ctx context.Context, containerID string, rec 
 		return
 	}
 	l.logSink(ctx, &agent.Agent{
-		ID:        containerID, // The pod name is the id the log viewer looks up.
+		ID:        containerID,
 		Name:      rec.agentName,
 		Type:      rec.agentType,
 		Engine:    rec.engine,
@@ -281,8 +278,8 @@ func (l *kubeLauncher) ContainerAlive(containerID string) bool {
 	return l.rt.PodAlive(context.Background(), containerID, rec.namespace)
 }
 
-// ScanLiveTaskAgents lists the run pods still going, and records each in byPod: after a restart
-// that map is empty, and without it ContainerAlive, KillRun and OnExit knew none of them.
+// Records each pod in byPod: after a restart that map is empty, and ContainerAlive, KillRun and
+// OnExit would know none of them.
 func (l *kubeLauncher) ScanLiveTaskAgents(ctx context.Context) ([]task.LiveTaskAgent, error) {
 	pods, err := l.rt.ListPodsAll(ctx)
 	if err != nil {
@@ -312,11 +309,9 @@ func (l *kubeLauncher) ScanLiveTaskAgents(ctx context.Context) ([]task.LiveTaskA
 	return out, nil
 }
 
-// The chat runtime's pods carry this stage; they are not runs.
 const kubeChatStage = "chat"
 
-// recOf is the pod's record, found by name in the managed namespaces when this daemon did not
-// launch it. Only a pod still running is recorded: a finished one is Reconcile's.
+// Only a pod still running is recorded: a finished one is Reconcile's.
 func (l *kubeLauncher) recOf(ctx context.Context, podName string) (podRec, bool) {
 	if rec, ok := l.lookup(podName); ok {
 		return rec, true
@@ -331,8 +326,6 @@ func (l *kubeLauncher) recOf(ctx context.Context, podName string) (podRec, bool)
 	return l.adopt(&p), true
 }
 
-// adopt records a pod another daemon launched. A pod already recorded keeps its record, watch
-// included.
 func (l *kubeLauncher) adopt(p *kuberuntime.RunningPod) podRec {
 	l.mu.Lock()
 	defer l.mu.Unlock()

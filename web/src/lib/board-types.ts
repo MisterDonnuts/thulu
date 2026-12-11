@@ -43,10 +43,8 @@ export function validateNewType(id: string, label: string, existing: TaskType[])
   return null;
 }
 
-// The select value for "same agent as the column": not a valid agent name, and not "" (no agent).
 export const TYPE_AGENT_COLUMN = "*column";
 
-// The columns where a type may name its own agent: the ones an agent runs in and the type walks.
 // Must match the daemon, which refuses agents on a skipped, start or finishing column.
 export function typeAgentStages<S extends Pick<Stage, "id" | "initial" | "terminal">>(
   stages: readonly S[],

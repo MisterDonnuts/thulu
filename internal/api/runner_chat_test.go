@@ -24,8 +24,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// chatTurnScript stands in for the runtime: it counts the turns the chat's folder has seen (the
-// engine's session lives there), lists the task's code and answers in stream-json with the message.
 const chatTurnScript = `set -eu
 n=$(cat "$OCTOPUS_ROOT/turns" 2>/dev/null || echo 0)
 n=$((n + 1))
@@ -43,8 +41,6 @@ type chatMachine struct {
 	cfg *hostrun.Config
 }
 
-// startChatMachine runs a real hostrun runner against the daemon with chatTurnScript as its runtime,
-// and settles the launcher the way its loop would.
 func startChatMachine(t *testing.T, script string) *chatMachine {
 	t.Helper()
 	m := newMachineRig(t)
@@ -106,9 +102,6 @@ func resultLine(t *testing.T, out chatruntime.ExecOutput) string {
 	return ""
 }
 
-// Cases 39, 41 and 57: a chat turn runs on the machine with the message as its input and comes back
-// as the turn's stdout; the chat's folder outlives the turn, so the second turn finds the first's
-// session; nothing reaches the task's report or the run logs, and no file of the turn stays behind.
 func TestChatTurnRunsOnTheMachineAndKeepsItsFolder(t *testing.T) {
 	c := startChatMachine(t, chatTurnScript)
 	var reported, sunk atomic.Int32
@@ -148,8 +141,6 @@ func TestChatTurnRunsOnTheMachineAndKeepsItsFolder(t *testing.T) {
 	}
 }
 
-// Case 40: a task chat reads the task's code, which a Thulu project brings over /git/ with the chat's
-// key; it runs read-only, so nothing comes back as a push.
 func TestTaskChatOnAMachineReadsTheTasksCode(t *testing.T) {
 	c := startChatMachine(t, chatTurnScript)
 	if err := os.WriteFile(filepath.Join(c.wt.Path, "README.md"), []byte("shop readme\n"), 0o600); err != nil {
@@ -175,7 +166,6 @@ func TestTaskChatOnAMachineReadsTheTasksCode(t *testing.T) {
 	}
 }
 
-// A turn whose waiter gives up asks the machine to stop and says which machine did not answer.
 func TestChatTurnThatTimesOutIsCanceled(t *testing.T) {
 	c := startChatMachine(t, "sleep 30\n")
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
@@ -193,7 +183,6 @@ func TestChatTurnThatTimesOutIsCanceled(t *testing.T) {
 	if !canceled {
 		t.Error("the turn still runs with no one waiting")
 	}
-	// The machine stops the turn on its own too, should the cancel never reach it.
 	var spec runner.JobSpec
 	if err := json.Unmarshal([]byte(specJSON), &spec); err != nil {
 		t.Fatal(err)
@@ -203,8 +192,6 @@ func TestChatTurnThatTimesOutIsCanceled(t *testing.T) {
 	}
 }
 
-// A stopped turn on a machine that streams nothing (an older runner, or a turn nobody follows) still
-// hands back what the engine printed before the stop: the session it named reaches the next turn.
 func TestStoppedChatTurnOnAMachineKeepsWhatTheEnginePrinted(t *testing.T) {
 	c := startChatMachine(t, `printf '{"type":"system","subtype":"init","session_id":"sess-brief"}\n'
 touch "$OCTOPUS_ROOT/started"
@@ -231,8 +218,6 @@ sleep 30
 	}
 }
 
-// Case 46: with the machine's only run slot taken by a stage run, a chat turn still goes through on
-// the chat pool.
 func TestChatTurnRunsWhileTheRunSlotsAreFull(t *testing.T) {
 	c := startChatMachine(t, `if [ "${STAGE:-}" != chat ]; then sleep 30; exit 0; fi
 `+chatTurnScript)
@@ -268,8 +253,6 @@ func TestChatTurnRunsWhileTheRunSlotsAreFull(t *testing.T) {
 	}
 }
 
-// Case 57 on its failure paths: a turn canceled while queued, lost mid-turn or lost across a restart
-// loses its spec, and still reaches neither the task's report, the run logs nor the dispatcher.
 func TestLostOrCanceledChatTurnsStayOutOfTheTask(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -335,9 +318,6 @@ func claimAndExpire(t *testing.T, f *runnerFixture, _ string) {
 	time.Sleep(20 * time.Millisecond)
 }
 
-// Case 40 with the code in a folder of the machine: the task chat reads the task's project there,
-// from a worktree of its own; what the turn writes reaches neither the machine's checkout nor its
-// remote, and nothing is reported as a push.
 func TestTaskChatOnAMachineReadsTheMachinesFolder(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not on PATH")
@@ -417,7 +397,6 @@ printf '{"type":"result","result":"read: %s","is_error":false}\n' "$code"
 	}
 }
 
-// liveTurnScript writes a note, waits for the test to see it, and only then answers.
 const liveTurnScript = `set -eu
 printf '{"type":"assistant","message":{"content":[{"type":"text","text":"Sigo grabando"}]}}\n'
 i=0
@@ -425,7 +404,6 @@ while [ ! -e "$OCTOPUS_ROOT/go" ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i + 1)
 printf '{"type":"result","result":"listo","is_error":false,"session_id":"s1"}\n'
 `
 
-// syncBuffer is a turn's Stdout read while RunTurn writes it.
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -443,8 +421,6 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-// A chat turn on a machine reaches the chat while it runs: the note the engine prints comes before
-// the turn ends, and the writer ends up with the whole stdout once, as the outputs hold it.
 func TestChatTurnOnAMachineStreamsItsLines(t *testing.T) {
 	c := startChatMachine(t, liveTurnScript)
 	turn := c.turn("chat-live", "", "hola")
@@ -490,14 +466,12 @@ func TestChatTurnOnAMachineStreamsItsLines(t *testing.T) {
 	}
 }
 
-// A live chunk that does not start where the last one ended stops the live feed; finish writes the
-// rest from the outputs, and a chunk after finish is dropped.
 func TestTurnStreamWritesEveryByteOnceAndInOrder(t *testing.T) {
 	all := []byte("one\ntwo\nthree\n")
 	var got bytes.Buffer
 	s := &turnStream{w: &got}
 	s.write(0, all[:4])
-	s.write(8, all[8:]) // "two\n" got lost on the way
+	s.write(8, all[8:])
 	s.write(4, all[4:8])
 	s.finish(all)
 	s.write(int64(len(all)), []byte("late\n"))
@@ -505,7 +479,6 @@ func TestTurnStreamWritesEveryByteOnceAndInOrder(t *testing.T) {
 		t.Errorf("written %q, want %q", got.String(), all)
 	}
 
-	// Nothing came live: the runtime reads the outputs itself, so finish writes nothing.
 	var none bytes.Buffer
 	idle := &turnStream{w: &none}
 	idle.finish(all)

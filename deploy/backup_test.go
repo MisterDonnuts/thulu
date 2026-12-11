@@ -433,10 +433,6 @@ func TestBackupStopsWhenThePVCHasNoPath(t *testing.T) {
 	}
 }
 
-// Regression: under umask 077 a non-root tar applied the umask on extraction, and copying the
-// staged "data/."
-// stamped the staging dir's owner and 0700 onto the data dir, which the daemon (uid 10001) could
-// not open.
 func TestRestoreKeepsModesAndTheDataDirectory(t *testing.T) {
 	r := newBackupRig(t)
 	r.write(filepath.Join(r.data, "projects", "p1", "README.md"), "worktree", 0o644)

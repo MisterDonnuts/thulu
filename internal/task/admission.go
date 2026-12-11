@@ -7,9 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Caps are read live on every decision (0 or nil = unlimited). Freed slots go round-robin across
-// waiting
-// workspaces so one tenant's queue can't starve others; a workspace at its own cap is skipped.
 type agentSlots struct {
 	mu      sync.Mutex
 	capFn   func() int
@@ -22,8 +19,8 @@ type agentSlots struct {
 	next     int
 }
 
-// granted is set under mu when a slot is reserved, so a waiter canceling at the same moment hands
-// it back instead of leaking it.
+// granted is set under mu when a slot is reserved, so a waiter canceling at the same moment hands it
+// back instead of leaking it.
 type slotWaiter struct {
 	ch      chan struct{}
 	granted bool
@@ -53,7 +50,7 @@ func (a *agentSlots) cap() int {
 	return a.capFn()
 }
 
-// On success the caller MUST pair it with exactly one release(workspaceID).
+// On success the caller must pair it with exactly one release(workspaceID).
 func (a *agentSlots) acquire(ctx context.Context, workspaceID string) error {
 	return a.acquireOr(ctx, workspaceID, nil)
 }
@@ -77,8 +74,6 @@ func (f slotsFull) err() error {
 func (a *agentSlots) acquireOr(ctx context.Context, workspaceID string, onWait func(slotsFull)) error {
 	a.mu.Lock()
 	caps := a.capCache()
-	// Pump existing waiters first: a raised cap or an unpumped freed slot is theirs before it is
-	// ours.
 	a.pumpLocked(caps)
 	if a.globalRoomLocked(caps) && a.wsRoomLocked(caps, workspaceID) && len(a.queues[workspaceID]) == 0 {
 		a.admitLocked(workspaceID)
@@ -191,7 +186,6 @@ func (a *agentSlots) pumpLocked(c *capReader) {
 			w.granted = true
 			close(w.ch)
 			if len(a.queues[ws]) == 0 {
-				// The workspace after it slides into idx, so idx is already the next one.
 				a.removeFromRingLocked(idx)
 				if len(a.ring) > 0 {
 					a.next = idx % len(a.ring)

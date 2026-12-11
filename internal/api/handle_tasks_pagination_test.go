@@ -124,8 +124,6 @@ func TestIntegration_ListTasksClampsLimit(t *testing.T) {
 	}
 }
 
-// Regression: the page window was cut across all workspaces and filtered afterwards, so a tenant
-// got empty pages with cursors into other tenants' rows and could count them.
 func TestIntegration_ListTasksCursorStaysInTheWorkspace(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)

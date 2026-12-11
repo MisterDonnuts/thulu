@@ -19,8 +19,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// machineRig is a daemon in Docker mode with a Thulu project, a task worktree on it and a registered
-// machine, which runs one job through the daemon's real /git/ and a real hostrun runner.
 type machineRig struct {
 	srv    *Server
 	h      http.Handler
@@ -78,7 +76,6 @@ func newMachineRig(t *testing.T) *machineRig {
 	return &machineRig{srv: srv, h: h, projID: projID, taskID: taskID, wt: wt, proj: proj, key: key, reg: reg}
 }
 
-// run places one in_progress run on the machine with script as the agent and waits for it to end.
 func (m *machineRig) run(t *testing.T, script string) task.RunnerReport {
 	t.Helper()
 	ctx := t.Context()
@@ -131,8 +128,6 @@ func (m *machineRig) run(t *testing.T, script string) task.RunnerReport {
 	}
 }
 
-// integrated checks that the daemon's worktree holds files as committed work and that no result branch
-// or parked result is left.
 func (m *machineRig) integrated(t *testing.T, files map[string]string) {
 	t.Helper()
 	for name, want := range files {
@@ -149,7 +144,6 @@ func (m *machineRig) integrated(t *testing.T, files map[string]string) {
 	}
 }
 
-// published returns where GitHub (the project's remote) has the task branch, "" when it has none.
 func (m *machineRig) published(t *testing.T) string {
 	t.Helper()
 	out, err := exec.CommandContext(t.Context(), "git", "-C", m.proj.RepoURL, "rev-parse", "--verify", "--quiet",
@@ -160,11 +154,6 @@ func (m *machineRig) published(t *testing.T) string {
 	return strings.TrimSpace(string(out))
 }
 
-// Case 32: a run placed on a machine works on a project kept by Thulu. The machine fetches the task
-// branch through the daemon's real /git/ with the run key, the agent commits nothing itself, the
-// machine pushes the result branch, and the daemon integrates it into the task's worktree as the push
-// lands, as it does for a pod. That final push publishes nothing: GitHub gets it at the end of the
-// run, only if it ended well and the column pushes.
 func TestRunnerWorksOnAThuluProjectThroughGit(t *testing.T) {
 	m := newMachineRig(t)
 	m.run(t, `echo from-the-mac > "$OCTOPUS_ROOT/projects/shop/hello.txt"
@@ -175,9 +164,6 @@ func TestRunnerWorksOnAThuluProjectThroughGit(t *testing.T) {
 	}
 }
 
-// The agent pushes mid-run while GitHub's default branch has moved. The daemon publishes that push
-// without rebasing the task branch, so the agent's pr_create finds it and the machine's final result
-// still lands on it instead of being parked as diverged.
 func TestAMidRunPushKeepsTheMachinesResultOnTheTaskBranch(t *testing.T) {
 	m := newMachineRig(t)
 	moved := gitT(t, m.proj.RepoURL, "commit-tree", "-p", "main", "-m", "upstream moved", "main^{tree}")

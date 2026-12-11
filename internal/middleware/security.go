@@ -5,10 +5,9 @@ import (
 	"strings"
 )
 
-// script-src 'self' relies on web/astro.config.mjs (assetsInlineLimit 0, build fails on inline
-// <script> or on*= handlers).
-// style-src keeps 'unsafe-inline' for JS-set style="" attributes; style-src-elem 'self' still
-// refuses injected <style>.
+// script-src 'self' relies on web/astro.config.mjs refusing inline <script> and on*= handlers.
+// style-src keeps 'unsafe-inline' for JS-set style attributes; style-src-elem 'self' still refuses
+// injected <style>.
 const (
 	CSPStrict = "default-src 'none'; frame-ancestors 'none'"
 	CSPWebApp = "default-src 'self'; " +

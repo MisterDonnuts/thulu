@@ -1,4 +1,3 @@
-// Git plumbing: base and head, the line-level diff, files at a revision and a base worktree.
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,8 +5,8 @@ import { join } from "node:path";
 
 const GIT_TIMEOUT = 120_000;
 
-// The parser strips a/ and b/; diff.noprefix or diff.mnemonicPrefix in the user's config would
-// change them (c/, w/, i/), so every diff names its prefixes.
+// diff.noprefix or diff.mnemonicPrefix in the user's config would change a/ and b/, which the
+// parser strips.
 const PREFIXES = ["--src-prefix=a/", "--dst-prefix=b/"];
 
 async function git(run, root, args, opts = {}) {
@@ -35,8 +34,6 @@ export async function revParse(run, root, ref) {
   return r.code === 0 ? r.stdout.trim() : null;
 }
 
-// defaultBranch answers the name origin calls its default branch: origin/HEAD when the clone set
-// it, else the first of main/master that exists remotely, then locally.
 export async function defaultBranch(run, root) {
   const sym = await git(run, root, ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"], { allowFail: true });
   if (sym.code === 0) {
@@ -52,8 +49,6 @@ export async function defaultBranch(run, root) {
   return "main";
 }
 
-// mergeBase computes git merge-base <ref> HEAD. A shallow clone gets one --deepen fetch before
-// giving up, since the merge-base usually sits just past the shallow boundary.
 export async function mergeBase(run, root, ref) {
   let r = await git(run, root, ["merge-base", ref, "HEAD"], { allowFail: true });
   if (r.code === 0) return r.stdout.trim();
@@ -75,17 +70,13 @@ export async function isDirty(run, root) {
   return r.stdout.trim() !== "";
 }
 
-// parseUnifiedDiff reads `git diff --unified=0` output into path -> {status, added: Set<line>,
-// addedCount, deletedCount, removed: [text]}. Deleted files are left out: nothing in them is new
-// code.
 export function parseUnifiedDiff(text) {
   const files = new Map();
   let cur = null;
   let newLine = 0;
   let oldPath = null;
   let status = "M";
-  // File headers only appear between "diff --git" and the first hunk; inside a hunk a removed
-  // line "-- x" reads "--- x" and must not be taken for a header.
+  // Headers only appear before the first hunk: inside one, a removed "-- x" reads "--- x".
   let inHeader = false;
   for (const line of text.split("\n")) {
     if (line.startsWith("diff --git ")) {
@@ -131,14 +122,10 @@ export function parseUnifiedDiff(text) {
   return files;
 }
 
-// baseLine maps a line of the file at head to the line it was at base: lines between hunks shift
-// by what the hunks before them added and removed; a line inside a hunk maps to where that hunk
-// starts at base. null for a file base did not have.
 export function baseLine(d, n) {
   if (!d || d.status === "A") return null;
   let shift = 0;
   for (const [oldStart, oldCount, newStart, newCount] of d.hunks || []) {
-    // A hunk that only removes lines sits after line newStart.
     if (n < (newCount ? newStart : newStart + 1)) break;
     if (n < newStart + newCount) return Math.max(1, oldCount ? oldStart : oldStart + 1);
     shift += oldCount - newCount;
@@ -146,8 +133,7 @@ export function baseLine(d, n) {
   return n + shift;
 }
 
-// headerPath reads the path of a ---/+++ line. Git appends a tab to a path that contains a space
-// (so GNU patch can parse it), which must not end up in the path.
+// Git appends a tab to a path that contains a space; it is not part of the path.
 function headerPath(line) {
   return unquote(line.slice(4).replace(/\t$/, ""));
 }
@@ -163,8 +149,6 @@ function unquote(p) {
   return p;
 }
 
-// diffAgainst diffs the working tree (tracked changes, committed or not) against base, and adds
-// untracked files as wholly new. That is what the tests and linters will see on disk.
 export async function diffAgainst(run, root, base) {
   const r = await git(run, root, [
     "-c",
@@ -196,19 +180,16 @@ export async function diffAgainst(run, root, base) {
   return files;
 }
 
-// dirtyFiles lists tracked files with uncommitted changes.
 export async function dirtyFiles(run, root) {
   const r = await git(run, root, ["diff", "--name-only", "-z", "HEAD"], { allowFail: true });
   return r.stdout.split("\0").filter(Boolean);
 }
 
-// rawDiff is the same diff as text, for tools that take a patch file (cargo mutants --in-diff).
 export async function rawDiff(run, root, base) {
   const r = await git(run, root, ["diff", "--no-color", "--no-ext-diff", ...PREFIXES, base]);
   return r.stdout;
 }
 
-// showFile returns path's content at rev, or null when it did not exist there.
 export async function showFile(run, root, rev, path) {
   const r = await git(run, root, ["show", `${rev}:${path}`], { allowFail: true });
   return r.code === 0 ? r.stdout : null;
@@ -219,10 +200,8 @@ export async function lsFiles(run, root) {
   return r.stdout.split("\0").filter(Boolean);
 }
 
-// addWorktree checks base out next to the repo; the caller removes it with removeWorktree. When
-// git cannot register a worktree (Docker mounts the project's .git read-only), it exports base's
-// tree with git archive instead, which only reads objects. The export is not a repo and leaves out
-// paths marked export-ignore; the checks that use it only run tools over the files.
+// When git cannot register a worktree (Docker mounts .git read-only), base is exported with git
+// archive instead; the export is not a repo and leaves out export-ignore paths.
 export async function addWorktree(run, root, base) {
   const dir = mkdtempSync(join(tmpdir(), "thulu-gates-base-"));
   const wt = await git(run, root, ["worktree", "add", "--detach", "--force", dir, base], { timeoutMs: 300_000, allowFail: true });

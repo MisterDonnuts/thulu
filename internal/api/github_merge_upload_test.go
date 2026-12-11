@@ -25,7 +25,6 @@ func (e mergeEnv) uploaded(t *testing.T, name string) *project.Project {
 	return p
 }
 
-// A task on a GitHub repository and an uploaded project; the upload has a worktree and no PR.
 func (e mergeEnv) taskWithUpload(t *testing.T, gh, up *project.Project, url string) (*task.Task, string) {
 	t.Helper()
 	tk := e.task(t, mtBoard, mtReview, map[string]string{gh.ID: url})
@@ -57,8 +56,6 @@ func commitIn(t *testing.T, dir, file string) {
 	}
 }
 
-// An uploaded project the task never changed has nothing to merge: the GitHub PR is the last merge
-// the task waits for, and it moves it.
 func TestPRMerge_UnchangedUploadDoesNotHoldTheTask(t *testing.T) {
 	e := newMergeEnv(t)
 	gh, up := e.project(t, "api"), e.uploaded(t, "folder")
@@ -74,7 +71,6 @@ func TestPRMerge_UnchangedUploadDoesNotHoldTheTask(t *testing.T) {
 	}
 }
 
-// A task whose upload never got a worktree (no run needed one) has nothing there to merge.
 func TestPRMerge_UploadWithoutWorktreeDoesNotHoldTheTask(t *testing.T) {
 	e := newMergeEnv(t)
 	gh, up := e.project(t, "api"), e.uploaded(t, "folder")
@@ -91,7 +87,6 @@ func TestPRMerge_UploadWithoutWorktreeDoesNotHoldTheTask(t *testing.T) {
 	}
 }
 
-// Committed or not, a change in the upload's worktree still has to merge through Thulu.
 func TestPRMerge_ChangedUploadStillHoldsTheTask(t *testing.T) {
 	for name, change := range map[string]func(t *testing.T, dir string){
 		"committed": func(t *testing.T, dir string) { commitIn(t, dir, "new.txt") },
@@ -119,8 +114,6 @@ func TestPRMerge_ChangedUploadStillHoldsTheTask(t *testing.T) {
 	}
 }
 
-// pushResult leaves a result the agent pushed and the daemon has not integrated yet: a commit on the
-// task's result branch in the project's repository, ahead of the default branch.
 func pushResult(t *testing.T, up *project.Project, tk *task.Task) {
 	t.Helper()
 	git := func(args ...string) string {
@@ -141,8 +134,6 @@ func pushResult(t *testing.T, up *project.Project, tk *task.Task) {
 	git("update-ref", "refs/heads/"+project.ResultBranchName(tk.SandboxRootID()), tip)
 }
 
-// A result the agent pushed counts as a change before the daemon integrates it: the merge from
-// Thulu integrates it first, so the task must wait for that merge.
 func TestPRMerge_PendingAgentResultHoldsTheTask(t *testing.T) {
 	for name, withWorktree := range map[string]bool{"worktree": true, "no worktree": false} {
 		t.Run(name, func(t *testing.T) {

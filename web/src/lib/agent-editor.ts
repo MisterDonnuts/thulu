@@ -37,8 +37,6 @@ export function formSkillsMode(v: string | undefined): string {
   return v === "native" || v === "inline" ? v : "";
 }
 
-// The form reads stages in screen order, which differs from the stored order when a stage is no
-// longer a column; keeping stored order stops an untouched list reading as a change.
 export function keepOrder(prev: string[], next: string[]): string[] {
   return [...prev.filter((x) => next.includes(x)), ...next.filter((x) => !prev.includes(x))];
 }
@@ -96,8 +94,6 @@ export function savedStagesLine(
 
 export function agentChecklist(i: ChecklistInput): CheckItem[] {
   const live = i.validStages.filter((s) => i.knownStages.includes(s));
-  // The daemon runs an agent with no ticked stage in any column ("Use in column" relies on this),
-  // so that is not a gap.
   const items: CheckItem[] = [
     i.validStages.length === 0
       ? { id: "stages", state: "ok", anyColumn: true }
@@ -135,7 +131,6 @@ export function agentChecklist(i: ChecklistInput): CheckItem[] {
 
 export interface EffectiveCredential {
   source: string;
-  // For a machine profile the daemon sets it while the machine is not revoked: its CLI login pays.
   has_credential: boolean;
   host_fallback?: boolean;
   runner_id?: string;

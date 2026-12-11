@@ -1,5 +1,3 @@
-// Entornos y cuentas: where the project's tests run, and the test accounts its cases asked for.
-
 import { t } from "../../../i18n";
 import { sandboxReasonHTML } from "../../evidence-html";
 import { envKind, envLabel, permission } from "../../evidence-view";
@@ -43,7 +41,6 @@ export function envLineAndBadge(
   if (envKind(env) === "sandbox") {
     const s = env.sandbox;
     const line = [t("tests.envs.sandbox_line")];
-    // A short badge; the reason and its fix go under the row, once.
     if (s && !s.available) {
       return {
         line,

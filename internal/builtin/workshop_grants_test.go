@@ -10,11 +10,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// A Workshop agent's grants are strings the loader accepts whatever they name: a tool that does not
-// exist, or one renamed later, silently grants nothing and the agent finds out mid-run. This test
-// resolves every grant against the shipped tool.yaml files and every system_skills_off entry against
-// the system skills.
-
 type toolDescriptor struct {
 	Tools []struct {
 		Name  string `yaml:"name"`
@@ -29,11 +24,6 @@ type workshopAgent struct {
 	} `json:"definition"`
 }
 
-// Grant problems for one mcp_by_stage entry: "server", "server@scope" or "server@a+b+c". A stage
-// run's key is the agent's own, so octopus-api@write there hands it task_delete, agent_stop and
-// project_delete. The chat stage is the exception: a chat writes only with the key its person
-// delegated, and the daemon holds deletes of boards, columns and automations, agent edits and
-// every decision until that person confirms.
 func grantProblems(stage, entry string, servers map[string]toolDescriptor) []string {
 	name, list, scoped := strings.Cut(strings.TrimSpace(entry), "@")
 	desc, ok := servers[name]

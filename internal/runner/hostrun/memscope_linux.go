@@ -15,17 +15,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// On Linux with a systemd user manager that holds the memory controller, a run's script starts in a
-// transient scope with MemoryMax: the kernel keeps the run under its cap, a process that calls setsid
-// stays in the scope's cgroup, and one systemctl call kills everything left in it.
-
-// scopeSupport says whether runs get a systemd scope, and why not when they do not.
 type scopeSupport struct {
 	ok     bool
 	reason error
 }
 
-// How long a systemd-run or systemctl call may take.
 const scopeTimeout = 10 * time.Second
 
 var cgroupRoot = "/sys/fs/cgroup"
@@ -60,7 +54,6 @@ func hasWord(s, w string) bool {
 	return false
 }
 
-// runScope is the systemd scope a run's script runs in.
 type runScope struct {
 	unit   string
 	leader int
@@ -73,11 +66,9 @@ func newRunScope(job string) *runScope {
 	return &runScope{unit: "thulu-run-" + unsafeName.ReplaceAllString(job, "_") + ".scope"}
 }
 
-// command is the script's command line inside the scope. systemd-run --scope execs the script, so
-// the pid the runner started, and its process group, stay the script's. No --collect: from systemd 253
-// a scope's OOMPolicy defaults to stop, so a process over MemoryMax gets the whole scope stopped and
-// its cgroup removed before the watcher's next check; the failed unit, with Result=oom-kill, is what
-// still says why (killedForMemory), until kill resets it.
+// systemd-run --scope execs the script, so the started pid and its group stay the script's. No
+// --collect: from systemd 253 OOMPolicy=stop removes the scope's cgroup before the next check, and
+// the failed unit (Result=oom-kill) is what still says why.
 func (s *runScope) command(bash, entry string, limitMB int64) (string, []string) {
 	mb := strconv.FormatInt(limitMB, 10)
 	return "systemd-run", []string{"--user", "--scope", "--quiet",
@@ -91,8 +82,6 @@ func (s *runScope) started(pid int) {
 	s.leader = pid
 }
 
-// dir is the scope's cgroup directory, read from the script's /proc/<pid>/cgroup once systemd-run
-// moved it there; empty until then.
 func (s *runScope) dir() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -111,7 +100,6 @@ func (s *runScope) dir() string {
 	return s.cgroup
 }
 
-// oomKills is how many processes the kernel killed in the scope for going over MemoryMax.
 func (s *runScope) oomKills() int64 {
 	dir := s.dir()
 	if dir == "" {
@@ -131,7 +119,6 @@ func (s *runScope) oomKills() int64 {
 	return 0
 }
 
-// currentKB is what the scope's processes hold now, swap included.
 func (s *runScope) currentKB() int64 {
 	dir := s.dir()
 	if dir == "" {
@@ -150,8 +137,6 @@ func (s *runScope) currentKB() int64 {
 	return total
 }
 
-// killedForMemory tells whether the kernel killed a process of the scope for going over MemoryMax:
-// the cgroup's counter while the scope is there, or the unit's result once systemd stopped it.
 func (s *runScope) killedForMemory(ctx context.Context) bool {
 	if s.oomKills() > 0 {
 		return true
@@ -175,16 +160,12 @@ func (s *runScope) dropFailed(ctx context.Context) {
 	}
 }
 
-// systemctl is a `systemctl --user <args> <unit>` call on the scope.
 func (s *runScope) systemctl(ctx context.Context, args ...string) *exec.Cmd {
 	// G204: a fixed program, fixed verbs and the unit name the runner made.
 	return exec.CommandContext(ctx, "systemctl", append(append([]string{"--user"}, args...), s.unit)...) //nolint:gosec // see above
 }
 
-// kill sends SIGKILL to whatever is still in the scope, setsid escapees included, then drops the unit
-// if it failed (a scope that ended cleanly is dropped by systemd itself). A scope already gone makes
-// systemctl kill fail, which is the normal case at a run's end; a failure while its cgroup is still
-// there is not.
+// systemctl kill fails when the scope is already gone, the normal case at a run's end.
 func (s *runScope) kill(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, scopeTimeout)
 	defer cancel()

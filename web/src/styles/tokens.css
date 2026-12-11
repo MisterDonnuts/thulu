@@ -111,7 +111,7 @@
   --tag-red-bg: rgba(206, 108, 108, 0.28);
   --tag-red-fg: #e8a3a3;
 
-  /* Order matters: the first four stay distinct under common color blindness, so two series never come down to red vs green. */
+  /* Order matters: the first four stay distinct under common color blindness. */
   --viz-1: #88b4ff;
   --viz-2: #6ab97e;
   --viz-3: #d99c5a;
@@ -131,7 +131,7 @@
   --syn-punct: #9a9a96;
 }
 
-/* The data-theme="light" block and the prefers-color-scheme block must stay identical; scripts/theme.test.mjs fails if they drift. */
+/* Must stay identical to the prefers-color-scheme block; scripts/theme.test.mjs checks it. */
 :root[data-theme="light"] {
   color-scheme: light;
 
@@ -471,7 +471,7 @@
   --tab-line: 2px;
   --field-label-w: 110px;
   --prop-label-w: 88px;
-  /* Fits the longest label ("Bloqueada por": 14px glyph + 6px gap + 76px text) on one line. */
+  /* Fits the longest property label (glyph, gap and text) on one line. */
   --prop-sheet-label-w: 104px;
   --prop-value-h: 28px;
   --field-grow: 200px;
@@ -531,7 +531,7 @@
   --z-toast: 60;
   --z-tooltip: 70;
 
-  /* Bundled fonts must allow redistribution with the app: Fontshare's licence (General Sans) forbids it. */
+  /* Bundled fonts must allow redistribution with the app. */
   --font-sans: "Inter Variable", "Inter", -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -609,9 +609,8 @@
   }
 }
 
-/* The task drawer takes the palette of the Task View Lab prototype, the spec for the task view.
-   The aliases above resolve on :root, so the drawer names them again: a var() there would keep
-   the page's values. Light repeats the same body twice, like the page theme. */
+/* The aliases above resolve on :root, so the drawer redeclares them: a var() here would keep
+   the page's values. */
 .task-drawer {
   --color-bg: #1a1a1a;
   --color-surface: #1f1f1f;

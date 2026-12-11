@@ -13,13 +13,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/secrets"
 )
 
-// runnerReader is what the profile endpoints read of registered machines.
 type runnerReader interface {
 	Get(ctx context.Context, workspaceID, id string) (*runner.Runner, error)
 	Inventory(ctx context.Context, workspaceID, id string) (*runner.Inventory, error)
 }
 
-// validateMachineProfile checks a profile paid by a machine's own CLI login.
 func (s *Server) validateMachineProfile(
 	ctx context.Context, wsID, runnerID string, desc engineDescriptor, shape profileShape, sec profileSecretFields,
 	fed *engine.FederationConfig,
@@ -82,8 +80,6 @@ func (s *Server) createMachineProfile(w http.ResponseWriter, r *http.Request, de
 	writeJSON(w, http.StatusCreated, prof)
 }
 
-// updatedMachineProfileInput builds the update of a machine profile. The kind never changes; the
-// machine may.
 func (s *Server) updatedMachineProfileInput(
 	ctx context.Context, desc engineDescriptor, existing *secrets.LLMProfile, req updateProfileReq,
 ) (secrets.LLMProfileInput, error) {
@@ -107,8 +103,6 @@ func (s *Server) updatedMachineProfileInput(
 		runnerID, desc, false), nil
 }
 
-// profileUpdateInput builds what an update writes, refusing a change of kind. machine skips the key
-// checks that follow: a machine profile holds no key.
 func (s *Server) profileUpdateInput(
 	r *http.Request, desc engineDescriptor, existing *secrets.LLMProfile, req updateProfileReq,
 ) (in secrets.LLMProfileInput, machine bool, status int, err error) {
@@ -126,7 +120,6 @@ func (s *Server) profileUpdateInput(
 	return in, false, status, err
 }
 
-// profileKindLocked refuses an update that would turn a key profile into a machine one or back.
 func profileKindLocked(existing *secrets.LLMProfile, req updateProfileReq) error {
 	if req.RunnerID == nil || (strings.TrimSpace(*req.RunnerID) == "") == (existing.RunnerID == "") {
 		return nil
@@ -134,7 +127,6 @@ func profileKindLocked(existing *secrets.LLMProfile, req updateProfileReq) error
 	return apperr.Conflict("api.llm.errors.profile_kind_locked")
 }
 
-// machineState is what the profile list shows about the machine a profile runs on.
 type machineState struct {
 	RunnerName  string              `json:"runner_name,omitempty"`
 	EngineState *runner.EngineState `json:"engine_state,omitempty"`
@@ -154,8 +146,6 @@ func (s *Server) machineStateOf(ctx context.Context, p *secrets.LLMProfile) mach
 	return out
 }
 
-// machineWarnings says why runs on a machine profile would be refused or fail; revoked means it
-// is not runnable at all. An error is a failed read, which says nothing about the machine.
 func (s *Server) machineWarnings(
 	ctx context.Context, wsID string, resolved secrets.ResolvedLLM,
 ) (name string, warnings []string, revoked bool, err error) {

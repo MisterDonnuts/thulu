@@ -85,9 +85,8 @@ func (a projectGitAuth) valid() error {
 	return nil
 }
 
-// The App installation is resolved separately (cloneTokenForInstallation) because it authorizes
-// through its own workspace claim, before the request names a workspace.
-// An empty token with ok=true means clone anonymously.
+// The App installation is resolved separately (cloneTokenForInstallation): it authorizes through
+// its own workspace claim. An empty token with ok=true means clone anonymously.
 func (s *Server) cloneTokenFromCredential(w http.ResponseWriter, r *http.Request, workspaceID string, auth projectGitAuth) (string, bool) {
 	switch {
 	case auth.CredentialID != "":

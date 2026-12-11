@@ -23,8 +23,6 @@ export interface RunWord {
   icon: string;
 }
 
-// Who blocked a task and why, as the daemon reports it (task.block). The label names the agent:
-// columns get renamed and rearranged, agents keep their job.
 export interface BlockInfo {
   stage?: string;
   agent?: string;
@@ -693,7 +691,6 @@ export function approvalsTabName(pending: number): string {
     : t("lib.task_detail.tabs.approvals");
 }
 
-// The first tab counts the threads waiting for the person, orange, or else every thread.
 export function overviewTabName(c: { n: number; warn: boolean }): string {
   if (!c.n) return t("lib.task_detail.tabs.overview");
   return c.warn

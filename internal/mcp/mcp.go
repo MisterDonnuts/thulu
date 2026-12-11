@@ -89,8 +89,6 @@ func (m *Manager) ComposePath() string { return m.composePath }
 
 func (m *Manager) loadCompose() (map[string]serviceSpec, []string, error) {
 	data, err := os.ReadFile(m.composePath)
-	// Release installs (`thulu init`) have no tools/ directory; a missing compose file means no
-	// MCPs, not an error.
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, nil
 	}

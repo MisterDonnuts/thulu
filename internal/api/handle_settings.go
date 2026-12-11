@@ -15,8 +15,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/settings"
 )
 
-// Every other key describes the host all tenants share and is operator-only to read. The ingest URL
-// is what tenants point their telemetry at.
+// Every other key describes the host all tenants share and is operator-only to read.
 var tenantReadableSettings = map[string]bool{
 	settings.IngestPublicURLKey: true,
 }
@@ -118,7 +117,7 @@ func (s *Server) afterSettingsWrite(ctx context.Context, key string) {
 }
 
 // Unknown keys are refused: otherwise this is a write channel into a table GET /settings serves to
-// every caller, and nothing would ever clean the key up.
+// every caller.
 func validateSetting(key string, raw json.RawMessage) error {
 	if !settings.KnownKey(key) {
 		return apperr.Invalid("api.settings.errors.unknown_setting", "setting", key)
@@ -137,8 +136,6 @@ func validateSetting(key string, raw json.RawMessage) error {
 		if err := json.Unmarshal(raw, &v); err != nil {
 			return apperr.Invalid("api.settings.errors.public_url_string")
 		}
-		// Same rule as the typed setter. A schemeless address is accepted downstream and only shows
-		// up weeks later as a panel that never fills.
 		if _, err := settings.NormalizeIngestPublicURL(v); err != nil {
 			return err
 		}
@@ -151,8 +148,8 @@ func validateNumericSetting(key string, raw json.RawMessage) (numeric bool, err 
 	case settings.SandboxMaxKey:
 		return true, intInRange(raw, 1, noMax, apperr.Invalid("api.settings.errors.sandbox_max_positive"))
 	case settings.SandboxIdleEvictSecondsKey:
-		// 0 used to turn the eviction off, and a sandbox then kept whatever a run left running in
-		// it until the janitor's sweep hours later.
+		// 0 would turn eviction off, leaving whatever a run left running in a sandbox until the
+		// janitor's sweep.
 		return true, intInRange(raw, 1, noMax, apperr.Invalid("api.settings.errors.positive_int", "setting", key))
 	case settings.SandboxAcquireBlockMsKey,
 		settings.AgentMaxRunMinutesKey, settings.ChatMemoryBytesKey,

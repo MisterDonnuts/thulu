@@ -14,12 +14,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// A chat turn's live feed and transcript, stopping it and its queue.
-
 const topicChatTurnPfx = "chatturn:"
 
-// A message mentions at most this many tasks the agent gets context for; past it the ids still
-// reach the agent in the text.
 const maxChatRefs = 10
 
 const (
@@ -29,8 +25,6 @@ const (
 	handoffTextRunes = 2000
 )
 
-// chatTurnContext is what the agent reads before a person's message: the tasks it mentions and, on
-// a chat that continues another one, that conversation. It also records both in meta.
 func (s *Server) chatTurnContext(
 	w http.ResponseWriter, r *http.Request, c *chat.Chat, refs []string, handoffFrom string, meta map[string]string,
 ) (string, bool) {
@@ -58,8 +52,6 @@ func (s *Server) chatTurnContext(
 	return i18n.TCtx(ctx, "api.chats.prompts.context_start") + b.String() + i18n.TCtx(ctx, "api.chats.prompts.context_end"), true
 }
 
-// writeChatRefs writes the tasks a message names that the caller can see and that belong to the
-// chat's workspace, and returns their ids. Unknown and foreign ids are dropped without a word.
 func (s *Server) writeChatRefs(r *http.Request, c *chat.Chat, refs []string, b *strings.Builder) []string {
 	ctx := r.Context()
 	wid, unrestricted := s.callerWorkspace(r)
@@ -89,7 +81,6 @@ func (s *Server) writeChatRefs(r *http.Request, c *chat.Chat, refs []string, b *
 	return kept
 }
 
-// visibleChat is chatForCaller without the error response.
 func (s *Server) visibleChat(r *http.Request, id string) (*chat.Chat, bool) {
 	ctx := r.Context()
 	c, err := s.chatSvc.Store().GetChat(ctx, id)
@@ -106,7 +97,6 @@ func (s *Server) visibleChat(r *http.Request, id string) (*chat.Chat, bool) {
 	return c, true
 }
 
-// handoffTranscript is the latest of another chat, newest kept, as the agent reads it.
 func (s *Server) handoffTranscript(ctx context.Context, c *chat.Chat) string {
 	msgs, err := s.chatSvc.Store().ListMessages(ctx, c.ID, handoffMessages, "")
 	if err != nil {
@@ -196,8 +186,6 @@ func (s *Server) handleUnqueueChatMessage(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]any{"removed": true, "queue": s.chatSvc.Queue(c.ID)})
 }
 
-// handleChatTurnTranscript returns what the engine printed during one turn, one JSON line each, in
-// the format of a run's logs.
 func (s *Server) handleChatTurnTranscript(w http.ResponseWriter, r *http.Request) {
 	if !s.chatRequired(w, r) {
 		return
@@ -222,8 +210,6 @@ func (s *Server) handleChatTurnTranscript(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]any{"lines": lines})
 }
 
-// chatTurnSource follows one turn of a chat the caller may read: live while it runs, from its
-// transcript after.
 func (s *Server) chatTurnSource(ctx context.Context, topic string, sc eventhub.Scope) (*eventhub.Source, error) {
 	rest := strings.TrimPrefix(topic, topicChatTurnPfx)
 	chatID, turnID, ok := strings.Cut(rest, ":")
@@ -231,7 +217,6 @@ func (s *Server) chatTurnSource(ctx context.Context, topic string, sc eventhub.S
 		return nil, eventhub.ErrUnknownTopic
 	}
 	c, err := s.chatSvc.Store().GetChat(ctx, chatID)
-	// Same error for a chat the caller may not read, so subscribing cannot reveal which exist.
 	if err != nil || !workspaceVisible(c.WorkspaceID, sc.WorkspaceID, sc.Unrestricted) || !c.VisibleTo(chatViewerOf(ctx)) {
 		return nil, eventhub.ErrUnknownTopic
 	}

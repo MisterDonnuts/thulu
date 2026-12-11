@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# snippet: i18n
-# Everything below is generated from internal/i18n/shell/locales; see
-# docs/i18n.md.
+# Generated from internal/i18n/shell/locales: edit the catalog, not this file.
 
 # BEGIN i18n: written by `go test ./internal/i18n/shell -update` from
 # internal/i18n/shell/locales. Edit the catalog, then regenerate.

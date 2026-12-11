@@ -101,7 +101,7 @@ var (
 )
 
 // Every api.New calls Init and api tests build servers in parallel; swapping the registry under a
-// recording request was a data race.
+// recording request is a data race.
 var initOnce sync.Once
 
 func Init() {

@@ -19,7 +19,6 @@ export interface BackupStatus {
   needs_database_url?: boolean;
 }
 
-// A day and a half: most installs run backups from a daily cron.
 const STALE_MS = 36 * 3600_000;
 
 export function offsiteLine(b: BackupStatus): {

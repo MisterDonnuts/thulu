@@ -1,5 +1,5 @@
 // Every /tests/ URL is built and read here. No DOM and no imports: the tasks page imports
-// routeURL() for its links into Pruebas.
+// routeURL() for its links into Tests.
 
 export type TabId = "summary" | "library" | "collections" | "review" | "runs" | "envs";
 export const TAB_ORDER: TabId[] = ["summary", "library", "collections", "review", "runs", "envs"];
@@ -7,22 +7,20 @@ export const TAB_ORDER: TabId[] = ["summary", "library", "collections", "review"
 export type ViewId = "" | "case" | "new";
 
 export interface TestsRoute {
-  project: string; // "" = landing; "none" = cases without a project
-  tab: TabId; // default "summary"; omitted from the URL when summary
-  view: ViewId; // from the hash
-  caseRef: string; // EV-14 (key or id)
+  project: string;
+  tab: TabId;
+  view: ViewId;
+  caseRef: string;
   runId: string;
-  recordingId: string; // #new:<id>
-  params: URLSearchParams; // the tab's params, plus from_task/from_tc/feature for #new
+  recordingId: string;
+  params: URLSearchParams;
 }
 
-// A route change may give its params as a plain object: { from_task: id, from_tc: id }.
 export type ParamsInit = URLSearchParams | Record<string, string | null | undefined>;
 export type RouteChange = Partial<Omit<TestsRoute, "params">> & { params?: ParamsInit };
 
 export const TESTS_PATH = "/tests/";
 
-// Each tab reads only its own params; a tab change drops the others.
 export const TAB_PARAMS: Record<TabId, readonly string[]> = {
   summary: [],
   library: ["filter", "q"],
@@ -48,20 +46,16 @@ function decode(s: string): string {
   }
 }
 
-// Same format as caseHash() / parseCaseHash() in lib/evidence-view.ts (router.test.ts checks it).
 export function caseHash(key: string, runId = ""): string {
   return `#case-${encodeURIComponent(key)}${runId ? `/${encodeURIComponent(runId)}` : ""}`;
 }
 
-// A library key ("EV-14"): letters, a dash, digits. Ids and provisional keys ("D-3fa2") are not.
 const LIBRARY_KEY = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
 
 export function isLibraryKey(ref: string): boolean {
   return LIBRARY_KEY.test(ref);
 }
 
-// Library keys are upper case by construction, so a hand-typed "#case-ev-2" means EV-2. Anything
-// else (an id, a provisional key) is kept as written.
 export function normalizeCaseRef(ref: string): string {
   return isLibraryKey(ref) ? ref.toUpperCase() : ref;
 }
@@ -75,7 +69,7 @@ export function parseCaseHash(hash: string): { key: string; runId: string } | nu
   return { key, runId: slash < 0 ? "" : decode(rest.slice(slash + 1)) };
 }
 
-// #caso-KEY is what investigation tasks carried before they wrote #case-; read it as the same.
+// Older investigation tasks link with #caso-KEY; read it as #case-KEY.
 function caseFromHash(hash: string): { key: string; runId: string } | null {
   const h = hash.startsWith(CASO) ? `#case-${hash.slice(CASO.length)}` : hash;
   return parseCaseHash(h);
@@ -125,8 +119,6 @@ function routeHash(r: RouteChange): string {
   return "";
 }
 
-// "/tests/?project=p1&tab=library&filter=failing#case-EV-14". The case page ignores the tab, and
-// Nuevo caso keeps only its own params.
 export function routeURL(r: RouteChange & { project: string }): string {
   if (!r.project) return TESTS_PATH;
   const out = new URLSearchParams();
@@ -146,26 +138,16 @@ export function routeURL(r: RouteChange & { project: string }): string {
   return `${TESTS_PATH}?${out.toString()}${routeHash(r)}`;
 }
 
-// The URL a route canonically has; the shell replaces the address when it differs (a #caso- link,
-// params of another tab).
 export function canonicalURL(r: TestsRoute): string {
   return routeURL(r);
 }
 
 export type LegacyTarget =
-  | { url: string }
-  // An environment link: the shell looks up its project, then opens that tab with env= or
-  // environment_id=.
-  | { envId: string; tab: "envs" | "runs" }
-  // A case link without a project: the shell asks the case page for its project.
-  | { caseRef: string; runId: string };
+  { url: string } | { envId: string; tab: "envs" | "runs" } | { caseRef: string; runId: string };
 
-// Old Evidence filters that only the cases tab had; seeing one without project= means an old link.
 const OLD_CASE_FILTERS = ["project_id", "status", "tag", "priority", "include_unassigned"];
 const OLD_TABS = new Set(["cases", "runs", "environments", "tasks"]);
 
-// Applied once on load: maps an Evidence URL (or a /qa/ one forwarded here) onto the new shape.
-// null means the URL is already current.
 export function legacyRedirect(loc: Pick<Location, "search" | "hash">): LegacyTarget | null {
   const q = new URLSearchParams(loc.search);
   const current = q.get("project") ?? "";

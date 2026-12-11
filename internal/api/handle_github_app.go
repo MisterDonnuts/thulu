@@ -124,7 +124,6 @@ type setGithubAppReq struct {
 	WebhookSecret string `json:"webhook_secret"`
 }
 
-// One App serves every workspace, so owner role is not enough: the operator gate is the boundary.
 func (s *Server) handleSetGithubApp(w http.ResponseWriter, r *http.Request) {
 	if !s.githubAppReady(w, r) || !s.requireOperator(w, r,
 		i18n.TCtx(r.Context(), "api.github.labels.operator_subject"),
@@ -194,8 +193,6 @@ func (s *Server) handleDeleteGithubApp(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	// Cached installation tokens stay valid on GitHub for up to an hour; serving them after a
-	// delete (key compromise) would keep access alive.
 	s.gh.app.InvalidateConfig()
 	s.auditGithubApp(r, "github.app.removed", "", i18n.Text("api.github.audit.app_removed"))
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -214,7 +211,6 @@ func (s *Server) handleGithubInstallLink(w http.ResponseWriter, r *http.Request)
 		writeErrKey(w, r, http.StatusConflict, "api.github.errors.no_app_configured")
 		return
 	}
-	// An empty workspace would leave the installation reachable by every tenant.
 	wid, ok := s.newResourceWorkspace(w, r, "installation")
 	if !ok {
 		return
@@ -238,7 +234,6 @@ func (s *Server) handleGithubInstallLink(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, map[string]string{"url": link})
 }
 
-// Installation ids are low-entropy: tenants must never see across workspaces.
 func (s *Server) handleListGithubInstallations(w http.ResponseWriter, r *http.Request) {
 	if !s.githubAppReady(w, r) {
 		return
@@ -254,7 +249,7 @@ func (s *Server) handleListGithubInstallations(w http.ResponseWriter, r *http.Re
 }
 
 // Unlike unstamped rows, an unclaimed installation ("") is not public: only unrestricted operators
-// until a state-verified claim.
+// see it until a state-verified claim.
 func (s *Server) installationForCaller(w http.ResponseWriter, r *http.Request, id int64) (*githubapp.Installation, bool) {
 	return forCaller(s, w, r,
 		func() (*githubapp.Installation, error) { return s.gh.store.GetInstallation(r.Context(), id) },
@@ -392,8 +387,6 @@ func (s *Server) claimInstallation(w http.ResponseWriter, r *http.Request, insta
 
 var errInstallerProofMissing = apperr.Precondition("api.github.errors.installer_proof_missing")
 
-// SaaS refuses a claim without a code; self-hosted accepts it, so a code that can't be exchanged
-// there stays best-effort.
 func (s *Server) proveInstaller(ctx context.Context, flow *githubapp.InstallState, installationID int64,
 	remote *githubapp.RemoteInstallation, code string) (string, error) {
 	if code == "" {
@@ -593,8 +586,6 @@ func (s *Server) handleGithubWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// publishGithubAutomationEvent never fails the delivery: a payload it cannot read is logged and
-// acknowledged, since answering 4xx makes GitHub disable the hook.
 func (s *Server) publishGithubAutomationEvent(ctx context.Context, event, kind string, payload []byte, batchIDs []string) {
 	var ev githubEventPayload
 	if err := json.Unmarshal(payload, &ev); err != nil {

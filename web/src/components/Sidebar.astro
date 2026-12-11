@@ -169,7 +169,6 @@ import { t } from "../i18n";
           class="sb-chat-kbd"
         /></button
       >
-      <!-- ChatDrawer's script owns chat state and fills #chat-rows. -->
       <div id="chat-rows" class="chat-rows"></div>
     </section>
 
@@ -327,37 +326,23 @@ import { t } from "../i18n";
 </aside>
 
 <style is:global>
-  /* ════════════════════════════════════════════════════════════════════
-   SIDEBAR — left rail (boards + chats)
-   ════════════════════════════════════════════════════════════════════ */
   :root {
     --sb-w: 236px;
     --sb-w-collapsed: 48px;
     --sb-cur: var(--sb-w);
-    /* How much the chat panel adds on top of the rail. ChatDrawer owns the
-       value; the page offset is computed here so a single rule sets
-       `padding-left` — two rules racing on specificity is how the panel's
-       push silently lost to the rail's. */
     --drawer-push: 0px;
   }
   html[data-sidebar="closed"] {
     --sb-cur: var(--sb-w-collapsed);
   }
 
-  /* One rule owns the page offset. Both panels feed it a width instead of each
-     writing `padding-left` themselves — two rules racing on specificity is a
-     worse failure than a variable that is obviously additive. */
   body {
     padding-left: calc(var(--sb-cur) + var(--drawer-push));
     transition: padding-left var(--dur-normal) var(--ease-out);
   }
 
-  /* Namespaced like every other selector in this file, and for the same reason.
-     These styles are `is:global`, so a bare `.sidebar` here would reach into any
-     page that happens to call something a sidebar — and one did: the agents page
-     has its own `<aside class="sidebar">` inside a grid. It inherited
-     `position: fixed` from this rule, dropped out of the grid flow, and left the
-     editor pane sitting in the 260px column meant for the list. */
+  /* Namespaced because these styles are is:global: a bare .sidebar would match other pages'
+     elements. */
   .app-sidebar {
     position: fixed;
     left: 0;
@@ -402,12 +387,10 @@ import { t } from "../i18n";
     display: none;
   }
 
-  /* ── workspace menu (head) ── */
   .sb-ws {
     position: relative;
     flex: 1;
     min-width: 0;
-    /* Pull the button's hover fill out to where the label's text started. */
     margin-left: calc(-1 * var(--s-1));
   }
   .sb-ws-btn {
@@ -446,8 +429,6 @@ import { t } from "../i18n";
     flex: none;
     color: var(--fg-3);
   }
-  /* The workspace's letter on its colour. The colour comes from the id
-     (workspaceColor), so it lands as a custom property like any data colour. */
   .sb-ws-mark {
     --ws-color: var(--accent);
     display: inline-flex;
@@ -466,14 +447,11 @@ import { t } from "../i18n";
   .sb-ws-mark:empty {
     visibility: hidden;
   }
-  /* The rail clips its overflow, so the menu stays inside it: as wide as the
-     rail less a gutter on each side. */
   .sb-ws-menu {
     width: calc(var(--sb-w) - 2 * var(--s-3));
     min-width: 0;
     max-width: calc(100vw - 2 * var(--s-3));
   }
-  /* Many workspaces scroll inside the menu; the actions stay in view. */
   .sb-ws-list {
     max-height: var(--popover-max-h);
     overflow-y: auto;
@@ -506,15 +484,9 @@ import { t } from "../i18n";
     flex-direction: column;
     min-height: 0;
   }
-  /* The boards keep their full height. With min-height: 0 and the default
-     flex-shrink the column squeezed the section below its rows on a short
-     window, and the last boards spilled over the Chats header. */
   .sb-section[data-section="boards"] {
     flex-shrink: 0;
   }
-  /* Chats take the leftover height so a long list scrolls inside the rail
-     instead of pushing the boards out of view. The floor keeps the header,
-     "Nuevo chat" and a couple of rows; below it the whole rail scrolls. */
   .sb-section-chats {
     flex: 1 1 auto;
     min-height: 11rem;
@@ -529,7 +501,6 @@ import { t } from "../i18n";
   .sb-chat-kbd {
     margin-left: auto;
   }
-  /* The closed rail shows only the icon, so the floor would be empty space. */
   html[data-sidebar="closed"] .sb-section-chats {
     min-height: 0;
     width: 100%;
@@ -600,18 +571,15 @@ import { t } from "../i18n";
     display: none;
   }
 
-  /* A count at the end of a nav link, like a board's task count. */
   .sb-link-badge {
     margin-left: auto;
   }
-  /* On the closed rail a count sits on the corner of its icon. */
   html[data-sidebar="closed"] #sidebar .sb-count {
     position: absolute;
     margin-left: 20px;
     margin-bottom: 18px;
   }
 
-  /* ── board rows ── */
   .sb-list {
     display: flex;
     flex-direction: column;
@@ -651,9 +619,6 @@ import { t } from "../i18n";
     text-overflow: ellipsis;
   }
 
-  /* ── primary nav links (both modes) ── */
-  /* Which set of links shows is decided by one attribute, so a page can never
-     end up with both rails at once. */
   html:not([data-sb-mode="settings"]) .sb-only-settings,
   html[data-sb-mode="settings"] .sb-only-app {
     display: none !important;
@@ -714,7 +679,6 @@ import { t } from "../i18n";
     color: var(--fg-3);
     white-space: nowrap;
   }
-  /* The app nav and the boards list read as two blocks, not one long list. */
   .sb-nav.sb-only-app {
     padding-bottom: var(--s-3);
     margin-bottom: var(--s-1);
@@ -746,7 +710,6 @@ import { t } from "../i18n";
     display: none;
   }
 
-  /* The app's footer: the terms and privacy pages, under the version. */
   .sb-legal {
     display: flex;
     gap: var(--s-3);
@@ -790,8 +753,6 @@ import { t } from "../i18n";
     display: none;
   }
 
-  /* Below this width the rail would eat the content, so it overlays instead
-     of pushing — and starts hidden. */
   @media (max-width: 900px) {
     .sb-toggle-rail {
       display: none;
@@ -809,7 +770,6 @@ import { t } from "../i18n";
       width: var(--sb-w);
       transform: translateX(-100%);
     }
-    /* Shadow only while open; parked off screen it would fall on the page. */
     html[data-sidebar="open"] .app-sidebar {
       transform: translateX(0);
       box-shadow: var(--shadow-drawer-start);
@@ -864,8 +824,7 @@ import { t } from "../i18n";
     let boards: Board[] = [];
     let activeBoard = "";
 
-    // Below 900px the rail overlays the page: start closed and don't persist its state,
-    // or opening it once on a phone covers every later page.
+    // Below 900px the rail overlays the page: start closed and don't persist its state.
     const narrow = window.matchMedia("(max-width: 900px)");
     const menuBtn = document.getElementById("hdr-menu");
 
@@ -901,9 +860,8 @@ import { t } from "../i18n";
     const modeFor = (pathname: string) =>
       SETTINGS_PATHS.includes(pathname.replace(/\/$/, "") || "/") ? "settings" : "app";
 
-    // The router replaces <html>'s attributes with the incoming page's; copy rail state and mode
-    // onto
-    // the new document before the swap or the rail flashes closed / shows the wrong nav.
+    // The router replaces <html>'s attributes; copy rail state and mode onto the new document
+    // before the swap.
     document.addEventListener("astro:before-swap", (e: Event) => {
       const ev = e as Event & { newDocument: Document; to: URL };
       const next = ev.newDocument.documentElement;
@@ -933,7 +891,7 @@ import { t } from "../i18n";
       });
     });
 
-    // Hiding the link is cosmetic; the daemon answers 403 to non-operators on the infra page.
+    // Hiding the link is cosmetic; the daemon answers 403 to non-operators.
     void Promise.all([sessionInfo(), authDisabled()]).then(([me, open]) => {
       const link = document.getElementById("sb-infra");
       if (link) link.hidden = !(open || me?.operator === true);
@@ -942,8 +900,8 @@ import { t } from "../i18n";
       });
     });
 
-    // Keep the trailing slash: the daemon serves pages at `/tasks/` and its API at `/tasks`,
-    // so a stored `/onboarding` opens raw JSON. Don't reuse currentPath(), which strips it.
+    // Keep the trailing slash: the daemon serves pages at /tasks/ and its API at /tasks. Don't
+    // reuse currentPath(), which strips it.
     const withSlash = (p: string) => (p.endsWith("/") ? p : `${p}/`);
     const back = document.getElementById("sb-back") as HTMLAnchorElement | null;
     function rememberBack() {
@@ -957,7 +915,7 @@ import { t } from "../i18n";
           back.href = withSlash(p) + (rest.length ? `?${rest.join("?")}` : "");
         }
       } catch {
-        /* storage blocked — the link keeps its "/" default */
+        /* storage blocked */
       }
     }
 
@@ -987,8 +945,7 @@ import { t } from "../i18n";
         label.textContent = b.label || b.id;
         item.appendChild(label);
 
-        // open_count, not task_count: matches the board header's "open"; task_count includes
-        // finished and archived tasks.
+        // open_count, not task_count: task_count includes finished and archived tasks.
         if (b.open_count) item.insertAdjacentHTML("beforeend", countHTML(b.open_count));
 
         item.addEventListener("click", (e) => {
@@ -1010,8 +967,6 @@ import { t } from "../i18n";
       });
     }
 
-    // Trust this event over the URL: if the remembered board was deleted, Tasks falls back to
-    // another one.
     document.addEventListener("octopus:board-changed", (e: Event) => {
       const id = (e as CustomEvent<{ id: string }>).detail?.id;
       if (id) setActiveBoard(id);
@@ -1045,7 +1000,7 @@ import { t } from "../i18n";
         }
         renderBoards();
       } catch {
-        /* daemon offline — the rail stays empty rather than throwing */
+        /* daemon offline */
       }
     }
 
@@ -1064,7 +1019,7 @@ import { t } from "../i18n";
           cls: "sb-count sb-link-badge",
         });
       } catch {
-        /* signed out or daemon offline — keep whatever the badge showed */
+        /* signed out or daemon offline */
       }
     }
     const pokeInbox = () => {

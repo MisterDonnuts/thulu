@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// A run that finished well, wrote its report, touched no locked test and stayed small.
 func cleanFacts() auditFacts {
 	return auditFacts{
 		ExpectsVerdict: true, Verdict: verdictContinue, Artifacts: 1, Risk: "medium",
@@ -46,7 +45,6 @@ func TestAuditSignals_CleanRunHasNone(t *testing.T) {
 	}
 }
 
-// Each signal on its own calls the auditor, and names itself.
 func TestAuditSignals_EachSignalFires(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -98,8 +96,6 @@ func TestAuditSignals_EachSignalFires(t *testing.T) {
 	}
 }
 
-// The refinement auditor checks every skip against the spec, so a run that set one is audited on a
-// task of any risk.
 func TestAuditSignals_SkipsAreASignalAtAnyRisk(t *testing.T) {
 	for _, risk := range []string{"", "low", "medium"} {
 		f := cleanFacts()
@@ -111,7 +107,6 @@ func TestAuditSignals_SkipsAreASignalAtAnyRisk(t *testing.T) {
 	}
 }
 
-// Tests do not count toward the budget: Test Design writes them and the developer may not touch them.
 func TestAuditSignals_TestsLeftOutOfTheBudget(t *testing.T) {
 	f := cleanFacts()
 	f.Diff.Files = []diffFile{
@@ -123,12 +118,10 @@ func TestAuditSignals_TestsLeftOutOfTheBudget(t *testing.T) {
 	}
 }
 
-// Deletions are not size: a change that removes a page the spec asks to drop stays under the budget
-// on what it adds, and files that only lose lines do not count toward the file budget.
 func TestAuditSignals_DeletionsLeftOutOfTheBudget(t *testing.T) {
 	f := cleanFacts()
 	f.Diff.Files = []diffFile{
-		{Path: "src/app/auth-main/auth-main.page.ts", Deleted: 506},
+		{Path: "src/app/login-legacy/login-legacy.page.ts", Deleted: 506},
 		{Path: "src/app/app-routing.module.ts", Added: 284, Deleted: 40},
 	}
 	if c := checkState(t, auditSignals(f), AuditCheckDiffSize); c.State != AuditClear {
@@ -141,8 +134,6 @@ func TestAuditSignals_DeletionsLeftOutOfTheBudget(t *testing.T) {
 	}
 }
 
-// A diff the daemon could not read proves nothing either way: the two diff checks say so and the
-// others decide.
 func TestAuditSignals_UnreadDiffIsNoSignal(t *testing.T) {
 	f := cleanFacts()
 	f.Diff = &diffFacts{Unread: "runner", MaxLines: 400, MaxFiles: 20}
@@ -157,7 +148,6 @@ func TestAuditSignals_UnreadDiffIsNoSignal(t *testing.T) {
 	}
 }
 
-// No project, no diff: the diff checks are not listed. No verdict expected, no verdict check.
 func TestAuditSignals_ChecksThatDoNotApplyAreLeftOut(t *testing.T) {
 	f := cleanFacts()
 	f.Diff = nil

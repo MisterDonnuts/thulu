@@ -39,7 +39,6 @@ func (r *Registry) RecordRunGrant(ctx context.Context, ref, agent, stage string,
 	return nil
 }
 
-// found is false for runs launched before grants were recorded or by a launcher without a registry.
 func (r *Registry) LookupRunGrant(ctx context.Context, ref, agent, stage string) (g RunGrant, found bool, err error) {
 	err = r.db.QueryRowContext(ctx, r.rb(
 		`SELECT tools, locale, on_runner FROM mcp_run_grants WHERE run_ref = ? AND agent = ? AND stage = ?`),

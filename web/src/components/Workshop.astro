@@ -92,7 +92,6 @@ const kinds = [
     display: grid;
     grid-template-columns: 168px 1fr;
   }
-  /* The column the kinds sit in, ruled off from the list. */
   .wsp-side {
     min-width: 0;
     padding: var(--s-4) var(--s-3);
@@ -125,13 +124,11 @@ const kinds = [
     border-right: 1px solid var(--line);
     padding: var(--s-2);
   }
-  /* A row and, before it, the box that picks it for a joint install. */
   .wsp-row-wrap {
     display: flex;
     align-items: flex-start;
     gap: var(--s-1);
   }
-  /* The box sits on the row's first line. */
   .wsp-pick {
     flex: none;
     margin: var(--s-3) 0 0 var(--s-2);
@@ -162,7 +159,6 @@ const kinds = [
     flex-direction: column;
     gap: var(--s-4);
   }
-  /* Back goes from the detail to the list on a phone, where they take turns. */
   .wsp-back {
     display: none;
   }
@@ -172,7 +168,6 @@ const kinds = [
     color: var(--fg-2);
     line-height: var(--lh-snug);
   }
-  /* The badges of one value of the detail's fact list. */
   .wsp-chips {
     display: flex;
     flex-wrap: wrap;
@@ -185,7 +180,6 @@ const kinds = [
   .wsp-file {
     margin-top: var(--s-3);
   }
-  /* A heading inside the detail: the flow's columns and its task types. */
   .wsp-sub {
     margin: 0;
     font-size: var(--t-sm);
@@ -248,7 +242,6 @@ const kinds = [
     max-width: 72ch;
     color: var(--fg-2);
   }
-  /* "Open <board>" after a flow install: the accent link of the rest of the app, not the browser's. */
   .wsp-board-link {
     color: var(--accent);
     font-weight: 500;
@@ -291,11 +284,9 @@ const kinds = [
     font-size: var(--t-xs);
     line-height: var(--lh-snug);
   }
-  /* The choice of an item takes the row under its name. */
   .wsp-seg {
     grid-column: 2 / -1;
   }
-  /* A flow's columns, under its row, with what the apply does to each. */
   .wsp-item-stages {
     grid-column: 2 / -1;
     display: flex;

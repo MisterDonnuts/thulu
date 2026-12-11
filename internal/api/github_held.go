@@ -226,9 +226,6 @@ func (s *Server) handleHeldPullMerge(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
-// heldMergeHold refuses a merge whose required checks are not green before asking GitHub, so the
-// person reads which checks hold it. A status that cannot be read lets the merge go to GitHub,
-// which enforces the same protection.
 func heldMergeHold(ctx context.Context, token string, req *ghrest.MergeReq) *checksHold {
 	st, err := ghrest.FetchPRStatus(ctx, token, req.Owner, req.Repo, req.Number, true)
 	if err != nil {

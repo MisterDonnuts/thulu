@@ -43,8 +43,6 @@ export function isUp(sv: MCPActionInput): boolean {
   return false;
 }
 
-// Workspaces outside the operator's get no health for URL-only servers, so no health means
-// unchecked, not down.
 export function isUnchecked(sv: MCPActionInput): boolean {
   return (sv.status === "configured" || sv.status === "external") && !sv.health;
 }

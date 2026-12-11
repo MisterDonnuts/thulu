@@ -15,8 +15,8 @@ type saasRefusal struct {
 	key string
 }
 
-// Deliberately broader than the readers of these switches: a guard that misses "enabled"
-// stops guarding the day a reader starts accepting it.
+// Deliberately broader than the readers of these switches: a guard that misses "enabled" stops
+// guarding the day a reader starts accepting it.
 func valueOn(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "", "0", "false", "no", "off":

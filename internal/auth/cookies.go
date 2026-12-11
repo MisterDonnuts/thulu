@@ -74,8 +74,7 @@ func SetAuthCookies(w http.ResponseWriter, accessToken, refreshToken, csrf strin
 		MaxAge:   refreshMaxAge,
 	})
 	// HttpOnly:false on purpose: the SPA echoes this value in X-CSRF-Token (double-submit,
-	// CSRFMiddleware).
-	// cookies.go is excluded from gosec G124 in .golangci.yml for this reason.
+	// CSRFMiddleware). cookies.go is excluded from gosec G124 in .golangci.yml for this reason.
 	http.SetCookie(w, &http.Cookie{
 		Name:     CookieCSRF,
 		Value:    csrf,
@@ -122,8 +121,6 @@ func writeDevSessionCookies(w http.ResponseWriter, tok, csrf string, secure bool
 	})
 }
 
-// A fixed CSRF pair is fine: double-submit only stops cross-site forgery, and this caller already
-// holds the dev token.
 func AttachDevSession(req *http.Request, tok string) {
 	if tok == "" {
 		return

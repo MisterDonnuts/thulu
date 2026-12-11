@@ -80,7 +80,7 @@
   right: 0;
   transform: translateX(100%);
 }
-/* Offset by --sb-cur too, or a left drawer placed beside the sidebar slides out over it. */
+/* Offset by --sb-cur too, or a left drawer beside the sidebar slides out over it. */
 .drawer-docked.drawer-left {
   left: 0;
   transform: translateX(calc(-100% - var(--sb-cur, 0px)));

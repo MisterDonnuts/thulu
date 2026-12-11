@@ -14,9 +14,6 @@ const markReadyMutation = `mutation($id: ID!) {
   markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } }
 }`
 
-// Takes a draft pull request out of draft. REST cannot change draft, so it reads the PR's node id
-// and runs the GraphQL mutation. False with no error when the PR was not a draft (or is closed):
-// nothing to do.
 func MarkPRReady(ctx context.Context, token, owner, repo string, number int) (bool, error) {
 	pr, err := GetPR(ctx, token, owner, repo, number)
 	if err != nil {

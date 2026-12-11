@@ -1,7 +1,3 @@
-// typecheck: the compiler or type checker of each stack. When it reports errors, the same checker
-// runs on the base checkout (cached per base commit) and only the errors base does not have block,
-// in changed files or elsewhere (a signature change can break an untouched caller). Errors base
-// already had are reported as pre-existing.
 
 import { join } from "node:path";
 
@@ -12,7 +8,6 @@ import { pyPrefix } from "./tests.js";
 
 export const id = "typecheck";
 
-// Each runner returns {errors: [{file, line, code, message}], ran} or {missing}.
 const runners = {
   async ts(ctx, res, p, dir) {
     if (!p.tsconfig) return {};
@@ -97,9 +92,6 @@ export { linkNodeModules } from "./common.js";
 
 const key = (e) => `${e.file}\0${e.code}\0${e.message}`;
 
-// baseErrors runs the same checker on the project's base checkout, once per base commit, checker
-// and version: the second run on the same base reads it from the cache. null when base could not
-// be checked or its run did not finish.
 async function baseErrors(ctx, res, p, dir, spec) {
   const version = res._tools.map((x) => x.version).join(",");
   const parts = ["typecheck", p.dir, p.stack, version, spec.command[1]];
@@ -111,13 +103,10 @@ async function baseErrors(ctx, res, p, dir, spec) {
     const br = await exec(ctx, res, command, spec.command[1], { cwd: baseDir });
     if (br.timedOut) return { value: undefined };
     const errors = spec.parse(br, baseDir).map((e) => ({ file: relTo(baseRoot, e.file), code: e.code, message: e.message }));
-    // A checker that failed without one error to show broke for another reason (a missing
-    // package); the comparison would be against nothing.
     if (br.code !== 0 && !errors.length) return { value: undefined, cache: false };
     return { value: { errors } };
   });
   if (!value) return null;
-  // A renamed file: base's errors are reported under its old name.
   const renamed = new Map([...ctx.diff.values()].filter((d) => d.oldPath && d.oldPath !== d.path).map((d) => [d.oldPath, d.path]));
   return value.errors.map((e) => ({ ...e, file: renamed.get(e.file) || e.file }));
 }
@@ -143,14 +132,11 @@ export async function run(ctx) {
       continue;
     }
     if (!errors.length) continue;
-    // Every error is compared with base, the ones in changed files too: a file the change touched
-    // can carry errors it did not cause. Counted per file, code and message (no line: lines move).
     const base = await baseErrors(ctx, res, p, dir, spec);
     if (!base) res.metrics.base_not_compared = true;
     const findings = errors.map((e) => ({ rule: e.code, severity: "high", file: e.file, line: e.line, message: e.message, blocking: true }));
     if (base) markPreexisting(ctx, findings, base.map((e) => ({ rule: e.code, file: e.file, message: e.message })), (f) => `${f.file}\0${f.rule}\0${f.message}`);
     for (const f of findings) {
-      // Errors outside the change that base already had are only counted.
       if (f.preexisting && !ctx.diff.has(f.file)) res.metrics.preexisting_outside = (res.metrics.preexisting_outside || 0) + 1;
       else res.findings.push(f);
     }

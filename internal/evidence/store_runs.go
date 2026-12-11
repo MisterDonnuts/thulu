@@ -24,8 +24,6 @@ const batchCols = `b.id, b.workspace_id, b.environment_id, b.trigger, b.trigger_
 	CASE be.kind WHEN 'project' THEN COALESCE(bpe.is_production, FALSE) WHEN 'sandbox' THEN FALSE
 		ELSE COALESCE(be.is_production, FALSE) END`
 
-// Joins what a batch row shows: its collection's name and its environment's label.
-//
 //i18n:ignore SQL fragment
 const batchFrom = ` FROM evidence_batches b
 	LEFT JOIN evidence_collections col ON col.id = b.collection_id
@@ -63,7 +61,6 @@ func scanBatch(r rowScanner, extra ...any) (Batch, error) {
 	return b, err
 }
 
-// productionFlags applies the Production rule (release_environment included) to the batches' flag.
 func (s *Store) productionFlags(ctx context.Context, ws string, bs []Batch) {
 	if s.Production == nil {
 		return
@@ -125,17 +122,11 @@ type BatchSpec struct {
 	Trigger           string   `json:"-"`
 	TriggerRef        string   `json:"-"`
 	Locale            string   `json:"-"`
-	// Only the cases a person marked safe for production.
-	SafeOnly bool `json:"safe_only,omitempty"`
-	// The task the batch was queued for; set by the caller, never by the request body.
-	TaskID string `json:"-"`
-	// The collection the batch runs; caller-set only.
-	CollectionID string `json:"-"`
-	// Runs each case this many times (main verification of candidates).
-	Repeat int `json:"-"`
-	// Case states a filter-based batch picks; empty means library only. Explicit CaseIDs also take
-	// drafts and candidates.
-	IncludeStates []string `json:"-"`
+	SafeOnly          bool     `json:"safe_only,omitempty"`
+	TaskID            string   `json:"-"`
+	CollectionID      string   `json:"-"`
+	Repeat            int      `json:"-"`
+	IncludeStates     []string `json:"-"`
 }
 
 // Must agree with CaseRunsOn. Columns are unqualified (evidence_cases).
@@ -231,7 +222,6 @@ func (s *Store) CreateBatch(ctx context.Context, ws, author string, spec BatchSp
 	return out, err
 }
 
-// batchCaseFilter is the WHERE over evidence_cases that picks a batch's cases, before safe_only.
 func (s *Store) batchCaseFilter(ctx context.Context, ws string, env *Environment, spec BatchSpec) ([]string, []any, error) {
 	//i18n:ignore SQL fragment
 	where := []string{"workspace_id = ?", "take IS NOT NULL"}
@@ -265,8 +255,6 @@ func (s *Store) batchCaseFilter(ctx context.Context, ws string, env *Environment
 			where = append(where, "id IN (SELECT case_id FROM evidence_collection_cases WHERE collection_id = ?)")
 			args = append(args, c.ID)
 		} else if c.ProjectID != "" {
-			// A migrated collection without a project runs every case the environment takes, as its
-			// schedule did.
 			where = append(where, "project_id = ?")
 			args = append(args, c.ProjectID)
 		}
@@ -286,8 +274,6 @@ func (s *Store) batchCaseFilter(ctx context.Context, ws string, env *Environment
 	return where, args, nil
 }
 
-// unsafeKeys lists the cases the other filters pick that nobody marked safe for production, so a
-// safe_only batch can say what it did not run.
 func (s *Store) unsafeKeys(ctx context.Context, where []string, args []any) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT key FROM evidence_cases WHERE `+strings.Join(where, " AND ")+
 		` AND NOT safe_for_prod ORDER BY CAST(SUBSTRING(key FROM '[0-9]+$') AS INTEGER) NULLS LAST, created_at`), args...)
@@ -401,21 +387,17 @@ func (s *Store) ListBatches(ctx context.Context, ws, envID, projectID string, li
 	return s.FindBatches(ctx, ws, BatchFilter{EnvironmentID: envID, ProjectID: projectID, Limit: limit})
 }
 
-// BatchFilter narrows FindBatches; empty fields do not filter.
 type BatchFilter struct {
 	EnvironmentID string
 	ProjectID     string
 	Trigger       string
-	// A substring of trigger_ref: a deploy's is "owner/repo@sha7 · environment", an agent's the task.
-	Ref          string
-	TaskID       string
-	CollectionID string
-	// all | staging | production | branches (Corridas chips).
-	Where string
-	Limit int
+	Ref           string
+	TaskID        string
+	CollectionID  string
+	Where         string
+	Limit         int
 }
 
-// Corridas chips.
 const (
 	WhereAll        = "all"
 	WhereStaging    = "staging"
@@ -447,8 +429,6 @@ func (s *Store) batchWhere(ws string, f BatchFilter) (string, []any) {
 	return q, args
 }
 
-// FindBatches lists a workspace's batches, newest first. Where needs the production rule, so it is
-// applied after the query, over at most MaxListLimit rows.
 func (s *Store) FindBatches(ctx context.Context, ws string, f BatchFilter) ([]Batch, error) {
 	where, args := s.batchWhere(ws, f)
 	limit := clampLimit(f.Limit)
@@ -485,8 +465,6 @@ func batchWhereOf(b Batch) string {
 	return WhereStaging
 }
 
-// BatchCounts counts the Corridas chips over the filter, Where ignored: one count per environment,
-// classified in Go because production is the API's rule.
 func (s *Store) BatchCounts(ctx context.Context, ws string, f BatchFilter) (map[string]int, error) {
 	f.Where = ""
 	where, args := s.batchWhere(ws, f)
@@ -579,7 +557,6 @@ func (s *Store) RunningBatches(ctx context.Context) ([]Batch, error) {
 	return out, rows.Err()
 }
 
-// UnhandledBatches: closed batches the post-close hook has not seen.
 func (s *Store) UnhandledBatches(ctx context.Context) ([]Batch, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+batchCols+batchFrom+`
 		WHERE b.handled_at IS NULL AND b.finished_at IS NOT NULL ORDER BY b.finished_at LIMIT 200`)
@@ -625,8 +602,7 @@ func (s *Store) CloseBatch(ctx context.Context, id, reason string) error {
 	if err := s.recount(ctx, id); err != nil {
 		return err
 	}
-	// FailSandboxBatch may have closed the batch before the runner exits; keep its status and
-	// error.
+	// FailSandboxBatch may have closed the batch before the runner exits; keep its status and error.
 	_, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_batches SET
 		status = CASE WHEN status = 'canceled' OR sandbox_status = 'failed' OR finished_at IS NOT NULL THEN status
 			WHEN ? <> '' AND passed + failed + blocked = 0 THEN 'error' ELSE 'done' END,
@@ -760,7 +736,6 @@ func logTail(log string, maxBytes int) string {
 	return tail
 }
 
-// failed counts outcome fail only: an app-unavailable fail is not_run.
 func (s *Store) recount(ctx context.Context, id string) error {
 	return s.recountWith(ctx, s.db, id)
 }
@@ -789,8 +764,6 @@ func (s *Store) recountWith(ctx context.Context, ex execer, id string) error {
 	return nil
 }
 
-// closeOpenRuns ends the runs a batch left open as errors (not_run) and records that as their
-// last result: the band then says the case could not run there.
 func (s *Store) closeOpenRuns(ctx context.Context, batchID, msg string, now time.Time) error {
 	cause := RunnerCause(msg)
 	if cause == "" {
@@ -1046,7 +1019,6 @@ func (s *Store) FinishRun(ctx context.Context, ws, batchID, runID string, res Ru
 	return s.GetRun(ctx, ws, runID)
 }
 
-// checkRunArtifacts refuses a result naming an artifact that was not uploaded for this run.
 func (s *Store) checkRunArtifacts(ctx context.Context, runID string, res *RunResult) error {
 	ids := append([]string{res.VideoID, res.TakeID, res.ChaptersID, res.PosterID}, res.ShotIDs...)
 	for _, aid := range ids {
@@ -1062,9 +1034,6 @@ func (s *Store) checkRunArtifacts(ctx context.Context, runID string, res *RunRes
 	return nil
 }
 
-// The runner's metrics as stored: a JSON object, '{}' when absent. Past maxMetricsBytes the per-step
-// list goes first (the metrics artifact keeps it), then everything: a result is never refused for its
-// timing.
 func runMetrics(raw json.RawMessage) (string, error) {
 	if len(raw) == 0 || string(raw) == "null" {
 		return "{}", nil
@@ -1248,7 +1217,6 @@ func (s *Store) Summary(ctx context.Context, ws, projectID string, withUnassigne
 	return sum, nil
 }
 
-// countBy runs a query of (key, count) rows into a map.
 func (s *Store) countBy(ctx context.Context, query string, args ...any) (map[string]int, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(query), args...)
 	if err != nil {
@@ -1267,7 +1235,6 @@ func (s *Store) countBy(ctx context.Context, query string, args ...any) (map[str
 	return counts, rows.Err()
 }
 
-// queryIDs runs a query whose one column is an id (on the database or inside a transaction).
 func (s *Store) queryIDs(ctx context.Context, q queryRows, query string, args ...any) ([]string, error) {
 	rows, err := q.QueryContext(ctx, s.rb(query), args...)
 	if err != nil {

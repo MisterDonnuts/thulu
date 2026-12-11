@@ -1,7 +1,3 @@
-// Network and CPU throttling over CDP (Chromium only). The network profiles are Chrome DevTools'
-// presets, which throttle per request like Network.emulateNetworkConditions does: latency in ms,
-// throughput in bytes/s. Lighthouse's "Slow 4G" quotes a 150 ms RTT for its simulated mode; with
-// request-level throttling it applies 150 × 3.75 = 562.5 ms, the same as the DevTools preset here.
 
 import { t } from "../i18n.js";
 
@@ -22,8 +18,6 @@ export const CPU_MAX = 20;
 const cdpOf = new WeakMap();
 
 /**
- * Normalize the emulation a session or a take asks for. Unknown values throw; absent or neutral
- * values drop out, so a profile with nothing set is {}.
  * @param {{ network?: string, cpu_throttle?: number, color_scheme?: string }} input
  * @returns {{ network?: string, cpu_throttle?: number, color_scheme?: string }}
  */
@@ -47,10 +41,6 @@ export function emulation({ network, cpu_throttle, color_scheme } = {}) {
 
 const SCHEME_KEYS = { light: "labels.scheme_light", dark: "labels.scheme_dark" };
 
-/**
- * The profile in words, for a tool's answer and a report's context line: "slow-4g · CPU 4x ·
- * dark". With no throttling it says so; the color scheme appears only when one was set.
- */
 export function describeProfile(profile = {}, { viewport } = {}) {
   const parts = [];
   if (viewport) parts.push(`${viewport.width}×${viewport.height}`);
@@ -61,10 +51,6 @@ export function describeProfile(profile = {}, { viewport } = {}) {
   return parts.join(" · ");
 }
 
-/**
- * A take with the emulation an override asks for: a value replaces the take's, "none" (network)
- * or 1 (CPU) clears it. Fields the override leaves out keep the take's value.
- */
 export function withEmulation(take, override = {}) {
   const asked = Object.fromEntries(["network", "cpu_throttle", "color_scheme"]
     .filter((k) => override[k] !== undefined && override[k] !== null && override[k] !== "")
@@ -79,19 +65,15 @@ export function withEmulation(take, override = {}) {
   return out;
 }
 
-/** The emulation fields of a take or session meta, normalized. */
 export function profileOf(source = {}) {
   return emulation({ network: source.network, cpu_throttle: source.cpu_throttle, color_scheme: source.color_scheme });
 }
 
-/** True when the profile slows the page down (color scheme alone does not). */
 export function throttled(profile = {}) {
   return Boolean(profile.network || profile.cpu_throttle);
 }
 
 /**
- * Apply network and CPU throttling to a page. A page without throttling gets nothing (no CDP
- * session). Calling it again replaces the page's previous conditions.
  * @param {import('playwright').Page} page
  * @param {{ network?: string, cpu_throttle?: number }} profile
  */
@@ -109,7 +91,6 @@ export async function applyThrottle(page, profile = {}) {
 }
 
 /**
- * Throttle the context's current pages and every page it opens later (popups).
  * @param {import('playwright').BrowserContext} context
  */
 export async function throttleContext(context, profile = {}) {

@@ -4,10 +4,8 @@ description: >
   sign is false) sign it, attach the SBOM as an attestation and, where GitHub
   offers it, SLSA build provenance (.github/actions/sign-image).
 
-# Composite action, not a reusable workflow: keyless signing certifies the calling workflow
-# (octopus-release.yml at the tag),
-# the identity the Kyverno policy and install.sh pin. With sign: false the job needs no id-token or
-# attestations permission.
+# Composite action, not a reusable workflow: keyless signing certifies the
+# calling workflow, the identity the Kyverno policy and install.sh pin.
 inputs:
   name:
     description: Image name under ghcr.io/<owner>/ (e.g. octopus-sandbox)
@@ -61,8 +59,7 @@ outputs:
 runs:
   using: composite
   steps:
-    # Hosted runners start with ~14 GB free; thulu-browser's build, scan copy and SBOM export ran
-    # out of disk.
+    # Hosted runners lack the disk for the thulu-browser build, scan copy and SBOM.
     - name: Free disk space
       shell: bash
       run: |
@@ -127,7 +124,7 @@ runs:
         else
           tags="${image}:${version}"
           case "$REF_NAME" in
-            *-rc*|*-beta*|*-alpha*) ;;            # prerelease — no :latest
+            *-rc*|*-beta*|*-alpha*) ;;
             *) tags="${tags},${image}:latest" ;;
           esac
         fi
@@ -154,12 +151,9 @@ runs:
           echo "ARGS"
         } >> "$GITHUB_OUTPUT"
 
-    # Single-arch build into the local daemon, only to scan it before anything
-    # reaches the registry. The push below reuses its layer cache, so with
-    # amd64 only it is a cache hit plus the upload. The two stay separate on
-    # purpose: build-push-action cannot push what `load: true` put in the
-    # daemon, and a `docker push` of it would make the digest the daemon's
-    # doing, not the one BuildKit signed off on. The scan gates the push.
+    # Builds into the local daemon only to scan before anything reaches the
+    # registry; the push below reuses its cache. build-push-action cannot push what
+    # `load: true` loaded, and a `docker push` would change the signed digest.
     - name: Build for scanning (linux/amd64)
       uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
       with:
@@ -174,10 +168,8 @@ runs:
         cache-from: type=gha,scope=${{ steps.meta.outputs.cache }}
         cache-to: type=gha,mode=max,scope=${{ steps.meta.outputs.cache }}
 
-    # The release gate: no image with a CRITICAL vulnerability that has a fix
-    # available is pushed. Same trivy, same flags as `make scan-image`. Only
-    # the amd64 variant is scanned; when arm64 is built too, it installs the
-    # same package versions.
+    # Release gate: no image with a fixable CRITICAL vulnerability is pushed.
+    # Same trivy flags as `make scan-image`. Only amd64 is scanned.
     - name: Scan (CRITICAL with a fix available fails the release)
       shell: bash
       env:
@@ -204,9 +196,8 @@ runs:
         cache-from: type=gha,scope=${{ steps.meta.outputs.cache }}
         cache-to: type=gha,mode=max,scope=${{ steps.meta.outputs.cache }}
 
-    # sign: false (a release, before its CI gate): push by digest only, with
-    # no tag. Nobody can pull it by name, it carries no signature, and the
-    # release workflow tags it only after signing it, once CI has passed.
+    # sign: false (a release before its CI gate): push by digest, untagged and
+    # unsigned; the release workflow tags it after signing, once CI passes.
     - name: Build and push by digest, untagged (${{ inputs.platforms }})
       id: push-digest
       if: inputs.sign != 'true'

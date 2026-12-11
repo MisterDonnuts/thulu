@@ -147,8 +147,6 @@ func TestBranchRequirement_ServerErrorIsUnknown(t *testing.T) {
 	}
 }
 
-// The whole read: the PR, its check runs, the base's requirement and the commit statuses for the
-// context no run answered.
 func TestFetchPRStatus_RequiredChecks(t *testing.T) {
 	var asked []string
 	fakeAPI(t, func(w http.ResponseWriter, r *http.Request) {

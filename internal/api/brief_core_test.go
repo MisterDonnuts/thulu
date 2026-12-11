@@ -102,7 +102,6 @@ func TestBrief_CoreViewKeepsTheContractAndWhatPeopleSaidSinceTheLastPass(t *test
 		}
 	}
 
-	// Another column keeps the full brief.
 	if w := patchJSONAuth(t, rig.h, "/stages/review", "", map[string]any{"brief_view": ""}); w.Code != http.StatusOK {
 		t.Fatalf("PATCH = %d: %s", w.Code, w.Body.String())
 	}
@@ -155,7 +154,6 @@ func TestBrief_CoreViewSaysTheTaskReturns(t *testing.T) {
 		t.Errorf("recheck brief lacks %q or still reads as a quick round:\n%s", want, got)
 	}
 
-	// A lane for another column is not this column's.
 	if err := store.SetReturnLane(ctx, id, task.ReturnLane{SentTo: "review", ReturnTo: "testing", By: "agent:tester"}); err != nil {
 		t.Fatal(err)
 	}

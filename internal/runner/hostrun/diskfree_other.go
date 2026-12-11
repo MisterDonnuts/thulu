@@ -4,7 +4,6 @@ package hostrun
 
 import "github.com/MisterDonnuts/thulu/internal/apperr"
 
-// hostDisk cannot read the free disk here; the disk checks then do nothing.
 type hostDisk struct{}
 
 func (hostDisk) FreeMB(path string) (int64, error) {

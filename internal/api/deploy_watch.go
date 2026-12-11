@@ -19,19 +19,13 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// A deploy watch is registered from a task: the release agent's run, through octopus-api's
-// deploy_watch_* tools, which the daemon lets through only when the run's grant names them
-// (run_scope.go). The watch lands on one of the task's projects, and the release tasks it opens go
-// to the task's board, type and stage. The daemon owns the automation it generates from the watch.
-
 const managedByDeployWatch = "deploy_watch:"
 
 type deployWatchBody struct {
 	ProjectID string `json:"project_id"`
 	Source    string `json:"source"`
 	Target    string `json:"target"`
-	// A Go duration ("15m", "1h"); polled sources only.
-	Interval string `json:"interval"`
+	Interval  string `json:"interval"`
 }
 
 type deployWatchView struct {
@@ -39,7 +33,6 @@ type deployWatchView struct {
 	ProjectName string `json:"project_name,omitempty"`
 }
 
-// handleListTaskDeployWatches answers the watches of every project of the task.
 func (s *Server) handleListTaskDeployWatches(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.taskForCaller(w, r, r.PathValue("id"))
 	if !ok {
@@ -63,7 +56,6 @@ func (s *Server) handleListTaskDeployWatches(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, map[string]any{"watches": out})
 }
 
-// handleListProjectDeployWatches answers the project's watches, for its settings page.
 func (s *Server) handleListProjectDeployWatches(w http.ResponseWriter, r *http.Request) {
 	proj, ok := s.projectForCaller(w, r, r.PathValue("id"))
 	if !ok {
@@ -77,8 +69,7 @@ func (s *Server) handleListProjectDeployWatches(w http.ResponseWriter, r *http.R
 	writeJSON(w, http.StatusOK, map[string]any{"watches": watches})
 }
 
-// A person registers or deletes a watch only as an admin, the role that creates automations by hand;
-// a run gets here only with the tool named in its grant.
+// A person needs admin; a run gets here only with the tool named in its grant.
 func deployWatchWriterOK(w http.ResponseWriter, r *http.Request) bool {
 	if auth.APIKeyRunScope(r.Context()).IsRun() || auth.CallerRole(r.Context()).AtLeast(auth.RoleAdmin) {
 		return true
@@ -87,8 +78,6 @@ func deployWatchWriterOK(w http.ResponseWriter, r *http.Request) bool {
 	return false
 }
 
-// handleSetDeployWatch registers a watch on a project of the task, or updates the one with the same
-// source and target, and (re)writes its automation.
 func (s *Server) handleSetDeployWatch(w http.ResponseWriter, r *http.Request) {
 	if !deployWatchWriterOK(w, r) || !s.automationsAvailable(w, r) {
 		return
@@ -153,7 +142,6 @@ func (s *Server) handleSetDeployWatch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, map[string]any{"watch": deployWatchView{DeployWatch: *watch, ProjectName: proj.Name}, "created": created})
 }
 
-// handleDeleteTaskDeployWatch deletes a watch of one of the task's projects.
 func (s *Server) handleDeleteTaskDeployWatch(w http.ResponseWriter, r *http.Request) {
 	if !deployWatchWriterOK(w, r) {
 		return
@@ -170,7 +158,6 @@ func (s *Server) handleDeleteTaskDeployWatch(w http.ResponseWriter, r *http.Requ
 	s.deleteDeployWatch(w, r, watch)
 }
 
-// handleDeleteProjectDeployWatch deletes a watch from the project's settings page.
 func (s *Server) handleDeleteProjectDeployWatch(w http.ResponseWriter, r *http.Request) {
 	proj, ok := s.projectForCaller(w, r, r.PathValue("id"))
 	if !ok {
@@ -210,8 +197,6 @@ func (s *Server) disarmDeployWatch(ctx context.Context, watch *project.DeployWat
 	return err
 }
 
-// deleteProjectDeployWatches removes the automations of a project's watches; the project store
-// drops the rows with the project.
 func (s *Server) deleteProjectDeployWatches(ctx context.Context, projectID string) {
 	watches, err := s.projectStore.ListDeployWatches(ctx, projectID)
 	if err != nil {
@@ -223,9 +208,6 @@ func (s *Server) deleteProjectDeployWatches(ctx context.Context, projectID strin
 	}
 }
 
-// The tasks a watch opens are release tasks: the board's release type when it has one, which skips
-// the columns before Release and hands the task to the release agent, else the type of the task
-// that registered the watch.
 func (s *Server) deployWatchType(t *task.Task) string {
 	if s.boards != nil {
 		types := s.boards.BoardTypes(t.BoardID)
@@ -247,8 +229,6 @@ func deployWatchAuthor(r *http.Request) string {
 	return auth.ActorFromRequest(r).Label
 }
 
-// deployWatchProject picks the task's project the watch is for: the one named, which has to be one
-// of the task's, or the only one it has.
 func (s *Server) deployWatchProject(ctx context.Context, t *task.Task, projectID string) (*project.Project, error) {
 	projectID = strings.TrimSpace(projectID)
 	if projectID == "" {
@@ -267,8 +247,6 @@ func (s *Server) deployWatchProject(ctx context.Context, t *task.Task, projectID
 	return proj, nil
 }
 
-// checkDeployWatchSource refuses a watch Thulu could never read: a GitHub source on a repo that is
-// not on GitHub, a cloud source on an environment of another project, or one with no deploy markers.
 func (s *Server) checkDeployWatchSource(ctx context.Context, proj *project.Project, in project.DeployWatchInput) error {
 	switch in.Source {
 	case project.WatchGitHubWorkflow, project.WatchGitHubDeployment:
@@ -290,8 +268,6 @@ func (s *Server) checkDeployWatchSource(ctx context.Context, proj *project.Proje
 	return nil
 }
 
-// armDeployWatch writes the watch's automation from the fixed template, creating it or replacing
-// the one the watch already owns, and returns its id.
 func (s *Server) armDeployWatch(ctx context.Context, watch *project.DeployWatch, proj *project.Project, stage task.Stage) (string, error) {
 	spec, err := s.deployWatchSpec(watch, proj, stage)
 	if err != nil {
@@ -310,7 +286,6 @@ func (s *Server) armDeployWatch(ctx context.Context, watch *project.DeployWatch,
 			s.auto.scheduler.Nudge()
 			return watch.AutomationID, nil
 		}
-		// The automation is gone (deleted from the store directly): write a new one.
 		if !errors.Is(updErr, automation.ErrNotFound) {
 			return "", updErr
 		}
@@ -321,8 +296,8 @@ func (s *Server) armDeployWatch(ctx context.Context, watch *project.DeployWatch,
 	}
 	owner, err := s.projectStore.SwapDeployWatchAutomation(ctx, watch.ID, watch.AutomationID, a.ID)
 	if err != nil || owner != a.ID {
-		// Either the swap failed or another set armed the watch since this one read it; that
-		// set's automation is the watch's, and this one would open every release task twice.
+		// Either the swap failed or another set armed the watch since this one read it; keeping this
+		// automation would open every release task twice.
 		logx.Warn(s.auto.store.Delete(context.WithoutCancel(ctx), a.ID, automation.InWorkspace(watch.WorkspaceID)),
 			"api.deploy_watches.log.rollback_failed", "watch", watch.ID)
 		if err != nil {
@@ -339,8 +314,7 @@ func (s *Server) armDeployWatch(ctx context.Context, watch *project.DeployWatch,
 	return owner, nil
 }
 
-// rewriteDeployWatchAutomation writes spec into the watch's automation and keeps it suspended or
-// running as it is: a person who suspended it decides, not the next set of the same watch.
+// Keeps the automation suspended or running as it is: a person who suspended it decides.
 func (s *Server) rewriteDeployWatchAutomation(ctx context.Context, workspaceID, automationID, spec string) error {
 	scope := automation.InWorkspace(workspaceID)
 	cur, err := s.auto.store.Get(ctx, automationID, scope)
@@ -351,7 +325,6 @@ func (s *Server) rewriteDeployWatchAutomation(ctx context.Context, workspaceID, 
 	return err
 }
 
-// deployWatchOwner names the watch that owns a managed automation, or "" for one a person wrote.
 func deployWatchOwner(a *automation.Automation) string {
 	id, ok := strings.CutPrefix(a.ManagedBy, managedByDeployWatch)
 	if !ok {
@@ -360,9 +333,6 @@ func deployWatchOwner(a *automation.Automation) string {
 	return id
 }
 
-// managedAutomationRefusal is the conflict a hand edit or delete of a generated automation gets.
-// An automation its watch no longer owns (the watch is gone, or points at another automation) has
-// no owner left to change it through, so a person may.
 func (s *Server) managedAutomationRefusal(ctx context.Context, a *automation.Automation) error {
 	if a.ManagedBy == "" {
 		return nil

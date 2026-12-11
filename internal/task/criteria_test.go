@@ -59,7 +59,6 @@ func TestSetCriteria_ValidatesAndRewritesTheSection(t *testing.T) {
 		t.Errorf("Get carries %d criteria, want 2", len(got.Criteria))
 	}
 
-	// An empty list removes the section and the rows.
 	if _, err := s.SetCriteria(t.Context(), tk.ID, "pm", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +87,6 @@ func TestCriteria_MarkdownBodyFillsTheTable(t *testing.T) {
 		t.Fatalf("rows from a table = %v, want AC-1 AC-3", got)
 	}
 
-	// Prose without AC-n lines does not wipe the rows; removing the section does.
 	prose := "## Acceptance criteria\n\nWe will decide later.\n"
 	if _, err := s.Update(t.Context(), tk.ID, Patch{Body: &prose}); err != nil {
 		t.Fatal(err)
@@ -121,9 +119,6 @@ func TestParseCriteria(t *testing.T) {
 	}
 }
 
-// The section cannot carry a blank line inside a criterion or a leading list mark, so a criterion
-// written with PUT comes back from the body a little different. Editing another criterion in the
-// description must not count it as changed: it keeps its exact text and its approval.
 func TestCriteria_BodyRoundTripKeepsUntouchedCriteria(t *testing.T) {
 	s := newTestStore(t)
 	tk := newCaseTask(t, s, testWS, "round trip")
@@ -166,7 +161,6 @@ func TestCriteria_BodyRoundTripKeepsUntouchedCriteria(t *testing.T) {
 	if keys, _ := evs[0]["keys"].([]any); len(keys) != 1 || keys[0] != "AC-4" {
 		t.Errorf("changed keys = %v, want only AC-4", evs[0]["keys"])
 	}
-	// A real change still counts, also on a criterion whose stored text the section cannot carry.
 	body = strings.Replace(body, "the user sees the banner", "the user sees the alert", 1)
 	if _, err := s.Update(t.Context(), tk.ID, Patch{Body: &body}); err != nil {
 		t.Fatal(err)
@@ -196,7 +190,6 @@ func TestCriteria_ApprovalAndChangeAfterLock(t *testing.T) {
 	}
 	addCases(t, s, tk.ID, TestCase{Title: "covers one", Covers: []string{"AC-1"}}, TestCase{Title: "covers two", Covers: []string{"AC-2"}})
 
-	// Before Test design locks the tests, a change is only an edit.
 	if _, err := s.SetCriteria(t.Context(), tk.ID, "pm", []CriterionInput{{Key: "AC-1", Text: "one!"}, {Key: "AC-2", Text: "two"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +226,6 @@ func TestCovers_ValidatedAgainstTheCriteria(t *testing.T) {
 	s := newTestStore(t)
 	tk := newCaseTask(t, s, testWS, "covers")
 
-	// No criteria yet: any AC-n passes, so agents that write cases first keep working.
 	addCases(t, s, tk.ID, TestCase{Title: "early", Covers: []string{"AC-7"}})
 	if _, err := s.AddTestCases(t.Context(), tk.ID, "qa", []TestCase{{Title: "bad", Covers: []string{"login"}}}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("bad covers shape: err = %v, want ErrInvalid", err)

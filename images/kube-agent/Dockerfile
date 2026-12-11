@@ -21,10 +21,9 @@ FROM ${BASE}
 # adapter.
 ARG ENGINES="claude-code codex opencode"
 ARG CLAUDE_CODE_VERSION=2.1.280
-# first-run (default, what the release publishes): the image carries no copy of Claude Code; the
-# shim images/snippets/claude-first-run.sh installs the pinned package from the npm registry on first
-# use. build: install it now, for an image you build for your own machines (offline, air-gapped, or
-# to skip the first-run download in every Kubernetes pod).
+# first-run (default, what the release publishes): no copy of Claude Code; the shim
+# images/snippets/claude-first-run.sh installs it on first use. build: install it
+# now, for an image you build yourself (offline or air-gapped).
 ARG CLAUDE_CODE_INSTALL=first-run
 # internal/engine/codex/parse.go is locked to this version's `codex exec --json` format by
 # TestParseStreamRealFixture; re-capture that fixture when bumping CODEX_VERSION.
@@ -32,10 +31,9 @@ ARG CODEX_VERSION=0.142.0
 # codex speaks only stdio and streamable-HTTP; the native MCP servers use classic SSE, so codex needs
 # mcp-remote as a bridge (images/snippets/engines/codex.sh, mcp-codex-args.js).
 ARG MCP_REMOTE_VERSION=0.1.38
-# internal/engine/opencode/parse.go reads this version's events (internal/engine/testdata/opencode);
-# re-capture when bumping.
-# Only the platform package: the opencode-ai launcher pulls two ~185 MB binaries.
-# The x64 build needs AVX2 (else opencode-linux-x64-baseline).
+# internal/engine/opencode/parse.go reads this version's events
+# (internal/engine/testdata/opencode); re-capture when bumping. Only the platform
+# package is installed. The x64 build needs AVX2 (else opencode-linux-x64-baseline).
 ARG OPENCODE_VERSION=1.18.35
 ARG NPM_CONFIG_FETCH_RETRIES=5
 ARG NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=120000

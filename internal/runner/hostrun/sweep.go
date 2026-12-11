@@ -13,8 +13,6 @@ import (
 
 const pidFile = ".octopus-run.pid"
 
-// saveLeftovers saves every Thulu project clone under root and reports whether all of them are safe.
-// A folder project's entry is a symlink to a worktree that outlives the run.
 func saveLeftovers(ctx context.Context, root, mirrors, jobID string) bool {
 	entries, err := os.ReadDir(filepath.Join(root, "projects"))
 	if err != nil {
@@ -34,8 +32,6 @@ func saveLeftovers(ctx context.Context, root, mirrors, jobID string) bool {
 	return saved
 }
 
-// saveLeftover commits what the agent left in a writable clone and keeps its HEAD in the mirror it
-// borrows objects from, unless the mirror already has it. A read-only clone has no result branch.
 func saveLeftover(ctx context.Context, clone, mirrors, jobID string) error {
 	push, err := git(ctx, clone, "config", "remote.origin.push")
 	resultRef, ok := strings.CutPrefix(push, "+HEAD:refs/heads/")
@@ -59,8 +55,7 @@ func saveLeftover(ctx context.Context, clone, mirrors, jobID string) error {
 	return saveUnsent(ctx, clone, mirror, unsentRef(resultRef, jobID))
 }
 
-// cloneMirror reads the mirror a clone --shared borrows from. The agent could rewrite that file, so
-// only a mirror of this runner's counts.
+// The agent could rewrite the alternates file, so only a mirror of this runner's counts.
 func cloneMirror(clone, mirrors string) (string, error) {
 	alt := filepath.Join(clone, ".git", "objects", "info", "alternates")
 	b, err := os.ReadFile(alt) //nolint:gosec // G304: a file in this runner's own work dir
@@ -82,7 +77,6 @@ func realPath(p string) string {
 	return filepath.Clean(p)
 }
 
-// inMirror tells whether one of the mirror's branches already holds the clone's HEAD.
 func inMirror(ctx context.Context, clone, mirror string) bool {
 	tips, err := git(ctx, mirror, "for-each-ref", "--format=%(objectname)", daemonRefs, unsentRefs)
 	if err != nil {
@@ -96,9 +90,6 @@ func inMirror(ctx context.Context, clone, mirror string) bool {
 	return false
 }
 
-// removeSession removes what Claude Code keeps about a run outside its folder: the session under
-// ~/.claude/projects and the folder under /tmp/claude-<uid> where it writes the output of every
-// background Bash command, which grows as long as the command logs.
 func removeSession(root string) {
 	resolved, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -110,12 +101,10 @@ func removeSession(root string) {
 	removeClaudeTmp(resolved)
 }
 
-// The machine's shared temp folder; tests point it at a folder of their own.
 var tmpRoot = "/tmp"
 
-// claudeTmpDir is the folder Claude Code keeps for a session started in dir (resolved): it ignores
-// TMPDIR and uses /tmp/claude-<uid>/<dir with every non-alphanumeric as "-">, the same name as
-// claudeProjectsDir. Checked in Claude Code 2.1.332, which reads CLAUDE_CODE_TMPDIR to move it.
+// Claude Code ignores TMPDIR and uses /tmp/claude-<uid>/<dir with every non-alphanumeric as "-">,
+// the same name as claudeProjectsDir.
 func claudeTmpDir(dir string) string {
 	return filepath.Join(realPath(tmpRoot), "claude-"+strconv.Itoa(os.Getuid()), nonAlnum.ReplaceAllString(dir, "-"))
 }

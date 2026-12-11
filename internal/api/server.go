@@ -137,12 +137,11 @@ type Server struct {
 	// section/checklist ops clobber each other.
 	sectionsMu sync.Mutex
 
-	// The Cambios tab's computed diffs, built on first use (task_diff_cache.go).
 	diffCache     *taskDiffCache
 	diffCacheOnce sync.Once
 
-	// Task ids whose teardown began: an agent's exit callback that fires after its container was
-	// removed must not copy outputs back for a task being deleted.
+	// Task ids whose teardown began: an exit callback that fires after its container was removed
+	// must not copy outputs back for a task being deleted.
 	tornDown sync.Map
 }
 
@@ -299,7 +298,7 @@ func (s *Server) stagesFor(t *task.Task) stagepkg.Registry {
 	return s.boards.BoardFor(t.BoardID, t.TypeID)
 }
 
-// Deliberately unscoped: narrowing to the caller's boards makes other workspaces' stages look
+// Unscoped on purpose: narrowing to the caller's boards makes other workspaces' stages look
 // orphaned and the prune endpoints delete config in use.
 func (s *Server) catalogStages() []types.StageInfo {
 	return append(s.boards.Catalog(), stagepkg.Virtuals()...)
@@ -416,7 +415,7 @@ func New(ctx context.Context, cfg Config) *Server {
 	s.srv = &http.Server{
 		Addr:    cfg.Addr,
 		Handler: s.buildHandler(mux),
-		// Only the header timeout: ReadTimeout/WriteTimeout would cut SSE streams and 50 MB
+		// Only the header timeout: ReadTimeout/WriteTimeout would cut SSE streams and large
 		// uploads.
 		ReadHeaderTimeout: 15 * time.Second,
 		IdleTimeout:       120 * time.Second,
@@ -788,8 +787,6 @@ func (s *Server) registerTaskContainerRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("DELETE /tasks/{id}/orphan-agents/{containerId}", rr(auth.RoleDeveloper, s.handleRemoveOrphanAgent))
 }
 
-// A run reaches the task routes with the deploy_watch_* tool named (run_scope.go); a person needs
-// admin to write, as for an automation.
 func (s *Server) registerDeployWatchRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("GET /tasks/{id}/deploy-watches", rr(auth.RoleViewer, s.handleListTaskDeployWatches))
 	mux.HandleFunc("PUT /tasks/{id}/deploy-watches", rr(auth.RoleDeveloper, s.handleSetDeployWatch))
@@ -798,7 +795,6 @@ func (s *Server) registerDeployWatchRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("DELETE /projects/{id}/deploy-watches/{watchId}", rr(auth.RoleAdmin, s.handleDeleteProjectDeployWatch))
 }
 
-// The release flow's routes: a body names the board, so they need tasks:write and not flows:write.
 func (s *Server) registerReleaseRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /tasks/batch-move", rr(auth.RoleDeveloper, s.handleBatchMoveTasks))
 }
@@ -881,7 +877,6 @@ func (s *Server) registerMCPProxyRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /mcp-proxy/{name}/messages", rr(auth.RoleDeveloper, s.handleMCPProxyMessages))
 }
 
-// What flags.yaml writes, also open to people: the flags it raises and the columns the task skips.
 func (s *Server) registerFlagRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("GET /tasks/{id}/flags", rr(auth.RoleViewer, s.handleListFlags))
 	mux.HandleFunc("POST /tasks/{id}/flags", rr(auth.RoleDeveloper, s.handleCreateFlag))
@@ -1012,8 +1007,8 @@ func (s *Server) registerOpsRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("PUT /credentials/{id}/disabled", rr(auth.RoleAdmin, s.handleSetCredentialDisabled))
 	mux.HandleFunc("PUT /credentials/{id}/grants", rr(auth.RoleAdmin, s.handleSetCredentialGrants))
 	mux.HandleFunc("PUT /credentials/{id}/tools", rr(auth.RoleAdmin, s.handleSetCredentialTools))
-	// Callback and client document are reached without Thulu credentials; they must stay listed
-	// in isPublic in buildHandler.
+	// Callback and client document are reached without Thulu credentials; they must stay listed in
+	// isPublic in buildHandler.
 	mux.HandleFunc("GET /credentials/oauth/servers", rr(auth.RoleAdmin, s.handleListOAuthServers))
 	mux.HandleFunc("POST /credentials/oauth/start", rr(auth.RoleAdmin, s.handleStartOAuth))
 	mux.HandleFunc("POST /credentials/{id}/oauth/disconnect", rr(auth.RoleAdmin, s.handleDisconnectOAuth))
@@ -1062,7 +1057,6 @@ func (s *Server) registerChatRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /chats/{id}/actions/{actionId}/cancel", rr(auth.RoleDeveloper, s.handleCancelChatAction))
 	mux.HandleFunc("GET /chat-delegation", rr(auth.RoleViewer, s.handleGetDelegationPolicy))
 	mux.HandleFunc("PUT /chat-delegation", rr(auth.RoleOwner, s.handlePutDelegationPolicy))
-	// Preferences belong to a person, and people live in the auth store.
 	hasPeople := s.authStore != nil
 	mux.HandleFunc("GET /me/preferences", rr(auth.RoleViewer, gated(hasPeople, "api.server.errors.auth_disabled", s.handleGetPreferences)))
 	mux.HandleFunc("PUT /me/preferences/{key}", rr(auth.RoleViewer, gated(hasPeople, "api.server.errors.auth_disabled", s.handlePutPreference)))
@@ -1084,8 +1078,8 @@ func (s *Server) registerSandboxMCPRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /sandbox/messages", rr(auth.RoleDeveloper, s.sandbox.mcp.HandleMessages))
 }
 
-// The series are install-wide (every tenant's traffic and spend): only the OCTOPUS_METRICS_TOKEN
-// holder or an operator-workspace admin may read them.
+// Install-wide series (every tenant's traffic and spend): only the OCTOPUS_METRICS_TOKEN holder or
+// an operator-workspace admin may read them.
 func (s *Server) gateMetrics(next http.Handler) http.HandlerFunc {
 	operatorOnly := func(w http.ResponseWriter, r *http.Request) {
 		if !s.requireOperator(w, r, "api.scope.operator_surfaces.metrics", "api.scope.operator_verbs.read") {
@@ -1233,8 +1227,8 @@ func (s *Server) Dispatcher() *task.Dispatcher { return s.taskDispatcher }
 // Call once at startup, after the watcher has synced existing containers into the registry.
 func (s *Server) ReconcileOrphans(ctx context.Context) {
 	s.taskDispatcher.Reconcile(ctx)
-	// After Reconcile: one finishes the runs that exited while the daemon was down, the other arms
-	// the ones still running again.
+	// After Reconcile: it finishes the runs that exited while the daemon was down; RearmLiveRuns
+	// arms the ones still running.
 	s.taskDispatcher.RearmLiveRuns(ctx)
 	s.taskDispatcher.ReconcileDone(ctx)
 	// Before ReconcileQuestions: a queued resume must get its awaiting_input back.
@@ -1250,8 +1244,8 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	return s.srv.Shutdown(ctx)
 }
 
-// DefaultSourceURL is where the dashboard's "Source code" link points. AGPL §13 asks whoever runs a
-// modified copy to offer that copy's source, so OCTOPUS_SOURCE_URL overrides it.
+// DefaultSourceURL is where the dashboard's "Source code" link points; OCTOPUS_SOURCE_URL overrides
+// it because AGPL section 13 requires a modified copy to offer its own source.
 const DefaultSourceURL = "https://github.com/MisterDonnuts/thulu"
 
 func sourceURL() string {
@@ -1261,7 +1255,7 @@ func sourceURL() string {
 	return DefaultSourceURL
 }
 
-// Anonymous callers get the edition and the source link only: the version reveals which advisories
+// Anonymous callers get the edition and source link only: the version reveals which advisories
 // apply and the licensee names the organization.
 func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

@@ -102,8 +102,6 @@ func (s *Server) handleServeFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// os.Root: filePath is request-controlled and the agent controls outputDir, so symlinks must
-	// not escape it.
 	root, err := os.OpenRoot(outputDir)
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, err)

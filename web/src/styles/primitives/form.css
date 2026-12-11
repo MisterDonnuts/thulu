@@ -16,7 +16,8 @@ input::placeholder,
 textarea::placeholder {
   color: var(--fg-4);
 }
-/* A select renders text 2px taller than an input; 1px less padding per side keeps them the same height. */
+/* A select renders text 2px taller than an input; 1px less padding per side keeps them the
+   same height. */
 select {
   padding-block: calc(var(--s-3) - 1px);
 }
@@ -58,7 +59,7 @@ select:not(:disabled) {
   line-height: var(--lh-snug);
 }
 
-/* --fg-2: fields sit in modals (surface-3), where --fg-3 is under 4.5:1 in the dark theme. */
+/* --fg-2: fields sit in modals (surface-3), where --fg-3 is under 4.5:1 in dark. */
 .field-label {
   font-size: var(--t-sm);
   font-weight: 500;

@@ -52,7 +52,6 @@ func (w *run) nextSteps() {
 	w.printf("")
 	w.say("  ", "initwizard.summary.next_header")
 	steps := []string{i18n.Text("initwizard.summary.next_open")}
-	// Both flows bring their agents; only an install that never took one starts without any.
 	if w.cfg.Board == "" {
 		steps = append(steps, i18n.Text("initwizard.summary.next_agent"))
 	}

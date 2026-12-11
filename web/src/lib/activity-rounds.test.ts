@@ -65,7 +65,6 @@ function comment(over: Partial<KindedComment>): KindedComment {
   return { id: "c", created_at: "", body: "", source: "user", author: "ana", ...over };
 }
 
-// Dev, Testing, back to Dev (agent), Testing, a stop, a person sends it back with a reason, Dev.
 const events: StreamEvent[] = [
   entered("2026-10-01T10:00:00Z", "backlog", "dev"),
   entered("2026-10-01T11:00:00Z", "dev", "testing"),
@@ -310,7 +309,6 @@ describe("see in Activity", () => {
   const visits = stageVisits(events, ORDER);
 
   it("finds the visit a person's reason ended, else the one a comment was written in", () => {
-    // dec1 sent the task back from the second Testing visit (round 2, fourth visit).
     expect(visitForComment(visits, { id: "dec1", at: "2026-10-01T15:00:00Z" })).toEqual({
       key: "2:3",
       round: 2,
@@ -406,7 +404,6 @@ describe("what a run left", () => {
     const stop = rounds[0].visits[1].items.find((x) => x.kind === "stop");
     expect(stop?.event?.id).toBe("blk");
     expect(rounds[0].visits[1].stops).toBe(1);
-    // The typed stop comment already covers the event written next to it.
     const near: StreamEvent = { ...blocked, id: "blk2", created_at: "2026-10-01T14:01:00Z" };
     const again = buildRounds(input({ events: [...events, near] }), { system: false });
     expect(again[1].visits[1].items.filter((x) => x.kind === "stop")).toHaveLength(1);

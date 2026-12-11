@@ -1,6 +1,3 @@
-// The save section: where the case goes (feature, production, collections) once the replay
-// without the agent passed, and what it says after the save.
-
 import { locale, t } from "../../i18n";
 import { listOf } from "../format";
 import { listFeatures, type Feature } from "../tests-api";
@@ -18,19 +15,15 @@ const DAY_KEYS: Record<Preset["days"], string> = {
   mondays: "tests.new.save.days.mondays",
 };
 
-// 20:00 to 06:59.
 function nightTime(time: string): boolean {
   const h = Number(time.split(":")[0]);
   return Number.isFinite(h) && (h >= 20 || h < 7);
 }
 
-// A collection without an environment never runs (the seeded "Completa de noche" starts that way):
-// no sentence may promise its runs.
 function hasEnv(c: { environments: ProposedCollection["environments"] }): boolean {
   return (c.environments ?? []).length > 0;
 }
 
-// hint: the line under the collection's own name in the picker, which need not name it again.
 function runPart(
   c: Pick<ProposedCollection, "trigger" | "name" | "schedule_preset">,
   hint = false,
@@ -44,13 +37,9 @@ function runPart(
   return t("tests.new.save.preset", { days: t(DAY_KEYS[p.days]), time: p.time });
 }
 
-// Schedules first, then deploys, then the manual ones: "corre de noche y después de cada deploy".
 const TRIGGER_ORDER: Record<string, number> = { schedule: 0, deploy: 1, manual: 2 };
 const triggerRank = (trigger: string): number => TRIGGER_ORDER[trigger] ?? 3;
 
-// When the checked collections run the case: "corre de noche y después de cada deploy". Without
-// production, deploy collections drop out of the sentence, and so do collections without an
-// environment, which never run.
 export function describeRuns(
   collections: ReadonlyArray<
     Pick<ProposedCollection, "trigger" | "name" | "schedule_preset" | "checked" | "environments">
@@ -90,8 +79,6 @@ function nextRunText(iso: string, now: Date): string {
   return t("tests.new.save.run_day", { day, time });
 }
 
-// After the save: "Corre esta noche a las 03:00 y en el próximo deploy." A run without an
-// environment never happens, whatever its trigger.
 export function runsDoneText(runs: readonly SavedRun[], now: Date = new Date()): string {
   const parts: string[] = [];
   for (const r of runs) {
@@ -106,7 +93,6 @@ export function runsDoneText(runs: readonly SavedRun[], now: Date = new Date()):
     : t("tests.new.save.runs_none");
 }
 
-// The warning under "también en producción" against an unsafe proposal.
 export function unsafeText(reason: Proposal["safe_reason"] | undefined): string {
   const args = reason?.args ?? {};
   const s = (k: string) => (typeof args[k] === "string" ? args[k] : "");
@@ -130,7 +116,7 @@ export function unsafeText(reason: Proposal["safe_reason"] | undefined): string 
 
 export interface SaveChoice {
   featureId: string;
-  newFeature: string; // a name typed in the picker; wins over featureId
+  newFeature: string;
   featureName: string;
   prod: boolean;
   checked: Set<string>;
@@ -165,14 +151,12 @@ function lnk(attr: string, label: string, title: string, extra = ""): string {
 
 export interface SaveSectionOptions {
   projectId: string;
-  canSave: boolean; // a signed-in person with the developer role
+  canSave: boolean;
   blockedReason: string;
-  // True when the case is in the library: the owner then paints the done state over this element.
   onSave(body: SaveBody): Promise<boolean>;
   signal: AbortSignal;
 }
 
-// The section's markup and its pickers; render() repaints from the proposal and the choice.
 export class SaveSection {
   private proposal: Proposal | null = null;
   private choice: SaveChoice | null = null;
@@ -242,7 +226,6 @@ export class SaveSection {
     else void this.save();
   }
 
-  // Production on or off; deploy collections that are not locked follow it.
   private toggleProd(c: SaveChoice): void {
     c.prod = !c.prod;
     for (const x of this.proposal?.collections ?? []) {
@@ -275,7 +258,6 @@ export class SaveSection {
     openPicker(anchor, {
       label: t("tests.new.save.feature_picker"),
       search: t("tests.new.save.feature_search"),
-      // Wide enough for the search's placeholder: the anchor is one short feature name.
       width: "md",
       items,
       onSelect: (item) => {
@@ -329,14 +311,11 @@ export class SaveSection {
       saved = await this.o.onSave(saveBody(this.proposal, this.choice));
     } finally {
       this.busy = false;
-      // A saved case leaves the done state the owner painted here; only a failure shows the form again.
       if (!saved && !this.o.signal.aborted) this.render();
     }
   }
 }
 
-// runs is null when the page reopens a case saved before: the runs are not known any more. A case
-// archived since is not in the library any more: the line says so and the link opens its page.
 export function savedHTML(
   key: string,
   runs: readonly SavedRun[] | null,

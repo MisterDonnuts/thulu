@@ -1,6 +1,5 @@
 // Probe by launching: chromium.executablePath() is the full browser, but the image ships only the
-// headless shell.
-// Any other launch error is a broken install and fails instead of skipping.
+// headless shell. Any other launch error fails instead of skipping.
 
 import { chromium } from "playwright";
 

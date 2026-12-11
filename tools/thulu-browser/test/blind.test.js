@@ -1,4 +1,3 @@
-// A blind session and the accessibility scan, end to end over MCP.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import http from "node:http";
@@ -107,7 +106,6 @@ test("a blind session sees roles, names and states, and nothing of how the page 
     assert.match(await refused(tool, { session_id, code: "1" }), new RegExp(`${tool} is not available`));
   }
 
-  // The tester finds the cart through the page, then comes back by clicking the page's own link.
   await call("browser_click", { session_id, index: 1 });
   await call("browser_go_back", { session_id });
   await call("browser_click", { session_id, index: 1 });
@@ -122,7 +120,6 @@ test("a blind session sees roles, names and states, and nothing of how the page 
 });
 
 test("a blind tester keeps the page: a failed start retries, back from the first page stays put, a take hides its selectors", { skip }, async () => {
-  // The start URL did not answer: the only navigation is not used up.
   const failed = sessionOf(await call("browser_new_session", { blind: true }));
   const probe = http.createServer();
   const closed = await listen(probe);
@@ -136,7 +133,6 @@ test("a blind tester keeps the page: a failed start retries, back from the first
   const session_id = sessionOf(await call("browser_new_session", { blind: true }));
   await call("browser_navigate", { session_id, url: origin });
 
-  // Back from the first page would land on the blank tab, where a blind tester cannot navigate again.
   assert.match(await call("browser_go_back", { session_id }), /Nothing to go back to/);
   assert.match(await call("browser_get_state", { session_id }), /^Page: Shop /);
 

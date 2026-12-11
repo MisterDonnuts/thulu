@@ -309,7 +309,7 @@
         "secrets_name": "Secret name, e.g. 'GOOGLE_TEST_EMAIL': letters, digits and underscores.",
         "secrets_label": "What it is for, e.g. 'Email of the Google test account'.",
         "tried": "With verdict blocked: what you tried without the missing thing. none: nothing; simulated: you faked the missing part (a stubbed login, a URL opened directly); partial: you ran the steps up to where it stopped.",
-        "tried_result": "What that showed, in one sentence (at most 280 characters), e.g. 'With a faked login, /signup-email shows the email filled and disabled'.",
+        "tried_result": "What that showed, in one sentence (at most 280 characters), e.g. 'With a faked login, /signup shows the email filled and disabled'.",
         "writes_data": "True when running the case creates or changes real data (users, orders, emails): people are warned before they let it run."
       }
     },

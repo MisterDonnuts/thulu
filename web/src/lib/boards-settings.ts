@@ -210,7 +210,6 @@ export function mountBoardsSettings(signal: AbortSignal): void {
   const cards = byId("bs-cards");
   const listErr = byId("bs-list-error");
   const stagesOf = new Map<string, Stage[]>();
-  // The Workshop's flows, for the badge on a board installed from one; empty until they load.
   let flowEntries: WorkshopEntry[] = [];
 
   async function loadFlows() {
@@ -219,7 +218,7 @@ export function mountBoardsSettings(signal: AbortSignal): void {
       flowEntries = (await listWorkshop()).filter((e) => e.kind === "flow");
       renderCards();
     } catch {
-      // The badge is a nicety; the board list stands without it.
+      // The badge is optional.
     }
   }
 
@@ -837,7 +836,7 @@ export function mountBoardsSettings(signal: AbortSignal): void {
       if (colEd) renderColumns(colEd.editor.stages);
       colEd?.sync();
     } catch {
-      // Counts are a nicety; the columns themselves are already right.
+      // Counts are optional.
     }
   }
 
@@ -848,7 +847,6 @@ export function mountBoardsSettings(signal: AbortSignal): void {
   let saveTimer = 0;
   let saving: Promise<void> | null = null;
   let openPop: { type: string; kind: "icon" | "color" } | null = null;
-  // Types whose agent list is open: renderTypes redraws the rows and would fold it on each save.
   const openAgents = new Set<string>();
 
   const stageList = () => colEd?.editor.stages ?? [];
@@ -935,7 +933,6 @@ export function mountBoardsSettings(signal: AbortSignal): void {
       </div>`;
   }
 
-  // Per column, the agent tasks of this type run instead of the column's own.
   function typeAgentsHTML(tt: TaskType): string {
     const cols = typeAgentStages(stageList(), tt);
     if (cols.length === 0) return "";
@@ -1286,13 +1283,10 @@ export function mountBoardsSettings(signal: AbortSignal): void {
     }
   });
 
-  // Settings has no initKeyboard() cascade, so this section closes its own layers on Escape,
-  // topmost first.
   document.addEventListener(
     "keydown",
     (e) => {
       if (e.key !== "Escape" || !showsBoards()) return;
-      // bindMenu handles Escape for an open board menu before this listener runs.
       let closed = colEd?.escape() ?? false;
       if (!closed && newModal.isOpen()) {
         newModal.close();

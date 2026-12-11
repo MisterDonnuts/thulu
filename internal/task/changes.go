@@ -10,7 +10,6 @@ const (
 	ChangeDeleted ChangeKind = "task_deleted"
 )
 
-// Deliberately thin: consumers refetch over REST so only one code path produces the task shape.
 type Change struct {
 	Kind        ChangeKind `json:"kind"`
 	TaskID      string     `json:"task_id"`
@@ -30,8 +29,7 @@ func (s *Store) WithChangeBus(b *ChangeBus) *Store {
 	return s
 }
 
-// Call only after the write commits, or browsers refetch rows a rolled-back transaction never
-// changed.
+// Call only after the write commits, or browsers refetch rows a rolled-back transaction never changed.
 func (s *Store) notify(kind ChangeKind, t *Task) {
 	if s.changes == nil || t == nil {
 		return

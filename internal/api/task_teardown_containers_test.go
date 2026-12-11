@@ -73,8 +73,6 @@ func (f *subtaskReaperFake) ReapRun(_ context.Context, owner, inst string) error
 	return nil
 }
 
-// A subtask's runs work in its parent's sandbox, which outlives the subtask. Deleting the subtask
-// kills there what its runs left, by the task marker and by each stopped run's instance.
 func TestReapSubtaskInTargetsTheParentsSandbox(t *testing.T) {
 	f := &subtaskReaperFake{}
 	reapSubtaskIn(context.Background(), f, &task.Task{ID: "sub1", ParentID: "root1"}, []string{"dev-task-sub1-dev-1"})

@@ -1,5 +1,3 @@
-// Stack detection: which projects (a language plus the directory holding its manifest) the diff
-// touches, how each one builds, and which commands the repo already defines.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -8,7 +6,6 @@ import { langOf, tryJSON } from "./util.js";
 
 const PY_MARKERS = ["pyproject.toml", "setup.py", "setup.cfg", "requirements.txt"];
 
-// Manifests that make a change count for a project even though they are not source files.
 const MANIFESTS = new Set([
   "go.mod",
   "go.sum",
@@ -60,7 +57,6 @@ function hasRequirements(root, dir) {
   }
 }
 
-// The stack a file's language belongs to; js and ts share package.json.
 function stackFor(lang) {
   switch (lang) {
     case "go":
@@ -88,9 +84,6 @@ function manifestStack(name) {
   return ["java"];
 }
 
-// detectProjects maps every changed file to the nearest directory, walking up to the repo root,
-// whose manifest matches the file's language. A file no project claims (docs, CI yaml) maps to
-// none.
 export function detectProjects(root, changedPaths) {
   const byKey = new Map();
   for (const p of changedPaths) {
@@ -138,7 +131,7 @@ function describe(root, dir, stack) {
     const flat = found(["eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts"]);
     const legacy = found([".eslintrc", ".eslintrc.js", ".eslintrc.cjs", ".eslintrc.json", ".eslintrc.yml", ".eslintrc.yaml"]) || Boolean(pkg.eslintConfig);
     p.eslintConfig = flat || legacy;
-    // Only an .eslintrc: eslint 9 reads it with ESLINT_USE_FLAT_CONFIG=false, and refuses to run without it.
+    // eslint 9 refuses a legacy .eslintrc unless ESLINT_USE_FLAT_CONFIG=false.
     p.eslintLegacy = legacy && !flat;
     p.prettierConfig =
       [".prettierrc", ".prettierrc.json", ".prettierrc.js", ".prettierrc.cjs", ".prettierrc.mjs", ".prettierrc.yaml", ".prettierrc.yml", "prettier.config.js", "prettier.config.mjs", "prettier.config.cjs"].some(
@@ -176,8 +169,6 @@ function readSafe(p) {
   }
 }
 
-// repoCommands lists what the repo already defines for checking itself:
-// make/just targets and package.json scripts named like a gate.
 export function repoCommands(root) {
   const out = [];
   const make = readSafe(join(root, "Makefile"));
@@ -195,7 +186,6 @@ export function repoCommands(root) {
   return [...new Set(out)];
 }
 
-// declaredVersions reads the toolchain pins a repo carries.
 export function declaredVersions(root) {
   const v = {};
   const tv = readSafe(join(root, ".tool-versions"));

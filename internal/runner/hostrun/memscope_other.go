@@ -8,7 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Only Linux has systemd scopes: everywhere else the run's watcher holds the cap.
 type scopeSupport struct {
 	ok     bool
 	reason error

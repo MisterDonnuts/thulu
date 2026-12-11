@@ -12,9 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/mcp"
 )
 
-// An agent run reaches POST /evidence/environments/{id}/run only when its octopus-api grant names
-// evidence_batch_run. Against production the batch runs only the cases a person marked safe, even
-// if the request asked for every case, and it records the run's task.
 func TestRunKey_EvidenceBatchRunNamedTool(t *testing.T) {
 	srv, h, _ := evidenceServer(t)
 	ctx := t.Context()
@@ -84,7 +81,6 @@ func TestRunKey_EvidenceBatchRunNamedTool(t *testing.T) {
 		t.Fatalf("a run built a sandbox off its project: %d %s", w.Code, w.Body)
 	}
 
-	// The tool lets a run queue a batch; it does not let it judge a case safe.
 	if w = keyDo(t, h, http.MethodPatch, "/evidence/cases/EV-2", named, map[string]any{"safe_for_prod": true}); w.Code != http.StatusForbidden {
 		t.Fatalf("a run marked a case safe: %d %s", w.Code, w.Body)
 	}
@@ -98,7 +94,6 @@ func TestRunKey_EvidenceBatchRunNamedTool(t *testing.T) {
 	}
 }
 
-// release_environment names production too, by name, display name or the slug a deploy uses.
 func TestEvidenceEnvIsProduction_FollowsReleaseEnvironment(t *testing.T) {
 	srv, h := newIntegrationServer(t)
 	token, _ := mintWorkspaceUser(t, srv, "rel@test.com", "Rel")

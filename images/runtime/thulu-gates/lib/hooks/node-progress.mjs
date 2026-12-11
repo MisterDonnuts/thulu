@@ -1,7 +1,3 @@
-// node --test reporter that thulu-gates adds next to the project's own (through NODE_OPTIONS): one
-// JSON line per test that starts or ends, appended to $THULU_GATES_PROGRESS, so a run cut short
-// by a hang still says which test never finished. test:dequeue is the moment a test starts to run;
-// test:complete comes once per test whatever its outcome.
 
 import { appendFileSync } from "node:fs";
 import { relative } from "node:path";
@@ -13,12 +9,11 @@ function write(line) {
   try {
     appendFileSync(out, JSON.stringify(line) + "\n");
   } catch {
-    // the gate reads what it can
+    // The gate reads what it can.
   }
 }
 
 export default async function* progress(source) {
-  // Per file, the names of the tests open at each nesting level, to build the full name.
   const open = new Map();
   for await (const ev of source) {
     const d = ev.data;

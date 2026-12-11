@@ -1,6 +1,3 @@
-// The Pruebas landing: one card per project with tests, the ones that need attention first (the API
-// orders them by `score`), plus "Sin proyecto" when cases or collections have none.
-
 import { t } from "../../../i18n";
 import type { Notice, ProjectEntry, ProjectsResponse } from "../../tests-api";
 import { badgeHTML, type BadgeTone } from "../../ui/badge";
@@ -18,7 +15,6 @@ interface Attn {
 const num = (v: string | number | undefined): number => Number(v ?? 0) || 0;
 const str = (v: string | number | undefined): string => (v === undefined ? "" : String(v));
 
-// A notice's words, from a table of literal keys; an unknown kind is left out.
 export function attentionOf(n: Notice, hasLibrary: boolean): Attn | null {
   const a = n.args;
   switch (n.kind) {
@@ -46,7 +42,6 @@ export function attentionOf(n: Notice, hasLibrary: boolean): Attn | null {
   }
 }
 
-// "31/34 pasan" (ok when all pass) or a neutral "sin biblioteca".
 export function healthHTML(p: ProjectEntry): string {
   if (p.library_cases > 0) {
     const all = p.library_passing >= p.library_cases;
@@ -59,8 +54,6 @@ export function healthHTML(p: ProjectEntry): string {
   return badgeHTML(t("tests.projects.no_library"), "neutral", { shape: "pill" });
 }
 
-// The number sits in its own line above the label, so a label is a word without {count}: its
-// singular is picked here (es and en both say the singular for exactly 1).
 function statHTML(value: string, label: string): string {
   return `<div class="tp-pc-stat"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
 }

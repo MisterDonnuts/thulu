@@ -14,8 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/project"
 )
 
-// The author comes only from the credential, never the request body: a run key signs as its agent
-// run.
 func initScriptAuthor(ctx context.Context) (project.InitAuthor, error) {
 	a, err := auth.AuthorFromContext(ctx)
 	if err != nil {

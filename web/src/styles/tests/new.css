@@ -1,8 +1,3 @@
-/* Nuevo caso (Pruebas → Biblioteca → Nuevo caso). Prefix tnc-. A pre-screen card, then three
-   panels: the chat with the agent, its live browser and the case it films. Under 1240 px the case
-   panel becomes a tab next to the browser; under 820 px each panel is a tab. */
-
-/* Pre-screen */
 .tnc-pre-wrap {
   max-width: 600px;
   margin: var(--s-7) auto 0;
@@ -86,7 +81,6 @@
   color: var(--fg-3);
 }
 
-/* Casos sin terminar */
 .tnc-h2 {
   margin: 0 0 var(--s-2);
   font-size: var(--t-sm);
@@ -111,7 +105,6 @@
 .tnc-open-row + .tnc-open-row {
   border-top: 1px solid var(--line);
 }
-/* The title gives way; the env and the time stay whole. */
 .tnc-open-text {
   flex: 1;
   min-width: 0;
@@ -123,8 +116,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* The shared meta line (tp-meta) on one line: the dots are drawn by base.css, and the margin
-   holds the place of the first part's dot, between the title and the env. */
 .tnc-open-text .tnc-open-meta {
   flex: none;
   flex-wrap: nowrap;
@@ -139,7 +130,6 @@
   flex: none;
 }
 
-/* Live: top line, tabs and the three panels */
 .tnc-top {
   display: flex;
   align-items: baseline;
@@ -166,10 +156,8 @@
 .tnc-tabs .tnc-only-narrow {
   display: none;
 }
-/* The card's surface without its padding: the panels run edge to edge, with full-height dividers.
-   --tnc-fit is the window height under the page head, less the page's bottom padding, measured by
-   live.ts. The floor only matters on very short windows, where the page scrolls instead of
-   squeezing the panels; it stays under the fit of a 1280x720 or 1024x768 window. */
+/* --tnc-fit is the window height under the page head, measured by live.ts; the fallback only
+   applies until it is set. */
 .tnc-grid {
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr) 320px;
@@ -190,8 +178,6 @@
   border-left: 1px solid var(--line);
 }
 
-/* The chat as two people talking: the turn's working line, its loading stand-in and its footer
-   stay out. The bar over the browser says the agent is busy and has Pausar. */
 .tnc-chat .cx-feed-plain .cx-working,
 .tnc-chat .cx-feed-plain .cx-loading,
 .tnc-chat .cx-feed-plain .cx-foot {
@@ -201,7 +187,6 @@
   margin: var(--s-3);
 }
 
-/* Bar over the browser */
 .tnc-bar {
   display: flex;
   align-items: center;
@@ -242,7 +227,6 @@
   }
 }
 
-/* The live browser */
 .tnc-vp {
   flex: 1;
   min-height: 0;
@@ -320,7 +304,6 @@
   display: none;
 }
 
-/* The case being built */
 .tnc-case-body {
   flex: 1;
   min-height: 0;
@@ -404,7 +387,6 @@
   color: var(--ok);
 }
 
-/* Save section */
 .tnc-save {
   flex: none;
   display: flex;

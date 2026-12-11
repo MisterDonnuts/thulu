@@ -36,8 +36,8 @@ func (d dockerRunBrowser) CreateContainer(
 	return d.ContainerCreate(ctx, cfg, hcfg, nil, nil, name)
 }
 
-// Pull before the agent starts: the browser starts after it (joins its network namespace) and a
-// first Chromium pull takes minutes, long enough for the agent to give up or exit.
+// Pull before the agent starts: the browser starts after it and a first Chromium pull can take long
+// enough for the agent to give up.
 func (l *taskLauncher) pullRunBrowserImage(ctx context.Context, env map[string]string) error {
 	if !l.srv.browser.PerRun() || !browserrun.Startable(env) {
 		return nil
@@ -53,8 +53,6 @@ func ensureRunBrowserImage(ctx context.Context, api imageref.DockerImages, cfg b
 	return nil
 }
 
-// Starts after the agent, whose network namespace it joins; on failure the agent is removed, since
-// it would wait forever for its browser.
 func (l *taskLauncher) attachRunBrowser(ctx context.Context, agentID string, env map[string]string) error {
 	if !l.srv.browser.PerRun() || !browserrun.Startable(env) {
 		return nil
@@ -79,16 +77,15 @@ func (s *Server) wireBrowser(mcpFwd *mcp.Forwarder) {
 }
 
 const (
-	// Chromium runs a few hundred threads across its browser, GPU and renderer processes.
 	runBrowserPids = 1024
-	// Docker's 64MB /dev/shm default crashes Chromium tabs on any real page.
+	// Docker's 64MB /dev/shm default crashes Chromium tabs on real pages.
 	runBrowserShm      = 1 << 30
 	runBrowserTmpfs    = "rw,nosuid,nodev,size=1g" //i18n:ignore tmpfs mount options
 	runBrowserRestarts = 3
 )
 
-// Must not carry the thulu.agent label, or the watcher and reconcile scan take it for a run.
-// From the agent's env it takes only the daemon URL, the run key and the granted tools.
+// Must not carry the thulu.agent label, or the watcher and reconcile take it for a run. From the
+// agent's env it takes only the daemon URL, the run key and the granted tools.
 func startRunBrowser(ctx context.Context, api runBrowserDocker, cfg browserrun.Config, agentID string, env map[string]string) (string, error) {
 	if err := ensureRunBrowserImage(ctx, api, cfg); err != nil {
 		return "", err

@@ -207,9 +207,9 @@ fi
 aws_() { aws "${AWS_ARGS[@]+"${AWS_ARGS[@]}"}" "$@"; }
 
 # Resource "*": cloudwatch:GetMetricData and logs:GetQueryResults support no resource-level
-# permissions. Actions must be exactly the calls tools/thulu-cloud/server.js makes.
-# apigateway:GET is required: Lambda's Errors metric misses handled 500s and 4xx rejected before the
-# function runs.
+# permissions. Actions must be exactly the calls tools/thulu-cloud/server.js makes; apigateway:GET
+# is needed because Lambda's Errors metric misses handled 500s and 4xx rejected before the function
+# runs.
 # i18n-ignore an IAM policy document, not a message
 POLICY_STATEMENTS='
     { "Sid": "OctopusMetrics", "Effect": "Allow",
@@ -236,8 +236,8 @@ POLICY_STATEMENTS='
       ] }'
 
 # Capability discovery simulates this key's permissions (internal/credentials/provider_aws.go);
-# without this action nothing is discovered,
-# and an undiscovered credential is treated as capable of everything.
+# without this action nothing is discovered, and an undiscovered credential is treated as capable of
+# everything.
 if [ "$INTROSPECTION" = 1 ]; then
   # i18n-ignore an IAM policy document, not a message
   POLICY_STATEMENTS="${POLICY_STATEMENTS},
@@ -262,8 +262,6 @@ trap 'rm -f "$TMP_POLICY"' EXIT
 printf '%s' "$POLICY_DOC" > "$TMP_POLICY"
 
 if aws_ iam get-policy --policy-arn "$POLICY_ARN" >/dev/null 2>&1; then
-  # Publish a new version instead of reusing, so re-running picks up permissions thulu-cloud gained
-  # since.
   echo "==> $(msg cloud_credentials.aws.policy_exists policy "$IAM_POLICY")"
   # AWS caps a managed policy at five versions; delete the oldest non-default first.
   VERSIONS=$(aws_ iam list-policy-versions --policy-arn "$POLICY_ARN" \
@@ -305,8 +303,6 @@ trap 'rm -f "$TMP_POLICY" "$RAW_KEY"' EXIT
 
 ( umask 077; aws_ iam create-access-key --user-name "$IAM_USER" > "$RAW_KEY" )
 
-# created_at reads the key's CreateDate, which is not secret, so the header can
-# be rendered here in the reader's language.
 created_at() {
   if [ "$JSON_TOOL" = node ]; then
     # i18n-ignore JavaScript, not a message
@@ -325,9 +321,6 @@ sys.stdout.write(k.get("CreateDate") or "")
   fi
 }
 
-# render_keyfile writes the header it is given and then the two fields, named
-# as the credential form names them. It exits 1 when the AWS response carries
-# no AccessKey block.
 render_keyfile() {
   if [ "$JSON_TOOL" = node ]; then
     # i18n-ignore JavaScript, not a message

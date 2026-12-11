@@ -73,7 +73,6 @@ func (s *Service) startSandbox(ctx context.Context, b *Batch) {
 	owner := s.Sandbox.Owner(b.ID)
 	abandon := func() {
 		s.stopSandbox(owner, b.ID)
-		// No runner closes a batch canceled before it got one.
 		logx.Warn(s.Store.finishCanceled(bg, b.ID), "evidence.log.close_failed", "batch", b.ID)
 		s.release(b.ID)
 		s.Kick()
@@ -93,8 +92,6 @@ func (s *Service) startSandbox(ctx context.Context, b *Batch) {
 		}})
 	if err != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
-			// The cancel already closed the batch, or the daemon is stopping and the next boot
-			// closes it; only the sandbox is left.
 			abandon()
 			return
 		}

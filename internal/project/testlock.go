@@ -10,7 +10,6 @@ import (
 // What the locked-tests check reads from a task's worktree on the daemon host. Commits are full or
 // abbreviated SHAs the daemon recorded itself, never agent input.
 
-// The worktree's HEAD commit.
 func (s *Store) WorktreeHead(ctx context.Context, projectID, taskID string) (string, error) {
 	w, err := s.hostWorktreeGit(ctx, projectID, taskID)
 	if err != nil {
@@ -23,8 +22,6 @@ func (s *Store) WorktreeHead(ctx context.Context, projectID, taskID string) (str
 	return strings.TrimSpace(out), nil
 }
 
-// The commit origin/<default> points at in the worktree's repo, or the local default branch when
-// there is no remote-tracking ref. "" when neither resolves.
 func (s *Store) WorktreeDefaultCommit(ctx context.Context, projectID, taskID string) string {
 	w, err := s.hostWorktreeGit(ctx, projectID, taskID)
 	if err != nil {
@@ -33,13 +30,10 @@ func (s *Store) WorktreeDefaultCommit(ctx context.Context, projectID, taskID str
 	return defaultCommit(w.Exec, w.Dir, w.DefaultBranch)
 }
 
-// What defaultCommit needs of an executor: the worktree's GitExec and the diff's deadline-bound one.
 type gitOutputter interface {
 	Output(dir string, args ...string) (string, error)
 }
 
-// The commit origin/<branch> points at, else the local <branch>; "" when neither resolves or the
-// name is not a valid branch.
 func defaultCommit(g gitOutputter, dir, branch string) string {
 	if ValidateBranchName(branch) != nil {
 		return ""
@@ -52,8 +46,6 @@ func defaultCommit(g gitOutputter, dir, branch string) string {
 	return ""
 }
 
-// Paths that differ between two commits, a rename counted as a delete plus an add. from "" means
-// the merge base of to and the default branch.
 func (s *Store) WorktreeChangedFiles(ctx context.Context, projectID, taskID, from, to string) ([]string, error) {
 	w, err := s.hostWorktreeGit(ctx, projectID, taskID)
 	if err != nil {
@@ -86,7 +78,6 @@ func (s *Store) WorktreeChangedFiles(ctx context.Context, projectID, taskID, fro
 	return paths, nil
 }
 
-// The git blob of each path at the commit; a path missing there maps to "".
 func (s *Store) WorktreeBlobs(ctx context.Context, projectID, taskID, commit string, paths []string) (map[string]string, error) {
 	out := make(map[string]string, len(paths))
 	for _, p := range paths {
@@ -107,8 +98,6 @@ func (s *Store) WorktreeBlobs(ctx context.Context, projectID, taskID, commit str
 	return out, nil
 }
 
-// Every file at the commit that is one of the paths or sits under one of them, with its blob. A
-// directory in paths stands for the files it holds at that commit.
 func (s *Store) WorktreeFilesUnder(ctx context.Context, projectID, taskID, commit string, paths []string) (map[string]string, error) {
 	if len(paths) == 0 {
 		return map[string]string{}, nil
@@ -134,7 +123,6 @@ func (s *Store) treeBlobs(ctx context.Context, projectID, taskID, commit string,
 	}
 	out := map[string]string{}
 	for _, entry := range strings.Split(raw, "\x00") {
-		// "<mode> <type> <sha>\t<path>"
 		meta, path, ok := strings.Cut(entry, "\t")
 		if !ok {
 			continue
@@ -148,8 +136,6 @@ func (s *Store) treeBlobs(ctx context.Context, projectID, taskID, commit string,
 	return out, nil
 }
 
-// The merge base of two commits in the worktree's repo; "" when either does not resolve or they
-// share no history.
 func (s *Store) WorktreeMergeBase(ctx context.Context, projectID, taskID, a, b string) string {
 	if !commitish(a) || !commitish(b) {
 		return ""
@@ -165,8 +151,6 @@ func (s *Store) WorktreeMergeBase(ctx context.Context, projectID, taskID, a, b s
 	return strings.TrimSpace(out)
 }
 
-// Where the task branch left the default branch: the merge base of the worktree's HEAD and
-// origin/<default>. "" without a worktree or a default branch.
 func (s *Store) WorktreeBase(ctx context.Context, projectID, taskID string) string {
 	def := s.WorktreeDefaultCommit(ctx, projectID, taskID)
 	if def == "" {

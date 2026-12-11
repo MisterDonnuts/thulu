@@ -277,7 +277,6 @@ func TestIntegration_Events_StreamIsOwnerBound(t *testing.T) {
 
 	resp := postTopics(t, ts, tokenB, a.id, "subscribe", []string{"chat"})
 	defer resp.Body.Close()
-	// 404, not 403: a foreign stream must look like a missing one so ids can't be probed.
 	if resp.StatusCode != http.StatusNotFound {
 		t.Errorf("foreign subscribe = %d, want 404", resp.StatusCode)
 	}
@@ -573,8 +572,6 @@ func waitFor(t *testing.T, within time.Duration, cond func() bool) {
 	t.Fatalf("condition still false after %s", within)
 }
 
-// Workspace keys carry no run scope; an owner built from run scope alone made every such key, in
-// every tenant, the same owner.
 func TestIntegration_Events_StreamIsBoundToTheKeyThatOpenedIt(t *testing.T) {
 	srv, h := newIntegrationServer(t)
 	_, wsA := mintWorkspaceUser(t, srv, "own-key-a@test.com", "OwnKeyA")

@@ -12,8 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Who asks, as task.MayAddSkips reads it: the author from the credential and, for a run key, the
-// task and stage its run works on.
 func skipActorOf(r *http.Request, author auth.Author) task.SkipActor {
 	scope := auth.APIKeyRunScope(r.Context())
 	return task.SkipActor{
@@ -27,8 +25,6 @@ type addStageSkipRequest struct {
 	Reason string     `json:"reason"`
 }
 
-// POST /tasks/{id}/stage-skips: a person, a delegated chat, or the refinement stage's agent while it
-// runs, skips a column of the task. Every other agent gets a 403 and nothing changes.
 func (s *Server) handleAddStageSkip(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.taskForCaller(w, r, r.PathValue("id"))
 	if !ok {
@@ -52,7 +48,6 @@ func (s *Server) handleAddStageSkip(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, 0, res.Refused[0].Err)
 		return
 	}
-	// Nothing added when a person already skips the column: their entry stands.
 	skip, _ := res.Task.StageSkip(req.Stage)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"task_id": t.ID, "skip": skip, "stage_skips": res.Task.StageSkips,
@@ -63,8 +58,6 @@ type removeStageSkipRequest struct {
 	Reason string `json:"reason"`
 }
 
-// POST /tasks/{id}/stage-skips/{stage}/remove: an agent whose run works on the task, or a person,
-// makes a skipped column run again. A column the task already passed sends it back there.
 func (s *Server) handleRemoveStageSkip(w http.ResponseWriter, r *http.Request) {
 	if s.taskDispatcher == nil {
 		writeErrKey(w, r, http.StatusServiceUnavailable, "api.server.errors.dispatcher_unavailable")
@@ -98,9 +91,6 @@ func (s *Server) handleRemoveStageSkip(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// The columns this task skips, for every stage's agent and for the auditor: a later stage whose
-// work makes one of them necessary removes the skip. The auditor of the refinement stage also
-// learns the risk the spec gave, since skipping on a risky change is what it must question.
 func (s *Server) writeBriefSkips(ctx context.Context, b *strings.Builder, t *task.Task, audit bool) {
 	reg := s.stagesFor(t)
 	cur, _ := reg.Get(t.Stage)
@@ -134,7 +124,6 @@ func (s *Server) writeBriefSkips(ctx context.Context, b *strings.Builder, t *tas
 	b.WriteString(i18n.Text("api.tasks.prompts.brief_skips_remove_hint"))
 }
 
-// For the stage that writes flags.yaml: which later columns its `skip:` may name, and which never.
 func writeBriefSkippable(b *strings.Builder, stages []types.StageInfo, from types.StageInfo) {
 	var skippable, never []string
 	for i := range stages {

@@ -32,8 +32,6 @@ type rotateAPIKeyRequest struct {
 	GraceHours *int `json:"grace_hours"`
 }
 
-// The old key is retired by moving its expiry, not a scheduled revoke: the middleware already
-// refuses expired keys.
 func (h *Handler) handleRotateAPIKey(w http.ResponseWriter, r *http.Request) {
 	if !h.isAdminOrAPIKey(r) {
 		apperr.WriteJSON(w, r, http.StatusForbidden, apperr.Forbidden("auth.errors.admin_or_key_required"))

@@ -169,7 +169,6 @@ func TestDelegatedChatKeyCapsAtTheDelegatorsRole(t *testing.T) {
 	if err != nil || meta.Role != auth.RoleDeveloper || slices.Contains(meta.Permissions, auth.PermFlowsWrite) {
 		t.Errorf("undelegated chat key = %+v (%v), want developer without flows:write", meta, err)
 	}
-	// A task run's key stays developer even when its row would say more.
 	if got := (auth.RunScope{TaskID: "t1", Agent: "dev", DelegatedBy: "cap-owner@test.com"}).RoleCeiling(); got != auth.RoleDeveloper {
 		t.Errorf("task run ceiling = %s, want developer", got)
 	}

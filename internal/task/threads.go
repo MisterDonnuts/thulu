@@ -21,8 +21,6 @@ type Thread struct {
 	Replies []Comment
 }
 
-// comments must be oldest first, as ListComments returns them; a reply seen before its root becomes
-// a root.
 func Threads(comments []Comment) []Thread {
 	threads := make([]Thread, 0, len(comments))
 	at := make(map[string]int, len(comments))

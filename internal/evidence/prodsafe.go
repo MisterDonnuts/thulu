@@ -5,7 +5,6 @@ import (
 	"sort"
 )
 
-// Why a recording is or is not proposed as safe to replay against production.
 const (
 	ProdSafeReadOnly       = "read_only"
 	ProdSafeWrites         = "writes"
@@ -19,9 +18,6 @@ type ProdSafeVerdict struct {
 	Args map[string]any `json:"args"`
 }
 
-// ProdSafe proposes whether a take may replay against production: a step marked side_effect (or a
-// take marked changes_data) says no; then it must have passed at least once; then the passed runs
-// must have written nothing.
 func ProdSafe(take json.RawMessage, runs []*Run) ProdSafeVerdict {
 	if v, ok := sideEffectVerdict(parseTakeSteps(take)); ok {
 		return v
@@ -51,7 +47,6 @@ func ProdSafe(take json.RawMessage, runs []*Run) ProdSafeVerdict {
 	}}
 }
 
-// sideEffectVerdict says no when a step is marked side_effect or the take changes_data.
 func sideEffectVerdict(t takeSteps) (ProdSafeVerdict, bool) {
 	for _, st := range t.Steps {
 		if st.SideEffect {
@@ -70,7 +65,6 @@ func sideEffectVerdict(t takeSteps) (ProdSafeVerdict, bool) {
 
 type writeKey struct{ method, path string }
 
-// passedWrites sums the writes of the passed runs; passed says whether any run passed.
 func passedWrites(runs []*Run) (counts map[writeKey]int, passed bool) {
 	counts = map[writeKey]int{}
 	for _, r := range runs {

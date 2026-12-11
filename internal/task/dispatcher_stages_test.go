@@ -226,8 +226,6 @@ func TestTaskInDeletedStageIsInert(t *testing.T) {
 	}
 }
 
-// KickbackDefault on customBoard is verify itself; the auditor used to "send back" a task to the
-// stage it was in. With no earlier stage but the initial one, the task now blocks instead.
 func TestAuditorKickBackWithNoEarlierStageBlocks(t *testing.T) {
 	d, store := newStageTestDispatcher(t, customBoard())
 	tk := &Task{WorkspaceID: testWS, Title: "x", Stage: "verify"}

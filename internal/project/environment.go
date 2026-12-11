@@ -21,14 +21,13 @@ type Environment struct {
 	DisplayName string `json:"display_name,omitempty"`
 	// Environments sharing (workspace, system, name) are one deployment seen from different repos;
 	// empty means standalone.
-	System    string            `json:"system,omitempty"`
-	Provider  string            `json:"provider"`
-	Region    string            `json:"region,omitempty"`
-	Account   string            `json:"account,omitempty"`
-	Selectors map[string]string `json:"selectors,omitempty"`
-	// A flag rather than name == "prod": the naming convention is the user's.
-	IsProduction bool   `json:"is_production"`
-	URL          string `json:"url,omitempty"`
+	System       string            `json:"system,omitempty"`
+	Provider     string            `json:"provider"`
+	Region       string            `json:"region,omitempty"`
+	Account      string            `json:"account,omitempty"`
+	Selectors    map[string]string `json:"selectors,omitempty"`
+	IsProduction bool              `json:"is_production"`
+	URL          string            `json:"url,omitempty"`
 
 	HasCredential bool `json:"has_credential"`
 
@@ -263,7 +262,6 @@ func scanEnvironment(r envScanner) (*Environment, error) {
 	}
 	if sel != "" && sel != "{}" {
 		if err := json.Unmarshal([]byte(sel), &e.Selectors); err != nil {
-			// A corrupt selectors blob degrades to no selectors instead of failing the whole list.
 			e.Selectors = nil
 		}
 	}

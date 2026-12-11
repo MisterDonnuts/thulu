@@ -90,7 +90,6 @@ export async function getRecordingSecret(name) {
   throw new Error(t("errors.secret_unreadable", { name }));
 }
 
-// featureName: the agent's proposal for the case's feature in a new-case recording.
 export async function saveRecordingTake(take, { featureName } = {}) {
   return call("PUT", "/evidence/recording/take", {
     headers: { "Content-Type": "application/json" },

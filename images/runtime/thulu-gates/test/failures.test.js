@@ -1,6 +1,3 @@
-// Ways a check could read a failure as a pass, or flag what is not the task's code: a tool that
-// dies without a report, a report left by a previous run, the tool's own output inside the repo,
-// a missing cargo subcommand, a private module.
 
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, lstatSync } from "node:fs";
@@ -39,7 +36,6 @@ function reportPath(args) {
 test("gitleaks dying without a report, or logging a git error, is an error and not a clean scan", async (t) => {
   const repo = makeRepo({ "README.md": "x\n" }, t);
   repo.commit({ "app.js": "export const a = 1;\n" });
-  // A broken .gitleaks.toml: gitleaks logs FTL and exits 1, the same code as "leaks found".
   const fatal = await gates(repo, {
     args: ["--only", "secrets"],
     handlers: { gitleaks: (args) => (args[0] === "version" ? { stdout: "8.30.1\n" } : { code: 1, stderr: "FTL unable to load gitleaks config\n" }) },
@@ -50,7 +46,6 @@ test("gitleaks dying without a report, or logging a git error, is an error and n
   assert.equal(fatal.check("secrets").status, "error");
   assert.match(fatal.check("secrets").summary, /unable to load gitleaks config/);
 
-  // A git error inside gitleaks: it still writes an empty report and exits 0.
   const gitErr = await gates(repo, {
     args: ["--only", "secrets"],
     handlers: {
@@ -200,7 +195,6 @@ test("a private Go module is not a phantom: GOPRIVATE from go env, or a go.sum e
     "go.sum": "git.acme.test/team/util v0.3.0 h1:abc=\ngit.acme.test/team/util v0.3.0/go.mod h1:def=\n",
   });
   const go = (args) => (args[0] === "env" ? { stdout: "corp.example/*\n\n" } : args[0] === "version" ? { stdout: "go version go1.26.3\n" } : { code: 0 });
-  // proxy.golang.org answers 410 for modules it cannot fetch.
   const fetch = async () => jsonResponse(410, "not found");
   const r = await gates(repo, { args: ["--only", "phantom_deps"], handlers: { go }, tools: ["go"], fetch, out: outDir(t) });
   assert.equal(r.code, 0, JSON.stringify(r.check("phantom_deps")));

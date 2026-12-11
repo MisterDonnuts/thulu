@@ -75,7 +75,6 @@ function expandFlow(step, library, outerParams, trail, where, problems) {
 export function compileSteps(steps, library) {
   const problems = [];
   const out = compileList(steps, library, {}, [], problems);
-  // Substitution can break a step (an empty target), so the compiled list is validated again.
   out.forEach((s, i) => {
     const r = stepSchema.safeParse(s);
     if (!r.success) {

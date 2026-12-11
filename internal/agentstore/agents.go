@@ -23,8 +23,8 @@ type Agent struct {
 	DisabledAt *time.Time `json:"disabled_at,omitempty"`
 }
 
-// Agents are disabled, never deleted: tasks store the agent name per stage, and a deleted row
-// would dangle every historical task and break run bundles still in flight.
+// Agents are disabled, never deleted: tasks store the agent name per stage and in-flight run
+// bundles reference it.
 func (a Agent) Disabled() bool { return a.DisabledAt != nil }
 
 func (s *Store) PutAgent(ctx context.Context, tenant string, a Agent, actor string) (Agent, error) {
@@ -114,8 +114,6 @@ func (s *Store) retiredName(ctx context.Context, tenant, name string) (bool, err
 	return true, nil
 }
 
-// Files go through DeleteFile so the old prompts stay in the history; the origin must go too,
-// or the Workshop treats the new agent as a copy of the old one's catalog entry.
 func (t *Tx) resetRetiredAgent(tenant, name, actor string) error {
 	paths, err := dbpkg.CollectStrings(t.ctx, t.tx,
 		`SELECT path FROM content_files WHERE tenant_id = ? AND kind = ? AND owner = ? ORDER BY path`,
@@ -195,8 +193,8 @@ func (s *Store) GetAgent(ctx context.Context, tenant, name string) (Agent, error
 	return a, nil
 }
 
-// Includes every tenant and disabled agents: the janitor must keep a local-only image an agent
-// may run again, since it could not be pulled back.
+// Includes every tenant and disabled agents: the janitor must keep a local-only image an agent may
+// run again, since it cannot be pulled back.
 func (s *Store) Images(ctx context.Context) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT image FROM agents WHERE image <> ''`)
 	if err != nil {
@@ -293,7 +291,6 @@ func marshalAgent(a Agent) (agentCols, error) {
 		b, err = json.Marshal(v)
 		return b
 	}
-	// The columns are NOT NULL: encode nil slices/maps as empty JSON, never null.
 	c.supportedEngines = enc(nonNilStrings(a.SupportedEngines))
 	c.validStages = enc(nonNilStages(a.ValidStages))
 	c.turns = enc(nonNilStringMap(a.TurnsByStage))
@@ -348,7 +345,6 @@ func scanAgent(sc rowScanner) (Agent, error) {
 	if a.SkillsByStage != nil {
 		a.SkillsByStage, a.SystemSkillsOff = splitSkillsColumn(a.SkillsByStage)
 	}
-	// Policies stored in the earlier shape must load as off (see TokenOptimizer.OrOff).
 	a.TokenOptimizer = a.TokenOptimizer.OrOff()
 	if len(auditor) > 0 && string(auditor) != "null" {
 		var spec types.AuditorSpec
@@ -398,10 +394,8 @@ func nonNilSliceMap(v map[string][]string) map[string][]string {
 	return v
 }
 
-// Keys in skills_by_stage holding SystemSkillsOff, so the setting needed no migration. Stage ids
-// are
-// [a-z0-9_] (types.ValidStageID), so no stage can start with "!"; an older daemon reads these as
-// grants for a nonexistent stage, which is harmless.
+// SystemSkillsOff lives in skills_by_stage under this prefix. Stage ids are [a-z0-9_]
+// (types.ValidStageID), so no stage can start with "!".
 const systemOffKeyPrefix = "!system_off:"
 
 func skillsColumn(granted, off map[string][]string) map[string][]string {

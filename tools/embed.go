@@ -1,16 +1,7 @@
-// Package tools carries the descriptors and manuals of the MCP servers that
-// ship with Thulu — tool.yaml and skill.md of each — as data inside the
-// daemon binary.
+// Package tools embeds the tool.yaml and skill.md of each MCP server shipped with Thulu.
 //
-// Without them no install has the descriptors: the daemon image copies no
-// tools/ directory and the agent store holds only what an operator imported.
-// Embedding the files here keeps a single source of truth: the copy in the
-// binary is these files, not a generated duplicate.
-//
-// The patterns name each file. A directory pattern would sweep in
-// node_modules/ of whoever ran npm install in a server's directory, and a glob
-// over */tool.yaml would ship any scratch server someone dropped next to them.
-// embed_test.go checks that every server directory with a tool.yaml is listed.
+// The patterns name each file: a directory pattern would sweep in node_modules/, and a glob over
+// */tool.yaml would ship any scratch server. embed_test.go checks every server is listed.
 package tools
 
 import (
@@ -26,15 +17,12 @@ import (
 //go:embed octopus-api/tool.yaml
 var native embed.FS
 
-// Native returns the shipped servers' files, one directory per server:
-// <name>/tool.yaml, and <name>/skill.md when the server has a manual.
-// octopus-api has none: the system skills with `mcp: octopus-api` teach it.
+// Native returns the shipped servers' tool.yaml and skill.md files, one directory per server.
 func Native() fs.FS { return native }
 
 //go:embed thulu-github/github-proxy.json
 var githubProxy []byte
 
-// GithubProxyManifest is thulu-github's call table: each REST route and GraphQL document the
-// server sends, with the tools that send it. thulu-github reads the same file, and the daemon's
-// GitHub proxy forwards nothing outside it.
+// GithubProxyManifest is thulu-github's call table, the only calls the daemon's GitHub proxy
+// forwards.
 func GithubProxyManifest() []byte { return githubProxy }

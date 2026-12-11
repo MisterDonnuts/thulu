@@ -202,7 +202,6 @@ func (c *Catalog) Select(refs []Ref) (*Set, error) {
 	return out, nil
 }
 
-// A flow brings the agents it assigns, which bring their skills in Select's loop.
 func (c *Catalog) expandFlows(out *Set, refs []Ref) ([]Ref, error) {
 	rest := make([]Ref, 0, len(refs))
 	for _, r := range refs {

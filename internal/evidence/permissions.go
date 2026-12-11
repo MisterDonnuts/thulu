@@ -1,7 +1,6 @@
 package evidence
 
-// The API's refusals and the UI's disabled controls both come from these functions so they never
-// disagree.
+// The API's refusals and the UI's disabled controls both come from these functions.
 
 // Must match auth.Role's values.
 const (
@@ -152,7 +151,6 @@ const (
 	ReasonPerson = "person"
 )
 
-// CollectionPermissions: writers edit and run; deleting also needs a signed-in person.
 func CollectionPermissions(role string, person bool) CollectionCan {
 	if !isWriter(role) {
 		return CollectionCan{Edit: denied(ReasonViewer), Delete: denied(ReasonViewer), Run: denied(ReasonViewer)}

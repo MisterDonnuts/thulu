@@ -15,19 +15,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// The reconciler covers what webhooks miss: Docker installs with no public URL, personal tokens
-// without the App, lost deliveries. It reads only the PRs of tasks waiting between the stage that
-// opened them and the merge_target stage, one GET per PR.
 const (
-	prReconcileFirst = 2 * time.Minute
-	prReconcileEvery = 10 * time.Minute
-	// A repository whose webhook arrived this recently is left to its webhooks.
+	prReconcileFirst     = 2 * time.Minute
+	prReconcileEvery     = 10 * time.Minute
 	prReconcileHookQuiet = 30 * time.Minute
-	// GitHub reads per round, across every workspace: 6 rounds an hour stay far under the 5000
-	// requests an installation gets.
-	prReconcileReads = 60
-	// How long a PR closed without merging, or merged into another branch, goes unread.
-	prReconcileSilence = 24 * time.Hour
+	prReconcileReads     = 60
+	prReconcileSilence   = 24 * time.Hour
 )
 
 type reconcileStats struct {
@@ -109,7 +102,6 @@ func (s *Server) reconcileTask(ctx context.Context, t *task.Task, budget *int, n
 	}
 }
 
-// The task sits between the first stage that opens a PR and its board's merge_target stage.
 func (s *Server) waitingForMerge(t *task.Task) bool {
 	if t.ArchivedAt != nil || t.IsSubtask() {
 		return false
@@ -124,13 +116,11 @@ func (s *Server) waitingForMerge(t *task.Task) bool {
 	return known && !cur.Terminal && cur.Position < tgt.Position && afterPROpening(reg, cur)
 }
 
-// reconcilePR reads one PR and reports whether it found it merged.
 func (s *Server) reconcilePR(ctx context.Context, t *task.Task, projectID, url string, budget *int, now time.Time) bool {
 	owner, repo, number, ok := ghrest.ParsePRURL(url)
 	if !ok || s.prMerges.silenced(url, now) || s.prMerges.hookedSince(owner+"/"+repo, now.Add(-prReconcileHookQuiet)) {
 		return false
 	}
-	// Never spend one workspace's credential on a PR URL another workspace's task carries.
 	if p, err := s.projectStore.Get(ctx, projectID); err != nil || (p.WorkspaceID != "" && p.WorkspaceID != t.WorkspaceID) {
 		return false
 	}
@@ -149,7 +139,6 @@ func (s *Server) reconcilePR(ctx context.Context, t *task.Task, projectID, url s
 	}
 	switch {
 	case pr.Merged:
-		// Nothing about these changes on its own: a merge into another branch, or of another head.
 		out := s.prMergedFromAPI(ctx, t, projectID, pr, "", mergeSourceReconcile)
 		if out == mergeOtherBranch || out == mergeOtherHead {
 			s.prMerges.silence(url, now.Add(prReconcileSilence))
@@ -161,11 +150,9 @@ func (s *Server) reconcilePR(ctx context.Context, t *task.Task, projectID, url s
 	return false
 }
 
-// Whether the task's last merge came after it entered its stage, and who merged. A person who moves
-// a merged task back on purpose entered the stage after the merge, and the reconciler leaves it there.
-// The board's own auto-advance out of a stage after the PR opened does not count: the run a merge
-// waited for there ends by moving the task on, and that move must not swallow the merge. One out of
-// an earlier stage does: the merge came ahead of the flow and stays recorded only.
+// A person who moves a merged task back entered the stage after the merge, and the reconciler
+// leaves it there. The board's own auto-advance after the PR opened does not count; one out of an
+// earlier stage does.
 func (s *Server) mergedSinceEntered(ctx context.Context, t *task.Task) (by string, ok bool) {
 	events, err := s.taskStore.ListEvents(ctx, t.ID)
 	if err != nil {
@@ -183,7 +170,6 @@ func (s *Server) mergedSinceEntered(ctx context.Context, t *task.Task) (by strin
 	return by, !merged.IsZero() && !merged.Before(entered)
 }
 
-// An auto-advance out of a stage where a merge would have moved the task.
 func advancedPastPR(reg stagepkg.Registry, payload json.RawMessage) bool {
 	var p struct {
 		Via  string     `json:"via"`

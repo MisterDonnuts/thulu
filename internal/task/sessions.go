@@ -15,15 +15,10 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/safepath"
 )
 
-// Layout: <data>/sessions/<rootTaskID>/<taskID>/<agent>/<sid>.tar.gz. The task level keeps a
-// subtask and its parent apart; PruneSessions walks exactly these levels.
-
 const (
 	sessionsDirName    = "sessions"
 	sessionSnapshotExt = ".tar.gz"
-	// Partial uploads are never served or counted as the snapshot, so a half-written upload cannot
-	// replace a good one.
-	uploadPrefix = ".upload-"
+	uploadPrefix       = ".upload-"
 )
 
 func SessionsRootBeside(runsDir string) string {
@@ -111,8 +106,6 @@ func writeLimited(r *os.Root, name string, src io.Reader, maxBytes int64) (int64
 	return n, nil
 }
 
-// In-flight uploads are left alone: a concurrent upload of the same pair replaces this one when it
-// lands.
 func removeOlderSnapshots(r *os.Root, ref SessionRef) {
 	entries, err := readDirIn(r, ref.dir())
 	if err != nil {

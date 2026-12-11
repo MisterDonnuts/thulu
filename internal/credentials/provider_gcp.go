@@ -19,8 +19,7 @@ import (
 type gcpProvider struct{}
 
 // Pinned instead of read from the key file's token_uri: a stored credential must not be able to
-// redirect the daemon's outbound call (SSRF).
-// Vars only so tests can redirect them.
+// redirect the daemon's outbound call (SSRF). Vars only so tests can redirect them.
 var (
 	gcpTokenEndpoint = "https://oauth2.googleapis.com/token" //nolint:gosec // G101: a public OAuth endpoint, not a credential
 	gcpCRMEndpoint   = "https://cloudresourcemanager.googleapis.com/v1/projects/"
@@ -82,7 +81,6 @@ func (p *gcpProvider) Introspect(ctx context.Context, _ string, payload map[stri
 		}, nil
 	}
 
-	// client_email is the only field of the key file that is safe to show.
 	out := Introspection{Hint: sa.ClientEmail, Identity: sa.ClientEmail}
 
 	token, err := gcpAccessToken(ctx, sa)
@@ -96,7 +94,6 @@ func (p *gcpProvider) Introspect(ctx context.Context, _ string, payload map[stri
 		return Introspection{}, err
 	}
 	out.State = StateValid
-	// No ExpiresAt: the service-account key does not expire, only the 1h tokens minted from it.
 
 	project := strings.TrimSpace(payload["project_id"])
 	if project == "" {

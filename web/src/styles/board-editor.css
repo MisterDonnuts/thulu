@@ -119,7 +119,8 @@
 [data-can-edit] .col[data-flow-warning] {
   border-color: var(--warn-line);
 }
-/* Four classes to beat the board page's `.col:hover:not(.drop-active)`, which clears the background of the dragged column. */
+/* Four classes to beat the board page's `.col:hover:not(.drop-active)`, which clears the
+   dragged column's background. */
 .col.dragging.ce-dragging:not(.drop-active) {
   z-index: 20;
   border-color: var(--accent-line);

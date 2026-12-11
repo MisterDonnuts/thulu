@@ -16,7 +16,6 @@ func diskSize(path string, limit time.Duration) (size int64, done bool) {
 	return size, done
 }
 
-// diskUsage is diskSize with the newest modification time among the files it counted.
 func diskUsage(path string, limit time.Duration) (size int64, newest time.Time, done bool) {
 	deadline := time.Now().Add(limit)
 	errStop := fs.SkipAll
@@ -42,7 +41,6 @@ func diskUsage(path string, limit time.Duration) (size int64, newest time.Time, 
 	return size, newest, err == nil && !time.Now().After(deadline)
 }
 
-// mbOf is blocks of bsize bytes in MB.
 func mbOf(blocks, bsize uint64) int64 {
 	mb := blocks * bsize >> 20
 	if mb > math.MaxInt64 {
@@ -51,8 +49,6 @@ func mbOf(blocks, bsize uint64) int64 {
 	return int64(mb)
 }
 
-// bytesText writes a size the way the runner's messages show it: "0.7 MB", "312 MB", "3.7 GB". A
-// size cut short by its walk reads "at least".
 func bytesText(b int64, done bool) string {
 	mb := float64(b) / (1 << 20)
 	var s string
@@ -70,5 +66,4 @@ func bytesText(b int64, done bool) string {
 	return s
 }
 
-// How long the runner walks one tree to measure it for a log line.
 var sizeWalkLimit = 5 * time.Second

@@ -268,7 +268,6 @@ func TestNaturalEndEmitsEndFrame(t *testing.T) {
 	if replay[len(replay)-1].Type != TypeEnd {
 		t.Fatalf("late subscriber never told the source ended: %+v", replay)
 	}
-	// Replay reconstructs the end frame, so buffering it too would deliver it twice.
 	ends := 0
 	for _, f := range replay {
 		if f.Type == TypeEnd {
@@ -443,8 +442,6 @@ func TestConcurrentUse(t *testing.T) {
 	}
 }
 
-// Bus-backed sources attach at resolve time; Subscribe must return only once attached,
-// or events published right after it are lost (failed only on loaded CI).
 func TestSubscribeAttachesBeforeItReturns(t *testing.T) {
 	attached := make(chan struct{}, 8)
 	released := make(chan string, 8)

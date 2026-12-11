@@ -9,9 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Regression: on a pre-parent_id database the schema block runs before migrations, so it must not
-// index parent_id.
-// Migration 13 indexes it after migration 12 adds the column; a fresh DB can't catch this.
 func TestNewStore_UpgradeFromPreParentID(t *testing.T) {
 	db := testpg.New(t)
 	if _, err := db.Exec(`CREATE TABLE tasks (

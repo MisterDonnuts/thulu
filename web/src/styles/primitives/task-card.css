@@ -199,7 +199,8 @@
   font-family: var(--font-mono);
 }
 
-/* The 18px ::after gutter reserves room for the absolute menu button so it never covers the title. */
+/* The 18px ::after gutter reserves room for the absolute menu button so it never covers the
+   title. */
 .task-card-title-row::after,
 .task-card-part::after {
   content: "";

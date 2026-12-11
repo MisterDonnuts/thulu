@@ -1,12 +1,3 @@
-// dockergc-bases lists, and with -apply removes, the base images this
-// repository's Dockerfiles used to build from: older tags and digests of the
-// repositories named in their FROM lines, never an image a container uses.
-// With -kind it also takes kindest/node images, but only while no kind cluster
-// exists. `make docker-gc` runs it after `thulu gc`.
-//
-// Usage:
-//
-//	go run ./cmd/dockergc-bases [-apply] [-kind] [-root .]
 package main
 
 import (

@@ -32,7 +32,7 @@ func (s *Store) ImportProject(ctx context.Context, p Project) error {
 	if err != nil {
 		return apperr.Wrap(err, "project.errors.marshal_template_for", "id", p.ID)
 	}
-	// Bundles from before Source existed carry none; every project then was a git clone.
+	// A bundle without Source is a git clone.
 	source := p.Source
 	if source == "" {
 		source = SourceGit

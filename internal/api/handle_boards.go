@@ -18,7 +18,7 @@ import (
 )
 
 // The board store is unscoped on purpose (dispatcher, janitor and terminality need every board);
-// workspace filtering of boards, stages and task types happens here, in the API layer.
+// workspace filtering happens here, in the API layer.
 
 func (s *Server) visibleBoards(r *http.Request) []stagepkg.BoardInfo {
 	wid, unrestricted := s.callerWorkspace(r)
@@ -32,8 +32,6 @@ func (s *Server) visibleBoards(r *http.Request) []stagepkg.BoardInfo {
 	return out
 }
 
-// Another workspace's board answers the same 404 as a missing one, so tenants cannot probe for each
-// other's flows.
 func (s *Server) boardForCaller(w http.ResponseWriter, r *http.Request, id string) (stagepkg.BoardInfo, bool) {
 	b, ok := s.boardInfo(id)
 	if ok {
@@ -56,14 +54,9 @@ func (s *Server) boardVisibleToCaller(r *http.Request, id string) bool {
 	return workspaceVisible(b.WorkspaceID, wid, unrestricted)
 }
 
-// Seeds a board on first use: after adoption the shipped `default` board belongs to one workspace,
-// and any other workspace would otherwise have no flow to create tasks on.
 func (s *Server) callerDefaultBoard(r *http.Request) string {
 	wid, unrestricted := s.callerWorkspace(r)
 	if unrestricted {
-		// Dev mode has no identity; on a single-workspace install use that workspace, or the
-		// dashboard
-		// points at the unowned seed "default" while tasks are created in the real one.
 		wid = s.soleWorkspaceID(r.Context())
 	}
 	if wid != "" && s.stageAdmin != nil {
@@ -79,7 +72,6 @@ func (s *Server) callerDefaultBoard(r *http.Request) string {
 	return ""
 }
 
-// A shared stage id has one label per board; the caller's default board's label wins.
 func (s *Server) visibleCatalog(r *http.Request) []types.StageInfo {
 	seen := map[types.Stage]bool{}
 	out := []types.StageInfo{}
@@ -124,8 +116,6 @@ func (s *Server) visibleTypeCatalog(r *http.Request) []stagepkg.TaskTypeInfo {
 }
 
 func (s *Server) emitBoardsChanged(r *http.Request, kind audit.EventKind, boardID, summary string) {
-	// Only the actor's visible boards: the full list would leak every tenant's flow names to the
-	// webhook endpoint.
 	s.emit(r, kind, webhook.EventBoardsChanged, boardID, "board", summary,
 		map[string]any{"boards": s.visibleBoards(r)})
 }
@@ -163,8 +153,6 @@ func (s *Server) handleListBoards(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// flowWithEdited returns a copy of the board's flow origin with Edited filled, so the UI can tell
-// a flow update from a conflict on each board. The store's pointer is never written.
 func (s *Server) flowWithEdited(b stagepkg.BoardInfo) *stagepkg.BoardFlow {
 	if b.Flow == nil {
 		return nil
@@ -215,14 +203,13 @@ func boardColumns(r *http.Request, board stagepkg.BoardInfo, reg stagepkg.Regist
 }
 
 type CreateBoardRequest struct {
-	ID          string            `json:"id"`
-	Label       string            `json:"label"`
-	Description string            `json:"description,omitempty"`
-	Stages      []types.StageInfo `json:"stages,omitempty"`
-	CloneFrom   string            `json:"clone_from,omitempty"`
-	Default     bool              `json:"default,omitempty"`
-	// 0 is no cap.
-	MaxKickBacks int `json:"max_kick_backs,omitempty"`
+	ID           string            `json:"id"`
+	Label        string            `json:"label"`
+	Description  string            `json:"description,omitempty"`
+	Stages       []types.StageInfo `json:"stages,omitempty"`
+	CloneFrom    string            `json:"clone_from,omitempty"`
+	Default      bool              `json:"default,omitempty"`
+	MaxKickBacks int               `json:"max_kick_backs,omitempty"`
 }
 
 func (s *Server) handleCreateBoard(w http.ResponseWriter, r *http.Request) {
@@ -237,8 +224,6 @@ func (s *Server) handleCreateBoard(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// Always the caller's workspace, never one from the body, so a request cannot create a board in
-	// another tenancy.
 	boardWID, ok := s.workspaceIDFromRequest(w, r)
 	if !ok {
 		return
@@ -247,7 +232,6 @@ func (s *Server) handleCreateBoard(w http.ResponseWriter, r *http.Request) {
 		ID: req.ID, Label: req.Label, Description: req.Description,
 		WorkspaceID: boardWID, MaxKickBacks: req.MaxKickBacks,
 	}
-	// A clone of the workspace's own board carries agents it already has; a typed list is checked.
 	if err := s.checkStageAgents(boardWID, req.Stages, nil); err != nil {
 		writeError(w, r, http.StatusBadRequest, err)
 		return
@@ -271,8 +255,6 @@ func (s *Server) handleCreateBoard(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Clone sources go through boardForCaller: cloning reads columns and labels, so a board the caller
-// cannot list must not be clonable.
 func (s *Server) boardSeedStages(
 	w http.ResponseWriter, r *http.Request, req CreateBoardRequest,
 ) ([]types.StageInfo, bool) {
@@ -285,21 +267,16 @@ func (s *Server) boardSeedStages(
 		}
 		return s.boards.Board(req.CloneFrom).List(), true
 	default:
-		// Seed from the caller's visible catalog only; the install catalog would leak another
-		// tenant's labels.
 		return stagepkg.SeedFrom(s.visibleCatalog(r), i18n.RequestLocale(r)), true
 	}
 }
 
 // The id is immutable: it is stamped on every task row and used as a metric label.
 type BoardPatch struct {
-	Label       *string `json:"label"`
-	Description *string `json:"description"`
-	// Only true is honored: exactly one board per workspace is default, so a board loses it only by
-	// another gaining it.
-	Default *bool `json:"default"`
-	// 0 is no cap. The flow origin fields belong to the Workshop and are not patchable here.
-	MaxKickBacks *int `json:"max_kick_backs"`
+	Label        *string `json:"label"`
+	Description  *string `json:"description"`
+	Default      *bool   `json:"default"`
+	MaxKickBacks *int    `json:"max_kick_backs"`
 }
 
 func (s *Server) handleUpdateBoard(w http.ResponseWriter, r *http.Request) {
@@ -347,7 +324,7 @@ func (s *Server) handleDeleteBoard(w http.ResponseWriter, r *http.Request) {
 	fallback := types.Stage(r.URL.Query().Get("stage"))
 	moved := 0
 
-	// Second pass catches tasks created between the list and the delete; a board still holding
+	// The second pass catches tasks created between the list and the delete; a board still holding
 	// tasks after it is not deleted.
 	for pass := range 2 {
 		held, listErr := s.taskStore.ListByBoard(r.Context(), id)
@@ -385,8 +362,6 @@ func (s *Server) handleDeleteBoard(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// A destination in another workspace is refused as invalid; that is what stops moving tasks across
-// tenants.
 func (s *Server) relocateBoardTasks(
 	r *http.Request, held []task.Task, from, moveTo string, fallback types.Stage, moved *int,
 ) (int, any, bool) {
@@ -416,9 +391,6 @@ func (s *Server) relocateBoardTasks(
 	return 0, nil, true
 }
 
-// Administrative move only: no agent is dispatched. Errors are returned, not skipped, because the
-// caller
-// deletes the board next and a task left behind would point at a board that no longer exists.
 func (s *Server) moveTasksToBoard(ctx context.Context,
 	tasks []task.Task, from, to string, dest stagepkg.Registry, fallback types.Stage,
 ) (int, error) {

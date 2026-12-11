@@ -9,7 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// notLiveNotes are Thulu's replies in thread that say the running agent will not read it live.
 func notLiveNotes(t *testing.T, store *Store, taskID, thread string) []Comment {
 	t.Helper()
 	comments, err := store.ListComments(t.Context(), taskID)
@@ -50,8 +49,6 @@ func steeredText(t *testing.T, l *convLauncher, i int) string {
 	return sent.Text
 }
 
-// A reply reaches the run with the comment that opened its thread: "yes, do that" alone tells the
-// agent nothing.
 func TestDeliverCommentGivesAReplyItsThread(t *testing.T) {
 	d, store, l := newConvDispatcher(t)
 	tk := newDeliveryTask(t, store)
@@ -92,7 +89,6 @@ func TestReplyNoticeClipsALongRoot(t *testing.T) {
 	}
 }
 
-// A run that cannot take messages: the person learns in the thread, once per run.
 func TestDeliverCommentNotesAnUnsteerableRunOncePerThreadAndRun(t *testing.T) {
 	d, store, l := newConvDispatcher(t)
 	tk := newDeliveryTask(t, store)
@@ -158,8 +154,6 @@ func TestDeliverCommentNotesARefusedSteer(t *testing.T) {
 	}
 }
 
-// With no run, only a comment meant for an agent that no agent answers gets the note: a remark on an
-// idle task is addressed to nobody.
 func TestDeliverCommentWithNoRunNotesOnlyWhatWasMeantForAnAgent(t *testing.T) {
 	d, store, l := newConvDispatcher(t)
 	tk := newDeliveryTask(t, store)
@@ -209,8 +203,6 @@ func TestDeliverCommentWithNoRunNotesOnlyWhatWasMeantForAnAgent(t *testing.T) {
 	}
 }
 
-// While the auditor works the current run is the auditor's: it reads no messages, and the comment is
-// not offered to it.
 func TestLiveStageRunLeavesTheAuditorOut(t *testing.T) {
 	d, store, l := newConvDispatcher(t)
 	tk := newDeliveryTask(t, store)
@@ -231,8 +223,6 @@ func TestLiveStageRunLeavesTheAuditorOut(t *testing.T) {
 	}
 }
 
-// steerLookupLauncher answers from the run, as Docker (container env) and the runner launcher (job
-// spec) do after a restart.
 type steerLookupLauncher struct {
 	*convLauncher
 	armed map[string]bool
@@ -242,8 +232,6 @@ func (l *steerLookupLauncher) RunSteerable(_ context.Context, runID string) bool
 	return l.armed[runID]
 }
 
-// The arming a launch makes lives in memory; a run that outlived a daemon restart is still read from
-// the launcher, or every message to it would queue while it reads its queue.
 func TestARunThatOutlivedARestartStaysSteerable(t *testing.T) {
 	_, store, conv := newConvDispatcher(t)
 	l := &steerLookupLauncher{convLauncher: conv, armed: map[string]bool{"ctr-old": true}}

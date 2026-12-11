@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-// rearmLauncher reports live runs as a restarted daemon finds them, and records kills and canceled
-// watches.
 type rearmLauncher struct {
 	*recordingLauncher
 	live     []LiveTaskAgent
@@ -55,10 +53,10 @@ func TestRearmLiveRunsGivesBackExitsAndDeadlines(t *testing.T) {
 	}
 	base := newRecordingLauncher()
 	l := &rearmLauncher{recordingLauncher: base, live: []LiveTaskAgent{
-		run("ctr-1", time.Now().Add(-2*time.Hour)),                                        // past its hour: killed now
-		run("ctr-2", time.Now().Add(-time.Minute)),                                        // within its hour: watched, not killed
-		run("ctr-3", time.Now().Add(-time.Minute)),                                        // exited between scan and watch
-		{ExitedTaskAgent: ExitedTaskAgent{ContainerID: "ctr-4", InstanceID: "not-a-run"}}, // not a task run
+		run("ctr-1", time.Now().Add(-2*time.Hour)),
+		run("ctr-2", time.Now().Add(-time.Minute)),
+		run("ctr-3", time.Now().Add(-time.Minute)),
+		{ExitedTaskAgent: ExitedTaskAgent{ContainerID: "ctr-4", InstanceID: "not-a-run"}},
 	}}
 	base.alive["ctr-1"] = true
 	base.alive["ctr-2"] = true

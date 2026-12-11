@@ -8,8 +8,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Mirrors the payloads the dashboard and mapping proposals store on their review approvals; a
-// mapping proposal carries no dashboard.
+// Mirrors the payloads the dashboard and mapping proposals store on their review approvals.
 type reviewLabelFields struct {
 	Environment string `json:"environment"`
 	Dashboard   string `json:"dashboard"`

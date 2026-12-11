@@ -1,4 +1,4 @@
-// Targets codex-cli 0.142.0, the @openai/codex version pinned in images/kube-agent/Dockerfile.
+// Targets the @openai/codex version pinned in images/kube-agent/Dockerfile; bump both together.
 package codex
 
 import (
@@ -50,8 +50,6 @@ func (c *codex) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 		// the dispatcher pass MCP_TOOLS through.
 		MCP: true,
 
-		// codex has no skill discovery; the entrypoint pastes skills into the prompt instead
-		// (snippets/skills.sh).
 		Skills: false,
 
 		Models: []string{"gpt-5.4-mini", "gpt-5.4", "gpt-5.5", "gpt-5.3-codex"},
@@ -76,10 +74,8 @@ func (c *codex) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 	}
 }
 
-// OpenAI bills no cache writes, hence no CacheCreatePerMTok.
-// No Family rows: short names like "o3" would match inside unrelated ids.
-// The older rows stay to price past runs and agents that still name those models.
-// gpt-5.5 and gpt-5.4 cost more past 272K of context; these are the rates under it.
+// OpenAI bills no cache writes. No Family rows: short names like "o3" would match inside unrelated
+// ids. Older rows stay to price past runs. gpt-5.5 and gpt-5.4 rates are those under 272K context.
 var pricing = []engine.ModelPrice{
 	{Model: "gpt-5.5", InPerMTok: 5.0, OutPerMTok: 30.0, CacheReadPerMTok: 0.50},
 	{Model: "gpt-5.4", InPerMTok: 2.50, OutPerMTok: 15.0, CacheReadPerMTok: 0.25},

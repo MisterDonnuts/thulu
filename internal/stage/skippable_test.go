@@ -8,7 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// web/src/lib/stage-skips.ts mirrors this table.
 func TestSkippableReason(t *testing.T) {
 	cases := []struct {
 		name string
@@ -38,8 +37,6 @@ func TestSkippableReason(t *testing.T) {
 	}
 }
 
-// FlowHash marshals whole columns: a board that never set no_skip must hash as it did before the
-// flag existed, or every installed flow would read as edited.
 func TestNoSkipLeavesUnsetColumnsJSONAlone(t *testing.T) {
 	raw, err := json.Marshal(types.StageInfo{ID: "dev"})
 	if err != nil {

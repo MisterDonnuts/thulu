@@ -12,9 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A board with each kind of column a skip meets: refine reads flags.yaml, design and dev may be
-// skipped, qa waits on "ui", review is marked no_skip, gate asks for an approval, ship frees the
-// worktree.
 func taskSkipBoard() stagepkg.Registry {
 	return stagepkg.NewSnapshot([]types.StageInfo{
 		{ID: "backlog", Label: "Backlog", Position: 10, Initial: true},
@@ -97,7 +94,6 @@ func TestStageSkipsRoundTrip(t *testing.T) {
 		t.Errorf("skips ahead = %d, want 1", n)
 	}
 
-	// Create keeps the skips it is given: an export bundle's import goes through it.
 	imported := &Task{WorkspaceID: testWS, Title: "imported", Stage: "backlog",
 		StageSkips: []StageSkip{{Stage: "dev", Reason: "carried over", By: "ana@x"}}}
 	if err := store.Create(ctx, imported); err != nil {
@@ -207,21 +203,18 @@ func TestAddStageSkipRefusals(t *testing.T) {
 		t.Errorf("refused adds recorded %v", ev)
 	}
 
-	// An agent outside refinement adds nothing at all, whatever it names.
 	_, err := store.UpsertStageSkips(ctx, tk.ID, SkipActor{By: "agent:dev", Agent: true, RunStage: "dev", RunTask: tk.ID},
 		[]StageSkip{{Stage: "qa", Reason: "I say so"}}, SkipSourceAPI)
 	if apperr.KindOf(err) != apperr.KindForbidden {
 		t.Errorf("developer add: err = %v, want Forbidden", err)
 	}
 
-	// Same column again: the reason is replaced.
 	addSkip(t, store, tk, person, "qa", "first")
 	addSkip(t, store, tk, SkipActor{By: "bo@x"}, "qa", "second")
 	if got := rowOf(t, store, tk.ID); len(got.StageSkips) != 1 || got.StageSkips[0].Reason != "second" || got.StageSkips[0].By != "bo@x" {
 		t.Errorf("upsert = %+v", got.StageSkips)
 	}
 
-	// A finished task has nothing left to skip.
 	done := createIn(t, store, "done", "")
 	res, _ := store.UpsertStageSkips(ctx, done.ID, person, []StageSkip{{Stage: "qa", Reason: "x"}}, SkipSourceAPI)
 	if len(res.Refused) != 1 || apperr.Code(res.Refused[0].Err) != "task.errors.skip_task_finished" {
@@ -272,7 +265,6 @@ func TestNextStageForHonorsTaskSkips(t *testing.T) {
 		{"two in a row", &Task{StageSkips: skip("design", "dev")}, "refine", "qa", []Stage{"design", "dev"}},
 		{"with skip_unless", &Task{FlowFlags: []string{"api"}, StageSkips: skip("design")}, "refine", "dev", []Stage{"design"}},
 		{"skip_unless after a skip", &Task{FlowFlags: []string{"api"}, StageSkips: skip("dev")}, "design", "review", []Stage{"dev", "qa"}},
-		// A board edit made review no_skip after the task skipped it: the skip is ignored.
 		{"skip on a no_skip column", &Task{FlowFlags: []string{"ui"}, StageSkips: skip("review")}, "qa", "review", nil},
 	}
 	for _, c := range cases {
@@ -288,7 +280,6 @@ func TestAutoAdvancePassesOverATaskSkip(t *testing.T) {
 	ctx := t.Context()
 	tk := createIn(t, store, "refine", "")
 	addSkip(t, store, tk, refinerOf(tk), "design", "a config flag, no behavior to test")
-	// The caller's copy predates the skip, as after a run whose flags.yaml just wrote it.
 	d.autoAdvanceStage(ctx, tk, tk.ID, "refine", auditedRun{})
 	if got := rowOf(t, store, tk.ID); got.Stage != "dev" {
 		t.Fatalf("stage = %q, want dev", got.Stage)
@@ -308,8 +299,6 @@ func TestAutoAdvancePassesOverATaskSkip(t *testing.T) {
 	}
 }
 
-// Nobody refined the task: every column runs, those with skip_unless included. A person's skip still
-// applies (D5).
 func TestUnrefinedTaskRunsEverythingButAPersonsSkip(t *testing.T) {
 	d, store := newStageTestDispatcher(t, taskSkipBoard())
 	ctx := t.Context()
@@ -360,7 +349,6 @@ func TestParseAndAddFlagsSkips(t *testing.T) {
 		t.Errorf("stage_skip_added = %v", ev)
 	}
 
-	// A person's skip survives the refiner's next file; the refiner's own entry it leaves out goes.
 	addSkip(t, store, tk, person, "qa", "no screens")
 	if _, err := ParseAndAddFlags(ctx, store, tk.ID, refinerOf(tk), []byte("skip: []\n")); err != nil {
 		t.Fatal(err)
@@ -373,7 +361,6 @@ func TestParseAndAddFlagsSkips(t *testing.T) {
 		t.Errorf("stage_skip_removed = %v", removed)
 	}
 
-	// No skip key: the skips stay.
 	if _, err := ParseAndAddFlags(ctx, store, tk.ID, refinerOf(tk), []byte("risk: medium\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -382,8 +369,6 @@ func TestParseAndAddFlagsSkips(t *testing.T) {
 	}
 }
 
-// The refiner naming a column a person already skips leaves the person's entry as it is, so its
-// next flags.yaml without that column does not drop it as one of its own.
 func TestRefinerDoesNotTakeOverAPersonsSkip(t *testing.T) {
 	_, store := newStageTestDispatcher(t, taskSkipBoard())
 	ctx := t.Context()
@@ -416,7 +401,6 @@ func TestRefinerDoesNotTakeOverAPersonsSkip(t *testing.T) {
 		t.Errorf("stage_skip_removed = %v, want none", ev)
 	}
 
-	// A rerun that writes the same skip again changes nothing and records nothing.
 	again := "skip:\n  - stage: design\n    reason: renames a field\n"
 	for range 2 {
 		if _, err := ParseAndAddFlags(ctx, store, tk.ID, refinerOf(tk), []byte(again)); err != nil {
@@ -434,7 +418,6 @@ func TestRefinerDoesNotTakeOverAPersonsSkip(t *testing.T) {
 	}
 }
 
-// A flags.yaml from a stage that does not read it (here the developer's) adds no skip.
 func TestParseAndAddFlagsSkipsFromALaterStageAreRefused(t *testing.T) {
 	_, store := newStageTestDispatcher(t, taskSkipBoard())
 	ctx := t.Context()
@@ -523,8 +506,6 @@ func TestRemovingASkipAheadRunsTheColumnWhenReached(t *testing.T) {
 	}
 }
 
-// The skip of a column the task passed: removing it sends the task back there. Set up by adding
-// the skip in refine and moving the task past the column by hand without entering it.
 func passedSkipTask(t *testing.T, store *Store, at Stage) *Task {
 	t.Helper()
 	tk := createIn(t, store, "refine", "")
@@ -567,7 +548,6 @@ func TestPersonRemovingAPassedSkipSendsTheTaskBack(t *testing.T) {
 		t.Errorf("stage_skip_removed = %v", removed)
 	}
 
-	// The column ran; the task goes forward with nothing skipped again.
 	d.autoAdvanceStage(ctx, got, tk.ID, "design", auditedRun{})
 	if got := rowOf(t, store, tk.ID); got.Stage != "dev" {
 		t.Errorf("after design: %s, want dev", got.Stage)
@@ -614,7 +594,6 @@ func TestAgentRemovingAPassedSkipWaitsForItsRun(t *testing.T) {
 		t.Error("no note says the task goes back when the run ends")
 	}
 
-	// A failed run does not move it; the return waits for the next clean end.
 	d.finishStageRun(ctx, tk.ID, rowOf(t, store, tk.ID), "qa", auditedRun{Exit: 1}, stageVerdict{})
 	if got := rowOf(t, store, tk.ID); got.Stage != "qa" {
 		t.Fatalf("after a failed run: %s, want qa", got.Stage)
@@ -628,7 +607,6 @@ func TestAgentRemovingAPassedSkipWaitsForItsRun(t *testing.T) {
 	if last := entered[len(entered)-1]; last["via"] != ViaSkipRemoved || last["from"] != "qa" {
 		t.Errorf("last stage_entered = %v", last)
 	}
-	// Back in qa later, the old removal no longer asks for a return.
 	d.autoAdvanceStage(ctx, got, tk.ID, "design", auditedRun{})
 	d.autoAdvanceStage(ctx, rowOf(t, store, tk.ID), tk.ID, "dev", auditedRun{})
 	if got := rowOf(t, store, tk.ID); got.Stage != "qa" {
@@ -639,8 +617,6 @@ func TestAgentRemovingAPassedSkipWaitsForItsRun(t *testing.T) {
 	}
 }
 
-// The run that removed the skip ends with a send-back to a column after the pending one: the task
-// goes to the earlier one.
 func TestVerdictKickBackKeepsAnEarlierSkipReturn(t *testing.T) {
 	d, store := newStageTestDispatcher(t, taskSkipBoard())
 	ctx := t.Context()

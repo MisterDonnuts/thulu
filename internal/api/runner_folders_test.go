@@ -289,7 +289,6 @@ func TestRunnerAddsAProjectFromTheMachine(t *testing.T) {
 	if w, again := post(cred, `{"path":"/c/shop/"}`); w.Code != http.StatusOK || again.Created || again.ProjectID != first.ProjectID {
 		t.Errorf("the same folder twice should answer with its project: %d %s", w.Code, w.Body.String())
 	}
-	// The fixture already has a project called app, on no folder.
 	if w, _ := post(cred, `{"path":"/c/app"}`); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "-name") {
 		t.Errorf("a taken name should point at -name: %d %s", w.Code, w.Body.String())
 	}

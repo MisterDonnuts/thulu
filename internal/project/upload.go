@@ -18,10 +18,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// The archive is tenant input. Links are never created (a later entry could write through one), and
-// only HEAD,
-// refs and objects of the top-level .git are kept: its config, hooks and alternates must never
-// reach git.
+// The archive is tenant input: links are never created (a later entry could write through one), and
+// only HEAD, refs and objects of the top-level .git are kept, never its config, hooks or
+// alternates.
 
 const MaxUploadArchiveBytes int64 = 200 << 20
 
@@ -108,8 +107,7 @@ type unpacked struct {
 	git    string
 	hasGit bool
 	report UploadReport
-	// Excluded from the commit so a skipped file a previous version tracked is not read as deleted.
-	keep []string
+	keep   []string
 }
 
 func errUploadEntry(name string) error {

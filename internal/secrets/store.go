@@ -65,8 +65,6 @@ func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 // Never change: a database that ran these migrations under another name would run them all again.
 const MigrationComponent = "secrets"
 
-// A published migration never changes; internal/schema reads this list for the migrations lock and
-// lint.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: `CREATE TABLE IF NOT EXISTS github_tokens (
@@ -148,7 +146,6 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 			    AND p.name = ('default-' || llm_keys.engine)
 			);
 		`},
-		// Retired by migration 6 but kept: migration history is append-only.
 		{ID: 5, SQL: `CREATE TABLE IF NOT EXISTS cloud_credentials (
 			environment_id    TEXT PRIMARY KEY,
 			kind              TEXT NOT NULL,
@@ -209,8 +206,7 @@ type LLMKeyStatus struct {
 	Provider    string    `json:"provider,omitempty"`
 	Hint        string    `json:"hint,omitempty"`
 	UpdatedAt   time.Time `json:"updated_at,omitzero"`
-	// Set when the default profile is a machine's: that machine's login pays, and there is no key.
-	RunnerID string `json:"runner_id,omitempty"`
+	RunnerID    string    `json:"runner_id,omitempty"`
 }
 
 const defaultEngine = "claude-code"

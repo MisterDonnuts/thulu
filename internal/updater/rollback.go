@@ -17,9 +17,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/semver"
 )
 
-// Migrations only run forward: only the release's rollback_to (proven by the compat gate to read
-// the new schema) may go back with images alone.
-// Anything older requires -restore of a snapshot.
+// Migrations only run forward: only the release's rollback_to, which the compat gate proved reads
+// the new schema, may go back with images alone. Anything older needs -restore of a snapshot.
 func (u *updateRun) to(ctx context.Context) error {
 	u.say("updater.cli.plan_install", "install", u.in.String())
 	u.say("updater.cli.plan_running", "running", describeRunning(u.in))
@@ -166,8 +165,6 @@ func (u *updateRun) restoreSource(imagesOnly bool) (string, BackupMethod, error)
 	if imagesOnly && u.opts.Restore == "" {
 		return "", "", nil
 	}
-	// An explicit -restore is honored even for rollback_to: the operator asked for the data as it
-	// was.
 	p, err := u.snapshotPath(u.opts.Restore)
 	if err != nil {
 		return "", "", err

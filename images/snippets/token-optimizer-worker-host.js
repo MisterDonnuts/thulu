@@ -1,9 +1,6 @@
 #!/usr/bin/env node
-// Holds OCTOPUS_TOKEN_OPTIMIZER_WORKER_OAUTH_TOKEN so the agent never does; engine-run.sh starts
-// it, then drops the token before the engine.
-// Never write to stdout: in a run it is the engine's stream.
-// Socket safety relies on engine-run.sh's 0700 dir; this hides the token from the agent's tools,
-// not from the run's user (/proc/<pid>/environ).
+// Holds the worker OAuth token so the agent never does; engine-run.sh drops it before the engine.
+// Never write to stdout: it is the engine's stream. The socket relies on engine-run.sh's 0700 dir.
 
 "use strict";
 

@@ -26,7 +26,6 @@ func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 // Never change: the name keys the migration history, so another one would rerun every migration.
 const MigrationComponent = "webhook"
 
-// A published migration never changes; internal/schema locks and lints this list.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: `
@@ -199,7 +198,6 @@ func (s *Store) DeleteEndpoint(ctx context.Context, id, workspaceID string) erro
 	return s.deleteEndpointsWhere(ctx, `id = ? AND workspace_id = ?`, id, workspaceID)
 }
 
-// The delivery log holds every payload the workspace emitted, so erasure must delete it too.
 func (s *Store) DeleteByWorkspace(ctx context.Context, workspaceID string) error {
 	return s.deleteEndpointsWhere(ctx, `workspace_id = ?`, workspaceID)
 }

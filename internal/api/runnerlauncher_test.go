@@ -76,7 +76,6 @@ func newRunnerFixture(t *testing.T, ws string) *runnerFixture {
 	return f
 }
 
-// onProject plays the dispatcher: it puts every task on the fixture's project and machine.
 type onProject struct {
 	*runnerLauncher
 	projectID string
@@ -113,7 +112,6 @@ func TestRunnerLauncher_Contract(t *testing.T) {
 	launchercontract.RunSuite(t, onProject{f.launcher, f.project.ID, f.reg.RunnerID}, runnerContractDriver{f})
 }
 
-// Case 22: only a run the dispatcher placed on a machine goes to it.
 func TestRoutedLauncherSendsOnlyRunnerTasksToTheRunner(t *testing.T) {
 	f := newRunnerFixture(t, "ws1")
 	base, _ := launchercontract.NewFake()
@@ -265,7 +263,6 @@ func gitT(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// Case 24: the launcher takes the engines that declare a machine login and refuses the rest.
 func TestRunnerLauncherRefusesOtherEngines(t *testing.T) {
 	l := &runnerLauncher{}
 	launch := func(eng string) error {
@@ -283,9 +280,6 @@ func TestRunnerLauncherRefusesOtherEngines(t *testing.T) {
 	}
 }
 
-// Case 23: a project kept by Thulu reaches the machine through /git/. The job names it as the /git/
-// path does, carries the result branch, needs no folder mapped on the machine and no runner older
-// than the protocol that fetches from the daemon.
 func TestRunnerJobCarriesAThuluProjectFromTheDaemon(t *testing.T) {
 	t.Setenv("OCTOPUS_GIT_ALLOW_LOCAL_REMOTES", "1")
 	f := newRunnerFixture(t, "ws")
@@ -328,7 +322,6 @@ func TestRunnerJobCarriesAThuluProjectFromTheDaemon(t *testing.T) {
 	if err != nil || job.Spec.ResultRef != project.ResultBranchName("root") {
 		t.Errorf("job = %+v, %v; want the root's result branch", job, err)
 	}
-	// The machine enforces the workspace's run limit too, so a run outlives no daemon by long.
 	if job != nil && job.Spec.DeadlineSeconds != 90*60 {
 		t.Errorf("job deadline = %d s, want %d", job.Spec.DeadlineSeconds, 90*60)
 	}

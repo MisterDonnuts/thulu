@@ -20,8 +20,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testpg"
 )
 
-// The minute sweep deletes the run of a deleted task, the pod no node took past its deadline (with
-// a note on its task), and the env Secret whose pod is gone; the live run of a live task stays.
 func TestKubeJanitorSweepLeftovers(t *testing.T) {
 	ctx := context.Background()
 	tasks, err := task.NewStore(testpg.New(t), filepath.Join(t.TempDir(), "att"))
@@ -95,7 +93,6 @@ func TestKubeJanitorSweepLeftovers(t *testing.T) {
 	}
 }
 
-// Pod ends come in bursts; the Reconcile they ask for runs once per burst, not once per pod.
 func TestCoalescedFoldsABurstIntoFewRuns(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

@@ -1,5 +1,4 @@
-// Fixtures for the Pruebas view tests: shapes from lib/tests-api.ts with the plan's numbers. A
-// .test.ts file so the i18n guard does not read its sample text as UI copy; it checks itself below.
+// A .test.ts file so the i18n guard does not read its sample text as UI copy.
 
 import { describe, expect, it } from "vitest";
 

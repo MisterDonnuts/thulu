@@ -90,8 +90,7 @@ func runInDaemon(ctx context.Context, root string, in io.Reader, out io.Writer, 
 }
 
 // The binary is at /app/octopus, off PATH: compose exec runs in WORKDIR /app, kubectl exec has no
-// cwd to rely on.
-// -T and -i, never a TTY: the stream carries a tar.gz.
+// cwd to rely on. -T and -i, never a TTY: the stream carries a tar.gz.
 func daemonExec(in *updater.Install, args []string) (string, []string) {
 	if in.Mode == initwizard.ModeKubernetes {
 		deployment := (&initwizard.Config{Release: in.Release}).DaemonDeployment()

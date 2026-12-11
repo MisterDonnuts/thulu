@@ -8,9 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// How a project's merged work reaches production: empty (nobody set it), auto (a deploy follows each
-// merge) or batch (a release task ships what piled up). release_environment names the GitHub
-// environment, or the Evidence environment, that is production.
 var releaseMigration = migrate.Migration{ID: 32, SQL: `ALTER TABLE projects
 	ADD COLUMN IF NOT EXISTS release_mode        TEXT NOT NULL DEFAULT '',
 	ADD COLUMN IF NOT EXISTS release_environment TEXT NOT NULL DEFAULT ''`}

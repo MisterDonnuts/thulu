@@ -11,9 +11,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/project"
 )
 
-// Use the project's workspace, not the caller's: the unscoped operator key floors to "default" and
-// would read
-// has_credential=false. Safe because projectForCaller already authorized the caller.
+// The project's workspace, not the caller's: the unscoped operator key floors to "default". Safe
+// because projectForCaller already authorized the caller.
 func (s *Server) envWithCredential(r *http.Request, workspaceID string, e project.Environment) project.Environment {
 	e.IngestEndpoint = s.ingestEndpoint(r.Context())
 	if s.credStore == nil {
@@ -29,8 +28,7 @@ func (s *Server) envWithCredential(r *http.Request, workspaceID string, e projec
 	return e
 }
 
-// OTel SDKs append "/v1/traces" to this base. Return "" when unset, never a guess: a wrong address
-// fails
+// OTel SDKs append "/v1/traces" to this base. "" when unset, never a guess: a wrong address fails
 // silently in the deployed app.
 func (s *Server) ingestEndpoint(ctx context.Context) string {
 	if s.settingsStore == nil {
@@ -210,8 +208,6 @@ func (s *Server) requireEnv(w http.ResponseWriter, r *http.Request) (*project.En
 	return env, true
 }
 
-// Carries no secret: /internal/credentials/resolve is the single audited plaintext path.
-// 404 rather than 403 so other tenants' environments cannot be enumerated.
 func (s *Server) handleInternalEnvironment(w http.ResponseWriter, r *http.Request) {
 	if !s.requireInternalCaller(w, r, false) {
 		return

@@ -8,15 +8,12 @@ import (
 )
 
 // Must agree with `requires` in tools/*/tool.yaml (checked by catalog_test.go); lives in Go because
-// Kubernetes mode has no tools/ on disk.
-// Requires lists only permissions without which a tool cannot work at all; provider IAM is the real
-// boundary.
+// Kubernetes mode has no tools/ on disk. Requires lists only permissions without which a tool
+// cannot work at all; provider IAM is the real boundary.
 
 type ToolSpec struct {
-	Server string `json:"server"`
-	Tool   string `json:"tool"`
-	// The key set is the set of supported providers: a credential whose provider is absent cannot
-	// drive this tool.
+	Server     string              `json:"server"`
+	Tool       string              `json:"tool"`
 	Requires   map[string][]string `json:"requires"`
 	Summary    string              `json:"summary,omitempty"`
 	summaryKey string
@@ -186,7 +183,6 @@ var builtinTools = []ToolSpec{
 		Requires: map[string][]string{"github": {permGitHubActionsRead}}},
 	{Server: "thulu-github", Tool: "run_artifacts", summaryKey: "credentials.labels.tool_run_artifacts",
 		Requires: map[string][]string{"github": {permGitHubActionsRead}}},
-	// workflow_view reads the workflow file, so it needs repo contents too.
 	{Server: "thulu-github", Tool: "workflow_view", summaryKey: "credentials.labels.tool_workflow_view",
 		Requires: map[string][]string{"github": {permGitHubActionsRead, permGitHubRepoRead}}},
 	{Server: "thulu-github", Tool: "run_dispatch", summaryKey: "credentials.labels.tool_run_dispatch",
@@ -200,12 +196,12 @@ var builtinTools = []ToolSpec{
 	{Server: "thulu-github", Tool: "pr_merge", summaryKey: "credentials.labels.tool_pr_merge",
 		Requires: map[string][]string{"github": {permGitHubRepoWrite}}},
 
-	// environments_list is deliberately absent: it reads Thulu's own rows, and gating it on a
-	// cloud credential would hide the list an agent needs to pick one.
+	// environments_list is deliberately absent: it reads Thulu's own rows, and gating it on a cloud
+	// credential would hide the list an agent needs to pick one.
 	{
 		Server: "thulu-cloud", Tool: "discover_resources",
 		summaryKey: "credentials.labels.tool_discover_resources",
-		// Empty on purpose: the tool inventories six services independently and reports unreadable
+		// Empty on purpose: the tool inventories each service independently and reports unreadable
 		// ones as gaps.
 		Requires: map[string][]string{"aws": {}, "gcp": {}},
 	},

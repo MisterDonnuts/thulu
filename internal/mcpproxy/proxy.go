@@ -551,10 +551,9 @@ func marshalAnswer(v any) []byte {
 	return out
 }
 
-// encoding/json matches fields case-insensitively and keeps the last duplicate, so
-// {"method":"tools/call","METHOD":"x"}
-// would read as "x" here and tools/call in JavaScript. Hence exact keys, no case-folded duplicates,
-// no BOM, valid UTF-8.
+// encoding/json matches keys case-insensitively and keeps the last duplicate, so
+// {"method":"tools/call","METHOD":"x"} reads as "x" here and as tools/call in JavaScript. Hence
+// exact keys, no case-folded duplicates, no BOM, valid UTF-8.
 func parseRPC(raw []byte) (msgs []rpcMessage, batch, ok bool) {
 	if !utf8.Valid(raw) || bytes.HasPrefix(raw, []byte("\xEF\xBB\xBF")) {
 		return nil, false, false

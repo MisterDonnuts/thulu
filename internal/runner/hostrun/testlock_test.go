@@ -21,13 +21,9 @@ func writeUnder(t *testing.T, dir, rel, body string) {
 	}
 }
 
-// A lock_tests run on the machine reports what it changed, the default branch's blobs for those
-// files and the files its locked-tests.txt names; a later run reports the locked paths it was asked
-// about. The blobs are git's, as the daemon reads them on its own worktrees.
 func TestRunReportsTheBlobsTheTestLockAsks(t *testing.T) {
 	m := newMachine(t)
 	ctx := context.Background()
-	// main already has a test the run will rebase over unchanged.
 	writeUnder(t, m.checkout, "pkg/old_test.go", "package pkg // main\n")
 	gitIn(t, m.checkout, "add", ".")
 	gitIn(t, m.checkout, "commit", "-q", "-m", "old test")
@@ -74,7 +70,6 @@ func TestRunReportsTheBlobsTheTestLockAsks(t *testing.T) {
 		t.Errorf("listed = %v; want the file under fixtures/", tf.Listed)
 	}
 
-	// The next stage's run is asked about the locked paths; it deletes one.
 	j2 := m.job(t, p, false)
 	j2.spec.TestLock = &runner.TestLock{Check: map[string][]string{"p1": {"pkg/a_test.go", "pkg/old_test.go"}}}
 	if err := j2.linkProject(ctx, p); err != nil {
@@ -94,7 +89,6 @@ func TestRunReportsTheBlobsTheTestLockAsks(t *testing.T) {
 		t.Errorf("check blobs = %v (changed %v); want a_test.go only, the deleted file absent", got[0].Blobs, got[0].Changed)
 	}
 
-	// A read-only run, or one without a TestLock, reports nothing.
 	j2.spec.ReadOnly = true
 	if got := j2.testFiles(ctx); got != nil {
 		t.Errorf("a read-only run reported %+v", got)

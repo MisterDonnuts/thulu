@@ -17,25 +17,17 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/safepath"
 )
 
-// Policy is what Claude Code's settings outside Thulu's reach decide for a run on this machine.
-// Server-managed settings (claude.ai admin console) reach claude over the network and are not here.
 type Policy struct {
-	// permissions.disableBypassPermissionsMode is "disable": claude rejects
-	// --dangerously-skip-permissions.
 	BypassDisabled bool
 	BypassSource   string
-	// deniedMcpServers and allowedMcpServers entries that name a server.
-	DeniedMCP  []string
-	AllowedMCP []string
-	// An allowedMcpServers list exists, even an empty one: servers outside it do not load.
-	AllowList bool
-	Sources   []string
-	// The allowlist also matches by URL or command, which the runner cannot judge by name.
+	DeniedMCP      []string
+	AllowedMCP     []string
+	// An allowedMcpServers list, even an empty one, blocks every server outside it.
+	AllowList  bool
+	Sources    []string
 	allowOther bool
 }
 
-// The system directory Claude Code reads managed-settings.json and managed-settings.d/ from, per
-// https://code.claude.com/docs/en/managed-settings.
 var managedSettingsDir = func() string {
 	switch runtime.GOOS {
 	case "darwin":
@@ -46,7 +38,6 @@ var managedSettingsDir = func() string {
 	return ""
 }
 
-// The com.anthropic.claudecode managed preferences an MDM profile installs on a Mac.
 var managedPlists = func() []string {
 	if runtime.GOOS != "darwin" {
 		return nil
@@ -59,8 +50,6 @@ var managedPlists = func() []string {
 	return out
 }
 
-// readPlist turns a property list, binary or XML, into JSON; plutil ships with macOS. The plist
-// goes in on stdin so the command line stays fixed.
 var readPlist = func(ctx context.Context, body []byte) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -69,8 +58,6 @@ var readPlist = func(ctx context.Context, body []byte) ([]byte, error) {
 	return cmd.Output()
 }
 
-// userSettingsPath is ~/.claude/settings.json, read only when the runner hands runs the user's
-// settings (user_settings).
 var userSettingsPath = func() string {
 	if dir := strings.TrimSpace(os.Getenv("CLAUDE_CONFIG_DIR")); dir != "" {
 		return filepath.Join(dir, "settings.json")
@@ -95,14 +82,12 @@ type mcpRule struct {
 }
 
 type policySource struct {
-	path string
-	body []byte
-	// The file exists and could not be read or parsed.
+	path   string
+	body   []byte
 	broken bool
 }
 
-// ReadPolicy reads the managed settings files and profiles, and the user's settings when runs get
-// them. A source that exists but cannot be read counts as turning bypass off, as claude counts it.
+// A source that exists but cannot be read counts as bypass disabled, as claude treats it.
 func ReadPolicy(ctx context.Context, userSettings bool) Policy {
 	var p Policy
 	for _, src := range policySources(ctx, userSettings) {
@@ -121,7 +106,6 @@ func ReadPolicy(ctx context.Context, userSettings bool) Policy {
 	return p
 }
 
-// policySources reads every settings source claude would, in its order; missing ones are left out.
 func policySources(ctx context.Context, userSettings bool) []policySource {
 	var paths []string
 	if dir := managedSettingsDir(); dir != "" {
@@ -185,8 +169,6 @@ func (p *Policy) add(doc settingsDoc) {
 	}
 }
 
-// readResolved reads a file named by a full path, following a symlink first (a dotfiles manager
-// links ~/.claude.json), then opening it inside its own directory.
 func readResolved(path string) ([]byte, error) {
 	if r, err := filepath.EvalSymlinks(path); err == nil {
 		path = r
@@ -194,8 +176,6 @@ func readResolved(path string) ([]byte, error) {
 	return safepath.ReadFile(filepath.Dir(path), filepath.Base(path))
 }
 
-// Blocks reports whether the policy keeps server from loading, by name. URL and command entries
-// are left to claude: the runner does not resolve them.
 func (p Policy) Blocks(server string) bool {
 	for _, d := range p.DeniedMCP {
 		if d == server {

@@ -4,8 +4,6 @@ import (
 	"testing"
 )
 
-// The auditor decided on the task in verify, but a person moved it to review before the send-back
-// landed: the task stays where the person put it, with the status it had there.
 func TestKickBackLeavesATaskAPersonMoved(t *testing.T) {
 	d, store := newKickDispatcher(t, 0)
 	stale := createIn(t, store, "verify", "")
@@ -27,8 +25,6 @@ func TestKickBackLeavesATaskAPersonMoved(t *testing.T) {
 	}
 }
 
-// Over the cap the send-back blocks the task where it is; a person who already moved it elsewhere
-// must not find it blocked there by a decision about a stage it left.
 func TestKickBackRefusalLeavesATaskAPersonMoved(t *testing.T) {
 	d, store := newKickDispatcher(t, 1)
 	tk := createIn(t, store, "verify", "")

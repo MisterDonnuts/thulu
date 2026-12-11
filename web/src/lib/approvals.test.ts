@@ -111,7 +111,6 @@ describe("approvalsPaneHTML", () => {
     expect(line?.textContent).toContain("stays in this column");
     expect(approvalsSig([design], null, view)).not.toBe(approvalsSig([design], null, {}));
 
-    // A failing check wins over the running ones: Approve stays disabled.
     const both = { ...view, checksHoldOf: () => "PR #7: build failed" };
     const held = new DOMParser().parseFromString(
       approvalsPaneHTML([design], null, both),

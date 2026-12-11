@@ -67,11 +67,9 @@ func (m *Manager) ReapIdle(ctx context.Context) {
 		return
 	}
 	if idleSecs <= 0 {
-		// Stored by a version that let 0 turn eviction off; the setting refuses it now.
 		idleSecs = settings.DefaultSandboxIdleEvictSeconds
 	}
 	cutoff := time.Now().Add(-time.Duration(idleSecs) * time.Second)
-	// Bounded so a store that refuses to update can't spin the loop forever.
 	for range 1000 {
 		sb, err := m.store.IdleEvictionCandidate(ctx, cutoff)
 		if err != nil || sb == nil {
@@ -90,8 +88,7 @@ func (m *Manager) ReapIdle(ctx context.Context) {
 }
 
 // Holds the task lock Acquire takes, so an exec can't pick up the container between the check and
-// the removal;
-// an exec marks itself busy before acquiring.
+// the removal; an exec marks itself busy before acquiring.
 func (m *Manager) evictIfIdle(ctx context.Context, sb *Sandbox, cutoff time.Time, idleSecs int) (evicted bool, err error) {
 	mu := m.taskLock(sb.TaskID)
 	if !mu.TryLock() {
@@ -119,7 +116,6 @@ func (m *Manager) evictIfIdle(ctx context.Context, sb *Sandbox, cutoff time.Time
 	return true, nil
 }
 
-// The in-pod exec agent kills the command at its limit and still has to report back.
 const execRequestGrace = time.Minute
 
 func execRequestTimeout(timeoutMs int) time.Duration {
@@ -157,8 +153,6 @@ func (d *deadSuspects) keepOnly(found map[string]bool) {
 	}
 }
 
-// Reaped only on the second sweep in a row that finds it dead, so one failed inspect does not end a
-// live sandbox.
 func (m *Manager) ReapDead(ctx context.Context) {
 	live, err := m.store.ListLive(ctx)
 	if err != nil {
@@ -191,8 +185,6 @@ func (m *Manager) ReapDead(ctx context.Context) {
 
 func stuckStartKey(taskID string) string { return "starting:" + taskID }
 
-// The grant writes the row and the container is created right after, both under the task lock,
-// so a starting row with no container whose lock is free has nobody coming to finish it.
 func (m *Manager) reapStuckStart(ctx context.Context, taskID string) (reaped bool) {
 	mu := m.taskLock(taskID)
 	if !mu.TryLock() {

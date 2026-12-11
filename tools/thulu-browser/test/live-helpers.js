@@ -1,4 +1,3 @@
-// Helpers for the tests that run server.js as a child process and read GET /live.
 
 import { spawn } from "node:child_process";
 import http from "node:http";
@@ -51,17 +50,12 @@ export async function connect(base, key, query = "") {
 
 export const textOf = (r) => r.content.filter((c) => c.type === "text").map((c) => c.text).join("\n");
 
-/** Calls a tool and throws with its text when it answered isError. */
 export async function call(client, name, args = {}) {
   const r = await client.callTool({ name, arguments: args });
   if (r.isError) throw new Error(textOf(r));
   return textOf(r);
 }
 
-/**
- * Opens GET /live and parses its events. `events` grows as they arrive; `waitFor(pred)` resolves
- * with the first event (from the start) that matches.
- */
 export async function openLive(base, key, query = "") {
   const ctrl = new AbortController();
   const res = await fetch(`${base}/live${query ? `?${query}` : ""}`, {
@@ -128,7 +122,6 @@ export async function openLive(base, key, query = "") {
   return live;
 }
 
-/** A local site with a few pages and a form that PATCHes /preferences. */
 export function startSite() {
   const pages = {
     "/": `<!doctype html><title>Home</title><h1>Home</h1><a id="go" href="/settings">Ajustes</a>

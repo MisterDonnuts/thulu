@@ -29,8 +29,7 @@ type agentView struct {
 	StartedAt  string `json:"started_at"`
 	ExitCode   *int   `json:"exit_code,omitempty"`
 	StopReason string `json:"stop_reason,omitempty"`
-	// OutputDir is a daemon-host path: send it only to unrestricted callers.
-	OutputDir string `json:"output_dir,omitempty"`
+	OutputDir  string `json:"output_dir,omitempty"`
 }
 
 func (s *Server) toView(r *http.Request, a *agent.Agent) agentView {
@@ -79,9 +78,6 @@ func podView(p *kubeapi.RunningPod) agentView {
 	}
 }
 
-// Runs started by daemons predating thulu.workspace_id carry no label; fall back to their task's
-// workspace.
-// A run with neither is unattributable, and workspaceVisible treats it as nobody's.
 func (s *Server) dockerRunWorkspace(ctx context.Context, a *agent.Agent) string {
 	if a.WorkspaceID != "" {
 		return a.WorkspaceID

@@ -43,7 +43,7 @@ const (
 	AuthCredential = "credential"
 )
 
-// URL and Description keep the older "empty means unchanged" reading; the pointer fields use nil.
+// URL and Description treat empty as unchanged; the pointer fields use nil.
 type Patch struct {
 	URL                string
 	Description        string

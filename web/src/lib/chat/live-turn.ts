@@ -1,17 +1,4 @@
-// A turn drawn from the engine's own lines: live while an agent works (a chat turn or a task run),
-// or replayed from a transcript to fill a finished turn's steps. Claude, Codex and OpenCode lines
-// all pass through normalizeLiveEvent first.
-//
-// Opening a run replays its whole log, one frame per line, hundreds of them in a burst. Drawing each
-// as it lands repaints the feed every time and looks like the run playing back, so lines go through
-// queue(): the backlog draws in one pass once it stops arriving, later lines once per frame.
-//
-// One log can hold several Claude turns. An agent that launches background work (subagents, a
-// background command) ends its turn while that work runs, and each completion wakes a new turn
-// that ends in its own result. A result with background work still pending is a pause: the working
 // line says what the run waits on and no footer is drawn. The footer is drawn once, for the whole
-// log: the last result's cost (Claude's total_cost_usd is already the session's total) and the
-// time from the first turn's start to the last result.
 
 import { t } from "../../i18n";
 import { liveToolPreview, normalizeLiveEvent, type LiveBlock, type LiveEvent } from "../liveview";
@@ -50,13 +37,8 @@ export interface TurnResult {
 export interface LiveTurnOptions {
   agent: string;
   model?: string;
-  // live draws the working line and keeps the steps open; a replay only fills the steps.
   live: boolean;
-  // answer: the last text the agent wrote shows as the answer; off, it is dropped (the chat
-  // message carries it).
   answer: boolean;
-  // notes: a text followed by more work stays in the turn as its own paragraph above the answer,
-  // instead of a step. The plain chat (Nuevo caso) drops the steps but keeps the agent's narration.
   notes?: boolean;
   open?: boolean;
   startedAt?: number;
@@ -65,16 +47,12 @@ export interface LiveTurnOptions {
   onChange?: () => void;
 }
 
-// The backlog is in once no line came for SETTLE_MS; a run that keeps writing draws anyway after
-// SETTLE_MAX_MS, and one that sent nothing yet stops showing "Loading" after FIRST_LINE_MAX_MS.
 const SETTLE_MS = 150;
 const SETTLE_MAX_MS = 2500;
 const FIRST_LINE_MAX_MS = 3000;
 
-// Lines the chat draws nothing from: Claude's thinking counters, task progress and updates, tool
-// heartbeats. A long run is mostly these; they are dropped before parsing. Four system lines stay:
-// init names the model and starts a turn; task_started, task_notification and
-// background_tasks_changed say what runs in the background and when it ends.
+// Lines the chat draws nothing from, dropped before parsing. init, task_started, task_notification
+// and background_tasks_changed stay: they start a turn and track background work.
 const NOISE =
   /^\s*\{"type":"(?:tool_progress|keep_alive|rate_limit_event|system","subtype":"(?!(?:init|task_started|task_notification|background_tasks_changed)")[a-z_]+")/;
 
@@ -83,9 +61,8 @@ export function isNoiseLine(raw: string): boolean {
 }
 
 // Claude names its subagent tool Agent (Task in older versions). OpenCode's task tool reports only
-// once it is done, with no lines of its own, so it stays a plain step.
+// once it is done, so it stays a plain step.
 const SUBAGENT_TOOL = /^(Task|Agent)$/;
-// A verdict is the bold lead of a subagent's answer, or the whole answer when it is this short.
 const VERDICT_MAX = 90;
 
 type Queued = string | (() => void);
@@ -96,7 +73,6 @@ interface Pending {
   at: number;
 }
 
-// Where a step lands: the turn's own steps, or a subagent's.
 interface Lane {
   body: HTMLElement;
   tools: ChatToolCall[];
@@ -107,7 +83,6 @@ interface SubAgent extends Lane {
   sum: HTMLElement;
   answerEl: HTMLElement;
   desc: string;
-  // The subagent's last text: its answer, or a note once more work followed it.
   text: string;
   summary: string;
   state: ChatStepState;
@@ -160,7 +135,6 @@ export class LiveTurn {
   private readonly tools: ChatToolCall[] = [];
   private readonly main: Lane;
   private readonly subs = new Map<string, SubAgent>();
-  // Background commands by their tool call: the call returns at once, the task ends later.
   private readonly bgSteps = new Map<string, Pending>();
   private readonly asyncCalls = new Set<string>();
   private readonly background = new Map<string, Background>();
@@ -170,16 +144,12 @@ export class LiveTurn {
   private modelEl: HTMLElement | null = null;
   private loadingEl: HTMLElement | null = null;
   private footEl: HTMLElement | null = null;
-  // A result came while background work runs: the turn waits for it.
   private paused = false;
-  // A result closed the turn; more lines after it open it again.
   private ended = false;
-  // The agent scheduled its own wake-up in this turn (ScheduleWakeup).
   private wakeup = false;
   private firstAt = NaN;
   private firstMs = 0;
   private turnsMs = 0;
-  // Each session's last running total, and what earlier processes of a session spent.
   private readonly costs = new Map<string, number>();
   private costBase = 0;
   private readonly queued: Queued[] = [];
@@ -219,7 +189,6 @@ export class LiveTurn {
     this.settleCap = window.setTimeout(() => this.settle(), FIRST_LINE_MAX_MS);
   }
 
-  // stepsOnly hides the answer and the who line: the finished chat turn already shows both.
   static stepsBody(lines: readonly string[], md: (s: string) => string): LiveTurn {
     const turn = new LiveTurn({ agent: "", live: false, answer: false, md, open: true });
     turn.settle();
@@ -228,9 +197,6 @@ export class LiveTurn {
     return turn;
   }
 
-  // The agent's narration in a finished turn's lines, as HTML, oldest first: each text it wrote
-  // before more work. The last text is the turn's message and stays out, unless the turn was
-  // stopped (last): it has no message, and its last text was narration too.
   static notesHTML(lines: readonly string[], md: (s: string) => string, last = false): string[] {
     const turn = new LiveTurn({ agent: "", live: false, answer: false, notes: true, md });
     turn.settle();
@@ -245,7 +211,6 @@ export class LiveTurn {
     return this.body.innerHTML;
   }
 
-  // The agent's own steps; a subagent's steps count in its group.
   stepCount(): number {
     return this.tools.length;
   }
@@ -256,7 +221,6 @@ export class LiveTurn {
     if (ev) this.event(ev);
   }
 
-  // Draws many lines with one summary, one answer and one scroll at the end.
   lines(raws: readonly string[]): void {
     this.batching = true;
     try {
@@ -270,7 +234,6 @@ export class LiveTurn {
     this.dirtySummary = this.dirtyAnswer = this.dirtyChange = false;
   }
 
-  // A line from the log topic. Nothing draws until the backlog settles; after that, once per frame.
   queue(raw: string): void {
     if (!this.settled) {
       window.clearTimeout(this.settleTimer);
@@ -285,13 +248,11 @@ export class LiveTurn {
     if (this.settled) this.scheduleDraw();
   }
 
-  // Runs fn after every line queued before it has drawn: the end of a log closes the turn last.
   queueEnd(fn: () => void): void {
     this.queued.push(fn);
     this.settle();
   }
 
-  // The backlog is in (or there is none): draw what came and drop "Loading".
   settle(): void {
     window.clearTimeout(this.settleTimer);
     window.clearTimeout(this.settleCap);
@@ -365,7 +326,6 @@ export class LiveTurn {
       case "init":
         if (ev.model && this.modelEl && !this.modelEl.textContent)
           this.modelEl.textContent = ev.model;
-        // A later init is the next turn: a completion or a scheduled wake-up woke the agent.
         this.wakeup = false;
         this.reopen();
         return;
@@ -429,13 +389,11 @@ export class LiveTurn {
     return Array.isArray(c) ? c : [];
   }
 
-  // A subagent's lines carry the id of the Agent call that launched it.
   private subOf(ev: LiveEvent): SubAgent | null {
     const parent = str(ev.parent_tool_use_id);
     if (!parent) return null;
     const known = this.subs.get(parent);
     if (known) return known;
-    // A log cut after the Agent call: the line still names the subagent.
     if (!ev.agent_id && !ev.task_description && !ev.subagent_type) return null;
     return this.addSub(this.main, parent, str(ev.task_description) || str(ev.subagent_type));
   }
@@ -478,12 +436,10 @@ export class LiveTurn {
     this.changed();
   }
 
-  // A stopped turn has no answer: its last text was a note on the way too (notes only).
   keepLastAsNote(): void {
     if (this.opts.notes) this.flushText();
   }
 
-  // A text followed by more work was a note on the way, not the answer.
   private flushText(): void {
     if (!this.lastText) return;
     if (this.opts.notes) {
@@ -556,7 +512,6 @@ export class LiveTurn {
       const sub = this.subs.get(b.tool_use_id);
       if (sub) {
         if (async) sub.async = true;
-        // A foreground subagent's call returns its answer: that is its end.
         if (!sub.async) this.setSubState(sub, b.is_error ? "err" : "ok");
         continue;
       }
@@ -609,7 +564,6 @@ export class LiveTurn {
     if (sub.state !== "run") this.renderSub(sub);
   }
 
-  // The end of one Claude turn. With background work still running the run is only waiting.
   private turnEnded(ev: LiveEvent): void {
     this.record(ev);
     if (typeof ev.result === "string" && ev.result.trim() && !this.lastText) {
@@ -626,11 +580,9 @@ export class LiveTurn {
     this.end();
   }
 
-  // Folds a result into the run's totals. Claude's total_cost_usd is the process's running total,
-  // so the last one is the cost; a total below the last is a new process resuming the session, and
-  // the old total adds to it (internal/engine/claudecode costSince does the same). Tokens and turns
-  // are per result and add up. The time runs from the first turn's start (its result's time minus
-  // its duration) to the last result.
+  // Claude's total_cost_usd is the process's running total, so the last one is the cost; a total
+  // below the last is a new process resuming the session, and the old total adds to it
+  // (internal/engine/claudecode costSince does the same).
   private record(ev: LiveEvent): void {
     const usage = (ev.usage ?? {}) as Record<string, unknown>;
     const prev = this.result;
@@ -667,8 +619,6 @@ export class LiveTurn {
     return sum;
   }
 
-  // The run is over for now: one footer with the totals so far. A replay draws it at every result
-  // and keeps the last; a live turn reopens if the log goes on.
   private end(): void {
     this.paused = false;
     this.ended = true;
@@ -699,7 +649,6 @@ export class LiveTurn {
     this.changed();
   }
 
-  // More lines after a result: the footer goes and a live turn shows its working line again.
   private reopen(): void {
     if (!this.ended) return;
     this.ended = false;
@@ -712,7 +661,6 @@ export class LiveTurn {
     }
   }
 
-  // The end of the log (or of a replay): close what is open and draw the footer once.
   finishReplay(): void {
     this.close();
     if (this.result) this.end();
@@ -765,7 +713,6 @@ export class LiveTurn {
     if (this.paused) this.paintWait();
   }
 
-  // What a paused run waits on: its background subagents and commands, or its own wake-up.
   private paintWait(): void {
     const all = [...this.background.values()];
     const agents = all.filter((b) => b.agent).length;
@@ -784,7 +731,6 @@ export class LiveTurn {
     this.setWorking(what, now);
   }
 
-  // The answer always shows the last text the agent wrote, or nothing once more work followed it.
   private paintAnswer(): void {
     if (!this.opts.answer) return;
     if (this.batching) {
@@ -819,7 +765,6 @@ export class LiveTurn {
       steps: this.tools.length,
       tools: live ? undefined : this.tools,
     });
-    // A finished turn that did nothing has no steps to fold.
     this.details.hidden = !live && this.tools.length === 0 && !this.body.childElementCount;
   }
 

@@ -7,21 +7,14 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// The optional verdict.md fields. Only verdict is mandatory and format never blocks a task: each
-// field takes what it can read and drops the rest, so a list where a string goes, or the other way
-// round, never fails the whole front matter.
 type verdictFacts struct {
 	Headline    looseText       `yaml:"headline"`
 	NeedsPerson needsPersonList `yaml:"needs_person"`
 	Delta       looseList       `yaml:"delta"`
 	Next        looseText       `yaml:"next"`
-	// With verdict block: what the agent needs from a person, in one or two sentences. It opens
-	// the stop thread in Comments; the report stays in Reports.
-	Ask looseText `yaml:"ask"`
+	Ask         looseText       `yaml:"ask"`
 }
 
-// What a stage verdict asks of a person: a case or an item (ref), what to do (ask) and why an agent
-// could not (why, one of NeedsPersonWhys or "other").
 type NeedsPerson struct {
 	Ref string `json:"ref"`
 	Ask string `json:"ask"`
@@ -30,7 +23,6 @@ type NeedsPerson struct {
 
 const NeedsPersonOther = "other"
 
-// Why an agent cannot do it itself; anything else reads as "other".
 var NeedsPersonWhys = map[string]bool{
 	"real_account": true, "data_write": true, "device": true, "decision": true, "credential": true,
 }
@@ -43,23 +35,19 @@ func needsPersonWhy(s string) string {
 	return NeedsPersonOther
 }
 
-// A person reads the headline on a card: one line, at most this many characters.
 const maxVerdictHeadline = 90
 
-// VerdictMeta is a stage_verdict report's front matter as the API lists it with the report.
 type VerdictMeta struct {
 	Verdict     string        `json:"verdict"`
 	Reason      string        `json:"reason,omitempty"`
 	KickBackTo  string        `json:"kick_back_to,omitempty"`
 	Headline    string        `json:"headline,omitempty"`
 	NeedsPerson []NeedsPerson `json:"needs_person,omitempty"`
-	// A string or a list, as the agent wrote it.
-	Delta any    `json:"delta,omitempty"`
-	Next  string `json:"next,omitempty"`
-	Ask   string `json:"ask,omitempty"`
+	Delta       any           `json:"delta,omitempty"`
+	Next        string        `json:"next,omitempty"`
+	Ask         string        `json:"ask,omitempty"`
 }
 
-// VerdictMetaOf reads a verdict.md body; nil when it has no verdict.
 func VerdictMetaOf(body string) *VerdictMeta {
 	v := parseVerdict(body)
 	if v.Verdict == "" {
@@ -86,7 +74,6 @@ func (v stageVerdict) meta() *VerdictMeta {
 	return m
 }
 
-// The agent's headline, else the first line of the body; one line, cut to maxVerdictHeadline.
 func (v stageVerdict) headline() string {
 	h := strings.TrimSpace(string(v.Headline))
 	if h == "" {
@@ -114,7 +101,6 @@ func cutRunes(s string, limit int) string {
 	return strings.TrimSpace(string(r[:limit-1])) + "…"
 }
 
-// A scalar, or the scalars of a list joined by "; ".
 type looseText string
 
 func (t *looseText) UnmarshalYAML(n *yaml.Node) error {
@@ -122,7 +108,6 @@ func (t *looseText) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
-// A string or a list of strings; scalar remembers which one the agent wrote.
 type looseList struct {
 	items  []string
 	scalar bool
@@ -133,8 +118,6 @@ func (l *looseList) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
-// scalars reads the text of a node: a scalar, the scalars of a list, or "key: value" for the
-// entries of a mapping inside a list. Anything deeper is dropped.
 func scalars(n *yaml.Node) []string {
 	switch n.Kind {
 	case yaml.ScalarNode:
@@ -152,7 +135,6 @@ func scalars(n *yaml.Node) []string {
 					out = append(out, s)
 				}
 			case yaml.DocumentNode, yaml.SequenceNode, yaml.AliasNode:
-				// A list inside a list, or an alias: deeper than a verdict needs.
 			}
 		}
 		return out
@@ -175,8 +157,6 @@ func mappingText(n *yaml.Node) string {
 	return strings.Join(parts, "; ")
 }
 
-// needs_person: a list of {ref, ask, why}. A plain string item is an ask with no ref; an item with
-// neither ref nor ask is dropped.
 type needsPersonList []NeedsPerson
 
 func (l *needsPersonList) UnmarshalYAML(n *yaml.Node) error {

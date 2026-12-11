@@ -52,8 +52,6 @@ func TestNormalizeGatesProfile(t *testing.T) {
 	}
 }
 
-// The Go lists mirror thulu-gates: a key or check id added there must be accepted here, and one
-// removed there must not be accepted here.
 func TestGatesProfileKeysMatchThuluGates(t *testing.T) {
 	root := filepath.Join("..", "..", "images", "runtime", "thulu-gates", "lib")
 	cfg, err := os.ReadFile(filepath.Join(root, "config.js"))
@@ -123,7 +121,6 @@ func TestGatesProfileRoundTrip(t *testing.T) {
 		t.Errorf("stored profile = %s", got.GatesProfile)
 	}
 
-	// A patch that leaves the profile out keeps it; a bad one changes nothing.
 	desc := "d"
 	if _, err := s.Update(ctx, "p1", Patch{Description: &desc}); err != nil {
 		t.Fatalf("Update description: %v", err)

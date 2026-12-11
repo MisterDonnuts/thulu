@@ -13,12 +13,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/gitworktree"
 )
 
-// Agents can write task worktrees, and git runs programs a repo's config names, with the Docker
-// socket in reach.
-// So every daemon git call pins GIT_DIR from the daemon's clone (never the worktree's .git), loads
-// only the clone's .git/config
-// (read-only to containers via types.WorktreeGitMounts), pins exec knobs with -c, restricts
-// protocols and scrubs inherited GIT_* vars.
+// Agents can write task worktrees, and git runs programs a repo's config names. So every daemon git
+// call pins GIT_DIR to the daemon's clone, loads only its read-only .git/config, pins exec knobs
+// with -c, restricts protocols and scrubs inherited GIT_* vars.
 
 var pinnedConfig = []string{
 	"core.hooksPath=" + os.DevNull,
@@ -155,7 +152,6 @@ func (g localGitExec) Output(dir string, args ...string) (string, error) {
 	return string(out), nil
 }
 
-// Like Output, with the caller's deadline: the diff endpoint bounds every git call.
 func (g localGitExec) OutputContext(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd, err := g.commandContext(ctx, dir, args)
 	if err != nil {

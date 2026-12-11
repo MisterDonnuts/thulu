@@ -9,14 +9,10 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Unlike ContinueStage, the run's end is audited and may advance. The kind travels on the run's
-// label so Reconcile after a restart finishes it the same way.
 func (d *Dispatcher) ResumeStage(ctx context.Context, t *Task, message string, kind LaunchKind) error {
 	return d.resumeStage(ctx, t, message, kind, nil)
 }
 
-// onAbort runs if the async launch gives up before a container starts; release any claim there,
-// since a nil error only means the launch was handed off.
 func (d *Dispatcher) resumeStage(ctx context.Context, t *Task, message string, kind LaunchKind, onAbort func()) error {
 	if t == nil {
 		return apperr.Internal("task.errors.nil_task")

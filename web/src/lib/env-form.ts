@@ -1,8 +1,7 @@
 import { t } from "../i18n";
 import type { Grant, Credential as ManagedCredential } from "./credentials";
 
-// Only providers whose credentials the daemon reads; prometheus and other are stored but never
-// used.
+// Only providers whose credentials the daemon reads; the others are stored but never used.
 export const CLOUD_PROVIDERS = new Set(["aws", "gcp"]);
 
 export const NEW_CRED = "__new__";

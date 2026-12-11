@@ -15,19 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A return lane sends a task back for a quick fix and brings it straight back: a stage agent's
-// verdict with `return: here`, or a person's send-back with "come back here", stores the column the
-// task returns to. When the column the task was sent to ends its run with continue, the task jumps
-// back there instead of walking every column in between, unless the fix grew: the agent said
-// `scope: grew`, or the diff since the lane started passes the returning column's
-// return_max_lines. The columns the jump passed over are not lost: before the task leaves the
-// control columns (recheck), each must have seen the code it now has (recheckTarget).
-//
-// A lane belongs to the stay it was set for: entering any column other than the one the task was
-// sent to drops it.
-
-// Shares the task store's single sequence with Migrations. Expand only: a binary from before it
-// never reads the table, and every task walks the board as before.
 var returnLaneMigration = migrate.Migration{ID: 60, SQL: `CREATE TABLE IF NOT EXISTS task_return_lanes (
 		task_id    TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
 		sent_to    TEXT NOT NULL,
@@ -39,22 +26,14 @@ var returnLaneMigration = migrate.Migration{ID: 60, SQL: `CREATE TABLE IF NOT EX
 		created_at TIMESTAMPTZ NOT NULL
 	)`}
 
-// ReturnLane is a task's pending return.
 type ReturnLane struct {
-	// The column the task was sent to, where the fix happens.
-	SentTo Stage `json:"sent_to"`
-	// The column it comes back to.
-	ReturnTo Stage `json:"return_to"`
-	// auth.Author.Label() of who asked: "agent:evidence", a person, "octopus" for a
-	// recheck.
-	By     string `json:"by"`
-	Reason string `json:"reason,omitempty"`
-	// By project id, the commit the fix starts from.
-	Base map[string]string `json:"base,omitempty"`
-	// Set by the flow before the task leaves the control columns: the column runs once more on what
-	// changed since its last pass.
-	Recheck bool      `json:"recheck,omitempty"`
-	At      time.Time `json:"at"`
+	SentTo   Stage             `json:"sent_to"`
+	ReturnTo Stage             `json:"return_to"`
+	By       string            `json:"by"`
+	Reason   string            `json:"reason,omitempty"`
+	Base     map[string]string `json:"base,omitempty"`
+	Recheck  bool              `json:"recheck,omitempty"`
+	At       time.Time         `json:"at"`
 }
 
 const maxLaneReason = 500
@@ -78,7 +57,6 @@ func (s *Store) SetReturnLane(ctx context.Context, taskID string, l ReturnLane) 
 	return err
 }
 
-// GetReturnLane is the task's pending return; nil when there is none.
 func (s *Store) GetReturnLane(ctx context.Context, taskID string) *ReturnLane {
 	var l ReturnLane
 	var sentTo, returnTo, base string
@@ -104,7 +82,6 @@ func (s *Store) ClearReturnLane(ctx context.Context, taskID string) {
 	logx.Warn(err, "task.log.return_lane_clear", "task", taskID)
 }
 
-// dropStaleReturnLane forgets a lane once the task is anywhere but the column it was sent to.
 func (s *Store) dropStaleReturnLane(ctx context.Context, taskID string, now Stage) {
 	_, err := s.db.ExecContext(ctx, s.rb(`DELETE FROM task_return_lanes WHERE task_id = ? AND sent_to <> ?`),
 		taskID, string(now))
@@ -119,13 +96,11 @@ func clipRunes(s string, limit int) string {
 	return string(r[:limit])
 }
 
-// The return lane values a stage verdict may carry.
 const (
 	VerdictReturnHere = "here"
 	VerdictScopeGrew  = "grew"
 )
 
-// ReturnLaneFor is the task's lane while it sits in the column the lane sent it to; nil otherwise.
 func (d *Dispatcher) ReturnLaneFor(ctx context.Context, t *Task) *ReturnLane {
 	if t == nil {
 		return nil
@@ -137,8 +112,6 @@ func (d *Dispatcher) ReturnLaneFor(ctx context.Context, t *Task) *ReturnLane {
 	return l
 }
 
-// RunnerReturnBase is the commit each project's fix starts from, sent with a machine's job so its
-// end reports the diff since (runner.JobSpec.ReturnBase); nil outside a return lane.
 func (d *Dispatcher) RunnerReturnBase(ctx context.Context, t *Task, stage Stage) map[string]string {
 	l := d.store.GetReturnLane(ctx, t.ID)
 	if l == nil || l.SentTo != stage || len(l.Base) == 0 {
@@ -147,8 +120,6 @@ func (d *Dispatcher) RunnerReturnBase(ctx context.Context, t *Task, stage Stage)
 	return l.Base
 }
 
-// laneBase is where a fix starts: the heads the stage asking for it last saw, else the latest heads
-// any run reported.
 func (d *Dispatcher) laneBase(ctx context.Context, t *Task, from Stage) map[string]string {
 	heads := map[string]RepoHead(nil)
 	if pass, ok := d.store.LastStagePass(ctx, t.ID, from); ok && len(pass.Heads) > 0 {
@@ -165,8 +136,6 @@ func (d *Dispatcher) laneBase(ctx context.Context, t *Task, from Stage) map[stri
 	return out
 }
 
-// OpenReturnLane stores a lane before the send-back that uses it moves the task, so the run the
-// move launches already knows it returns. The caller drops it when the move does not happen.
 func (d *Dispatcher) OpenReturnLane(ctx context.Context, t *Task, from, to Stage, by, reason string) bool {
 	if t == nil || !d.stageBefore(t, to, from) {
 		return false
@@ -179,8 +148,6 @@ func (d *Dispatcher) OpenReturnLane(ctx context.Context, t *Task, from, to Stage
 	return true
 }
 
-// AfterReturnSendBack drops a lane whose send-back did not move the task where it was meant to go,
-// and says where the task returns when it did.
 func (d *Dispatcher) AfterReturnSendBack(ctx context.Context, t *Task, to, back Stage) {
 	if cur, err := d.store.GetRow(ctx, t.ID); err != nil || cur.Stage != to {
 		d.store.ClearReturnLane(ctx, t.ID)
@@ -190,16 +157,12 @@ func (d *Dispatcher) AfterReturnSendBack(ctx context.Context, t *Task, to, back 
 		"stage", d.stageNote(t, to), "back", d.stageNote(t, back)))
 }
 
-// laneJump decides where a run that ended cleanly in the column a lane sent the task to goes: the
-// lane's column when the fix stayed small, else "" and the board's own walk. It posts the note that
-// says which and why, and forgets the lane either way.
 func (d *Dispatcher) laneJump(ctx context.Context, t *Task, stage Stage, run auditedRun, next Stage) Stage {
 	l := d.ReturnLaneFor(ctx, t)
 	if l == nil {
 		return ""
 	}
 	defer d.store.ClearReturnLane(ctx, t.ID)
-	// The run's end held for approvals and their settling moves the task now.
 	if run.Instance == "" {
 		if pass, ok := d.store.LastStagePass(ctx, t.ID, stage); ok {
 			run.Instance, run.Agent = pass.Instance, pass.Agent
@@ -210,7 +173,6 @@ func (d *Dispatcher) laneJump(ctx context.Context, t *Task, stage Stage, run aud
 	if !ok || back.Virtual || back.Terminal || !d.stageBefore(t, stage, l.ReturnTo) {
 		return ""
 	}
-	// The walk already lands there (or past it): nothing to jump.
 	if next == "" || !d.stageBefore(t, next, l.ReturnTo) {
 		return ""
 	}
@@ -237,8 +199,6 @@ func (d *Dispatcher) laneJump(ctx context.Context, t *Task, stage Stage, run aud
 		}
 	}
 	if l.Recheck {
-		// Nothing was fixed and the task never stood in the lane's column: the control column only
-		// saw what changed, and the task goes on.
 		d.systemComment(ctx, t.ID, NoteOf("task.comments.recheck_passed",
 			"checked", d.stageNote(t, stage), "stage", d.stageNote(t, l.ReturnTo)))
 		return l.ReturnTo
@@ -248,8 +208,6 @@ func (d *Dispatcher) laneJump(ctx context.Context, t *Task, stage Stage, run aud
 	return l.ReturnTo
 }
 
-// laneDiff is the production lines the run's branch changed since the lane's base, from the diff the
-// post-run kept on the run's finished event.
 func (d *Dispatcher) laneDiff(ctx context.Context, instance string) (lines int, diffErr string) {
 	raw, ok := d.store.EventPayloadForInstance(ctx, EventAgentRunFinished, instance)
 	if !ok {
@@ -275,10 +233,6 @@ func (d *Dispatcher) noHeadsError() string {
 	return apperr.Text(apperr.New("task.errors.return_lane_no_diff"))
 }
 
-// recheckTarget is the first control column (recheck) that has not seen the code the task now has,
-// when the task is about to enter next past the last of them; "" when every one saw it, when next is
-// not past them, or when the heads to compare are missing (a runner from before heads), so nothing
-// loops on what it cannot tell.
 func (d *Dispatcher) recheckTarget(ctx context.Context, t *Task, next Stage) Stage {
 	if t == nil || next == "" {
 		return ""
@@ -320,8 +274,6 @@ func (d *Dispatcher) recheckTarget(ctx context.Context, t *Task, next Stage) Sta
 	return ""
 }
 
-// recheckMove sends the task to a control column that has not seen its code, with a lane back to
-// where it was going. Not a send-back: it does not count against the board's max_kick_backs.
 func (d *Dispatcher) recheckMove(ctx context.Context, t *Task, from, control, next Stage) bool {
 	l := ReturnLane{SentTo: control, ReturnTo: next, By: "octopus", Recheck: true,
 		Base: d.laneBase(ctx, t, control)}

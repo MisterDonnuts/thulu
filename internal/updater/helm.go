@@ -143,8 +143,7 @@ func (u *updateRun) helmArgs(m *release.Manifest, chartPath string) ([]string, e
 }
 
 // Without -values, deploy/values-<release>.yaml or --reuse-values, helm renders chart defaults and
-// drops SSO,
-// the DSN and the RuntimeClass, so refuse.
+// drops SSO, the DSN and the RuntimeClass, so refuse.
 func (u *updateRun) helmValues() ([]string, error) {
 	var out []string
 	defaultFile := filepath.Join("deploy", fmt.Sprintf("values-%s.yaml", u.in.Release))

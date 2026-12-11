@@ -14,12 +14,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/semver"
 )
 
-// InvokedCLIEnv carries, to the CLI an update hands over to, the binary the person ran: it may sit
-// outside the PATH (./thulu) and the child cannot see it otherwise.
 const InvokedCLIEnv = "OCTOPUS_UPDATE_INVOKED_CLI"
 
-// CLIOps is how an update finds and replaces the copies of the CLI. Tests replace it whole; the
-// default reads the real PATH and service.
 type CLIOps struct {
 	Executable    func() (string, error)
 	PathList      func() string
@@ -53,16 +49,12 @@ func (u *updateRun) cliOps() *CLIOps {
 	return defaultCLIOps()
 }
 
-// syncAfterDelegate brings the CLI copies to m after a child of another version did the update. A
-// newer child does it itself; an older one (a rollback) predates this, so the parent does.
 func (u *updateRun) syncAfterDelegate(ctx context.Context, m *release.Manifest) {
 	if semver.Newer(u.selfVersion(), m.Version) {
 		u.syncCLI(ctx, m, u.delegatedBin)
 	}
 }
 
-// syncCLI replaces every copy of the CLI that is not on m.Version with src (the binary of m.Version;
-// when empty, this process's own or the one fetched for m), then checks the runner service.
 func (u *updateRun) syncCLI(ctx context.Context, m *release.Manifest, src string) {
 	if !u.opts.SyncCLI {
 		return
@@ -122,7 +114,6 @@ func (u *updateRun) cliSource(ctx context.Context, ops *CLIOps, m *release.Manif
 	return fetchBinary(ctx, src, u.in.Root, m.Version, art)
 }
 
-// cliCandidates are the Thulu binaries on the PATH, plus the one the person ran when it is not.
 func (u *updateRun) cliCandidates(ops *CLIOps) []clicopy.Copy {
 	var out []clicopy.Copy
 	seen := map[string]bool{}
@@ -155,8 +146,6 @@ func (u *updateRun) cliCandidates(ops *CLIOps) []clicopy.Copy {
 	return out
 }
 
-// checkRunnerService says what the runner service needs after the CLI changed: a restart when it
-// runs a file just replaced, a reinstall when it points at a copy still on another version.
 func (u *updateRun) checkRunnerService(ctx context.Context, ops *CLIOps, m *release.Manifest, replaced map[string]bool) {
 	bin, ok := ops.ServiceBinary(ctx)
 	if !ok {

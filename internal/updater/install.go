@@ -47,8 +47,7 @@ func (i *Install) PublishesPostgres() bool {
 	return strings.Contains(string(body), hostPostgresPublish) || strings.Contains(string(body), fixedPostgresPublish)
 }
 
-// Must match the pg ports entry in the shipped deploy/docker-compose*.yml stacks. The fixed form is
-// the dev stack's, and every stack's before OCTOPUS_PG_HOST_PORT.
+// Must match the pg ports entry in the shipped deploy/docker-compose*.yml stacks.
 const (
 	hostPostgresPublish  = `"127.0.0.1:${OCTOPUS_PG_HOST_PORT:-5433}:5432"`
 	fixedPostgresPublish = `"127.0.0.1:5433:5432"`

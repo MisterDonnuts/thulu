@@ -196,8 +196,6 @@ func TestKubeCreateAdoptsLivePod(t *testing.T) {
 	}
 }
 
-// A live pod an older release made carries other label keys; nothing selects it, so it is
-// replaced rather than adopted.
 func TestKubeCreateReplacesLivePodWithoutCurrentLabels(t *testing.T) {
 	client := fake.NewClientset()
 	ctx := context.Background()

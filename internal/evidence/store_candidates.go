@@ -13,7 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// A candidate as stored.
 type Candidate struct {
 	ID                    string
 	WorkspaceID           string
@@ -128,8 +127,7 @@ type CandidateDetail struct {
 }
 
 type CandidateGroup struct {
-	TaskID string `json:"-"`
-	// When the task merged (or its candidates were made): the candidates' expiry minus 30 days.
+	TaskID     string         `json:"-"`
 	MergedAt   time.Time      `json:"-"`
 	Candidates []CandidateRow `json:"candidates"`
 }
@@ -167,12 +165,11 @@ type DecisionResult struct {
 }
 
 type candidateUndo struct {
-	PrevState     string `json:"prev_state"`
-	StagingCaseID string `json:"staging_case_id"`
-	CreatedKey    string `json:"created_key"`
-	PrevKey       string `json:"prev_key"`
-	PrevFeatureID string `json:"prev_feature_id"`
-	// The feature the approval created ("Nueva funcionalidad…"); undo deletes it if no case is left in it.
+	PrevState        string            `json:"prev_state"`
+	StagingCaseID    string            `json:"staging_case_id"`
+	CreatedKey       string            `json:"created_key"`
+	PrevKey          string            `json:"prev_key"`
+	PrevFeatureID    string            `json:"prev_feature_id"`
 	CreatedFeatureID string            `json:"created_feature_id,omitempty"`
 	PrevTitle        string            `json:"prev_title"`
 	PrevSafe         bool              `json:"prev_safe"`
@@ -267,9 +264,7 @@ func (s *Store) GetCandidateRow(ctx context.Context, ws, id string) (*Candidate,
 	return &c, nil
 }
 
-// UpsertCandidates records the eligible test cases of a task as candidates. Known test cases are left
-// alone, so merge then Done calls it twice harmlessly; a test case already in the library is skipped.
-// Returns the new candidates that have a recording, for main verification.
+// Known test cases are left alone, so repeated calls are harmless.
 func (s *Store) UpsertCandidates(ctx context.Context, ws, taskID string, srcs []CandidateSource) ([]Candidate, error) {
 	var created []Candidate
 	for i := range srcs {
@@ -381,8 +376,6 @@ func (s *Store) caseTake(ctx context.Context, caseID string) (json.RawMessage, *
 	return json.RawMessage(take.String), timePtr(at)
 }
 
-// dedupCandidates: same steps as a library case → merge; two new ones of the task alike → one pair;
-// alike a pending one of another task → the older recording is discarded.
 func (s *Store) dedupCandidates(ctx context.Context, ws, taskID string, created []Candidate) error {
 	news := s.sigCands(ctx, created)
 	merged, err := s.markLibraryDuplicates(ctx, ws, news)
@@ -404,7 +397,6 @@ func (s *Store) dedupCandidates(ctx context.Context, ws, taskID string, created 
 	return nil
 }
 
-// sigCands reads the recordings of the new candidates that have one.
 func (s *Store) sigCands(ctx context.Context, created []Candidate) []sigCand {
 	var news []sigCand
 	for i := range created {
@@ -421,7 +413,6 @@ func (s *Store) sigCands(ctx context.Context, created []Candidate) []sigCand {
 	return news
 }
 
-// markLibraryDuplicates suggests a merge for each new candidate alike a library case; returns their ids.
 func (s *Store) markLibraryDuplicates(ctx context.Context, ws string, news []sigCand) (map[string]bool, error) {
 	merged := map[string]bool{}
 	for i := range news {
@@ -442,8 +433,6 @@ func (s *Store) markLibraryDuplicates(ctx context.Context, ws string, news []sig
 	return merged, nil
 }
 
-// pairAlike pairs two new candidates of the task with alike steps; the one with more checks is the
-// primary. Returns the ids of every paired candidate.
 func (s *Store) pairAlike(ctx context.Context, news []sigCand, merged map[string]bool) (map[string]bool, error) {
 	paired := map[string]bool{}
 	taken := func(c *sigCand) bool { return merged[c.c.ID] || paired[c.c.ID] }
@@ -474,8 +463,6 @@ func (s *Store) pairAlike(ctx context.Context, news []sigCand, merged map[string
 	return paired, nil
 }
 
-// discardOlderAlike: a new candidate alike a pending one of another task of the project → the older
-// recording of the two is suggested for discard.
 func (s *Store) discardOlderAlike(ctx context.Context, ws, taskID string, news []sigCand, skip func(string) bool) error {
 	others, err := s.candidatesWhere(ctx, s.db, `x.workspace_id = ? AND x.state = 'pending' AND x.task_id <> ?
 		AND x.case_id <> '' AND x.suggestion = 'add'`, ws, taskID)
@@ -494,8 +481,6 @@ func (s *Store) discardOlderAlike(ctx context.Context, ws, taskID string, news [
 	return nil
 }
 
-// discardOlderOf compares one new candidate with the pending ones of other tasks; it stops at the
-// first comparison that discards the new one.
 func (s *Store) discardOlderOf(ctx context.Context, n *sigCand, others []Candidate, refs *taskRefs) error {
 	for j := range others {
 		o := &others[j]
@@ -534,7 +519,6 @@ func (s *Store) setSuggestion(ctx context.Context, id, suggestion, reason string
 	return nil
 }
 
-// FindDuplicate: the library case of the project with a take most alike, at 0.85 or more.
 func (s *Store) FindDuplicate(ctx context.Context, ws, projectID string, take json.RawMessage, exclude string) (*Case, float64, error) {
 	sig := StepSignature(take)
 	if len(sig) < 2 {
@@ -564,8 +548,6 @@ func (s *Store) FindDuplicate(ctx context.Context, ws, projectID string, take js
 	return best, bestSim, rows.Err()
 }
 
-// propose fills a candidate's feature and collections: the merge target's feature, else the most
-// common among the task's library cases, else the feature sharing a word of the title.
 func (s *Store) propose(ctx context.Context, ws, id string) error {
 	c, err := s.GetCandidateRow(ctx, ws, id)
 	if err != nil {
@@ -595,8 +577,6 @@ func (s *Store) propose(ctx context.Context, ws, id string) error {
 	return nil
 }
 
-// proposedFeature: the merge target's feature, else the most common among the task's library cases,
-// else the project's feature sharing most words with the title; "" when none applies.
 func (s *Store) proposedFeature(ctx context.Context, ws string, c *Candidate) (string, error) {
 	if c.MergeIntoCaseID != "" {
 		feature, err := s.optionalString(ctx, `SELECT feature_id FROM evidence_cases WHERE id = ?`, c.MergeIntoCaseID)
@@ -630,7 +610,6 @@ func (s *Store) proposedFeature(ctx context.Context, ws string, c *Candidate) (s
 	return feature, nil
 }
 
-// optionalString reads a one-column string row; "" when there is no row.
 func (s *Store) optionalString(ctx context.Context, query string, args ...any) (string, error) {
 	var v string
 	err := s.db.QueryRowContext(ctx, s.rb(query), args...).Scan(&v)
@@ -643,7 +622,6 @@ func (s *Store) optionalString(ctx context.Context, query string, args ...any) (
 	return v, nil
 }
 
-// MarkMainPending records the main verification batch of these candidates.
 func (s *Store) MarkMainPending(ctx context.Context, ids []string, batchID string) error {
 	for _, id := range ids {
 		if _, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_candidates SET main_batch_id = ?, main_result = 'pending',
@@ -655,7 +633,6 @@ func (s *Store) MarkMainPending(ctx context.Context, ids []string, batchID strin
 	return nil
 }
 
-// MarkMainNotRun: main verification could not run (no Sandbox, not merged).
 func (s *Store) MarkMainNotRun(ctx context.Context, ids []string, why string) error {
 	for _, id := range ids {
 		if _, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_candidates SET main_result = 'not_run',
@@ -689,8 +666,6 @@ func (s *Store) mainRuns(ctx context.Context, batchID, caseID string) ([]*Run, e
 	return out, rows.Err()
 }
 
-// OnMainBatch reads a finished main verification: all counted runs passed → pass; any failed →
-// fail, and an add becomes a discard; nothing counted → not_run.
 func (s *Store) OnMainBatch(ctx context.Context, b *Batch) error {
 	cands, err := s.candidatesWhere(ctx, s.db, `x.workspace_id = ? AND x.main_batch_id = ?`, b.WorkspaceID, b.ID)
 	if err != nil {
@@ -716,8 +691,6 @@ func (s *Store) OnMainBatch(ctx context.Context, b *Batch) error {
 	return nil
 }
 
-// mainTally counts a candidate's main runs: not_run ones do not count; check is the first failed
-// check of the first failed run.
 type mainTally struct {
 	passed, total int
 	failed        bool
@@ -772,7 +745,6 @@ func mainVerdict(c *Candidate, t mainTally) mainOutcome {
 		v.result, v.reason, v.args = MainPass, ReasonMainPassed, map[string]any{"passed": t.passed, "total": t.total}
 	}
 	if c.Suggestion != SuggestAdd && v.suggestion == c.Suggestion {
-		// merge / pair reasons stay; the main result is in its own columns.
 		v.reason, v.args = c.ReasonCode, c.ReasonArgs
 	}
 	return v
@@ -782,8 +754,6 @@ func recommended(suggestion string) bool {
 	return suggestion == SuggestAdd || suggestion == SuggestMerge || suggestion == SuggestAddMerged
 }
 
-// candidateRows decorates stored candidates for Por revisar; secondaries of a pair fold under their
-// primary.
 func (s *Store) candidateRows(ctx context.Context, cands []Candidate, fold bool) ([]CandidateRow, error) {
 	byID := map[string]*Candidate{}
 	secondaries := map[string][]*Candidate{}
@@ -857,7 +827,6 @@ func (s *Store) candidateRow(ctx context.Context, c *Candidate) (CandidateRow, e
 	return row, nil
 }
 
-// mergeInto: the library case a candidate would merge into, with its collections; nil when the case is gone.
 func (s *Store) mergeInto(ctx context.Context, caseID string) (*MergeInto, error) {
 	mi := MergeInto{Collections: []NameRef{}}
 	var ws, projectID string
@@ -865,8 +834,8 @@ func (s *Store) mergeInto(ctx context.Context, caseID string) (*MergeInto, error
 		caseID).Scan(&mi.ID, &mi.Key, &mi.Title, &ws, &projectID); err != nil {
 		return nil, nil
 	}
-	// Where the case runs: the collections that picked it and the project's whole-library ones,
-	// which run it without a member row (the library counts them the same way).
+	// Whole-library collections run the case without a member row; the library counts them the same
+	// way.
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT col.id, col.name FROM evidence_collections col
 		WHERE col.id IN (SELECT m.collection_id FROM evidence_collection_cases m WHERE m.case_id = ?)
 			OR (col.mode = 'all' AND col.workspace_id = ? AND col.project_id = ?)
@@ -888,7 +857,6 @@ func (s *Store) mergeInto(ctx context.Context, caseID string) (*MergeInto, error
 	return &mi, nil
 }
 
-// ListCandidates: pending ones, or the ones decided since a time ("Revisados ahora"), grouped by task.
 func (s *Store) ListCandidates(ctx context.Context, ws, projectID, state string, since time.Time) ([]CandidateGroup, map[string]int, error) {
 	pid := projectID
 	if pid == ProjectNone {
@@ -921,9 +889,6 @@ func (s *Store) ListCandidates(ctx context.Context, ws, projectID, state string,
 	return groups, counts, nil
 }
 
-// groupCandidates lays rows out as Por revisar lists them: one group per task, the task that merged
-// last first, candidates by position inside a group. cands are the rows' candidates (and any pair
-// secondaries), which say when each task merged.
 func groupCandidates(cands []Candidate, rows []CandidateRow) []CandidateGroup {
 	merged := map[string]time.Time{}
 	for i := range cands {
@@ -953,8 +918,6 @@ func groupCandidates(cands []Candidate, rows []CandidateRow) []CandidateGroup {
 	return groups
 }
 
-// pendingOrder: ids of the project's pending candidates in the order Por revisar lists its rows (pair
-// secondaries ride on their primary and are left out).
 func (s *Store) pendingOrder(ctx context.Context, ws, projectID string) ([]string, error) {
 	cands, err := s.candidatesWhere(ctx, s.db, `x.workspace_id = ? AND x.project_id = ? AND x.state = 'pending'`,
 		ws, projectID)
@@ -976,8 +939,6 @@ func (s *Store) pendingOrder(ctx context.Context, ws, projectID string) ([]strin
 	return ids, nil
 }
 
-// nextPending: the first row after decided in the list as it was (before), still pending now (after);
-// else the first pending row, as the list wraps.
 func nextPending(before, after []string, decided string) *string {
 	still := make(map[string]bool, len(after))
 	for _, id := range after {
@@ -995,7 +956,6 @@ func nextPending(before, after []string, decided string) *string {
 	return nil
 }
 
-// CandidateDetail is a candidate with its reason, proposal and the library case it resembles.
 func (s *Store) CandidateDetail(ctx context.Context, ws, id string) (*CandidateDetail, *Candidate, error) {
 	c, err := s.GetCandidateRow(ctx, ws, id)
 	if err != nil {
@@ -1046,7 +1006,6 @@ func recordingStats(c *Case) RecordingStats {
 	return st
 }
 
-// DecideCandidate applies a person's decision in one transaction.
 func (s *Store) DecideCandidate(ctx context.Context, ws, id, by string, d Decision) (*DecisionResult, error) {
 	c, err := s.GetCandidateRow(ctx, ws, id)
 	if err != nil {
@@ -1098,9 +1057,6 @@ func (s *Store) DecideCandidate(ctx context.Context, ws, id, by string, d Decisi
 	return res, nil
 }
 
-// decisionFeature: the feature the decision files the case under (the proposal unless the person
-// picked one), checked to be of the candidate's project. A feature the person named is created by
-// applyDecision, in the decision's transaction. A discard or a merge files nothing.
 func (s *Store) decisionFeature(ctx context.Context, ws string, c *Candidate, d *Decision) (string, error) {
 	featureID := c.ProposedFeatureID
 	if d.FeatureID != nil {
@@ -1121,7 +1077,6 @@ func (s *Store) decisionFeature(ctx context.Context, ws string, c *Candidate, d 
 	return featureID, nil
 }
 
-// filesUnderFeature: the actions that add a library case, and so file it under a feature.
 func filesUnderFeature(action string) bool {
 	switch action {
 	case ActionApprove, ActionAddNew, ActionApproveMerged, ActionSeparate:
@@ -1130,7 +1085,6 @@ func filesUnderFeature(action string) bool {
 	return false
 }
 
-// lockPendingCandidate takes the workspace lock and the candidate's row, and refuses one decided meanwhile.
 func (s *Store) lockPendingCandidate(ctx context.Context, tx *sql.Tx, ws, id string) error {
 	if err := s.lockWorkspace(ctx, tx, ws); err != nil {
 		return apperr.Wrap(err, "evidence.errors.lock")
@@ -1194,12 +1148,10 @@ func (s *Store) applyDecision(ctx context.Context, tx *sql.Tx, ws, by string, c 
 }
 
 type approveOpts struct {
-	featureID   string
-	collections []string
-	safe        bool
-	title       *string
-	// newFeature is the name of a feature to create and file the case under; createdFeatureID is
-	// its id once created, kept in the undo.
+	featureID        string
+	collections      []string
+	safe             bool
+	title            *string
 	newFeature       string
 	createdFeatureID string
 }
@@ -1260,8 +1212,6 @@ func (s *Store) approveTx(ctx context.Context, tx *sql.Tx, ws, by string, c *Can
 	return &KeyRef{ID: staging.ID, Key: key}, nil
 }
 
-// addToPickCollections adds the case to each listed pick collection of the workspace that is of its
-// project (or of none); others are skipped. Returns the collections it was not already in.
 func (s *Store) addToPickCollections(ctx context.Context, tx *sql.Tx, ws, by, projectID, caseID string, cols []string,
 	now time.Time) ([]string, error) {
 	added := []string{}
@@ -1341,7 +1291,6 @@ func nullableTake(t json.RawMessage) any {
 	return string(t)
 }
 
-// moveRuns moves runs between cases (only ids when given) and replays them as results of the new case.
 func (s *Store) moveRuns(ctx context.Context, tx *sql.Tx, from, to string, only []string) ([]string, error) {
 	q, args := `SELECT id FROM evidence_runs WHERE case_id = ? ORDER BY finished_at NULLS LAST`, []any{from}
 	if only != nil {
@@ -1413,7 +1362,6 @@ func (s *Store) pairTx(ctx context.Context, tx *sql.Tx, ws, by string, c *Candid
 	return k, dropped, nil
 }
 
-// approveSeparately approves the primary and each secondary as cases of their own.
 func (s *Store) approveSeparately(ctx context.Context, tx *sql.Tx, ws, by string, c *Candidate, secs []Candidate,
 	o approveOpts, now time.Time) (*KeyRef, error) {
 	k, err := s.approveTx(ctx, tx, ws, by, c, o, now, nil)
@@ -1429,8 +1377,6 @@ func (s *Store) approveSeparately(ctx context.Context, tx *sql.Tx, ws, by string
 	return k, nil
 }
 
-// mergeSecondaryTakes folds each secondary's checks into the primary's take; dropped lists the checks
-// with no matching action.
 func (s *Store) mergeSecondaryTakes(ctx context.Context, tx *sql.Tx, ptake json.RawMessage,
 	secs []Candidate) (json.RawMessage, []string, error) {
 	merged := ptake
@@ -1449,7 +1395,6 @@ func (s *Store) mergeSecondaryTakes(ctx context.Context, tx *sql.Tx, ptake json.
 	return merged, dropped, nil
 }
 
-// retireSecondary retires a secondary's staging case and marks it merged into the approved case.
 func (s *Store) retireSecondary(ctx context.Context, tx *sql.Tx, sec *Candidate, into, by string, now time.Time) error {
 	su := candidateUndo{PrevState: CandidatePending, StagingCaseID: sec.CaseID, AddedMembers: []string{}}
 	if sec.CaseID != "" {
@@ -1476,7 +1421,6 @@ func (s *Store) discardTx(ctx context.Context, tx *sql.Tx, by string, c *Candida
 	return s.markDecided(ctx, tx, c.ID, CandidateDiscarded, "", by, now, u)
 }
 
-// Bulk results.
 type BulkResult struct {
 	ID     string  `json:"id"`
 	OK     bool    `json:"ok"`
@@ -1486,8 +1430,6 @@ type BulkResult struct {
 	Error  string  `json:"error,omitempty"`
 }
 
-// BulkAction maps the list head's Aprobar onto each suggestion's approving action; blocked ones have
-// nothing to approve.
 func BulkAction(action, suggestion string) (string, bool) {
 	if action == ActionDiscard {
 		return ActionDiscard, true
@@ -1505,8 +1447,6 @@ func BulkAction(action, suggestion string) (string, bool) {
 
 const undoWindow = 24 * time.Hour
 
-// UndoCandidate restores a decision taken in the last 24 hours, unless its case got a new take or a
-// run since.
 func (s *Store) UndoCandidate(ctx context.Context, ws, id string, now time.Time) error {
 	c, err := s.GetCandidateRow(ctx, ws, id)
 	if err != nil {
@@ -1594,7 +1534,6 @@ func (s *Store) undoApprove(ctx context.Context, tx *sql.Tx, c *Candidate, u can
 			return err
 		}
 	}
-	// The secondaries of an approved pair go back too.
 	secs, err := s.candidatesWhere(ctx, tx, `x.pair_of = ? AND x.state = 'merged' AND x.result_case_id = ?`, c.ID, u.StagingCaseID)
 	if err != nil {
 		return err
@@ -1613,8 +1552,6 @@ func (s *Store) undoApprove(ctx context.Context, tx *sql.Tx, c *Candidate, u can
 	return s.dropCreatedFeature(ctx, tx, u.CreatedFeatureID)
 }
 
-// dropCreatedFeature deletes the feature an approval created, unless some case is filed under it now
-// (a case approved separately with it, or one a person moved there) or a pending candidate proposes it.
 func (s *Store) dropCreatedFeature(ctx context.Context, tx *sql.Tx, featureID string) error {
 	if featureID == "" {
 		return nil
@@ -1628,7 +1565,6 @@ func (s *Store) dropCreatedFeature(ctx context.Context, tx *sql.Tx, featureID st
 
 func (s *Store) undoMerge(ctx context.Context, tx *sql.Tx, u candidateUndo) error {
 	if u.TargetCaseID == "" {
-		// A secondary of a pair: its primary's undo restores it.
 		if u.StagingCaseID != "" {
 			_, err := tx.ExecContext(ctx, s.rb(`UPDATE evidence_cases SET state = 'candidate' WHERE id = ? AND state = 'retired'`),
 				u.StagingCaseID)
@@ -1658,7 +1594,6 @@ func (s *Store) undoMerge(ctx context.Context, tx *sql.Tx, u candidateUndo) erro
 	return s.rebuildResults(ctx, tx, u.TargetCaseID)
 }
 
-// rebuildResults recomputes a case's last results from its runs.
 func (s *Store) rebuildResults(ctx context.Context, tx *sql.Tx, caseID string) error {
 	if _, err := tx.ExecContext(ctx, s.rb(`DELETE FROM evidence_case_results WHERE case_id = ?`), caseID); err != nil {
 		return err
@@ -1676,8 +1611,6 @@ func (s *Store) rebuildResults(ctx context.Context, tx *sql.Tx, caseID string) e
 	return nil
 }
 
-// ResolveCandidatesForTestCase marks the pending candidates of a test case as approved into caseID
-// (a person recorded it by hand); their staging cases retire. No-op when there are none.
 func (s *Store) ResolveCandidatesForTestCase(ctx context.Context, ws, testCaseID, caseID, by string) error {
 	cands, err := s.candidatesWhere(ctx, s.db, `x.workspace_id = ? AND x.test_case_id = ? AND x.state = 'pending'`, ws, testCaseID)
 	if err != nil {
@@ -1700,9 +1633,6 @@ func (s *Store) ResolveCandidatesForTestCase(ctx context.Context, ws, testCaseID
 	return nil
 }
 
-// ExpireCandidates: pending candidates past their date expire and their staging cases go; retired
-// cases older than 30 days and drafts untouched for 7 days are deleted. Returns artifact paths to
-// remove.
 func (s *Store) ExpireCandidates(ctx context.Context, now time.Time) ([]string, error) {
 	gone, err := s.caseRefs(ctx, `UPDATE evidence_candidates SET state = 'expired'
 		WHERE state = 'pending' AND expires_at < ? RETURNING workspace_id, case_id`, now)
@@ -1728,7 +1658,6 @@ func (s *Store) ExpireCandidates(ctx context.Context, now time.Time) ([]string, 
 
 type wsCaseRef struct{ ws, id string }
 
-// caseRefs runs a query of (workspace_id, case_id) rows; rows with no case id are left out.
 func (s *Store) caseRefs(ctx context.Context, query string, args ...any) ([]wsCaseRef, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(query), args...)
 	if err != nil {
@@ -1755,7 +1684,6 @@ type TaskLibraryLink struct {
 	LibraryCase    *KeyRef `json:"library_case"`
 }
 
-// TaskLibraryLinks: for each test case of a task, its candidate and the library case it became.
 func (s *Store) TaskLibraryLinks(ctx context.Context, ws, taskID string) (map[string]TaskLibraryLink, error) {
 	out := map[string]TaskLibraryLink{}
 	cands, err := s.candidatesWhere(ctx, s.db, `x.workspace_id = ? AND x.task_id = ?`, ws, taskID)
@@ -1793,7 +1721,6 @@ func (s *Store) TaskLibraryLinks(ctx context.Context, ws, taskID string) (map[st
 	return out, rows.Err()
 }
 
-// libraryKeyRef: the key of a case in the library or archived; nil for any other case or none.
 func (s *Store) libraryKeyRef(ctx context.Context, id string) *KeyRef {
 	var k KeyRef
 	if err := s.db.QueryRowContext(ctx, s.rb(`SELECT id, key FROM evidence_cases WHERE id = ? AND state IN ('library', 'archived')`),
@@ -1803,7 +1730,6 @@ func (s *Store) libraryKeyRef(ctx context.Context, id string) *KeyRef {
 	return &k
 }
 
-// ExistingCaseForTestCase: a non-retired library-side case already made from this test case.
 func (s *Store) ExistingCaseForTestCase(ctx context.Context, ws, testCaseID string) (*Case, error) {
 	c, err := scanCase(s.db.QueryRowContext(ctx, s.rb(`SELECT `+caseCols+` FROM evidence_cases c WHERE c.workspace_id = ?
 		AND c.source_test_case_id = ? AND c.state IN ('library', 'archived', 'draft') ORDER BY c.created_at LIMIT 1`),

@@ -45,7 +45,6 @@ func (g *fakeGithub) seen() []fakeGithubCall {
 	return slices.Clone(g.calls)
 }
 
-// Answers what the proxy tests ask for; the node lookup knows two pull requests, one per repo.
 func newFakeGithub(t *testing.T) *fakeGithub {
 	t.Helper()
 	g := &fakeGithub{}
@@ -120,7 +119,6 @@ func newGhProxyRig(t *testing.T, name string) *ghProxyRig {
 	return &ghProxyRig{credFixture: f, gh: gh, tokens: tokens}
 }
 
-// patTokens answers with the stored PAT the way the resolver does for a project without the App.
 type patTokens struct{ *sourcedTokens }
 
 func (p *patTokens) GetGithubToken(ctx context.Context, projectID string) (*githubapp.Token, error) {
@@ -191,7 +189,6 @@ func TestGithubToken_RunKeyNeverGetsAStoredCredential(t *testing.T) {
 		}
 	}
 
-	// The App path is unchanged: an installation token still reaches the run.
 	rig.tokens.source = githubapp.SourceApp
 	for _, path := range paths {
 		w := rig.getWithKey(t, path, rig.taskKey)
@@ -290,8 +287,6 @@ func TestGithubProxy_FollowsTheStageGrant(t *testing.T) {
 	}
 }
 
-// run_dispatch waits for deploy_prod; pr_merge waits for nothing but its own name in the stage.
-// The proxy holds back only the dispatch: a rerun beside it does not wait.
 func TestGithubProxy_ApprovalGate(t *testing.T) {
 	rig := newGhProxyRig(t, "ghappr")
 	rig.stage("thulu-github@write+run_dispatch+pr_merge")
@@ -325,7 +320,6 @@ func TestGithubProxy_ApprovalGate(t *testing.T) {
 		t.Errorf("run_dispatch after deploy_prod = %d, want 200: %s", w.Code, w.Body.String())
 	}
 
-	// Only run_dispatch in the stage: reading the runs waits on the same approval as dispatching.
 	rig2 := newGhProxyRig(t, "ghappr2")
 	rig2.stage("thulu-github@run_dispatch")
 	if got := rig2.do(t, http.MethodGet, "/repos/Acme/Widgets/actions/workflows/deploy.yml/runs", "", nil).Code; got != http.StatusForbidden {
@@ -359,9 +353,6 @@ func TestGithubProxy_RefusesARepoOutsideTheTask(t *testing.T) {
 	}
 }
 
-// A project on another git host can share owner/name with a GitHub repository. The workspace's
-// GitHub credential resolves for it too, so matching by owner/name alone let the run act on a
-// GitHub repository no project has.
 func TestGithubProxy_RefusesAProjectOnAnotherGitHost(t *testing.T) {
 	rig := newGhProxyRig(t, "ghhost")
 	rig.stage("thulu-github@write")
@@ -380,7 +371,6 @@ func TestGithubProxy_RefusesAProjectOnAnotherGitHost(t *testing.T) {
 		t.Errorf("token for a GitLab project with a GitHub repo's name = %d, want 404: %s", w.Code, w.Body.String())
 	}
 
-	// The SSH form may use a host alias, so it still matches by owner/name.
 	if _, err := rig.srv.projectStore.DB().Exec(`UPDATE projects SET repo_url = $1 WHERE id = $2`,
 		"git@github-work:Acme/Widgets.git", rig.projID); err != nil {
 		t.Fatal(err)
@@ -512,8 +502,6 @@ func TestGithubProxy_OnlyRunKeys(t *testing.T) {
 	}
 }
 
-// A delegated chat on a PAT project reads and comments through the proxy; what waits for the
-// person's confirmation (pr_merge, deployment_approve) never runs there.
 func TestGithubProxy_DelegatedChat(t *testing.T) {
 	gh := newFakeGithub(t)
 	rig := newDelegatedGithubRig(t, "thulu-github@write+pr_merge")
@@ -545,8 +533,6 @@ func TestGithubProxy_DelegatedChat(t *testing.T) {
 	}
 }
 
-// /internal/credentials/resolve would otherwise hand a run the project's PAT as a thulu-github
-// credential.
 func TestInternalResolveCredential_NeverHandsARunAGithubPAT(t *testing.T) {
 	rig := newGhProxyRig(t, "ghresolve")
 	rig.stage("thulu-github@read")
@@ -568,9 +554,6 @@ func TestInternalResolveCredential_NeverHandsARunAGithubPAT(t *testing.T) {
 	}
 }
 
-// Every tool the proxy table names is a thulu-github tool, and every thulu-github tool that calls
-// GitHub has at least one route or document. tools/thulu-github/server.test.mjs checks the other
-// side: each call server.js makes is in the table under the tool that makes it.
 func TestGithubProxyTableMatchesToolYaml(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "tools", "thulu-github", "tool.yaml"))
 	if err != nil {
@@ -599,7 +582,6 @@ func TestGithubProxyTableMatchesToolYaml(t *testing.T) {
 	for name, d := range githubProxy.GraphQL {
 		check("graphql "+name, d.Tools)
 	}
-	// These ask the daemon, which runs git itself; they never call GitHub.
 	daemonOnly := map[string]bool{"commit": true, "branch_push": true, "branch_status": true}
 	for tool := range declared {
 		if !covered[tool] && !daemonOnly[tool] {
@@ -644,9 +626,6 @@ func TestValidGithubParam(t *testing.T) {
 	}
 }
 
-// encoding/json matches keys without regard to case and keeps the last duplicate, while GitHub
-// reads the exact keys "query" and "variables". The body GitHub runs must be the one the proxy
-// checked: a "QUERY" key carrying a listed document must not carry a "query" GitHub runs instead.
 func TestGithubProxy_GraphQLForwardsOnlyTheCheckedDocument(t *testing.T) {
 	rig := newGhProxyRig(t, "ghsmuggle")
 	rig.stage("thulu-github@read")

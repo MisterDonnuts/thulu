@@ -31,8 +31,7 @@ import (
 type Stage = types.Stage
 
 // Never taken from a request: the API derives it from the credential (auth.Author), the daemon
-// stamps its own.
-// Only SourceUser launches the agents a comment mentions.
+// stamps its own. Only SourceUser launches the agents a comment mentions.
 type Source string
 
 const (
@@ -89,9 +88,6 @@ var stalledStatuses = []RunStatus{
 	StatusNotStarted, StatusCredentialBlocked, StatusNoAgent, StatusResumeFailed,
 }
 
-// These carry a reason (auditor verdict, answers awaiting resume, turns spent) a failed relaunch
-// would bury;
-// the others are already start failures the newer one replaces.
 func (s RunStatus) keptByRelaunch() bool {
 	switch s {
 	case StatusBlocked, StatusNeedsMoreTurns, StatusOutOfTurns, StatusResumeFailed:
@@ -112,16 +108,11 @@ type OrphanAgent struct {
 type Task struct {
 	ID         string   `json:"id"`
 	ProjectIDs []string `json:"project_ids"`
-	// One level deep: a subtask cannot have children. Never reparented. Subtasks share the parent's
-	// sandbox (SandboxRootID).
-	ParentID string `json:"parent_id,omitempty"`
+	ParentID   string   `json:"parent_id,omitempty"`
 	// Lets a run edit only the tasks it created (api.runMayChangeTask). Stamped from the key's
-	// scope at creation,
-	// never from the request body, never changed afterwards.
-	OriginTaskID string `json:"origin_task_id,omitempty"`
-	Title        string `json:"title"`
-	// Empty on tasks from card-shaped lists (taskCardCols); only Get, GetRow, ListByWorkspace and
-	// ListChildren carry it.
+	// scope at creation, never from the request body, never changed afterwards.
+	OriginTaskID     string            `json:"origin_task_id,omitempty"`
+	Title            string            `json:"title"`
 	Body             string            `json:"body"`
 	Stage            Stage             `json:"stage"`
 	StageAssignments map[Stage]string  `json:"stage_assignments"`
@@ -133,10 +124,9 @@ type Task struct {
 	Status           RunStatus         `json:"status,omitempty"`
 	Tags             []string          `json:"tags,omitempty"`
 	Priority         string            `json:"priority,omitempty"`
-	// Empty on rows with no workspace; API handlers show "" only to unrestricted callers.
-	WorkspaceID string `json:"workspace_id,omitempty"`
-	BoardID     string `json:"board_id,omitempty"`
-	TypeID      string `json:"type_id,omitempty"`
+	WorkspaceID      string            `json:"workspace_id,omitempty"`
+	BoardID          string            `json:"board_id,omitempty"`
+	TypeID           string            `json:"type_id,omitempty"`
 	// A session is resumable only by the same agent on the same stage. SessionID is an
 	// engine-internal handle, never serialized.
 	SessionID    string    `json:"-"`
@@ -145,28 +135,20 @@ type Task struct {
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 
-	Comments    []Comment    `json:"comments,omitempty"`
-	Attachments []Attachment `json:"attachments,omitempty"`
-	Flags       []Flag       `json:"flags,omitempty"`
-	// Flags carries the same rows in the shape clients of the flags alias read.
-	Approvals        []Approval `json:"approvals,omitempty"`
-	PendingApprovals int        `json:"pending_approvals,omitempty"`
-	StatusReason     string     `json:"status_reason,omitempty"`
-	// Who blocked the task and why, from its latest task_blocked event; set by the store's Get and
-	// List on blocked tasks only.
-	Block         *BlockInfo `json:"block,omitempty"`
-	OpenQuestions int        `json:"open_questions,omitempty"`
-	TestCases     []TestCase `json:"test_cases,omitempty"`
-	Questions     []Question `json:"questions,omitempty"`
-	// The acceptance criteria as rows (task_criteria); only Get carries them.
-	Criteria []Criterion `json:"criteria,omitempty"`
-	// The task's current round: 1, plus one each time it went back to an earlier stage. Only Get
-	// carries it.
-	Round int `json:"round,omitempty"`
+	Comments         []Comment    `json:"comments,omitempty"`
+	Attachments      []Attachment `json:"attachments,omitempty"`
+	Flags            []Flag       `json:"flags,omitempty"`
+	Approvals        []Approval   `json:"approvals,omitempty"`
+	PendingApprovals int          `json:"pending_approvals,omitempty"`
+	StatusReason     string       `json:"status_reason,omitempty"`
+	Block            *BlockInfo   `json:"block,omitempty"`
+	OpenQuestions    int          `json:"open_questions,omitempty"`
+	TestCases        []TestCase   `json:"test_cases,omitempty"`
+	Questions        []Question   `json:"questions,omitempty"`
+	Criteria         []Criterion  `json:"criteria,omitempty"`
+	Round            int          `json:"round,omitempty"`
 
-	Children []Task `json:"children,omitempty"`
-	// Set only by the API on Get (costs a Docker/Kubernetes call); false on every task a list
-	// returns, running or not.
+	Children     []Task        `json:"children,omitempty"`
 	RunAlive     bool          `json:"run_alive,omitempty"`
 	CanSteer     bool          `json:"can_steer,omitempty"`
 	OrphanAgents []OrphanAgent `json:"orphan_agents,omitempty"`
@@ -177,17 +159,12 @@ type Task struct {
 
 	ArchivedAt *time.Time `json:"archived_at,omitempty"`
 
-	// Project id → the commit the merge left on the base branch.
 	MergeSHAs map[string]string `json:"merge_shas,omitempty"`
 	// What the spec says the change touches (ui, perf, …); stages with skip_unless read it. nil
 	// means nobody set them and every stage runs, so it is never omitted: null and [] differ.
-	FlowFlags []string `json:"flow_flags"`
-	// The columns this task skips (refinement's flags.yaml or a person), in the order they were
-	// set. Never nil after a read.
+	FlowFlags  []string    `json:"flow_flags"`
 	StageSkips []StageSkip `json:"stage_skips"`
 
-	// Derived from task_dependencies on every read, never persisted. Lists fill only the count;
-	// BlockedBy comes from Get.
 	IsBlocked      bool     `json:"is_blocked,omitempty"`
 	BlockedByCount int      `json:"blocked_by_count,omitempty"`
 	BlockedBy      []DepRef `json:"blocked_by,omitempty"`
@@ -218,9 +195,8 @@ type Comment struct {
 	ResolvedBy string            `json:"resolved_by,omitempty"`
 	Key        string            `json:"key,omitempty"`
 	BodyI18n   map[string]string `json:"body_i18n,omitempty"`
-	// What the comment is for (CommentKind); "comment" for conversation and for older rows.
-	Kind CommentKind  `json:"kind"`
-	Meta *CommentMeta `json:"meta,omitempty"`
+	Kind       CommentKind       `json:"kind"`
+	Meta       *CommentMeta      `json:"meta,omitempty"`
 }
 
 type Attachment struct {
@@ -236,28 +212,24 @@ type Attachment struct {
 }
 
 type Report struct {
-	ID         string    `json:"id"`
-	TaskID     string    `json:"task_id"`
-	Source     Source    `json:"source"`
-	Author     string    `json:"author,omitempty"`
-	Stage      Stage     `json:"stage,omitempty"`
-	InstanceID string    `json:"instance_id,omitempty"`
-	Kind       string    `json:"kind"`
-	Title      string    `json:"title,omitempty"`
-	Body       string    `json:"body"`
-	CreatedAt  time.Time `json:"created_at"`
-	// A stage_verdict report's front matter, read from Body; nil on other kinds.
+	ID          string       `json:"id"`
+	TaskID      string       `json:"task_id"`
+	Source      Source       `json:"source"`
+	Author      string       `json:"author,omitempty"`
+	Stage       Stage        `json:"stage,omitempty"`
+	InstanceID  string       `json:"instance_id,omitempty"`
+	Kind        string       `json:"kind"`
+	Title       string       `json:"title,omitempty"`
+	Body        string       `json:"body"`
+	CreatedAt   time.Time    `json:"created_at"`
 	VerdictMeta *VerdictMeta `json:"verdict_meta,omitempty"`
 }
 
-// auditor_feedback is read back: the dispatcher acts on its verdict frontmatter when the run had no
-// shared output dir.
 const (
 	ReportKindAgentIndex      = "agent_index"
 	ReportKindAuditorFeedback = "auditor_feedback"
 	ReportKindEvidence        = "evidence"
-	// verdict.md of a stage with agent_verdict; read back like auditor_feedback.
-	ReportKindStageVerdict = "stage_verdict"
+	ReportKindStageVerdict    = "stage_verdict"
 )
 
 type Patch struct {
@@ -276,9 +248,7 @@ type Patch struct {
 	Priority         *string           `json:"priority,omitempty"`
 	// The store does not check the task's stage exists on the destination board; the API handler
 	// must refuse such a move.
-	BoardID *string `json:"board_id,omitempty"`
-	// As with BoardID, the handler must refuse a change that leaves the task in a stage the new
-	// type skips.
+	BoardID      *string `json:"board_id,omitempty"`
 	TypeID       *string `json:"type_id,omitempty"`
 	SessionID    *string `json:"-"`
 	SessionAgent *string `json:"-"`
@@ -286,12 +256,8 @@ type Patch struct {
 	Archived     *bool   `json:"archived,omitempty"`
 
 	MergeSHAs map[string]string `json:"merge_shas,omitempty"`
-	// A pointer to an empty slice records that the change touches nothing a conditional stage
-	// waits for.
-	FlowFlags *[]string `json:"flow_flags,omitempty"`
+	FlowFlags *[]string         `json:"flow_flags,omitempty"`
 
-	// Who makes the change (auth.Author.Label()), for the events the patch records: entering a
-	// column the task skipped drops that skip in its name. Empty reads as "octopus".
 	By string `json:"-"`
 }
 
@@ -362,10 +328,6 @@ var taskSchema = []string{
 			updated_at         TIMESTAMP NOT NULL
 		)`,
 	`CREATE INDEX IF NOT EXISTS idx_tasks_stage   ON tasks(stage)`,
-	// Index only columns this CREATE TABLE guarantees: on existing databases it is a no-op, so a
-	// later-added column
-	// would not exist yet and boot fails. Those get their index from their own migration (11, 13,
-	// 15, 17).
 
 	`CREATE TABLE IF NOT EXISTS task_projects (
 			task_id    TEXT NOT NULL,
@@ -375,7 +337,6 @@ var taskSchema = []string{
 			FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
 		)`,
 	`CREATE INDEX IF NOT EXISTS idx_task_projects_project ON task_projects(project_id)`,
-	// Link order matters: the first project defining a stage wins when templates are merged.
 	`CREATE INDEX IF NOT EXISTS idx_task_projects_task ON task_projects(task_id, position)`,
 
 	`CREATE TABLE IF NOT EXISTS task_comments (
@@ -454,8 +415,6 @@ var taskSchema = []string{
 	`CREATE INDEX IF NOT EXISTS idx_task_deps_reverse ON task_dependencies(depends_on_task_id)`,
 }
 
-// Outside the migration list, so schema fingerprinting (internal/schema/schematest) must read this
-// too.
 func BaseSchema() []string { return slices.Clone(taskSchema) }
 
 func NewStore(db *sql.DB, attachmentsDir string) (*Store, error) {
@@ -475,8 +434,6 @@ func NewStore(db *sql.DB, attachmentsDir string) (*Store, error) {
 // Never change: the name keys the migration history, so another one would rerun every migration.
 const MigrationComponent = "task"
 
-// Every guard in Migrations is evaluated before the first migration runs, against the schema as it
-// stood at boot.
 func applyTaskMigrations(ctx context.Context, db *sql.DB) error {
 	migrations, err := Migrations(migrate.DBInspector(ctx, db))
 	if err == nil {
@@ -500,8 +457,6 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 		{ID: 6, SQL: `ALTER TABLE task_comments ADD COLUMN IF NOT EXISTS stage TEXT NOT NULL DEFAULT ''`},
 	}
 
-	// These reference the singular columns, which only parse on databases that still have
-	// them.
 	legacy, colErr := in.ColumnExists("tasks", "project_id")
 	if colErr != nil {
 		return nil, colErr
@@ -519,7 +474,6 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 		migrate.Migration{ID: 11, SQL: `CREATE INDEX IF NOT EXISTS idx_tasks_workspace ON tasks(workspace_id)`},
 		migrate.Migration{ID: 12, SQL: `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS parent_id TEXT NOT NULL DEFAULT ''`},
 		migrate.Migration{ID: 13, SQL: `CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_id)`},
-		// 'default' must match the board the stage migration builds from existing stages.
 		migrate.Migration{ID: 14, SQL: `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS board_id TEXT NOT NULL DEFAULT 'default'`},
 		migrate.Migration{ID: 15, SQL: `CREATE INDEX IF NOT EXISTS idx_tasks_board ON tasks(board_id, stage)`},
 		migrate.Migration{ID: 16, SQL: `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS type_id TEXT NOT NULL DEFAULT ''`},
@@ -542,10 +496,6 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 		)
 	}
 
-	// Tasks with no owned project stay unstamped: guessing would move someone's task into a
-	// workspace they don't log into.
-	// Guarded on projects.workspace_id: a store brought up alone (tests, tools) has nothing to read
-	// it from.
 	owned, ownErr := in.ColumnExists("projects", "workspace_id")
 	if ownErr != nil {
 		return nil, ownErr
@@ -588,8 +538,6 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 		)`},
 		migrate.Migration{ID: 28, SQL: `CREATE INDEX IF NOT EXISTS idx_task_messages_task ON task_messages(task_id, created_at)`},
 
-		// Ascending on purpose: Postgres scans a btree backwards at the same cost, so one index
-		// serves both directions.
 		migrate.Migration{ID: 29, SQL: `CREATE INDEX IF NOT EXISTS idx_tasks_board_updated ON tasks(board_id, updated_at, id)`},
 		migrate.Migration{ID: 30, SQL: `CREATE INDEX IF NOT EXISTS idx_tasks_updated ON tasks(updated_at, id)`},
 
@@ -618,14 +566,12 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 		// so it never reaches an export bundle.
 		migrate.Migration{ID: 50, SQL: `ALTER TABLE workflow_events ADD COLUMN IF NOT EXISTS triggered_by TEXT NOT NULL DEFAULT ''`},
 		flowStateMigration,
-		// The task's HEAD a test case run was recorded on; '' for older runs and when unknown.
 		migrate.Migration{ID: 52, SQL: `ALTER TABLE test_case_runs ADD COLUMN IF NOT EXISTS head_ref TEXT NOT NULL DEFAULT ''`},
 		commentKindMigration,
 	)
 	return append(migrations, taskViewMigrations()...), nil
 }
 
-// IDs share the task store's single migration sequence with the inline list in Migrations.
 var testCaseMigrations = []migrate.Migration{
 	{ID: 32, SQL: `CREATE TABLE IF NOT EXISTS test_cases (
 			id          TEXT PRIMARY KEY,
@@ -685,8 +631,7 @@ func mustGenerateID() string {
 
 type taskJSON struct {
 	tags, assigns, wt, pr, merge, skips string
-	// nil stores NULL: flow flags nobody set.
-	flowFlags any
+	flowFlags                           any
 }
 
 func (t *Task) marshalJSONCols() (taskJSON, error) {
@@ -741,7 +686,6 @@ func (s *Store) writeProjectLinks(ctx context.Context, ex execer, taskID string,
 		return apperr.Wrap(err, "task.errors.clear_project_links", "task", taskID)
 	}
 	for i, pid := range projectIDs {
-		// 1-based to match migration 18's WITH ORDINALITY backfill.
 		if _, err := ex.ExecContext(ctx, s.rb(
 			`INSERT INTO task_projects (task_id, project_id, position) VALUES (?,?,?)`),
 			taskID, pid, i+1,
@@ -814,8 +758,7 @@ func (s *Store) ListByProject(ctx context.Context, projectID string) ([]Task, er
 }
 
 // Empty WorkspaceID is the unstamped row every tenant sees and the Kubernetes launcher turns into
-// namespace "tenant-";
-// refusing here keeps any new caller from skipping it.
+// namespace "tenant-"; refusing here keeps any new caller from skipping it.
 func (s *Store) Create(ctx context.Context, t *Task) error {
 	if t.WorkspaceID == "" {
 		return apperr.Invalid("task.errors.workspace_required")
@@ -965,10 +908,9 @@ const taskCols = `id, title, body, stage, stage_assignments,
 	        origin_task_id, session_id, session_agent, session_stage, created_at, updated_at,
 	        sort_order, archived_at, merge_shas, flow_flags, stage_skips`
 
-// Substitutes ” for body so scanTask stays aligned with one column list. Never use for
-// ListByWorkspace
-// (export re-imports whole rows; a blank body would erase descriptions) or ListChildren (detail
-// payload).
+// Selects an empty body so scanTask stays aligned with one column list. Never use for
+// ListByWorkspace (export re-imports whole rows; a blank body would erase descriptions) or
+// ListChildren.
 var taskCardCols = strings.Replace(taskCols, ", body,", ", '' AS body,", 1)
 
 var ErrNotFound error = apperr.NotFound("task.errors.not_found")
@@ -1075,7 +1017,6 @@ func (s *Store) getRawFrom(ctx context.Context, q rowQueryer, id string, forUpda
 	if err != nil {
 		return nil, err
 	}
-	// Same handle as the row so a read inside a transaction sees its own writes.
 	links, ok := q.(rowsQueryer)
 	if !ok {
 		links = s.db
@@ -1096,8 +1037,6 @@ func (s *Store) listWhere(ctx context.Context, where string, args ...any) ([]Tas
 	return s.collectTasks(ctx, rows)
 }
 
-// The id tie-break makes cursor paging exact: a batch stage move stamps several tasks with the same
-// updated_at.
 const cardOrder = ` ORDER BY updated_at DESC, id DESC`
 
 // cond must be a compile-time constant; values travel in args.
@@ -1146,7 +1085,6 @@ func (s *Store) List(ctx context.Context) ([]Task, error) {
 	return s.ListFilter(ctx, "")
 }
 
-// Keeps the full row, body included: the export bundle re-imports these tasks.
 func (s *Store) ListByWorkspace(ctx context.Context, workspaceID string) ([]Task, error) {
 	return s.listWhere(ctx, `WHERE workspace_id = ?`+cardOrder, workspaceID)
 }
@@ -1164,17 +1102,15 @@ func (s *Store) ListFilterPage(ctx context.Context, stage string, p listpage.Req
 }
 
 type CardFilter struct {
-	// "" means every workspace; only a trusted (daemon or unrestricted) caller may ask for it.
 	Workspace string
 	Board     string
 	Stage     string
-	// Only tasks that touch this project.
-	Project  string
-	TopLevel bool
-	Archived bool
+	Project   string
+	TopLevel  bool
+	Archived  bool
 }
 
-// Every filter must be in the SQL before the LIMIT: filtering afterwards let the cursor page into
+// Every filter must be in the SQL before the LIMIT: filtering afterwards lets the cursor page into
 // other tenants' rows.
 func (s *Store) ListPage(ctx context.Context, f CardFilter, p listpage.Request) ([]Task, string, error) {
 	var conds []string
@@ -1219,8 +1155,6 @@ func (s *Store) ListInBoardStage(ctx context.Context, boardID, stage string) ([]
 	return tasks, err
 }
 
-// typeID, when set, narrows to tasks of that type: on a board whose types give a stage different
-// agents, another type's agent says nothing about this one.
 func (s *Store) BoardStageHasAgent(ctx context.Context, workspaceID, boardID, stage, typeID, exceptID string) (bool, error) {
 	var found bool
 	err := s.db.QueryRowContext(ctx, s.rb(`SELECT EXISTS (
@@ -1248,7 +1182,6 @@ func (s *Store) ListChildren(ctx context.Context, parentID string) ([]Task, erro
 	return s.listWhere(ctx, `WHERE parent_id = ? ORDER BY (sort_order = 0) ASC, sort_order ASC, created_at ASC, id ASC`, parentID)
 }
 
-// Leaves updated_at alone: bumping it would reshuffle the board.
 func (s *Store) SetChildOrder(ctx context.Context, parentID string, ids []string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -1272,13 +1205,10 @@ func (s *Store) AllInGroupDone(ctx context.Context, rootID string) (bool, error)
 	return s.allInGroup(ctx, rootID, s.notTerminalFrag)
 }
 
-// Every task of the group sits in a terminal stage or one with release_resources: nothing left in
-// the group runs on its sandbox or worktrees. Same as AllInGroupDone on boards without the flag.
 func (s *Store) AllInGroupReleased(ctx context.Context, rootID string) (bool, error) {
 	return s.allInGroup(ctx, rootID, s.notReleasedFrag)
 }
 
-// Whether the task's stage frees its resources on entry (release_resources) without ending it.
 func (s *Store) InReleaseStage(t *Task) bool {
 	if t == nil {
 		return false
@@ -1435,7 +1365,6 @@ func (s *Store) decorateStatusReasons(ctx context.Context, out []Task) {
 	s.decorateBlocks(ctx, out)
 }
 
-// One query for every blocked task in out: the payload of its latest task_blocked event.
 func (s *Store) decorateBlocks(ctx context.Context, out []Task) {
 	var ids []any
 	at := map[string]int{}
@@ -1516,8 +1445,6 @@ func (s *Store) decorateChildCounts(ctx context.Context, out []Task) {
 	}
 }
 
-// Only the dependent side is scoped to the listed rows; blockers are deliberately unscoped (one on
-// another board still blocks).
 func (s *Store) decorateBlocked(ctx context.Context, out []Task) {
 	if len(out) == 0 {
 		return
@@ -1569,8 +1496,8 @@ func (p Patch) applyTo(t *Task) {
 }
 
 // Names only the patched columns: the dispatcher writes status from a post-run goroutine while a
-// user edits other fields.
-// Presence is nil-ness: a *string to "" or a non-nil empty map is a value that clears the column.
+// user edits other fields. Presence is nil-ness: a *string to "" or a non-nil empty map is a value
+// that clears the column.
 func (p Patch) assignments(now time.Time) (cols []string, args []any, err error) {
 	str := func(name string, v *string) {
 		if v != nil {
@@ -1642,8 +1569,6 @@ func (s *Store) Update(ctx context.Context, id string, p Patch) (*Task, error) {
 	return s.update(ctx, id, p, nil)
 }
 
-// UpdateIfStage applies p only while the task is still in stage, so two movers racing for the same
-// task cannot both move it. A task found elsewhere returns ErrStageChanged and is left as it is.
 func (s *Store) UpdateIfStage(ctx context.Context, id string, stage Stage, p Patch) (*Task, error) {
 	return s.update(ctx, id, p, &stage)
 }
@@ -1710,8 +1635,6 @@ func (s *Store) update(ctx context.Context, id string, p Patch, expect *Stage) (
 	return t, nil
 }
 
-// writePatchedRows writes what a patch changes outside the task row: project links, the archive
-// mark of subtasks and the criteria a rewritten body carries.
 func (s *Store) writePatchedRows(ctx context.Context, tx *sql.Tx, id string, p Patch, prevBody string, t *Task) (CriteriaChange, error) {
 	if p.ProjectIDs != nil {
 		t.ProjectIDs = dedupeStrings(*p.ProjectIDs)
@@ -1731,8 +1654,6 @@ func (s *Store) writePatchedRows(ctx context.Context, tx *sql.Tx, id string, p P
 	return s.syncCriteriaFromBody(ctx, tx, id, prevBody, t.Body, t.UpdatedAt)
 }
 
-// Callers must create the destination row first, then record the forked_from event and create
-// worktrees; ForkData only copies rows and files.
 type (
 	forkComment struct {
 		id, parentID                string
@@ -1777,8 +1698,6 @@ func (s *Store) ForkData(ctx context.Context, srcID, dstID string) error {
 	if err != nil {
 		return err
 	}
-	// Copied files count against the fork's storage quota; the guard is held until commit so a
-	// parallel upload can't take the same room.
 	var copyBytes int64
 	for _, a := range atts {
 		copyBytes += a.size
@@ -1969,8 +1888,6 @@ func copyFile(src, dst string) error {
 	return nil
 }
 
-// Attachment files go after the commit, best-effort: a failed commit keeps the rows pointing at
-// them, and a leftover file is only garbage.
 func (s *Store) Delete(ctx context.Context, id string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -2026,8 +1943,6 @@ func (t *Task) AssignedAgent(s Stage) string {
 	return t.StageAssignments[s]
 }
 
-// Sub-collection writes must notify: the dashboard refetches only when told, otherwise it waits for
-// the 30-second poll.
 func (s *Store) touchTask(ctx context.Context, taskID string, ts time.Time) {
 	var t Task
 	err := s.db.QueryRowContext(ctx, s.rb(
@@ -2418,8 +2333,6 @@ func SanitizeFilename(name string) string {
 	return out
 }
 
-// renumberApprovals gives the fork's approvals their ids before the comments are copied (an
-// approval's thread names its approval in meta, and must name the fork's copy); it returns old → new.
 func renumberApprovals(approvals []Approval) map[string]string {
 	remap := make(map[string]string, len(approvals))
 	for i := range approvals {
@@ -2429,7 +2342,6 @@ func renumberApprovals(approvals []Approval) map[string]string {
 	return remap
 }
 
-// forkedMeta is a copied comment's meta pointing at the fork's approval instead of the source's.
 func forkedMeta(raw string, approvalRemap map[string]string) string {
 	m := decodeMeta(raw)
 	if m == nil || approvalRemap[m.ApprovalID] == "" {

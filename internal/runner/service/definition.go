@@ -16,15 +16,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/safepath"
 )
 
-// Definition is what the installed launchd agent or systemd unit runs, read back from its file:
-// someone may have edited it since `thulu runner service install` wrote it.
 type Definition struct {
 	File   string
 	Binary string
 	Env    map[string]string
 }
 
-// Installed reads the service file. ok is false when there is none.
 func Installed(ctx context.Context) (def Definition, ok bool, err error) {
 	switch goos {
 	case "darwin":
@@ -36,7 +33,6 @@ func Installed(ctx context.Context) (def Definition, ok bool, err error) {
 		if b == nil || rerr != nil {
 			return Definition{}, false, rerr
 		}
-		// plutil turns a plist someone saved as binary back into XML.
 		if !bytes.HasPrefix(bytes.TrimSpace(b), []byte("<")) {
 			if b, err = command(ctx, "plutil", "-convert", "xml1", "-o", "-", path); err != nil {
 				return Definition{}, true, err
@@ -62,7 +58,6 @@ func Installed(ctx context.Context) (def Definition, ok bool, err error) {
 }
 
 func readIfThere(path string) ([]byte, error) {
-	// A symlinked service file is read where it points, inside that directory.
 	resolved := path
 	if r, err := filepath.EvalSymlinks(path); err == nil {
 		resolved = r
@@ -77,8 +72,6 @@ func readIfThere(path string) ([]byte, error) {
 	return b, nil
 }
 
-// plistReader walks a launchd plist. Only the top dict's keys count: depth 1 is <plist>, 2 its
-// <dict>, 3 its keys and values, 4 the items of an array or dict value.
 type plistReader struct {
 	def                      Definition
 	depth                    int
@@ -86,7 +79,6 @@ type plistReader struct {
 	text                     strings.Builder
 }
 
-// parsePlist takes ProgramArguments' first string and the EnvironmentVariables dict from a plist.
 func parsePlist(b []byte) (Definition, error) {
 	r := &plistReader{def: Definition{Env: map[string]string{}}}
 	dec := xml.NewDecoder(bytes.NewReader(b))
@@ -134,7 +126,6 @@ func (r *plistReader) end(elem string) {
 	}
 }
 
-// parseUnit reads ExecStart's binary and every Environment= assignment, undoing unitEscaped.
 func parseUnit(body string) Definition {
 	def := Definition{Env: map[string]string{}}
 	for _, line := range strings.Split(body, "\n") {
@@ -156,7 +147,6 @@ func parseUnit(body string) Definition {
 	return def
 }
 
-// unitWords splits a systemd value into words, honoring double quotes and their escapes.
 func unitWords(s string) []string {
 	var out []string
 	var cur strings.Builder
@@ -192,17 +182,12 @@ func unitWords(s string) []string {
 	return out
 }
 
-// Merged is the environment an install writes, and what it took from the file already there.
 type Merged struct {
 	Path string
 	Env  map[string]string
-	// Variables the old file had that the new one keeps, PATH included when it kept entries.
 	Kept []string
 }
 
-// MergeEnv builds the new service's environment. The old file's variables stay; its PATH keeps its
-// entries in its order and gains the shell's missing ones; set (runner.json's service_env) wins
-// over both.
 func MergeEnv(old map[string]string, shellPath string, set map[string]string) Merged {
 	m := Merged{Env: map[string]string{}}
 	for k, v := range old {
@@ -244,7 +229,6 @@ func mergePath(first, then string) string {
 	return strings.Join(out, string(filepath.ListSeparator))
 }
 
-// Restart stops the running runner and starts it again from its file, picking up a new binary.
 func Restart(ctx context.Context) error {
 	switch goos {
 	case "darwin":

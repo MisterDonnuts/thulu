@@ -35,13 +35,12 @@ const (
 	PermMembersRead  Permission = "members:read"  //i18n:ignore permission identifier
 	PermMembersWrite Permission = "members:write" //i18n:ignore permission identifier
 
-	// A real wildcard entry, so an empty list keeps meaning deny, which is the safe reading for
-	// rows written by older builds.
+	// A real wildcard entry, so an empty list keeps meaning deny.
 	PermAll Permission = "*"
 )
 
-// The first matching prefix wins, so list longer prefixes first.
-// An unlisted prefix denies; TestPermissionCoverage fails until a new route group is added here.
+// The first matching prefix wins, so list longer prefixes first. An unlisted prefix denies;
+// TestPermissionCoverage fails until a new route group is added here.
 var resourceForPath = []struct {
 	prefix   string
 	resource string
@@ -210,8 +209,6 @@ func ParsePermissions(in []string) ([]Permission, error) {
 	return out, nil
 }
 
-// The lowest route role for each permission; only entries above viewer are listed.
-// Must match the routes; TestPermissionMinRoleMatchesRoutes checks it.
 var minRoleForPermission = map[Permission]Role{
 	PermProjectsWrite:    RoleDeveloper,
 	PermAgentsWrite:      RoleDeveloper,

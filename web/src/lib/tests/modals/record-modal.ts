@@ -1,6 +1,3 @@
-// "Regrabar con el agente" (#record-modal in tests.astro): pick the environment and the agent that
-// records the case again; the recording runs in a chat.
-
 import { t } from "../../../i18n";
 import { api } from "../../api";
 import { sandboxReasonHTML } from "../../evidence-html";
@@ -34,7 +31,6 @@ interface RecordBinding {
   agents: RecordingAgents | null;
   envsOK: boolean;
   ctx: TestsCtx | null;
-  // Aborts when this opening ends: the dialog closes, or the view that opened it unmounts.
   openCtl: AbortController | null;
 }
 
@@ -118,7 +114,6 @@ async function loadAgents(b: RecordBinding): Promise<void> {
     const r = await api.get<RecordingAgents>("/evidence/recording-agents");
     b.agents = { agents: listOf(r, "agents"), auto: r.auto };
   } catch {
-    // Older daemons lack the list; the automatic pick still works.
     b.agents = null;
     sync(b);
     return;
@@ -202,7 +197,6 @@ export function openRecordModal(c: Case, ctx: TestsCtx): void {
     once: true,
     signal: ctl.signal,
   });
-  // The title repeats the button that opened it: "Regrabar con el agente" on a recorded case.
   const again = isRecorded(c);
   $("record-modal-title").textContent = again ? t("tests.case.record") : t("evidence.record.title");
   $("rec-lead").textContent = again
@@ -213,16 +207,13 @@ export function openRecordModal(c: Case, ctx: TestsCtx): void {
   setFormError($("rec-error"), "");
   b.envsOK = false;
   sync(b);
-  // Start is disabled until the environments load, and focus() on a disabled button is a no-op
-  // that leaves focus on the opener behind the overlay (Esc and the Tab trap then miss the
-  // dialog). Opening without a target focuses the dialog itself; the environment list takes it
-  // once it renders.
+  // Start stays disabled until the environments load, and focus() on a disabled button is a no-op
+  // that leaves focus behind the overlay: the dialog takes focus until the list renders.
   b.modal.open();
   const addHref = routeURL({ project: ctx.projectId, tab: "envs" });
   listEnvironments(c.project_id || undefined).then(
     (res) => {
       if (ctl.signal.aborted) return;
-      // A Sandbox lives for one batch only, so it cannot be recorded on.
       b.envs = res.environments.filter(
         (env) => envKind(env) !== "sandbox" && caseRunsOn(c.project_id, env),
       );
@@ -238,7 +229,6 @@ export function openRecordModal(c: Case, ctx: TestsCtx): void {
   void loadAgents(b);
 }
 
-// Moves focus to the picked environment, unless the person already moved it to a control.
 function focusPicked(overlay: HTMLElement): void {
   const active = document.activeElement;
   if (active && overlay.contains(active) && !active.matches(".modal, .drawer")) return;

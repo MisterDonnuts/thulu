@@ -1,5 +1,3 @@
-// Neither definition redirects the runner's output: the runner rotates its own log (hostrun.Log),
-// and launchd/systemd would only append.
 package service
 
 import (
@@ -40,8 +38,7 @@ type Spec struct {
 	Config string
 	Log    string
 	Path   string
-	// Variables besides PATH, written in key order.
-	Env map[string]string
+	Env    map[string]string
 }
 
 type Status struct {
@@ -62,8 +59,6 @@ func SpecFor(config string) (Spec, error) {
 	if err != nil {
 		return Spec{}, apperr.Wrap(err, "service.errors.executable")
 	}
-	// `go run` builds into a temp dir deleted on exit; a service pointing there fails silently on
-	// next login.
 	if strings.Contains(exe, string(filepath.Separator)+"go-build") {
 		return Spec{}, apperr.Precondition("service.errors.temporary_binary", "path", exe)
 	}
@@ -79,8 +74,6 @@ func SpecFor(config string) (Spec, error) {
 	}, nil
 }
 
-// Prefer the PATH name (e.g. a package manager symlink): the resolved versioned target is deleted
-// on upgrade.
 func stableBinary(exe string) string {
 	b, berr := os.Stat(exe)
 	if berr != nil {
@@ -101,8 +94,7 @@ func stableBinary(exe string) string {
 	return exe
 }
 
-// launchd starts a job a moment after `bootstrap` returns; querying at once reports a runner about
-// to run as not running.
+// launchd starts a job a moment after `bootstrap` returns; querying at once reports it as not running.
 var startWait = 3 * time.Second
 
 func Install(ctx context.Context, s Spec) (Status, error) {
@@ -183,10 +175,8 @@ func Query(ctx context.Context) (Status, error) {
 	return Status{}, apperr.Precondition("service.errors.unsupported_os", "os", goos)
 }
 
-// Restart only on failure: a clean exit means the runner was told to stop.
-// ThrottleInterval caps restarts of a runner the daemon refuses at twice a minute.
-// ExitTimeOut gives a stopping runner time to kill its runs' processes and report them; launchd's
-// default sends SIGKILL after 20 s, and a runner killed mid-way leaves its runs running.
+// ExitTimeOut gives a stopping runner time to kill its runs' processes; launchd's default sends
+// SIGKILL after 20 s, which leaves the runs running.
 //
 //i18n:ignore a launchd property list, not a message
 var launchdPlist = template.Must(template.New("plist").Parse(`<?xml version="1.0" encoding="UTF-8"?>
@@ -231,7 +221,7 @@ func plistPath() (string, error) {
 	return filepath.Join(home, "Library", "LaunchAgents", Label+".plist"), nil
 }
 
-// The GUI domain is where the agent can read the login keychain holding claude's session.
+// Only the GUI domain can read the login keychain holding claude's session.
 func launchdDomain() string { return "gui/" + strconv.Itoa(os.Getuid()) }
 
 func launchdPrint(ctx context.Context) (out []byte, loaded bool) {
@@ -263,7 +253,6 @@ func uninstallLaunchd(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	// launchd keeps an agent whose file was deleted loaded until logout.
 	loaded, err := bootoutIfLoaded(ctx)
 	if err != nil {
 		return false, err
@@ -288,7 +277,6 @@ func installLaunchd(ctx context.Context, s Spec) (Status, error) {
 	if err := writeFile(path, buf.Bytes()); err != nil {
 		return Status{}, err
 	}
-	// bootstrap refuses a label that is already loaded.
 	if _, err := bootoutIfLoaded(ctx); err != nil {
 		return Status{}, err
 	}
@@ -341,7 +329,6 @@ func installSystemd(ctx context.Context, s Spec) (Status, error) {
 	if err := writeFile(path, buf.Bytes()); err != nil {
 		return Status{}, err
 	}
-	// restart, not start: a rerun must pick up the new unit.
 	for _, args := range [][]string{{"daemon-reload"}, {"enable", unitName}, {"restart", unitName}} {
 		if _, err := command(ctx, "systemctl", append([]string{"--user"}, args...)...); err != nil {
 			return Status{}, err

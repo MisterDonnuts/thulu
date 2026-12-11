@@ -11,8 +11,7 @@ import (
 
 	"github.com/MisterDonnuts/thulu/internal/types"
 
-	// blank import: registers claude-code so engineTakesStreamingInput can
-	// answer for the default engine, as it does in the daemon.
+	// Registers claude-code so engineTakesStreamingInput answers for the default engine.
 	_ "github.com/MisterDonnuts/thulu/internal/engine/claudecode"
 )
 

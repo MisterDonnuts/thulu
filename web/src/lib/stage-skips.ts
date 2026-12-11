@@ -1,7 +1,3 @@
-// Per-task column skips (task stage_skips): which columns a task may skip, the ones it skips ahead
-// of it, and the drawer's editor. skippableReason mirrors the daemon's SkippableReason
-// (internal/stage/skippable.go), so the editor locks the columns the daemon refuses.
-
 import { t } from "../i18n";
 import { historyActor } from "./history";
 import type { Stage } from "./stages";
@@ -10,7 +6,6 @@ import { calloutHTML, checkHTML, esc, fieldHTML } from "./ui";
 export interface StageSkip {
   stage: string;
   reason: string;
-  // auth.Author.Label() of who set it: "agent:thulu-refiner", an email, "key:<name>".
   by: string;
   at: string;
 }
@@ -33,7 +28,7 @@ type SkipFlags = Pick<
   | "release_resources"
 >;
 
-// "" when a task may skip the column, else why not. Same order as the daemon's switch.
+// Mirrors the daemon's SkippableReason (internal/stage/skippable.go), in the same order.
 export function skippableReason(s: Partial<SkipFlags>): SkipWhy {
   if (s.initial) return "initial";
   if (s.terminal) return "terminal";
@@ -71,8 +66,6 @@ export interface Skipping {
   stage_skips?: StageSkip[] | null;
 }
 
-// The task's skip of this column, or null. A skip on a column the board made unskippable since is
-// ignored, as the daemon ignores it when it advances.
 export function activeSkip(
   task: Skipping,
   stage: (Partial<SkipFlags> & { id: string }) | undefined,
@@ -81,7 +74,6 @@ export function activeSkip(
   return (task.stage_skips ?? []).find((s) => s.stage === stage.id) ?? null;
 }
 
-// The columns after the current one that the task skips, in board order.
 export function skipsAhead<S extends Partial<SkipFlags> & { id: string }>(
   task: Skipping & { stage: string },
   flow: readonly S[],
@@ -91,7 +83,6 @@ export function skipsAhead<S extends Partial<SkipFlags> & { id: string }>(
   return flow.slice(at + 1).filter((s) => activeSkip(task, s) !== null);
 }
 
-// The ids of every column the task skips, for the next-column helpers.
 export function skippedIDs<S extends Partial<SkipFlags> & { id: string }>(
   task: Skipping,
   flow: readonly S[],
@@ -99,9 +90,6 @@ export function skippedIDs<S extends Partial<SkipFlags> & { id: string }>(
   return new Set(flow.filter((s) => activeSkip(task, s) !== null).map((s) => s.id));
 }
 
-// One column in the editor. "ahead" may be skipped or run again; "locked" can't be skipped (why
-// says so); "current" is where the task sits; "passed" is a column the task skipped and went past,
-// which can only run again (the task goes back there).
 export type SkipRowKind = "ahead" | "locked" | "current" | "passed";
 
 export interface SkipRow {
@@ -112,8 +100,6 @@ export interface SkipRow {
   why: SkipWhy;
 }
 
-// The columns the stepper shows, from the first after the start up to the last before the finish.
-// A task in a finishing column has nothing left to edit.
 export function skipEditorRows(
   task: Skipping & { stage: string },
   flow: readonly Stage[],
@@ -133,7 +119,6 @@ export function skipEditorRows(
   return rows;
 }
 
-// Whether the editor has anything a person can change.
 export function skipsEditable(rows: readonly SkipRow[]): boolean {
   return rows.some((r) => r.kind === "ahead" || r.kind === "passed");
 }
@@ -200,7 +185,6 @@ export function skipEditorHTML(rows: readonly SkipRow[]): string {
   return `<div class="skip-editor form-stack">${rows.map(rowHTML).join("")}</div>`;
 }
 
-// A row asks for a reason once its toggle differs from what the task has now.
 export function bindSkipEditor(root: HTMLElement): void {
   root.addEventListener("change", (e) => {
     const input = e.target as HTMLInputElement;
@@ -221,12 +205,9 @@ export interface SkipChange {
   op: "add" | "remove";
   stage: string;
   reason: string;
-  // Removing it sends the task back to the column.
   back: boolean;
 }
 
-// What the person changed, from the dialog's values. missing lists the changed rows without a
-// reason, in the order they show.
 export function skipChanges(
   rows: readonly SkipRow[],
   values: Record<string, string | boolean>,
@@ -248,7 +229,6 @@ export function skipChanges(
   return { changes, missing };
 }
 
-// The field that holds a row's reason, for an error under it.
 export function skipReasonInput(root: ParentNode, stage: string): HTMLInputElement | null {
   return root.querySelector<HTMLInputElement>(`#skip-reason-${CSS.escape(stage)}`);
 }

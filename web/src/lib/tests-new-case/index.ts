@@ -1,6 +1,3 @@
-// Nuevo caso (Pruebas → Biblioteca → Nuevo caso): #new shows the pre-screen, #new:<recording>
-// the agent working with its chat, its live browser and the case it films.
-
 import type { Mounted, TestsCtx } from "../tests/context";
 import { mountLive } from "./live";
 import { mountPrescreen } from "./prescreen";

@@ -78,7 +78,6 @@ describe("sectionDenial", () => {
 });
 
 describe("isPolledSection", () => {
-  // The wiki promises the AI engines rows catch up within a minute of `claude auth login`.
   it("reloads AI engines while open, so machine logins show up without a reload", () => {
     expect(isPolledSection("llm")).toBe(true);
   });

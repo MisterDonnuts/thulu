@@ -1,6 +1,3 @@
-// Message catalog for the text a person or an agent reads: report.md, check summaries, doctor
-// and CLI errors. OCTOPUS_LOCALE picks the language, as in the daemon and the MCP servers;
-// English is the source and the fallback.
 
 import { readdirSync, readFileSync } from "node:fs";
 

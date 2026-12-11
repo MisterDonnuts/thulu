@@ -22,7 +22,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// launchOnRunner queues a run of the fixture's project with env on top of the placement.
 func launchOnRunner(t *testing.T, f *runnerFixture, taskID string, env map[string]string) (runID string, job *runner.Job) {
 	t.Helper()
 	ctx := context.Background()
@@ -51,8 +50,6 @@ func claimJob(t *testing.T, f *runnerFixture) {
 	}
 }
 
-// Case 33, as hub tests: a line goes pending, then taken, then answered; an unanswered one expires
-// and no poll hands it out late.
 func TestSteerHubHandsOutAndAnswersEachLineOnce(t *testing.T) {
 	h := newSteerHub()
 	first := h.push("j1", "a\n")
@@ -118,7 +115,6 @@ func TestSteerHubEndSealsWhatIsStillWaiting(t *testing.T) {
 	}
 }
 
-// Case 34: SteerRun returns once the machine answers; only appended is a success.
 func TestRunnerSteerRunReportsWhatTheMachineDid(t *testing.T) {
 	f := newRunnerFixture(t, "ws1")
 	cid, job := launchOnRunner(t, f, "t1", nil)
@@ -202,8 +198,6 @@ func runnerDaemon(t *testing.T, f *runnerFixture, route *routedLauncher) *httpte
 	return daemon
 }
 
-// Case 33 through the endpoint: only the machine holding the running job polls its messages, and a
-// finished job answers done.
 func TestRunnerSteerEndpointServesOnlyTheHoldingMachine(t *testing.T) {
 	f := newRunnerFixture(t, "ws1")
 	daemon := runnerDaemon(t, f, &routedLauncher{runner: f.launcher})
@@ -252,7 +246,6 @@ func TestRunnerSteerEndpointServesOnlyTheHoldingMachine(t *testing.T) {
 	}
 }
 
-// steeringBase is a base launcher that steers its own runs, as Docker does.
 type steeringBase struct {
 	*launchercontract.FakeLauncher
 	steered []string
@@ -263,8 +256,6 @@ func (b *steeringBase) SteerRun(_ context.Context, runID string, _ []byte) error
 	return nil
 }
 
-// Case 38 and its Kubernetes variant: the routed launcher sends runner runs to the machine whether or
-// not its base launcher steers, and arms by where each run goes.
 func TestRoutedLauncherSteersRunnerRunsOnTheMachine(t *testing.T) {
 	fake, _ := launchercontract.NewFake()
 	docker := &steeringBase{FakeLauncher: fake}
@@ -315,8 +306,6 @@ func TestRoutedLauncherSteersRunnerRunsOnTheMachine(t *testing.T) {
 	}
 }
 
-// A runner older than the steer protocol still takes the run, without steering; the dispatcher sees
-// the run disarmed in the env it passed.
 func TestOldRunnerRunsWithoutSteering(t *testing.T) {
 	f := newRunnerFixture(t, "ws1")
 	env := map[string]string{runner.SteerEnabledEnv: "1"}
@@ -336,8 +325,6 @@ func TestOldRunnerRunsWithoutSteering(t *testing.T) {
 	}
 }
 
-// The dispatcher's arming lives in memory; after a restart it reads the arming from the job's spec,
-// which holds it only for a runner that speaks the steer protocol, and only while the job runs.
 func TestRunnerRunStaysSteerableAcrossARestart(t *testing.T) {
 	f := newRunnerFixture(t, "ws1")
 	fake, _ := launchercontract.NewFake()
@@ -370,8 +357,6 @@ func TestRunnerRunStaysSteerableAcrossARestart(t *testing.T) {
 	}
 }
 
-// Cases 34 and 38 end to end: a message sent through the routed launcher reaches the agent's queue on
-// the machine while it runs.
 func TestRunnerSteeringEndToEnd(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not on PATH")
@@ -394,7 +379,6 @@ func TestRunnerSteeringEndToEnd(t *testing.T) {
 	gitT(t, checkout, "push", "--quiet", "origin", "HEAD:main")
 	machineEnv(t)
 	entry := filepath.Join(tmp, "agent.sh")
-	// The agent waits for one queued message and leaves it as its output.
 	script := `set -eu
 q="$OCTOPUS_ROOT/.steer/queue.jsonl"
 for _ in $(seq 1 200); do

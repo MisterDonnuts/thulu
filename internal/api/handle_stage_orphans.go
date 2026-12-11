@@ -47,7 +47,6 @@ func (s *Server) handlePruneAgentStages(w http.ResponseWriter, r *http.Request) 
 	orphans := settings.UnknownStages
 	resp := PruneStagesResponse{Stages: []string{}, Files: []string{}}
 	if len(orphans) == 0 {
-		// Files can outlive the labels, so the file sweep runs even with no orphan stages.
 		resp.Files = pruneFiles()
 		writeJSON(w, http.StatusOK, resp)
 		return

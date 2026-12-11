@@ -61,8 +61,6 @@ func devClient(t *testing.T) *client {
 	return c
 }
 
-// Releases up to 0.1.0 skip auth entirely in dev mode, so no CSRF cookie exists. Probing an
-// admin-only route keeps a daemon that lost dev mode failing.
 func openDevMode(c *client) bool {
 	req, err := http.NewRequest(http.MethodGet, c.base+"/audit/verify", http.NoBody)
 	if err != nil {
@@ -167,7 +165,6 @@ func snippet(b []byte) string {
 	return s
 }
 
-// Versions return lists either bare or wrapped under key; accept both.
 func items(v any, key string) []map[string]any {
 	if m, ok := v.(map[string]any); ok {
 		v = m[key]

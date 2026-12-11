@@ -20,9 +20,8 @@ const maxMetricNameLen = 120
 
 const maxLabelValueLen = 120
 
-// The per-metric cardinality cap only runs at flush, and the cumulative table is never emptied;
-// these ceilings bound memory.
-// Past them new series are dropped and counted, while series already tracked keep working.
+// The per-metric cardinality cap runs only at flush and the cumulative table is never emptied, so
+// these ceilings bound memory; past them new series are dropped and counted.
 const (
 	maxSeriesInFlight   = 20_000
 	maxCumulativeSeries = 10_000
@@ -177,9 +176,8 @@ func pointTime(p *otlpmetrics.NumberDataPoint) time.Time {
 	return time.Unix(0, int64(nano)).UTC() //nolint:gosec // see observeSpan
 }
 
-// A series' first value is the total since process start, so it emits nothing (else every deploy
-// spikes).
-// A value below the previous one means the counter reset, so the new value is the delta.
+// A series' first value is the total since process start, so it emits nothing. A value below the
+// previous one means the counter reset, so the new value is the delta.
 func (d *OTLPDecoder) cumulativeDeltaLocked(k cumKey, v float64) (float64, bool) {
 	prev, seen := d.cumulative[k]
 	if !seen && len(d.cumulative) >= maxCumulativeSeries {

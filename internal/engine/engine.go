@@ -108,7 +108,6 @@ type Capabilities struct {
 
 	PersonalLogin *PersonalLogin
 
-	// Nil when the engine's script cannot run on a runner with OCTOPUS_LLM_SOURCE=runner_login.
 	MachineLogin *MachineLogin
 }
 
@@ -144,12 +143,9 @@ type KeyKind struct {
 
 	Federated bool
 
-	// Names an operator env var that must be on ("1", "true" or "yes") for this kind to be stored
-	// or used when agents run in Kubernetes. Empty: usable everywhere.
 	KubeOptIn string
 }
 
-// Usable reports whether this kind may be stored or used under the daemon's agent runtime.
 func (k KeyKind) Usable() bool {
 	if k.KubeOptIn == "" || !strings.EqualFold(strings.TrimSpace(os.Getenv("OCTOPUS_AGENT_RUNTIME")), "kubernetes") {
 		return true
@@ -217,11 +213,9 @@ type Event struct {
 	ToolUseID string
 
 	ResultBytes int
-	// ResultHead is where a tool's JSON answer names what it made (a created task's id); not every
-	// engine fills it.
-	ResultHead string
-	ResultTail string
-	Synthetic  bool
+	ResultHead  string
+	ResultTail  string
+	Synthetic   bool
 
 	ModelUsage []ModelUsage
 }

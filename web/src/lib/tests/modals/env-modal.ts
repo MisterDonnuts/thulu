@@ -1,6 +1,3 @@
-// The environment form (#env-modal in tests.astro), moved from the old Evidence page. Schedules and
-// the deploy trigger moved to Colecciones: the form links there instead of editing them.
-
 import { t } from "../../../i18n";
 import { api } from "../../api";
 import { apiBase } from "../../auth";
@@ -38,7 +35,7 @@ interface LoginRow {
 type Kind = "project" | "standalone" | "sandbox";
 
 export interface EnvModalCtx {
-  projectId: string; // "none" for workspace environments
+  projectId: string;
   projectName: string;
   canWrite: boolean;
   canAdmin: boolean;

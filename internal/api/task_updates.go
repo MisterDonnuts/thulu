@@ -13,12 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// What people said or decided on a task since a moment: their comments and thread replies, their
-// answers to questions (and the defaults that stood when nobody answered), their decisions on
-// approvals and cases, the skips they added or removed and the moves they made. The core brief
-// opens with it and GET /tasks/{id}/updates returns it, so a run that worked for an hour reads what
-// changed meanwhile before it writes its verdict. A real task lost answers that came in mid-run because
-// the only place they showed was a brief fetched at the start.
 type taskUpdate struct {
 	At       time.Time `json:"at"`
 	Kind     string    `json:"kind"`
@@ -39,10 +33,8 @@ const (
 	updateSkipRemoved = "skip_removed"
 )
 
-// One update in the brief stays under this many characters; task_comments has the rest.
 const maxUpdateText = 1500
 
-// Without ?since and outside a run of the task, updates go back this far.
 const updatesDefaultWindow = 24 * time.Hour
 
 func (s *Server) handleTaskUpdates(w http.ResponseWriter, r *http.Request) {
@@ -72,8 +64,6 @@ func (s *Server) handleTaskUpdates(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// When the run a key belongs to started: its own start event, or, for a key that does not name its
-// run, the latest start of its stage.
 func runStartedAt(scope auth.RunScope, taskID string, events []task.WorkflowEvent) (time.Time, bool) {
 	if scope.TaskID != taskID {
 		return time.Time{}, false
@@ -98,14 +88,12 @@ func runStartedAt(scope auth.RunScope, taskID string, events []task.WorkflowEven
 	return time.Time{}, false
 }
 
-// peopleUpdates lists what people did on t after since, oldest first.
 func peopleUpdates(t *task.Task, events []task.WorkflowEvent, since time.Time, label func(task.Stage) string) []taskUpdate {
 	out := []taskUpdate{}
 	byID := make(map[string]*task.Comment, len(t.Comments))
 	for i := range t.Comments {
 		byID[t.Comments[i].ID] = &t.Comments[i]
 	}
-	// A person's move with a reason posts the reason as a decision; the move carries it.
 	folded := map[string]bool{}
 	for i := range events {
 		e := &events[i]
@@ -167,7 +155,6 @@ func eventUpdate(e *task.WorkflowEvent, byID map[string]*task.Comment, folded ma
 		}
 		return u, true
 	default:
-		// Everything else is Thulu's or an agent's doing, which the brief shows elsewhere.
 		return taskUpdate{}, false
 	}
 }
@@ -179,7 +166,6 @@ func commentUpdate(c *task.Comment, byID map[string]*task.Comment, questions map
 	switch {
 	case c.Kind == task.CommentDecision:
 		u.Kind = updateDecision
-		// A note (an approval's decision) says what was decided; a reason a person typed does not.
 		if action := decisionAction(c); action != "" && c.Key == "" {
 			u.Text = i18n.Text("api.tasks.prompts.update_decision", "action", action, "body", u.Text)
 		}
@@ -234,8 +220,6 @@ func clipUpdate(text, thread string) string {
 	return text
 }
 
-// A person signs events with their name or email; Thulu, agents, the auditor and automations sign
-// with names of their own.
 func personActor(actor string) bool {
 	switch actor {
 	case "", "octopus", auth.AuditorAgent:

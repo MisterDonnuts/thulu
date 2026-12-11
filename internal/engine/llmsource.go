@@ -1,8 +1,7 @@
 package engine
 
-// Launchers re-read the host credential on every launch and chat turn; overlaying it after a
-// profile set a key
-// put the host's OAuth token back into the run, and the Claude CLI preferred it.
+// Launchers re-read the host credential on every launch and chat turn; it must not overlay a
+// profile's key, or the Claude CLI prefers the host's OAuth token.
 const LLMSourceEnv = "OCTOPUS_LLM_SOURCE"
 
 const LLMProfileEnv = "OCTOPUS_LLM_PROFILE"

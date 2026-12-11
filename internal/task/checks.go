@@ -12,14 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A stage approval marked required_checks lets the task leave its stage only while the checks
-// GitHub requires on the task's pull requests are green. A person may approve it while those
-// checks still run; the stage-exit gate then holds every forward move that is not administrative
-// until they pass, and the webhook that reports them finished re-evaluates a task parked in
-// awaiting_approval. Reading GitHub belongs to the API layer, which installs the reader with
-// WithChecksGate; without one, nothing holds.
-
-// ChecksHold is one pull request whose required checks are not green.
 type ChecksHold struct {
 	ProjectID string `json:"project_id"`
 	URL       string `json:"url"`
@@ -27,31 +19,22 @@ type ChecksHold struct {
 	github.RequiredStatus
 }
 
-// Blocks says whether approving has to wait: a check failed, the branch is behind a base that asks
-// to be up to date, or the state could not be read. Checks that only run, or have not reported yet,
-// leave room to approve ahead of them.
 func (h *ChecksHold) Blocks() bool {
 	return h.State != github.RequiredPending || h.Behind || len(h.Failing) > 0
 }
 
-// AnyBlocks is true when one of holds Blocks.
 func AnyBlocks(holds []ChecksHold) bool {
 	return slices.ContainsFunc(holds, func(h ChecksHold) bool { return h.Blocks() })
 }
 
-// ChecksReader lists the pull requests of t whose required checks hold; nil lets through the
-// approvals that wait for them.
 type ChecksReader func(ctx context.Context, t *Task) []ChecksHold
 
-// WithChecksGate sets the reader the stage-exit gate asks. Set at boot, before the store is used
-// concurrently; there is no lock.
+// Set at boot, before the store is used concurrently; there is no lock.
 func (s *Store) WithChecksGate(fn ChecksReader) *Store {
 	s.readChecks = fn
 	return s
 }
 
-// WaitsForChecks says whether a is its stage's required approval and that requirement waits for
-// the pull request's required checks.
 func WaitsForChecks(reg stagepkg.Registry, a *Approval) bool {
 	if a.Source != ApprovalFromStage || a.Stage == "" {
 		return false
@@ -62,9 +45,6 @@ func WaitsForChecks(reg stagepkg.Registry, a *Approval) bool {
 	})
 }
 
-// MergeWaitsForChecks says whether t's flow asks for green required checks before its code merges:
-// its current stage, or a stage between it and target (the merge_target stage; empty means every
-// later stage), has an approval that waits for them. An approval an admin waived holds nothing.
 func MergeWaitsForChecks(reg stagepkg.Registry, t *Task, list []Approval, target Stage) bool {
 	cur, ok := reg.Get(t.Stage)
 	if !ok {
@@ -92,9 +72,6 @@ func MergeWaitsForChecks(reg stagepkg.Registry, t *Task, list []Approval, target
 	return false
 }
 
-// checksHeld lists the approved approvals a move out of from would carry the task past that wait
-// for the required checks, and the pull requests holding them. A waived one passes: an admin
-// already decided to go ahead without the checks.
 func (s *Store) checksHeld(ctx context.Context, t *Task, reg stagepkg.Registry, from types.StageInfo,
 	list []Approval, skipped map[Stage]bool,
 ) ([]Approval, []ChecksHold) {
@@ -119,7 +96,6 @@ func (s *Store) checksHeld(ctx context.Context, t *Task, reg stagepkg.Registry, 
 	return waiting, holds
 }
 
-// ChecksText says, per pull request and in ctx's locale, what keeps its merge waiting.
 func ChecksText(ctx context.Context, holds []ChecksHold) string {
 	out := make([]string, 0, len(holds))
 	for i := range holds {
@@ -129,7 +105,6 @@ func ChecksText(ctx context.Context, holds []ChecksHold) string {
 	return strings.Join(out, " · ")
 }
 
-// ChecksReason says what keeps one pull request's merge waiting.
 func ChecksReason(ctx context.Context, st *github.RequiredStatus) string {
 	if st.State == github.RequiredUnknown {
 		return i18n.TCtx(ctx, "api.approvals.checks.unknown")
@@ -156,9 +131,8 @@ func ChecksReason(ctx context.Context, st *github.RequiredStatus) string {
 	return strings.Join(parts, "; ")
 }
 
-// ReopenApprovedBefore sends back to pending the approvals of taskID among ids that are approved
-// and were decided before at. The condition sits in the UPDATE, so a webhook delivered twice, or
-// one that arrives after a person approved again, reopens nothing.
+// The condition sits in the UPDATE, so a webhook delivered twice, or one that arrives after a person
+// approved again, reopens nothing.
 func (s *Store) ReopenApprovedBefore(ctx context.Context, taskID string, ids []string, at time.Time) ([]Approval, error) {
 	if len(ids) == 0 {
 		return nil, nil

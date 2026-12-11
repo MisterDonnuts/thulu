@@ -363,7 +363,6 @@ describe("required checks", () => {
 
     expect(checksHoldText([running])).toBe("");
     expect(checksWaitText([running])).toContain("#9");
-    // With a red PR the approval waits; the running one is named with it.
     expect(checksWaitText([running, red])).toBe("");
     expect(checksHoldText([running, red])).toContain("#9");
     expect(checksHoldText([running, red])).toContain("#7");

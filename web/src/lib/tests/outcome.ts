@@ -1,5 +1,3 @@
-// The five results a case shows everywhere in Pruebas, and the square each one draws.
-
 import { t } from "../../i18n";
 import { esc } from "../ui/dom";
 import { icoSvg } from "../ui/icon";
@@ -9,7 +7,6 @@ export type Outcome = "pass" | "fail" | "blocked" | "flaky" | "not_run";
 export type SquareKind = "ok" | "bad" | "warn" | "none";
 export type OutcomeTone = "ok" | "danger" | "warn" | "muted";
 
-// A sprite icon name, or the "~" glyph for flaky (the sprite has no tilde).
 export const FLAKY_GLYPH = "~";
 
 export function outcomeLook(o: Outcome | null): { tone: OutcomeTone; icon: string; label: string } {
@@ -29,7 +26,6 @@ export function outcomeLook(o: Outcome | null): { tone: OutcomeTone; icon: strin
   }
 }
 
-// A run that happened, in a sentence: "hoy 20:11: pasó" (lowercase, past).
 export function outcomePast(o: Outcome): string {
   switch (o) {
     case "pass":
@@ -45,7 +41,6 @@ export function outcomePast(o: Outcome): string {
   }
 }
 
-// .tp-ic is 18 px, .tp-ic-lg 28 px; the circle carries its word as the accessible name.
 export function outcomeIconHTML(o: Outcome | null, size: "md" | "lg" = "md"): string {
   const look = outcomeLook(o);
   const cls = ["tp-ic", `tp-ic-${look.tone}`, size === "lg" && "tp-ic-lg"]

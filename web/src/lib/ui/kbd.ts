@@ -58,7 +58,6 @@ function capHTML(key: string, cls: string | undefined, hidden?: string): string 
   return `<kbd${attrsHTML(attrs)}>${esc(keyLabel(key))}</kbd>`;
 }
 
-// aria-keyshortcuts reads spaces as alternatives, so a sequence ("G T") gets none.
 export function keyShortcuts(hint: string | string[] | undefined): string | undefined {
   return ariaKeyShortcuts(typeof hint === "string" ? hint.trim() : hint);
 }

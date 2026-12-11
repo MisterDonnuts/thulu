@@ -24,9 +24,8 @@ func (l *runnerLauncher) CheckRunner(ctx context.Context, workspaceID, runnerID 
 	return err
 }
 
-// RunTurn queues one chat turn on the chat's machine and waits for it. Each turn has its own job
-// id, which is also its instance: the outputs land in a folder of their own, so a turn that fails
-// before writing never hands back the previous answer.
+// Each turn has its own job id and outputs folder, so a turn that fails before writing never hands
+// back the previous answer.
 func (l *runnerLauncher) RunTurn(ctx context.Context, turn chatruntime.MachineTurn) (chatruntime.ExecOutput, error) {
 	if err := machineEngine(turn.Env); err != nil {
 		return chatruntime.ExecOutput{}, err
@@ -57,7 +56,7 @@ func (l *runnerLauncher) RunTurn(ctx context.Context, turn chatruntime.MachineTu
 		job.Spec.StreamStdout = true
 	}
 	// Registered before the job exists, so settle can never reap it unseen. Buffered: a turn whose
-	// waiter gave up still ends here, and its files go with it.
+	// waiter gave up still ends here.
 	ended := make(chan chatruntime.ExecOutput, 1)
 	l.mu.Lock()
 	l.callbacks[id] = func(code int, _, _ string) { ended <- l.collectTurn(job, code) }
@@ -86,9 +85,8 @@ func (l *runnerLauncher) RunTurn(ctx context.Context, turn chatruntime.MachineTu
 	case <-ctx.Done():
 		logx.Warn(l.store.RequestCancel(context.WithoutCancel(ctx), id), "api.runners.log.turn_cancel_failed", "job", id)
 		// The machine hears the cancel within a heartbeat, stops the engine and still sends what it
-		// printed. Waiting a moment for it keeps the engine's session, named in its first line: a
-		// stopped turn (Pausar, a steer) must not leave the next one without what this one read,
-		// the brief of a recording say, even when the machine never streamed a line.
+		// printed. Waiting keeps the engine's session id (its first line), so a stopped turn does
+		// not leave the next one without context.
 		var out chatruntime.ExecOutput
 		select {
 		case out = <-ended:
@@ -99,13 +97,11 @@ func (l *runnerLauncher) RunTurn(ctx context.Context, turn chatruntime.MachineTu
 	}
 }
 
-// turnStopWait is how long a stopped turn waits for the machine's outputs: a chat turn's heartbeat
-// (runner.ChatTurnHeartbeat), the engine's exit and the upload fit well inside it.
+// Must cover a chat turn's heartbeat (runner.ChatTurnHeartbeat), the engine's exit and the upload.
 var turnStopWait = 10 * time.Second
 
-// turnStream hands a chat turn's live stdout to the turn's writer: in order, each chunk where the
-// last one ended. A chunk that does not fit (one got lost on the way) stops the live feed; finish
-// then writes the rest from the turn's outputs, so the writer gets every byte once and in order.
+// A chunk that does not continue where the last ended stops the live feed; finish then writes the
+// rest from the outputs, so the writer gets every byte once and in order.
 type turnStream struct {
 	mu     sync.Mutex
 	w      io.Writer
@@ -124,7 +120,6 @@ func (s *turnStream) write(offset int64, chunk []byte) {
 		s.broken = true
 		return
 	}
-	// The chat runtime's line writer does not fail; a writer that did gets nothing more live.
 	if _, err := s.w.Write(chunk); err != nil {
 		s.broken = true
 		return
@@ -132,8 +127,7 @@ func (s *turnStream) write(offset int64, chunk []byte) {
 	s.n += int64(len(chunk))
 }
 
-// finish writes what never came live, from the whole stdout, and takes no chunk after. With nothing
-// live it writes nothing: the runtime reads ExecOutput.Stdout itself then.
+// With nothing live it writes nothing: the runtime then reads ExecOutput.Stdout itself.
 func (s *turnStream) finish(stdout []byte) {
 	if s == nil {
 		return
@@ -151,7 +145,6 @@ func (s *turnStream) finish(stdout []byte) {
 	}
 }
 
-// turnStdout is a chunk of a chat turn's engine output from its machine.
 func (l *runnerLauncher) turnStdout(jobID string, offset int64, chunk []byte) {
 	l.mu.Lock()
 	s := l.streams[jobID]
@@ -161,15 +154,12 @@ func (l *runnerLauncher) turnStdout(jobID string, offset int64, chunk []byte) {
 	}
 }
 
-// A task chat reads its task's code, read-only: the machine's folders from the machine, Thulu's
-// projects through /git/ with the chat's key, which carries the task.
 func (l *runnerLauncher) chatProjects(ctx context.Context, turn chatruntime.MachineTurn) ([]runner.JobProject, error) {
 	if turn.TaskID == "" || l.task == nil {
 		return nil, nil
 	}
 	t, err := l.task(ctx, turn.TaskID)
 	if errors.Is(err, task.ErrNotFound) {
-		// A chat outlives its deleted task; without the task it reads no code.
 		return nil, nil
 	}
 	if err != nil {
@@ -178,15 +168,13 @@ func (l *runnerLauncher) chatProjects(ctx context.Context, turn chatruntime.Mach
 	return l.runnerFor(ctx, t, turn.RunnerID, true)
 }
 
-// collectTurn reads what the machine's engine printed (the turn's outputs) and what its scripts
-// logged, the stderr of a container exec, then drops both: the chat keeps the answer, not the files.
 func (l *runnerLauncher) collectTurn(j *runner.Job, code int) chatruntime.ExecOutput {
 	out := chatruntime.ExecOutput{ExitCode: code}
 	out.Stderr, _ = readTurnFile(l.logPath(j))
 	if dir := runOutputDir(l.runsDir, j.InstanceID); dir != "" {
 		var arrived bool
 		out.Stdout, arrived = readTurnFile(filepath.Join(dir, runner.ChatTurnOutput))
-		// The machine reports its engine's exit even when the outputs never got here. Taken as a
+		// The machine reports its engine's exit even when the outputs never got here; taken as a
 		// success, the turn would answer nothing and lose the engine's session.
 		if code == 0 && !arrived {
 			out.ExitCode = runner.ExitLost
@@ -197,7 +185,6 @@ func (l *runnerLauncher) collectTurn(j *runner.Job, code int) chatruntime.ExecOu
 	return out
 }
 
-// readTurnFile also says whether the file was there.
 func readTurnFile(path string) ([]byte, bool) {
 	if path == "" {
 		return nil, false
@@ -220,8 +207,6 @@ func (l *runnerLauncher) dropTurn(j *runner.Job) {
 	}
 }
 
-// turnDeadlineSeconds is what is left of the turn's timeout, rounded up, for the machine to stop the
-// turn on its own when this daemon's cancel never reaches it; 0 when ctx has no deadline.
 func turnDeadlineSeconds(ctx context.Context) int {
 	dl, ok := ctx.Deadline()
 	if !ok {

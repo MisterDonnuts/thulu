@@ -19,9 +19,8 @@ import (
 type llmRouting struct {
 	gatewayOn  bool
 	gatewayURL string
-	// Off by default: on a shared daemon it bills one tenant's work to the operator's key, a
-	// credential the workspace admin never chose.
-	// OCTOPUS_ALLOW_HOST_LLM_CREDENTIAL=1 turns it on.
+	// Off by default: on a shared daemon the host credential bills one tenant's work to the
+	// operator's key. OCTOPUS_ALLOW_HOST_LLM_CREDENTIAL=1 turns it on.
 	hostAllowed bool
 }
 
@@ -50,9 +49,6 @@ func (d *Dispatcher) LLMGatewayURL() string {
 	return strings.TrimRight(d.agentBaseURL, "/") + llmgateway.MountPath
 }
 
-// With no credential store wired (tests, bare dev setups) the host credential is the only one and
-// stays allowed.
-// An engine with no provider authenticates however its image does.
 func (d *Dispatcher) hostCredential(engineName, workspaceID, agentName string) error {
 	if d.HostLLMCredentialAllowed() {
 		return nil
@@ -73,9 +69,7 @@ func (d *Dispatcher) hostCredential(engineName, workspaceID, agentName string) e
 }
 
 // Every other credential var is cleared so the container holds nothing a prompt injection could use
-// outside this run.
-// A task run without a run key would get a 401 on every model call; a chat turn keeps the key its
-// container was created with.
+// outside this run. A task run needs its run key, or every model call gets a 401.
 func (d *Dispatcher) applyGatewayEnv(env map[string]string, caps engine.Capabilities, provider string, taskRun bool) error {
 	token := env["OCTOPUS_API_KEY"]
 	if taskRun && (d.keys == nil || token == "") {
@@ -105,9 +99,9 @@ func (d *Dispatcher) applyAgentEgressEnv(env map[string]string) {
 	}
 }
 
-// Proxy vars are set in both cases because tools disagree on which they read.
-// NO_PROXY always names the daemon, gateway, loopback and cluster hosts: proxying them breaks the
-// agent's API calls or hands the proxy the run token.
+// Proxy vars are set in both cases because tools disagree on which they read. NO_PROXY always names
+// the daemon, gateway, loopback and cluster hosts: proxying them breaks the agent's API calls or
+// hands the proxy the run token.
 func agentEgressEnv(getenv func(string) string, engineName string, daemonURLs ...string) map[string]string {
 	out := map[string]string{}
 

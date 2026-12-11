@@ -662,7 +662,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
   </main>
 
   <style is:global>
-    /* ── Page chrome ────────────────────────────────────────────── */
     .board-page {
       padding: 1.1rem 1.5rem 0;
       display: flex;
@@ -670,22 +669,17 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       height: calc(100vh - 49px);
       overflow: hidden;
     }
-    /* The phone gutter that board.css sizes the swipe columns to. This rule
-       comes later in the page than board.css, so it has to say it here. */
+    /* The phone gutter board.css sizes the swipe columns to; repeated here because this rule comes
+       after board.css. */
     @media (max-width: 640px) {
       .board-page {
         padding: var(--s-4) var(--s-5) 0;
       }
     }
-    /* ── Stale-data banner ──────────────────────────────────────── */
-    /* Shown when a poll failed and the board on screen is a snapshot. */
     .stale-banner {
       margin: 0 0 var(--s-3);
     }
 
-    /* ── Modals ─────────────────────────────────────────────────── */
-    /* The boxes, their bands and their fields are Modal and Field; what is
-       left here is what the dialogs hold. */
     .mg-conflicts {
       padding: 8px 10px;
       border: 1px solid var(--line-strong);
@@ -704,11 +698,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       margin: 0.4rem 0 0;
       padding-left: 1.1rem;
     }
-    /* ── Drawer ─────────────────────────────────────────────────── */
-    /* A docked Drawer (styles/primitives/drawer.css). Wide enough at 1440 for
-       the properties rail, always leaving a strip of board; a width dragged
-       on the resizer overrides it. On body, not on the drawer, so the toasts
-       can size themselves to the strip it leaves. */
+    /* Set on body, not on the drawer, so the toasts can size themselves to the strip it leaves. */
     body {
       --task-drawer-w: clamp(580px, calc(100vw - var(--sb-cur, 0px) - 160px), 920px);
     }
@@ -718,26 +708,18 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       background: var(--surface-0);
       font-size: 13.5px;
       line-height: 1.5;
-      /* The spec sets Inter without the app's stylistic sets. */
       font-feature-settings: normal;
     }
-    /* Expand (F): the full content width, past the remembered drag width. */
     .task-drawer.expanded {
       width: calc(100vw - var(--sb-cur, 0px)) !important;
     }
-    /* An open chat panel sits between the rail and the board (--drawer-push).
-       The task drawer stops at its edge, at any width: dragged, default or
-       expanded. max-width wins over width, even an !important one. Narrower
-       than 1100px the chat overlays the page, and closes as a task opens
-       (openDrawer dispatches octopus:task-drawer-open). */
+    /* The drawer stops at the open chat panel's edge (--drawer-push); max-width beats even an
+       !important width. Below 1100px the chat closes on octopus:task-drawer-open instead. */
     @media (min-width: 1100px) {
       html[data-chat="open"] .task-drawer {
         max-width: calc(100vw - var(--sb-cur, 0px) - var(--drawer-push, 0px));
       }
     }
-    /* The trail (Crumbs, line) takes the room the sibling arrows leave and
-       shrinks into it; from a zero basis it never pushes them onto a second
-       line of the eyebrow, which wraps. */
     .dh-crumbs {
       display: flex;
       flex: 1 1 0;
@@ -768,8 +750,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       font-size: var(--t-xs);
       color: var(--fg-3);
     }
-    /* The ticket key on its own mono line over the title (or the short id when the title has
-       none). */
     .dh-key {
       flex-basis: 100%;
       margin-bottom: 2px;
@@ -782,7 +762,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     .dh-key:empty {
       display: none;
     }
-    /* While the title is edited it holds the key too, so the line above steps aside. */
     .drawer-heading:has(#dr-title:focus) .dh-key {
       visibility: hidden;
     }
@@ -810,13 +789,9 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     .board-readonly {
       margin: var(--s-2) 0 0;
     }
-    /* A reader's drawer (applyDrawerWriteGate): the controls that change the
-       task are not offered, whichever section render drew them. */
     .task-drawer[data-readonly] .write-only {
       display: none;
     }
-    /* The title edits in place: a field edge while editing, and the hint
-       under it says how to leave. The type is the drawer's (drawer-lg). */
     #dr-title {
       padding: 0 var(--s-2);
       margin-left: calc(-1 * var(--s-2));
@@ -853,7 +828,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       font-size: var(--t-sm);
       margin-top: 0.3rem;
     }
-    /* The Chat tab: lib/chat/task-tab.ts fills it with a cx-pane that scrolls its own feed. */
     #pane-liveview {
       display: flex;
       flex-direction: column;
@@ -880,7 +854,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       font-size: 0.85rem;
       line-height: 1.5;
     }
-    /* Comment avatar */
     .comment-avatar {
       width: 28px;
       height: 28px;
@@ -922,13 +895,10 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       gap: 0.4rem;
       margin-top: 0.45rem;
     }
-    /* Threads: replies hang under their root, one level deep. */
-    /* An agent answering a thread with no replies yet: line up with replies. */
     .thread-typing {
       margin-bottom: 0;
     }
 
-    /* An agent's question, drawn where the comment body would be. */
     .q-card {
       display: flex;
       flex-direction: column;
@@ -1067,7 +1037,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       font-size: 0.85rem;
     }
 
-    /* Typing indicator — an agent is working on an @mention */
     .typing-row:empty {
       display: none;
     }
@@ -1116,8 +1085,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       }
     }
 
-    /* Reports tab: the file list's rows (.ar-file, styles/task-view.css) flash when a link
-       opens one. */
     .ar-file.flash {
       box-shadow: inset 0 0 0 2px var(--accent-line);
       transition: box-shadow 0.3s;
@@ -1272,10 +1239,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       color: var(--fg-3);
     }
 
-    /* ── Keyboard help ─────────────────────────────────────────── */
-    /* The parts of a test case the Tests tab reuses from lib/test-cases-drawer.ts: the status and
-       covered fields of "Change the result by hand", a run, its evidence. The tab itself is styled
-       in styles/task-view.css. */
     .tc-key {
       flex-shrink: 0;
       color: var(--fg-3);
@@ -1460,7 +1423,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       max-height: 60vh;
       overflow: auto;
     }
-    /* The add, edit and run forms: Fields in a quiet box above the list. */
     .tc-form {
       margin-bottom: var(--s-3);
       padding: var(--s-3) var(--s-4);
@@ -1468,15 +1430,9 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       border-radius: var(--r-md);
       background: var(--surface-2);
     }
-    /* Side by side, the fields line up by their labels: an error line under
-       one (a title left empty) must not push the other down. */
     .tc-form .form-row > .field {
       align-self: flex-start;
     }
-    /* The block's notes (why Run is off, the section left in the body). */
-    /* Pull requests (lib/pr-section.ts): a section of the task at the main
-       column's full width, under the description, with the same head as the
-       test cases. */
     .pr-note {
       margin-bottom: 0.4rem;
       font-size: 0.75rem;
@@ -1486,9 +1442,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       flex-direction: column;
       gap: 0.4rem;
     }
-    /* One pull request: a button ListRow and the .row-detail it opens, in a
-       boxed group (rowGroupBoxedHTML) whose leading edge carries the most
-       pressing state. The page only picks the edge's colour. */
     .pr-row-ready {
       --row-edge: var(--ok);
     }
@@ -1512,7 +1465,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       align-items: center;
       gap: var(--s-1);
     }
-    /* The CI chip is a Badge; its count keeps its width as it moves. */
     .pr-ci {
       font-variant-numeric: tabular-nums;
     }
@@ -1581,8 +1533,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       width: 13px;
       height: 13px;
     }
-    /* A pull request without GitHub's answer, or still loading: a line of
-       its own inside the box. */
     .pr-row-body {
       display: flex;
       align-items: center;
@@ -1610,7 +1560,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       width: 2.6rem;
       margin-left: auto;
     }
-    /* Files posted with a comment that its markdown doesn't already show. */
     .comment-atts {
       display: flex;
       flex-wrap: wrap;
@@ -1643,7 +1592,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       font-variant-numeric: tabular-nums;
       flex-shrink: 0;
     }
-    /* Uploads waiting for the comment that will carry them. */
     .reply-att {
       display: inline-flex;
       align-items: baseline;
@@ -1684,8 +1632,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       gap: 0.4rem;
       margin-top: 0.4rem;
     }
-    /* A check pushed to the far left of a row that otherwise packs right, so
-       the choice sits where you read before reaching Post. */
     .notify-agent {
       margin-right: auto;
       user-select: none;
@@ -1694,7 +1640,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       color: var(--text);
       font-weight: 500;
     }
-    /* ── Attachment lightbox ─────────────────────────────────── */
     .lb-video {
       max-width: 100%;
       max-height: 100%;
@@ -1703,7 +1648,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     .lb-audio {
       width: min(560px, 90%);
     }
-    /* The viewer's body is the well; the stage fills it and centres the file. */
     .lb-stage {
       flex: 1;
       align-self: stretch;
@@ -1778,7 +1722,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       color: var(--text-2);
     }
 
-    /* ── Subtasks section ─────────────────────────────────────────── */
     .subtasks-list {
       display: flex;
       flex-direction: column;
@@ -1830,7 +1773,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     .subtask-hint {
       margin-top: 4px;
     }
-    /* Comments, approvals and timeline events share one card shape. */
     .approval,
     .event {
       background: transparent;
@@ -1843,7 +1785,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       background: var(--surface-2);
       border-color: var(--line-strong);
     }
-    /* Usage block — collapsed context bar + expandable detail */
     .usage-block {
       margin: 14px 0 18px;
       padding-top: 14px;
@@ -1954,8 +1895,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       color: var(--fg-4);
       margin-right: 4px;
     }
-    /* Where the cost went: the stacked bar, its notes and the top calls,
-       under the token numbers (lib/usage-breakdown.ts). */
     .ub-task,
     .ub-cats,
     .ub-run {
@@ -1972,9 +1911,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       color: var(--fg-3);
     }
 
-    /* Per-stage agent picker: a picker box (pickerClasses) holding a list
-       of dense rows, one per stage, the agent a Tag button at the end. The
-       row is where the stage's own picker mounts. */
     .astage-list {
       padding: var(--s-1);
     }
@@ -1982,14 +1918,10 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       position: relative;
     }
 
-    /* New task: the agents the picked projects' templates give it, a help
-       line of the repos field with a link to each template. */
     .nt-agents a {
       color: var(--accent);
     }
 
-    /* Where the task's agents come from: the picker's hint line under the
-       list, with the template links and the apply button. */
     .astage-source {
       display: flex;
       flex-direction: column;
@@ -2004,22 +1936,15 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       color: var(--accent);
     }
 
-    /* New task: the projects whose clone failed, under the list. */
     #nt-projects .nt-unavailable {
       margin: var(--s-2) 0 0;
     }
 
-    /* ════════════════════════════════════════════════════════════════
-       Task detail
-       ════════════════════════════════════════════════════════════════ */
-
-    /* Header row 3: stage, run state, priority, type. */
     .task-drawer .link-btn:focus-visible,
     .ck-sub:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
-    /* Attention strip: one row per thing waiting on a person. */
     .attention {
       display: flex;
       flex-direction: column;
@@ -2036,8 +1961,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       transform: rotate(180deg);
     }
 
-    /* Task tab: the brief, then the properties, then the rest in one column; from 700px a 250px
-       properties column beside it. */
     .task-layout {
       display: flex;
       flex-direction: column;
@@ -2060,7 +1983,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         order: -1;
       }
     }
-    /* Comments sit under the brief, behind a rule. */
     .task-main > .activity {
       padding-top: 6px;
       border-top: 1px solid var(--line);
@@ -2071,24 +1993,14 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       border-radius: var(--r-md);
     }
 
-    /* The phone's summary row and sheet wrap the properties; elsewhere the
-       wrappers step aside. */
     .props-sum {
       display: none;
     }
 
-    /* Properties (a PropList with layout auto, lib/ui/prop.ts): label beside
-       value, one row under the other, in the rail and in the phone's sheet;
-       across a narrower drawer, where the list is 26rem wide or more (the
-       width at which PropRow puts each label over its value), two columns
-       folded after the first rows. */
     .props {
       display: flex;
       flex-direction: column;
     }
-    /* The list is a container, so it paints as a layer of its own: while a
-       picker hangs from one of its rows it goes over the sticky composer
-       beside or under it. */
     .props:has(.nselect) {
       position: relative;
       z-index: calc(var(--z-sticky) + 1);
@@ -2104,7 +2016,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     .props-more {
       margin-top: var(--s-2);
     }
-    /* Every row shows, one under the other, at any width (the spec's list). */
     .props-more {
       display: none;
     }
@@ -2186,8 +2097,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     .pr-row-cred .pr-cred {
       flex-basis: 100%;
     }
-    /* Blocked by and Blocks (lib/task-drawer.ts): dense list rows across the
-       value's width; the glyph says where each dependency stands. */
     .dep-list {
       width: 100%;
     }
@@ -2245,9 +2154,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       }
     }
 
-    /* Sections of the Task tab: .sec-head, .sec-title, .sec-actions and
-       .sec-toggle are the section head of styles/primitives/panel.css. */
-    /* Brief: the body as a document. */
     .brief-state {
       font-size: var(--t-xs);
       color: var(--fg-2);
@@ -2277,9 +2183,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       text-decoration: none;
       border-radius: var(--r-sm);
     }
-    /* "Make a subtask" floats over the end of the row on hover, so the item
-       text keeps the full width instead of wrapping around an invisible
-       button. A touch screen has no hover: there it is a plain + in the row. */
     .brief-doc li.md-task {
       position: relative;
     }
@@ -2313,7 +2216,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         white-space: nowrap;
       }
     }
-    /* The editor: as tall as its text, from 12 lines to 60. */
     #ov-body {
       display: block;
       width: 100%;
@@ -2343,8 +2245,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       opacity: 0.7;
     }
 
-    /* Subtasks. */
-    /* The bar under the head; seg-progress (styles/primitives/progress.css). */
     .st-bar-wrap {
       display: block;
       margin-bottom: var(--s-2);
@@ -2352,9 +2252,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     .st-bar-wrap:empty {
       display: none;
     }
-    /* Subtasks are dense list rows (lib/ui/list-row.ts) in a .row-list. A
-       click anywhere on a row opens the subtask, so it lights on hover like
-       a link row; the row holds the menu that opens under it. */
     .st-row {
       position: relative;
     }
@@ -2432,7 +2329,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       color: var(--color-success);
       font-weight: 500;
     }
-    /* Soft dependencies: reminders, dimmed. */
     .st-after {
       min-width: 0;
       color: var(--fg-2);
@@ -2477,7 +2373,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       outline: none;
       border-color: var(--color-field-focus-border);
     }
-    /* A pasted list, one editable row per title, before it is created. */
     .st-paste {
       margin-top: var(--s-2);
     }
@@ -2505,7 +2400,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     .st-paste-row .icon-btn {
       flex-shrink: 0;
     }
-    /* "More options": a fields disclosure; the box holds its fields. */
     .st-more {
       margin-top: var(--s-2);
     }
@@ -2521,10 +2415,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       border-top: 0;
     }
 
-    /* The test cases block reads as a section of the Task tab. */
-
-    /* Scrolled down, the header keeps its first row and one title line, with the state in a
-       pill beside the buttons; the state row, the path and the status line come back at the top. */
     .task-drawer.compact .dh-row3,
     .task-drawer.compact #dr-attention,
     .task-drawer.compact .dh-title-hint,
@@ -2561,8 +2451,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     }
 
     @container drawer (max-width: 479px) {
-      /* The composer is one field until it is used: the buttons show once
-         it has focus, text or an attachment. */
       .activity
         .act-composer-main:not(:focus-within):has(textarea:placeholder-shown):not(
           :has(.composer-atts:not([hidden]))
@@ -2570,8 +2458,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         .composer-foot {
         display: none;
       }
-      /* The phone header keeps the parent, the id and the arrows (the
-         trail drops the board itself, crumb-hide-narrow). */
       .dh-sib-pos,
       #dr-expand {
         display: none;
@@ -2581,7 +2467,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       .st-grip {
         display: none;
       }
-      /* Properties: one summary row that opens a bottom sheet (7.2). */
       .props-sum {
         display: flex;
         align-items: center;
@@ -2609,8 +2494,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         flex-shrink: 0;
         color: var(--fg-3);
       }
-      /* In the sheet the properties are a list of label-and-value rows that
-         scroll in its body. */
       .props-drawer .props {
         display: flex;
         flex-direction: column;
@@ -2621,8 +2504,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       .props-drawer .props-more {
         display: none;
       }
-      /* A picker makes the list taller than the sheet: the list scrolls,
-         its rows keep their height. */
       .props-drawer .props > *,
       .props-drawer .props .nprop {
         flex-shrink: 0;
@@ -2644,14 +2525,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         display: none;
       }
     }
-    /* With a task open, toasts keep clear of the drawer's composer (Attach,
-       Post), the sidebar's footer and the chat panel's composer: they go to
-       the top left, under the top bar and past the sidebar, over the strip
-       of board or the chat panel, no wider than the strip the drawer's
-       default width leaves. Between 1000 and 1300px that strip is narrower
-       than a toast's minimum: at the bottom the toast would cover the
-       composer's field, at the top it covers the start of the drawer's
-       header for a few seconds. On a phone they sit under the header. */
     body:has(.task-drawer.open) .toast-stack {
       top: calc(var(--header-h) + var(--s-3));
       bottom: auto;
@@ -2659,14 +2532,11 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       left: calc(var(--sb-cur) + var(--s-5));
       max-width: calc(100vw - var(--sb-cur) - var(--task-drawer-w) - 2 * var(--s-5));
     }
-    /* The chat panel reaches the drawer's edge: a toast no wider than the
-       panel stays off the drawer. */
     @media (min-width: 1100px) {
       html[data-chat="open"] body:has(.task-drawer.open) .toast-stack {
         max-width: calc(var(--drawer-push) - 2 * var(--s-5));
       }
     }
-    /* Below 900px the sidebar floats over the page instead of pushing it. */
     @media (max-width: 900px) {
       body:has(.task-drawer.open) .toast-stack {
         left: var(--s-5);
@@ -3230,7 +3100,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
     onPage("/tasks", (signal) => {
       requireAuth();
 
-      // Sonnet/Opus context window; the usage bar measures current_context against it.
+      // Model context window the usage bar measures current_context against.
       const CONTEXT_WINDOW = 200_000;
 
       const API = apiBase();
@@ -3238,8 +3108,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       let drawerTabs: TabsHandle | null = null;
       const drawerBody = () => $("drawer").querySelector<HTMLElement>(":scope > .drawer-body")!;
 
-      // Stored bodies and comments keep `/task-attachments/<id>` relative, so the daemon's current
-      // origin is prepended at render time.
+      // Stored bodies keep `/task-attachments/<id>` relative; the daemon's origin is prepended at
+      // render time.
       function mdBody(src: string, opts: { checklist?: boolean } = {}): string {
         return md(src, { ...opts, mediaBase: API, attachment: attachmentInfo });
       }
@@ -3316,7 +3186,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         updated_at?: string;
         created_at?: string;
         current_run_id?: string;
-        // Only GET /tasks/{id} fills it; undefined on every board card.
+        // Only GET /tasks/{id} fills it; undefined on board cards.
         run_alive?: boolean;
         can_steer?: boolean;
         orphan_agents?: OrphanAgent[];
@@ -3333,20 +3203,15 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         blocked_by?: any[];
         blocking?: any[];
         test_cases?: TestCase[];
-        // The acceptance criteria, one per AC-n; empty from an older daemon (criteriaOf reads the
-        // brief then).
+        // Empty from older daemons; criteriaOf then reads the brief.
         criteria?: CriterionLite[] | null;
         round?: number;
-        // GET /tasks/{id} only, from a daemon that derives them; hasAttentionContract tells.
+        // GET /tasks/{id} only, from a daemon that derives it; hasAttentionContract tells.
         attention?: TaskAttention | null;
         upcoming_approvals?: UpcomingApproval[] | null;
-        // What holds the stage the task is in now: the "Waiting for you" block pins only these.
         waiting?: TaskWaiting | null;
-        // The columns this task skips (internal/task StageSkip); [] when none.
         stage_skips?: StageSkip[] | null;
       }
-      // An evidence environment as GET /evidence/environments lists it, the fields the access form
-      // reads.
       interface TestEnv {
         id: string;
         name: string;
@@ -3378,7 +3243,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       let activeTask: Task | null = null;
       let parentTask: Task | null = null;
       let searchQuery = "";
-      let suspendRefresh = 0; // Timestamp: background refresh is skipped until then, so a poll can't undo an optimistic update.
+      let suspendRefresh = 0; // Background refresh is skipped until this time, so a poll cannot undo an optimistic update.
       const freshness = freshState();
       let instanceToContainer: Record<string, string> = {};
 
@@ -3402,7 +3267,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         agentTypesLoaded = typesRes.status === "fulfilled";
         projects = projsRes.status === "fulfilled" ? projsRes.value || [] : [];
         if (projects.some((p) => p.runner_id)) {
-          // Only the badge needs it; a failed list leaves the cards without it.
           runners = await loadRunners().catch(() => []);
         }
         if (typesRes.status === "rejected") {
@@ -3449,8 +3313,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
 
       async function refresh(force = false) {
         if (!force && Date.now() < suspendRefresh) return;
-        // Board-scoped: a stage id can belong to several boards.
-        // Don't swallow the rejection here: startPoller derives its backoff from it (see pollTick).
+        // Board-scoped: a stage id can belong to several boards. Do not swallow the rejection here:
+        // startPoller derives its backoff from it (see pollTick).
         try {
           allTasks = await keepFresh({
             current: allTasks,
@@ -3471,7 +3335,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         renderBoard();
 
         if (!activeTask) return;
-        // Fetched by id: a drawer opened from a link can show a task from another board.
         const openID = activeTask.id;
         const drawer = $("drawer");
         const focusInsideDrawer = !force && drawer.contains(document.activeElement);
@@ -3522,7 +3385,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       bindDrawerResize($("drawer"), {
         storageKey: "octopus.drawerw",
         min: 380,
-        // Always leave a strip of board visible so the page stays navigable without Esc.
         keep: 160,
         signal,
       });
@@ -3628,8 +3490,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           );
           taskTypes = (resp.task_types || []).map((t) => ({ ...t, skips: t.skips || [] }));
         } catch (err: unknown) {
-          // "No types" changes the board (no icons, every column accepts every card), so mark it
-          // stale instead.
+          // An empty type list changes the board (no icons, every column accepts every card), so mark
+          // the board stale instead.
           taskTypes = [];
           freshness.stale = true;
           freshness.lastError = err instanceof Error ? err.message : String(err);
@@ -3667,9 +3529,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         if (types.length !== view.types.length) view = { ...view, types };
       }
 
-      // ── Layout: the board's columns or a list ─────────────────────────────────────────────────
-      // The choice belongs to the person (GET/PUT /me/preferences) and this browser keeps a copy,
-      // so the page opens in it even before, or without, the daemon's answer.
       const localStore: Storage | null = (() => {
         try {
           return window.localStorage;
@@ -3681,7 +3540,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       let tasksViewSaveWarned = false;
       const tasksViewSaver = preferenceSaver<TasksViewPref>(TASKS_VIEW_PREF, {
         onError: (err) => {
-          // A key session has no person to remember it for; the page still shows the choice.
+          // 403: an API key session has no person to store the choice for.
           if (err instanceof ApiError && err.status === 403) return;
           if (tasksViewSaveWarned) return;
           tasksViewSaveWarned = true;
@@ -3695,7 +3554,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       });
       window.addEventListener("pagehide", () => tasksViewSaver.flush(), { signal });
 
-      // The order of a task's Comments, kept with the account like the board's view.
       let commentsPref: CommentsPref = readCachedCommentsPref(localStore);
       const commentsPrefSaver = preferenceSaver<CommentsPref>(COMMENTS_PREF, {
         onError: (err) => {
@@ -3712,7 +3570,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       });
       window.addEventListener("pagehide", () => commentsPrefSaver.flush(), { signal });
 
-      // How the Cambios tab shows a diff when the drawer is expanded, kept with the account.
       let diffPref: DiffPref = parseDiffPref(null);
       const diffPrefSaver = preferenceSaver<DiffPref>(DIFF_PREF, {
         onError: (err) => {
@@ -3742,11 +3599,9 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       }
 
       function adoptTasksView(res: PromiseSettledResult<Record<string, unknown>>) {
-        // Unreachable: keep this browser's copy.
         if (res.status !== "fulfilled") return;
         const stored = res.value[TASKS_VIEW_PREF];
         if (stored === undefined) {
-          // Chosen in this browser before the account kept it: the account takes it over.
           if (!sameTasksView(tasksView, defaultTasksView())) tasksViewSaver.save(tasksView);
           return;
         }
@@ -3760,7 +3615,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
 
       function setTasksView(patch: Partial<TasksViewPref>) {
         const next = { ...tasksView, ...patch };
-        // Grouped by stage, a stage sort changes nothing; drop it rather than keep a dead arrow.
         if (next.group === "stage" && next.sort === "stage") {
           next.sort = "";
           next.dir = "asc";
@@ -3793,7 +3647,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         if (hmEdit) hmEdit.hidden = list || !boardsEditable;
       }
 
-      // The board's cards or the list's rows: whichever is on screen.
       function surface(): HTMLElement {
         return listLayout() ? $("task-list") : $("board");
       }
@@ -3843,7 +3696,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           stageIndex: (id) => stages.findIndex((s) => s.id === id),
           isTerminal: isTerminalStage,
         });
-        // A filter that leaves nothing is #board-empty's; this is a board with no tasks at all.
         table.hidden = groups.length === 0;
         const empty = $("task-list").querySelector<HTMLElement>(".tl-empty");
         if (empty) empty.hidden = groups.length > 0;
@@ -3946,7 +3798,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             : "",
           stage: { id: x.stage, label: stage?.label ?? x.stage, color: stage?.color },
           canMove: mayWriteTasks,
-          // The reason is a sentence; the list keeps the row to one line and the drawer says it.
           stateHTML: cardStateHTML(stateRow ? { ...stateRow, reason: "" } : null),
           priority: x.priority,
           agent: terminal ? "" : (x.stage_assignments?.[x.stage] ?? ""),
@@ -3973,8 +3824,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         );
       }
 
-      // A new stage or sort moves the row, and moving an element drops its focus: note which control
-      // of which row had it and put it back once the list is painted.
+      // Moving a row drops its focus: note which control of which row had it and restore it once
+      // the list is painted.
       function rememberRowFocus(): (() => void) | null {
         const active = document.activeElement as HTMLElement | null;
         const tr = active?.closest<HTMLElement>("tr.tl-row");
@@ -3992,7 +3843,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         };
       }
 
-      // A live update repaints a row while someone is on it; put them back on the same control.
       function keepFocus(el: HTMLElement, repaint: () => boolean) {
         const active = document.activeElement as HTMLElement | null;
         const inside = !!active && el.contains(active);
@@ -4073,7 +3923,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
               return;
             }
             const link = el.closest<HTMLAnchorElement>("a.tl-open");
-            // A modified click is the browser's: a new tab or window on the task's link.
             if (link && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0))
               return;
             if (!link && el.closest("a, button, input, select, textarea")) return;
@@ -4164,8 +4013,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       function stageInfo(id: string): Stage | undefined {
         return stages.find((s) => s.id === id);
       }
-      // Whether re-running the task's column starts an agent (not on the first or last column,
-      // nor without an agent): the Needs block and the drawer's ⋯ menu ask the same question.
       function taskReruns(task: Task): boolean {
         return stageReruns(
           stageInfo(task.stage),
@@ -4179,7 +4026,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       function projectName(id: string): string {
         return projects.find((p) => p.id === id)?.name || "—";
       }
-      // The machines a task's agents run on, one per distinct runner among its projects.
       function taskMachines(ids: string[]): string[] {
         const names = new Set<string>();
         for (const id of ids) {
@@ -4611,7 +4457,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       async function mountBoardEditor() {
         const canEdit = await sessionMayEditBoards();
         const btn = $("edit-board-btn") as HTMLButtonElement;
-        // Columns are edited on the board; applyLayout hides the button in the list.
         boardsEditable = canEdit;
         applyLayout();
         colEd = mountColumnEditor({
@@ -4644,7 +4489,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         return boards.find((b) => b.default)?.id ?? "";
       }
 
-      // The columns the task never enters: its type's and its own (stage_skips).
       function skipsOf(x: Task): Set<string> {
         return new Set([
           ...(taskTypeOf(taskTypes, x.type_id)?.skips ?? []),
@@ -5051,7 +4895,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
               renderBoard();
             })
             .catch(() => {
-              // The card says "Blocked by 1 task" without the name.
+              // The card shows the blocker count without names.
             });
         }
       }
@@ -5334,8 +5178,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       let cmAnchor: HTMLElement | null = null;
       let cmPoint: { x: number; y: number } | null = null;
       let cmRelease: (() => void) | null = null;
-      // The list's stage cell opened the stage choices by themselves: no Back, and focus returns to
-      // the cell.
       let cmFromStage = false;
       type CardMenuView = "main" | "move" | "priority";
 
@@ -5609,7 +5451,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             e.preventDefault();
             closeInlineCreate(wrap);
           } else if (e.key === "Tab") {
-            /* let default behavior focus the project select */
+            /* Default behavior: focus moves to the project select. */
           }
         });
         const onDocClick = (e: MouseEvent) => {
@@ -5617,7 +5459,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           if (input.value.trim()) void submit();
           else closeInlineCreate(wrap);
         };
-        // Deferred so the click that opened the form doesn't close it.
+        // Deferred so the click that opened the form does not close it.
         setTimeout(() => document.addEventListener("mousedown", onDocClick), 0);
         (wrap as any).__teardown = () => document.removeEventListener("mousedown", onDocClick);
       }
@@ -5733,8 +5575,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         };
 
         // Checklist toggles must use the section endpoint (server-side read-modify-write), never a
-        // raw body PATCH,
-        // or a click can clobber an agent writing another section.
+        // raw body PATCH, or a click can clobber an agent writing another section.
         display.addEventListener("change", async (ev) => {
           const cb = ev.target as HTMLInputElement;
           if (!cb.classList.contains("md-task-check") || cb.disabled) return;
@@ -6163,8 +6004,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       signal.addEventListener("abort", flushPendingStart);
 
       // A move into a column with an agent is held behind Undo: once the daemon has it the run
-      // starts,
-      // and moving back does not stop it.
+      // starts, and moving back does not stop it.
       async function moveTaskToStage(
         taskID: string,
         stageID: string,
@@ -6269,8 +6109,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         return true;
       }
 
-      // A person moving a task back says why: the daemon refuses the move without a reason and posts
-      // the reason as a decision in Comments.
+      // The daemon refuses a move back without a reason and posts the reason in Comments.
       async function askMoveBackReason(title: string, stageID: string): Promise<MoveBack | null> {
         const stage = stageLabel(stageID);
         const res = await confirmDialog({
@@ -6290,7 +6129,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         };
       }
 
-      // return_here only rides on a move back, which always carries a reason.
       function moveBody(stage: string, reason?: string, returnHere = false): string {
         if (!reason) return JSON.stringify({ stage });
         return JSON.stringify(
@@ -6298,7 +6136,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         );
       }
 
-      // The daemon's own words for a refused move (400), else the generic failure.
       async function moveRefusal(res: Response, fallback: string): Promise<string> {
         if (res.status !== 400) return fallback;
         try {
@@ -6318,8 +6155,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       ): Promise<boolean> {
         const taskID = task.id;
         try {
-          // Raw fetch: the 409 body's blocked_by / blocking_flags are lost by ApiError.
-          // keepalive lets a move held for Undo still land when the page goes.
+          // Raw fetch: ApiError drops the 409 body's blocked_by / blocking_flags. keepalive lets a move
+          // held for Undo still land when the page unloads.
           const res = await fetch(`${API}/tasks/${taskID}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json", ...csrfHeaders() },
@@ -6626,7 +6463,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           branches = (r.branches || []).filter((b) => b !== branch);
           if (!branches.includes(def)) branches.unshift(def);
         } catch {
-          /* fall back to the default branch alone */
+          /* Fall back to the default branch alone. */
         }
         sel.innerHTML = branches
           .map((b) => `<option value="${esc(b)}"${b === def ? " selected" : ""}>${esc(b)}</option>`)
@@ -6772,15 +6609,13 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           if (activeTask.parent_id) await loadParent(activeTask.parent_id);
           const drawerEl = $("drawer");
           drawerCtl.open();
-          // Under 1100px ChatDrawer closes on this event; otherwise its overlay covers the drawer's
-          // tabs.
+          // Below 1100px ChatDrawer closes on this event; otherwise its overlay covers the drawer's tabs.
           document.dispatchEvent(new CustomEvent("octopus:task-drawer-open"));
           renderDrawerContents();
           // Focus left on the card would send "." and P to the card menu instead of the drawer.
           if (!drawerEl.contains(document.activeElement)) drawerEl.focus({ preventScroll: true });
           if (drawerTabs?.current() === "liveview") openLiveView();
-          // Through the router so Back from another page lands here (lib/page.ts bridges the
-          // hashchange).
+          // Through the router so Back from another page lands here (lib/page.ts bridges the hashchange).
           void navigate(`#task-${taskID}` + (caseKey ? `/${caseKey}` : ""));
           if (caseKey) revealHashKey(caseKey);
         } catch (e) {
@@ -6830,8 +6665,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         pendingReplyAtts = [];
         resetThreadUI();
         resetTaskUI();
-        // replaceURL keeps the router's state; a pushState("") entry made Back land on a state the
-        // router can't read.
+        // replaceURL keeps the router's state; a raw pushState entry would make Back land on a state
+        // the router cannot read.
         if (window.location.hash) replaceURL(window.location.pathname + window.location.search);
       }
       $("dr-close").addEventListener("click", closeDrawer);
@@ -7157,7 +6992,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             el.classList.remove("dirty");
             return;
           }
-          // A typed key replaces the one shown above the title; otherwise that one stays.
           const next = splitTitleKey(typed).key ? typed : joinTitleKey(el.dataset.key || "", typed);
           if (!next) {
             toast(t("tasks.toasts.title_empty"), "err");
@@ -7226,7 +7060,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           if (el.classList.contains("dirty")) saveIfChanged();
         });
 
-        // plaintext-only isn't supported everywhere; this keeps pasted HTML out on older browsers.
+        // contenteditable=plaintext-only is not supported everywhere; this keeps pasted HTML out.
         el.addEventListener("paste", (e) => {
           e.preventDefault();
           const text = (e.clipboardData?.getData("text/plain") || "").replace(/\s+/g, " ");
@@ -7291,8 +7125,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       function flowOf(task: Pick<Task, "type_id">): Stage[] {
         return stages.filter((s) => typeAllowsStage(taskTypes, task.type_id, s.id));
       }
-      // The column the task goes to next: columns the task skips are passed over, as the daemon
-      // does when it advances.
+      // Skipped columns are passed over, as the daemon does when it advances.
       function nextStageOf(
         task: Pick<Task, "type_id" | "stage" | "stage_skips">,
       ): Stage | undefined {
@@ -7433,8 +7266,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         const pending = pendingApprovalCount(task);
         const next = nextStageOf(task);
 
-        // A daemon that derives attention owns the ask: the status line under this row says what
-        // is needed or who is working, so this row drops its run chip and the buttons the status
         // line replaces.
         const contract = hasAttentionContract(task);
         const asks = contract && !!task.attention && task.status !== "running";
@@ -7571,12 +7402,10 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         }
       }
 
-      // The board's stage order, which decides when a move starts a new round.
       function boardOrder(): string[] {
         return stages.map((s) => s.id);
       }
 
-      // Stage visits of the open task, from its events (once loaded) and its stage verdict reports.
       let visitsMemo: { key: unknown[]; visits: Visit[] } | null = null;
       function taskVisits(): Visit[] {
         const task = activeTask;
@@ -7589,9 +7418,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         return visits;
       }
 
-      // The status line under the title: what the daemon says the person must do, its live count,
-      // the one form it opens in place (skip cases) and what the person typed there. Drafts survive
-      // the poller's repaints.
       let nyForm: CardForm = "";
       let nyTask = "";
       let nyWaive: { cases: string[]; reason: string } | null = null;
@@ -7605,7 +7431,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         nyWaive = null;
       }
 
-      // The run the task is on right now: running, or waiting for room to start.
       function liveRun(task: Task) {
         const evs = streamEventsTask === task.id ? streamEvents : [];
         return runsFromEvents(evs, { status: task.status, alive: task.run_alive })
@@ -7617,8 +7442,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         return stageInfo(id)?.label || id;
       }
 
-      // The status line's actions read as links: the first one, with an arrow, is where the person
-      // goes next; the others are quiet.
       function statusLinkHTML(label: string, attrs: Attrs, quiet = false): string {
         return buttonHTML({
           label,
@@ -7629,7 +7452,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         });
       }
 
-      // While a run goes, the line says who works on what and offers Stop (or Cancel the wait).
       function runStatusHTML(task: Task): string {
         const run = liveRun(task);
         if (run?.state === "queued") {
@@ -7674,7 +7496,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       function needsYouBlockHTML(task: Task): string {
         if (!hasAttentionContract(task)) return "";
         resetNeedsYou(task.id);
-        // Approvals still ahead show as locks on the path above, so the line holds only now.
         if (task.status === "running" || liveRun(task)?.state === "queued")
           return runStatusHTML(task);
         const att = task.attention;
@@ -7694,7 +7515,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             i > 0,
           ),
         );
-        // Reading the changes comes before deciding the approval: first, with its arrow.
         if (att.kind === "approval" && (diffTab.count(task.id) ?? 0) > 0)
           btns.unshift(statusLinkHTML(t("tasks.diff.see_changes"), { "data-ny-act": "diff" }));
         const count = att.kind === "decision" ? liveNeedCount(att, task.test_cases) : 0;
@@ -7708,7 +7528,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         });
       }
 
-      // The compact header's pill: the same state as the status line, in two words.
       function renderMiniStatus(task: Task) {
         const mini = $("dr-mini");
         let label = "";
@@ -7743,7 +7562,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         const box = $("dr-attention");
         renderMiniStatus(task);
         // Typing in the skip form: a repaint would take the caret away. Only while that form stays
-        // open: Cancel, or a submit that worked, closes it with the focus still inside.
+        // open: Cancel or a successful submit closes it with the focus still inside.
         if (
           nyForm &&
           box.dataset.form === nyForm &&
@@ -7753,8 +7572,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         const contract = hasAttentionContract(task);
         const card = needsYouBlockHTML(task);
         const items = attentionItems({
-          // With the contract the status line covers questions, approvals and failing cases; the
-          // rows left are the ones it does not know about (dependencies, subtasks).
           questions: contract
             ? []
             : (task.questions || []).map((q) => ({
@@ -7853,8 +7670,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         });
       }
 
-      // "See what is missing": the Tests tab, at what a person must bring, marked for a moment so
-      // the eye lands on it.
       function revealMissing() {
         showTab("tests");
         renderTestCases(true);
@@ -7900,8 +7715,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         }
       }
 
-      // Re-run, Send back and Move from the ⋯ menu (and Re-run from the status line): each asks for
-      // the stage and why, and the daemon posts the reason as the person's decision.
       async function openTaskAction(kind: ActionKind) {
         const task = activeTask;
         if (!task || refuseReadOnly()) return;
@@ -8037,7 +7850,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         paintTabCount("files", files, filesTabName(files));
       }
 
-      // The threads (and open questions) waiting for the person, or else every thread.
       function overviewTabCount(task: Task): { n: number; warn: boolean } {
         const threads = commentThreads(
           (task.comments || []) as KindedComment[],
@@ -8277,7 +8089,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             <p class="tv-files-empty" id="ov-files-empty" hidden>${esc(t("lib.files_view.empty"))}</p>
           </section>`;
         propsSheet = bindDrawer($("ov-props-sheet"), { onClose: putPropsBack });
-        // A brief section the person opened stays open through the poller's repaints.
         $("ov-display").addEventListener(
           "toggle",
           (e) => {
@@ -8331,7 +8142,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         wide?: boolean;
       }
 
-      // Blocked, or stopped on a question, an approval or a decision the daemon put on the card.
       function isWaiting(task: Task): boolean {
         if (task.status === "running") return false;
         if (hasAttentionContract(task) && task.attention) return true;
@@ -8342,7 +8152,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         );
       }
 
-      // With no dependencies, a blocked task still says what blocks it instead of "None".
       function blockedByValue(task: Task): string {
         const deps = task.blocked_by || [];
         if (deps.length || task.status !== "blocked") return blockedByHTML(deps, isTerminalStage);
@@ -8353,8 +8162,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         return `<span class="prop-line prop-blocked">${esc(why)}</span>`;
       }
 
-      // The columns the task skips. Shown when it skips one or a person could make it skip one;
-      // a board with no skippable column has nothing to say here.
       function skipsRow(task: Task): PropRow | null {
         const flow = flowOf(task);
         const skipped = flow.filter((s) => activeSkip(task, s));
@@ -8389,7 +8196,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           isSubtask: !!task.parent_id,
           initial: initialStage(),
         });
-        // "Next: …" promises a hand-off that cannot happen while the task waits on a person.
         const waiting = isWaiting(task);
         const nextLine = waiting ? "" : hint.line;
         const agentValue = hint.replaces
@@ -8707,8 +8513,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         skips: () => void openSkipsEdit(),
       };
 
-      // The skips editor: one call per changed column, in board order. A change that already went
-      // through is not sent again when the person retries after an error.
       async function openSkipsEdit() {
         const task = activeTask;
         if (!task) return;
@@ -8762,7 +8566,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
                   else if (out?.deferred) later = c.stage;
                 }
               } catch (err) {
-                // What went through already shows behind the dialog.
                 if (done.size) void refresh(true);
                 throw new Error(
                   t("lib.stage_skips.editor.failed", {
@@ -8882,7 +8685,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         return out.join("");
       }
 
-      // "22 sections · written by thulu-refiner and you": beside the Brief heading.
       function briefMeta(task: Task): string {
         const { text } = unwrapMarkdownFence(task.body || "");
         const outline = briefOutline(splitBrief(text));
@@ -9022,7 +8824,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
               renderAttention();
             })
             .catch(() => {
-              // The row says "Waits for another subtask" without the name.
+              // The row shows the dependency without its name.
             });
         }
       }
@@ -10616,7 +10418,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         }
       }
 
-      // Cost and size at the foot of Activity, from the task's usage.
       function renderCostCards(
         task: Task | null,
         u: { runs: number; tokens: number; cost: number; estimated: number; unpriced: number },
@@ -10752,7 +10553,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           });
           usageSig = nextSig;
         } catch {
-          // Network error — leave the placeholder; next render will retry.
+          // Leave the placeholder; the next render retries.
         }
       }
 
@@ -10977,8 +10778,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       const tcReportOpen = new Set<string>();
       let tcOpenTask = "";
       let tcReportsAsked = "";
-      // The Tests tab's own state: the criterion that filters the list, the need form open, and a
-      // walk through the cases by hand.
       let tvCriterion = "";
       let tvCriteriaOpen = false;
       let tvForm = "";
@@ -10989,14 +10788,10 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       let tvEnvsAsked = "";
       let tvEnvsLoading = false;
       let tvBusy = false;
-      // An opened case: every passed case shown, "How it's tested" as the person left it, and the
-      // panels of the "More" menu (change the result by hand, the runs and technical detail).
       let tvPassAll = false;
       const tvHow = new Map<string, boolean>();
       const tvManual = new Set<string>();
       const tvTech = new Set<string>();
-      // Each test case's link to the library (null until loaded, or when the fetch failed), and the
-      // checks read from a run's take and chapters, by run id.
       let tvLinks: Record<string, TaskLibraryLink> | null = null;
       let tvLinksFor = "";
       const tvChecks = new Map<string, ChecksState>();
@@ -11012,7 +10807,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         try {
           links = (await getTaskLibraryLinks(taskId)).links ?? {};
         } catch {
-          // An older daemon or a failed fetch: rows go without tags and nothing is proposed.
+          // Older daemons lack this endpoint: rows go without tags and nothing is proposed.
           links = null;
         }
         if (activeTask?.id !== taskId) return;
@@ -11028,8 +10823,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         { signal },
       );
 
-      // The checks of a run's result: its take's verify steps for the case, each at the minute its
-      // chapter starts. Read once per run; a take that is gone or unreadable falls back to "pass if".
       async function loadTvChecks(taskId: string, caseKey: string, run: TestCaseRun) {
         tvChecks.set(run.id, { state: "loading" });
         let state: ChecksState = null;
@@ -11071,7 +10864,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         try {
           needKinds = await api.get<NeedKindEntry[]>("/test-cases/need-kinds");
         } catch {
-          // An older daemon has no catalog: every need falls in the "other" row.
+          // Older daemons have no catalog: every need falls in the "other" row.
           needKinds = [];
         }
         renderTestCases(true);
@@ -11201,7 +10994,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           tvCriteriaOpen = false;
           tvForm = "";
           tvHand = null;
-          // Another task's environments are not this one's: the access form waits for its own.
           tvEnvs = [];
           tvEnvsAsked = "";
           tvEnvsLoading = false;
@@ -11217,8 +11009,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         void loadNeedKinds();
         fetchRunReports(task);
         wantTvChecks(task);
-        // A form being filled in, a video playing or a menu open keeps what is on screen until it
-        // closes.
         if (!force && box.querySelector(".tc-form, .tv-form")) return;
         if (!force && tvMenus.some((m) => m.handle.isOpen())) return;
         if (!force && box.querySelector<HTMLInputElement>(".tv-note:focus")?.value) return;
@@ -11263,7 +11053,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         tvMenus = [];
       }
 
-      // Each opened case's "More" menu, bound again after every redraw.
       function bindTvMenus(box: HTMLElement) {
         for (const trigger of box.querySelectorAll<HTMLElement>("[data-tv-more]")) {
           const menu = document.getElementById(trigger.getAttribute("aria-controls") || "");
@@ -11278,9 +11067,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         }
       }
 
-      // A redraw while a need form is open (the environments or the catalog arriving) puts back what
-      // the person already typed, secrets included, from the DOM it replaces: the values never go
-      // into the page's state.
+      // A redraw while a need form is open puts back what the person typed, secrets included, from
+      // the DOM it replaces: the values never go into the page's state.
       function keepTvFormValues(box: HTMLElement): () => void {
         const fields = [
           ...box.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
@@ -11331,7 +11119,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         } catch {
           // The poller catches up; the block keeps what it shows.
         }
-        // A write may have proposed, merged or discarded a case's library link.
         if (activeTask?.id === taskId) void loadTvLinks(taskId);
         renderTestCases(true);
       }
@@ -11491,8 +11278,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         el.querySelector<HTMLElement>("[data-tv-toggle]")?.focus({ preventScroll: true });
       }
 
-      // A person's own result for one case: pass or fail is a run, skip is a waive with the note
-      // as its reason.
       async function recordVerdict(key: string, v: HandVerdict, note: string): Promise<boolean> {
         const task = activeTask;
         if (!task) return false;
@@ -11503,7 +11288,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
               reason: note.trim(),
             });
           } else {
-            // A long note keeps its first sentence as observed and goes whole in note.
             await api.post(`${testCaseURL(task.id, key)}/runs`, {
               verdict: v,
               ...personRunFields(note),
@@ -11547,7 +11331,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           const next = tvHand.keys.findIndex((k, i) => i > tvHand!.at && !tvHand!.results[k]);
           const open = tvHand.keys.findIndex((k) => !tvHand!.results[k]);
           tvHand.at = next >= 0 ? next : open >= 0 ? open : tvHand.at;
-          // A result given while reviewing goes back to the summary once every case has one.
           if (handDone(tvHand)) tvHand.reviewing = false;
           renderTestCases(true);
           return;
@@ -11706,7 +11489,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         }
       }
 
-      // Closing a need form gives focus back to the button that opened it.
       function closeTvForm(box: HTMLElement) {
         const which = tvForm;
         tvForm = "";
@@ -11727,7 +11509,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           ?.focus({ preventScroll: true });
       }
 
-      // The Tests tab's own controls; the management bar keeps its data-tc-act handlers below.
       function onTestsClick(box: HTMLElement, target: HTMLElement): boolean {
         const hit = <T extends HTMLElement = HTMLElement>(sel: string) => target.closest<T>(sel);
         const toggle = hit("[data-tv-toggle]");
@@ -11750,7 +11531,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             ?.focus({ preventScroll: true });
           return true;
         }
-        // A check's minute opens the run's video in the large viewer at that time.
         const seek = hit("[data-tv-seek]");
         if (seek) {
           openVideoFrame(
@@ -11769,7 +11549,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           );
           return true;
         }
-        // From a blocked case: open the needs block's form for its kind and go there.
         const goForm = hit("[data-tv-goform]");
         if (goForm) {
           tvForm = goForm.dataset.tvGoform || "";
@@ -11821,7 +11600,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           const i = Number(go.dataset.tvHgo);
           if (i >= 0 && i < tvHand.keys.length) {
             tvHand.at = i;
-            // "Review" walks the results again, each case with the result and note it has.
             tvHand.reviewing = handDone(tvHand);
             renderTestCases(true);
           }
@@ -11871,7 +11649,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         return false;
       }
 
-      // A pick in a case's "More" menu. The library items are links and need nothing here.
       function onTvMenu(box: HTMLElement, item: HTMLElement, trigger: HTMLElement) {
         const act = item.dataset.tvMenu;
         const key = item.dataset.key || "";
@@ -11960,7 +11737,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         const send = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
         send.disabled = true;
         try {
-          // An order for the agent it names, not a message for the run already working.
           await api.post(`/tasks/${taskId}/comments`, {
             body: runCasesComment({ agent, url, compare, keys }),
             notify_agent: false,
@@ -12018,8 +11794,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             const how = d.dataset?.tvHow;
             if (how) {
               const c = (activeTask?.test_cases || []).find((x) => x.key === how);
-              // Only a choice that differs from the rule is kept, so the rule applies again when
-              // the case stops waiting for a person.
               if (c && d.open !== howStartsOpen(c, { hand: tvHand })) tvHow.set(how, d.open);
               else tvHow.delete(how);
             }
@@ -12190,8 +11964,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           stage.innerHTML = `<audio class="lb-audio" controls autoplay></audio>`;
           (stage.querySelector("audio") as HTMLAudioElement).src = url;
         } else if (mime === "application/pdf" || mime.startsWith("text/")) {
-          // text/* can be HTML: sandbox it even though the daemon serves a sandbox CSP.
-          // Not PDFs: the browser's viewer does not run in a sandboxed frame.
+          // text/* can be HTML: sandbox it even though the daemon serves a sandbox CSP. Not PDFs:
+          // the browser's viewer does not run in a sandboxed frame.
           const sandbox = mime.startsWith("text/") ? ' sandbox=""' : "";
           stage.innerHTML = `<iframe title="${esc(a.filename)}"${sandbox}></iframe>`;
           (stage.querySelector("iframe") as HTMLIFrameElement).src = url;
@@ -12258,7 +12032,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         { signal },
       );
 
-      // The Files tab: every file on the task, newest first.
       function renderAttachments() {
         const task = activeTask!;
         const atts = (task.attachments || []) as Attachment[];
@@ -12311,7 +12084,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       const questionDrafts = new Map<string, QuestionDraft>();
       let streamEvents: StreamEvent[] = [];
       let streamEventsTask = "";
-      // What the person opened, filtered and paged in Activity's rounds, while the task stays open.
       interface RoundsState {
         task: string;
         filter: RoundFilter;
@@ -12319,7 +12091,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         system: boolean;
         shown: number;
         open: Set<string>;
-        // The visit the task is in opens once, the first time the rounds draw.
         seeded: boolean;
       }
       function newRoundsState(task: string): RoundsState {
@@ -12334,7 +12105,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         };
       }
       let arState = newRoundsState("");
-      // The tool call a running agent is on, from its live log, for its run card.
       const liveActions = new Map<string, string>();
       let runWatch: { id: string; off: () => void } | null = null;
       function stopRunWatch() {
@@ -12358,7 +12128,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         arState = newRoundsState("");
       }
 
-      // Which kind of thread Comments lists: remembered in this browser.
       const COMMENT_FILTER_KEY = "octopus.task.comments.filter";
       let commentFilter: CommentFilter = "all";
       try {
@@ -12366,7 +12135,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       } catch {
         // Not remembered; Comments lists everything.
       }
-      // Long comments the person unfolded.
       const openBodies = new Set<string>();
 
       let viewer: Viewer | null = null;
@@ -12389,7 +12157,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         }
       });
 
-      // On by default: a comment the running agent never reads is one the person thinks it read.
       let notifyAgent = true;
 
       function notifyAgentHTML(task: Task): string {
@@ -12530,8 +12297,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         const err = $("act-err");
         err.hidden = true;
         const attachmentIDs = pendingReplyAtts.map((a) => a.id);
-        // Only the box says no. Without it (no run, or a run that can't take messages) the daemon
-        // decides, and says in the thread when no agent reads the comment live.
         const offered = !!task.run_alive && !!task.can_steer;
         const notify = offered && notifyAgent;
         posting = true;
@@ -12663,7 +12428,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       }
 
       function openThreadComposer(rootID: string) {
-        // An open thread already has its box; only a resolved one needs opening.
         if (threadOf(rootID)?.root.resolved_at) {
           replyingTo = rootID;
           shownResolved.add(rootID);
@@ -12731,7 +12495,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             res?.notice?.delivery === "unreachable" ? "info" : "ok",
           );
         else if (res?.notice?.delivery === "steered")
-          // A reply that did not reach the run gets Thulu's note in the thread instead.
           toast(
             res.notice.agent
               ? t("tasks.comments.notify.steered_named", { agent: res.notice.agent })
@@ -12831,7 +12594,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
 
       async function viewRunLog(instanceID: string) {
         showTab("timeline");
-        // The log starts folded; a jump to one run's events opens it.
         ($("tl-log") as HTMLDetailsElement).open = true;
         await renderTimeline();
         const el = document.querySelector<HTMLElement>(
@@ -13168,8 +12930,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         return root ? excerpt(root.body || "", 60) : "";
       }
 
-      // Each question is a card that opens in place. An open question starts open, with its form;
-      // an answered one starts folded. What the person opened or folded stays through repaints.
       const qOpen = new Map<string, boolean>();
       let qOpenTask = "";
 
@@ -13190,7 +12950,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         setDisclosed(toggle, body, open, { animate });
       }
 
-      // The question card's avatars and who answered it, as the viewer reads it.
       function questionCardParts(q: TaskQuestion, task: Task) {
         const by = q.answered_by ?? "";
         const name = by ? authorLabel({ author: by, source: "user" }, viewer) : "";
@@ -13214,8 +12973,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           qOpen.clear();
           qOpenTask = task.id;
         }
-        // Only the questions the stage the task is in still waits on: answered ones, and ones an
-        // earlier stage left open, show in the list; the block goes away when none is left.
         const listed = waitingQuestions(task.questions, task.waiting).filter(
           (q) => questionItems(q).length > 0,
         );
@@ -13256,7 +13013,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         pinnedSig = sig;
       }
 
-      // The relative times of Comments, Activity's rounds and its log.
       const RELATIVE_TIMES = ["#ov-activity", "#ar-view", "#tl-list"]
         .map((box) => `${box} time[data-ts]`)
         .join(", ");
@@ -13277,8 +13033,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           });
       }
 
-      // The threads that wait for the person, pinned above the composer. Questions keep their own
-      // answer form in the same block (renderPinned).
       function pendingThreads(task: Task): Set<string> {
         return pendingThreadIDs({
           running: task.status === "running",
@@ -13310,8 +13064,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         const pinned = pinnedThreads(threads, pending);
         const pinnedIDs = new Set(pinned.map((th) => th.id));
         renderPinned(task);
-        // A pinned question shows once, above with its form, so the list leaves it out. One an
-        // earlier stage left open stays in the list.
         const openQThreads = new Set(
           waitingQuestions(task.questions, task.waiting)
             .filter((q) => questionItems(q).length > 0)
@@ -13392,7 +13144,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             );
           return cmAvatarHTML(who, authorLabel(c, viewer));
         };
-        // A long body starts folded to a few lines, with a link to read all of it.
         const textHTML = (c: any) => {
           const body = highlightMentions(
             mdHTML(mdBody(c.body || ""), { compact: true, cls: "act-body" }),
@@ -13403,7 +13154,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           const open = openBodies.has(c.id);
           return `<div class="cm-bd${open ? "" : " clamp"}" id="${id}">${body}</div>${buttonHTML({ label: open ? t("tasks.comments.show_less") : t("tasks.comments.show_all"), variant: "link", cls: "more", attrs: { "data-cm-more": c.id, "aria-expanded": String(open), "aria-controls": `cm-body-${c.id}` } })}`;
         };
-        // What the agent who stopped wrote in full: its report, folded under the ask.
         const reportHTML = (c: KindedComment) => {
           const id = c.meta?.report_id;
           if (!id) return "";
@@ -13413,8 +13163,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           const v = reportView(r, stageLabel);
           return `<details class="cm-full"><summary>${icoSvg("i-chevron-right")}<span>${esc(t("tasks.comments.full_report"))}</span></summary>${mdHTML(mdBody(v.body), { compact: true })}</details>`;
         };
-        // The head and body of one comment: avatar, author, kind tag, the column on a thread's first
-        // comment, the time; then what it says.
         const commentParts = (c: any, o: { root?: boolean; pinned?: boolean } = {}) => {
           const kind = commentKind(c, qIDs);
           const name = authorLabel(c, viewer);
@@ -13447,8 +13195,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           if (kind === "comment" && c.source === "system") return threadNoteHTML(c, ctx);
           return `<div class="cm" id="comment-${esc(c.id)}">${commentParts(c)}</div>`;
         };
-        // The buttons a typed thread adds under its first comment: what the stop is missing and the
-        // approval's decision.
         const rootActsHTML = (th: CommentThread<any>, isPinned: boolean) => {
           const btns: string[] = [];
           if (th.kind === "block" && isPinned && missing)
@@ -13480,8 +13226,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           }
           return btns.length ? `<div class="cm-acts">${btns.join("")}</div>` : "";
         };
-        // `resume` is true when the reply resumes the stopped agent. An open thread keeps its box
-        // at the bottom; a resolved one opens it with Reply, so only that one has Cancel.
         const threadComposerHTML = (rootID: string, resume: boolean, cancel: boolean) => {
           const draft = threadDrafts.get(rootID) || "";
           return composerHTML({
@@ -13507,8 +13251,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         };
         const typingHTML = (rootID: string) =>
           `<div class="typing-row thread-typing" data-thread-typing="${esc(rootID)}"></div>`;
-        // An agent question's thread: the question card, with the replies beyond the answer inside
-        // it.
         const questionThreadHTML = (th: CommentThread<any>, q: TaskQuestion) => {
           const answer = answerReplyID(q, th.replies);
           const rest = th.replies.filter((c: any) => c.id !== answer);
@@ -13532,7 +13274,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           const composing = opened || !resolved;
           if (resolved && !shownResolved.has(rootID) && !opened && !isPinned)
             return resolvedLineHTML(th, th.root.resolved_by || "", ctx);
-          // The pause note is the cut at the end of its thread: it always shows, after the rest.
           const pauses = th.replies.filter((c: any) => commentKind(c, qIDs) === "pause");
           const others = th.replies.filter((c: any) => commentKind(c, qIDs) !== "pause");
           const { shown, hidden } = visibleReplies(
@@ -13673,9 +13414,9 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         renderComments();
       }
 
-      // Only hits /events when a system comment carries a mention instance id
-      // (`<agent>-mention-<task>-…`), which is language-independent.
-      // renderComments empties the slots, so it calls this after every rebuild.
+      // Hits /events only when a system comment carries a mention instance id
+      // (`<agent>-mention-<task>-…`), which is language-independent. renderComments empties the
+      // slots, so it calls this after every rebuild.
       let typingTimer: number | null = null;
       const TYPING_POLL_MS = 4000;
       function pollTyping(on: boolean) {
@@ -13774,8 +13515,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             start: true,
             focus: false,
             empty: t("tasks.comments.mention_empty"),
-            // Best match first: a handle that starts with what was typed beats one that only
-            // holds it somewhere.
             items: (q) =>
               rankMentions(
                 mentionAgents.map((a) => ({
@@ -13785,8 +13524,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
                 })),
                 q,
               ).map((a) => {
-                // The column the agent works on this task names it best; outside one, its
-                // description does.
                 const assigned = Object.entries(activeTask?.stage_assignments ?? {}).find(
                   ([, h]) => h === a.handle,
                 )?.[0];
@@ -13825,7 +13562,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             close();
             return;
           }
-          // Tab takes the highlighted agent like Enter does.
           // i18n-ignore a KeyboardEvent.key value
           const key = e.key === "Tab" && !e.shiftKey ? "Enter" : e.key;
           if (key !== e.key) {
@@ -13901,7 +13637,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
               task.stage_assignments?.[task.stage] ?? "",
               task.status === "running",
             ),
-          // The PR rows are the parent's for a subtask, as the daemon reads them.
+          // A subtask's PR rows are its parent's, as the daemon reads them.
           checksHoldOf: (a) => (waitsForChecks(a, stages) ? checksHoldText(prRows) : ""),
           checksWaitOf: (a) => (waitsForChecks(a, stages) ? checksWaitText(prRows) : ""),
           aheadOf: (a) => stageAhead(a, task.stage, stages)?.label ?? "",
@@ -14117,8 +13853,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           return;
         }
 
-        // The Task View Lab's file list: one card, a row per report (icon, title, who filed it, when),
-        // the report opening under its row.
         const rows = reports
           .map((r) => {
             const open = reportsExpanded.has(r.id);
@@ -14316,7 +14050,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       }
 
       function updateTimelineNode(el: HTMLElement, e: TimelineVM, prev: TimelineVM | null) {
-        // Events are append-only; only containerID, exit, summary and prompt can change after first
+        // Events are append-only; only containerID, exit, summary and prompt change after the first
         // render.
         if (
           prev &&
@@ -14353,9 +14087,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         el.appendChild(panel);
       }
 
-      // Activity: the journey across the columns and a card per round above the event log. What the
-      // person opened, filtered and paged stays while the task stays open.
-
       function renderRounds() {
         const task = activeTask;
         const box = document.getElementById("ar-view");
@@ -14368,7 +14099,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           (r) => !r.auditor && r.number > 0,
         );
         watchRun(runs.filter((r) => r.state === "running").pop());
-        // The trail is in once the events are: before that there is nothing to draw.
         box.hidden = streamEventsTask !== task.id;
         if (box.hidden) return;
         if (!arState.seeded && visits.length) {
@@ -14393,9 +14123,8 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         const seen = new Set(visits.map((v) => v.stage));
         const stagesSeen = boardOrder().filter((s) => seen.has(s));
         const agents = [...new Set(runs.map((r) => r.agent).filter(Boolean))];
-        // Every refresh of the task lands here: redraw only when what the rounds show changed, so an
-        // open select, a selection or the focus outside a visit survive a running task's updates.
-        // The minute keeps the relative times fresh.
+        // Redraw only when what the rounds show changed, so an open select, a selection or the focus
+        // survive a running task's updates. The minute keeps the relative times fresh.
         const roundsBox = $("ar-rounds");
         const sig = JSON.stringify([
           task.id,
@@ -14470,7 +14199,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         if (focused) document.querySelector<HTMLElement>(`#ar-rounds ${focused}`)?.focus();
       }
 
-      // The journey is as wide as the drawer leaves: redraw it when the drawer changes width.
       function journeyWidth(): number {
         return Math.round($("drawer").getBoundingClientRect().width || window.innerWidth);
       }
@@ -14486,8 +14214,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         signal.addEventListener("abort", () => ro.disconnect());
       }
 
-      // "See in Activity" on a comment: clear the filters, page back to its round, open its visit
-      // and point at it, the way "Reason in comments" lands on the comment.
       function revealInActivity(commentID: string) {
         const task = activeTask;
         if (!task) return;
@@ -14510,7 +14236,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         window.setTimeout(() => el.classList.remove("flash"), 1600);
       }
 
-      // A selector that finds the control again after the rounds redraw.
       function focusKey(el: Element | null): string {
         if (!(el instanceof HTMLElement)) return "";
         const f = el.dataset.arFilter;
@@ -14577,7 +14302,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           }
           renderRounds();
         });
-        // A visit opened or closed stays that way when the rounds redraw.
         box.addEventListener(
           "toggle",
           (e) => {
@@ -14817,7 +14541,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           if (s === "live") setStatus(st.lines.length ? "live" : "connecting");
           else setStatus("error", t("tasks.runs.status.reconnecting"));
         });
-        // Drawn a slice per animation frame: replaying a long run line by line froze the tab.
+        // Drawn a slice per animation frame: drawing a long replay line by line freezes the tab.
         const drawFrame = (f: Frame) => {
           // FRAME_ERROR is followed by FRAME_END; keep the error status.
           if (f.type === FRAME_END) {
@@ -14957,12 +14681,9 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         });
       }
 
-      // The Chat tab: lib/chat/task-tab.ts owns it. The key changes when a new run starts, so the
-      // current view follows it.
       let liveView: { key: string; tab: TaskChatTab } | null = null;
       const chatDrafts = new TaskComposers();
 
-      // The Cambios tab: lib/diff/task-tab.ts owns it.
       let diffCount: number | null = null;
       const diffTab = new TaskDiffTab<Task>({
         pane: $("pane-changes"),
@@ -15052,7 +14773,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         signal,
       });
 
-      // The gap between the fold (48) and unfold (8) thresholds stops the height change from
+      // The gap between the fold (48) and unfold (8) thresholds keeps the height change from
       // flipping it back.
       {
         const drawerEl = $("drawer");
@@ -15061,7 +14782,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           "scroll",
           () => {
             const top = body.scrollTop;
-            // Typing in the status line's form keeps it on screen.
             if ($("dr-attention").contains(document.activeElement)) return;
             if (top > 48 && body.scrollHeight - body.clientHeight > 240) {
               drawerEl.classList.add("compact");
@@ -15166,7 +14886,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
       function stepColumn(dir: 1 | -1) {
         const task = activeTask;
         if (!task) return;
-        // In the list, the next task is the next row on screen.
         const cards = listLayout()
           ? listRowIDs()
           : Array.from(
@@ -15179,7 +14898,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
         if (next) void openDrawer(next);
       }
 
-      // V flips the layout from anywhere on the page but a field, a menu or a dialog.
       function layoutKey(e: KeyboardEvent): boolean {
         if (e.key !== "v" && e.key !== "V") return false;
         if (dirty.hasOpenModal() || cmTask || colEd?.editing) return false;
@@ -15218,7 +14936,6 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
             const f = document.activeElement as HTMLElement | null;
             const box = f?.closest<HTMLElement>(".thread-composer");
             if (!box) return false;
-            // A resolved thread's box closes; an open thread's box stays, so Escape leaves it.
             if (replyingTo && box.dataset.thread === replyingTo) closeThreadComposer();
             else f!.blur();
             return true;
@@ -15261,8 +14978,7 @@ const paneAttrs: Record<string, ReturnType<typeof tabPanelAttrs>> = Object.fromE
           renderStaleBanner();
         })
         .then(() => {
-          // The tasks topic drives updates; the poller only reconciles missed frames, hence the
-          // long interval.
+          // The tasks topic drives updates; the poller only reconciles missed frames.
           const poller = startPoller({
             interval: 30000,
             firstDelay: 30000,

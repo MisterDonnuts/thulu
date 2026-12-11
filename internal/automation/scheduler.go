@@ -36,8 +36,6 @@ func NewScheduler(store *Store, engine *Engine) *Scheduler {
 	}
 }
 
-// Not zero: the loop ticks every 10s so every firing is a few seconds late. Not hours: after
-// downtime stale sweeps should not replay.
 const defaultStartingDeadline = 2 * time.Minute
 
 func (s *Scheduler) Start(ctx context.Context) {
@@ -288,7 +286,6 @@ func ownEvent(a *Automation, e Event) bool {
 	return ok && id != "" && id == a.ID
 }
 
-// Runs after the filter so recipes the filter rejects get no skip noise.
 func chainGate(e Event) Msg {
 	if ChainDepthOf(e.Payload) >= MaxChainDepth {
 		return msgText("automation.runs.chain_too_deep", "max", MaxChainDepth)
@@ -309,8 +306,6 @@ func (s *Scheduler) filterMatches(ctx context.Context, a *Automation, e Event) b
 	return ok
 }
 
-// FilterMatches reports whether an event of kind with payload passes the spec's trigger filter, as
-// the scheduler decides it; a spec with no filter takes every event.
 func FilterMatches(spec *Spec, kind string, payload map[string]any) (bool, error) {
 	if spec.Trigger.Filter == "" {
 		return true, nil

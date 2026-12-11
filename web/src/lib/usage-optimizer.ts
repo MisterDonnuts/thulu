@@ -5,7 +5,7 @@ import { fmtDate, fmtMs } from "./time";
 import { isOptimizerLevel, levelLabel } from "./token-optimizer";
 import { badgeHTML, esc, type BadgeTone, type TableCell } from "./ui";
 
-// Daemons from before per-call attribution send cost_share_usd instead of cost_usd.
+// Older daemons send cost_share_usd instead of cost_usd.
 export function attributedCost(r: { cost_usd?: number; cost_share_usd?: number }): number {
   return r.cost_usd ?? r.cost_share_usd ?? 0;
 }

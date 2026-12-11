@@ -12,8 +12,6 @@ export function fmtUsd(n: number): string {
   return usd(n || 0, 2);
 }
 
-// Sub-dollar amounts keep four decimals: per-turn costs like $0.0004 would otherwise round to
-// $0.00.
 export function fmtUsdCompact(n: number): string {
   if (!isFinite(n) || n === 0) return usd(0, 2);
   if (n >= 1000) return `${usd(n / 1000, 1)}k`;
@@ -72,8 +70,7 @@ export function costHTML(
   return `${amount} <span class="unpriced" title="${esc(c.noteTitle)}">${esc(c.note)}</span>`;
 }
 
-// toLocaleString, not toFixed: toFixed always writes a point, which mixes "2.2M" with "$18,73" in
-// Spanish.
+// toLocaleString, not toFixed: toFixed always writes a point, whatever the locale.
 export function fmtDecimal(n: number, digits: number, loc: string = locale): string {
   return (n || 0).toLocaleString(loc, {
     minimumFractionDigits: digits,
@@ -98,7 +95,6 @@ export function fmtPct(n: number, loc: string = locale): string {
   return `${fmtDecimal(n * 100, 1, loc)}%`;
 }
 
-// "a, b and c" in the build's language.
 export function listOf(parts: readonly string[], loc: string = locale): string {
   return new Intl.ListFormat(loc, { style: "long", type: "conjunction" }).format(parts);
 }

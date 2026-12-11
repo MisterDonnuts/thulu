@@ -95,8 +95,7 @@ func parseAssignment(line string) (key, value string, ok bool) {
 }
 
 // .env.example ships `OCTOPUS_JWT_SECRET=   # generate with: ...`; without this the comment becomes
-// the secret.
-// The # must follow whitespace so a DSN password containing one survives.
+// the secret. The # must follow whitespace so a DSN password containing one survives.
 func stripInlineComment(value string) string {
 	trimmed := strings.TrimLeft(value, " \t")
 	if strings.HasPrefix(trimmed, `"`) || strings.HasPrefix(trimmed, "'") {
@@ -187,7 +186,6 @@ func bundledHostAddrOn(port string) string {
 	return "localhost:" + port
 }
 
-// BundledHostAddr is where the host reaches the bundled Postgres of the install f describes.
 func BundledHostAddr(f *EnvFile) string {
 	if f == nil {
 		return bundledHostAddrOn("")

@@ -24,26 +24,22 @@ import (
 	"github.com/MisterDonnuts/thulu/tools"
 )
 
-// The GitHub proxy serves run keys on projects whose token is a stored credential (a PAT): the
-// token endpoints refuse them the PAT (refuseStoredGithubToken) and thulu-github sends its calls
-// here instead. The daemon forwards a call only when it is one thulu-github makes
-// (tools/thulu-github/github-proxy.json), the run's stage grants a tool that makes it, the
-// approval that tool needs is approved, and the repository belongs to a project the run reaches.
-// The PAT never leaves the daemon.
+// The proxy forwards a run's GitHub call with the project's stored PAT only when thulu-github makes
+// that call (tools/thulu-github/github-proxy.json), the stage grants the tool, its approval is
+// approved and the repo belongs to a project the run reaches. The PAT never leaves the daemon.
 const githubProxyPrefix = "/internal/github-proxy"
 
 const (
 	githubProxyMaxRequest  = 1 << 20
 	githubProxyMaxResponse = 16 << 20
-	// Under the daemon's request timeout (middleware.DefaultRequestTimeout).
+	// Must stay under middleware.DefaultRequestTimeout.
 	githubProxyTimeout = 40 * time.Second
 )
 
-// thulu-github names the repository a GraphQL document acts on, because a node id names none.
 const githubProxyRepoHeader = "X-Thulu-Repo"
 
-// pr_merge and deployment_approve wait in a delegated chat for the person's confirmation
-// (github_held.go); the proxy never runs them there.
+// These wait for the person's confirmation in a delegated chat (github_held.go); the proxy never
+// runs them there.
 var githubHeldInChat = map[string]bool{"pr_merge": true, "deployment_approve": true}
 
 type githubProxyRoute struct {
@@ -85,9 +81,6 @@ var githubProxyMethods = []string{http.MethodGet, http.MethodPost, http.MethodPa
 
 const githubProxyRepoPrefix = "/repos/{owner}/{repo}/" //i18n:ignore REST route template
 
-// A route acts under githubProxyRepoPrefix with a supported method and names its tools; a GraphQL
-// document names its tools and exactly one of node_variable and repo_variables, each among its
-// variables.
 func parseGithubProxyTable(raw []byte) (*githubProxyTable, error) {
 	var t githubProxyTable
 	if err := json.Unmarshal(raw, &t); err != nil {
@@ -152,9 +145,8 @@ func matchGithubRoute(tmpl, segs []string) (map[string]string, bool) {
 	return params, true
 }
 
-// A route parameter must not reach another GitHub route: ids are digits (so "pulls/comments" never
-// matches "pulls/{pull_number}"), owner and repo hold no slash, and a ref or a file path holds no
-// dot segment.
+// A parameter must never reach another GitHub route: ids are digits, owner and repo hold no slash,
+// refs and paths hold no dot segment.
 func validGithubParam(name, value string) bool {
 	if value == "" || len(value) > 1024 || strings.ContainsFunc(value, unicode.IsControl) {
 		return false
@@ -296,15 +288,13 @@ func (s *Server) githubProxyGraphQL(w http.ResponseWriter, r *http.Request, scop
 	})
 }
 
-// Every listed document takes scalar variables. An object could repeat a key, and the copy
-// encoding/json reads need not be the one GitHub reads.
+// Variables must be scalars: an object could repeat a key, and encoding/json may read a different
+// copy than GitHub does.
 func scalarJSON(raw json.RawMessage) bool {
 	trimmed := bytes.TrimSpace(raw)
 	return len(trimmed) > 0 && trimmed[0] != '{' && trimmed[0] != '['
 }
 
-// The repository comes from the document's own variables when it has them; a document acting on a
-// node id takes it from X-Thulu-Repo and the daemon checks the node against it.
 func githubProxyDocRepo(w http.ResponseWriter, r *http.Request, doc githubProxyDoc, vars map[string]string) (string, bool) {
 	header := strings.TrimSpace(r.Header.Get(githubProxyRepoHeader))
 	if rv := doc.RepoVariables; rv != nil {
@@ -326,8 +316,6 @@ func githubProxyDocRepo(w http.ResponseWriter, r *http.Request, doc githubProxyD
 	return header, true
 }
 
-// githubProxyGate finds the run's project for repo and the first of the call's tools that the run
-// may use: granted in its stage and, outside a delegated chat, with its approval approved.
 func (s *Server) githubProxyGate(
 	w http.ResponseWriter, r *http.Request, scope auth.RunScope, repo string, callTools []string,
 ) (*project.Project, string, bool) {
@@ -397,8 +385,6 @@ func (s *Server) githubProxyTool(r *http.Request, scope auth.RunScope, callTools
 		"tools", strings.Join(callTools, ", "), "server", githubMCPServer)
 }
 
-// The token carries what the tool needs, as the token endpoints would mint it: on an App project
-// the proxy works the same, narrowed.
 func githubToolPermissions(scope auth.RunScope, tool string) githubapp.Permissions {
 	perms := githubapp.PermsRunTools
 	if scope.Delegated() {
@@ -437,8 +423,8 @@ func readGithubProxyBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) 
 	return body, true
 }
 
-// Following no redirect keeps the token on GitHub's API host. A log download is the exception:
-// GitHub answers it with a signed URL on its storage host, which the proxy fetches with no token.
+// No redirects keep the token on GitHub's API host. Log downloads are the exception: the signed
+// storage URL is fetched without the token.
 var githubProxyClient = &http.Client{
 	Timeout: githubProxyTimeout,
 	CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -446,8 +432,6 @@ var githubProxyClient = &http.Client{
 	},
 }
 
-// Only what a GitHub client needs crosses in either direction: the caller's Authorization,
-// X-API-Key and cookies never reach GitHub, and GitHub's cookies never reach the caller.
 var (
 	githubProxyRequestHeaders  = []string{"Accept", "Content-Type", "X-GitHub-Api-Version"} //i18n:ignore HTTP header names
 	githubProxyResponseHeaders = []string{
@@ -463,8 +447,7 @@ type githubForward struct {
 	url       string
 	body      []byte
 	download  bool
-	// The path Link headers are rewritten onto, so pagination comes back through the proxy.
-	linkPath string
+	linkPath  string
 }
 
 func (s *Server) forwardGithub(w http.ResponseWriter, r *http.Request, f githubForward) {
@@ -531,7 +514,6 @@ func (s *Server) writeGithubResponse(w http.ResponseWriter, r *http.Request, f g
 	_, _ = w.Write(raw)
 }
 
-// followGithubDownload returns nil when the redirect is not one to follow.
 func followGithubDownload(ctx context.Context, f githubForward, resp *http.Response) (*http.Response, error) {
 	loc := githubDownloadLocation(f, resp)
 	if loc == nil {
@@ -553,7 +535,6 @@ func followGithubDownload(ctx context.Context, f githubForward, resp *http.Respo
 	return next, nil
 }
 
-// A redirect without a usable Location, or to a plain-HTTP host, is refused like any other.
 func githubDownloadLocation(f githubForward, resp *http.Response) *url.URL {
 	if !f.download || f.method != http.MethodGet {
 		return nil
@@ -569,7 +550,6 @@ func githubDownloadLocation(f githubForward, resp *http.Response) *url.URL {
 	return loc
 }
 
-// Error text from the HTTP client names the URL, never the token, which travels in a header.
 func (s *Server) githubProxyFailed(w http.ResponseWriter, r *http.Request, f githubForward, err error) {
 	path := f.url
 	if u, perr := url.Parse(f.url); perr == nil {
@@ -579,9 +559,9 @@ func (s *Server) githubProxyFailed(w http.ResponseWriter, r *http.Request, f git
 	writeErrKey(w, r, http.StatusBadGateway, "api.github.errors.proxy_upstream_failed")
 }
 
-// GitHub's next/last links can name the repository by id (/repositories/123/...), which the
-// proxy's table does not know. A page link changes only the query, so it is put back on the path
-// the caller asked for; octokit prefixes a relative link with its base URL.
+// GitHub's next/last links may name the repo by id (/repositories/123/...), which the table does
+// not know, so only their query is kept on the caller's path. octokit prefixes a relative link with
+// its base URL.
 func rewriteGithubLink(link, path string) string {
 	parts := strings.Split(link, ",")
 	out := parts[:0]
@@ -609,9 +589,6 @@ const githubNodeRepoQuery = `query($id: ID!) { node(id: $id) {
   ... on PullRequest { repository { nameWithOwner } }
 } }`
 
-// githubNodeRepository answers the owner/name a review thread or pull request belongs to, or ""
-// for any other node: a node id names no repository, and a PAT reaches every repository its owner
-// does.
 func githubNodeRepository(ctx context.Context, token, id string) (string, error) {
 	if strings.TrimSpace(id) == "" {
 		return "", nil

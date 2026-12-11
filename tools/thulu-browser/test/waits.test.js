@@ -1,5 +1,3 @@
-// The app's waits in a filmed replay: cut and marked by default, filmed with cut_waits:false; and an
-// accessibility step judged inside the take.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import http from "node:http";
@@ -33,7 +31,6 @@ before(async () => {
     const s = http.createServer((req, res) => {
       if (req.url === "/favicon.ico") { res.statusCode = 404; return res.end(); }
       res.setHeader("content-type", "text/html");
-      // The page answers late: the wait the video should cut and mark.
       setTimeout(() => res.end(page), req.url.startsWith("/slow") ? SLOW_MS : 0);
     }).listen(0, "127.0.0.1", () => resolve(s));
   });

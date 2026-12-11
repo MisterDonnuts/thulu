@@ -246,7 +246,6 @@ test("an a11y step that never judged keeps the run from passing on its other che
   assert.deepEqual(planned, [{ step: 1, case: "TC-1" }, { step: 2, case: "" }, { step: 3, case: "TC-2" }]);
   const passed = { step: 1, case: "TC-1", expected: "Cart", observed: "Cart", pass: true, measured: true };
   const a11y = (step, c) => ({ step, case: c, expected: "0", observed: "none", pass: true, measured: true });
-  // axe threw on step 2 (its scope matched nothing): a failure, no verdict.
   const failures = [{ step: 2, kind: "a11y", error: "axe failed" }];
   assert.equal(runVerdict([run({ verdicts: [passed, a11y(3, "TC-2")], failures, planned })]), "blocked");
   assert.equal(runVerdict([run({ verdicts: [passed, a11y(2, ""), a11y(3, "TC-2")], planned })]), "pass");

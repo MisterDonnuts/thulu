@@ -22,7 +22,6 @@ type Detection struct {
 	ResourceMetadata string `json:"resource_metadata,omitempty"`
 }
 
-// The first MCP revision with Streamable HTTP.
 const detectProtocolVersion = "2025-03-26"
 
 const detectInitialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"` +

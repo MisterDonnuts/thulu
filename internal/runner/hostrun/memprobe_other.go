@@ -7,7 +7,6 @@ import (
 	"errors"
 )
 
-// Preflight refuses runs on these systems; the probe only keeps the package building.
 type hostMemory struct{}
 
 func (hostMemory) AvailableMB() (int64, error) { return 0, errors.ErrUnsupported }

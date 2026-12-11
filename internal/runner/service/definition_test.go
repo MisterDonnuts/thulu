@@ -51,8 +51,6 @@ func TestUnitRoundTripsBinaryAndEnv(t *testing.T) {
 	}
 }
 
-// A plist a person edited by hand: an extra variable, a PATH with their own directories, keys in
-// another order and a nested dict that is not the environment.
 func TestParsePlistReadsAHandEditedFile(t *testing.T) {
 	body := `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">

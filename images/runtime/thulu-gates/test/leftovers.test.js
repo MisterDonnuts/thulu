@@ -1,5 +1,3 @@
-// Thulu commits whatever a run leaves in the repo, so the tools the gates run must not leave their
-// caches, sandboxes or reports there.
 
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -101,7 +99,6 @@ test("pytest keeps coverage data in --out and writes no bytecode next to the cod
   repo.commit({ "p/calc.py": "def add(a, b):\n    return a + b + 0\n", "tests/test_calc.py": "def test_add():\n    assert True\n" });
   const pytest = (args, opts) => {
     if (args.includes("--version")) return { stdout: "pytest 8.3.0" };
-    // What pytest-cov does with COVERAGE_FILE unset: .coverage in the cwd.
     put(opts.env?.COVERAGE_FILE || join(opts.cwd, ".coverage"), "data");
     return { code: 0 };
   };

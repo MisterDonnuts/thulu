@@ -38,12 +38,9 @@ type Manager struct {
 	dataRoot     string
 	appPorts     []int
 
-	// Per-task lock so concurrent exec/preview calls for one task don't race on create; the queue
-	// only serializes the global cap.
 	taskMu syncx.KeyedMutex
-	// The idle sweep skips a task with running commands (limits.go).
-	execs execTracker
-	dead  deadSuspects
+	execs  execTracker
+	dead   deadSuspects
 
 	// initMu cannot be taskMu: every launch step is an Exec, and Exec takes taskMu itself.
 	inits               initRegistry
@@ -68,7 +65,6 @@ type ManagerConfig struct {
 	AppPorts      []int
 }
 
-// 6 GB fits Angular/Next/Vite builds plus a dev server on a typical Docker Desktop allocation.
 const DefaultSandboxMemoryBytes int64 = 6 * 1024 * 1024 * 1024
 
 func NewManager(store *Store, sett *settings.Store, dock Runtime, cfg ManagerConfig) *Manager {
@@ -117,8 +113,8 @@ func (m *Manager) Acquire(ctx context.Context, taskID, stage string, opts Acquir
 	mu.Lock()
 	defer mu.Unlock()
 
-	// Retries when an existing row points to a vanished container; recursing instead would deadlock
-	// on the per-task mutex.
+	// Retries when an existing row points to a vanished container; recursing instead would deadlock on
+	// the per-task mutex.
 	for attempt := 0; attempt < 3; attempt++ {
 		qres, err := m.queue.Acquire(ctx, taskID, stage)
 		if err != nil {
@@ -167,8 +163,6 @@ func (m *Manager) acquireExisting(ctx context.Context, taskID string) (result *A
 	}, false, nil
 }
 
-// Holds the slot while waiting for quota room: answering "queued" would make the agent wait for a
-// relaunch nobody schedules (only the slot queue relaunches).
 func (m *Manager) createWithRoom(ctx context.Context, taskID string, opts CreateOpts) (*CreateResult, error) {
 	deadline := time.Now().Add(m.roomWait)
 	logged := false
@@ -250,8 +244,8 @@ func (m *Manager) MountsHostPaths() bool {
 }
 
 func (m *Manager) Exec(ctx context.Context, taskID, stage string, dockerOpts AcquireDockerOpts, exec ExecOpts) (*ExecResult, *AcquireResult, error) {
-	// Mark busy before Acquire so the idle sweep can't evict between handing back the container and
-	// the command starting.
+	// Mark busy before Acquire so the idle sweep can't evict between handing back the container and the
+	// command starting.
 	m.execs.begin(taskID)
 	defer m.execs.end(taskID)
 	ar, err := m.Acquire(ctx, taskID, stage, dockerOpts)
@@ -274,10 +268,6 @@ func (m *Manager) Exec(ctx context.Context, taskID, stage string, dockerOpts Acq
 	return res, ar, nil
 }
 
-// URL is for sibling containers: localhost there is the container itself, and published ports bind
-// 127.0.0.1, unreachable from containers.
-// HumanURL is for a person on the host; empty on Kubernetes, where nothing publishes sandbox ports
-// outside the cluster.
 type PreviewInfo struct {
 	URL      string `json:"url"`
 	HumanURL string `json:"human_url"`
@@ -346,8 +336,6 @@ type ClusterAddresser interface {
 func (m *Manager) Release(ctx context.Context, taskID string) error {
 	sb, err := m.store.Get(ctx, taskID)
 	if errors.Is(err, ErrNotFound) {
-		// Storage can exist without a sandbox: an agent pod creates the worktree claim before the
-		// task acquires one.
 		logx.Warn(m.queue.Cancel(ctx, taskID), "sandbox.log.cancel_queue_entry", "task", taskID)
 		m.releaseStorage(ctx, taskID)
 		return nil
@@ -356,8 +344,6 @@ func (m *Manager) Release(ctx context.Context, taskID string) error {
 		return err
 	}
 	m.inits.drop(taskID)
-	// A failed remove still frees the slot: the row reads evicted with its container id, ReapEvicted
-	// retries the remove on every GC, and the error keeps Destroy from deleting the row it needs.
 	var removeErr error
 	if sb.ContainerID != "" {
 		m.files.forget(sb.ContainerID)
@@ -417,7 +403,6 @@ func (m *Manager) ReapEvicted(ctx context.Context) {
 	}
 }
 
-// RemoveContainer removes a sandbox container no row records.
 func (m *Manager) RemoveContainer(ctx context.Context, containerID string) error {
 	if err := m.docker.Remove(ctx, containerID); err != nil {
 		return apperr.Wrap(err, "sandbox.errors.remove_container", "container", containerID)
@@ -426,12 +411,8 @@ func (m *Manager) RemoveContainer(ctx context.Context, containerID string) error
 	return nil
 }
 
-// orphanGrace covers a create in flight: the container exists a moment before its row does.
 const orphanGrace = 2 * time.Minute
 
-// ReconcileOrphans removes the sandbox containers no live row points to: one a daemon created and
-// died before recording, or one whose row went while its remove failed. Nothing else would find
-// them, and each keeps its owner's name taken.
 func (m *Manager) ReconcileOrphans(ctx context.Context) int {
 	lister, ok := m.docker.(OrphanLister)
 	if !ok {
@@ -454,13 +435,10 @@ func (m *Manager) ReconcileOrphans(ctx context.Context) int {
 	starting := map[string]bool{}
 	for _, sb := range rows {
 		if sb.ContainerID != "" && (sb.Status == StatusReady || sb.Status == StatusStarting) {
-			// Docker lists short ids; a Kubernetes pod is its full name.
 			owned[sb.ContainerID] = true
 			owned[shortID(sb.ContainerID)] = true
 		}
 		if sb.Status == StatusStarting {
-			// A create in flight: its container exists before the row learns its id. Kubernetes
-			// labels the pod with the sanitized owner.
 			starting[sb.TaskID] = true
 			starting[sanitizeDNS(sb.TaskID)] = true
 		}
@@ -492,7 +470,6 @@ func (m *Manager) GCOnce(ctx context.Context) {
 func (m *Manager) StartGC(ctx context.Context, interval time.Duration) {
 	m.queue.StartGC(ctx)
 	go func() {
-		// At boot too: a daemon that died mid-create left its container without a row.
 		m.ReconcileOrphans(ctx)
 		syncx.TickUntil(ctx, interval, m.GCOnce)
 	}()

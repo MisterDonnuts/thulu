@@ -1,8 +1,6 @@
-// The daemon's board rules (internal/stage/validate.go and approvals.go) that a column edit can
-// break, so the column editor locks the control instead of letting the save fail. The rule ids are
-// the daemon's error keys; board-rules.fixtures.json holds boards both sides must judge alike (the
-// Go test in internal/stage reads the same file), and lists the keys this file leaves to other
-// checks.
+// Mirrors the daemon's board rules (internal/stage/validate.go and approvals.go); rule ids are the
+// daemon's error keys. board-rules.fixtures.json holds boards both sides must judge alike (the Go
+// test in internal/stage reads it too).
 
 import { t } from "../i18n";
 import type { Stage } from "./stages";
@@ -29,16 +27,12 @@ export type BoardRule = (typeof MIRRORED_RULES)[number];
 
 export interface BoardProblem {
   rule: BoardRule;
-  // The column the daemon names; "" for a rule about the whole board.
   stage: string;
-  // The other column the rule involves: the earlier merge column, the column that freed the
-  // worktree, the kick-back target. The flag for flag_on_edge_stage and skip_unless_combined.
   other?: string;
 }
 
 type Flag = keyof Stage;
 
-// validateEdgeFlags: no agent runs in the start or the finishing column.
 const EDGE_FLAGS: readonly Flag[] = [
   "agent_verdict",
   "lock_tests",
@@ -47,7 +41,6 @@ const EDGE_FLAGS: readonly Flag[] = [
   "pr_draft",
 ];
 const START_ONLY: readonly Flag[] = ["pr_ready", "merge_target"];
-// validateSkipUnless: a column that may be skipped never opens a gate nor publishes a branch.
 const SKIP_COMBINED: readonly Flag[] = [
   "open_pr",
   "pr_draft",
@@ -58,7 +51,6 @@ const SKIP_COMBINED: readonly Flag[] = [
   "merge_target",
   "no_skip",
 ];
-// validateFlow: what needs the worktree after a column freed it.
 const NEEDS_WORKTREE: readonly Flag[] = ["push_branch", "open_pr", "pr_draft", "lock_tests"];
 
 const on = (st: Stage, flag: Flag): boolean => {
@@ -90,7 +82,6 @@ function stageProblems(st: Stage, byId: Map<string, Stage>): BoardProblem[] {
   return out;
 }
 
-// validateFlow, in board order.
 function flowProblems(ordered: readonly Stage[], byId: Map<string, Stage>): BoardProblem[] {
   const out: BoardProblem[] = [];
   let opensPR = false;
@@ -122,7 +113,6 @@ function flowProblems(ordered: readonly Stage[], byId: Map<string, Stage>): Boar
   return out;
 }
 
-// Every rule the board breaks. The daemon stops at the first; this lists them all.
 export function boardProblems(stages: readonly Stage[]): BoardProblem[] {
   const byId = new Map(stages.map((s) => [s.id, s]));
   const out = stages.flatMap((s) => stageProblems(s, byId));
@@ -134,7 +124,6 @@ export function boardProblems(stages: readonly Stage[]): BoardProblem[] {
 
 const problemKey = (p: BoardProblem) => `${p.rule}/${p.stage}/${p.other ?? ""}`;
 
-// The problems a change adds to the board, most telling first; [] when the daemon would take it.
 export function newProblems(before: readonly Stage[], after: readonly Stage[]): BoardProblem[] {
   const had = new Set(boardProblems(before).map(problemKey));
   return boardProblems(after)
@@ -142,7 +131,6 @@ export function newProblems(before: readonly Stage[], after: readonly Stage[]): 
     .sort((a, b) => MIRRORED_RULES.indexOf(a.rule) - MIRRORED_RULES.indexOf(b.rule));
 }
 
-// Why a change to column `editing` is locked, in the editor's words.
 export function problemText(p: BoardProblem, stages: readonly Stage[], editing: string): string {
   const label = (id: string | undefined) => stages.find((s) => s.id === id)?.label ?? id ?? "";
   const otherColumn = p.stage === editing ? p.other : p.stage;
@@ -191,7 +179,6 @@ export function problemText(p: BoardProblem, stages: readonly Stage[], editing: 
   }
 }
 
-// Why patching column `id` would break the board; "" when the daemon would take it.
 export function patchLock(stages: readonly Stage[], id: string, after: readonly Stage[]): string {
   const found = newProblems(stages, after);
   return found.length ? problemText(found[0], after, id) : "";

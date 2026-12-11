@@ -8,10 +8,6 @@ import (
 	stagepkg "github.com/MisterDonnuts/thulu/internal/stage"
 )
 
-// The stage auto-advance moves t to from `from`, passing over the conditional stages (skip_unless)
-// whose values t's flow flags lack and the columns t skips (stage_skips), plus the ones it passed.
-// Never enters them, so a skipped stage launches nothing and creates no worktree. "" when from is
-// terminal or last.
 func nextStageFor(stages stagepkg.Registry, t *Task, from Stage) (next Stage, skipped []Stage) {
 	var flags []string
 	if t != nil {
@@ -39,8 +35,6 @@ func (d *Dispatcher) nextStageFor(t *Task, from Stage) (Stage, []Stage) {
 	return nextStageFor(d.stagesFor(t), t, from)
 }
 
-// One event and one note per stage passed over, so the timeline says why QA never ran: the task's
-// own skip with its reason, else the surface the column waits on.
 func (d *Dispatcher) recordSkipped(ctx context.Context, t *Task, skipped []Stage) {
 	if t == nil {
 		return
@@ -67,22 +61,14 @@ func (d *Dispatcher) recordSkipped(ctx context.Context, t *Task, skipped []Stage
 	}
 }
 
-// What taking a skip away did.
 type SkipRemoval struct {
-	Removed StageSkip `json:"removed"`
-	// The task had already passed the column.
-	Passed bool `json:"passed"`
-	// The task went back to the column.
-	MovedBack bool `json:"moved_back"`
-	// The task goes back when the run that asked ends.
-	Deferred bool  `json:"deferred"`
-	Task     *Task `json:"-"`
+	Removed   StageSkip `json:"removed"`
+	Passed    bool      `json:"passed"`
+	MovedBack bool      `json:"moved_back"`
+	Deferred  bool      `json:"deferred"`
+	Task      *Task     `json:"-"`
 }
 
-// RemoveStageSkip takes the task's skip of stage away. A column ahead simply runs when the task
-// reaches it. A column the task already passed sends the task back there, the way a send-back
-// does, and it goes forward again from there; when the agent asking is the one running the task's
-// stage, the move waits until its run ends, so the task does not leave under a live run.
 func (d *Dispatcher) RemoveStageSkip(ctx context.Context, t *Task, stage Stage, a SkipActor, reason string) (SkipRemoval, error) {
 	cur, err := d.store.GetRow(ctx, t.ID)
 	if err != nil {
@@ -114,8 +100,6 @@ func (d *Dispatcher) RemoveStageSkip(ctx context.Context, t *Task, stage Stage, 
 	return out, nil
 }
 
-// The earliest column a skip removal left waiting for the end of stage's run, still on the board
-// and before stage; "" when none.
 func (d *Dispatcher) skipReturnTarget(ctx context.Context, t *Task, stage Stage) Stage {
 	if t == nil {
 		return ""
@@ -134,8 +118,6 @@ func (d *Dispatcher) skipReturnTarget(ctx context.Context, t *Task, stage Stage)
 	return best
 }
 
-// returnForSkip moves the task back to a column whose skip was removed during the run that just
-// ended cleanly; true when it did.
 func (d *Dispatcher) returnForSkip(ctx context.Context, t *Task, stage Stage) bool {
 	target := d.skipReturnTarget(ctx, t, stage)
 	if target == "" {
@@ -146,7 +128,6 @@ func (d *Dispatcher) returnForSkip(ctx context.Context, t *Task, stage Stage) bo
 	return true
 }
 
-// Whether a comes before b on t's board.
 func (d *Dispatcher) stageBefore(t *Task, a, b Stage) bool {
 	stages := d.stagesFor(t)
 	ia, okA := stages.Get(a)

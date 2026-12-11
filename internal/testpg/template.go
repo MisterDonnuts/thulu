@@ -22,24 +22,17 @@ type Template struct {
 }
 
 const (
-	// Both prefixes start with "octopus_tpl" so listOwned's LIKE and ownedDBRe find every database
-	// this file creates.
 	templatePrefix = "octopus_tpl_"
 	buildPrefix    = "octopus_tplbuild_"
 
-	// Templates with another key are not dropped at once: two checkouts with different migrations
-	// often share one Postgres, and dropping the other's template would fail its run.
 	staleAfter = 24 * time.Hour
 
-	// The build replays every migration; on a loaded laptop it has taken minutes.
 	buildTimeout = 15 * time.Minute
 
 	// Serializes template builds and pruning across the parallel test binaries of `go test ./...`.
 	// Advisory locks are per database, so every process must take it on the admin DSN's database.
 	templateLockKey int64 = 0x6f63746f70757331
 
-	// api tests run in parallel with a pool each, next to other packages; at 25 per pool four tests
-	// could take most of max_connections=100.
 	templateMaxOpenConns = 10
 )
 
@@ -51,8 +44,6 @@ var (
 	ownedDBRe = regexp.MustCompile(`^octopus_tpl[a-z0-9_]+$`)
 )
 
-// A failed build is cached too, so the suite fails fast instead of replaying every migration once
-// per test.
 var (
 	templatesMu sync.Mutex
 	templates   = map[string]error{}
@@ -67,7 +58,6 @@ func NewFromTemplate(t *testing.T, tpl Template) *sql.DB {
 	return provision(t, &tpl)
 }
 
-// 16 hex chars keep the name under Postgres's 63-byte identifier limit.
 func (tpl *Template) dbName() string {
 	return templatePrefix + tpl.Name + "_" + tpl.Key[:16]
 }
@@ -137,8 +127,6 @@ func ensureTemplateOnServer(t *testing.T, base string, admin *sql.DB, tpl *Templ
 	return nil
 }
 
-// Build into a scratch database and rename only on success: a killed process leaves a scratch
-// database pruneTemplates drops, never a half-built template.
 func buildTemplate(ctx context.Context, t *testing.T, base string, conn *sql.Conn, tpl *Template, name string) error {
 	t.Helper()
 	scratch := buildPrefix + randHex(t)
@@ -151,10 +139,9 @@ func buildTemplate(ctx context.Context, t *testing.T, base string, conn *sql.Con
 		dropOwned(ctx, t, conn, scratch, false)
 		return err
 	}
-	// CREATE DATABASE ... TEMPLATE and RENAME both refuse a database with connections, and closed
-	// pool backends exit asynchronously, so terminate them.
-	// ALLOW_CONNECTIONS false keeps a stray client from blocking every copy; IS_TEMPLATE lets a
-	// CREATEDB-only role copy it.
+	// CREATE DATABASE ... TEMPLATE and RENAME refuse a database with connections, and closed pool
+	// backends exit asynchronously, so terminate them. ALLOW_CONNECTIONS false keeps a stray client
+	// from blocking every copy; IS_TEMPLATE lets a CREATEDB-only role copy it.
 	finish := func(target, stmt string, args ...any) error {
 		if _, err := conn.ExecContext(ctx, stmt, args...); err != nil {
 			dropOwned(ctx, t, conn, target, false)
@@ -191,8 +178,6 @@ func runBuild(ctx context.Context, dsn string, tpl *Template) error {
 	return nil
 }
 
-// Scratch databases only live while their builder holds the lock we now hold, so any left are
-// orphans.
 func pruneTemplates(ctx context.Context, t *testing.T, conn *sql.Conn, current string) {
 	t.Helper()
 	all, err := listOwned(ctx, conn, current)

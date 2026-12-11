@@ -8,21 +8,13 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// The Workshop flows the setup offers as the workspace's first board. Each installs through the
-// Workshop like any other flow, so it can also be installed, updated or removed from there later.
 const (
-	// A board from backlog to release, with its agents and skills.
-	ThuluFlow = "thulu"
-	// The factory board's four columns with one generic agent in In progress; Review is for a
-	// person.
+	ThuluFlow   = "thulu"
 	MinimalFlow = "thulu-minimal"
 )
 
-// boardKeep is the rerun answer that installs nothing and touches no board.
 const boardKeep = "keep"
 
-// A first install defaults to the Thulu flow. A rerun defaults to leaving the boards alone:
-// installing a flow makes its board the default and moves where the workspace's new tasks land.
 func (iv *Interviewer) askFlow() error {
 	iv.section(i18n.Text("initwizard.sections.flow.title"), i18n.Text("initwizard.sections.flow.blurb"))
 	opts := []Option{
@@ -42,7 +34,6 @@ func (iv *Interviewer) askFlow() error {
 		return err
 	}
 	if choice == boardKeep {
-		// Remember what the install has, so the next rerun still knows.
 		iv.Cfg.Board, iv.Cfg.KeepBoard = iv.PreviousBoard, true
 		return nil
 	}
@@ -57,7 +48,6 @@ func minimalBoardDiagram() string {
 		i18n.Text("stage.labels.done"))
 }
 
-// installsBoard reports whether this run installs a flow once the daemon answers.
 func (c *Config) installsBoard() bool {
 	return c.Board != "" && !c.KeepBoard
 }
@@ -86,10 +76,8 @@ func (p *flowPlan) board(name string) (target, resolution string) {
 	return "", ""
 }
 
-// InstallFlow installs the Workshop flow name and makes its board the default. It only creates:
-// when the workspace already has the flow's board, it leaves it alone and returns installed false,
-// so rerunning the setup never rewrites a board someone uses. The board the workspace had before
-// stays too, with its tasks: it only stops being the default.
+// InstallFlow only creates: an existing board of the flow is left alone (installed false), so
+// rerunning the setup never rewrites a board someone uses.
 func (c *APIClient) InstallFlow(ctx context.Context, name string) (board string, installed bool, err error) {
 	items := []flowRef{{Kind: "flow", Name: name}}
 	var plan flowPlan
@@ -141,7 +129,6 @@ func (w *run) deferFlow() {
 		i18n.Text("initwizard.deferred.flow.finish", "flow", workshopName(w.cfg.Board)))
 }
 
-// boardName names a flow inside a sentence: "the Thulu flow", "the minimal start".
 func boardName(flow string) string {
 	if flow == MinimalFlow {
 		return i18n.Text("initwizard.labels.board_minimal")
@@ -149,7 +136,6 @@ func boardName(flow string) string {
 	return i18n.Text("initwizard.labels.board_thulu")
 }
 
-// workshopName is the flow's title as the Workshop lists it.
 func workshopName(flow string) string {
 	if flow == MinimalFlow {
 		return i18n.Text("initwizard.labels.board_minimal_workshop")

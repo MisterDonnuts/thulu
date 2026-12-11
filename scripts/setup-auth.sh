@@ -284,8 +284,7 @@ if [ "$PUSH" = 1 ]; then
   esac
 
   # A key without ?workspace= lands in workspace "default", which no run reads, and still answers
-  # 200.
-  # Only the response's workspace_id shows where the key landed.
+  # 200; only the response's workspace_id shows where it landed.
   LANDED=$(printf '%s' "$PUT_RESP" | json_get workspace_id)
   if [ "$LANDED" != "$WORKSPACE_ID" ]; then
     echo "ERROR: $(msg setup_auth.errors.workspace_mismatch asked "$WORKSPACE_ID" \

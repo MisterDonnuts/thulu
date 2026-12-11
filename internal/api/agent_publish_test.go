@@ -32,7 +32,6 @@ func TestAgentGitPublishLockIsPerBranch(t *testing.T) {
 	}
 }
 
-// A fetch never waits on GitHub past refreshWait: the refresh goes on without it.
 func TestWaitAtMostLetsASlowRefreshGoOnAlone(t *testing.T) {
 	start := time.Now()
 	if waitAtMost(20*time.Millisecond, make(chan struct{})) {

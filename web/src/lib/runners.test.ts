@@ -123,7 +123,6 @@ describe("loadRunnersOrOff", () => {
     expect(await loadRunnersOrOff()).toBeNull();
   });
 
-  // A failed request must not hide "Login on a machine" or blame the runners on every row.
   it("reads any other failure as no machine known", async () => {
     vi.spyOn(api, "get").mockRejectedValue(new ApiError(500, "boom"));
     expect(await loadRunnersOrOff()).toEqual([]);

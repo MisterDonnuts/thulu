@@ -10,9 +10,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// The agent's clone is the source of truth: a rebased result resets the worktree onto it.
-// Rewritten (branch no longer contains its old tip) is what tells Publish to force-with-lease.
-// Without the result branch there is nothing to integrate.
+// The agent's clone is the source of truth: a rebased result resets the worktree onto it. rewritten
+// (the branch lost its old tip) tells Publish to force-with-lease.
 func (s *Store) IntegrateAgentResult(ctx context.Context, projectID, taskID, resultRef string) (bool, error) {
 	if err := validateTaskID(taskID); err != nil {
 		return false, err
@@ -55,9 +54,6 @@ func integrateResultIntoWorktree(projPath, worktreeDir, resultRef string) (bool,
 // Under refs/octopus/, so no branch listing or task-branch fetch picks a parked result up.
 func parkedResultPrefix(resultRef string) string { return "refs/octopus/parked/" + resultRef + "/" }
 
-// ParkAgentResult moves a result that does not fit the task branch out of the way, so the runs after
-// it integrate and push again. The work stays at the returned ref until the task's worktree goes.
-// Without the result branch there is nothing to park.
 func (s *Store) ParkAgentResult(ctx context.Context, projectID, resultRef string) (string, error) {
 	if err := ValidateBranchName(resultRef); err != nil {
 		return "", apperr.Wrap(err, "project.errors.integrate_failed")
@@ -109,8 +105,7 @@ func moveWorktreeOnto(g GitExec, worktreeDir, ref, label, upstream string) (bool
 }
 
 // git cherry skips commits ref carries under another id. Commits reachable from upstream are the
-// base,
-// not the worktree's own work: ref may have branched from an older point of it.
+// base, not the worktree's own work: ref may have branched from an older point of it.
 func ownCommits(g GitExec, worktreeDir, ref, upstream string) ([]string, error) {
 	out, err := g.Output(worktreeDir, "cherry", ref, "HEAD")
 	if err != nil {

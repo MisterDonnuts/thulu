@@ -146,9 +146,6 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// A machine's run on a Thulu project leaves its work on the result branch. In Docker mode too the
-// daemon integrates it into the task's worktree and drops the branch, and the branch never shows in
-// the task's activity as one the person would open.
 func TestAMachinesResultIsIntegratedWithoutKubernetes(t *testing.T) {
 	t.Setenv("OCTOPUS_GIT_ALLOW_LOCAL_REMOTES", "1")
 	ctx := t.Context()
@@ -205,8 +202,6 @@ func TestAMachinesResultIsIntegratedWithoutKubernetes(t *testing.T) {
 	}
 }
 
-// A result that would drop the task's commits fails the run that brought it and is parked, so the
-// runs after it (a Docker run never pushes a new result) integrate and push again.
 func TestADivergedResultBlocksOnlyTheRunThatBroughtIt(t *testing.T) {
 	t.Setenv("OCTOPUS_GIT_ALLOW_LOCAL_REMOTES", "1")
 	ctx := t.Context()
@@ -271,7 +266,6 @@ func TestADivergedResultBlocksOnlyTheRunThatBroughtIt(t *testing.T) {
 	}
 }
 
-// A run the machine stopped on its own says why on the task, in the person's discussion.
 func TestRunnerStopReasonReachesTheTask(t *testing.T) {
 	for reason, want := range map[string]string{
 		runner.StopDeadline:   "run time limit",

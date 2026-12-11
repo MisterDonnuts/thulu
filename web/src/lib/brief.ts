@@ -53,10 +53,8 @@ export function splitBrief(body: string): Brief {
 }
 
 export interface BriefOutline {
-  // Shown open at the top: the text before the first heading, or a leading Goal section.
   lead: string;
   leadSection: BriefSection | null;
-  // The rest, each a section that opens and closes.
   sections: BriefSection[];
 }
 
@@ -70,7 +68,6 @@ export function briefOutline(b: Brief): BriefOutline {
   return { lead: "", leadSection: null, sections: b.sections };
 }
 
-// The lines with text in them, which is what a closed section counts.
 export function filledLines(source: string): number {
   return source.split(/\r?\n/).filter((l) => l.trim()).length;
 }
@@ -160,9 +157,8 @@ export function sectionAuthors(
 const OPEN_MD_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*(?:md|markdown)[ \t]*$/i;
 const CLOSE_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
-// Mirrors task.UnwrapMarkdownFence (applied on daemon writes) for tasks written before it existed.
-// wrapped=true means the shown text differs from the stored text, so checklist clicks must stay
-// off.
+// Mirrors task.UnwrapMarkdownFence for tasks stored before the daemon applied it. wrapped=true
+// means the shown text differs from the stored text, so checklist clicks must stay off.
 export function unwrapMarkdownFence(body: string): { text: string; wrapped: boolean } {
   const lines = body.replace(/\r\n/g, "\n").split("\n");
   let first = 0;

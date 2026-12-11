@@ -169,7 +169,6 @@ func (e *TokenError) apperr() *apperr.Error {
 var permanentCodes = map[string]bool{
 	"invalid_grant": true, "invalid_client": true, "unauthorized_client": true,
 	"unsupported_grant_type": true, "invalid_scope": true,
-	// Slack's equivalents.
 	"invalid_refresh_token": true, "invalid_code": true, "token_revoked": true, "token_expired": true,
 }
 

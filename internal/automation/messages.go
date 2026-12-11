@@ -7,8 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// The plain text columns keep the daemon-locale rendering for readers that predate the per-locale
-// columns.
 type Msg map[string]string
 
 func msgText(key string, args ...any) Msg {
@@ -55,7 +53,6 @@ func (m Msg) encode() string {
 	return string(b)
 }
 
-// Rows written before the column existed hold "" and decode to nil, so Localize keeps their text.
 func decodeMsg(s string) Msg {
 	if s == "" {
 		return nil

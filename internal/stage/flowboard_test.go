@@ -42,7 +42,7 @@ func TestInstallFlowBoardWritesBoardStagesAndTypes(t *testing.T) {
 func TestInstallFlowBoardIsAtomic(t *testing.T) {
 	store := newTestStore(t)
 	bad := flowTypes()
-	bad[1].Agents = map[types.Stage]string{types.StageInProgress: "shipper"} // a stage it skips
+	bad[1].Agents = map[types.Stage]string{types.StageInProgress: "shipper"}
 	if err := store.InstallFlowBoard(context.Background(), flowInfo("thulu"), flowBoard(), bad); err == nil {
 		t.Fatal("an invalid type list installed")
 	}
@@ -73,7 +73,7 @@ func TestUpdateFlowBoardKeepsIdentityAndDropsStages(t *testing.T) {
 
 	next := flowBoard()
 	next[1].AutoAdvance = true
-	next = append(next[:4], next[5:]...) // drop testing
+	next = append(next[:4], next[5:]...)
 	info := flowInfo("thulu")
 	info.Label, info.MaxKickBacks, info.Flow.Revision = "Ignored", 3, 2
 	types2 := flowTypes()

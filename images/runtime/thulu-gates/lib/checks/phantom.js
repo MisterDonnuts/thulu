@@ -1,7 +1,3 @@
-// phantom_deps: every dependency the diff adds or bumps has to exist in its public registry
-// (models invent package names: Spracklen et al., USENIX Security 2025). A missing package or
-// version blocks; a package first published fewer than new_package_days ago warns (the
-// slopsquatting signal); an unreachable registry warns.
 
 import { dirname, join } from "node:path";
 
@@ -14,8 +10,6 @@ import { newResult } from "./common.js";
 export const id = "phantom_deps";
 const MAX_LOOKUPS = 60;
 
-// privateNpmScopes reads .npmrc files: a scope with its own registry, or a replaced default
-// registry, is not checkable against registry.npmjs.org.
 export function npmPrivacy(texts) {
   const scopes = new Set();
   let customDefault = false;
@@ -47,8 +41,7 @@ export async function run(ctx) {
   }
   const npmrc = npmPrivacy([readText(join(ctx.root, ".npmrc")), ...ctx.projects.map((p) => readText(join(ctx.root, p.dir, ".npmrc")))]);
   const extraPyIndex = deps.some((d) => d.ecosystem === "pypi" && /--(extra-)?index-url/.test(readText(join(ctx.root, d.file)) || ""));
-  // Private Go modules: GOPRIVATE may live in `go env -w` (the go env file), not in the process
-  // environment the registry lookup reads.
+  // GOPRIVATE may be set with `go env -w` (the go env file) instead of the process environment.
   let goPrivate = [process.env.GOPRIVATE, process.env.GONOPROXY].filter(Boolean).join(",");
   const go = deps.some((d) => d.ecosystem === "go") ? ctx.toolbox.find("go") : null;
   if (go) {
@@ -76,8 +69,7 @@ export async function run(ctx) {
       else unreachable.push(`${dep.name} (${info.error || info.note})`);
       continue;
     }
-    // The proxy answers 404/410 for a module it cannot fetch, private ones included. If go.sum
-    // already carries its hash, the go command downloaded it: it exists, just not publicly.
+    // The Go proxy answers 404/410 for private modules too; a hash in go.sum proves the module exists.
     if (info.exists === false && dep.ecosystem === "go" && goSumHas(ctx, dep)) {
       skipped.push(dep.name);
       continue;

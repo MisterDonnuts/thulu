@@ -62,8 +62,7 @@ func (s *Server) handleListAudit(w http.ResponseWriter, r *http.Request) {
 	}
 	opts := auditOptsFromQuery(q, callerWID)
 	opts.Cursor = page.Cursor
-	// Don't use page.Limit: callers rely on this endpoint's older 1000 ceiling, which the store
-	// enforces.
+	// Not page.Limit: callers rely on this endpoint's 1000 ceiling, which the store enforces.
 	if l := q.Get("limit"); l != "" {
 		if n, err := strconv.Atoi(l); err == nil {
 			opts.Limit = n
@@ -86,7 +85,7 @@ func (s *Server) handleListAudit(w http.ResponseWriter, r *http.Request) {
 
 type auditEntryView struct {
 	audit.Entry
-	// Summary is part of the hashed row and exported verbatim; never rewrite it, translate into
+	// Summary is part of the hashed row and exported verbatim: never rewrite it, translate into
 	// SummaryText only.
 	SummaryText string `json:"summary_text"`
 }
@@ -183,8 +182,8 @@ func (f *flowLabels) boardLabel(locale, id string) string {
 func (f *flowLabels) stageLabel(locale, boardID, id string) string {
 	var stages []types.StageInfo
 	if _, ok := f.board(boardID); ok {
-		// Boards.Board falls back to the default board for an unknown id, so call it only for ids
-		// the list has.
+		// Boards.Board falls back to the default board for an unknown id, so call it only for
+		// listed ids.
 		if stages, ok = f.stages[boardID]; !ok {
 			stages = f.boards.Board(boardID).List()
 			f.stages[boardID] = stages
@@ -273,8 +272,6 @@ func (s *Server) handleExportAudit(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// The hash chain spans every workspace: only operator-workspace admins (OCTOPUS_OPERATOR_WORKSPACE)
-// or unrestricted callers may read it.
 func (s *Server) handleVerifyAudit(w http.ResponseWriter, r *http.Request) {
 	if s.auditStore == nil {
 		writeErrKey(w, r, http.StatusNotFound, "api.audit.errors.disabled")

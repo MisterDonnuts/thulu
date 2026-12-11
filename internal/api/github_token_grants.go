@@ -16,15 +16,13 @@ import (
 	"github.com/MisterDonnuts/thulu/tools"
 )
 
-// A run's key can call the token endpoints and the GitHub proxy without the MCP, so the daemon
-// re-checks the stage grant.
-// These tables copy tools/thulu-github/server.js (TOOL_PERMISSIONS, SCOPE_IMPLIES), not the
-// editable catalog; TestGithubToolScopesMatchToolYaml keeps them in step.
+// Run keys can call the token endpoints and the proxy without the MCP, so the daemon re-checks the
+// stage grant. These tables mirror tools/thulu-github/server.js (TOOL_PERMISSIONS, SCOPE_IMPLIES).
 
 const githubMCPServer = "thulu-github"
 
 // workflows:write has no tool on purpose: only the daemon's own branch push (pushPermissions)
-// carries it. contents:write is pr_merge's alone: GitHub files merging under it.
+// carries it. contents:write belongs to pr_merge alone.
 var githubPermissionTools = map[string][]string{
 	"actions:write":     {"run_rerun", "run_cancel", "run_dispatch"}, //i18n:ignore GitHub permission token
 	"contents:write":    {"pr_merge"},                                //i18n:ignore GitHub permission token
@@ -33,10 +31,8 @@ var githubPermissionTools = map[string][]string{
 	"checks:read":       {"pr_checks"},                               //i18n:ignore GitHub permission token
 }
 
-// Every thulu-github tool's scope, read from the tool.yaml built into the binary, never from a
-// workspace's editable catalog: the GitHub proxy checks every tool, not only the six that mint an
-// extra permission. No scope implies "deploy": those tools must be named. pr_merge's grant also
-// gates held merges (describeHeldGithub).
+// Read from the tool.yaml built into the binary, never from a workspace's editable catalog. No
+// scope implies "deploy": those tools must be named.
 var githubToolScopes = mustGithubToolScopes()
 
 func mustGithubToolScopes() map[string]string {
@@ -59,10 +55,8 @@ func mustGithubToolScopes() map[string]string {
 	panic(apperr.Wrap(err, "api.github.errors.tool_yaml_unreadable", "server", githubMCPServer))
 }
 
-// requires_approval in tool.yaml: the approval a person must have approved on the run's task before
-// the run gets the permission the tool needs. A token cannot tell one Actions call from another, so
-// once a stage grants the gated tool the approval holds every tool sharing its permission: a stage
-// with run_rerun and run_dispatch reruns only after the approval too.
+// A token cannot tell one Actions call from another, so once a stage grants a gated tool, its
+// approval holds every tool sharing that permission.
 var githubToolApprovals = map[string]string{
 	"run_dispatch": "deploy_prod",
 }
@@ -108,8 +102,6 @@ func githubPermissionGranted(entries []string, permission string) bool {
 	return false
 }
 
-// An ungranted permission is refused (403), not silently dropped, so the failure names the grant
-// instead of surfacing as a GitHub 403.
 func (s *Server) tokenPermissionsFor(r *http.Request, t *task.Task) (githubapp.Permissions, error) {
 	scope := auth.APIKeyRunScope(r.Context())
 	if scope.Delegated() {
@@ -139,8 +131,6 @@ func (s *Server) tokenPermissionsFor(r *http.Request, t *task.Task) (githubapp.P
 	return perms, nil
 }
 
-// githubPermissionApproval names the first granted tool that needs permission behind an approval,
-// and that approval's key.
 func githubPermissionApproval(entries []string, permission string) (tool, key string) {
 	for _, candidate := range githubPermissionTools[permission] {
 		if k := githubToolApprovals[candidate]; k != "" && githubToolGranted(entries, candidate) {
@@ -163,8 +153,6 @@ func (s *Server) requireGithubApproval(ctx context.Context, t *task.Task, entrie
 		"name", permission, "tool", tool, "approval", key)
 }
 
-// The proxy sees which call it forwards, so the approval holds back only the tool that needs it,
-// not every tool sharing its permission.
 func (s *Server) requireGithubToolApproval(ctx context.Context, t *task.Task, tool string) error {
 	key := githubToolApprovals[tool]
 	if key == "" {
@@ -177,8 +165,6 @@ func (s *Server) requireGithubToolApproval(ctx context.Context, t *task.Task, to
 	return apperr.Forbidden("api.github.errors.proxy_approval_required", "tool", tool, "approval", key)
 }
 
-// Approved is enough to mean a person decided it: run keys cannot decide approvals
-// (personOnlyWrite) and an agent only opens them pending.
 func (s *Server) githubApprovalDecided(ctx context.Context, t *task.Task, key string) (bool, error) {
 	if t == nil || s.taskStore == nil {
 		return false, nil

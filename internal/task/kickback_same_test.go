@@ -7,7 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A launcher that knows one agent type, so entering a stage launches it.
 type knownAgentLauncher struct {
 	*recordingLauncher
 	agent *types.AgentType
@@ -34,8 +33,6 @@ func hasCommentKey(t *testing.T, store *Store, taskID, key string) bool {
 	return false
 }
 
-// The auditor finds a defect the stage's own agent can fix: kick_back to its own stage runs the
-// stage again, with the notes in the discussion, and counts against max_kick_backs.
 func TestAuditorKickBackToItsOwnStageRedoesItAndCounts(t *testing.T) {
 	d, store := newKickDispatcher(t, 1)
 	l := &knownAgentLauncher{recordingLauncher: newRecordingLauncher(),
@@ -66,7 +63,6 @@ func TestAuditorKickBackToItsOwnStageRedoesItAndCounts(t *testing.T) {
 		t.Fatalf("launches after the own-stage kick_back = %v, want one for the task", got)
 	}
 
-	// It is a return like any other: the second one over a cap of 1 blocks.
 	tk, _ = store.Get(t.Context(), tk.ID)
 	again := auditorKickBack(t, d, store, tk, "code")
 	if again.Stage != "code" || again.Status != StatusBlocked {
@@ -74,7 +70,6 @@ func TestAuditorKickBackToItsOwnStageRedoesItAndCounts(t *testing.T) {
 	}
 }
 
-// A change to CI or gate config goes to a person under its own reason, not under "other".
 func TestStageVerdictBlockKeepsTheGateConfigReason(t *testing.T) {
 	d, store := newKickDispatcher(t, 0)
 	tk := createIn(t, store, "verify", "")
@@ -89,7 +84,6 @@ func TestStageVerdictBlockKeepsTheGateConfigReason(t *testing.T) {
 	}
 }
 
-// The stage agent's own verdict never redoes its stage: there kick_back is for earlier stages.
 func TestAgentVerdictToItsOwnStageGoesBack(t *testing.T) {
 	d, store := newKickDispatcher(t, 0)
 	tk := createIn(t, store, "verify", "")

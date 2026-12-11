@@ -1,7 +1,6 @@
 ---
-// Kept outside the rail: below 900px the rail uses a transform, which would make a fixed overlay
-// inside it lay out against the rail.
-// Persisted like the rail so lib/workspace-menu.ts keeps reaching the same elements.
+// Kept outside the rail: below 900px the rail's transform would make a fixed overlay lay out
+// against it. Persisted so lib/workspace-menu.ts keeps reaching the same elements.
 import Field from "./Field.astro";
 import Modal from "./Modal.astro";
 import { t } from "../i18n";

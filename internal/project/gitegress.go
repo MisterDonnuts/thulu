@@ -14,10 +14,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/netguard"
 )
 
-// With OCTOPUS_SAAS_MODE=1, every daemon git call that reaches a remote refuses hosts resolving to
-// private or own addresses (SSRF),
-// pins curl to the checked addresses against rebinding, and disables redirects.
-// Self-hosted installs skip this because their GHES often sits on a private range.
+// With OCTOPUS_SAAS_MODE=1, daemon git calls refuse remotes resolving to private or own addresses,
+// pin curl to the checked addresses and disable redirects. Self-hosted installs skip this: GHES
+// often sits on a private range.
 const (
 	envSaaSMode               = "OCTOPUS_SAAS_MODE"
 	envGitAllowedPrivateHosts = "OCTOPUS_GIT_ALLOWED_PRIVATE_HOSTS"

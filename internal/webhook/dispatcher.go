@@ -34,8 +34,8 @@ type Dispatcher struct {
 }
 
 // Endpoint URLs are admin-typed and delivered from inside the deployment, so netguard refuses
-// loopback, private and metadata addresses.
-// Internal endpoints need their range in OCTOPUS_EGRESS_ALLOW_PRIVATE_CIDRS.
+// loopback, private and metadata addresses unless OCTOPUS_EGRESS_ALLOW_PRIVATE_CIDRS lists the
+// range.
 func NewDispatcher(ctx context.Context, store *Store) *Dispatcher {
 	d := &Dispatcher{
 		store:  store,

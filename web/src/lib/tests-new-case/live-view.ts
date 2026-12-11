@@ -1,11 +1,7 @@
-// The agent's browser, live and read-only: JPEG frames from GET /chats/{id}/browser/live drawn on
-// one <img>, the page URL above it and a dot where the agent acts outside a take.
-
 import { t } from "../../i18n";
 import { esc } from "../ui/dom";
 import { liveURL } from "./api";
 
-// Events the case panel and the bar read; everything else stays in here.
 const FORWARD = [
   "snapshot",
   "take",
@@ -31,8 +27,6 @@ const UNAVAILABLE_KEYS: Record<string, string> = {
   open_failed: "tests.new.live.open_failed",
 };
 
-// Codes that can clear up on their own: the next turn, a viewer leaving, or a daemon that was
-// restarting when the stream opened.
 const RETRYABLE = new Set(["not_running", "key_lost", "busy", "unreachable", "open_failed"]);
 
 export function unavailableText(code: string): string {
@@ -49,7 +43,6 @@ interface Box {
   height: number;
 }
 
-// "off": nothing to watch (a saved recording); the view never opens a stream on its own.
 type State = "connecting" | "waiting" | "attached" | "closed" | "unavailable" | "off";
 
 export interface LiveViewHooks {
@@ -83,11 +76,8 @@ export class LiveView {
   private viewport = { width: 0, height: 0 };
   private cursorTimer = 0;
   private gotFrame = false;
-  // A frame was drawn at some point: the last screen stays up when the browser goes away.
   private hasFrame = false;
-  // The picture on screen is the replay's poster, not a frame from the agent's browser.
   private poster = false;
-  // The agent's turn runs: only then is a browser on its way.
   private running = false;
   private offText = "";
   private readonly img: HTMLImageElement;
@@ -151,7 +141,6 @@ export class LiveView {
     this.es = null;
   }
 
-  // No stream, only a line in its place; needsReopen() stays false until open() is called.
   rest(text: string): void {
     this.close();
     this.state = "off";
@@ -159,9 +148,6 @@ export class LiveView {
     this.paint();
   }
 
-  // With no frame this visit (a reload, a later visit to a saved recording), the replay's poster
-  // stands in for the case's last screen. A frame that comes later replaces it; a poster that does
-  // not load leaves the line in its place.
   showPoster(url: string): void {
     if (this.hasFrame || !url) return;
     this.poster = true;
@@ -180,8 +166,6 @@ export class LiveView {
     this.paint();
   }
 
-  // Whether the agent's turn runs. Without a turn nothing opens a browser: a session the browser
-  // still reports as waiting (its idle time ran out) does not mean one is opening.
   setRunning(running: boolean): void {
     if (this.running === running) return;
     this.running = running;
@@ -193,7 +177,6 @@ export class LiveView {
     window.clearTimeout(this.cursorTimer);
   }
 
-  // No open stream, or one the server refused for a reason that may clear up.
   needsReopen(): boolean {
     if (!this.es || this.es.readyState === EventSource.CLOSED) {
       if (this.state === "off") return false;
@@ -258,9 +241,6 @@ export class LiveView {
     this.cursorTimer = window.setTimeout(() => this.cur.classList.add("tnc-cur-out"), CURSOR_MS);
   }
 
-  // The live screen while frames come; once one came, the last screen stays up when the browser
-  // goes (an idle session, a closed one, a turn that ended, a saved case), as the case's last
-  // picture. With no frame yet, a line says what is going on, and "opening" only while a turn runs.
   private paint(): void {
     const live = this.state === "attached" && this.gotFrame;
     const showing = live || this.hasFrame;

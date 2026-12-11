@@ -101,8 +101,6 @@ func (u *updateRun) snapshotPath(arg string) (string, error) {
 	return p, nil
 }
 
-// Only the snapshot is removed here; the janitor removes the images once they are absent from
-// OCTOPUS_KEPT_IMAGES.
 func (u *updateRun) dropKept(dropped []KeptVersion) {
 	for _, k := range dropped {
 		if name := snapshotName(k.Snapshot); name != "" {

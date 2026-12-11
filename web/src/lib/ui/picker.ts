@@ -547,8 +547,7 @@ function wire(
     { signal },
   );
   // Only keys aimed at the field (or the list) are handled: Enter on an X button and arrows on the
-  // kind select
-  // must keep their native behavior. Tab is seen from every control.
+  // kind select keep their native behavior. Tab is seen from every control.
   el.addEventListener(
     "keydown",
     (e) => {
@@ -556,7 +555,6 @@ function wire(
     },
     { signal },
   );
-  // Keep focus in the field (or a mention's textarea) when an option is clicked.
   list.addEventListener("mousedown", (e) => e.preventDefault(), { signal });
   list.addEventListener(
     "click",

@@ -59,7 +59,7 @@ async function request<T = unknown>(
       errBody = j;
       msg = j.error ?? j.message ?? msg;
     } catch {
-      // ignore — body may not be JSON
+      // body may not be JSON
     }
     throw new ApiError(resp.status, msg, errBody);
   }

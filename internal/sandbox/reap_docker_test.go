@@ -7,14 +7,11 @@ import (
 	"time"
 )
 
-// Two runs leave a detached sleep each in the same sandbox. Reaping run A kills only A's; reaping
-// all leaves PID 1 and the main command. Needs Docker and the runtime image; skips without them.
 func TestReapRunKillsOnlyThatRunsLeftovers(t *testing.T) {
 	rig := newE2ERig(t, 2, 200, 3600)
 	ctx := context.Background()
 	const owner = "task-reap"
 	t.Cleanup(func() {
-		// Removing the container kills whatever a failing run of this test left in it.
 		_ = rig.mgr.Destroy(context.Background(), owner)
 	})
 	leave := func(inst string) {

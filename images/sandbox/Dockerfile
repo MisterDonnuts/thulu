@@ -1,4 +1,3 @@
-# Cross-compiled on the build platform: a multi-arch release would otherwise run Go under QEMU.
 FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine@sha256:e48d0fb2a2d1aa6959b08cc4424ac6ec0f166af3812b6beec13b56dfc401c674 AS build
 ARG TARGETOS=linux
 ARG TARGETARCH
@@ -16,7 +15,7 @@ RUN echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
 
 ARG NPM_CONFIG_FETCH_RETRIES=5
 ARG NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=120000
-# The npm bundled with Node 22 vendors a `tar` with a CRITICAL advisory (fixed in 7.5.19).
+# Node 22's bundled npm vendors a `tar` with a critical advisory.
 ARG NPM_VERSION=11.20.0
 ARG TINI_VERSION=0.19.0
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -56,8 +55,7 @@ RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" \
  && chmod 0755 /usr/local/bin/mise \
  && mise --version
 
-# /etc/profile resets PATH in `bash -lc`, so this hook must put the mise shims first; pod env alone
-# does not reach the command.
+# /etc/profile resets PATH in `bash -lc`, so this hook must put the mise shims first.
 # Keep in sync with images/runtime.
 RUN printf '%s\n' \
       '# Thulu: the workspace dependency cache (internal/sandbox/cache.go).' \
@@ -80,7 +78,6 @@ RUN printf '%s\n' \
 
 COPY --from=build /out/sandbox-execagent /usr/local/bin/sandbox-execagent
 
-# thulu-gates: the quality gates CLI, same files as images/runtime (see its README there).
 COPY images/runtime/thulu-gates/package.json /opt/thulu-gates/package.json
 COPY images/runtime/thulu-gates/bin /opt/thulu-gates/bin
 COPY images/runtime/thulu-gates/lib /opt/thulu-gates/lib
@@ -94,11 +91,10 @@ WORKDIR /workspace
 
 EXPOSE 8587
 
-# Numeric uid 1000 so PSA can verify runAsNonRoot; must match the agent pod sharing the worktree
-# volume (fsGroup 1000, internal/sandbox/kube.go).
+# Numeric uid so PSA can verify runAsNonRoot; must match the agent pod's fsGroup
+# (internal/sandbox/kube.go).
 USER 1000:1000
 
-# tini reaps children of killed commands, which the exec agent does not. -g lets commands in its
-# group get SIGTERM before SIGKILL.
-# No -s: the pod does not set shareProcessNamespace, so tini is PID 1.
+# tini reaps children of killed commands, which the exec agent does not; -g sends SIGTERM to the
+# whole group. No -s: tini is PID 1.
 ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/bin/sandbox-execagent"]

@@ -26,8 +26,8 @@ func RequestTimeout() time.Duration {
 	return d
 }
 
-// Not http.TimeoutHandler: it buffers the whole response, holding 50 MB uploads in RAM and never
-// flushing SSE.
+// Not http.TimeoutHandler: it buffers the whole response, holding uploads in RAM and never flushing
+// SSE.
 func Timeout(d time.Duration, exempt func(*http.Request) bool, next http.Handler) http.Handler {
 	if d <= 0 {
 		return next

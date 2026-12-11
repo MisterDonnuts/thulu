@@ -28,7 +28,6 @@ type Interviewer struct {
 
 	HostArch func() string
 
-	// Nil skips the check, and the bundled Postgres stays on 5433.
 	PortFree func(port int) bool
 
 	PreviousMCP []string
@@ -40,11 +39,8 @@ type Interviewer struct {
 	PreviousCompose   string
 	PreviousWorkspace struct{ Name, Slug, ID string }
 	PreviousCluster   struct{ Namespace, Release, RuntimeClass, AgentImage string }
-	// The setup already ran here: the workspace has a default board, so the board question offers
-	// to leave it alone and defaults to that.
-	Rerun bool
-	// The flow the earlier run installed (Config.Board), kept when this run leaves the boards alone.
-	PreviousBoard string
+	Rerun             bool
+	PreviousBoard     string
 
 	archChecked bool
 	Stack       string
@@ -96,8 +92,6 @@ func (iv *Interviewer) countSections(steps []func() error) int {
 	if iv.Cfg.Quick {
 		return n
 	}
-	// askKubernetes (Kubernetes only) and askRunner (Docker only) are both in steps; exactly one of
-	// them prints a section.
 	return n - 1
 }
 
@@ -256,8 +250,7 @@ func (iv *Interviewer) askIdentity() error {
 			Detail: i18n.Text("initwizard.options.identity_github.detail")},
 	}
 	// No-login is offered only where the port is guaranteed loopback (dev override, standalone
-	// OCTOPUS_BIND);
-	// the Caddy stack publishes 80/443 publicly, the case the startup guard refuses.
+	// OCTOPUS_BIND); the Caddy stack publishes 80/443 publicly.
 	if iv.loopbackAvailable() {
 		opts = append(opts, Option{Value: string(IdentityNone), Label: i18n.Text("initwizard.options.identity_none.label"),
 			Detail: i18n.Text("initwizard.options.identity_none.detail")})
@@ -502,7 +495,7 @@ func (iv *Interviewer) hasBundledPG() bool {
 	return iv.def("OCTOPUS_PG_PASSWORD", "") != "" || bundledPasswordFromDSN(iv.def("OCTOPUS_DATABASE_URL", "")) != ""
 }
 
-// Older installs carry the password only inside OCTOPUS_DATABASE_URL; keep it, since Postgres fixed
+// Some installs carry the password only inside OCTOPUS_DATABASE_URL; keep it, since Postgres fixed
 // it at volume init.
 func (iv *Interviewer) bundledPGPassword() (string, error) {
 	if existing := iv.def("OCTOPUS_PG_PASSWORD", ""); existing != "" {
@@ -539,8 +532,6 @@ func bundledPasswordFromDSN(dsn string) string {
 	return password
 }
 
-// Warn only: an external Postgres firewalled from this host but open to the cluster is a normal
-// setup.
 func (iv *Interviewer) checkDatabaseReachable() {
 	if err := ProbePostgres(iv.Ctx, iv.Cfg.BootstrapDSN); err != nil {
 		iv.P.narrate("initwizard.cli.database_unreachable", "err", apperr.Text(err))
@@ -715,8 +706,6 @@ func (iv *Interviewer) askTrustedProxies() error {
 	case iv.Cfg.ComposeFile == standaloneComposeFile && !isLocalHost(iv.Cfg.Domain):
 		label = i18n.Text("initwizard.prompts.reverse_proxies")
 	case iv.Cfg.ComposeFile == standaloneComposeFile, behindCaddy(iv.Cfg.ComposeFile):
-		// Localhost has nothing in front; behind Caddy the compose stack already trusts Caddy's
-		// network subnet. Keep any previous value.
 		iv.Cfg.TrustedProxies = previous
 		return nil
 	default:
@@ -930,8 +919,8 @@ func (iv *Interviewer) askWorkspace() error {
 	iv.section(i18n.Text("initwizard.sections.workspace.title"), i18n.Text("initwizard.sections.workspace.blurb"))
 
 	var err error
-	// The default name must not be translated: the slug derives from it and a rerun in another
-	// locale must find the same workspace.
+	// Every locale keeps this name identical: the slug derives from it, and a rerun in another locale
+	// must find the same workspace.
 	defaultName := i18n.Text("initwizard.labels.default_workspace")
 	if iv.PreviousWorkspace.Name != "" {
 		defaultName = iv.PreviousWorkspace.Name

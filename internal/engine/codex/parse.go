@@ -12,9 +12,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/engine"
 )
 
-// codex prints no result frame; one EventResult is synthesized at EOF.
-// An item of type "error" is often a non-fatal warning (unknown model metadata) and does not fail
-// the run.
+// codex prints no result frame; one EventResult is synthesized at EOF. An "error" item is often a
+// non-fatal warning and does not fail the run.
 
 type codexEvent struct {
 	Type     string      `json:"type"`
@@ -113,8 +112,6 @@ func (p *codexParser) result() engine.Event {
 		Usage:     &usage,
 		SessionID: p.sessionID,
 	}
-	// codex names the provider's refusal in errText, with or without a status ("You have no credits
-	// remaining" has none); a turn killed mid-way has no text and is not the provider's doing.
 	if ev.IsError && p.failed && p.errText != "" {
 		ev.APIError = true
 		if m := statusInError.FindStringSubmatch(text); m != nil {

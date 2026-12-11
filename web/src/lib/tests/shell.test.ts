@@ -181,7 +181,6 @@ describe("projectGate", () => {
     expect(projectKnown([{ id: "p1" }, { id: "p2" }], "p2")).toBe(true);
     expect(projectKnown([{ id: "p1" }], "deadbeefdeadbeef")).toBe(false);
     expect(projectKnown(null, "p1")).toBe(false);
-    // The case list searches by substring: EV-1 also finds EV-10, which is not EV-1.
     expect(caseKeyListed([{ key: "EV-10" }, { key: "EV-1" }], "EV-1")).toBe(true);
     expect(caseKeyListed([{ key: "EV-10" }], "EV-1")).toBe(false);
     expect(caseKeyListed(null, "EV-999")).toBe(false);

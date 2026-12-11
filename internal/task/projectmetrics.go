@@ -251,8 +251,6 @@ func placeholders(n int) string {
 	return strings.Repeat("?,", n-1) + "?"
 }
 
-// The auditor's kick_back path records a nil payload and only a "from → to (kick_back)" summary, so
-// the summary is parsed as a fallback.
 func stageTransition(summary, payload string) (Stage, Stage) {
 	if payload != "" && payload != "{}" {
 		var p struct {
@@ -335,8 +333,6 @@ func (a *flowAcc) counters(taskID string, evs []flowEvent, from, to time.Time) {
 		case EventAgentRunStarted:
 			a.m.AgentRuns++
 			a.touched[taskID] = true
-		// flag_* events predate approvals and approval_* follow; never both for the same change, so
-		// no double counting.
 		case EventFlagRaised, EventApprovalRequested:
 			a.m.FlagsRaised++
 		case EventFlagResolved, EventApprovalDecided, EventApprovalWaived:
@@ -349,11 +345,10 @@ func (a *flowAcc) counters(taskID string, evs []flowEvent, from, to time.Time) {
 }
 
 type replay struct {
-	completedAt time.Time
-	lastStage   Stage
-	lastAt      time.Time
-	reworked    bool
-	// Ignores the window on purpose: a kickback before `from` still disqualifies a first pass.
+	completedAt  time.Time
+	lastStage    Stage
+	lastAt       time.Time
+	reworked     bool
 	everReworked bool
 }
 
@@ -454,8 +449,6 @@ func terminalSet(reg stagepkg.Registry) map[Stage]bool {
 	return out
 }
 
-// Stages unknown to the board (renamed or deleted) count as forward so edited boards don't inflate
-// rework.
 func isBackwards(reg stagepkg.Registry, fromStage, toStage Stage) bool {
 	if fromStage == "" || toStage == "" || fromStage == toStage {
 		return false
@@ -479,7 +472,6 @@ func inWindow(t, from, to time.Time) bool {
 
 func dayKey(t time.Time) string { return t.UTC().Format("2006-01-02") }
 
-// Capped at 180 points to bound the payload size.
 func dayBuckets(from, to time.Time, completed, created map[string]int) []ThroughputPoint {
 	out := []ThroughputPoint{}
 	day := from.UTC().Truncate(24 * time.Hour)

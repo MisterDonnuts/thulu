@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# $ENGINE is injected by the daemon from the thulu.engine compose label; each engine needs
-# engines/<name>.sh.
 set -euo pipefail
 
-# /engines/ is mounted from ./engines/ by docker-compose.yml.
 ENGINE="${ENGINE:-claude-code}"
 RUNNER="/engines/$ENGINE.sh"
 

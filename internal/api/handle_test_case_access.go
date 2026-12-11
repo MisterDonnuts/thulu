@@ -15,10 +15,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// "Give the agent access": a person hands Testing what its blocked cases waited for (a test
-// account, a staging login) as secrets of the project's evidence environment, and Testing runs those
-// cases again. The values go to the environment's sealed store and nowhere else: the answer, the
-// decision comment, the event and the brief name the secrets, never their values.
+// The values go to the environment's sealed store and nowhere else: the answer, decision comment,
+// event and brief name the secrets, never their values.
 
 type accessRequest struct {
 	Cases         []string          `json:"cases"`
@@ -27,7 +25,6 @@ type accessRequest struct {
 	Reason        *string           `json:"reason,omitempty"`
 }
 
-// AccessResult is what POST /tasks/{id}/test-cases/access answers.
 type AccessResult struct {
 	Cases     []string `json:"cases"`
 	Secrets   []string `json:"secrets"`
@@ -35,8 +32,6 @@ type AccessResult struct {
 	Turns     int      `json:"turns"`
 }
 
-// handleGiveTestCaseAccess serves POST /tasks/{id}/test-cases/access
-// {cases, environment_id, secrets: {NAME: value}, reason?}.
 func (s *Server) handleGiveTestCaseAccess(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.taskForCaller(w, r, r.PathValue("id"))
 	if !ok {
@@ -90,8 +85,6 @@ func (s *Server) handleGiveTestCaseAccess(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, AccessResult{Cases: refs, Secrets: names, CommentID: commentID, Turns: turns})
 }
 
-// accessCases resolves the refs to the cases' keys, in the order given; an unknown ref refuses the
-// request before anything is stored.
 func (s *Server) accessCases(w http.ResponseWriter, r *http.Request, t *task.Task, refs []string) ([]string, bool) {
 	var keys []string
 	for _, ref := range refs {
@@ -115,8 +108,6 @@ func (s *Server) accessCases(w http.ResponseWriter, r *http.Request, t *task.Tas
 	return keys, true
 }
 
-// storeAccessSecrets writes the secrets to the evidence environment of one of the task's projects,
-// with the environment's own permission and limits. It returns the names, sorted.
 func (s *Server) storeAccessSecrets(w http.ResponseWriter, r *http.Request, t *task.Task, body accessRequest) ([]string, bool) {
 	names := make([]string, 0, len(body.Secrets))
 	for name, v := range body.Secrets {
@@ -172,8 +163,6 @@ func (s *Server) storeAccessSecrets(w http.ResponseWriter, r *http.Request, t *t
 	return names, true
 }
 
-// postAccessDecision answers the stop with the person's reason, or with a line naming the cases and
-// the secrets when they gave none. Secret names only.
 func (s *Server) postAccessDecision(ctx context.Context, t *task.Task, stopID string, author auth.Author, reason string,
 	cases, secrets []string,
 ) string {
@@ -209,9 +198,6 @@ func (s *Server) recordAccessGiven(ctx context.Context, t *task.Task, author aut
 		i18n.Text("api.tasks.timeline.access_given", "cases", strings.Join(cases, ", "), "count", len(secrets)), payload)
 }
 
-// accessGiven is what the brief of the relaunched Testing run reads: the cases still queued by an
-// access given in the stage the task is in, and the secret names and environments people gave for
-// them. A run of another stage (a developer after a kick-back) reads nothing.
 type accessGiven struct {
 	cases        []string
 	secrets      []string
@@ -259,8 +245,6 @@ type accessPayload struct {
 	Stage         string   `json:"stage"`
 }
 
-// accessesHere is every access given in the stage the task is in that names one of the queued
-// cases. An event from before the stage was recorded counts wherever the task is.
 func (s *Server) accessesHere(ctx context.Context, t *task.Task, queued []string) []accessPayload {
 	events, err := s.taskStore.ListEvents(ctx, t.ID)
 	if err != nil {
@@ -282,10 +266,8 @@ func (s *Server) accessesHere(ctx context.Context, t *task.Task, queued []string
 	return out
 }
 
-// taskRunSecretEnv is where a task run's key finds a secret it may read: the environment of the
-// newest access given to its task, in the stage the task is in, that names the secret. The key's
-// stage has to be the task's stage, so a key minted for another column reads nothing, and a secret
-// of the same environment that nobody gave this task stays out of reach.
+// The key's stage has to be the task's stage, and the secret must be one a person gave this task,
+// so another column's key or an ungiven secret of the same environment stays out of reach.
 func (s *Server) taskRunSecretEnv(w http.ResponseWriter, r *http.Request, scope auth.RunScope, name string) (ws, envID string, ok bool) {
 	if s.evidenceStore == nil {
 		writeErrKey(w, r, http.StatusServiceUnavailable, "api.evidence.errors.unavailable")
@@ -338,8 +320,6 @@ func (s *Server) evidenceEnvName(ctx context.Context, t *task.Task, envID string
 	return env.Name
 }
 
-// writeBriefAccessGiven tells the relaunched Testing run which cases to run and which secrets a
-// person just gave it.
 func (s *Server) writeBriefAccessGiven(ctx context.Context, b *strings.Builder, t *task.Task) {
 	acc := s.accessGivenFor(ctx, t)
 	if len(acc.cases) == 0 {

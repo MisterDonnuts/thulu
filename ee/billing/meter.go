@@ -23,8 +23,7 @@ const (
 	defaultMeterName = "thulu_extra_hours"
 )
 
-// StripeMeter sends extra hours as Stripe Billing meter events. The Stripe price attached to the
-// meter charges $0.05 per hour.
+// StripeMeter sends extra hours as Stripe Billing meter events.
 type StripeMeter struct {
 	SecretKey string
 	EventName string
@@ -32,8 +31,8 @@ type StripeMeter struct {
 	Client    *http.Client
 }
 
-// StripeMeterFromEnv returns nil without OCTOPUS_STRIPE_SECRET_KEY: the daemon then shows extra hours
-// and charges nothing.
+// StripeMeterFromEnv returns nil without OCTOPUS_STRIPE_SECRET_KEY, so extra hours are shown but not
+// charged.
 func StripeMeterFromEnv(getenv func(string) string) entitlements.ExtraHoursReporter {
 	key := strings.TrimSpace(getenv("OCTOPUS_STRIPE_SECRET_KEY"))
 	if key == "" {
@@ -78,8 +77,8 @@ func (m StripeMeter) ReportExtraHours(ctx context.Context, r entitlements.ExtraH
 	if err != nil {
 		return apperr.Wrap(err, "billing.errors.meter_send")
 	}
-	// Stripe dedupes identifiers for at least 24 hours. A repeat it rejects means that month is
-	// already charged; the store's reported_at keeps later hours from sending it again anyway.
+	// Stripe dedupes identifiers for at least 24 hours: a rejected repeat means that
+	// month is already charged.
 	if resp.StatusCode == http.StatusBadRequest && strings.Contains(string(body), "resource_already_exists") {
 		return nil
 	}

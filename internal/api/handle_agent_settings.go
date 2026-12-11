@@ -38,13 +38,11 @@ type AgentSettings struct {
 	AuditorModelByStage  map[string]string   `json:"auditor_model_by_stage"`
 	AuditorEngineByStage map[string]string   `json:"auditor_engine_by_stage"`
 	AuditorSkillsByStage map[string][]string `json:"auditor_skills_by_stage"`
-	// "always" or "signals". An agent without an auditor reads "signals", the mode a new one gets.
-	AuditorMode string `json:"auditor_mode"`
-	// 0 means the default budget (types.DefaultAuditMaxDiffLines and DefaultAuditMaxDiffFiles).
-	AuditorMaxDiffLines int `json:"auditor_max_diff_lines"`
-	AuditorMaxDiffFiles int `json:"auditor_max_diff_files"`
-	// On PUT, nil keeps the stored value so clients predating this field don't re-enable every
-	// system skill on save; {} clears it.
+	AuditorMode          string              `json:"auditor_mode"`
+	AuditorMaxDiffLines  int                 `json:"auditor_max_diff_lines"`
+	AuditorMaxDiffFiles  int                 `json:"auditor_max_diff_files"`
+	// On PUT, nil keeps the stored value so older clients don't re-enable every system skill; {}
+	// clears it.
 	SystemSkillsOff     map[string][]string            `json:"system_skills_off"`
 	TokenOptimizer      *AgentTokenOptimizer           `json:"token_optimizer"`
 	SystemSkills        []SystemSkillInfo              `json:"system_skills,omitempty"`
@@ -344,8 +342,6 @@ func (s *Server) handlePutAgentSettings(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, s.savedAgentSettings(r, nil, "", name, settings))
 }
 
-// agentSettingsFromBody is the settings a PUT leaves: the body merged over the stored settings,
-// normalized and checked. The status goes with the error.
 func (s *Server) agentSettingsFromBody(ctx context.Context, store *agentstore.Store, tenant, name string,
 	body map[string]json.RawMessage,
 ) (AgentSettings, int, error) {
@@ -363,7 +359,6 @@ func (s *Server) agentSettingsFromBody(ctx context.Context, store *agentstore.St
 	return settings, http.StatusOK, nil
 }
 
-// normalizeAgentSettings checks a PUT's settings and puts them in their stored form.
 func normalizeAgentSettings(ctx context.Context, in *AgentSettings) error {
 	if in.TokenOptimizer != nil {
 		policy, err := tokenOptimizerFromSettings(ctx, in.TokenOptimizer)
@@ -378,9 +373,6 @@ func normalizeAgentSettings(ctx context.Context, in *AgentSettings) error {
 	return validateAuditorMode(*in)
 }
 
-// The settings a PUT starts from: the stored row when a store exists, else what the compose labels
-// say. A compose the catalog does not list has nothing to keep, and writeAgentSettings reports
-// what is wrong with it.
 func (s *Server) storedAgentSettings(ctx context.Context, store *agentstore.Store, tenant, name string) (AgentSettings, error) {
 	if store == nil {
 		if settings, err := s.agentSettings("", name); err == nil {
@@ -395,12 +387,7 @@ func (s *Server) storedAgentSettings(ctx context.Context, store *agentstore.Stor
 	return settingsOf(&existing.AgentType), nil
 }
 
-// mergeSettingsBody lays the keys a PUT body names over the stored settings. A key the body leaves
-// out keeps its stored value, so a client that sends only mcp_by_stage cannot reset turns, skills
-// or the auditor; a key it sends, even empty or null, replaces the stored value whole.
 func mergeSettingsBody(stored AgentSettings, body map[string]json.RawMessage) (AgentSettings, error) {
-	// nil already means "keep" for these two, and keeping them nil spares a stored policy a
-	// re-validation on a save that does not touch it.
 	stored.TokenOptimizer, stored.SystemSkillsOff = nil, nil
 	stored.SystemSkills, stored.SystemSkillsByStage, stored.UnknownStages = nil, nil, nil
 	fields, err := jsonFields(stored)
@@ -419,7 +406,6 @@ func mergeSettingsBody(stored AgentSettings, body map[string]json.RawMessage) (A
 	return out, err
 }
 
-// jsonFields is v's JSON object by key.
 func jsonFields(v any) (map[string]json.RawMessage, error) {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -439,8 +425,6 @@ func (s *Server) savedAgentSettings(r *http.Request, store *agentstore.Store, te
 	return out
 }
 
-// Start from the existing row: fields the form lacks (image, template flag, creation metadata) must
-// not be cleared.
 func (s *Server) putAgentSettingsRow(ctx context.Context, store *agentstore.Store,
 	tenant, name string, in AgentSettings, actor string,
 ) error {
@@ -479,8 +463,6 @@ func (s *Server) putAgentSettingsRow(ctx context.Context, store *agentstore.Stor
 	if in.Engine != "" {
 		at.Engine = in.Engine
 	}
-	// Store "auto" as auto, not the resolved mode, so the agent follows its engine's default if the
-	// engine changes.
 	at.SkillsMode = normalizeSkillsModeInput(in.SkillsMode)
 	at.Auditor = auditorFromSettings(in)
 
@@ -488,8 +470,6 @@ func (s *Server) putAgentSettingsRow(ctx context.Context, store *agentstore.Stor
 	if err != nil {
 		return err
 	}
-	// Row, revision and definition snapshot commit in one transaction: a history with holes reads
-	// as complete.
 	return store.InTx(ctx, func(tx *agentstore.Tx) error {
 		if !bytes.Equal(beforeDef, afterDef) {
 			if err := tx.SnapshotAgent(tenant, name, agentstore.DefReasonSettings, actor); err != nil {
@@ -503,8 +483,7 @@ func (s *Server) putAgentSettingsRow(ctx context.Context, store *agentstore.Stor
 	})
 }
 
-// Return nil, not an empty spec: a non-nil AuditorSpec with no stages reads as configured
-// everywhere else.
+// nil, not an empty spec: a non-nil AuditorSpec with no stages reads as configured everywhere.
 func auditorFromSettings(in AgentSettings) *types.AuditorSpec {
 	if len(in.AuditorStages) == 0 {
 		return nil
@@ -521,8 +500,6 @@ func auditorFromSettings(in AgentSettings) *types.AuditorSpec {
 	}
 }
 
-// "always" is stored as empty, which every spec saved before modes existed holds: saving an
-// untouched agent then leaves its definition, and its history, as they were.
 func storedAuditorMode(m string) string {
 	if m == types.AuditorModeSignals {
 		return m
@@ -530,7 +507,6 @@ func storedAuditorMode(m string) string {
 	return ""
 }
 
-// The largest diff budget a person can set; past it the check never fires and should be off.
 const maxAuditDiffBudget = 1_000_000
 
 func validateAuditorMode(in AgentSettings) error {
@@ -546,8 +522,6 @@ func validateAuditorMode(in AgentSettings) error {
 	return nil
 }
 
-// An empty engine means "the agent's", so it is not stored. A name the daemon does not know would
-// only fail when the run ends and the audit starts, so it is refused here.
 func normalizeAuditorEngines(in *AgentSettings) error {
 	for stage, name := range in.AuditorEngineByStage {
 		name = strings.TrimSpace(name)
@@ -576,7 +550,6 @@ func normalizeSkillsModeInput(v string) string {
 
 func writeAgentSettings(dir, name string, settings AgentSettings) (int, error) {
 	composePath := filepath.Join(dir, "docker-compose.yml")
-	// Read through os.Root (safepath) so symlinks cannot resolve outside the agent dir.
 	data, err := safepath.ReadFile(dir, "docker-compose.yml")
 	if err != nil {
 		return http.StatusNotFound, apperr.NotFound("api.agents.errors.compose_not_found")
@@ -739,8 +712,6 @@ func applyTokenOptimizerLabels(newLabels, preserved map[string]string, t *AgentT
 	}
 }
 
-// Never write the flat auditor labels; hand-edited composes still use them via
-// parseAuditorLabels.
 func applyAuditorSettingsLabels(newLabels map[string]string, settings AgentSettings) {
 	activeStageSet := map[string]bool{}
 	for _, s := range settings.ValidStages {

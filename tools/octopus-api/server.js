@@ -17,9 +17,8 @@ import { taskToolsModule } from "./task-tools.js";
 const PORT = Number(process.env.PORT || 3000);
 const OCTOPUS_API = process.env.OCTOPUS_API || "http://host.docker.internal:8585";
 
-// Calls the daemon with the caller's run-scoped key from the SSE handshake
-// (images/snippets/mcp-json.js),
-// never a server credential, so a leaked key is one run's.
+// Calls the daemon with the caller's run-scoped key from the SSE handshake, never a server
+// credential, so a leaked key is one run's.
 const callerKey = new AsyncLocalStorage();
 const sessionKeys = new Map();
 
@@ -35,8 +34,7 @@ function keyFromRequest(req) {
 }
 
 // The session id travels in a URL and is not a credential: every POST /messages must repeat the
-// handshake's key.
-// Only the keyless ?catalog=1 probe is accepted, and it can list tools but never call one.
+// handshake's key. The keyless ?catalog=1 probe can list tools but never call one.
 function sameKey(a, b) {
   if (!a || !b) return false;
   const x = Buffer.from(String(a));
@@ -52,9 +50,8 @@ function octopusAuthHeaders() {
   return { "X-API-Key": key };
 }
 
-// "board" is deliberately outside the hierarchy: cross-board tools are granted only by naming them,
-// never by a scope,
-// because writing to the wrong board fails silently.
+// "board" is outside the ladder: cross-board tools are granted only by naming them, because writing
+// to the wrong board fails silently.
 const SCOPE_IMPLIES = {
   read: new Set(["read"]),
   write: new Set(["read", "write"]),
@@ -62,23 +59,19 @@ const SCOPE_IMPLIES = {
 
 const CROSS_BOARD_SCOPE = "board";
 
-// "release" is outside the ladder too: these tools move other tasks of the board or queue an Evidence
-// batch against production. The daemon refuses them to a run whose grant does not name them, so a
-// scope here would only list a tool that fails.
+// "release" is outside the ladder too: the daemon refuses these tools to a run whose grant does not
+// name them, so a scope would only list a tool that fails.
 const RELEASE_SCOPE = "release";
 
-// Named groups outside the ladder too. A grant names the group inside a list
-// (octopus-api@write+boards+decisions) and gets every tool of it; naming one tool grants only that
-// one. The daemon's proxy forwards a list holding read or write unfiltered, so this server is the
-// one that enforces it.
+// A grant may name a group inside a list (octopus-api@write+boards+decisions) to get all its tools.
+// The daemon's proxy forwards a list holding read or write unfiltered, so this server enforces it.
 const GROUPS = new Set([BOARDS_GROUP, DECISIONS_GROUP]);
 
-// How often a wait polls the batch. The env var exists for the tests.
 const EVIDENCE_POLL_MS = Number(process.env.EVIDENCE_POLL_MS || 10000);
 const EVIDENCE_WAIT_MAX_SECONDS = 600;
-// A client that sent no progress token hears nothing until the call returns, and MCP clients cut a
-// silent call off after about a minute. Without a token the wait stops here and returns the batch
-// id to check again with evidence_batch_get.
+// A client that sent no progress token hears nothing until the call returns and cuts a silent call
+// off after about a minute; without a token, return the batch id for evidence_batch_get instead of
+// waiting.
 const EVIDENCE_WAIT_SILENT_SECONDS = Number(process.env.EVIDENCE_WAIT_SILENT_SECONDS || 45);
 const BATCH_FINISHED = new Set(["done", "canceled", "error"]);
 const RUN_PROBLEM = new Set(["fail", "error", "blocked"]);
@@ -102,15 +95,12 @@ async function callApi(method, path, body, { rawBody = false, rawResponse = fals
   if (!r.ok) {
     throw daemonError(method, path, r.status, parsed);
   }
-  // A delegated chat's call the daemon holds for the person's confirmation: nothing ran yet.
   if (r.status === 202 && parsed && typeof parsed === "object" && parsed.status === "awaiting_confirmation") {
     throw new HeldForConfirmation(parsed);
   }
   return parsed;
 }
 
-// The refusal's other fields (task_count, available_stages, …) say how to retry, so they travel
-// with the message.
 function daemonError(method, path, status, parsed) {
   let msg = typeof parsed === "string" ? parsed : (parsed?.error || JSON.stringify(parsed));
   if (parsed && typeof parsed === "object" && parsed.error) {
@@ -148,8 +138,7 @@ function envBase(projectID, envID) {
 }
 
 // A run's key holds tasks:write but never projects:write, so proposals with a task must use the
-// /tasks/... route;
-// the project route is only for operator keys with no task.
+// /tasks/... route; the project route is only for operator keys.
 function proposalTask(a, ctx) {
   return a.task_id || ctx?.taskId || "";
 }
@@ -164,7 +153,6 @@ const ASK_LIMITS = {
   minQuestions: 1,
   maxQuestions: 4,
   maxOptions: 6,
-  // The header renders as a chip over the question; past 12 it wraps.
   headerChars: 12,
 };
 
@@ -173,13 +161,9 @@ const chars = (s) => [...s].length;
 
 const isText = (v) => typeof v === "string" && v.trim() !== "";
 
-// Same limit the daemon enforces on a case run's observed (task.MaxObservedRunes); change both
-// together. Refusing here names the fix (one sentence, detail in note) before a round trip.
+// Same limit as the daemon's task.MaxObservedRunes; change both together.
 const OBSERVED_MAX = 280;
 
-// The need kinds come from the daemon's catalog (GET /test-cases/need-kinds), never from a list
-// kept here: a kind added to the catalog reaches the tool description without a change to this
-// server. The catalog ships in the daemon binary, so one copy serves every session for a while.
 const NEED_KINDS_TTL_MS = 10 * 60 * 1000;
 let needKindsCache = { at: 0, text: "" };
 
@@ -198,12 +182,10 @@ async function needKindsText() {
     if (text) needKindsCache = { at: Date.now(), text };
     return text;
   } catch {
-    // A keyless catalog probe, or a daemon that does not answer: the last list, or none.
     return needKindsCache.text;
   }
 }
 
-// task_test_case_run as tools/list shows it: the needs.kind description names the catalog's kinds.
 function withNeedKinds(tool, kinds) {
   if (tool.name !== "task_test_case_run") return tool;
   const copy = structuredClone(tool);
@@ -298,14 +280,11 @@ function askBody(a) {
   };
 }
 
-// The required-argument check lets a whitespace-only reason through; the daemon would refuse it
-// anyway, but the refusal named here says what to write.
 function skipReason(reason) {
   if (!isText(reason)) throw new Error(t("errors.skip_reason_required"));
   return reason.trim();
 }
 
-// What happened to the task after a skip removal, in the words the agent acts on.
 function skipRemovedNote(res) {
   if (!res?.passed) return t("text.skip_removed_ahead");
   if (res.deferred) return t("text.skip_removed_deferred");
@@ -343,8 +322,6 @@ function clampWait(seconds) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Sends notifications/progress for the call when the client asked for them (a progressToken in
-// _meta); null otherwise. A notification that fails to send never fails the tool.
 function progressReporter(extra) {
   const token = extra?._meta?.progressToken;
   if (token === undefined || token === null || typeof extra.sendNotification !== "function") return null;
@@ -361,8 +338,6 @@ function progressReporter(extra) {
   };
 }
 
-// Polls until the batch finishes or the wait runs out; a wait of 0 returns the batch as it is.
-// Without a progress reporter the wait is cut to EVIDENCE_WAIT_SILENT_SECONDS; cappedAt says so.
 async function waitForBatch(batch, waitSeconds, report = null) {
   const asked = clampWait(waitSeconds);
   const wait = report ? asked : Math.min(asked, EVIDENCE_WAIT_SILENT_SECONDS);
@@ -377,7 +352,6 @@ async function waitForBatch(batch, waitSeconds, report = null) {
   return { batch: b, timedOut, cappedAt: timedOut && wait < asked ? wait : null };
 }
 
-// skipped is what the daemon left out of a safe_only batch; only the response that queued it knows.
 function batchSummary(b, { timedOut = false, skipped = null, cappedAt = null } = {}) {
   const runs = Array.isArray(b.runs) ? b.runs : [];
   const finished = BATCH_FINISHED.has(b.status);
@@ -479,7 +453,6 @@ async function boardStages(boardID) {
   return Array.isArray(stages) ? stages : [];
 }
 
-// A task placed in a stage its board doesn't render becomes invisible.
 async function assertStageOnBoard(boardID, stage) {
   if (!stage) return;
   const stages = await boardStages(boardID);
@@ -509,12 +482,8 @@ async function createTaskOnBoard(boardID, args) {
   });
 }
 
-// A report's body past this many characters is cut in a listing; report_id returns it whole. Agent
-// reports run to 20 KB and a task collects dozens, so a full listing would flood the context.
 const REPORT_EXCERPT_CHARS = 4000;
 
-// selectReports narrows the Reports tab to what the caller asked: one report whole by report_id, or
-// the reports of a stage and kind, newest first, each body cut to REPORT_EXCERPT_CHARS.
 function selectReports(reports, { stage, kind, report_id } = {}) {
   const list = Array.isArray(reports) ? reports : [];
   if (report_id) {
@@ -536,16 +505,10 @@ function selectReports(reports, { stage, kind, report_id } = {}) {
     });
 }
 
-// Kinds that record each tool call or a liveness tick: hundreds per run, none of them a step a
-// person or an agent asks about. task_events leaves them out unless kind names one.
 const NOISY_EVENT_KINDS = new Set(["agent_tool_call", "agent_heartbeat", "runner_heartbeat", "session_snapshot"]);
 const EVENTS_DEFAULT_LIMIT = 100;
-// An event's payload past this many characters is cut: an auditor_prompt carries the whole prompt.
 const EVENT_PAYLOAD_CHARS = 20000;
 
-// selectEvents turns the task's activity into what fits a context: one event with its payload by
-// event_id, or the latest events (oldest first, as they read) without payloads, the noisy kinds left
-// out unless kind asks for one.
 function selectEvents(events, { kind, since, limit, event_id } = {}) {
   const list = Array.isArray(events) ? events : (events?.events ?? []);
   if (event_id) {
@@ -585,9 +548,8 @@ function attachmentKind(a) {
   return { kind: "other", mime };
 }
 
-// readAttachment opens one of the task's attachments for the model: an image as an image, text and
-// JSON (a take, a log, a SARIF) as text. It looks the attachment up in the task's own list first, so
-// an id from another task is refused here as it is by the daemon.
+// Looks the attachment up in the task's own list first, so an id from another task is refused here
+// as it is by the daemon.
 async function readAttachment(taskID, attachmentID) {
   const listed = await callApi("GET", `/tasks/${enc(taskID)}/attachments`);
   const list = Array.isArray(listed) ? listed : (listed?.attachments ?? []);
@@ -1335,7 +1297,6 @@ const TOOLS = [
           items: {
             type: "object",
             properties: {
-              // No enum: the kinds are the daemon's catalog, listed in this description at tools/list.
               kind: { type: "string", description: t("tools.task_test_case_run.params.needs_kind_unlisted") },
               label: { type: "string", description: t("tools.task_test_case_run.params.needs_label") },
               secrets: {
@@ -2042,7 +2003,6 @@ const HANDLERS = {
     const res = await callApi("GET", "/boards");
     if (!include_stages) return ok(res);
     const boards = res?.boards ?? [];
-    // Unbounded Promise.all is fine: the daemon caps an instance at 64 boards.
     const withStages = await Promise.all(
       boards.map(async (b) => ({
         ...b,
@@ -2060,7 +2020,6 @@ const HANDLERS = {
   },
 
   task_list: async (_args, ctx) => {
-    // Scoping to the run's board is what makes board_tasks_list a meaningful separate grant.
     if (!ctx?.taskId) return ok(await callApi("GET", "/tasks"));
     const boardID = await currentBoardID(ctx);
     return ok(await callApi("GET", `/tasks?board=${enc(boardID)}`));
@@ -2148,8 +2107,7 @@ const HANDLERS = {
       ...(turns ? { turns } : {}),
       ...(isText(reason) ? { reason } : {}),
     })),
-  // reply_to is the name the prompts teach; parent_id stays for older ones. The daemon files a reply
-  // to any comment under its thread's root.
+  // reply_to is the name the prompts teach; parent_id stays for older prompts.
   task_add_comment: async ({ id, body, reply_to, parent_id, attachment_ids }) =>
     ok(await callApi("POST", `/tasks/${enc(id)}/comments`, {
       attachment_ids: attachment_ids || [],
@@ -2184,8 +2142,6 @@ const HANDLERS = {
     });
     return ok({ approval: res, note: t("text.approval_requested_note") });
   },
-  // The daemon decides who may add a skip (the refinement run or a person); a refusal comes back as
-  // its 403 or 409 and nothing changes. A blank reason is refused here, before the round trip.
   task_skip_add: async ({ id, stage, reason }) => {
     const res = await callApi("POST", `/tasks/${enc(id)}/stage-skips`, { stage, reason: skipReason(reason) });
     return ok({ skip: res?.skip, stage_skips: res?.stage_skips ?? [], note: t("text.skip_added_note") });
@@ -2343,9 +2299,9 @@ const HANDLERS = {
   ...DECISION_TOOLS.handlers,
 };
 
-// Explicit lists may contain scope keywords ("octopus-api@write+boards_list"); thulu-github and
-// thulu-cloud parse them the same way. A group keyword ("boards", "decisions") adds every tool of
-// the group and nothing of the ladder.
+// Explicit lists may contain scope keywords ("octopus-api@write+boards_list"), parsed the same way
+// in thulu-github and thulu-cloud. A group keyword adds the group's tools and nothing of the
+// ladder.
 function toolsForExplicit(names) {
   const allowed = new Set();
   for (const name of names) {
@@ -2362,8 +2318,6 @@ function toolsForExplicit(names) {
   return TOOLS.filter((tool) => allowed.has(tool.name));
 }
 
-// An explicit ?tools= list selects from the full surface and overrides scope, matching thulu-github
-// and thulu-browser.
 function buildServer({ scope, allowedTools = null, taskId = "", catalog = false, listOnly = false }) {
   const exposed = allowedTools ? toolsForExplicit(allowedTools) : toolsForScope(scope);
   const exposedNames = new Set(exposed.map((tool) => tool.name));
@@ -2442,9 +2396,8 @@ function buildServer({ scope, allowedTools = null, taskId = "", catalog = false,
   return server;
 }
 
-// The dashboard persists "+" (commas would be re-split by the MCP_TOOLS/label encoding),
-// mcp-config.sh converts to commas,
-// and stale agent images still send "+", which arrives decoded as a space.
+// Accept "+" and commas as separators: stale agent images still send "+", which query parsing
+// decodes as a space.
 const TOOL_LIST_SEP = /[\s,+]+/;
 
 const app = express();

@@ -101,7 +101,7 @@ const backfillDailyEstimatedSQL = `
 		AND d.workspace_id = e.workspace_id
 		AND d.estimated_cost_usd IS DISTINCT FROM e.estimated`
 
-// Runs on every start, not as a migration: a pre-33 binary after a rollback writes rollup rows
+// Runs on every start, not as a migration: an older binary run after a rollback writes rollup rows
 // without the estimated share.
 func (s *Store) backfillDailyEstimated(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, backfillDailyEstimatedSQL)

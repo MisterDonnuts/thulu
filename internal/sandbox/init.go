@@ -50,9 +50,8 @@ const (
 	initPollEveryDefault = 2 * time.Second
 	initProbeTimeoutMs   = 30_000
 	initStepTimeoutMs    = 60_000
-	// Its base64 must stay far below the per-argument limit of a docker exec.
-	initWriteChunk   = 32 << 10
-	initLogTailLines = 60
+	initWriteChunk       = 32 << 10
+	initLogTailLines     = 60
 )
 
 var initPollEvery = initPollEveryDefault
@@ -68,15 +67,13 @@ type InitRun struct {
 	Phase      string           `json:"phase,omitempty"`
 	Setup      *InitSetupReport `json:"setup,omitempty"`
 
-	container string
-	deadline  time.Time
-	timeout   time.Duration
-	startSeen bool
-	hasReady  bool
-	workdir   string
-	gen       uint64
-	// Claimed under the registry's lock so the install log gets one row and the cache one
-	// measurement per run (setup_log.go).
+	container   string
+	deadline    time.Time
+	timeout     time.Duration
+	startSeen   bool
+	hasReady    bool
+	workdir     string
+	gen         uint64
 	setupLogged bool
 	measured    bool
 }
@@ -225,8 +222,8 @@ func initWorkdir(dir, workdir string) string {
 	return path.Join(initProjectsRoot, dir, workdir)
 }
 
-// The sandbox's PID 1 (sleep, or the exec agent) reaps nothing, so a finished run stays a zombie
-// and `kill -0` alone would call it alive forever.
+// The sandbox's PID 1 reaps nothing, so a finished run stays a zombie and `kill -0` alone would call
+// it alive forever.
 //
 //i18n:ignore shell function run in the sandbox
 const initAliveFn = `alive() { s=$(sed -E 's/^.*\) (.).*$/\1/' "/proc/$1/stat" 2>/dev/null); [ -n "$s" ] && [ "$s" != Z ]; }`
@@ -256,8 +253,6 @@ const (
 	initPhaseStart   = "start"
 )
 
-// Writes its own pid first: setsid makes it the process group leader, so that pid is what a later
-// stop signals.
 func initWrapScript(dir string) string {
 	d := shellSingleQuote(initDir(dir))
 	//i18n:ignore shell script run in the sandbox
@@ -299,7 +294,6 @@ func initProbeCmd(dir, workdir string) string {
 
 // The ready command runs only once the start phase began; during the install it would judge the
 // previous run's leftovers.
-// A run without a phase file was started before phases existed and is probed as before.
 //
 //i18n:ignore shell script run in the sandbox
 const initProbeBody = `pid=$(cat "$d/pid" 2>/dev/null)
@@ -509,8 +503,6 @@ func (p initProbe) judge(hasReady bool) (state string, exitCode *int) {
 		case !hasReady:
 			return InitStateReady, &code
 		}
-		// Exited 0 but not ready: the script may have started the server in the background and
-		// returned.
 		return InitStateRunning, &code
 	}
 	if !p.alive {
@@ -670,7 +662,6 @@ func (m *Manager) writeInitFile(ctx context.Context, t *initTarget, p, data stri
 	return nil
 }
 
-// Holds the per-project lock so two init_run calls cannot interleave their stop and start.
 func (m *Manager) launchInit(ctx context.Context, t *initTarget) (InitRun, error) {
 	mu := m.initMu.Get(t.owner + "\x00" + t.proj.Dir)
 	mu.Lock()

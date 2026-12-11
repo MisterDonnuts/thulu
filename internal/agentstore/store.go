@@ -51,8 +51,6 @@ const maxBodyBytes = 1 << 20
 // The leading underscore exists for the `_base` skill.
 var nameRe = regexp.MustCompile(`^[a-z0-9_][a-z0-9_-]{0,63}$`)
 
-// "octopus" is the daemon's own data directory under the agents dir; it must never import as an
-// agent.
 var reservedOwners = map[string]struct{}{
 	"octopus": {},
 	"runs":    {},
@@ -205,9 +203,7 @@ func ValidatePath(p string) error {
 	return nil
 }
 
-// Hard reject: agent text travels in the clear to every run granted it, so a pasted key is handed
-// to
-// every agent. Credentials belong in the credential manager.
+// Agent text travels in the clear to every run granted it, so a pasted key would reach every agent.
 var secretPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`sk-ant-(api|oat)[A-Za-z0-9_\-]{10,}`),
 	regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9]{20,}\b`),

@@ -113,8 +113,6 @@ func TestServiceRestartsOnlyAFailedRunner(t *testing.T) {
 	}
 }
 
-// A stopping runner kills its runs' processes and reports them before the service manager kills
-// it; on Linux, whatever is left in the unit's cgroup dies with it.
 func TestServiceGivesTheRunnerTimeToStop(t *testing.T) {
 	var plist bytes.Buffer
 	if err := launchdPlist.Execute(&plist, struct {

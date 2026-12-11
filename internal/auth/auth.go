@@ -69,7 +69,6 @@ func APIKeyRunScope(ctx context.Context) RunScope {
 	return v.scope
 }
 
-// Empty for per-run keys stored before workspaces were recorded; resolve those from their task.
 func APIKeyWorkspace(ctx context.Context) string {
 	v, _ := ctx.Value(apiKeyContextKey{}).(apiKeyAuth) //nolint:errcheck // type assertion ok-idiom; zero value is the safe default
 	return v.workspaceID
@@ -149,8 +148,6 @@ func MiddlewareWithStoreAndPublic(store *UserStore, isPublic func(string) bool, 
 
 func serveOctKeyAuth(store *UserStore, keyRL *middleware.RateLimiter, candidate string, next http.Handler, w http.ResponseWriter, r *http.Request) {
 	if info := store.LookupAPIKeyInfo(r.Context(), candidate); info != nil {
-		// Limited after the lookup, by key id: unknown keys get no bucket (the per-IP limiter
-		// handles guessing).
 		if ok, retryAfter := keyRL.Allow(info.ID); !ok {
 			middleware.WriteRateLimited(w, r, retryAfter)
 			return

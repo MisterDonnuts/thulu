@@ -15,32 +15,21 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// A stage's last pass is what its latest finished run saw: the commit and tree of each repository
-// once the run's work was committed, and how it ended. The heads travel in the run's
-// agent_run_finished payload, so a pass needs no table of its own. A stage reads its own last pass
-// to review only what changed since, and the flow reads every control column's pass to tell
-// whether it saw the code the task now has (recheckTarget).
-
-// RepoHead is one repository's branch at the end of a run, by project id in a heads map.
 type RepoHead struct {
 	Commit string `json:"commit"`
-	// Two commits with the same tree are the same code.
-	Tree string `json:"tree,omitempty"`
+	Tree   string `json:"tree,omitempty"`
 }
 
-// StagePass is a stage's latest finished run.
 type StagePass struct {
-	Stage    Stage     `json:"stage"`
-	Agent    string    `json:"agent"`
-	Instance string    `json:"instance"`
-	At       time.Time `json:"at"`
-	Exit     int       `json:"exit"`
-	// Empty when the run could not read its branches (a runner from before heads, no project).
-	Heads map[string]RepoHead `json:"heads,omitempty"`
-	// The stage agent's own verdict for that run, when it wrote one.
-	Verdict  string `json:"verdict,omitempty"`
-	Headline string `json:"headline,omitempty"`
-	Next     string `json:"next,omitempty"`
+	Stage    Stage               `json:"stage"`
+	Agent    string              `json:"agent"`
+	Instance string              `json:"instance"`
+	At       time.Time           `json:"at"`
+	Exit     int                 `json:"exit"`
+	Heads    map[string]RepoHead `json:"heads,omitempty"`
+	Verdict  string              `json:"verdict,omitempty"`
+	Headline string              `json:"headline,omitempty"`
+	Next     string              `json:"next,omitempty"`
 }
 
 type finishedPayload struct {
@@ -51,7 +40,6 @@ type finishedPayload struct {
 	Heads      map[string]RepoHead `json:"heads"`
 }
 
-// LastStagePass is the stage's latest finished run; false when it never ran.
 func (s *Store) LastStagePass(ctx context.Context, taskID string, stage Stage) (StagePass, bool) {
 	var raw string
 	var at time.Time
@@ -78,8 +66,6 @@ func (s *Store) LastStagePass(ctx context.Context, taskID string, stage Stage) (
 	return pass, true
 }
 
-// LatestHeads are the heads the task's latest finished run left: the code the task has now, as far
-// as Thulu knows. nil when no run reported them.
 func (s *Store) LatestHeads(ctx context.Context, taskID string) map[string]RepoHead {
 	var raw string
 	err := s.db.QueryRowContext(ctx, s.rb(
@@ -115,9 +101,6 @@ func (s *Store) instanceVerdict(ctx context.Context, taskID, instanceID string) 
 	return parseVerdict(body)
 }
 
-// SameCode reports whether a pass saw the code cur holds: every repository of cur has the same tree
-// (or, without trees, the same commit) in seen. known is false when either side has no heads, so the
-// caller cannot tell.
 func SameCode(seen, cur map[string]RepoHead) (same, known bool) {
 	if len(seen) == 0 || len(cur) == 0 {
 		return false, false
@@ -140,9 +123,6 @@ func SameCode(seen, cur map[string]RepoHead) (same, known bool) {
 	return true, true
 }
 
-// runHeads is what the run left on each project: the runner's report for a machine's code, else the
-// daemon's own worktree, read after commitAndPushWorktrees integrated the run. base names the commit
-// a return lane started from, by project; the diff against it comes back in returnDiff.
 func (d *Dispatcher) runHeads(ctx context.Context, t *Task, instanceID string, base map[string]string) (
 	heads map[string]RepoHead, returnDiff map[string][]runner.DiffStat, diffErr string,
 ) {
@@ -181,8 +161,6 @@ func (d *Dispatcher) runHeads(ctx context.Context, t *Task, instanceID string, b
 	return heads, returnDiff, diffErr
 }
 
-// hostHead reads a daemon-hosted worktree's head and, with a base, the diff since it. ok is false
-// when the project has no worktree here or no commit yet; diffErr says why the diff could not be read.
 func (d *Dispatcher) hostHead(ctx context.Context, pid, owner, base string) (h RepoHead, diff []runner.DiffStat, diffErr string, ok bool) {
 	wg, err := d.projects.HostWorktreeGit(ctx, pid, owner)
 	if err != nil {
@@ -193,7 +171,6 @@ func (d *Dispatcher) hostHead(ctx context.Context, pid, owner, base string) (h R
 		return RepoHead{}, nil, "", false
 	}
 	h.Commit = strings.TrimSpace(commit)
-	// A missing tree falls back to comparing commits (SameCode).
 	if tree, treeErr := wg.Exec.Output(wg.Dir, "rev-parse", "--verify", "HEAD^{tree}"); treeErr == nil {
 		h.Tree = strings.TrimSpace(tree)
 	}
@@ -207,7 +184,6 @@ func (d *Dispatcher) hostHead(ctx context.Context, pid, owner, base string) (h R
 	return h, runner.ParseNumstat(stat), "", true
 }
 
-// productionLines counts the lines a diff adds or removes outside test files.
 func productionLines(diff map[string][]runner.DiffStat) int {
 	n := 0
 	for _, files := range diff {
@@ -220,7 +196,6 @@ func productionLines(diff map[string][]runner.DiffStat) int {
 	return n
 }
 
-// runStash keeps what a runner reported about a run until the run's post-run takes it.
 type runStash[T any] struct {
 	mu    sync.Mutex
 	byRun map[string]T
@@ -243,7 +218,6 @@ func (s *runStash[T]) put(instance string, v T) {
 	}
 }
 
-// take returns the run's report and forgets it; the zero value when there is none.
 func (s *runStash[T]) take(instance string) T {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -253,9 +227,6 @@ func (s *runStash[T]) take(instance string) T {
 	return v
 }
 
-// addHeads puts what the run left on its branches into its agent_run_finished payload: the heads
-// its stage pass reads and, in a return lane, the production lines the fix changed since the lane
-// started (or why they could not be read).
 func addHeads(payload map[string]any, heads map[string]RepoHead, base map[string]string,
 	diff map[string][]runner.DiffStat, diffErr string,
 ) {
@@ -280,7 +251,6 @@ func addHeads(payload map[string]any, heads map[string]RepoHead, base map[string
 	payload["return_lines"] = productionLines(diff)
 }
 
-// stagesBetween lists the board's columns strictly between a and b, in order.
 func (d *Dispatcher) stagesBetween(t *Task, a, b Stage) []Stage {
 	var out []Stage
 	all := d.stagesFor(t).List()

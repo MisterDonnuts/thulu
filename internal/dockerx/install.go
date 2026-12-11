@@ -13,8 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// Two installs can share one engine; without this label each counted the other's sandboxes against
-// its own cap.
 const InstallLabel = "octopus.install"
 
 // Not a setting: settings travel in export bundles, and an import would copy the old install's id.

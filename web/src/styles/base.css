@@ -16,7 +16,8 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
-/* The UA [hidden] rule loses to any class that sets display; !important in this early layer beats later layers and unlayered page rules. */
+/* The UA [hidden] rule loses to any class that sets display; !important in this early layer
+   beats later layers and unlayered page rules. */
 [hidden] {
   display: none !important;
 }
@@ -116,7 +117,6 @@ select:focus-visible {
     opacity: 1;
   }
 }
-/* A folded body that just opened (lib/collapse.ts revealIn). */
 @keyframes octopus-expand-in {
   from {
     transform: translateY(-2px);

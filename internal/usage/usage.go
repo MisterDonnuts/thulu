@@ -75,9 +75,8 @@ type AgentSummary struct {
 }
 
 type Store struct {
-	db      *sql.DB
-	dataDir string
-	// Per workspace: on BYOK installs the snapshot describes one tenant's provider key.
+	db           *sql.DB
+	dataDir      string
 	rateMu       sync.Mutex
 	rateLimits   map[string]RateLimit
 	rateLimitAny *RateLimit
@@ -99,7 +98,6 @@ func (s *Store) DataDir() string { return s.dataDir }
 // Never change: the name keys the migration history, so another one would rerun every migration.
 const MigrationComponent = "usage"
 
-// A published migration never changes.
 func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 	schema := []migrate.Migration{
 		{ID: 1, SQL: `CREATE TABLE IF NOT EXISTS sessions (
@@ -195,8 +193,8 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 	}...)
 	rollup = append(rollup, attributionMigrations()...)
 
-	// The workspace backfill needs workspace_id from the schema block and must run before migration
-	// 29 rebuilds the rollup.
+	// The workspace backfill needs workspace_id from the schema block and must run before migration 29
+	// rebuilds the rollup.
 	backfill, err := workspaceBackfill(in)
 	if err != nil {
 		return nil, err
@@ -349,8 +347,6 @@ const sessionUpsertClause = `ON CONFLICT(id) DO UPDATE SET
 func (s *Store) Add(ctx context.Context, sess Session) error {
 	sess.StartedAt = sess.StartedAt.UTC()
 	sess.FinishedAt = sess.FinishedAt.UTC()
-	// Every writer (collector, orphan adoption, JSON import) goes through Add; a row stored
-	// unattributed is invisible to every tenant.
 	if sess.WorkspaceID == "" && s.workspaceOf != nil {
 		sess.WorkspaceID = s.workspaceOf(ctx, sess.TaskID, sess.ProjectID)
 	}

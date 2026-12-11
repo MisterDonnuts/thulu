@@ -11,7 +11,6 @@ import (
 // schema_migrations records this package's history under this name. Never change it.
 const MigrationComponent = "tokenopt"
 
-// A published migration never changes.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		// Migration 2 drops this table; this one stays because databases that ran it record it.

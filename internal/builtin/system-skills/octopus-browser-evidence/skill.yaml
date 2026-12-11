@@ -3,7 +3,6 @@ description: How to produce evidence of a web app with thulu-browser. Video with
 type: knowledge
 enforcement: on_demand
 requires: []
-# Bump on every change: the daemon syncs this skill at boot only when version exceeds the stored
-# one.
+# Bump on every change: the daemon syncs this skill at boot only when the version increases.
 version: 9
 mcp: thulu-browser

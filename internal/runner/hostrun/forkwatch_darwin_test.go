@@ -5,10 +5,6 @@ import (
 	"testing"
 )
 
-// hiddenEscapees leaves what an agent leaves through Claude Code's Bash tool, with macOS's own
-// binaries, whose environment the runner cannot read: a session leader that backgrounds a shell loop
-// and a perl with nohup and exits at once. $1 starts the leader: a fork (perl) or posix_spawn
-// (python, like Bun).
 const hiddenEscapees = `M="$THULU_TEST_MARK"
 body='nohup /bin/sh -c "while :; do /bin/sleep 1; done" "helper-$0-loop" >/dev/null 2>&1 &
 nohup /usr/bin/perl -e "sleep 600" "helper-$0-perl" >/dev/null 2>&1 &'

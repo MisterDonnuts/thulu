@@ -1,9 +1,6 @@
-// Accessibility scan with axe-core, WCAG 2.2 AA by default. axe finds a part of what WCAG asks
-// (contrast, names, labels, roles, structure); a clean scan does not certify a page as accessible.
-//
 // axe runs in legacy mode, inside the page only: the default mode opens a blank page in the same
-// context to merge frame results, and that page would land in the session's video and its page
-// listeners. The cost is that cross-origin iframes are not scanned.
+// context, which would land in the session's video and page listeners. Cross-origin iframes are not
+// scanned.
 
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -17,7 +14,6 @@ const require = createRequire(import.meta.url);
 export const IMPACTS = ["critical", "serious", "moderate", "minor"];
 export const DEFAULT_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 export const DEFAULT_FAIL_ON = "serious";
-// The evidence overlays are ours, not the app's.
 const OVERLAYS = ["octopus-cinema", "octopus-annotation"];
 const SETTLE_MS = 8_000;
 const MAX_TARGETS = 3;
@@ -30,7 +26,6 @@ export function axeVersion() {
   return version;
 }
 
-// axe's own source plus its messages in the session's language, when axe has them.
 function axeSource(locale) {
   const lang = String(locale || "").split("-")[0].toLowerCase();
   const key = lang && lang !== "en" ? lang : "";
@@ -47,13 +42,10 @@ function axeSource(locale) {
   return src;
 }
 
-// A node target is a CSS selector, or a list of them when the node sits inside a shadow root or an
-// iframe (one selector per boundary).
 function targetText(target) {
   return (Array.isArray(target) ? target : [target]).map((x) => (Array.isArray(x) ? x.join(" >>> ") : String(x))).join(" >>> ");
 }
 
-/** A selector Playwright can point at on the top document, or null across a shadow root or frame. */
 export function plainTarget(target) {
   const list = Array.isArray(target) ? target : [target];
   return list.length === 1 && typeof list[0] === "string" ? list[0] : null;
@@ -65,8 +57,6 @@ const rank = (impact) => {
 };
 
 /**
- * The scan in numbers: violated rules by impact, each rule with its elements, how many checks need
- * a person, and how many rules count as failing at failOn or worse.
  * @param {import('axe-core').AxeResults} results
  */
 export function summarize(results, { failOn = DEFAULT_FAIL_ON, tags = DEFAULT_TAGS } = {}) {
@@ -102,7 +92,6 @@ export function summarize(results, { failOn = DEFAULT_FAIL_ON, tags = DEFAULT_TA
 }
 
 /**
- * Scan the page as it is now, after its network goes quiet (at most 8 s).
  * @param {import('playwright').Page} page
  * @param {{ include?: string[], exclude?: string[], tags?: string[], disableRules?: string[],
  *           failOn?: string, locale?: string }} opts  locale: axe's messages (default: the caller's)
@@ -133,17 +122,14 @@ export function impactLabel(impact) {
   return t(IMPACT_KEYS[impact] ?? IMPACT_KEYS.minor);
 }
 
-/** "2 critical · 1 serious · 0 moderate · 3 minor" */
 export function describeCounts(counts) {
   return IMPACTS.map((i) => t("text.a11y_count", { count: counts[i] ?? 0, impact: impactLabel(i) })).join(" · ");
 }
 
-/** What a take's verdict expects: nothing at failOn or worse. */
 export function a11yExpected(failOn = DEFAULT_FAIL_ON) {
   return failOn === "minor" ? t("text.a11y_expected_any") : t("text.a11y_expected", { impact: impactLabel(failOn) });
 }
 
-/** What a take's verdict observed: "2 serious (label, color-contrast)" or "none". */
 export function a11yObserved(summary) {
   if (!summary.violations.length) return t("text.a11y_observed_clean");
   if (!summary.failing) return t("text.a11y_observed_none", { count: summary.violations.length });
@@ -154,7 +140,6 @@ export function a11yObserved(summary) {
   return byImpact.join("; ");
 }
 
-/** The tool's answer: counts, then each failing rule with its elements, then the caveat. */
 export function describeScan(summary) {
   const lines = [
     t("text.a11y_header", { url: summary.url, axe: summary.axe, tags: summary.tags.join(", ") }),

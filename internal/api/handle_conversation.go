@@ -57,7 +57,6 @@ func (s *Server) handleConversation(w http.ResponseWriter, r *http.Request) {
 			items = append(items, runItem(&runs[i], runs[i].ID == live))
 		}
 	}
-	// A running run has no usage row until it ends, so it is added from the task.
 	if live != "" && !seen[live] {
 		items = append(items, conversationItem{
 			Kind: "run", At: time.Now().UTC(), RunID: live,
@@ -69,8 +68,6 @@ func (s *Server) handleConversation(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, conversationResponse{Items: items, LiveRunID: live})
 }
 
-// liveRun is the task's current run while it still runs. A task waiting on a person keeps the id of
-// the run that stopped there, and that run already has its finished usage row.
 func liveRun(current string, runs []usage.Session) string {
 	for i := range runs {
 		if runs[i].ID == current && !runs[i].FinishedAt.IsZero() {
@@ -81,8 +78,7 @@ func liveRun(current string, runs []usage.Session) string {
 }
 
 func runItem(sess *usage.Session, live bool) conversationItem {
-	// Prefer AgentType: Agent is the container name, e.g. "developer-mention-<task>-<hash>-<epoch>"
-	// for mention runs.
+	// Prefer AgentType: Agent is the container name (e.g. developer-mention-<task>-<hash>-<epoch>).
 	it := conversationItem{
 		Kind: "run", At: sess.StartedAt, RunID: sess.ID,
 		Agent: sess.AgentType, Stage: sess.Stage,
@@ -108,8 +104,6 @@ func (s *Server) handleMessageToComment(w http.ResponseWriter, r *http.Request) 
 		writeErrKey(w, r, http.StatusNotFound, "api.tasks.errors.message_not_found")
 		return
 	}
-	// Only a person's own message may become their comment; it keeps the signature from the
-	// writer's credential.
 	if m.Role != task.RoleUser || m.Author == "" {
 		writeErrKey(w, r, http.StatusConflict, "api.tasks.errors.message_not_from_person")
 		return

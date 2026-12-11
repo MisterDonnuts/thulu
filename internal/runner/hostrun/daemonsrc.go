@@ -17,16 +17,13 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// A project kept by Thulu comes from the daemon's /git/ with the run's key. The runner keeps one bare
-// mirror per project and fetches into it by URL, never through a remote: the tasks sharing the mirror
-// each reach it by their own URL. Every job copies the fetched tip into a clone of its own, so two
-// jobs of one task never fight over a branch, and the agent's git config stays out of the mirror.
+// The runner fetches into one bare mirror per project by URL, never through a remote, since tasks
+// sharing the mirror reach it by their own URL. Each job works in its own clone, so jobs never
+// fight over a branch and the agent's git config stays out of the mirror.
 
 // Fetched branches land here, not in refs/heads, so nothing the agent does in its clone moves them.
 const daemonRefs = "refs/octopus/heads/"
 
-// A result that never reached the daemon waits here, under its result branch, until the next job of
-// the same root task hands it over.
 const unsentRefs = "refs/octopus/unsent/"
 
 func unsentRef(resultRef, jobID string) string {
@@ -41,8 +38,6 @@ var daemonFetchLimits = []string{"-c", "http.lowSpeedLimit=1000", "-c", "http.lo
 // same task to GitHub (agentPublishTimeout, 2 minutes); the upload comes on top.
 const resultPushTimeout = 5 * time.Minute
 
-// The identity a Thulu project's clone commits with when the machine has none: the clone is Thulu's.
-//
 //i18n:ignore a git identity, not a message
 var thuluIdentity = [][]string{{"user.name", "Thulu"}, {"user.email", "noreply@thulu.dev"}}
 
@@ -67,8 +62,6 @@ func (j *job) daemonGit(ctx context.Context, dir string, args ...string) (string
 	return gitEnv(ctx, j.gitEnv, dir, slices.Concat(daemonCredential, args)...)
 }
 
-// linkDaemonProject puts a fresh copy of the task branch (or of the default branch, for a read-only
-// run without one) at dir.
 func (j *job) linkDaemonProject(ctx context.Context, p runner.JobProject, dir string) error {
 	writable := !j.spec.ReadOnly
 	if writable {
@@ -98,9 +91,6 @@ func (j *job) linkDaemonProject(ctx context.Context, p runner.JobProject, dir st
 	return nil
 }
 
-// fetchDaemon brings the default branch and the task branch into the mirror and returns the branch the
-// job starts from. Only a read-only run may do without the task branch, and only when the daemon has
-// none: a failed listing or fetch fails the job.
 func (j *job) fetchDaemon(ctx context.Context, p runner.JobProject, mirror string) (string, error) {
 	if err := validRef(ctx, j.root, p.DefaultBranch); err != nil {
 		return "", err
@@ -154,7 +144,6 @@ func initMirror(ctx context.Context, mirror string) error {
 	return err
 }
 
-// daemonRefsAt lists the daemon's refs, so a branch it lacks is told apart from a fetch that failed.
 func (j *job) daemonRefsAt(ctx context.Context, mirror, src string, p runner.JobProject) (map[string]bool, error) {
 	fctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
@@ -171,7 +160,6 @@ func (j *job) daemonRefsAt(ctx context.Context, mirror, src string, p runner.Job
 	return refs, nil
 }
 
-// The daemon deletes a task's branch when the task ends; its copy here goes on the next fetch.
 func pruneMirror(ctx context.Context, mirror string, refs map[string]bool, p runner.JobProject) {
 	out, err := git(ctx, mirror, "for-each-ref", "--format=%(refname)", daemonRefs)
 	if err != nil {
@@ -186,9 +174,6 @@ func pruneMirror(ctx context.Context, mirror string, refs map[string]bool, p run
 	}
 }
 
-// jobClone borrows the mirror's objects instead of copying them. origin is the daemon's /git/, as in a
-// pod: the agent's own fetch, rebase and push work mid-run, and a push lands on the result branch.
-// A read-only run gets the code on a detached HEAD.
 func (j *job) jobClone(ctx context.Context, p runner.JobProject, mirror, dir, start string) error {
 	tip, err := git(ctx, mirror, "rev-parse", "--verify", daemonRefs+start+"^{commit}")
 	if err != nil {
@@ -248,8 +233,6 @@ func (j *job) pushResult(ctx context.Context, p runner.JobProject, dir string) (
 		Remote: redactRemote(j.daemonRepoURL(p))}, nil
 }
 
-// finalPush sends src from the repo at dir to the result branch, marked so the daemon integrates it
-// and leaves publishing to the column.
 func (j *job) finalPush(ctx context.Context, p runner.JobProject, dir, src string) error {
 	ctx, cancel := context.WithTimeout(ctx, resultPushTimeout)
 	defer cancel()
@@ -265,8 +248,6 @@ func saveUnsent(ctx context.Context, clone, mirror, ref string) error {
 	return err
 }
 
-// sendUnsent hands the daemon what earlier jobs of this root task could not, oldest first, before the
-// job fetches the task branch it would land on. Whatever still fails waits for the next job.
 func (j *job) sendUnsent(ctx context.Context, p runner.JobProject, mirror string) {
 	if _, err := os.Stat(filepath.Join(mirror, "HEAD")); err != nil {
 		return

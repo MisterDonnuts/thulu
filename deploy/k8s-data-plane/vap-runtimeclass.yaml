@@ -6,7 +6,7 @@ kind: ValidatingAdmissionPolicy
 metadata:
   name: octopus-enforce-sandbox-runtime
 spec:
-  failurePolicy: Fail # closed: if the policy can't be evaluated, deny.
+  failurePolicy: Fail
   matchConstraints:
     resourceRules:
       - apiGroups: [""]

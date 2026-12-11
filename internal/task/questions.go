@@ -35,8 +35,6 @@ const (
 	QuestionDeliverySteered = "steered"
 	QuestionDeliveryResumed = "resumed"
 	QuestionDeliveryThread  = "thread"
-	// Older rows only: a non-blocking question used to close with its default when the task left its
-	// stage. It now stays open with the default as provisional (Question.ProvisionalDefault).
 	QuestionDeliveryDefault = "default"
 )
 
@@ -89,30 +87,25 @@ type QuestionAnswers struct {
 }
 
 type Question struct {
-	ID         string           `json:"id"`
-	TaskID     string           `json:"task_id"`
-	CommentID  string           `json:"comment_id"`
-	RunID      string           `json:"run_id"`
-	Agent      string           `json:"agent"`
-	Stage      Stage            `json:"stage"`
-	SessionID  string           `json:"-"`
-	Kind       string           `json:"kind"`
-	Blocking   bool             `json:"blocking"`
-	Payload    QuestionPayload  `json:"payload"`
-	Status     string           `json:"status"`
-	Answers    *QuestionAnswers `json:"answers"`
-	AnsweredBy string           `json:"answered_by"`
-	AnsweredAt *time.Time       `json:"answered_at"`
-	Delivery   string           `json:"delivery"`
-	CreatedAt  time.Time        `json:"created_at"`
-	// Set on an open non-blocking question whose stage the task left: the task went on with this
-	// default, and an answer that comes later replaces it. Derived, never stored.
-	ProvisionalDefault string `json:"provisional_default,omitempty"`
+	ID                 string           `json:"id"`
+	TaskID             string           `json:"task_id"`
+	CommentID          string           `json:"comment_id"`
+	RunID              string           `json:"run_id"`
+	Agent              string           `json:"agent"`
+	Stage              Stage            `json:"stage"`
+	SessionID          string           `json:"-"`
+	Kind               string           `json:"kind"`
+	Blocking           bool             `json:"blocking"`
+	Payload            QuestionPayload  `json:"payload"`
+	Status             string           `json:"status"`
+	Answers            *QuestionAnswers `json:"answers"`
+	AnsweredBy         string           `json:"answered_by"`
+	AnsweredAt         *time.Time       `json:"answered_at"`
+	Delivery           string           `json:"delivery"`
+	CreatedAt          time.Time        `json:"created_at"`
+	ProvisionalDefault string           `json:"provisional_default,omitempty"`
 }
 
-// provisional: the task left the stage that asked q, and q never held the run, so its default is what
-// the task goes on with until somebody answers. A question with no stage (older rows) counts as the
-// current stage's.
 func (q *Question) provisional(stage Stage) bool {
 	return q.Status == QuestionOpen && !q.Blocking && q.Stage != "" && q.Stage != stage
 }
@@ -150,7 +143,6 @@ type AskTarget struct {
 	SessionID string
 }
 
-// Migration IDs 41–42 belong to questions; approvals use 43 onwards.
 var questionMigrations = []migrate.Migration{
 	{ID: 41, SQL: `CREATE TABLE IF NOT EXISTS task_questions (
 			id          TEXT PRIMARY KEY,
@@ -591,8 +583,6 @@ func (s *Store) AskQuestion(ctx context.Context, t *Task, target AskTarget, in A
 	if err != nil {
 		return nil, err
 	}
-	// A provisional question stays answerable but no longer waits on anybody: counting it would let
-	// questions the task left behind use up the cap of the stages after.
 	var perRun, open int
 	if err := tx.QueryRowContext(ctx, s.rb(
 		`SELECT count(*) FILTER (WHERE run_id = ?),
@@ -717,7 +707,6 @@ func (s *Store) setRunQuestionSession(ctx context.Context, taskID, runID, sid st
 	logx.Warn(err, "task.questions.log.set_session", "task", taskID)
 }
 
-// Questions are not a column of the task row, so nothing else publishes their changes.
 func (s *Store) notifyTask(ctx context.Context, taskID string) {
 	if s.changes == nil {
 		return
@@ -883,8 +872,6 @@ func (d *Dispatcher) deliverAnswer(ctx context.Context, taskID string, q *Questi
 		if !d.store.claimDelivery(ctx, []string{q.ID}, QuestionDeliverySteered) {
 			return
 		}
-		// Answered after the task left the stage that asked: the run that gets it may be another
-		// stage's agent, which went on with the default.
 		if q.Stage != "" && q.Stage != t.Stage {
 			q.ProvisionalDefault = q.Payload.Default
 		}
@@ -936,8 +923,6 @@ func (d *Dispatcher) steerAnswers(ctx context.Context, t *Task, qs []Question) b
 	return true
 }
 
-// Callers hold the task's question lock. Answers from a stage the task left stay in the thread:
-// resuming would hand them to another stage's agent.
 func (d *Dispatcher) resumeWithAnswers(ctx context.Context, t *Task, qs []Question) {
 	ids := questionIDs(qs)
 	if qs[0].Stage != t.Stage {
@@ -973,14 +958,10 @@ func (d *Dispatcher) CancelQuestion(ctx context.Context, t *Task, questionID, by
 	return q, nil
 }
 
-// reasonKey must be a task.questions.reply catalog key without variables.
 func (d *Dispatcher) CancelOpenQuestions(ctx context.Context, taskID, by, reasonKey string) []Question {
 	return d.cancelOpen(ctx, taskID, by, reasonKey, `WHERE task_id = ? AND status = ?`)
 }
 
-// CancelBlockingQuestions is for a move: no stage resumes a run with a blocking question's answer, but
-// a non-blocking one stays open with its default as provisional (settleQuestionsLeftBehind), and an
-// answer that comes later still reaches the agent working then.
 func (d *Dispatcher) CancelBlockingQuestions(ctx context.Context, taskID, by, reasonKey string) []Question {
 	return d.cancelOpen(ctx, taskID, by, reasonKey, `WHERE task_id = ? AND status = ? AND blocking`)
 }
@@ -1022,7 +1003,6 @@ func (d *Dispatcher) unparkIfNothingOpen(ctx context.Context, taskID string) {
 	d.settleParked(ctx, taskID)
 }
 
-// Callers hold the task's question lock.
 func (d *Dispatcher) settleParked(ctx context.Context, taskID string) {
 	t, err := d.store.Get(ctx, taskID)
 	if err != nil || t.Status != StatusAwaitingInput {
@@ -1043,8 +1023,6 @@ func (d *Dispatcher) settleParked(ctx context.Context, taskID string) {
 	d.store.claimAwaitingInput(ctx, taskID)
 }
 
-// true stops the run's end (no audit, no advance). If a resume already took the answers, that run
-// owns the stage and this end must yield.
 func (d *Dispatcher) holdForQuestions(ctx context.Context, taskID, runID string) bool {
 	defer lockQuestions(taskID)()
 	qs, err := d.store.runQuestions(ctx, taskID, runID)
@@ -1088,7 +1066,6 @@ func (d *Dispatcher) holdForQuestions(ctx context.Context, taskID, runID string)
 	return true
 }
 
-// Call at startup, after Reconcile.
 func (d *Dispatcher) ReconcileQuestions(ctx context.Context) {
 	ids, err := d.store.tasksAwaitingInput(ctx)
 	if err != nil {
@@ -1103,7 +1080,6 @@ func (d *Dispatcher) ReconcileQuestions(ctx context.Context) {
 	}
 }
 
-// Startup only: assumes no launch can be in flight.
 func (s *Store) releaseUnlaunchedResume(ctx context.Context, taskID string) {
 	_, err := s.db.ExecContext(ctx, s.rb(`UPDATE task_questions q SET delivery = ''
 		  FROM tasks t
@@ -1125,10 +1101,6 @@ func (s *Store) claimAwaitingInput(ctx context.Context, taskID string) {
 	}
 }
 
-// Called by Store.Update on every stage change, for the open questions of the stages the task
-// left. A blocking one is canceled: no stage will resume its run with the answer. A non-blocking
-// one never held the run, which went on with its default; it stays open with that default as
-// provisional, so a person can still answer and the answer reaches the agent working then.
 func (s *Store) settleQuestionsLeftBehind(ctx context.Context, t *Task) {
 	open, err := s.queryQuestions(ctx, `WHERE task_id = ? AND status = ? AND stage <> ?`,
 		t.ID, QuestionOpen, string(t.Stage))
@@ -1165,8 +1137,6 @@ func (s *Store) cancelLeftBehind(ctx context.Context, q *Question) {
 
 const provisionalNoteKey = "task.questions.reply.default_provisional"
 
-// noteProvisional says once, under the question, that the task goes on with the default and the
-// question can still be answered. Every later move finds the note and adds none.
 func (s *Store) noteProvisional(ctx context.Context, q *Question) {
 	comments, err := s.ListComments(ctx, q.TaskID)
 	if err != nil {
@@ -1184,7 +1154,6 @@ func (s *Store) noteProvisional(ctx context.Context, q *Question) {
 	s.notifyTask(ctx, q.TaskID)
 }
 
-// The API turns this into the question.canceled webhook; set at boot.
 func (s *Store) WithQuestionCancelHook(fn func(ctx context.Context, q Question)) *Store {
 	s.onQuestionCanceled = fn
 	return s

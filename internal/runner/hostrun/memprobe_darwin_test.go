@@ -27,11 +27,11 @@ func TestDarwinSamplerTakesTheLargerOfResidentAndFootprint(t *testing.T) {
 	procMemory = func(pid int) (int64, int64, error) {
 		switch pid {
 		case 10:
-			return 200, 900, nil // compressed pages: the footprint is larger
+			return 200, 900, nil
 		case 11:
-			return 600, 300, nil // shared pages: the resident size is larger
+			return 600, 300, nil
 		case 12:
-			return 0, 0, syscall.ESRCH // ended since the list
+			return 0, 0, syscall.ESRCH
 		}
 		return 0, 0, syscall.EPERM
 	}

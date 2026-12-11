@@ -8,8 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Colecciones and membership (docs/evidence.md, Collections).
-
 func (s *Server) decorateCollections(r *http.Request, cols []evidence.Collection) {
 	can := evidence.CollectionPermissions(callerRole(r), byPerson(r))
 	for i := range cols {
@@ -17,8 +15,6 @@ func (s *Server) decorateCollections(r *http.Request, cols []evidence.Collection
 	}
 }
 
-// testsService is the evidence service, or one over the store alone when the daemon runs none
-// (tests): batches are queued and wait for a runner.
 func (s *Server) testsService() *evidence.Service {
 	if s.evidenceSvc != nil {
 		return s.evidenceSvc
@@ -50,7 +46,6 @@ func (s *Server) handleListTestsCollections(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusOK, map[string]any{"collections": cols, "environments": envs})
 }
 
-// testsCollection loads a collection of the caller's workspace.
 func (s *Server) testsCollection(w http.ResponseWriter, r *http.Request) (string, *evidence.Collection, bool) {
 	ws, ok := s.evidenceWorkspace(w, r)
 	if !ok {

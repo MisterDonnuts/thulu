@@ -13,7 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A v2 board: development, then three control columns, then a person.
 func laneBoard() stagepkg.Registry {
 	return stagepkg.NewSnapshot([]types.StageInfo{
 		{ID: "backlog", Label: "Backlog", Position: 10, Initial: true},
@@ -27,7 +26,6 @@ func laneBoard() stagepkg.Registry {
 	})
 }
 
-// finished records a run's end the way postStageRun does, with the heads it left.
 func finished(t *testing.T, store *Store, tk *Task, stage Stage, instance, tree string, extra map[string]any) {
 	t.Helper()
 	payload := map[string]any{"instance_id": instance, "agent": "a-" + string(stage), "stage": string(stage), "exit": 0}
@@ -53,7 +51,6 @@ func laneMove(t *testing.T, store *Store, tk *Task, to Stage) *Task {
 	return got
 }
 
-// evidence sent the task to dev with a return lane, the way applyKickBackVerdict does.
 func laneFromEvidence(t *testing.T, d *Dispatcher, store *Store) *Task {
 	t.Helper()
 	tk := createIn(t, store, "evidence", "")
@@ -124,7 +121,6 @@ func TestReturnLaneWalksWhenTheAgentSaysItGrew(t *testing.T) {
 func TestReturnLaneWalksWhenTheFixCannotBeMeasured(t *testing.T) {
 	d, store := newStageTestDispatcher(t, laneBoard())
 	tk := laneFromEvidence(t, d, store)
-	// A runner from before heads: the run's end says nothing about its diff.
 	finished(t, store, tk, "dev", "dev-1", "", nil)
 
 	d.autoAdvanceStage(t.Context(), rowOf(t, store, tk.ID), tk.ID, "dev", auditedRun{Instance: "dev-1"})
@@ -148,7 +144,6 @@ func TestRecheckBeforeLeavingTheControlColumns(t *testing.T) {
 	d, store := newStageTestDispatcher(t, laneBoard())
 	ctx := t.Context()
 	tk := createIn(t, store, "ready", "")
-	// Review saw A; dev then changed the code (B) and went straight back to evidence.
 	finished(t, store, tk, "review", "rv-1", "A", nil)
 	finished(t, store, tk, "dev", "dev-1", "B", nil)
 	finished(t, store, tk, "evidence", "ev-1", "B", nil)
@@ -168,14 +163,11 @@ func TestRecheckBeforeLeavingTheControlColumns(t *testing.T) {
 		t.Errorf("stage_entered = %v, want via recheck", last)
 	}
 
-	// Review looks at B and says continue: back to where the task was going.
 	finished(t, store, tk, "review", "rv-2", "B", nil)
 	d.autoAdvanceStage(ctx, got, tk.ID, "review", auditedRun{Instance: "rv-2"})
 	if got := rowOf(t, store, tk.ID); got.Stage != "human" {
 		t.Fatalf("stage = %q, want human once every control column saw B", got.Stage)
 	}
-	// The task never stood in human and nothing was fixed: the note says the check passed, not
-	// that a small fix goes back.
 	var keys []string
 	for _, c := range commentsOfTask(t, store, tk.ID) {
 		keys = append(keys, c.Key)
@@ -188,7 +180,6 @@ func TestRecheckBeforeLeavingTheControlColumns(t *testing.T) {
 func TestRecheckLetsTheSameTreeThrough(t *testing.T) {
 	d, store := newStageTestDispatcher(t, laneBoard())
 	tk := createIn(t, store, "ready", "")
-	// A squash: new commit, same tree.
 	payload := func(commit string) map[string]any {
 		return map[string]any{"heads": map[string]RepoHead{"p1": {Commit: commit, Tree: "T"}}}
 	}
@@ -264,7 +255,6 @@ func asStrings(v any) []string {
 	return out
 }
 
-// The latest comment holding want; "" when none does.
 func lastCommentBefore(t *testing.T, store *Store, taskID, want string) string {
 	t.Helper()
 	full, err := store.Get(context.Background(), taskID)

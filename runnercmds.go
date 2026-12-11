@@ -13,13 +13,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner/hostrun"
 )
 
-// runnerLocal handles the runner commands that only touch this machine: `runner mcp`, `runner
-// config` and `runner doctor`. The running runner reads a change on its next job.
 func runnerLocal(fs *flag.FlagSet, config *string, args []string) error {
 	cmd, rest := args[0], args[1:]
 	if cmd == "mcp" {
-		// The verb comes before its flags (`runner mcp add NAME -url …`), so only a leading -config
-		// is read here.
 		for len(rest) > 1 && (rest[0] == "-config" || rest[0] == "--config") {
 			*config, rest = rest[1], rest[2:]
 		}
@@ -34,7 +30,6 @@ func runnerLocal(fs *flag.FlagSet, config *string, args []string) error {
 	return cli.RunnerDoctor(context.Background(), os.Stdout, *config)
 }
 
-// stringMap is a repeatable KEY=VALUE (or KEY:VALUE for headers) flag.
 type stringMap struct {
 	sep string
 	m   map[string]string
@@ -54,7 +49,6 @@ func (s *stringMap) Set(v string) error {
 	return nil
 }
 
-// runnerMCP handles `thulu runner mcp import|add|remove|list`.
 func runnerMCP(fs *flag.FlagSet, config string, args []string) error {
 	if len(args) == 0 {
 		return apperr.Invalid("main.errors.usage_runner_mcp")
@@ -112,8 +106,6 @@ func runnerMCPImport(fs *flag.FlagSet, config string, args []string) error {
 	return nil
 }
 
-// runnerMCPAdd handles `runner mcp add NAME [-url U [-type T] [-header K:V]] [-env K=V] [-- command
-// args]`. A connector ("claude.ai Slack") takes no definition: claude.ai holds it.
 func runnerMCPAdd(fs *flag.FlagSet, config string, args []string) error {
 	url := fs.String("url", "", i18n.Text("main.flags.runner_mcp_url"))
 	kind := fs.String("type", "", i18n.Text("main.flags.runner_mcp_type"))
@@ -178,8 +170,6 @@ func printMCPChange(ch hostrun.MCPChange, done string) {
 	}
 }
 
-// runnerConfig handles `thulu runner config [local-tools <mode> | allowed-tools <rules>]`. The
-// machine alone decides these; the daemon only shows them.
 func runnerConfig(config string, args []string) error {
 	if len(args) == 0 {
 		cfg, err := hostrun.LoadConfig(config)
@@ -205,7 +195,6 @@ func runnerConfig(config string, args []string) error {
 		return nil
 	case "allowed-tools":
 		var rules []string
-		// One rule per argument: a rule such as Bash(git log *) holds spaces of its own.
 		for _, a := range args[1:] {
 			if r := strings.TrimSpace(a); r != "" {
 				rules = append(rules, r)

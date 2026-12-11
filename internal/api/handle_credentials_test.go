@@ -164,9 +164,6 @@ func TestIntegration_CreateCredential_RejectsIncompletePayload(t *testing.T) {
 	}
 }
 
-// An empty introspection blanks capabilities, and a credential with no capabilities is treated as
-// capable of everything.
-// A provider outage must therefore leave the stored capabilities and state untouched.
 func TestIntegration_FailedValidationDoesNotWidenTheCredential(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)
@@ -261,8 +258,6 @@ func TestIntegration_CredentialIsWorkspaceScoped(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)
 	stubAWS(t, srv, nil)
-	// Self-registration closes after the first user, so two workspaces cannot come from two
-	// /auth/register calls.
 	owner, _ := mintWorkspaceUser(t, srv, "credowner@test.com", "CO")
 	other, _ := mintWorkspaceUser(t, srv, "credother@test.com", "CT")
 

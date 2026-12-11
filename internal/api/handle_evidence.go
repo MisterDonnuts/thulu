@@ -95,21 +95,19 @@ func (s *Server) handleListEvidenceCases(w http.ResponseWriter, r *http.Request)
 }
 
 type caseBody struct {
-	Title       string          `json:"title"`
-	Description string          `json:"description"`
-	Steps       string          `json:"steps"`
-	Expected    string          `json:"expected"`
-	Priority    string          `json:"priority"`
-	Tags        []string        `json:"tags"`
-	ProjectID   string          `json:"project_id"`
-	Take        json.RawMessage `json:"take,omitempty"`
-	// Only a signed-in person may set it, as on PATCH.
-	SafeForProd bool `json:"safe_for_prod,omitempty"`
-	// library (default) or draft.
-	State          string   `json:"state"`
-	FeatureID      string   `json:"feature_id"`
-	NewFeatureName string   `json:"new_feature_name"`
-	CollectionIDs  []string `json:"collection_ids"`
+	Title          string          `json:"title"`
+	Description    string          `json:"description"`
+	Steps          string          `json:"steps"`
+	Expected       string          `json:"expected"`
+	Priority       string          `json:"priority"`
+	Tags           []string        `json:"tags"`
+	ProjectID      string          `json:"project_id"`
+	Take           json.RawMessage `json:"take,omitempty"`
+	SafeForProd    bool            `json:"safe_for_prod,omitempty"`
+	State          string          `json:"state"`
+	FeatureID      string          `json:"feature_id"`
+	NewFeatureName string          `json:"new_feature_name"`
+	CollectionIDs  []string        `json:"collection_ids"`
 }
 
 func (s *Server) checkProject(w http.ResponseWriter, r *http.Request, ws, projectID string) bool {
@@ -177,7 +175,6 @@ func (s *Server) handleCreateEvidenceCase(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusCreated, c)
 }
 
-// caseFeature resolves feature_id (of the case's project) or creates new_feature_name.
 func (s *Server) caseFeature(r *http.Request, ws, author, projectID, featureID, newName string) (string, error) {
 	if name := strings.TrimSpace(newName); name != "" {
 		f, err := s.evidenceStore.CreateFeature(r.Context(), ws, author, evidence.Feature{ProjectID: projectID, Name: name},
@@ -239,7 +236,6 @@ func (s *Server) handleUpdateEvidenceCase(w http.ResponseWriter, r *http.Request
 	if p.ProjectID != nil && !s.checkProject(w, r, ws, *p.ProjectID) {
 		return
 	}
-	// Safe for production is a person's judgment: an agent's key cannot grant it to the case it wrote.
 	if p.SafeForProd != nil {
 		if _, ok := requirePerson(w, r, "api.evidence.labels.person_safe_for_prod"); !ok {
 			return
@@ -254,7 +250,6 @@ func (s *Server) handleUpdateEvidenceCase(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, c)
 }
 
-// A signed-in person, not an API key: only a person's judgment keeps a case safe for production.
 func byPerson(r *http.Request) bool {
 	_, ok := auth.PersonRole(r.Context())
 	return ok
@@ -398,7 +393,6 @@ func (s *Server) handleEvidenceCaseFromTask(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusCreated, c)
 }
 
-// taskTake: the newest valid take among a test case's runs; nil when none.
 func (s *Server) taskTake(ctx context.Context, runs []task.TestCaseRun) json.RawMessage {
 	sorted := append([]task.TestCaseRun(nil), runs...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].RanAt.After(sorted[j].RanAt) })
@@ -531,7 +525,6 @@ func (s *Server) handleEvidenceContext(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	role := callerRole(r)
-	// Project rows are otherwise only created on the periodic tick.
 	if err := s.evidenceStore.EnsureProjectRows(ctx, ws); err != nil {
 		writeEvidenceErr(w, r, err)
 		return
@@ -585,7 +578,6 @@ func (s *Server) handleListEvidenceEnvironments(w http.ResponseWriter, r *http.R
 		return
 	}
 	ctx := r.Context()
-	// Project rows are otherwise only created on the periodic tick.
 	if err := s.evidenceStore.EnsureProjectRows(ctx, ws); err != nil {
 		writeEvidenceErr(w, r, err)
 		return
@@ -633,7 +625,6 @@ func (s *Server) handleCreateEvidenceEnvironment(w http.ResponseWriter, r *http.
 	if !decodeBody(w, r, &in) {
 		return
 	}
-	// Schedules and deploy runs belong to collections now.
 	if in.Schedule != "" || in.OnDeploy || in.ScheduleProjectID != "" || in.ScheduleTag != "" ||
 		(in.ScheduleTZ != "" && in.ScheduleTZ != "UTC") {
 		writeEvidenceErr(w, r, apperr.Invalid("evidence.errors.schedule_in_collections"))
@@ -966,7 +957,6 @@ func (s *Server) registerEvidenceRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /evidence/batches/{id}/cancel", rr(auth.RoleDeveloper, s.handleCancelEvidenceBatch))
 	mux.HandleFunc("GET /evidence/artifacts/{id}", rr(auth.RoleViewer, s.handleServeEvidenceArtifact))
 
-	// Pruebas (docs/evidence.md, API).
 	mux.HandleFunc("GET /evidence/projects", rr(auth.RoleViewer, s.handleTestsProjects))
 	mux.HandleFunc("GET /evidence/projects/{project}/summary", rr(auth.RoleViewer, s.handleTestsSummary))
 	mux.HandleFunc("GET /evidence/projects/{project}/library", rr(auth.RoleViewer, s.handleTestsLibrary))

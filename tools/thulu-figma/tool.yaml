@@ -11,8 +11,7 @@ description: |
   images_render to look at a frame.
 type: mcp
 default_scope: read
-# requires lists Figma PAT scope names; Figma does not report a token's scopes, so Thulu never
-# checks them.
+# Figma does not report a token's scopes, so Thulu never checks `requires`.
 # internal/credentials/catalog.go is the runtime source of truth; a test checks the two agree.
 tools:
   - name: file_get

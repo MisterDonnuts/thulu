@@ -8,19 +8,14 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// DiffFile is one path a task branch changes against the merge base with the default branch.
-// Binary files count as a file with no lines.
 type DiffFile struct {
 	Path    string
 	Added   int
 	Deleted int
 }
 
-// BranchDiff is what the auditor's signals mode reads of a task branch on the daemon host.
 type BranchDiff struct {
-	Files []DiffFile
-	// The paths whose diff adds or removes a line that silences a linter, a type checker, a
-	// coverage tool or a test (SuppressionPattern).
+	Files        []DiffFile
 	Suppressions []string
 }
 
@@ -31,9 +26,6 @@ const SuppressionPattern = `eslint-disable|@ts-ignore|@ts-expect-error|@ts-noche
 	`istanbul ignore|c8 ignore|NOSONAR|nosemgrep|gitleaks:allow|@SuppressWarnings|swiftlint:disable|` + //i18n:ignore regex
 	`rubocop:disable|pragma: *no cover|prettier-ignore|\.(skip|only)\(|(^|[^A-Za-z0-9_.])(xit|xdescribe|fit|fdescribe)\(` //i18n:ignore regex
 
-// WorktreeBranchDiff reads what the task branch changes against its merge base with the default
-// branch, from the worktree on the daemon host. A project whose code lives elsewhere (a runner) has
-// no such worktree and returns the error hostWorktreeGit gives.
 func (s *Store) WorktreeBranchDiff(ctx context.Context, projectID, taskID string) (BranchDiff, error) {
 	w, err := s.hostWorktreeGit(ctx, projectID, taskID)
 	if err != nil {
@@ -73,8 +65,6 @@ func (s *Store) WorktreeBranchDiff(ctx context.Context, projectID, taskID string
 	return out, nil
 }
 
-// parseNumstat reads `git diff --numstat -z --no-renames`: "<added>\t<deleted>\t<path>" per NUL,
-// with "-" for both counts on a binary file.
 func parseNumstat(raw string) []DiffFile {
 	recs := parseNumstatRaw(raw)
 	if len(recs) == 0 {
@@ -87,7 +77,6 @@ func parseNumstat(raw string) []DiffFile {
 	return out
 }
 
-// numstatRec is one numstat record with the binary bit parseNumstat drops.
 type numstatRec struct {
 	DiffFile
 	Binary bool
@@ -112,7 +101,6 @@ func parseNumstatRaw(raw string) []numstatRec {
 	return out
 }
 
-// "-" (a binary file) and anything else that is not a count read as no lines.
 func numstatCount(v string) int {
 	n, err := strconv.Atoi(v)
 	if err != nil || n < 0 {

@@ -1,8 +1,6 @@
 #!/usr/bin/env node
-// Cost policy, not a security boundary: anything the parser does not understand, and any hook
-// error, allows the call so a bug never stalls a run.
-// After MAX_FAILURES failed octopus-delegate calls (counter written by the CLI in
-// stateDir/failures) everything is allowed.
+// Cost policy, not a security boundary: anything unparsed and any hook error allows the call. After
+// MAX_FAILURES failed octopus-delegate calls (stateDir/failures) everything is allowed.
 
 "use strict";
 
@@ -16,8 +14,8 @@ const MAX_FAILURES = 3;
 const MAX_SCAN_BYTES = 64 * 1024 * 1024;
 const GUESS_LINE_BYTES = 80;
 
-// Read renders these itself and offset/limit does not apply; octopus-delegate refuses binaries, so
-// a deny would leave no way to view them.
+// Read renders these itself and octopus-delegate refuses binaries, so a deny would leave no way to
+// view them.
 const SPECIAL_READ_EXT = new Set([
   ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".tif", ".tiff",
   ".pdf", ".ipynb",

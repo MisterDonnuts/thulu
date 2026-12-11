@@ -9,8 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// heads reads each project's branch after the run's work is committed (runner.ProjectHead). A
-// project whose tree could not be read is left out, and its stage pass carries no commit.
 func (j *job) heads(ctx context.Context) []runner.ProjectHead {
 	var out []runner.ProjectHead
 	for i := range j.spec.Projects {

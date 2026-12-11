@@ -16,8 +16,8 @@ type newCaseRig struct {
 	h     http.Handler
 	store *evidence.Store
 	ws    string
-	ana   string // owner
-	bob   string // another member
+	ana   string
+	bob   string
 	pid   string
 	env   evidence.Environment
 }
@@ -155,13 +155,10 @@ func TestNewCaseFlow(t *testing.T) {
 		strings.Contains(brief.Text, "ADMIN_PASSWORD") || !strings.Contains(brief.Text, "evidence_drop_step") {
 		t.Errorf("brief meta %v text %q", brief.Metadata, brief.Text)
 	}
-	// The brief carries the writing rules on its own: a session lost to a stop, or an agent copy
-	// without the skill, still writes to the person in plain words.
 	if !strings.Contains(brief.Text, "PASS/FAIL") || !strings.Contains(brief.Text, "Do not ask which feature") {
 		t.Errorf("brief without the plain-words rule: %q", brief.Text)
 	}
 
-	// Only the person whose chat it is sees the recording.
 	list := decode[struct {
 		Recordings []struct {
 			ID   string            `json:"id"`
@@ -184,7 +181,6 @@ func TestNewCaseFlow(t *testing.T) {
 		}
 	}
 
-	// The chat's agent: what, the account, and only the account's secrets.
 	key := rig.chatKey(t, created.Recording.ChatID)
 	w := keyRequest(t, rig.h, http.MethodGet, "/evidence/recording", key, nil, "")
 	rec := decode[struct {
@@ -203,7 +199,6 @@ func TestNewCaseFlow(t *testing.T) {
 	if w := keyRequest(t, rig.h, http.MethodGet, "/evidence/recording/secrets/QA_PASSWORD", key, nil, ""); w.Code != http.StatusOK {
 		t.Errorf("account secret = %d", w.Code)
 	}
-	// The account narrows what the brief names; the route still serves the environment's secrets.
 	if w := keyRequest(t, rig.h, http.MethodGet, "/evidence/recording/secrets/ADMIN_PASSWORD", key, nil, ""); w.Code != http.StatusOK {
 		t.Errorf("a secret outside the account = %d, want 200", w.Code)
 	}
@@ -212,7 +207,6 @@ func TestNewCaseFlow(t *testing.T) {
 		t.Errorf("a chat key opening a new case = %d, want 403", body.Code)
 	}
 
-	// The agent saves the take: the draft gets the take's title, the recording stays open.
 	take := `{"version":1,"title":"` + created.Case.Key + ` · El modo oscuro queda guardado","base_url":"https://staging.example.com","steps":[{"kind":"navigate","url":"/"}]}`
 	body, _ := json.Marshal(map[string]any{"take": json.RawMessage(take), "feature_name": "Apariencia"})
 	w = keyRequest(t, rig.h, http.MethodPut, "/evidence/recording/take", key, body, "application/json")
@@ -272,7 +266,6 @@ func TestNewCaseFlow(t *testing.T) {
 		t.Errorf("save before the replay = %d %s", w.Code, w.Body)
 	}
 
-	// The replay passes; it wrote PATCH /preferences, so production is not proposed.
 	if _, err := rig.store.StartBatch(ctx, saved.Batch.ID, "runner-test"); err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +290,6 @@ func TestNewCaseFlow(t *testing.T) {
 		t.Errorf("the agent does not see the proposal: %s", w.Body)
 	}
 
-	// An API key may not decide production safety.
 	apiKey := mintKey(t, rig.srv, rig.ws, auth.RoleOwner, auth.PermAll)
 	saveBody, _ := json.Marshal(map[string]any{"new_feature_name": "Apariencia"})
 	if w := keyRequest(t, rig.h, http.MethodPost, path+"/save", apiKey, saveBody, "application/json"); w.Code != http.StatusForbidden {
@@ -307,7 +299,7 @@ func TestNewCaseFlow(t *testing.T) {
 	for _, c := range st.Proposal.Collections {
 		switch {
 		case c.Mode == evidence.ModePick && !c.Checked && !c.Locked:
-			pick = c.ID // Smoke runs on deploys: an unsafe case is not proposed for it
+			pick = c.ID
 		case c.Mode == evidence.ModeAll && (!c.Checked || !c.Locked):
 			t.Errorf("an all-cases collection must be checked and locked: %+v", c)
 		case c.Mode == evidence.ModePick:

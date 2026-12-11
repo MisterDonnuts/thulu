@@ -170,8 +170,6 @@ func (s *Server) ownerOnlyCredential(r *http.Request, desc engineDescriptor, kin
 	return apperr.Forbidden("api.llm.errors.owner_only_kind", "kind", gated.Label, "env", OperatorWorkspaceEnv)
 }
 
-// Without this an admin could redirect the owner's stored token to another base_url, header or
-// provider without ever sending it.
 func (s *Server) ownerOnlyStored(r *http.Request, profile *secrets.LLMProfile) (int, error) {
 	if s.callerIsInstallationOwner(r) {
 		return http.StatusOK, nil

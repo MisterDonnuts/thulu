@@ -49,8 +49,7 @@ func (s *Server) handleProposeEnvMappings(w http.ResponseWriter, r *http.Request
 	s.proposeEnvMappings(w, r, env, body.Mappings, body.TaskID, body.FlagID)
 }
 
-// A run's key never holds projects:write (auth.runKeyPermissions), so agents propose here under
-// /tasks,
+// A run's key never holds projects:write (auth.runKeyPermissions), so agents propose under /tasks,
 // which gets tasks:write by the path-prefix rule. Approval stays on the project route.
 func (s *Server) handleProposeTaskEnvMappings(w http.ResponseWriter, r *http.Request) {
 	t, env, ok := s.taskEnvironment(w, r)
@@ -92,8 +91,8 @@ func (s *Server) proposeEnvMappings(w http.ResponseWriter, r *http.Request, env 
 	if !s.checkProposalLinks(w, r, taskID, flagID) {
 		return
 	}
-	// The flag is raised here because approval resolves only the flag ids stored on the mappings,
-	// and an agent's flags.yaml flag does not exist yet at propose time.
+	// Raised here because approval resolves only the flag ids stored on the mappings, and an
+	// agent's flags.yaml flag does not exist yet.
 	if flagID == "" && taskID != "" {
 		flagID = s.raiseMappingFlag(r.Context(), taskID, env, mappings, authorLabel(r))
 	}
@@ -215,8 +214,7 @@ func (s *Server) handleApproveEnvMappings(w http.ResponseWriter, r *http.Request
 }
 
 // Approval resolves stored flag ids, so an unchecked flag_id could approve another tenant's review
-// gate,
-// and an unchecked task_id could raise flags on another tenant's task.
+// gate and an unchecked task_id could raise flags on another tenant's task.
 func (s *Server) checkProposalLinks(w http.ResponseWriter, r *http.Request, taskID, flagID string) bool {
 	if taskID == "" && flagID == "" {
 		return true
@@ -242,8 +240,6 @@ func (s *Server) checkProposalLinks(w http.ResponseWriter, r *http.Request, task
 	return true
 }
 
-// Skip flags whose task the approver cannot see: rows stored before checkProposalLinks may name any
-// flag.
 func (s *Server) resolveReviewFlags(r *http.Request, flagIDs []string, by string) {
 	if s.taskStore == nil {
 		return

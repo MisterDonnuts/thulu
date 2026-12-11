@@ -6,7 +6,6 @@ import { judgedRun } from "./report.js";
 // one line, and the detail goes in note.
 export const OBSERVED_MAX = 280;
 
-/** observed cut to OBSERVED_MAX characters; note keeps the whole text when it had to be cut. */
 function observedAndNote(text) {
   const chars = [...text];
   if (chars.length <= OBSERVED_MAX) return { observed: text };
@@ -19,10 +18,6 @@ function verdictOf({ failed, unreached }) {
 }
 
 /**
- * One verdict over every check of the judged run, whatever case each names:
- * how a library run (evidence/job.js) is judged. A take with no checks at
- * all whose steps failed is blocked, since nothing it set out to prove was
- * proven.
  * @returns {"pass"|"fail"|"blocked"}
  */
 export function runVerdict(runs) {
@@ -37,12 +32,6 @@ export function runVerdict(runs) {
 }
 
 /**
- * The judged run's verdicts grouped by case, in the order the take checked
- * them. A case fails if any of its checks failed; otherwise it is blocked if a
- * failed step kept one of its planned checks from running (a replay records
- * what it meant to check in `planned`; a live take checks as it goes); it
- * passes only when every check ran and passed.
- * An observed too long for one line is cut, and the whole text goes in note.
  * @returns {{ key: string, verdict: "pass"|"fail"|"blocked", observed: string, note?: string }[]}
  */
 export function caseVerdicts(runs) {
@@ -72,9 +61,6 @@ export function caseVerdicts(runs) {
 }
 
 /**
- * Record one run per case the task has. Never throws: the files and the report
- * are already on the task, so a failure here comes back as `error` next to
- * whatever was recorded before it.
  * @param {{ video?: string, take?: string, report?: string, captures: string[] }} ids  attachment and report ids
  * @returns {Promise<{ recorded: { key: string, verdict: string }[], unknown: string[], error?: string }>}
  */

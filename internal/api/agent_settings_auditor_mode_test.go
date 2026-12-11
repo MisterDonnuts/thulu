@@ -72,7 +72,6 @@ func (r *auditorModeRig) stored() *types.AuditorSpec {
 	return a.Auditor
 }
 
-// A new agent reads "signals", and an auditor turned on without naming a mode is stored in it.
 func TestAuditorModeDefaultsToSignalsForANewAuditor(t *testing.T) {
 	r := newAuditorModeRig(t)
 	if got := r.get().AuditorMode; got != types.AuditorModeSignals {
@@ -89,8 +88,6 @@ func TestAuditorModeDefaultsToSignalsForANewAuditor(t *testing.T) {
 	}
 }
 
-// An agent stored before modes existed keeps "always", and a save that does not name the mode
-// leaves its definition as it was.
 func TestAuditorModeKeepsAlwaysOnAnExistingAuditor(t *testing.T) {
 	r := newAuditorModeRig(t)
 	ctx := context.Background()
@@ -112,7 +109,6 @@ func TestAuditorModeKeepsAlwaysOnAnExistingAuditor(t *testing.T) {
 	if spec := r.stored(); spec == nil || spec.Mode != "" {
 		t.Errorf("stored auditor = %+v, want the empty (always) mode kept", spec)
 	}
-	// The full object the web UI sends back still says always.
 	full := r.get()
 	full.Description = "edited again"
 	body, err := json.Marshal(full)
@@ -161,7 +157,6 @@ func TestAuditorModeRefusesUnknownValues(t *testing.T) {
 	}
 }
 
-// Compose labels carry signals and the budget; always stays the unlabeled default.
 func TestApplyAuditorSettingsLabelsWritesModeAndBudget(t *testing.T) {
 	base := AgentSettings{ValidStages: []string{"in_progress"}, AuditorStages: []string{"in_progress"}}
 	labels := map[string]string{}

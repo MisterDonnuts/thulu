@@ -10,9 +10,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// The column editor (web/src/lib/board-rules.ts) mirrors these rules to lock a control before the
-// save fails. Both sides judge the boards in this file; the web test checks every mirrored rule
-// has a case.
+// The column editor (web/src/lib/board-rules.ts) mirrors these rules. Both sides judge the boards in
+// this file; the web test checks every mirrored rule has a case.
 const boardRulesFixtures = "../../web/src/lib/board-rules.fixtures.json"
 
 type boardRulesFile struct {
@@ -54,8 +53,8 @@ func TestBoardRulesFixtures_DaemonAgreesWithTheEditor(t *testing.T) {
 	}
 }
 
-// A new rule in validate.go or approvals.go must land in the fixtures, mirrored in board-rules.ts,
-// or in not_mirrored with the check that covers it.
+// A new rule in validate.go or approvals.go must land in the fixtures, mirrored in board-rules.ts, or
+// in not_mirrored with the check that covers it.
 func TestBoardRulesFixtures_EveryDaemonRuleIsAccountedFor(t *testing.T) {
 	f := loadBoardRules(t)
 	known := make(map[string]bool, len(f.Cases)+len(f.NotMirrored))

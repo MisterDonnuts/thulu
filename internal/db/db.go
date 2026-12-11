@@ -15,9 +15,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Set on the connection so every query is bounded (values in ms). lockTimeout exists because
-// task.Store.Update takes a row lock,
-// and a stalled holder would otherwise hang every writer of that row with no error.
+// Values in ms. lockTimeout bounds waits on task.Store.Update's row lock: a stalled holder would
+// otherwise hang every writer of that row with no error.
 const (
 	statementTimeout = "30000"
 	lockTimeout      = "10000"
@@ -60,7 +59,6 @@ func withQueryBounds(dsn string) (string, error) {
 	return u.String(), nil
 }
 
-// Soft cap: concurrent misses may race past it by the number of goroutines in flight.
 const rebindCacheMax = 1024
 
 var (
@@ -69,8 +67,6 @@ var (
 )
 
 // Rewrites every `?`: never apply to a query with a literal `?` or to user data.
-// Capped because runtime-built queries (IN lists, filter WHERE, patch SET) make the key set
-// combinatorial.
 func Rebind(query string) string {
 	if !strings.ContainsRune(query, '?') {
 		return query

@@ -9,7 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/semver"
 )
 
-// Expand/contract is enforced from this release on.
 const EnforceFrom = "0.2.0"
 
 func Enforcing(l *Lock) bool {

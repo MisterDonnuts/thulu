@@ -227,8 +227,6 @@ func TestRoundTrip(t *testing.T) {
 	if len(comments) != 2 || comments[0].Body != "hello" || comments[1].ParentID != comments[0].ID {
 		t.Errorf("comment thread not restored: %+v", comments)
 	}
-	// Each approval keeps the thread it opened in the source, and only that one: the stage
-	// approval the import opened is replaced with its thread.
 	imported, err := dst.task.ListApprovals(ctx, "task_a")
 	must(t, err, "list approvals")
 	if len(approvalThreads) != len(imported) {

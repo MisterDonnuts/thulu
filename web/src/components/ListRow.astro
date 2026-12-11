@@ -55,8 +55,8 @@ const {
   ...rest
 } = Astro.props;
 const Tag = listRowTag({ as, href });
-// A slot a wrapper (FileRow) forwards counts as present even when empty; only count it if it
-// renders something.
+// A slot a wrapper forwards counts as present even when empty; count it only if it renders
+// something.
 const filled = async (name: string) =>
   Astro.slots.has(name) && (await Astro.slots.render(name)).trim() !== "";
 const hasActions = await filled("actions");

@@ -1,5 +1,3 @@
-// Each server's Docker build sees only its own directory, so i18n.js is copied from octopus-api,
-// not shared.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";

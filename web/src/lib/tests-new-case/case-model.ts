@@ -1,10 +1,7 @@
-// The case as the agent films it, rebuilt from the live view's events. Pure: the panel renders
-// whatever reduce() returns.
-
 import type { CasePage } from "../tests-api";
 
 export interface LiveStep {
-  index: number; // 1-based position in the take; checks share the numbering
+  index: number;
   label: string;
   kind: string;
   dropped: boolean;
@@ -12,16 +9,16 @@ export interface LiveStep {
 
 export interface LiveCheck {
   index: number;
-  step: number | null; // the step it follows
+  step: number | null;
   label: string;
-  pass: boolean | null; // null: a step view without a run
+  pass: boolean | null;
 }
 
 export interface CaseModel {
   title: string;
   steps: LiveStep[];
   checks: LiveCheck[];
-  doing: { index: number; label: string; kind: string } | null; // a step on camera that has not landed yet
+  doing: { index: number; label: string; kind: string } | null;
   filming: boolean;
 }
 
@@ -82,7 +79,6 @@ function landed(m: CaseModel, index: number): CaseModel["doing"] {
   return m.doing?.index === index ? null : m.doing;
 }
 
-// One live-view event in, the next model out. Unknown events return the model unchanged.
 export function reduce(m: CaseModel, event: string, data: unknown): CaseModel {
   const d = (data ?? {}) as Record<string, unknown>;
   switch (event) {
@@ -127,13 +123,11 @@ export function reduce(m: CaseModel, event: string, data: unknown): CaseModel {
   }
 }
 
-// The checks filmed right after a step.
 export function checksOf(m: CaseModel, stepIndex: number): LiveCheck[] {
   return m.checks.filter((c) => c.step === stepIndex);
 }
 
-// The saved take, read back from the case page: its steps and checks in the same shape. A step
-// view numbers steps 0-based; the live view numbers the take's entries 1-based.
+// Step views number steps 0-based; the live view numbers the take's entries 1-based.
 export function modelFromPage(page: CasePage): CaseModel {
   const views = page.selected?.steps ?? page.steps ?? [];
   const steps: LiveStep[] = [];

@@ -21,7 +21,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Set by internal/sandbox/kube.go; the value is the sanitized sandbox-root task id.
+// LabelSandbox is the label internal/sandbox/kube.go sets to the sanitized sandbox-root task id.
 const LabelSandbox = kubeapi.LabelSandbox
 
 func PodFinishedAt(pod *corev1.Pod) time.Time {
@@ -50,9 +50,8 @@ func PodFinishedAt(pod *corev1.Pod) time.Time {
 
 type ExitSettled func(ctx context.Context, pod ExitedPod) bool
 
-// Chat pods are skipped: the chat runtime owns them. settled must hold back pods whose exit a
-// restart lost,
-// because Reconcile replays that exit from the pod itself.
+// SweepExitedPods deletes exited non-chat pods except those settled holds back, whose lost exit
+// Reconcile replays from the pod.
 func (r *Runtime) SweepExitedPods(ctx context.Context, olderThan time.Duration, settled ExitSettled) (int, error) {
 	namespaces, err := r.ListManagedNamespaces(ctx)
 	if err != nil {
@@ -99,11 +98,8 @@ func (r *Runtime) SweepExitedPods(ctx context.Context, olderThan time.Duration, 
 	return deleted, nil
 }
 
-// SweepStrandedPods deletes agent pods that can never start: Pending for longer than olderThan
-// and mounting a PersistentVolumeClaim that no longer exists (the task's worktree claim went with
-// its teardown while the pod was still waiting). SweepExitedPods never sees them, since they never
-// ran. A pod Pending for lack of room or quota keeps its claims and is left alone. Chat pods are
-// the chat runtime's.
+// SweepStrandedPods deletes agent pods Pending longer than olderThan whose PersistentVolumeClaim no
+// longer exists.
 func (r *Runtime) SweepStrandedPods(ctx context.Context, olderThan time.Duration) (int, error) {
 	namespaces, err := r.ListManagedNamespaces(ctx)
 	if err != nil {
@@ -141,8 +137,7 @@ func (r *Runtime) SweepStrandedPods(ctx context.Context, olderThan time.Duration
 	return deleted, nil
 }
 
-// missingClaim is the first claim pod mounts that the API answers NotFound for; "" when every
-// claim exists or one could not be read.
+// missingClaim returns "" when every claim exists or one could not be read.
 func (r *Runtime) missingClaim(ctx context.Context, ns string, pod *corev1.Pod) string {
 	for i := range pod.Spec.Volumes {
 		v := &pod.Spec.Volumes[i]
@@ -160,8 +155,8 @@ func (r *Runtime) missingClaim(ctx context.Context, ns string, pod *corev1.Pod) 
 	return ""
 }
 
-// Assumes the daemon creates nothing for a tenant outside its namespaces; anything created
-// elsewhere must be deleted here too.
+// TeardownTenant deletes a workspace's tenant namespaces; anything created for a tenant elsewhere must
+// be deleted here too.
 func (r *Runtime) TeardownTenant(ctx context.Context, workspaceID string) error {
 	tenant := sanitizeDNS1123(workspaceID)
 	if tenant == "" {

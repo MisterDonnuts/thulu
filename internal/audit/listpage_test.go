@@ -6,8 +6,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/audit"
 )
 
-// created_at is truncated to the second, so these entries share one timestamp: an offset breaks
-// here, a (created_at, id) cursor does not.
 func TestAudit_CursorWalkCoversEveryEntry(t *testing.T) {
 	store, err := audit.NewStore(tempDB(t))
 	if err != nil {

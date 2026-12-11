@@ -1,14 +1,11 @@
-// Tool registry: how to find each external tool, ask its version and install it. Versions in the
-// install hints match the pins in the Thulu Makefile where Thulu itself uses the tool; the rest
-// carry a <version> placeholder because a gate must never install `latest`.
+// Install hints match the version pins in the Thulu Makefile; the rest use a <version> placeholder
+// because a gate must never install `latest`.
 
 import { localBin } from "./exec.js";
 import { firstLine } from "./util.js";
 
 const V = "<version>";
 
-// stacks: where doctor lists it ("*" = every repo). local: a project devDependency found in
-// node_modules/.bin, not on PATH.
 export const TOOLS = {
   git: { stacks: ["*"], version: ["--version"], install: "apt-get install git" },
   semgrep: { stacks: ["*"], version: ["--version"], install: "mise use -g pipx:semgrep@1.163.0", checks: ["sast"] },
@@ -44,8 +41,8 @@ export const TOOLS = {
   mutmut: { stacks: ["python"], version: ["--version"], install: "add mutmut to the project's dev dependencies", checks: ["mutation"] },
 
   cargo: { stacks: ["rust"], version: ["--version"], install: `mise use rust@${V}`, checks: ["tests", "typecheck", "lint"] },
-  // Run as cargo-<name> rather than `cargo <name>`, llvm-cov and mutants still expect their own name
-  // as the first argument and refuse a bare --version; cargo-audit takes it either way.
+  // cargo-llvm-cov and cargo-mutants run as cargo-<name> still expect their subcommand name first and
+  // refuse a bare --version.
   "cargo-llvm-cov": { stacks: ["rust"], version: ["llvm-cov", "--version"], install: `mise use -g cargo:cargo-llvm-cov@${V}`, checks: ["coverage_new"] },
   "cargo-mutants": { stacks: ["rust"], version: ["mutants", "--version"], install: `mise use -g cargo:cargo-mutants@${V}`, checks: ["mutation"] },
   "cargo-audit": { stacks: ["rust"], version: ["--version"], install: `mise use -g cargo:cargo-audit@${V}`, checks: ["deps"] },
@@ -54,19 +51,14 @@ export const TOOLS = {
   gradle: { stacks: ["java"], version: ["--version"], install: `mise use java@${V} gradle@${V}`, checks: ["tests", "typecheck"] },
 };
 
-// createToolbox wraps which/run with a version cache, so every check asks each tool once.
 export function createToolbox({ run, which, root }) {
   const versions = new Map();
   return {
-    // find returns the path of a tool on PATH, or for local tools under dir's node_modules/.bin.
     find(name, dir) {
       const spec = TOOLS[name];
       if (spec?.local) return localBin(dir || root, name, root);
       return which(name);
     },
-    // A check names a tool by what it ran ("mvn checkstyle", "cargo clippy"): the version is the
-    // binary's, asked the binary's way. Cached by path and arguments, so which check asks first
-    // does not change the answer.
     async version(name, path) {
       const spec = TOOLS[name] || TOOLS[name.split(" ")[0]];
       const key = `${path || name}\0${(spec?.version || []).join(" ")}`;
@@ -82,8 +74,6 @@ export function createToolbox({ run, which, root }) {
   };
 }
 
-// versionOf pulls the version number out of a --version banner ("golangci-lint has version
-// 2.12.2 built with..." -> "2.12.2"); a banner without one is kept as its first line.
 export function versionOf(text) {
   const line = firstLine(text, 120);
   const m = /(?:^|[^\w.]|go|v)(\d+\.\d+(?:\.\d+)?(?:[-+][\w.]+)?)\b/.exec(line);
@@ -94,8 +84,6 @@ export function installHint(name) {
   return TOOLS[name]?.install || "";
 }
 
-// doctor lists the tools that matter for the detected stacks: found with version, or missing
-// with the command that installs it.
 export async function doctor({ stacks, toolbox, projects }) {
   const want = new Set(["*", ...stacks]);
   const rows = [];

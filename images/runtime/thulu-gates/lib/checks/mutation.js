@@ -1,8 +1,3 @@
-// mutation: mutants only on the lines this diff changed (gremlins or go-mutesting, StrykerJS,
-// mutmut, cargo-mutants, PIT), under a time budget. A surviving mutant is a warning, as in
-// Google's code review; in files that match --critical the check blocks when efficacy
-// (killed / (killed + survived)) falls under mutation_min_efficacy (70). Blocking mutants go back
-// to test design, since development cannot touch locked tests.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -47,15 +42,13 @@ export function parsePit(xml) {
   return out;
 }
 
-// parseCargoMutantsMissed reads mutants.out/missed.txt: "src/lib.rs:12:5: replace f -> bool with true".
 export function parseCargoMutantsMissed(text) {
   const out = [];
   for (const m of (text || "").matchAll(/^(.+?):(\d+):\d+: (.+)$/gm)) out.push({ file: m[1], line: Number(m[2]), status: "survived", mutator: m[3] });
   return out;
 }
 
-// parseGoMutesting reads go-mutesting's output: each mutant prints its diff and then
-// PASS/FAIL "<tmp>/<file>.go.<n>". FAIL means the tests did not catch it.
+// go-mutesting prints PASS/FAIL per mutant; FAIL means the tests did not catch it.
 export function parseGoMutesting(text) {
   const out = [];
   let block = [];
@@ -124,21 +117,14 @@ export async function run(ctx) {
     }
   }
   if (failed.length) res.metrics.errors = failed;
-  // A mutation tool that crashed reads as "not measured", never as "no mutants survived". The
-  // check stays advisory, like on a timeout, so it skips instead of failing the run, and it is
-  // listed as not verified (a project profile can accept that).
   if (!ran && failed.length) {
     res.metrics.not_verified = true;
     return skip(res, failed.join("; "));
   }
   if (!ran) return missingTool(res, [...missing]);
 
-  // A mutant with no line (mutmut 2) counts only when its file is one the diff changed.
   const onDiff = mutants.filter((m) => ctx.diff.has(m.file) && (!m.line || ctx.diff.get(m.file).added.has(m.line)));
   const count = (list, s) => list.filter((m) => m.status === s).length;
-  // Efficacy is Stryker's mutation score: detected (killed or timed out) over every mutant that
-  // ran, so a mutant no test reaches counts against it. Leaving those out let a critical file with
-  // no test at all pass with no efficacy to compare.
   const score = (list) => {
     const detected = count(list, "killed") + count(list, "timeout");
     const undetected = count(list, "survived") + count(list, "no_coverage");
@@ -218,7 +204,7 @@ async function stryker(ctx, res, p, dir, files, opts) {
     const full = p.dir ? join(p.dir, f) : f;
     for (const [a, b] of ranges(ctx.diff.get(full).added)) mutate.push(`${f}:${a}-${b}`);
   }
-  // The json reporter only writes inside the project; the incremental file can go to --out.
+  // Stryker's json reporter only writes inside the project; the incremental file can go to --out.
   const raw = join(ctx.out, "raw");
   mkdirSync(raw, { recursive: true });
   const tag = p.dir ? p.dir.replace(/[^A-Za-z0-9_.-]+/g, "_") : "root";
@@ -240,11 +226,8 @@ async function stryker(ctx, res, p, dir, files, opts) {
   }
 }
 
-// What a Stryker run can leave in the project: its sandbox (kept when a run is killed), the json
-// report and the default incremental file.
 const STRYKER_LEFTOVERS = [".stryker-tmp", "reports", "reports/mutation", "reports/mutation/mutation.json", "reports/stryker-incremental.json"];
 
-// mutmut keeps its cache (2.x) or its mutated copy (3.x) in the project.
 const MUTMUT_LEFTOVERS = [".mutmut-cache", "mutants"];
 
 async function mutmut(ctx, res, p, dir, files, opts) {
@@ -262,14 +245,13 @@ async function mutmut(ctx, res, p, dir, files, opts) {
   let out;
   let lineOf = () => 0;
   try {
-    // mutmut 3 mutates every file under source_paths; the names it takes run only the mutants of
-    // the changed modules' functions and methods.
+    // mutmut 3 mutates every file under source_paths; these names limit the run to the changed
+    // modules.
     const args = v2 ? ["run", "--paths-to-mutate", py.join(",")] : ["run", ...py.flatMap((f) => [`${mutmutModule(f)}.x_*`, `${mutmutModule(f)}.x\u01c1*`])];
     const r = await exec(ctx, res, bin, args, opts);
     if (r.timedOut) return { timedOut: true };
-    // The changed files define no function mutmut can mutate (only module-level code).
     if (!v2 && r.code !== 0 && /nothing matches/.test(r.stdout + r.stderr)) return { mutants: [] };
-    // 3.x lists killed mutants only with --all; without them efficacy reads 0%.
+    // mutmut 3.x lists killed mutants only with --all; without them efficacy reads 0%.
     out = (await exec(ctx, res, bin, v2 ? ["results"] : ["results", "--all", "true"], { cwd: dir, timeoutMs: 60_000 })).stdout;
     if (r.code !== 0 && !out.trim()) return { failed: toolFailed("mutmut", r) };
     if (!v2) lineOf = mutmutLines(dir, py);
@@ -279,7 +261,6 @@ async function mutmut(ctx, res, p, dir, files, opts) {
   return { mutants: v2 ? parseMutmut2(out) : parseMutmut3(out, py, lineOf) };
 }
 
-// parseMutmut2 reads `mutmut results` of 2.x: survivors by file, with no line.
 export function parseMutmut2(out) {
   const mutants = [];
   let file = null;
@@ -296,8 +277,6 @@ export function parseMutmut2(out) {
   return mutants;
 }
 
-// mutmutModule is the module name mutmut 3 gives a project file: dots for slashes, without a
-// leading src. and without __init__.
 export function mutmutModule(file) {
   return file
     .replace(/\.py$/, "")
@@ -308,9 +287,6 @@ export function mutmutModule(file) {
 
 const MUTMUT3_STATUS = { killed: "killed", survived: "survived", "no tests": "no_coverage", timeout: "timeout" };
 
-// parseMutmut3 reads `mutmut results --all true`: "    calc.stats.x_median__mutmut_5: survived",
-// methods as "pkg.mod.xǁClassǁmethod__mutmut_2". Mutants of files the diff did not change (mutmut
-// generates them for every file, "not checked") are dropped.
 export function parseMutmut3(out, files, lineOf = () => 0) {
   const byModule = new Map(files.map((f) => [mutmutModule(f), f]));
   const mutants = [];
@@ -326,11 +302,6 @@ export function parseMutmut3(out, files, lineOf = () => 0) {
   return mutants;
 }
 
-// mutmutLines finds the source line of each mutmut 3 mutant. mutants/<file> holds the original
-// function (x_f__mutmut_orig) and every mutated copy, and mutants/<file>.spans the line range of
-// each; the first line where a copy differs from the original, counted from the def, is the
-// mutated line, at the same offset from the def in the real file. It has to run before the
-// mutants/ directory is removed. A mutant it cannot place gets line 0.
 export function mutmutLines(dir, files) {
   const byFile = new Map();
   for (const f of files) {
@@ -360,7 +331,6 @@ export function mutmutLines(dir, files) {
   };
 }
 
-// defLine is the 0-based line of the def mutmut calls x_f (a function) or xǁClassǁmethod.
 function defLine(lines, base) {
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (base.startsWith("x_")) {
@@ -383,7 +353,6 @@ function readSafe(p) {
   }
 }
 
-// toolFailed names a mutation tool that exited non-zero without leaving its results.
 function toolFailed(tool, r) {
   return t("common.tool_failed", { tool, detail: firstLine(r.stderr || r.stdout) || `exit ${r.code}` });
 }
@@ -400,8 +369,7 @@ async function cargoMutants(ctx, res, p, dir, opts) {
   if (r.timedOut) return { timedOut: true };
   const outDir = join(raw, "mutants.out");
   const read = (n) => (existsSync(join(outDir, n)) ? readFileSync(join(outDir, n), "utf8") : "");
-  // Exit 2 means missed mutants and 3 timeouts; 4 is a test suite that fails before mutating, and
-  // anything else a usage or build error.
+  // cargo-mutants: 2 means missed mutants, 3 timeouts; anything else is a failure.
   if (r.code !== 0 && r.code !== 2 && r.code !== 3) return { failed: toolFailed("cargo mutants", r) };
   const mutants = parseCargoMutantsMissed(read("missed.txt"));
   for (const m of read("caught.txt").matchAll(/^(.+?):(\d+):\d+: (.+)$/gm)) mutants.push({ file: m[1], line: Number(m[2]), status: "killed", mutator: m[3] });
@@ -419,8 +387,6 @@ async function pit(ctx, res, p, dir, files, opts) {
     .filter(Boolean)
     .map((c) => c.replace(/\//g, "."));
   const report = p.manager === "maven" ? join(dir, "target", "pit-reports", "mutations.xml") : join(dir, "build", "reports", "pitest", "mutations.xml");
-  // The report sits in the build directory from one run to the next: a run that fails before
-  // writing must not hand back the previous one.
   fresh(report);
   const r =
     p.manager === "maven"

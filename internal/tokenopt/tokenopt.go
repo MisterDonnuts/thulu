@@ -13,7 +13,6 @@ const (
 	LevelEnforce = types.TokenOptimizerEnforce
 )
 
-// 24 KiB, about 6k tokens of code. Fixed on purpose; no setting changes it.
 const DefaultThresholdBytes = 24576
 
 const (
@@ -21,19 +20,15 @@ const (
 	ReasonEngineWithoutHooks = "engine_without_hooks"
 )
 
-// Only this engine's CLI runs the hooks "enforce" relies on; other engines get "suggest".
 const HooksEngine = engine.DefaultName
 
 const (
-	// The daemon calls the provider with the profile's key; the key never reaches the pod.
 	ViaAPI = "api"
 	// The pod runs "claude -p" with the profile's subscription token: that token may only go to the
 	// Claude Code client.
 	ViaCLI = "cli"
 )
 
-// A cli worker runs claude in the run's own pod and only Claude Code's agent image ships that CLI,
-// so a cli worker serves only agents on this engine.
 const CLIEngine = engine.DefaultName
 
 const ProviderClaudeCode = "claude-code"
@@ -96,7 +91,6 @@ func Resolve(at *types.AgentType, agentEngine string, worker WorkerInfo) Resolve
 	return out
 }
 
-// An api worker never gets a credential: the daemon calls it.
 func Env(r Resolved, workerOAuth string) map[string]string {
 	if !r.On() {
 		return nil

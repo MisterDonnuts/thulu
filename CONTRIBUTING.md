@@ -71,7 +71,13 @@ PR cannot be merged if any check fails.
 
 - **Go**: follow `gofmt`/`goimports` formatting; lint errors are errors, not warnings.
 - **TypeScript/Astro**: Prettier + ESLint with zero-warning policy.
-- **Comments**: only when the _why_ is non-obvious. No `// returns the foo` comments.
+- **Comments**: the default is none. Write one only when a reader would get
+  the code wrong without it: a security boundary, a trap of an external API,
+  a coupling with another file, an ordering or compatibility constraint. One
+  to three lines about the code as it is: no history, no anecdotes, no TODOs,
+  no restating the next line. The reason for a change goes in the commit
+  message. Maintainers read every comment before each release and delete the
+  ones that don't meet this.
 
 ## Error handling
 

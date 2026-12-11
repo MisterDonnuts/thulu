@@ -23,8 +23,6 @@ const col = (id: string, extra: Partial<Stage> = {}): Stage => ({
   ...extra,
 });
 
-// The Thulu flow's shape: refinement decides the skips, verification opens the draft PR, the two
-// reviews are marked never skipped.
 const FLOW: Stage[] = [
   col("backlog", { initial: true }),
   col("refinement", { ingest_flags: true }),
@@ -51,7 +49,6 @@ const skip = (stage: string, extra: Partial<StageSkip> = {}): StageSkip => ({
 });
 
 describe("skippableReason", () => {
-  // The daemon's table (internal/stage/skippable_test.go).
   it.each([
     [{ initial: true }, "initial"],
     [{ terminal: true }, "terminal"],

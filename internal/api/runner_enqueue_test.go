@@ -17,7 +17,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// liveFixture is a runner fixture whose machine speaks the current protocol.
 func liveFixture(t *testing.T) *runnerFixture {
 	t.Helper()
 	f := newRunnerFixture(t, "ws")
@@ -42,8 +41,6 @@ func (f *runnerFixture) launch(t *testing.T, tk *task.Task, env map[string]strin
 	return j
 }
 
-// Case 17 with the machine project second and not yet in the runner's inventory: the runner that
-// maps it takes the job, which a Thulu project listed first must not hide.
 func TestJobWithAThuluProjectFirstGoesToTheRunnerThatMapsTheMachineOne(t *testing.T) {
 	t.Setenv("OCTOPUS_GIT_ALLOW_LOCAL_REMOTES", "1")
 	f := liveFixture(t)
@@ -63,8 +60,6 @@ func TestJobWithAThuluProjectFirstGoesToTheRunnerThatMapsTheMachineOne(t *testin
 	}
 }
 
-// No key travels to a machine, whatever left it in the env: every run and chat turn is queued
-// without the engine's credential, endpoint and profile vars.
 func TestMachineJobsNeverCarryAKey(t *testing.T) {
 	leaked := func() map[string]string {
 		return map[string]string{"ENGINE": engine.DefaultName, "ANTHROPIC_API_KEY": "sk-workspace",
@@ -120,8 +115,6 @@ func waitClaim(t *testing.T, f *runnerFixture) *runner.JobSpec {
 	return nil
 }
 
-// A machine that ended its turn with exit 0 but whose outputs never arrived fails the turn: a
-// success with no answer would store an empty reply and lose the engine's session.
 func TestChatTurnWhoseOutputsNeverArrivedFails(t *testing.T) {
 	f := liveFixture(t)
 	type result struct {
@@ -154,8 +147,6 @@ func TestChatTurnWhoseOutputsNeverArrivedFails(t *testing.T) {
 	}
 }
 
-// After a restart nobody waits for the chat turns the previous daemon queued: they are canceled, so
-// no machine runs one and bills its login for an answer nobody reads.
 func TestOrphanChatTurnsAreCanceledAtStart(t *testing.T) {
 	f := liveFixture(t)
 	ctx := t.Context()
@@ -189,14 +180,11 @@ func TestOrphanChatTurnsAreCanceledAtStart(t *testing.T) {
 	}
 }
 
-// A daemon restart must not cost a run that lives on a machine: the runner keeps the process and
-// keeps calling, so the new daemon adopts the job instead of calling it lost on its first settle.
 func TestRunnerRunSurvivesADaemonRestart(t *testing.T) {
 	f := liveFixture(t)
 	ctx := t.Context()
 	j := f.launch(t, &task.Task{ID: "t1", WorkspaceID: "ws"}, map[string]string{
 		"INSTANCE_ID": "dev-task-t1-in_progress-1", "ENGINE": "claude-code"})
-	// Claimed with a lease that runs out at once, as one does while the daemon is down.
 	if spec, err := f.store.Claim(ctx, f.reg.RunnerID, runner.ProtocolVersion, nil, time.Millisecond); err != nil || spec == nil || spec.ID != j.ID {
 		t.Fatalf("claim = %+v, %v", spec, err)
 	}
@@ -214,8 +202,6 @@ func TestRunnerRunSurvivesADaemonRestart(t *testing.T) {
 	}
 }
 
-// A stage run carries what the dispatcher wants read of the locked tests, an audit does not, and the
-// blobs the runner sends back reach the dispatcher with the run's report.
 func TestRunnerJobCarriesTheTestLockBothWays(t *testing.T) {
 	f := liveFixture(t)
 	ctx := t.Context()
@@ -252,7 +238,6 @@ func TestRunnerJobCarriesTheTestLockBothWays(t *testing.T) {
 	}
 }
 
-// A chat outlives its deleted task: its turn still runs on the machine, without the task's code.
 func TestChatOfADeletedTaskReadsNoCode(t *testing.T) {
 	l := &runnerLauncher{task: func(_ context.Context, id string) (*task.Task, error) {
 		return nil, apperr.Wrap(task.ErrNotFound, "task.errors.task_ref", "id", id)

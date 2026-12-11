@@ -22,8 +22,7 @@ type Collector struct {
 	httpClient *http.Client
 	targets    TargetResolver
 
-	// Purged on the collector's tick, not the janitor: the janitor only runs when Docker is present
-	// and this must also work in Kubernetes.
+	// Purged on the collector's tick: the janitor runs only when Docker is present.
 	retention time.Duration
 	lastPurge time.Time
 
@@ -92,8 +91,6 @@ var ErrNoActiveMappings error = apperr.Precondition("envmetrics.errors.no_active
 
 var ErrCollectThrottled error = apperr.RateLimited("envmetrics.errors.collect_throttled")
 
-// Every collection is billed to the environment's cloud account, and nothing changes within one
-// 5-minute bucket.
 const manualCollectCooldown = 20 * time.Second
 
 func (c *Collector) CollectNow(ctx context.Context, envID string) (int, error) {
@@ -210,8 +207,8 @@ type collectResponse struct {
 		At        string  `json:"at"`
 		Value     float64 `json:"value"`
 	} `json:"points"`
-	// Per-mapping failures only. A total failure arrives as a non-200, so an empty Points list
-	// means no data, not a rejected credential.
+	// Per-mapping failures only. A total failure arrives as a non-200, so empty Points means no data,
+	// not a rejected credential.
 	Errors []struct {
 		MappingID string `json:"mapping_id"`
 		Signal    Signal `json:"signal"`
@@ -309,8 +306,7 @@ func (c *Collector) collectEnvironment(ctx context.Context, envID string, ms []M
 }
 
 // CloudWatch returns an empty series for a counter with no events. Zeros are stored at collection
-// time, not filled on read, so a collector outage stays a gap.
-// Gauges and mappings the provider reported an error for stay absent: their value is unknown.
+// time so a collector outage stays a gap; gauges and failed mappings stay absent.
 func zeroFill(envID string, ms []Mapping, got map[string]map[time.Time]bool, backfilled map[string]bool,
 	out collectResponse, now time.Time,
 ) []Point {

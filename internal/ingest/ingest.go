@@ -90,7 +90,7 @@ func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
 func (s *Store) DB() *sql.DB { return s.db }
 
-// Never change: a database that ran these migrations under another name would run them all again.
+// Never change: the name keys the migration history.
 const MigrationComponent = "ingest"
 
 // Append only: a published migration never changes.
@@ -285,7 +285,7 @@ func (s *Store) Authenticate(ctx context.Context, rawToken, clientIP string) Aut
 	if err != nil {
 		return Auth{Reason: RejectBadToken}
 	}
-	// Redundant after the hash lookup, but kept: never compare hashes with a short-circuiting
+	// Redundant after the hash lookup; kept so hashes are never compared with a short-circuiting
 	// operator.
 	if subtle.ConstantTimeCompare([]byte(storedHash), []byte(hashToken(raw))) != 1 {
 		return Auth{Reason: RejectBadToken}

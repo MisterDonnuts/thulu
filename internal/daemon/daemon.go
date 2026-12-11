@@ -75,9 +75,8 @@ func (c Config) dataDir() string {
 func validateAuthStartup(listenAddr string) (string, error) {
 	if auth.DevMode() && listenAddr == ":8585" && !auth.DevModeContainerBind() {
 		// In a container, narrowing to loopback makes the published port unreachable, so the
-		// acknowledged container case
-		// keeps the wildcard bind and relies on a loopback-only publish (see
-		// auth.DevModeContainerEnv).
+		// acknowledged container case keeps the wildcard bind and relies on a loopback-only publish
+		// (see auth.DevModeContainerEnv).
 		listenAddr = "127.0.0.1:8585"
 	}
 	if err := auth.ValidateStartupConfig(listenAddr); err != nil {
@@ -221,8 +220,7 @@ func Run(cfg Config) error {
 	st.wireOptional(ctx, srv)
 
 	// Start the watcher only after api.New: before that the usage store cannot resolve a run's
-	// workspace,
-	// and sessions recorded without one are never visible to their tenant.
+	// workspace, and sessions recorded without one are never visible to their tenant.
 	if docker != nil {
 		startBackgroundBackfills(ctx, st.usage, w)
 		go w.Watch(ctx)
@@ -296,8 +294,7 @@ func startOperations(
 	srv.StartSetupPrewarms(ctx)
 }
 
-// Agent hours are a Cloud quota: self-hosted counts nothing. The daemon holds the singleton lease by
-// now, so no other replica counts the same pods.
+// The daemon holds the singleton lease by now, so no other replica counts the same pods.
 func startHourMeter(ctx context.Context, kubeRT *kubert.Runtime, st *stores) {
 	if st.entitle == nil || !entitlements.SaaSMode() {
 		return
@@ -392,9 +389,6 @@ func exitOnLostLease(ctx context.Context, lease *singleton.Lease) {
 
 var dbWait = db.DefaultWait
 
-// leaseOptions keeps the Kubernetes safety (a lease that cannot confirm stops the daemon so the next
-// pod takes over) and spares the Docker install, whose only daemon has nobody to hand over to: there
-// a slow database is waited out and only another daemon holding the lock stops it.
 func leaseOptions(getenv func(string) string) singleton.Options {
 	opts := singleton.Defaults
 	opts.SingleReplica = getenv("KUBERNETES_SERVICE_HOST") == ""
@@ -551,7 +545,6 @@ func evidenceMaxRunners() int {
 	return n
 }
 
-// Default off under Kubernetes: runners have not been tried there.
 func runnersEnabled() bool {
 	switch v := strings.TrimSpace(os.Getenv("OCTOPUS_RUNNERS")); {
 	case envOn(v):
@@ -688,8 +681,6 @@ func activateLicense() {
 		line = i18n.Log("licensing.log.community_edition")
 	}
 	log.Printf("[license] %s", line)
-	// SaaS mode only tightens things, so it stays on without a license; what the license adds is
-	// billing and more than one workspace.
 	if auth.SaaSMode() && !edition.Has(edition.SaaS) {
 		log.Printf("[license] %s", i18n.Log("licensing.log.saas_needs_license"))
 	}
@@ -852,7 +843,6 @@ func (st *stores) syncCatalog(ctx context.Context) {
 		return
 	}
 	if len(ids) == 0 {
-		// Dev mode without workspaces runs everything as "default" (unrestrictedWorkspace).
 		ids = []string{stage.FallbackWorkspaceID}
 	}
 	n, err := st.agentStore.AdoptLegacy(ctx, ids)
@@ -903,8 +893,7 @@ func buildSandboxManager(
 	dockerWrap := runtime
 	memoryBytes := parseSandboxMemoryEnv(os.Getenv("OCTOPUS_SANDBOX_MEMORY_BYTES"))
 	// With a shared data volume the manager must mount TypeVolume+Subpath, not bind daemon-internal
-	// paths.
-	// Keep in sync with the OCTOPUS_DATA_VOLUME wiring in internal/api/handle_tasks.go
+	// paths. Keep in sync with the OCTOPUS_DATA_VOLUME wiring in internal/api/handle_tasks.go
 	// (LaunchForStage).
 	dataVolume := strings.TrimSpace(os.Getenv("OCTOPUS_DATA_VOLUME"))
 	mgr := sandbox.NewManager(sandboxStore, settingsStore, dockerWrap, sandbox.ManagerConfig{

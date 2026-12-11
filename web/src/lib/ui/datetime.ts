@@ -231,7 +231,6 @@ function sync(p: DateParts, report: boolean): string {
   return message;
 }
 
-// "" means empty or not a date; call dateInputError() before acting on the value.
 export function readDateInput(target: string | Element | null): string {
   const p = partsOf(target);
   if (!p) return "";

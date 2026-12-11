@@ -34,8 +34,6 @@ func TestMarkCurrentRuns(t *testing.T) {
 	}
 }
 
-// A squash or a reworded commit gives the branch a new sha and the same tree: the case's run stays
-// current. A real change to the code makes it stale.
 func TestTestCaseRunStaysCurrentOnTheSameTree(t *testing.T) {
 	r := newLockRig(t)
 	ctx := t.Context()
@@ -87,8 +85,6 @@ func TestTestCaseRunStaysCurrentOnTheSameTree(t *testing.T) {
 	}
 }
 
-// A project on a runner's machine has no daemon worktree: its code is what the task's latest run
-// reported, tree included.
 func TestCodeHeadsReadsARunnerProjectFromTheLatestRun(t *testing.T) {
 	db := newTaskDB(t)
 	store, err := NewStore(db, filepath.Join(t.TempDir(), "att"))

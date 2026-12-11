@@ -10,8 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testpg"
 )
 
-// deployment_status and workflow_run reach recipes as automation events with their own fields; the
-// filter check knows every field the daemon publishes.
 func TestGithubWebhookPublishesDeploymentAndWorkflowRun(t *testing.T) {
 	configureTestGithubApp(t)
 	srv, h := newIntegrationServer(t)
@@ -87,7 +85,6 @@ func TestGithubWebhookPublishesDeploymentAndWorkflowRun(t *testing.T) {
 	}
 }
 
-// The batches the deploy hook queued ride on the event, so a recipe hands them to the release agent.
 func TestDeploymentEventCarriesTheQueuedBatches(t *testing.T) {
 	raw, _ := json.Marshal(map[string]any{"deployment": map[string]any{"id": 5, "sha": "ABC"},
 		"deployment_status": map[string]any{"state": "success", "environment": "", "target_url": "https://ci/run/1"}})
@@ -104,8 +101,6 @@ func TestDeploymentEventCarriesTheQueuedBatches(t *testing.T) {
 	}
 }
 
-// A push and a merged pull request carry the commits a release recipe keys on: the pushed head and
-// whether it landed on the default branch, and the PR's merge commit.
 func TestGithubPushAndMergedPRCarryTheirCommits(t *testing.T) {
 	configureTestGithubApp(t)
 	srv, h := newIntegrationServer(t)

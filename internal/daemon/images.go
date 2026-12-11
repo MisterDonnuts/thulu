@@ -19,27 +19,18 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/sandbox"
 )
 
-// imageCheckEvery re-reads the Docker host: an image pruned by hand, or one built after a warning,
-// shows on Infra within this long.
 const imageCheckEvery = 2 * time.Minute
 
 type imageInspector interface {
 	ImageInspectWithRaw(ctx context.Context, imageID string) (types.ImageInspect, []byte, error)
 }
 
-// configuredImage is an image the Docker install will start without being asked: the sandbox's and
-// the agent images a stored agent without its own image runs on. Fix is the command that puts it on
-// the Docker host from a Thulu checkout.
 type configuredImage struct {
 	Ref string
 	Env string
 	Fix string
 }
 
-// configuredImages lists the images the launchers resolve from the environment, by the names they
-// would ask Docker for. One that names a registry is pulled on first use, so only a local name can
-// be missing for good; OCTOPUS_BUILD_MISSING_IMAGES never builds these (it builds agent images that
-// declare a build context), so a missing one stays missing until someone builds it.
 func configuredImages(getenv func(string) string) []configuredImage {
 	registry := strings.TrimRight(strings.TrimSpace(getenv(imageref.RegistryEnv)), "/")
 	var out []configuredImage
@@ -67,9 +58,6 @@ func configuredImages(getenv func(string) string) []configuredImage {
 	return out
 }
 
-// imageCheck tells, before any run does, that an image the install is configured to start is not on
-// the Docker host. It never blocks startup: the daemon logs each missing image once and Infra lists
-// it with the command that fixes it.
 type imageCheck struct {
 	docker imageInspector
 	images []configuredImage
@@ -98,8 +86,6 @@ func (c *imageCheck) run(ctx context.Context) {
 	}
 }
 
-// check reads every configured image once. An image Docker could not be asked about keeps its last
-// answer: an unreachable Docker host is Infra's own problem, not a missing image.
 func (c *imageCheck) check(ctx context.Context) {
 	c.mu.Lock()
 	prev := slices.Clone(c.missing)
@@ -129,7 +115,6 @@ func (c *imageCheck) check(ctx context.Context) {
 	c.mu.Unlock()
 }
 
-// Problems is what Infra lists for the missing images; fresh on every call.
 func (c *imageCheck) Problems() []infra.Problem {
 	c.mu.Lock()
 	defer c.mu.Unlock()

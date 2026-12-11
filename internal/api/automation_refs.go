@@ -69,8 +69,6 @@ func (s *Server) checkTaskStepRefs(ctx context.Context, ws string, t *automation
 	return nil
 }
 
-// Without a board the stage has to be a column of some board of the workspace; the run checks it
-// against the task's own board.
 func (s *Server) checkMoveStepRefs(ws string, m *automation.MoveStep) error {
 	if m.Board == "" {
 		if err := literalRef("stage", m.Stage); err != nil || s.boards == nil {
@@ -176,9 +174,8 @@ func (s *Server) hasAgentSource() bool {
 	return s.agentSource != nil || s.agentStore != nil || s.agentCatalog != nil
 }
 
-// The engine renders templates only in text fields (title, body, fingerprint, task_id, URLs,
-// scripts, MCP args). Boards, stages, agents, projects and environments reach the task store as
-// written, so a "{{ }}" in one of them would only surface at run time as "no such board".
+// The engine renders templates only in text fields; boards, stages, agents, projects and
+// environments are used as written, so a "{{ }}" there would only fail at run time.
 func literalRef(field, v string) error {
 	if strings.Contains(v, "{{") {
 		return apperr.Invalid("api.automations.errors.ref_templated", "field", field, "value", v)

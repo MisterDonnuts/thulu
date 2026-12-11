@@ -1,9 +1,4 @@
 // lint: the repo's own linters and formatters, filtered to lines this diff added,
-// plus per-function complexity with lizard. Each tool reads the repo's config
-// (.golangci.yml, eslint config, ruff.toml/pyproject, clippy.toml), so the gate follows what the
-// team already agreed on. A finding blocks only when the change made it: when a linter or a
-// formatter flags something, the same tool runs on the base checkout (cached per base commit)
-// and what base already had is reported as pre-existing.
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,8 +40,6 @@ export async function run(ctx) {
   settle(res, { passSummary: missing.size ? t("lint.clean_partial", { missing: [...missing].join(", ") }) : t("lint.clean") });
   if (res.metrics.base_not_compared && res.blocking) res.summary = `${res.summary}; ${t("common.base_not_compared")}`;
   notePreexisting(res);
-  // A linter that could not run is an error unless something else already blocks: a warning from
-  // another linter must not hide it.
   if (res.status !== "fail" && res.metrics.errors?.length) {
     res.status = "error";
     res.summary = res.metrics.errors.join("; ");
@@ -58,8 +51,6 @@ function add(ctx, res, findings) {
   for (const f of onlyAdded(ctx, findings)) res.findings.push(f);
 }
 
-// basePath is where a changed file was at base (its old name after a rename), relative to the
-// project directory; null for a file base did not have.
 function basePath(ctx, p, file) {
   const d = ctx.diff.get(file);
   if (d && d.status === "A") return null;
@@ -67,11 +58,6 @@ function basePath(ctx, p, file) {
   return p.dir ? (old.startsWith(p.dir + "/") ? old.slice(p.dir.length + 1) : null) : old;
 }
 
-// atBase answers, per changed file, what tool said about it on the base checkout: findings for a
-// linter, {unformatted} for a formatter. Each file is cached per base commit, tool and version, so
-// a second run on the same base only asks about files it has not seen. runBase(baseDir, rels)
-// returns Map<rel, value> or null when the tool could not run there. The result maps each repo
-// path to its value (null: not at base); null when base could not be checked out or run.
 async function atBase(ctx, res, p, tool, files, runBase) {
   const version = (res._tools.find((x) => x.name === tool) || {}).version || "";
   const keyOf = (rel) => ["lint", tool, version, p.dir, rel];
@@ -107,10 +93,6 @@ async function atBase(ctx, res, p, tool, files, runBase) {
   return out;
 }
 
-// compareLines marks as pre-existing the findings on added lines that base already had in the same
-// file, with the same rule and message (counted, so a second copy of an old finding is new). all
-// holds the tool's findings over the whole of each changed file; only the ones on added lines are
-// kept. It asks base only when one of those blocks.
 async function compareLines(ctx, res, p, tool, all, runBase) {
   const keep = onlyAdded(ctx, all);
   if (keep.some((f) => f.blocking)) {
@@ -129,8 +111,6 @@ async function compareLines(ctx, res, p, tool, all, runBase) {
   for (const f of keep) res.findings.push(f);
 }
 
-// compareFormat turns the files a formatter would rewrite into findings: blocking when the file
-// was formatted at base (or is new), pre-existing when base would have been rewritten too.
 async function compareFormat(ctx, res, p, tool, rule, files, runBase) {
   if (!files.length) return;
   const base = await atBase(ctx, res, p, tool, files, runBase);
@@ -153,7 +133,6 @@ async function goLint(ctx, res, p, dir) {
     const sarifPath = join(ctx.out, "raw", `golangci-lint-${p.dir.replace(/\W+/g, "_") || "root"}.sarif`);
     mkdirSync(dirname(sarifPath), { recursive: true });
     fresh(sarifPath);
-    // golangci-lint compares with base itself: it reports only issues the diff introduced.
     const args = v2
       ? ["run", `--new-from-merge-base=${ctx.base}`, `--output.sarif.path=${sarifPath}`, "--output.text.path=stderr", "./..."]
       : ["run", `--new-from-rev=${ctx.base}`, "--out-format=sarif", "./..."];
@@ -193,7 +172,6 @@ function fixGoPath(ctx, p, f) {
   return joined;
 }
 
-// listed runs a formatter that prints the files it would rewrite, one per line.
 async function listed(ctx, res, bin, args, files, cwd) {
   const r = await exec(ctx, res, bin, [...args, ...files], { cwd });
   return r.stdout.split("\n").filter(Boolean);
@@ -311,9 +289,8 @@ async function clippy(ctx, res, p, dir) {
   return { ran: true };
 }
 
-// parseClippy reads cargo's JSON messages. With --all-targets cargo builds a library twice (the
-// lib and its test harness) and prints each diagnostic once per target, so they are kept once.
-// Paths are relative to the crate.
+// With --all-targets cargo prints each diagnostic once per target (lib and test harness), so they
+// are deduplicated. Paths are relative to the crate.
 function parseClippy(r) {
   const findings = [];
   const seen = new Set();
@@ -329,15 +306,14 @@ function parseClippy(r) {
     seen.add(key);
     findings.push({ rule: m.code?.code || "clippy", severity: m.level === "error" ? "high" : "medium", file: span.file_name, line: span.line_start, message: m.message, blocking: m.level === "error" });
   }
-  // cargo exits 101 when clippy is not installed ("no such command") or the build breaks; with no
-  // error diagnostic to show for it, that is a tool failure, not a clean lint.
+  // cargo exits 101 when clippy is missing or the build breaks; with no error diagnostic that is
+  // a tool failure, not a clean lint.
   if (r.code !== 0 && !findings.some((f) => f.blocking)) return { error: `cargo clippy: ${firstLine(r.stderr) || `exit ${r.code}`}` };
   return { findings };
 }
 
 async function cargoFmt(ctx, res, p, dir) {
   if (!projectFiles(p, (f) => f.endsWith(".rs")).length || !ctx.toolbox.find("cargo")) return {};
-  // 1 lists unformatted files; anything else (101: rustfmt not installed) is a failure.
   const unformatted = async (cwd) => {
     const r = await exec(ctx, res, "cargo", ["fmt", "--check", "--", "-l"], { cwd });
     if (r.code !== 0 && r.code !== 1) return { error: `cargo fmt: ${firstLine(r.stderr) || `exit ${r.code}`}` };
@@ -361,8 +337,6 @@ async function javaLint(ctx, res, p, dir) {
   await use(ctx, res, `${tool} checkstyle`, ctx.toolbox.find(tool));
   const r = await exec(ctx, res, bin, p.manager === "maven" ? ["-B", "checkstyle:check"] : ["checkstyleMain"], { cwd: dir });
   const found = parseCheckstyle(r.stdout + "\n" + r.stderr, r.code !== 0);
-  // A failed goal with no violation to show (the plugin did not resolve, the config did not
-  // load) is a tool failure, not a clean lint.
   if (r.code !== 0 && !found.length) {
     const why = (r.stdout + "\n" + r.stderr).split("\n").find((l) => /^\[ERROR\]/.test(l)) || r.stderr;
     return { error: `${tool} checkstyle: ${firstLine(why) || `exit ${r.code}`}` };
@@ -375,12 +349,6 @@ async function javaLint(ctx, res, p, dir) {
   return { ran: true };
 }
 
-// parseCheckstyle reads two shapes of the same violation. maven-checkstyle-plugin lists the ones
-// that count against the build as "[WARNING] src/A.java:[39,9] (indentation) Indentation: msg";
-// with consoleOutput, or under Gradle, Checkstyle itself prints "[WARN] /abs/A.java:39:9: msg
-// [Indentation]". When the plugin's list is there it wins and the console lines, the same
-// violations again, are dropped. A violation in that list blocks when the goal failed: the repo
-// set violationSeverity, and the build said these break it. Otherwise only Checkstyle errors block.
 export function parseCheckstyle(text, failed) {
   const plugin = [];
   for (const m of text.matchAll(/^\[(ERROR|WARNING|INFO)\]\s+(\S+\.(?:java|kt)):\[(\d+)(?:,\d+)?\]\s+\(([\w.-]+)\)\s+(\w+):\s*(.+)$/gm)) {
@@ -395,8 +363,7 @@ export function parseCheckstyle(text, failed) {
   return out;
 }
 
-// parseLizardCsv reads `lizard --csv`: NLOC,CCN,token,PARAM,length,location,file,function,
-// long_name,start,end.
+// lizard --csv columns: NLOC,CCN,token,PARAM,length,location,file,function,long_name,start,end.
 export function parseLizardCsv(text) {
   const out = [];
   for (const line of text.split("\n")) {
@@ -418,15 +385,10 @@ export function parseLizardCsv(text) {
 }
 
 
-// lizard runs lizard over files (relative to cwd) and returns its functions.
 async function lizard(ctx, res, bin, files, cwd) {
   return parseLizardCsv((await exec(ctx, res, bin, ["--csv", ...files], { cwd })).stdout).map((fn) => ({ ...fn, file: relTo(cwd, fn.file) }));
 }
 
-// pairFunctions finds, for each function lizard saw at head, the same function at base: same long
-// name (signature) or, failing that, same short name, and among several candidates (lizard names
-// every arrow function "(anonymous)") the one whose start line at base is closest to where the
-// head function's start maps through the diff.
 export function pairFunctions(headFns, baseFns, d) {
   const used = new Set();
   const out = new Map();
@@ -442,10 +404,6 @@ export function pairFunctions(headFns, baseFns, d) {
   return out;
 }
 
-// complexity runs lizard on the changed files at head and at base (base per file, cached per base
-// commit). A function this diff touches blocks when it is new and over the limit, or when it
-// crosses the limit; +5 or more warns. One that was over the limit at base and did not grow by 5
-// is reported as pre-existing, and one whose complexity went down never counts.
 async function complexity(ctx, res) {
   const bin = ctx.toolbox.find("lizard");
   const files = [...ctx.diff.keys()].filter((f) => langOf(f) && !isTestFile(f) && ctx.diff.get(f).addedCount);

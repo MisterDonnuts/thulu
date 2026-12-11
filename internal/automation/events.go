@@ -51,9 +51,7 @@ var githubPayloadFields = []string{
 	"task_id", "task_title", "task_stage",
 }
 
-// Must match the keys api.addGithubEventFields adds for deployment_status. evidence_batch_ids are
-// the batches the deploy hook already queued for this deployment, so a recipe hands them on instead
-// of queuing a second smoke.
+// Must match the keys api.addGithubEventFields adds for deployment_status.
 var deployPayloadFields = append(append([]string{}, githubPayloadFields...),
 	"environment", "deploy_state", "sha", "deployment_id", "target_url", "evidence_batch_ids")
 

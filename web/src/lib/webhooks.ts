@@ -63,7 +63,7 @@ export interface Delivery {
   error?: string;
   delivered: boolean;
   created_at: string;
-  // Absent from older daemons: fall back on `delivered`.
+  // Older daemons omit it: fall back on `delivered`.
   state?: "delivered" | "retrying" | "retried" | "failed";
   retryable?: boolean;
 }
@@ -81,8 +81,8 @@ export function deliveryState(d: Delivery): string {
   }
 }
 
-// Retrying while automatic retries still run, or from an earlier attempt, sends the event twice.
-// Older daemons omit `retryable`: fall back to any failed attempt.
+// Retrying while automatic retries still run sends the event twice. Older daemons omit
+// `retryable`: fall back to any failed attempt.
 export function canRetryDelivery(d: Delivery): boolean {
   return d.retryable ?? !d.delivered;
 }
@@ -149,8 +149,8 @@ export function validateWebhookForm(url: string, events: string[]): string | nul
   return null;
 }
 
-// Some endpoints sign with HMAC keyed by hex(sha256(secret)), not the secret shown,
-// so receivers following the docs cannot verify them; only rotating fixes it.
+// Legacy endpoints sign with HMAC keyed by hex(sha256(secret)), not the secret shown, so
+// receivers following the docs cannot verify them; only rotating fixes it.
 export const LEGACY_SIGNING_TITLE = t("lib.webhooks.legacy.title");
 
 export function legacySigningNote(count: number): string | null {

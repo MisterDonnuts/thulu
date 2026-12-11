@@ -13,8 +13,6 @@ import {
 const order = ["refinement", "in_progress", "testing", "review"];
 const at = (m: number) => new Date(Date.UTC(2026, 10, 20, 10, m)).toISOString();
 
-// The shape the daemon writes today: stage_entered {from,to,via,by_person} with by_person
-// as a string, and stage_verdict {agent,kick_back_to,reason,stage,verdict}. No round number.
 const entered = (m: number, from: string, to: string, byPerson = false): FlowEvent => ({
   kind: "stage_entered",
   created_at: at(m),
@@ -34,7 +32,6 @@ const events: FlowEvent[] = [
   entered(41, "testing", "in_progress"),
   entered(50, "in_progress", "testing"),
   verdict(70, "testing", "block", { reason: "needs_person" }),
-  // A comment-like event that is not part of the flow.
   { kind: "run_started", created_at: at(21), payload: { stage: "testing" } },
 ];
 
@@ -58,7 +55,6 @@ const reports: FlowReport[] = [
       needs_person: [{ ref: "TC-3" }, { ref: "TC-4" }],
     },
   },
-  // A report of another stage at the same instant must not attach to Testing.
   { id: "rep-x", kind: "stage_verdict", stage: "review", created_at: at(70), body: "x" },
 ];
 

@@ -1,7 +1,6 @@
 package shell_test
 
-// A string that is words but not a message carries `# i18n-ignore <why>` on its line or the line
-// above.
+// Words that are not a message carry `# i18n-ignore <why>` on their line or the line above.
 
 import (
 	"encoding/json"
@@ -829,9 +828,8 @@ func (g *guard) checkBlock(t *testing.T, root string, tgt target) {
 
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
-// literalShell is true when a message in the block holds a $ or a backtick:
-// a command for the reader to run, which shellcheck (SC2016) reads as an
-// expansion someone forgot to double-quote.
+// A $ or backtick in a message is a command for the reader, which shellcheck (SC2016) reads as an
+// unquoted expansion.
 func literalShell(cat catalog, keys []string) bool {
 	for _, loc := range cat.locales() {
 		for _, key := range keys {

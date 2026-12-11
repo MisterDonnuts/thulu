@@ -24,18 +24,15 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// ---- a fake process table -------------------------------------------------------------------------
-
 type sentSignal struct {
 	pid int
 	sig syscall.Signal
 }
 
 type fakeTable struct {
-	mu   sync.Mutex
-	proc map[int]procInfo
-	env  map[int][]string
-	// Processes that live through SIGTERM, and through everything.
+	mu             sync.Mutex
+	proc           map[int]procInfo
+	env            map[int][]string
 	deaf, immortal map[int]bool
 	sent           []sentSignal
 }
@@ -138,14 +135,11 @@ func shortTermWait(t *testing.T, d time.Duration) {
 	t.Cleanup(func() { termWait = old })
 }
 
-// The set follows the tree, then groups and sessions a member leads, and keeps a member its parent
-// left behind; nothing older than the run and nothing outside it joins.
 func TestTrackMembershipFollowsTheTreeGroupsAndMarkers(t *testing.T) {
 	self := os.Getpid()
 	f := newFakeTable(
 		procInfo{PID: 100, PPID: self, PGID: 100, Start: 1000, Comm: "bash"},
 		procInfo{PID: 101, PPID: 100, PGID: 100, Start: 1001, Comm: "claude"},
-		// Claude Code's Bash tool: a session of its own.
 		procInfo{PID: 102, PPID: 101, PGID: 102, SID: 102, Start: 1002, Comm: "bash"},
 		procInfo{PID: 103, PPID: 102, PGID: 102, SID: 102, Start: 1003, Comm: "node"},
 		procInfo{PID: 200, PPID: 1, PGID: 200, Start: 1005, Comm: "unrelated"},
@@ -158,12 +152,9 @@ func TestTrackMembershipFollowsTheTreeGroupsAndMarkers(t *testing.T) {
 		t.Fatalf("members = %v, want %v", got, want)
 	}
 
-	// The tool's shell exits: node goes to launchd and stays a member; a process node's group still
-	// holds joins although its leader is gone.
 	f.drop(102)
 	f.set(procInfo{PID: 103, PPID: 1, PGID: 102, SID: 102, Start: 1003, Comm: "node"})
 	f.set(procInfo{PID: 104, PPID: 1, PGID: 102, SID: 102, Start: 1010, Comm: "esbuild"})
-	// A double fork no poll saw: only its environment names the run.
 	f.set(procInfo{PID: 105, PPID: 1, PGID: 105, Start: 1011, Comm: "ng"})
 	f.env[105] = []string{"PATH=/bin", runner.RunIDEnv + "=job1"}
 	f.set(procInfo{PID: 106, PPID: 1, PGID: 106, Start: 1012, Comm: "other-run"})
@@ -182,17 +173,13 @@ func TestTrackMembershipFollowsTheTreeGroupsAndMarkers(t *testing.T) {
 	}
 }
 
-// The session leader of a `nohup cmd &` exits before any read sees it alive; while its parent has not
-// reaped it, the zombie still ties the group it left to the run, and keeps doing so once reaped.
 func TestTrackZombieLeaderTiesItsGroupToTheRun(t *testing.T) {
 	self := os.Getpid()
 	f := newFakeTable(
 		procInfo{PID: 100, PPID: self, PGID: 100, Start: 1000, Comm: "bash"},
 		procInfo{PID: 101, PPID: 100, PGID: 100, Start: 1001, Comm: "claude"},
 		procInfo{PID: 102, PPID: 101, PGID: 102, Start: 1002, Comm: "sh", Zombie: true},
-		// A platform binary: macOS hides its environment, so no marker can find it.
 		procInfo{PID: 103, PPID: 1, PGID: 102, Start: 1003, Comm: "sh"},
-		// Some other program's zombie in a group of its own.
 		procInfo{PID: 300, PPID: 1, PGID: 300, Start: 1004, Comm: "other", Zombie: true},
 		procInfo{PID: 301, PPID: 1, PGID: 300, Start: 1005, Comm: "other-child"},
 	)
@@ -209,8 +196,6 @@ func TestTrackZombieLeaderTiesItsGroupToTheRun(t *testing.T) {
 	}
 }
 
-// A member's pid that comes back for another process is never signalled, nor are the runner and
-// pid 1.
 func TestKillNeverSignalsAReusedPidOrTheRunner(t *testing.T) {
 	shortTermWait(t, 50*time.Millisecond)
 	self := os.Getpid()
@@ -222,7 +207,6 @@ func TestKillNeverSignalsAReusedPidOrTheRunner(t *testing.T) {
 	f.deaf[102] = true
 	tr := newRunTracker(f.procOS(), "job1", "run", "/runs/job1", "", 100)
 	tr.refresh(false)
-	// bash is reaped; 101 exits and its pid goes to a process of someone else's.
 	f.drop(100)
 	f.set(procInfo{PID: 101, PPID: 1, PGID: 101, Start: 5000, Comm: "stranger"})
 	f.set(procInfo{PID: self, PPID: 1, PGID: 102, Start: 1003, Comm: "runner"})
@@ -246,15 +230,11 @@ func TestKillNeverSignalsAReusedPidOrTheRunner(t *testing.T) {
 	}
 }
 
-// A record or a pid file from before the machine booted names pids and groups that may belong to
-// anyone now: the sweep signals none of them, and still removes the run's folder and record.
 func TestSweepSignalsNothingOfARunFromBeforeBoot(t *testing.T) {
 	shortTermWait(t, 50*time.Millisecond)
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	boot := time.Now().Add(-time.Hour)
 	f := newFakeTable(
-		// Since the boot, 101 led a group of someone else's and exited; 500 is left in it. 100 is
-		// someone else's process.
 		procInfo{PID: 100, PPID: 1, PGID: 100, Start: 9000, Comm: "stranger"},
 		procInfo{PID: 500, PPID: 1, PGID: 101, Start: 9001, Comm: "stranger-child"},
 	)
@@ -296,7 +276,6 @@ func TestSweepSignalsNothingOfARunFromBeforeBoot(t *testing.T) {
 	}
 }
 
-// What lives through every round comes back as a survivor, and the record keeps it.
 func TestKillReturnsTheSurvivorsAndTheRecordKeepsThem(t *testing.T) {
 	shortTermWait(t, 50*time.Millisecond)
 	f := newFakeTable(
@@ -361,10 +340,6 @@ func TestParseProcStatAndArgs(t *testing.T) {
 	}
 }
 
-// ---- real processes -------------------------------------------------------------------------------
-
-// markedProcs finds the processes a test started, by the marker in their environment and in their
-// command line.
 func markedProcs(t *testing.T, mark string) []int {
 	t.Helper()
 	found := map[int]bool{}
@@ -400,8 +375,6 @@ func markedProcs(t *testing.T, mark string) []int {
 	return pids
 }
 
-// killMarked is every real-process test's cleanup: whatever the test started dies with it, passed or
-// failed.
 func killMarked(t *testing.T, mark string) {
 	for _, pid := range markedProcs(t, mark) {
 		if pid > 1 && pid != os.Getpid() {
@@ -417,7 +390,7 @@ type killFixture struct {
 	mark     string
 	helper   string
 	r        *Runner
-	beat     atomic.Value // "ok", "cancel", "gone", "fail" or "reset"
+	beat     atomic.Value
 	finished chan runner.FinishRequest
 }
 
@@ -455,7 +428,6 @@ func newKillFixture(t *testing.T) *killFixture {
 		case "fail":
 			http.Error(w, "boom", http.StatusInternalServerError)
 		case "reset":
-			// The connection drops with no answer, as from a daemon that went away.
 			if hj, ok := w.(http.Hijacker); ok {
 				if conn, _, err := hj.Hijack(); err == nil {
 					_ = conn.Close()
@@ -490,8 +462,6 @@ func newKillFixture(t *testing.T) *killFixture {
 	return f
 }
 
-// escapees starts what an agent leaves behind: (a) a child in bash's group, (b) a double fork into a
-// session of its own, (c) a nohup'd child deaf to SIGTERM, (d) a child that keeps the output pipe.
 const escapees = `H="$HELPER"; M="$THULU_TEST_MARK"
 THULU_TEST_HELPER=sleep "$H" "helper-$M-a" >/dev/null 2>&1 &
 if command -v perl >/dev/null 2>&1; then
@@ -519,9 +489,6 @@ func (f *killFixture) job(script string) *job {
 	return j
 }
 
-// execute runs the job, ends it with end once its script says it started (nil: let it end alone),
-// and checks that it returned, that nothing it started survives, and that its folder and record are
-// gone.
 func (f *killFixture) execute(ctx context.Context, j *job, end func()) runner.FinishRequest {
 	f.t.Helper()
 	started := filepath.Join(j.root, "tmp", "started")
@@ -529,7 +496,6 @@ func (f *killFixture) execute(ctx context.Context, j *job, end func()) runner.Fi
 		go func() {
 			for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 				if _, err := os.Stat(started); err == nil {
-					// Every escapee is running by now.
 					time.Sleep(700 * time.Millisecond)
 					end()
 					return
@@ -612,7 +578,6 @@ func TestRunKillsEscapedProcessesOnEveryEnd(t *testing.T) {
 	}
 }
 
-// The middle process of a double fork exits before any poll: only the run's marker finds the server.
 func TestRunKillsInstantDoubleFork(t *testing.T) {
 	f := newKillFixture(t)
 	script := `H="$HELPER"; M="$THULU_TEST_MARK"
@@ -630,8 +595,6 @@ sleep 0.3
 	f.execute(context.Background(), f.job(script), nil)
 }
 
-// bash dies on the SIGTERM; a child of its group that ignores it, and holds no pipe, still gets the
-// SIGKILL.
 func TestKillEscalatesWhenBashExitsFirst(t *testing.T) {
 	f := newKillFixture(t)
 	script := `THULU_TEST_HELPER=ignore-term "$HELPER" "helper-$THULU_TEST_MARK-deaf" >/dev/null 2>&1 &
@@ -646,7 +609,6 @@ sleep 30
 	}
 }
 
-// An engine probe killed by its timeout takes what it started with it.
 func TestRunGroupedTimeoutKillsTheGrandchild(t *testing.T) {
 	f := newKillFixture(t)
 	pidFile := filepath.Join(t.TempDir(), "child.pid")

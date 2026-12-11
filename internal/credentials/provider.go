@@ -56,7 +56,6 @@ type ProviderSpec struct {
 	Kinds   []KindSpec `json:"kinds"`
 }
 
-// Populated in NewRegistry and read-only afterwards, so no lock is needed.
 type Registry struct {
 	byID map[string]Provider
 }
@@ -121,7 +120,6 @@ func (r *Registry) ValidatePayload(provider, kind string, payload map[string]str
 	return apperr.Invalid("credentials.errors.unknown_kind", "kind", kind, "provider", provider)
 }
 
-// Runs synchronously inside the operator's HTTP request.
 const introspectTimeout = 15 * time.Second
 
 // Every URL is a compile-time default or an operator env override; no part may come from user input

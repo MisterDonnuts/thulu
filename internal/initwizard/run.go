@@ -101,9 +101,8 @@ func (w *run) execute(ctx context.Context) error {
 	w.p.Total = 0
 	w.p.Section(0, i18n.Text("initwizard.sections.install.title"), i18n.Text("initwizard.sections.install.blurb"))
 
-	// Write the config before anything starts: the stacks refuse to interpolate without the
-	// Postgres
-	// password and socket group, even for the lone `compose up pg` the bootstrap runs.
+	// Write the config before anything starts: the stacks refuse to interpolate without the Postgres
+	// password and socket group, even for the bootstrap's lone `compose up pg`.
 	if err := w.writeConfig(); err != nil {
 		return err
 	}
@@ -113,8 +112,7 @@ func (w *run) execute(ctx context.Context) error {
 	if err := w.bootstrapDatabase(ctx); err != nil {
 		return err
 	}
-	// Revoke even when the stack fails to start: nobody holds this key and it would stay live for
-	// 90 days.
+	// Revoke even when the stack fails to start: nobody else holds this key.
 	defer w.revokeSessionKey(ctx)
 	if err := w.writeConfig(); err != nil {
 		return err
@@ -146,8 +144,6 @@ func (w *run) loadPrevious(iv *Interviewer) {
 	iv.PreviousWorkspace.Name = previous.WorkspaceName
 	iv.PreviousWorkspace.Slug = previous.WorkspaceSlug
 	iv.PreviousWorkspace.ID = previous.WorkspaceID
-	// LoadAnswers answers an empty Config when there is no file; a file the setup wrote always
-	// names its mode.
 	iv.Rerun = previous.Mode != ""
 	iv.PreviousBoard = previous.Board
 	if previous.Mode != ModeKubernetes {
@@ -170,7 +166,6 @@ func (w *run) storesCredentials() bool {
 	return w.cfg.GitToken != "" || len(w.cfg.Credentials) > 0 || w.cfg.Runner.Enabled
 }
 
-// deferAPI records the post-boot steps that could not reach the API, each with how to finish it.
 func (w *run) deferAPI(effect, finish string) {
 	if w.storesCredentials() {
 		w.cfg.Defer(i18n.Text("initwizard.deferred.git_and_llm.step"), effect, finish)
@@ -511,8 +506,6 @@ func (w *run) writeConfig() error {
 	return nil
 }
 
-// Runs before the daemon starts so OCTOPUS_OPERATOR_WORKSPACE lands in the config it boots with,
-// avoiding a second restart.
 func (w *run) bootstrapDatabase(ctx context.Context) error {
 	if w.cfg.BootstrapDSN == "" {
 		w.deferBootstrap(i18n.Text("initwizard.cli.no_bootstrap_dsn"))
@@ -580,9 +573,8 @@ func (w *run) mintKey(ctx context.Context, boot *Bootstrap, wsID string) error {
 	}
 	w.cfg.MintedKey = key
 	w.cfg.MintedKeyExpires = expires
-	// Print the key now: only its hash is stored, and if a later step fails the summary never
-	// prints,
-	// and a rerun sees a live key and refuses to mint another, locking the operator out.
+	// Print the key now: only its hash is stored, and if a later step fails a rerun sees a live key and
+	// refuses to mint another, locking the operator out.
 	w.printf("")
 	w.say("   ", "initwizard.cli.operator_key_once")
 	w.printf("")
@@ -647,8 +639,6 @@ func (w *run) prepareDocker(ctx context.Context) error {
 	return w.alignDockerGroup(ctx)
 }
 
-// A failed pull only warns: the daemon pulls the same image on that engine's first run.
-// Checkout-built stacks (no Image) have no published agent images.
 func (w *run) pullAgentImages(ctx context.Context) {
 	if w.cfg.Image == "" || w.cfg.ImageTag == "" {
 		return
@@ -698,8 +688,6 @@ func (w *run) daemonService() string {
 	return "octopus"
 }
 
-// Pull before compose so an auth failure shows next to the login hint, not as a "failed to start"
-// service buried in compose output.
 func (w *run) pullImage(ctx context.Context) error {
 	if w.cfg.Image == "" {
 		return nil
@@ -716,9 +704,6 @@ func (w *run) pullImage(ctx context.Context) error {
 	})
 }
 
-// The dev container runs as root and needs no group. The self-hosted daemon image is built during
-// `compose up`,
-// so it does not exist yet on a first run; the Postgres image sees the same socket.
 func (w *run) probeImage() string {
 	if w.cfg.Mode != ModeDocker || w.cfg.ComposeFile == devComposeFile {
 		return ""
@@ -736,9 +721,6 @@ const bundledPostgresImage = "postgres:16-alpine"
 
 var socketGID = DockerSocketGID
 
-// The image runs unprivileged and the socket is mode 660: without this GID every Docker call is
-// denied and compose restart-loops the daemon.
-// The GID varies by host (991 under Colima, 999 on most Linux), so read it, never hardcode it.
 func (w *run) alignDockerGroup(ctx context.Context) error {
 	image := w.probeImage()
 	if image == "" {

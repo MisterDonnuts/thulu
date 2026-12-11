@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Go counterpart: internal/engine/claudecode (Name "claude-code"); contract in ../engine-run.sh.
+# Go counterpart: internal/engine/claudecode; contract in ../engine-run.sh.
 
-: "${OCTOPUS_ROOT:=/workspace}" # a runner on a host points it at its run dir
+: "${OCTOPUS_ROOT:=/workspace}"
 
 ENGINE_BIN=claude
 
@@ -17,12 +17,12 @@ claude_config_dir() {
 
 claude_host_run() { [ "${OCTOPUS_HOST_RUN:-}" = "1" ]; }
 
-# Do not repoint CLAUDE_CONFIG_DIR for host runs: on macOS the login lives in the Keychain under the
-# config dir, and another dir means "Not logged in".
+# Do not repoint CLAUDE_CONFIG_DIR for host runs: on macOS the Keychain login is tied to the config
+# dir.
 claude_plugin_dir() { printf '%s/.octopus-plugin\n' "$OCTOPUS_ROOT"; }
 
-# A host run keeps credential files in its own temp dir: ~/.config is shared by every run on the
-# machine, and two runs writing the same token file would swap identities.
+# ~/.config is shared by every run on the machine; two runs writing the same token file would swap
+# identities.
 claude_private_dir() {
   if claude_host_run; then
     printf '%s/.config/octopus\n' "${OCTOPUS_TMP:-${TMPDIR:-/tmp}}"
@@ -45,10 +45,7 @@ claude_personal_login_ready() {
   done
 }
 
-# Bedrock and Vertex may run on the workload's own identity, so the switch alone passes.
 engine_auth_check() {
-  # runner_login is the CLI's own stored login on the runner's machine (Keychain on macOS); Thulu
-  # cannot see it to check it.
   if [ "${OCTOPUS_LLM_SOURCE:-}" = runner_login ]; then
     return 0
   fi
@@ -69,9 +66,7 @@ engine_auth_check() {
 }
 
 # The CLI treats a set-but-empty ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN as present, outranking
-# federation, so empty ones are unset.
-# The CLI rereads the token file on every exchange; the env copy is dropped so the agent's tools
-# don't inherit it.
+# federation. The CLI rereads the token file; the env copy is dropped so tools don't inherit it.
 claude_auth_env() {
   local v
   # On runner_login no credential var may reach the CLI: any of them outranks the stored login.
@@ -127,8 +122,7 @@ engine_skills_dir() {
   printf '%s/skills\n' "$(claude_config_dir)"
 }
 
-# Claude Code's layout: <config dir>/projects/<cwd with every non-alphanumeric char turned into
-# "-">.
+# Claude Code stores sessions in <config dir>/projects/<cwd with non-alphanumerics as "-">.
 claude_projects_dir() {
   printf '%s/projects/%s\n' "$(claude_config_dir)" "$(pwd -P | sed 's/[^A-Za-z0-9]/-/g')"
 }
@@ -141,14 +135,11 @@ claude_session_file() {
   return 1
 }
 
-# `claude --resume` needs only the transcript and its sibling dir (checked against Claude Code 2.1);
-# never export credentials or settings.
-# The newest transcript is the run's: a run container starts with empty projects and a resume
-# appends to the restored file.
+# `claude --resume` needs only the transcript and its sibling dir; never export credentials or
+# settings. A run container starts with empty projects, so the newest transcript is the run's.
 engine_session_save() {
   local dir="$1" f newest="" sid
-  # A host run shares ~/.claude with the person and every other run: only its own project dir is its
-  # session; the newest transcript elsewhere may be someone's open session.
+  # A host run shares ~/.claude with the person: only its own project dir is its session.
   if claude_host_run; then
     set -- "$(claude_projects_dir)"/*.jsonl
   else
@@ -170,7 +161,6 @@ engine_session_save() {
   printf '%s\n' "$sid" >"$dir/id"
 }
 
-# A transcript already on disk wins: in a warm chat container it is the newer copy.
 claude_session_restore() {
   local state="${SESSION_STATE_DIR:-}/state" proj
   if ! claude_session_file "$SESSION_ID" >/dev/null && [ -n "${SESSION_STATE_DIR:-}" ] &&
@@ -183,8 +173,8 @@ claude_session_restore() {
   claude_session_file "$SESSION_ID" >/dev/null
 }
 
-# Claude Code signals an impossible resume ("No conversation found") only by a first stdout line
-# that is an error result with num_turns 0.
+# Claude Code signals an impossible resume only by a first stdout line that is an error result with
+# num_turns 0.
 claude_resume_failed() {
   case "$1" in
   *'"type":"result"'*) ;;
@@ -227,10 +217,7 @@ claude_host_args() {
     CLAUDE_HOST_ARGS+=(--plugin-dir "$plugin")
   fi
   [ "${OCTOPUS_USER_SETTINGS:-}" = "1" ] || CLAUDE_HOST_ARGS+=(--setting-sources "")
-  # OCTOPUS_LOCAL_TOOLS is the runner's local_tools: thulu loads only what Thulu wires, selected adds
-  # the machine's MCPs the person listed, all loads every MCP the machine has.
   local mode="${OCTOPUS_LOCAL_TOOLS:-}"
-  # A runner from before local_tools sent only the file, which meant selected.
   [ -z "$mode" ] && [ -n "${OCTOPUS_LOCAL_MCP_CONFIG:-}" ] && mode=selected
   case "$mode" in
   all) CLAUDE_HOST_STRICT=0 ;;
@@ -238,8 +225,8 @@ claude_host_args() {
     if [ "${AUDIT_ONLY:-}" != "1" ] && [ -n "${OCTOPUS_LOCAL_MCP_CONFIG:-}" ] && [ -f "$OCTOPUS_LOCAL_MCP_CONFIG" ]; then
       CLAUDE_HOST_ARGS+=(--mcp-config "$OCTOPUS_LOCAL_MCP_CONFIG")
     fi
-    # A claude.ai connector loads only without --strict-mcp-config. The runner then names every MCP
-    # left out of the list, one per line, and a deny rule keeps each away from the agent.
+    # A claude.ai connector loads only without --strict-mcp-config; then the runner lists every
+    # MCP left out and a deny rule keeps each away from the agent.
     if [ "${OCTOPUS_LOCAL_MCP_CONNECTORS:-}" = "1" ]; then
       CLAUDE_HOST_STRICT=0
       while IFS= read -r rule; do
@@ -248,8 +235,8 @@ claude_host_args() {
     fi
     ;;
   esac
-  # With disableBypassPermissionsMode in a policy, claude rejects --dangerously-skip-permissions.
-  # dontAsk denies what the allowlist leaves out instead of waiting on a prompt nobody can answer.
+  # With disableBypassPermissionsMode in a policy, claude rejects --dangerously-skip-permissions;
+  # dontAsk denies what the allowlist leaves out instead of prompting.
   if [ "${OCTOPUS_BYPASS_DISABLED:-}" = "1" ]; then
     CLAUDE_HOST_PERM=(--permission-mode dontAsk)
     local -a allowed=()
@@ -261,32 +248,23 @@ claude_host_args() {
   return 0
 }
 
-# Tools that schedule the session to wake up later. A run's turn ends when claude exits, and nobody
-# is there to come back to: a pending wake-up keeps the process (and the run) alive with nothing to
-# do, emitting keep_alive lines until it fires. Thulu schedules work with its own automations.
+# A pending wake-up keeps claude, and the run, alive after its last turn with nothing to do.
 CLAUDE_LOOP_TOOLS=(ScheduleWakeup CronCreate CronDelete CronList RemoteTrigger)
 
-# Tools with nothing behind them in Thulu: DesignSync syncs a claude.ai design project no run has,
-# PushNotification pings the phone of whoever owns the engine login, who is not necessarily the
-# person on the task or in the chat (Thulu notifies through its own inbox).
 CLAUDE_UNUSED_TOOLS=(DesignSync PushNotification)
 
-# Denied to task runs only (stage runs, mentions, auditors). Workflow spawns a fleet of agents the
-# stage's card never planned for and nobody watches; in a chat the person asked for it and sees it.
 CLAUDE_TASK_RUN_DENY=(Workflow)
 
-# In print mode claude stops the subagents and background commands still running 10 minutes after
-# its last turn. An agent that hands work to subagents ends its turn waiting for them and writes its
-# verdict when they report back, so a review whose subagent took 17 minutes ended with no verdict
-# (2026-12-04). A task run waits for them: Thulu's run limit already ends a run that takes too long.
-# A chat keeps the CLI's default.
+# In print mode claude stops subagents still running some minutes after its last turn, so an agent
+# waiting on them never writes its verdict. Task runs wait (the run limit bounds them); chats keep
+# the default.
 claude_bg_wait() {
   [ "${ENGINE_TURN_KIND:-}" = "chat" ] && return 0
   export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-0}"
 }
 
-# --strict-mcp-config: load only this run's --mcp-config, never a .mcp.json the repository brings or
-# one in the user's settings. A runner's local_tools can lift it (claude_host_args).
+# --strict-mcp-config: load only this run's --mcp-config, never a repository's .mcp.json or the
+# user's. A runner's local_tools can lift it (claude_host_args).
 claude_cli() {
   local effort_args="" mcp_args="${MCP_CONFIG_ARGS:-}" settings
   local -a settings_args=() host_args=() strict_args=(--strict-mcp-config)
@@ -305,8 +283,7 @@ claude_cli() {
     perm_args=("${CLAUDE_HOST_PERM[@]}")
     deny_args+=(${CLAUDE_HOST_DENY[@]+"${CLAUDE_HOST_DENY[@]}"})
   fi
-  # AskUserQuestion needs a terminal and a run has none; agents ask through the octopus-api task_ask
-  # tool. CLAUDE_LOOP_TOOLS keep the process alive after its last turn; the rest, see above.
+  # AskUserQuestion needs a terminal and a run has none; agents ask through task_ask.
   # shellcheck disable=SC2086 # flag strings, word-split on purpose
   set -- "$@" -p \
     "${perm_args[@]}" \

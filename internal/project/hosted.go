@@ -31,7 +31,6 @@ const (
 	hostedMarker = "octopus-hosted"
 )
 
-// The one identity Thulu commits as, in hosted repos and in the clones it keeps.
 const (
 	commitName  = "Thulu" //i18n:ignore git author name, an identity rather than a message
 	commitEmail = "noreply@thulu.dev"
@@ -244,7 +243,6 @@ func seedHosted(ctx context.Context, bare string, up *unpacked, report *UploadRe
 // default branch moved. Never committed.
 const baseMarker = ".octopus-base"
 
-// An object name plus newline; a bigger file with this name belongs to the project.
 const maxBaseMarkerBytes = 128
 
 func takeBaseMarker(up *unpacked) string {
@@ -397,8 +395,6 @@ func mergeUpload(ctx context.Context, bare string, up *unpacked, from, head, bra
 	}
 	g := bareGit(bare)
 	if !changed {
-		// Unchanged folder: from the branch itself it brings nothing; from another branch it brings
-		// that branch's commits, so from is merged.
 		if g.Run(bare, "merge-base", "--is-ancestor", from, head) == nil {
 			return head, "", false, nil
 		}
@@ -482,7 +478,6 @@ func adoptUploadedGit(ctx context.Context, src, bare string) (branch, tip string
 	if err != nil {
 		return "", "", errNoHistory
 	}
-	// A partial or broken upload would otherwise fail at the first task.
 	fsckCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	cmd, err := g.commandContext(fsckCtx, bare, []string{"fsck", "--connectivity-only", "--no-dangling", "--no-progress"})

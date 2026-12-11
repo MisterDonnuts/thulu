@@ -6,7 +6,6 @@ import type { Board, Stage, TaskType } from "./stages";
 
 export type WorkshopKind = "agent" | "skill" | "flow";
 
-// Flows install a board; only agents and skills export to a file.
 export type ExportKind = Exclude<WorkshopKind, "flow">;
 
 export type WorkshopStatus = "available" | "installed" | "update" | "changed" | "reserved";
@@ -30,7 +29,6 @@ export interface WorkshopEntry {
   image?: string;
   engine?: string;
   model?: string;
-  // Flows: the agents it assigns and the boards installed from it, oldest first.
   agents?: string[];
   boards?: string[];
 }
@@ -41,7 +39,6 @@ export interface WorkshopFile {
   encoding?: "base64";
 }
 
-// A flow's board as it installs, in the reader's locale.
 export interface FlowView {
   max_kick_backs?: number;
   stages: Stage[];
@@ -143,7 +140,6 @@ export function planWorkshop(
   return api.post<Plan>("/workshop/plan", { ...input, ...choices });
 }
 
-// flowDefault makes the board a flow installs the workspace's default board.
 export function applyWorkshop(
   input: PlanInput,
   choices: Choices,
@@ -195,7 +191,7 @@ export function updateBadgeHTML(): string {
   });
 }
 
-// Count.astro draws the count with these props and paintUpdates() repaints it; keep both in sync.
+// Count.astro draws the count with these props and paintUpdates() repaints it: keep both in sync.
 export const UPDATES_COUNT: Omit<CountOptions, "id" | "attrs" | "title"> = {
   pill: true,
   tone: "accent",
@@ -291,8 +287,8 @@ export function choicesOf(plan: Plan): Choices {
   return { resolutions: resolutionsOf(plan), names: namesOf(plan) };
 }
 
-// Names commit on change; clicking Install blurred the input and applied before the
-// new plan returned, so the copy took the daemon's name. Returns null when nothing changed.
+// Names commit on change, so a name still in its input when Install is clicked has not reached
+// the plan yet. Returns null when nothing changed.
 export function withTypedNames(plan: Plan, typed: Record<string, string>): Choices | null {
   const choices = choicesOf(plan);
   let changed = false;
@@ -369,17 +365,14 @@ export function previewBody(f: WorkshopFile): string | null {
   return f.encoding === "base64" ? null : f.body;
 }
 
-// Flows carry a person-facing label; agents and skills go by their name.
 export function entryTitle(e: Pick<WorkshopEntry, "name" | "label">): string {
   return e.label ?? e.name;
 }
 
-// The flow items the apply writes: each installs or rewrites a board.
 export function flowWrites(plan: Plan): PlanItem[] {
   return plan.items.filter((it) => it.kind === "flow" && writes(it.resolution));
 }
 
-// Only a new board can become the default from the plan; an update leaves the default alone.
 export function offersDefaultBoard(plan: Plan): boolean {
   return flowWrites(plan).some((it) => it.resolution === "install" || it.resolution === "copy");
 }
@@ -403,8 +396,6 @@ export function stageChangeTone(c: StageChange): BadgeTone {
   }
 }
 
-// One task type of a flow as the detail lists it: the columns it skips and, per column, the agent
-// it runs instead of the column's ("" is none).
 export interface FlowTypeRow {
   id: string;
   label: string;
@@ -426,7 +417,6 @@ export function flowTypeRows(view: FlowView): FlowTypeRow[] {
   }));
 }
 
-// A board installed from a flow whose catalog revision is newer than the one the board has.
 export function flowUpdateFor(
   board: Pick<Board, "flow">,
   entries: readonly WorkshopEntry[],
@@ -438,8 +428,6 @@ export function flowUpdateFor(
   );
 }
 
-// The badge a board card shows when its flow has a newer revision: Update for an untouched board,
-// Conflict for one edited since the install, where updating asks what to keep.
 export function flowRevisionBadgeHTML(
   board: Pick<Board, "flow">,
   entries: readonly WorkshopEntry[],
@@ -451,7 +439,6 @@ export function flowRevisionBadgeHTML(
   });
 }
 
-// /agents/?workshop=flow opens the Workshop on that tab; other pages link there.
 export function workshopTabFromQuery(search: string): WorkshopKind | null {
   const tab = new URLSearchParams(search).get("workshop");
   return tab === "agent" || tab === "skill" || tab === "flow" ? tab : null;

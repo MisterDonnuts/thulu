@@ -1,36 +1,10 @@
-# Thulu — standalone stack (published image, no reverse proxy).
-#
-# This is the stack `thulu init` picks when the binary was installed from a
-# release instead of a checkout. There is no source tree here to compile, so
-# every image comes from the registry and no service has a `build:` key.
-#
-# How it differs from docker-compose.yml:
-#   - No Caddy. The daemon's own port is published instead of 80/443, so this
-#     stack owns no domain and issues no certificate. Put it behind whatever
-#     proxy you already run, or leave it on loopback.
-#   - Postgres is published on 127.0.0.1:5433, because `thulu init` creates
-#     the first workspace before the daemon boots and `thulu update` takes a
-#     pg_dump from the host. Neither can reach a database that only answers
-#     inside the compose network.
-#
-# Images: the daemon is ${OCTOPUS_IMAGE}, or
-# ${OCTOPUS_IMAGE_REGISTRY}/octopus:${OCTOPUS_VERSION}; each MCP server is
-# ${OCTOPUS_IMAGE_REGISTRY}/octopus-mcp-<name>:${OCTOPUS_VERSION}. `octopus
-# init` pins OCTOPUS_VERSION to its own release. An air-gapped install mirrors
-# the images and sets OCTOPUS_IMAGE_REGISTRY to the mirror.
-#
-# MCP servers start per profile: COMPOSE_PROFILES in deploy/.env lists them.
-#
-# Usage:
-#   thulu init                                             # writes deploy/.env and starts this
-#   docker compose -f deploy/docker-compose.standalone.yml logs -f
-#
-# Pulling from a private ghcr.io needs a login first:
-#   echo $GITHUB_TOKEN | docker login ghcr.io -u <you> --password-stdin
+# Standalone stack: published images, no reverse proxy, picked by `thulu init`
+# for a binary installed from a release. The daemon's port is published instead
+# of 80/443. Postgres is on 127.0.0.1:5433 because `thulu init` and
+# `thulu update` reach it from the host. COMPOSE_PROFILES lists the MCP servers.
 
-# Log rotation for every service. Docker's json-file driver otherwise keeps a
-# container's whole output for as long as the container exists, and the
-# daemon's log alone grows without bound on a busy install.
+# Log rotation: Docker's json-file driver otherwise keeps a container's whole
+# output for as long as the container exists.
 x-logging: &default-logging
   driver: json-file
   options:
@@ -75,8 +49,7 @@ services:
     environment:
       OCTOPUS_JWT_SECRET: ${OCTOPUS_JWT_SECRET:?set OCTOPUS_JWT_SECRET in deploy/.env (thulu init generates one)}
       OCTOPUS_LOG_FORMAT: json
-      # Update checks (docs/upgrade-guide.md): the daemon only reports what
-      # is available; `thulu update` installs it.
+      # The daemon only reports available updates; `thulu update` installs them.
       OCTOPUS_UPDATE_SOURCE: ${OCTOPUS_UPDATE_SOURCE:-github}
       OCTOPUS_UPDATE_CHANNELS: ${OCTOPUS_UPDATE_CHANNELS:-stable}
       OCTOPUS_UPDATE_INTERVAL: ${OCTOPUS_UPDATE_INTERVAL:-12h}
@@ -88,8 +61,6 @@ services:
       OCTOPUS_TRUSTED_PROXIES: ${OCTOPUS_TRUSTED_PROXIES:-}
       OCTOPUS_DATABASE_URL: ${OCTOPUS_DATABASE_URL:-postgres://octopus:${OCTOPUS_PG_PASSWORD}@pg:5432/octopus?sslmode=disable}
       DOCKER_HOST: unix:///var/run/docker.sock
-      # Agents join the agents network and reach the daemon and the MCP
-      # servers there by service name.
       OCTOPUS_AGENT_NETWORK: ${OCTOPUS_AGENT_NETWORK:-octopus-agents}
       OCTOPUS_AGENT_BASE_URL: http://octopus:8585
       # The images agents and sandboxes run, at this stack's release. Each
@@ -108,12 +79,9 @@ services:
       - octopus-data:/data
       # Root-equivalent on the host, whatever the mount flags say.
       - /var/run/docker.sock:/var/run/docker.sock
-    # The image runs as an unprivileged user and the socket is mode 660, so the
-    # daemon needs to be in the group that owns it or every Docker call comes
-    # back "permission denied" and the container restart-loops. The number
-    # differs per host, 999 on most Linux, so `thulu init`
-    # reads it from inside a container and writes it to deploy/.env. No
-    # default: group 0 would be the root group.
+    # The image runs as an unprivileged user and the socket is mode 660, so it needs
+    # the group that owns it or every Docker call is "permission denied". `thulu init`
+    # writes the number to deploy/.env. No default: group 0 would be the root group.
     group_add:
       - "${OCTOPUS_DOCKER_GID:?set OCTOPUS_DOCKER_GID in deploy/.env to the group of /var/run/docker.sock (thulu init detects it)}"
     ports:
@@ -157,7 +125,6 @@ services:
       timeout: 5s
       retries: 10
 
-  # ── MCP servers (one profile each; see COMPOSE_PROFILES) ────────────────────
 
   octopus-api:
     <<: *mcp-server

@@ -25,9 +25,7 @@ export interface MenuItem {
   key?: string;
   danger?: boolean;
   disabled?: boolean;
-  // "mixed" is for a menuitemcheckbox standing for several things, some of them on.
   checked?: boolean | "mixed";
-  // A leading checkbox square instead of the trailing check, for a menu of memberships.
   box?: boolean;
   role?: MenuItemRole;
   href?: string;
@@ -211,7 +209,6 @@ export function menuBoxClasses(checked: MenuItem["checked"]): string {
   return checked ? "menu-box menu-box-on" : "menu-box";
 }
 
-// The glyph a box item draws: a check when on, a dash when mixed, nothing when off.
 export function menuBoxIcon(checked: MenuItem["checked"]): string {
   if (checked === "mixed") return "minus";
   return checked ? "check" : "";

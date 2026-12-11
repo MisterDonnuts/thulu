@@ -241,7 +241,6 @@ function caseLines(cases, reportId) {
   return lines;
 }
 
-// A replay override of cut_waits: false films the waits, true goes back to cutting them.
 export function withWaits(take, cutWaits) {
   if (cutWaits === undefined || cutWaits === null) return take;
   const { cut_waits: _was, ...rest } = take;
@@ -253,13 +252,11 @@ function requireTake(s) {
   return s.take;
 }
 
-// Outside a take, a perf check on "response" reads the session's last timed action.
 function stillDirector(page, s) {
   const lastAction = () => s?.steps?.findLast((st) => st.perf)?.perf ?? null;
   return new Director(page, { capture: new NoCapture(), lastAction });
 }
 
-// A still capture outside a take, attached to the task with its clean copy when asked.
 async function attachShot(s, step, taskId) {
   const shot = await stillDirector(s.page).perform(step, 0);
   const name = slug(step.shot.name, "capture");
@@ -274,8 +271,6 @@ async function attachShot(s, step, taskId) {
 
 const A11Y_SPOTS = 6;
 
-// The failing elements framed in red, at most six, rule id as the note. Elements inside a shadow
-// root or a frame have no selector for the top page and are left out of the capture.
 async function a11yShot(s, summary, a) {
   const failing = summary.violations.filter((v) => summary.failing_ids.includes(v.id));
   const spotlight = failing.flatMap((v) => v.plain.map((target) => ({ target, note: v.id, tone: "bad" }))).slice(0, A11Y_SPOTS);
@@ -301,7 +296,6 @@ function keepRender(bundle, taskId, takeId) {
   return text(lines.join("\n"), sheet(bundle));
 }
 
-// The daemon answers 404 on recording routes for any key that is not a recording chat's.
 async function inRecording(fn) {
   try {
     return await fn();
@@ -316,7 +310,6 @@ function block(title, body) {
   return text ? [title, text, ""] : [];
 }
 
-// The environment as the person and the brief name it ("E2E example"), not its slug.
 function envLabel(env) {
   return env?.display_name || env?.name || "";
 }
@@ -355,8 +348,6 @@ function replayStatus(replay) {
   return run.outcome || run.status || replay.status;
 }
 
-// The take each of the caller's sessions is filming, with its steps, so an agent interrupted by the
-// person does not repeat what is already filmed.
 function describeTakesInProgress(sessions) {
   const lines = [];
   for (const s of sessions) {
@@ -376,8 +367,6 @@ function describeTakesInProgress(sessions) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Waits for the agent-less replay of the take just saved: the daemon queues it on the recording's
-// environment and the tool reports how it went, so the agent can tell the person.
 async function waitReplay(batchId) {
   const every = Number(process.env.EVIDENCE_SAVE_POLL_MS || 2_000);
   const limit = Number(process.env.EVIDENCE_SAVE_WAIT_MS || 150_000);
@@ -491,7 +480,6 @@ export function evidenceHandlers({ requireSession, ownedSessions = () => [] }) {
       const s = requireSession(a.session_id);
       const step = stepSchema.parse({ kind: "a11y", label: a.label, case: a.case, include: a.include,
         exclude: a.exclude, tags: a.tags, fail_on: a.fail_on, disable_rules: a.disable_rules });
-      // In a take the scan is a step: filmed, judged and replayed with the take.
       let summary;
       let results;
       let verdict;
@@ -506,7 +494,6 @@ export function evidenceHandlers({ requireSession, ownedSessions = () => [] }) {
       if (verdict) lines.push(t("text.a11y_in_take", { result: verdict.pass ? "PASS" : "FAIL" }));
       if (a.task_id) {
         const filename = `a11y-${Date.now()}.json`;
-        // Inside a take only the summary is kept: the full axe results stay out of the take's memory.
         const brief = { ...summary, violations: summary.violations.map(({ plain: _plain, ...v }) => v) };
         const body = Buffer.from(JSON.stringify(results ?? brief, null, 2));
         const att = await uploadAttachment(a.task_id, filename, body, "application/json");
@@ -586,7 +573,6 @@ export function evidenceHandlers({ requireSession, ownedSessions = () => [] }) {
       // The batch runner (job.js) replays with an empty library: flows or @targets would always
       // fail there.
       const steps = compileSteps(take.steps, parseLibrary({}));
-      // Read the recording first: outside a recording chat it fails before the take is sent.
       const rec = await inRecording(() => getRecording());
       const featureName = String(a.feature ?? "").trim();
       const saved = await inRecording(() => saveRecordingTake(take, featureName ? { featureName } : {}));
@@ -594,8 +580,6 @@ export function evidenceHandlers({ requireSession, ownedSessions = () => [] }) {
       const env = envLabel(rec.environment);
       const batch = saved?.batch?.id || "";
       const isNew = rec.mode === "new";
-      // A new case stays a draft until the person presses "Save to the library": the tool must not
-      // say "saved", or the agent repeats it to the person.
       const lines = [batch ? (isNew ? t("text.case_draft_replaying", { env }) : t("text.case_saved_queued", { key, env, batch }))
         : t("text.case_saved", { key })];
       if (steps.some((st) => st.side_effect)) lines.push(t("text.case_saved_changes_data"));
@@ -640,7 +624,6 @@ export async function recordAction(s, kind, args) {
     case "select": step = { kind, label, target, value: args.value }; break;
     case "type":
       if (args.secret) {
-        // Blurred in the live view and the take's video from the first key on.
         await installLiveRedaction(s.page);
         await markSecretField(s.page.locator(target).first());
         step = { kind: "fill", label, target, secret: args.secret };

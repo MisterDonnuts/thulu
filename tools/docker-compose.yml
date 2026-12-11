@@ -1,23 +1,11 @@
-# MCP servers for local development, next to deploy/docker-compose.daemon.yml
-# (`make up` starts both). The self-hosted stacks under deploy/ carry these
-# same servers as profiles; this file is the development pairing.
+# MCP servers for local development, next to deploy/docker-compose.daemon.yml (`make up` starts
+# both). Usage from the repo root: docker compose -f tools/docker-compose.yml up -d | ps | down
 #
-# Usage (from the repo root):
-#   docker compose -f tools/docker-compose.yml up -d
-#   docker compose -f tools/docker-compose.yml ps
-#   docker compose -f tools/docker-compose.yml down
+# Every service joins the `octopus-agents` network the daemon stack creates; servers reach the
+# daemon at http://octopus:8585. Host ports are published on loopback only.
 #
-# Every service joins the `octopus-agents` network the daemon stack creates
-# too. Agents and the daemon reach each server there by service name
-# (http://thulu-github:3000/sse) and the servers reach the daemon at
-# http://octopus:8585. The host ports below are published on loopback only, so
-# a server can be poked with curl from this machine and from nowhere else.
-#
-# The code (server.js, thulu-figma's figma.js, and thulu-browser's lib/ and
-# evidence/) and its message
-# catalog (i18n.js, locales/) are mounted read-only over the image's copy: an
-# edit needs a `docker compose restart <name>`, not a rebuild. That is a development
-# convenience; the deploy/ stacks run the image as built.
+# server.js, figma.js, thulu-browser's lib/ and evidence/, i18n.js and locales/ are mounted
+# read-only over the image's copy: an edit needs `docker compose restart <name>`, not a rebuild.
 
 x-mcp-server: &mcp-server
   restart: unless-stopped
@@ -98,8 +86,8 @@ services:
     ports:
       - "127.0.0.1:3015:3000"
     environment:
-      # Needed for /internal/environments/{id}/credential and for the per-task
-      # authorization lookup — without the run key every tool 401s.
+      # Needed for /internal/environments/{id}/credential and the per-task authorization lookup;
+      # without the run key every tool answers 401.
       - OCTOPUS_API=http://octopus:8585
     volumes:
       - ./thulu-cloud/server.js:/app/server.js:ro

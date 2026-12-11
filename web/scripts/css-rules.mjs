@@ -89,7 +89,6 @@ export function parseRules(css, lineOffset = 0) {
       const open = src.indexOf("{", i);
       const semi = src.indexOf(";", i);
       if (open < 0 || open >= to) return;
-      // A statement at-rule (`@import …;`, `@layer a, b;`) before the next block.
       if (semi >= 0 && semi < open && src.slice(i, semi).trim().startsWith("@")) {
         i = semi + 1;
         continue;

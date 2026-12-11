@@ -1,6 +1,3 @@
-// The result band, the steps with their checks, the video player and the technical details of a
-// run. Used by the case page, Por revisar and, if it wants, Nuevo caso.
-
 import { t } from "../../i18n";
 import type { Finding, StepView } from "../tests-api";
 import { badgeHTML, type BadgeTone } from "../ui/badge";
@@ -13,11 +10,9 @@ export type BandTone = "ok" | "danger" | "warn" | "muted" | "accent";
 
 export interface BandInput {
   tone: BandTone;
-  // A sprite icon name ("check", "x", "alert", "minus") or a one-character glyph ("~", "≈").
   icon: string;
   title: string;
   meta: string;
-  // Meta as separate parts (env, collection, duration): drawn as spans with a dot between them.
   metaParts?: string[];
   titleTag?: "h2" | "h3";
   bodyHTML?: string;
@@ -25,7 +20,6 @@ export interface BandInput {
   actionsHTML?: string;
 }
 
-// One letter is a name too: the fail band's "x".
 const SPRITE_NAME = /^[a-z][a-z0-9-]*$/;
 
 export function metaHTML(parts: string[]): string {
@@ -36,7 +30,6 @@ export function metaHTML(parts: string[]): string {
   return `<p class="tp-meta">${spans}</p>`;
 }
 
-// The same parts inside a line of text (a summary, a cell, a heading's tail).
 export function metaInlineHTML(parts: string[], cls = ""): string {
   const spans = parts
     .filter(Boolean)
@@ -45,7 +38,6 @@ export function metaInlineHTML(parts: string[], cls = ""): string {
   return `<span class="tp-meta tp-meta-in${cls ? ` ${cls}` : ""}">${spans}</span>`;
 }
 
-// .tp-band: a tinted block that says what happened on the selected run.
 export function bandHTML(b: BandInput): string {
   const tag = b.titleTag ?? "h2";
   const glyph = SPRITE_NAME.test(b.icon)
@@ -72,20 +64,15 @@ export interface StepsOptions {
   stopAt?: number;
   stepError?: string;
   showTimes: boolean;
-  // Artifact URL of a step's screenshot; without it the "Captura" link is not drawn.
   shotURL?: (id: string) => string;
-  // No run says how the checks went (a candidate whose main run did not happen, a case that never
-  // ran): checks read "–" without "no se llegó".
   noVerdicts?: boolean;
 }
 
-// "0:09", "1:05": a step's start in the video.
 export function clock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-// "2,4 s": a cut wait in seconds with one decimal, in the page's locale.
 export function seconds(ms: number): string {
   return t("tests.common.steps.seconds", {
     n: new Intl.NumberFormat(document.documentElement.lang || undefined, {
@@ -99,8 +86,6 @@ function stepRan(s: StepView, i: number, o: StepsOptions): boolean {
   return s.ran || s.checks.some((c) => c.pass !== null);
 }
 
-// Past this many characters an Esperaba / Vio text shows its first lines and a "Ver todo": a check
-// that read the whole page would otherwise print every line of it.
 export const CHECK_TEXT_CLAMP = 240;
 
 export function checkTextHTML(label: string, text: string): string {
@@ -147,8 +132,6 @@ function checkHTML(
   );
 }
 
-// ol.tp-steps: one button per step (number, label, time), then what is under it: the cut wait, the
-// screenshot link and the checks.
 export function stepsHTML(steps: StepView[], o: StepsOptions): string {
   const items = steps.map((s, i) => {
     const ran = stepRan(s, i, o);
@@ -216,11 +199,9 @@ export interface PlayerOptions {
   failedSteps: number[];
   stopAt?: number;
   label: string;
-  // The large viewer's head: the case; the label when absent.
   title?: string;
 }
 
-// The video's length as the steps know it, before the metadata loads.
 function stepsLength(steps: StepView[]): number {
   return steps.reduce((m, s) => Math.max(m, s.end_ms ?? s.start_ms ?? 0), 0);
 }
@@ -257,14 +238,9 @@ export function ticksHTML(
     .join("");
 }
 
-// .tp-player: the video in a phone frame (or wide), a round play button, the time, a bar with one
-// tick per step and, under them, a caption with the current step. The caption sits outside the
-// frame so it never covers what the recording shows (the recording often burns its own in).
-// No native controls.
 export function playerHTML(o: PlayerOptions): string {
   const total = stepsLength(o.steps);
   const cap = o.steps[o.current]?.label ?? "";
-  // A click on the video opens the large viewer, with the steps beside it (bindPlayer).
   const video = videoFrameHTML({
     src: o.videoURL,
     title: o.title ?? o.label,
@@ -296,7 +272,6 @@ export function playerHTML(o: PlayerOptions): string {
 // 4068 ms comes back as 4.067999 s and the lookup would land on the step before.
 const SEEK_SLACK_MS = 1;
 
-// The step a time falls in: the last one that started at or before it.
 export function stepAt(steps: StepView[], ms: number): number {
   let at = -1;
   steps.forEach((s, i) => {
@@ -305,14 +280,12 @@ export function stepAt(steps: StepView[], ms: number): number {
   return at;
 }
 
-// The steps that have a start in the video, as the large viewer lists them.
 export function playerChapters(steps: StepView[]): VideoChapter[] {
   return steps.flatMap((s) =>
     s.start_ms === null ? [] : [{ start: s.start_ms / 1000, title: s.label }],
   );
 }
 
-// A step click or a tick seeks the video and marks the step; playing moves the current step.
 export function bindPlayer(
   host: HTMLElement,
   steps: StepView[],
@@ -391,7 +364,6 @@ export function bindPlayer(
   const paintPlay = () => {
     if (!playBtn) return;
     const playing = !video.paused;
-    // The sprite has no pause icon: two bars drawn by .tp-pause.
     playBtn.innerHTML = playing
       ? `<span class="tp-pause" aria-hidden="true"></span>`
       : icoSvg("play", { size: "sm" });
@@ -408,7 +380,6 @@ export function bindPlayer(
     () => {
       paintTime();
       const i = stepAt(steps, video.currentTime * 1000);
-      // Two steps that start on the same millisecond: keep the one the person clicked.
       const same = current >= 0 && steps[current]?.start_ms === steps[i]?.start_ms;
       if (i >= 0 && !same) mark(i);
     },
@@ -476,8 +447,6 @@ export function techSummary(o: Pick<TechOptions, "findings" | "shots" | "reportM
   return parts;
 }
 
-// Disclosure "Detalles técnicos": the page's errors, the cut waits, the screenshots, the agent's
-// report and the take.
 export function techHTML(o: TechOptions): string {
   const sections: string[] = [];
   if (o.findings.length) {
@@ -537,7 +506,6 @@ export function techHTML(o: TechOptions): string {
       })}>${icoSvg("download", { size: "sm" })} ${esc(t("tests.common.tech.take"))}</a></p>`,
     );
   }
-  // A closed card, as in the prototype (base.css .tp-tech).
   return disclosureHTML({
     variant: "row",
     cls: "tp-tech",

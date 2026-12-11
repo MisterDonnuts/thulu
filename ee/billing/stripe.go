@@ -91,7 +91,8 @@ type Subscription struct {
 
 type PlanChange = entitlements.PlanChange
 
-// Does not verify the signature: call VerifySignature first.
+// ResolvePlanChange maps a Stripe event to a plan change without verifying it: call VerifySignature
+// first.
 func ResolvePlanChange(payload []byte) (PlanChange, bool, error) {
 	var e Event
 	if err := json.Unmarshal(payload, &e); err != nil {
@@ -112,8 +113,8 @@ func ResolvePlanChange(payload []byte) (PlanChange, bool, error) {
 			return inactive, true, nil
 		}
 		if sub.Status == "incomplete" {
-			// The first payment has not gone through yet: the paid plan waits for it. Stripe sends
-			// another update when it does, or incomplete_expired after 23 hours.
+			// The first payment has not gone through: the paid plan waits for Stripe's next
+			// update, or incomplete_expired.
 			return PlanChange{}, false, nil
 		}
 		return PlanChange{
@@ -140,9 +141,8 @@ func countFromMetadata(v string) int {
 
 const maxCount = 10000
 
-// past_due is not here: Stripe retries a failed renewal for the window set in its dashboard (14 days,
-// as the terms promise) and keeps the plan meanwhile. When the retries run out Stripe moves the
-// subscription to unpaid or canceled, and that stops new runs.
+// past_due is not inactive: Stripe retries a failed renewal and keeps the plan
+// meanwhile; when retries run out it moves the subscription to unpaid or canceled.
 func isInactiveStatus(status string) bool {
 	switch status {
 	case "canceled", "unpaid", "incomplete_expired":

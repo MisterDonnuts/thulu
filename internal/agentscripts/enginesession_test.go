@@ -187,8 +187,6 @@ func TestClaudeAdapter_FreshRun(t *testing.T) {
 	if !hasArg(args, "--disallowedTools", "AskUserQuestion") {
 		t.Errorf("AskUserQuestion is not disallowed: %q", args)
 	}
-	// A wake-up or a cron keeps claude running after its last turn, and the run with it; the rest
-	// have nothing behind them in a run.
 	disallowed := flagValues(args, "--disallowedTools")
 	for _, tool := range []string{"ScheduleWakeup", "CronCreate", "CronDelete", "CronList", "RemoteTrigger",
 		"DesignSync", "PushNotification", "Workflow"} {
@@ -201,9 +199,6 @@ func TestClaudeAdapter_FreshRun(t *testing.T) {
 	}
 }
 
-// A task run waits for its subagents after the last turn instead of stopping them at the CLI's
-// 10 minutes: the agent writes its verdict when they report back. A chat keeps the default, and a
-// value the operator set wins.
 func TestClaudeAdapter_TaskRunWaitsForBackgroundWork(t *testing.T) {
 	cases := []struct {
 		name string
@@ -229,8 +224,6 @@ func TestClaudeAdapter_TaskRunWaitsForBackgroundWork(t *testing.T) {
 	}
 }
 
-// A chat turn keeps Workflow, which the person in the chat asked for and watches; the tools with
-// nothing behind them stay denied.
 func TestClaudeAdapter_ChatTurnKeepsWorkflow(t *testing.T) {
 	r := newAdapterRun(t, "claude", fakeClaude)
 	r.run(t, "claude-code.sh", "engine_run", "hola", "ENGINE_TURN_KIND=chat")
@@ -434,8 +427,6 @@ func TestEngineSessionGuard_LooksPastSteerEcho(t *testing.T) {
 	}
 }
 
-// codex-cli 0.142 does not read OPENAI_BASE_URL, so without the config override a gateway or a custom
-// profile is skipped and the run goes to OpenAI's own host.
 func TestCodexAdapter_BaseURLReachesTheConfig(t *testing.T) {
 	needBash4(t)
 	r := newAdapterRun(t, "codex", fakeCodex)

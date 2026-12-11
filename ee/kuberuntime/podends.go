@@ -14,8 +14,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// A shared informer, not a bare watch: it relists when the watch expires, so a missed pod end still
-// arrives.
+// WatchPodEnds reports pod ends through a shared informer, which relists when the watch expires so a
+// missed end still arrives.
 func (r *Runtime) WatchPodEnds(ctx context.Context, ended func(namespace string)) {
 	factory := informers.NewSharedInformerFactoryWithOptions(r.client, 0,
 		informers.WithTweakListOptions(func(o *metav1.ListOptions) {

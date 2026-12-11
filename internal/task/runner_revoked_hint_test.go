@@ -8,8 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Registering a revoked machine again inserts a new runner id, so the project or profile still
-// points at the revoked one: the hint must send the person to repoint them, in both languages.
 func TestRunnerRevokedHintRepointsInsteadOfReregistering(t *testing.T) {
 	revoked := machinesAB()
 	now := time.Now()

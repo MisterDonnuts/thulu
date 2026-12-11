@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-: "${OCTOPUS_ROOT:=/workspace}" # a runner on a host points it at its run dir
+: "${OCTOPUS_ROOT:=/workspace}"
 
 if [ -z "${MCP_TOOLS:-}" ]; then
   return 0 2>/dev/null || exit 0
@@ -22,8 +22,6 @@ IFS=',' read -ra _MCP_NAMES <<< "$MCP_TOOLS"
 for entry in "${_MCP_NAMES[@]}"; do
   entry=$(echo "$entry" | xargs)
   [ -z "$entry" ] && continue
-  # MCP_TOOLS entries may carry an @scope suffix (thulu-github@write), as in mcp-config.sh; the
-  # skill dir is the bare name.
   name="${entry%%@*}"
   skill_file="$TOOLS_DIR/$name/skill.md"
   if [ ! -f "$skill_file" ]; then

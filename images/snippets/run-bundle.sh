@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Fails hard on purpose: a run without its prompts and rules is a different agent. task-brief.sh may
-# degrade; this must not.
+# Fails hard on purpose: a run without its prompts and rules is a different agent.
 
-: "${OCTOPUS_ROOT:=/workspace}" # a runner on a host points it at its run dir
+: "${OCTOPUS_ROOT:=/workspace}"
 
 set -uo pipefail
 
@@ -17,10 +16,8 @@ fi
 BUNDLE_TMP="$(mktemp -d)"
 BUNDLE_TGZ="$BUNDLE_TMP/bundle.tar.gz"
 
-# --retry-connrefused: kube-router programs a new pod's NetworkPolicy asynchronously and the daemon
-# port REJECTs until then (~0.4 s on k3s, longer with a new namespace).
-# No -f: the 4xx body explains the failure. `|| true` because kube-agent-entrypoint.sh sources this
-# under set -e.
+# --retry-connrefused: a new pod is refused until its NetworkPolicy is programmed. No -f: the 4xx
+# body explains the failure. `|| true` because kube-agent-entrypoint.sh sources this under set -e.
 HTTP_CODE=$(curl -sSL --connect-timeout 3 --max-time 30 \
   --retry 4 --retry-delay 2 --retry-connrefused \
   -w '%{http_code}' -H "X-API-Key: ${BUNDLE_KEY}" \

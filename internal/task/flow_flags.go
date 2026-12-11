@@ -10,8 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// The surfaces the default flow's refiner marks. A board may wait on other values in skip_unless,
-// so any value shaped like a stage id is kept; these are only what the skill documents.
 var KnownSurfaces = []string{"ui", "perf", "migration", "auth", "api"}
 
 const MaxFlowFlags = 8
@@ -21,9 +19,6 @@ var (
 	flowSizes = map[string]bool{"S": true, "M": true, "L": true}
 )
 
-// What flags.yaml says about the change itself, next to the flags it raises. Surface nil means the
-// file has no surface key: the task's flow flags stay as they are. Skip nil leaves the task's skips
-// as they are too.
 type flowSpec struct {
 	Surface *[]string   `yaml:"surface"`
 	Risk    string      `yaml:"risk"`
@@ -31,8 +26,6 @@ type flowSpec struct {
 	Skip    *[]skipYAML `yaml:"skip"`
 }
 
-// Lowercased and deduplicated, in the order given. Any value a skip_unless could not hold makes the
-// whole list invalid: dropping it could skip a stage the spec meant to run.
 func NormalizeFlowFlags(in []string) (out, invalid []string) {
 	out = []string{}
 	for _, v := range in {
@@ -65,24 +58,16 @@ func (f flowSpec) size() string {
 	return ""
 }
 
-// What ParseAndAddFlags did with one flags.yaml.
 type FlagsImport struct {
-	Created int `json:"flags_created"`
-	// Set only when the file carried a valid surface list, which then replaced the task's flow
-	// flags.
-	FlowFlags []string `json:"flow_flags,omitempty"`
-	Risk      string   `json:"risk,omitempty"`
-	Size      string   `json:"size,omitempty"`
-	// Surface values refused; the task's flow flags were left as they were.
-	Invalid []string `json:"invalid_surface,omitempty"`
-	// The task's skips after the file's `skip:` list; empty when the file has none.
-	StageSkips []StageSkip `json:"stage_skips,omitempty"`
-	// The `skip:` entries refused, each with why; their columns run.
+	Created      int           `json:"flags_created"`
+	FlowFlags    []string      `json:"flow_flags,omitempty"`
+	Risk         string        `json:"risk,omitempty"`
+	Size         string        `json:"size,omitempty"`
+	Invalid      []string      `json:"invalid_surface,omitempty"`
+	StageSkips   []StageSkip   `json:"stage_skips,omitempty"`
 	SkipsRefused []SkipRefusal `json:"skips_refused,omitempty"`
 }
 
-// Writes surface, risk, size and skips from flags.yaml. Only the refinement stage's file
-// (ingest_flags) and a person reach here; tags would not do, since any run key edits them.
 func (s *Store) applyFlowSpec(ctx context.Context, taskID string, actor SkipActor, spec flowSpec, out *FlagsImport) {
 	s.applyFlowSurface(ctx, taskID, actor.By, spec, out)
 	s.applyFlowSkips(ctx, taskID, actor, spec.Skip, out)
@@ -136,8 +121,6 @@ func dash(s string) string {
 	return s
 }
 
-// Whether a stage with skip_unless runs for this task. nil flow flags (nobody refined it) run
-// everything, so a task that skipped refinement never loses its QA.
 func stageRunsFor(info types.StageInfo, flowFlags []string) bool {
 	if len(info.SkipUnless) == 0 || flowFlags == nil {
 		return true

@@ -1,8 +1,5 @@
-/* Comments in the Task tab (the Task View Lab's .ov-cm): one card per thread with its replies
-   inside, the threads that wait for the person pinned above the composer, the agent questions as
-   cards that open in place. Every rule is scoped under .activity or #pane-approvals so it outranks
-   the page's own comment and approval rules; the shared pieces drawn here (tags, avatars, the
-   composer, chips) take their drawer look in styles/primitives/task-drawer.css. */
+/* Every rule is scoped under .activity or #pane-approvals so it outranks the page's own
+   comment and approval rules. */
 
 .activity {
   display: flex;
@@ -29,7 +26,6 @@
   color: var(--fg-3);
 }
 
-/* One thread: a card with the first comment; replies sit inside it, behind a rule. */
 .activity .cm {
   display: flex;
   flex-direction: column;
@@ -113,7 +109,6 @@
   margin-top: 2px;
 }
 
-/* What a typed thread asks of the person, and the links under its first comment. */
 .activity .cm-acts {
   display: flex;
   flex-wrap: wrap;
@@ -146,7 +141,6 @@
   padding-left: 16px;
   border-left: 2px solid var(--line-strong);
 }
-/* A thread with no replies still shows the agent answering it: the typing slot lives in here. */
 .activity .cm-replies.is-empty:not(:has(> .typing-row:not(:empty))) {
   display: none;
 }
@@ -193,7 +187,6 @@
   white-space: nowrap;
 }
 
-/* A resolved thread folds to one line until someone shows it. */
 .activity .act-resolved {
   margin: 0;
 }
@@ -209,7 +202,6 @@
   height: 14px;
 }
 
-/* The stop's full report, folded under what it asks. */
 .activity .cm-full {
   margin-top: 6px;
   font-size: 12.5px;
@@ -257,7 +249,6 @@
   height: 14px;
 }
 
-/* Rounds: each one is labelled with what stopped it; the earlier ones fold to that line. */
 .activity .act-round {
   display: flex;
   flex-direction: column;
@@ -441,8 +432,6 @@
   border-left: 1px solid var(--line);
 }
 
-/* "Waiting for you": the stop, the approvals and the questions that wait on the person, above the
-   composer. */
 .activity .pinned {
   display: flex;
   flex-direction: column;
@@ -468,7 +457,6 @@
   gap: 8px;
 }
 
-/* Filters and order, between the composer and the threads. */
 .activity .cm-tools {
   display: flex;
   flex-wrap: wrap;
@@ -477,7 +465,6 @@
   gap: 10px;
 }
 
-/* An agent question: a row that opens to what it asked and the answer in violet, or the form. */
 .activity .qcard {
   overflow: hidden;
   border: 1px solid var(--line);
@@ -604,7 +591,6 @@
   }
 }
 
-/* An open question's form inside its card. */
 .activity .q-body .q-card {
   margin: 0;
   padding: 0;
@@ -633,7 +619,6 @@
   margin-top: 0;
 }
 
-/* An agent answering an @mention: its avatar, "is replying" and three dots. */
 .activity .act-typing-line {
   display: flex;
   align-items: center;

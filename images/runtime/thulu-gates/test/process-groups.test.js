@@ -1,5 +1,3 @@
-// A tool the gates run leaves a child behind (a test server, a jest worker). It must die with the
-// tool, and with gates when something stops gates.
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -31,7 +29,6 @@ async function gone(pid, ms = 3000) {
   return !alive(pid);
 }
 
-// Kills by pid whatever a failing test left, so a red run never leaves a sleep behind.
 function reaper(t) {
   const pids = [];
   t.after(() => {
@@ -39,7 +36,7 @@ function reaper(t) {
       try {
         process.kill(pid, "SIGKILL");
       } catch {
-        // already gone
+        // Already gone.
       }
     }
   });
@@ -71,8 +68,6 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
     const dir = mkdtempSync(join(tmpdir(), "gates-groups-"));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const pidFile = join(dir, "pids");
-    // A stand-in for gates: it runs one tool that leaves a child and then waits forever. The tool
-    // writes its group and its child's pid to a file, since run() keeps the tool's output.
     const tool = 'sleep 600 >/dev/null 2>&1 & echo $$ $! > "$0"; exec sleep 600';
     const script = `
       import { run } from ${JSON.stringify(execURL)};

@@ -10,7 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// CloudDeploy is one deploy marker thulu-cloud read for an environment (a Cloud Run revision).
 type CloudDeploy struct {
 	At       string `json:"at"`
 	Service  string `json:"service,omitempty"`
@@ -18,8 +17,6 @@ type CloudDeploy struct {
 	Image    string `json:"image,omitempty"`
 }
 
-// DeployRead is what thulu-cloud answered: the markers of the window, oldest first, or why it has
-// none to give (Unavailable with Reason).
 type DeployRead struct {
 	Deploys     []CloudDeploy `json:"deploys"`
 	Unavailable bool          `json:"unavailable,omitempty"`
@@ -33,9 +30,6 @@ type deploysRequest struct {
 	WindowHours   int                `json:"window_hours"`
 }
 
-// RecentDeploys asks thulu-cloud for the deploy markers of envID over the last window, with the
-// credential the environment is granted for the deploys tool. A deploy watch on a cloud source
-// polls it; no agent and no run key take part.
 func (c *Collector) RecentDeploys(ctx context.Context, envID string, window time.Duration) (*DeployRead, error) {
 	if c == nil || c.cloudURL == "" {
 		return nil, apperr.Unavailable("envmetrics.errors.collector_no_url")

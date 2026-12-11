@@ -15,27 +15,14 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// A task's worktree (<WorkDir>/worktrees/<branch>/<repo>) outlives its runs: the next stage picks up
-// the same checkout, node_modules and build caches. Nothing removed them, and on one machine they
-// reached 73 GB, 70 GB of it Angular's cache. Now the runner asks the daemon which task branches are
-// still open and removes the rest, once their work is pushed or saved in the runner's clone, and a
-// run trims a build cache that went over build_cache_max_mb.
-
-// DefaultBuildCacheMaxMB is how large a worktree's build cache may grow before a run's end removes it.
 const DefaultBuildCacheMaxMB = 4096
 
-// The build caches a run's end measures, relative to the worktree.
 var buildCaches = []string{".angular/cache", ".next/cache", "node_modules/.cache"}
 
 func (c *Config) buildCacheMaxMB() int64 { return orDefault(c.BuildCacheMaxMB, DefaultBuildCacheMaxMB) }
 
-// pruneBuildCaches removes, once the run ended, the build caches of its worktrees that went over
-// the limit.
 func (j *job) pruneBuildCaches() { j.trimBuildCaches(false, false) }
 
-// trimBuildCaches removes the build caches of the run's worktrees that went over the limit. While
-// the run runs (during), a cache written in the last cacheQuietFor stays, unless force: the disk is
-// short, and a broken build costs less than a full disk.
 func (j *job) trimBuildCaches(during, force bool) {
 	limit := j.r.cfg.current().buildCacheMaxMB()
 	if limit <= 0 {
@@ -48,7 +35,6 @@ func (j *job) trimBuildCaches(during, force bool) {
 	}
 }
 
-// trimCache removes one build cache dir over limit MB, as trimBuildCaches says.
 func (j *job) trimCache(dir string, limit int64, during, force bool) {
 	if st, err := os.Lstat(dir); err != nil || !st.IsDir() {
 		return
@@ -70,10 +56,7 @@ func (j *job) trimCache(dir string, limit int64, during, force bool) {
 
 func (c *Config) worktreesDir() string { return filepath.Join(c.WorkDir, "worktrees") }
 
-// sweepWorktrees removes the task worktrees whose branch no open task uses, the entries of the
-// worktrees folder that are no task's, and the clones of projects that are no longer this runner's.
-// It removes nothing when the daemon does not answer: an empty answer would read as "every task is
-// closed".
+// Removes nothing when the daemon does not answer: an empty answer would read as every task closed.
 func (r *Runner) sweepWorktrees(ctx context.Context) {
 	if r.cfg.WorkDir == "" {
 		return
@@ -112,7 +95,6 @@ func (r *Runner) sweepWorktrees(ctx context.Context) {
 	r.sweepMirrors(ctx, open.Projects)
 }
 
-// busyBranches names the branch folders the running jobs use, and says whether any job runs.
 func (r *Runner) busyBranches() (map[string]bool, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -131,14 +113,9 @@ func (r *Runner) branchBusy(name string) bool {
 	return busy[name]
 }
 
-// sweepBranchDir removes the worktrees under dir, one per project of the task, and then dir. An
-// entry that is no project's worktree (a report an agent wrote through ../) goes with it; a
-// worktree whose work cannot be saved keeps dir. A folder that holds no worktree at all is removed
-// only while no job runs: an agent may be writing there right now.
 func (r *Runner) sweepBranchDir(ctx context.Context, dir string, anyJob bool) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		// A stray file at the top of worktrees/.
 		if !anyJob {
 			r.removeStray(dir)
 		}
@@ -171,11 +148,9 @@ func (r *Runner) removeStray(path string) {
 	log.Printf("[runner] %s", i18n.Log("hostrun.log.worktree_stray_removed", "path", path, "size", bytesText(size, done)))
 }
 
-// worktreeMirror is the runner's clone that wt is a worktree of; empty when wt is not one.
 func (r *Runner) worktreeMirror(wt string) string {
 	gd := worktreeGitdir(wt)
 	repos := realPath(filepath.Join(r.cfg.WorkDir, "repos"))
-	// <WorkDir>/repos/<id>/.git/worktrees/<name>
 	admin := filepath.Dir(gd)
 	gitDir := filepath.Dir(admin)
 	mirror := filepath.Dir(gitDir)
@@ -185,19 +160,14 @@ func (r *Runner) worktreeMirror(wt string) string {
 	return mirror
 }
 
-// A commit for the sweep's save, as `git commit` reads it.
 const sweepCommitMsg = "work left in a closed task's worktree" //i18n:ignore git commit subject
 
-// reclaimWorktree saves what wt holds that is nowhere else and removes it, under the clone's lock.
-// It tells whether wt is gone.
 func (r *Runner) reclaimWorktree(ctx context.Context, wt, mirror, branchName string) bool {
 	unlock := r.lockRepo(filepath.Base(mirror))
 	defer unlock()
-	// A job of the task may have started since the daemon answered.
 	if r.branchBusy(branchName) {
 		return false
 	}
-	// A detached HEAD has no branch to delete; its commit is still saved.
 	branch, err := git(ctx, wt, "symbolic-ref", "--quiet", "--short", "HEAD")
 	if err != nil {
 		branch = ""
@@ -225,8 +195,6 @@ func (r *Runner) reclaimWorktree(ctx context.Context, wt, mirror, branchName str
 	return true
 }
 
-// saveWorktree commits what wt holds and makes sure its HEAD is in a branch the clone knows: one of
-// origin's (pushed or integrated), or an unsent ref it fetches into the clone now.
 func saveWorktree(ctx context.Context, wt, mirror, branch string) error {
 	if err := commitAll(ctx, wt, sweepCommitMsg); err != nil {
 		return err
@@ -253,16 +221,12 @@ func saveWorktree(ctx context.Context, wt, mirror, branch string) error {
 	return nil
 }
 
-// contained tells whether a ref under one of prefixes holds commit.
 func contained(ctx context.Context, repo, commit string, prefixes ...string) bool {
 	args := append([]string{"for-each-ref", "--format=%(refname)", "--contains", commit}, prefixes...)
 	out, err := git(ctx, repo, args...)
 	return err == nil && strings.TrimSpace(out) != ""
 }
 
-// sweepMirrors removes the clones of projects that are neither mapped in runner.json nor known to
-// the daemon for this runner's workspace, once no worktree uses them and no unsent ref waits in
-// them.
 func (r *Runner) sweepMirrors(ctx context.Context, projects map[string][]string) {
 	dir := filepath.Join(r.cfg.WorkDir, "repos")
 	entries, err := os.ReadDir(dir)
@@ -313,10 +277,8 @@ func (r *Runner) removeMirror(ctx context.Context, mirror string) {
 	log.Printf("[runner] %s", i18n.Log("hostrun.log.mirror_removed", "path", mirror, "size", bytesText(size, done)))
 }
 
-// WorkDirSize measures the runner's work dir for `thulu runner doctor`.
 func WorkDirSize(dir string, limit time.Duration) (int64, bool) { return diskSize(dir, limit) }
 
-// Worktrees asks the daemon which task branches are still open, by project.
 func (c *Client) Worktrees(ctx context.Context) (*runner.WorktreesResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, worktreesTimeout)
 	defer cancel()

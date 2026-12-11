@@ -17,7 +17,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// QA (testing) runs only for ui; perf only for perf. Every stage auto-advances so a test walks it.
 func skipBoard() stagepkg.Registry {
 	return stagepkg.NewSnapshot([]types.StageInfo{
 		{ID: "build", Label: "Build", Position: 10, Initial: true, AutoAdvance: true},
@@ -63,13 +62,11 @@ func TestAutoAdvancePassesOverASkippedStageWithoutEnteringIt(t *testing.T) {
 	if _, err := store.Update(ctx, tk.ID, Patch{FlowFlags: &flags}); err != nil {
 		t.Fatal(err)
 	}
-	// The caller's copy predates the flags, as after a run whose flags.yaml just set them.
 	d.autoAdvanceStage(ctx, tk, tk.ID, "build", auditedRun{})
 	at, _ := store.Get(ctx, tk.ID)
 	if at.Stage != "verify" {
 		t.Fatalf("stage = %q, want verify", at.Stage)
 	}
-	// The QA approval holds it; deciding it lets ApprovalsSettled move on.
 	d.autoAdvanceStage(ctx, at, at.ID, "verify", auditedRun{})
 	if _, err := d.DecideApproval(ctx, at, approvalKeyed(t, store, tk.ID, "qa").ID, ApprovalApproved, "ana@x", ""); err != nil {
 		t.Fatalf("approve: %v", err)
@@ -129,7 +126,6 @@ func TestParseAndAddFlagsStoresTheSurface(t *testing.T) {
 		t.Errorf("flow_flags_set events = %v", ev)
 	}
 
-	// One bad value leaves the surface as it was: a typo must not skip QA.
 	res, err = ParseAndAddFlags(ctx, store, tk.ID, SkipActor{By: "agent:refiner", Agent: true}, []byte("surface: [ui, \"no good\"]\n"))
 	if err != nil {
 		t.Fatal(err)
@@ -144,7 +140,6 @@ func TestParseAndAddFlagsStoresTheSurface(t *testing.T) {
 		t.Errorf("note = %q, want the refused value", c)
 	}
 
-	// No surface key: the flags stay.
 	if _, err := ParseAndAddFlags(ctx, store, tk.ID, SkipActor{By: "agent:refiner", Agent: true}, []byte("flags: []\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -153,14 +148,12 @@ func TestParseAndAddFlagsStoresTheSurface(t *testing.T) {
 	}
 }
 
-// The refiner of a real run wrote its findings as bare strings. They become custom flags, and the
-// surface, risk and size next to them still land.
 func TestParseAndAddFlagsTakesBareStrings(t *testing.T) {
 	_, store := newStageTestDispatcher(t, skipBoard())
 	ctx := context.Background()
 	tk := createIn(t, store, "build", "")
 
-	doc := "surface: [ui, auth]\nrisk: high\nsize: M\nflags:\n  - \"specs pin the old /auth-main behavior\"\n" +
+	doc := "surface: [ui, auth]\nrisk: high\nsize: M\nflags:\n  - \"specs pin the old /login-legacy behavior\"\n" +
 		"  - kind: custom\n    label: proposed follow-up task\n  - \"\"\n"
 	res, err := ParseAndAddFlags(ctx, store, tk.ID, SkipActor{By: "agent:refiner", Agent: true}, []byte(doc))
 	if err != nil {
@@ -179,7 +172,7 @@ func TestParseAndAddFlagsTakesBareStrings(t *testing.T) {
 			labels = append(labels, f.Label)
 		}
 	}
-	if !reflect.DeepEqual(labels, []string{"specs pin the old /auth-main behavior", "proposed follow-up task"}) {
+	if !reflect.DeepEqual(labels, []string{"specs pin the old /login-legacy behavior", "proposed follow-up task"}) {
 		t.Errorf("custom flags = %v", labels)
 	}
 }
@@ -251,8 +244,6 @@ func TestReleaseStageFreesTheGroupOnceAllAreThere(t *testing.T) {
 	}
 }
 
-// The root waits in release; its subtask skips release and lands in the terminal stage last. Nobody
-// enters release again, so reaching Done has to free the group.
 func TestDoneFreesAGroupWaitingInARelease(t *testing.T) {
 	d, store := newKickDispatcher(t, 0)
 	rel := &countingReleaser{}
@@ -279,8 +270,6 @@ func TestDoneFreesAGroupWaitingInARelease(t *testing.T) {
 	}
 }
 
-// A restart reconciles a group the daemon died before releasing, and leaves alone one it already
-// released (its release agent may be waiting on an approval with its session on disk).
 func TestReconcileReleasesOnlyWhatWasNotReleased(t *testing.T) {
 	d, store := newKickDispatcher(t, 0)
 	rel := &countingReleaser{}
@@ -397,7 +386,6 @@ func TestPRDraftThenReady(t *testing.T) {
 		t.Fatal("the draft PR was not stored on the task")
 	}
 
-	// A second pr_draft stage does not open another one.
 	before := len(fake.calls)
 	d.stagePullRequests(ctx, stored, types.StageInfo{ID: "verification", PRDraft: true})
 	if len(fake.calls) != before {
@@ -415,7 +403,6 @@ func TestPRDraftThenReady(t *testing.T) {
 		t.Errorf("pr_ready events = %v", ev)
 	}
 
-	// A subtask shares the root's PR and does nothing.
 	child := &Task{WorkspaceID: testWS, Title: "child", ParentID: tk.ID, ProjectIDs: []string{pid}}
 	if err := store.Create(ctx, child); err != nil {
 		t.Fatal(err)

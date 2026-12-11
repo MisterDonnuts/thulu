@@ -13,9 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// A preference is a small JSON value the dashboard keeps per person. Only the keys below exist:
-// each one validates what it receives and rewrites it in its canonical form, so a stored value is
-// always one the current UI reads.
 type preferenceSpec struct {
 	normalize func(raw []byte) (any, error)
 }
@@ -26,7 +23,6 @@ var preferenceSpecs = map[string]preferenceSpec{
 	"task.diff":     {normalize: normalizeTaskDiff},
 }
 
-// A value larger than this is not a view setting.
 const maxPreferenceBody = 4 << 10
 
 // Must match TasksViewPref in web/src/lib/task-list.ts.
@@ -39,11 +35,9 @@ type tasksViewPref struct {
 
 var (
 	tasksLayouts = []string{"board", "list"}
-	// "none" first: the list opens flat, like an issue list; grouping by stage is a choice.
-	tasksGroups = []string{"none", "stage"}
-	// "" keeps the board's own order.
-	tasksSorts = []string{"", "title", "stage", "status", "priority", "updated"}
-	tasksDirs  = []string{"asc", "desc"}
+	tasksGroups  = []string{"none", "stage"}
+	tasksSorts   = []string{"", "title", "stage", "status", "priority", "updated"}
+	tasksDirs    = []string{"asc", "desc"}
 )
 
 func normalizeTasksView(raw []byte) (any, error) {
@@ -79,7 +73,7 @@ func normalizeTasksView(raw []byte) (any, error) {
 	return v, nil
 }
 
-// Must match CommentsPref in web/src/lib/comments.ts: the order of a task's Comments.
+// Must match CommentsPref in web/src/lib/comments.ts.
 type taskCommentsPref struct {
 	Sort string `json:"sort"`
 }
@@ -103,10 +97,9 @@ func normalizeTaskComments(raw []byte) (any, error) {
 	return v, nil
 }
 
-// Must match DiffPref in web/src/lib/diff/model.ts: how the Cambios tab lays out a diff when the
-// drawer is expanded.
+// Must match DiffPref in web/src/lib/diff/model.ts.
 type taskDiffPref struct {
-	Style string `json:"style"` // "unified" | "split"
+	Style string `json:"style"`
 }
 
 var taskDiffStyles = []string{"unified", "split"}
@@ -138,8 +131,6 @@ func nonEmpty(xs []string) []string {
 	return out
 }
 
-// preferenceOwner is the person the preferences belong to. A key has no person behind it, so it
-// gets a 403 rather than a shared set every holder of the key would overwrite.
 func preferenceOwner(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id, ok := personID(r.Context())
 	if !ok {
@@ -150,8 +141,6 @@ func preferenceOwner(w http.ResponseWriter, r *http.Request) (string, bool) {
 	return id, true
 }
 
-// A stored value that no longer validates (an older shape, a key since removed) is left out, and
-// the dashboard falls back to its default.
 func (s *Server) handleGetPreferences(w http.ResponseWriter, r *http.Request) {
 	owner, ok := preferenceOwner(w, r)
 	if !ok {

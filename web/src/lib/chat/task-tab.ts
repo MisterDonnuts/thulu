@@ -1,7 +1,3 @@
-// A task's Chat tab. A bar on top switches between the task's current run (the agent working on
-// it, live), its earlier runs, the person's chats about the task, and a new chat with any agent.
-// Runs read their transcript line by line; chats are the same ChatConversation the panel mounts.
-
 import { locale, t } from "../../i18n";
 import { ApiError, api } from "../api";
 import { apiBase } from "../auth";
@@ -33,7 +29,6 @@ import { LiveTurn } from "./live-turn";
 export interface TaskChatHost {
   task: { id: string; title: string; board_id?: string; workspace_id?: string };
   stageLabel: (stage: string) => string;
-  // The task changed (a message went out, a run stopped): the drawer reloads it.
   refresh: () => Promise<void> | void;
   draft: string;
   onDraft: (text: string) => void;
@@ -113,7 +108,6 @@ export class TaskChatTab {
     this.pane.innerHTML = "";
   }
 
-  // The task's run started or ended: the current view follows the new state.
   async reload(): Promise<void> {
     await this.load();
   }
@@ -159,8 +153,6 @@ export class TaskChatTab {
   private runs(): ConvItem[] {
     return this.items.filter((it) => it.kind === "run" && it.run_id);
   }
-
-  // ── the bar ──
 
   private renderBar(): void {
     const runs = this.runs();
@@ -208,8 +200,6 @@ export class TaskChatTab {
     this.renderBar();
     this.show();
   }
-
-  // ── views ──
 
   private unmount(): void {
     for (const off of this.offs) off();
@@ -276,7 +266,6 @@ export class TaskChatTab {
     return chatUserHTML({ text: m.body, at: m.created_at, id: m.id, noteHTML: note });
   }
 
-  // The run under way (or the last one) and what people wrote since the run before it.
   private mountCurrent(run: ConvItem): void {
     const feed = this.mountFeed();
     const runs = this.runs();
@@ -348,7 +337,6 @@ export class TaskChatTab {
         });
         return;
       }
-      // The run has no log yet: there is no backlog to wait for.
       if (f.type === FRAME_WAITING) return view.settle();
       if (f.type === "line") view.queue(String(f.data ?? ""));
     });
@@ -425,8 +413,6 @@ export class TaskChatTab {
     void this.conv.load();
     this.conv.insertToken("@");
   }
-
-  // ── actions ──
 
   private async createChat(agent: string): Promise<ChatInfo | null> {
     if (!agent) return null;

@@ -226,7 +226,7 @@ func TestEngineRun_WorkerHostOnlyForCLIWorkers(t *testing.T) {
 		cmd.Stdin = strings.NewReader("prompt")
 		var errb strings.Builder
 		cmd.Stderr = &errb
-		out, _ := cmd.Output() // error ignored on purpose: the failing engine below exits non-zero
+		out, _ := cmd.Output()
 		return strings.Split(strings.TrimSpace(string(out)), "\n"), errb.String()
 	}
 	field := func(lines []string, prefix string) string {

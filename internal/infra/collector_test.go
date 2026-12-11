@@ -185,7 +185,6 @@ func TestCollectorWithoutSources(t *testing.T) {
 	}
 }
 
-// What the daemon finds on its own schedule (a missing configured image) reaches every snapshot.
 func TestCollectorAddsTheDaemonsProblems(t *testing.T) {
 	missing := errors.New("image octopus-runtime:latest is missing")
 	c := New(Config{ProcRoot: filepath.Join(t.TempDir(), "absent"),

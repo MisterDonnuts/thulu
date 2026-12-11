@@ -20,14 +20,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// GET /tasks/{id}/diff?project=<pid>&from=<approval id|mine>&stat=1&path=<path>
-//
-// The Cambios tab: the task branch of each project against its merge base with the default
-// branch, read from the daemon's clone. A project whose code lives on a runner's machine is answered
-// from the snapshot the runner sent at the end of its last run (project.DiffSnapshot). A project
-// that cannot answer (no branch yet, no snapshot yet, snapshots off) carries its own error and never
-// fails the request.
-
 const maxDiffPath = 4096
 
 type diffRefView struct {
@@ -47,37 +39,32 @@ type diffFromView struct {
 }
 
 type diffProjectView struct {
-	ProjectID   string        `json:"project_id"`
-	Name        string        `json:"name"`
-	Base        diffRefView   `json:"base"`
-	Head        diffHeadView  `json:"head"`
-	OnRunner    bool          `json:"on_runner"`
-	From        *diffFromView `json:"from"`
-	FromMissing bool          `json:"from_missing"`
-	FromRebased bool          `json:"from_rebased"`
-	Commits     int           `json:"commits"`
-	Added       int           `json:"added"`
-	Deleted     int           `json:"deleted"`
-	Truncated   bool          `json:"truncated"`
-	Error       *apperr.Body  `json:"error"`
-	Files       any           `json:"files"`
-	// Code on a runner's machine: the snapshot the response comes from, nil without one.
-	Snapshot *diffSnapshotView `json:"snapshot,omitempty"`
-	// The range asked for has no snapshot, so the response is the whole branch (from_missing too).
-	FromUnavailable bool `json:"from_unavailable,omitempty"`
-	// Code on a runner's machine: whether the caller may change show_changes, and the machine's name.
-	CanEditProject bool   `json:"can_edit_project,omitempty"`
-	Runner         string `json:"runner,omitempty"`
+	ProjectID       string            `json:"project_id"`
+	Name            string            `json:"name"`
+	Base            diffRefView       `json:"base"`
+	Head            diffHeadView      `json:"head"`
+	OnRunner        bool              `json:"on_runner"`
+	From            *diffFromView     `json:"from"`
+	FromMissing     bool              `json:"from_missing"`
+	FromRebased     bool              `json:"from_rebased"`
+	Commits         int               `json:"commits"`
+	Added           int               `json:"added"`
+	Deleted         int               `json:"deleted"`
+	Truncated       bool              `json:"truncated"`
+	Error           *apperr.Body      `json:"error"`
+	Files           any               `json:"files"`
+	Snapshot        *diffSnapshotView `json:"snapshot,omitempty"`
+	FromUnavailable bool              `json:"from_unavailable,omitempty"`
+	CanEditProject  bool              `json:"can_edit_project,omitempty"`
+	Runner          string            `json:"runner,omitempty"`
 }
 
 type diffSnapshotView struct {
 	At     time.Time `json:"at"`
 	Commit string    `json:"commit"`
-	// The task's newest head Thulu knows (its latest run's), when the snapshot is of an older commit.
-	Latest string `json:"latest,omitempty"`
+	Latest string    `json:"latest,omitempty"`
 }
 
-// A file in stat mode: no patch, shown_lines, truncated or omitted.
 type diffFileStat struct {
 	Path          string `json:"path"`
 	Status        string `json:"status"`
@@ -101,17 +88,15 @@ type diffMineView struct {
 	Rebased    bool       `json:"rebased"`
 }
 
-// One project of the request, after its refs and its from resolved: everything the ETag needs.
 type diffTarget struct {
-	pid         string
-	proj        *project.Project
-	refs        project.DiffRefs
-	err         error
-	from        string // the commit to diff from, "" for the merge base
-	fromMissing bool
-	locked      map[string]project.LockedPath
-	lockSig     string
-	// Code on a runner's machine.
+	pid             string
+	proj            *project.Project
+	refs            project.DiffRefs
+	err             error
+	from            string
+	fromMissing     bool
+	locked          map[string]project.LockedPath
+	lockSig         string
 	onMachine       bool
 	snap            *project.DiffSnapshotMeta
 	fromUnavailable bool
@@ -119,21 +104,17 @@ type diffTarget struct {
 	runnerName      string
 }
 
-// The states of a project whose code lives on a runner's machine and that has no snapshot to show.
-// Only their codes are compared; diffView writes the message with the project and runner names.
 var (
 	errSnapshotsOff    = apperr.Precondition("api.diff.errors.snapshots_off", "project", "")
 	errSnapshotPending = apperr.Precondition("api.diff.errors.snapshot_pending", "project", "")
 	errRunnerOutdated  = apperr.Precondition("api.diff.errors.runner_outdated", "project", "", "runner", "")
 )
 
-// diffQuery is GET /tasks/{id}/diff's query, checked against the task.
 type diffQuery struct {
 	pid, path, from string
 	mode            project.TaskDiffMode
 }
 
-// parseDiffQuery returns the query, or the api.diff error key when it is bad.
 func parseDiffQuery(r *http.Request, t *task.Task) (q diffQuery, errKey string) {
 	v := r.URL.Query()
 	stat := v.Get("stat")
@@ -156,8 +137,6 @@ func parseDiffQuery(r *http.Request, t *task.Task) (q diffQuery, errKey string) 
 	return q, ""
 }
 
-// diffFrom resolves ?from=: "mine", an approved approval of the task with a recorded ref, or none.
-// ok is false when an id names no such approval.
 func diffFrom(r *http.Request, approvals []task.Approval, from string) (a *task.Approval, ok bool) {
 	switch from {
 	case "":
@@ -212,8 +191,6 @@ func (s *Server) handleTaskDiff(w http.ResponseWriter, r *http.Request) {
 	}
 	heads := s.diffLatestHeads(ctx, t)
 	targets := s.diffTargets(ctx, t, pids, from, locks, heads)
-	// "Desde tu aprobación": in stat mode, how many files changed since the caller's own latest
-	// approval, so the tab knows whether to offer the toggle.
 	var mine *task.Approval
 	var mineTargets []diffTarget
 	if q.mode == project.DiffStat {
@@ -269,8 +246,6 @@ func (s *Server) diffTargets(ctx context.Context, t *task.Task, pids []string, f
 	return targets
 }
 
-// diffLatestHeads are the heads of the task's latest run, or its root's for a subtask that never
-// ran: what a snapshot is compared with to say the task moved on since.
 func (s *Server) diffLatestHeads(ctx context.Context, t *task.Task) map[string]task.RepoHead {
 	if heads := s.taskStore.LatestHeads(ctx, t.ID); heads != nil {
 		return heads
@@ -281,8 +256,6 @@ func (s *Server) diffLatestHeads(ctx context.Context, t *task.Task) map[string]t
 	return nil
 }
 
-// snapshotTarget fills a project whose code lives on a runner's machine from its latest snapshot,
-// or with the state that says why there is none.
 func (s *Server) snapshotTarget(ctx context.Context, tg *diffTarget, root string, from *task.Approval,
 	heads map[string]task.RepoHead) {
 	if !tg.proj.ShowChanges {
@@ -324,7 +297,6 @@ func (tg *diffTarget) useSnapshot(m project.DiffSnapshotMeta) {
 	tg.refs = project.DiffRefs{Head: m.HeadSHA, Base: m.BaseSHA}
 }
 
-// noSnapshotState: the machine's runner predates snapshots, or the next run's end brings one.
 func (s *Server) noSnapshotState(ctx context.Context, tg *diffTarget) error {
 	if s.runnerStore == nil || tg.proj.RunnerID == "" {
 		return errSnapshotPending
@@ -334,22 +306,19 @@ func (s *Server) noSnapshotState(ctx context.Context, tg *diffTarget) error {
 		return errSnapshotPending
 	}
 	tg.runnerName = rn.Name
-	// Zero: the runner never called since the daemon recorded protocols, so it cannot be told apart.
+	// Protocol zero means the runner has not called since protocols were recorded, so it cannot be
+	// told apart.
 	if rn.Protocol > 0 && rn.Protocol < runner.ProtocolDiffSnapshot {
 		return errRunnerOutdated
 	}
 	return errSnapshotPending
 }
 
-// mayEditProjects: whether the caller may change a project's settings (PATCH /projects/{id}), which
-// show_changes is one of. A run's key never may.
 func mayEditProjects(r *http.Request) bool {
 	ctx := r.Context()
 	return auth.CallerRole(ctx).AtLeast(auth.RoleAdmin) && !auth.APIKeyRunScope(ctx).IsRun()
 }
 
-// mineTargets returns the caller's latest approval and its targets, one per project whose code
-// it recorded; no approval when none did.
 func (s *Server) mineTargets(ctx context.Context, r *http.Request, t *task.Task, pids []string,
 	approvals []task.Approval, locks map[string]map[string]project.LockedPath,
 	heads map[string]task.RepoHead) (*task.Approval, []diffTarget) {
@@ -365,7 +334,6 @@ func (s *Server) mineTargets(ctx context.Context, r *http.Request, t *task.Task,
 	return mine, out
 }
 
-// mineView is the response's "mine": nil without an approval of the caller's.
 func (s *Server) mineView(ctx context.Context, t *task.Task, mine *task.Approval, targets []diffTarget) (*diffMineView, error) {
 	if mine == nil {
 		return nil, nil
@@ -384,8 +352,6 @@ func (s *Server) mineView(ctx context.Context, t *task.Task, mine *task.Approval
 	return mv, nil
 }
 
-// The caller's own latest approval of the task that recorded where the code stood. An API key
-// has no person behind it, so it has none.
 func mineApproval(r *http.Request, approvals []task.Approval) *task.Approval {
 	author, err := auth.AuthorFromRequest(r)
 	if err != nil || author.Agent || author.Name == "" {
@@ -404,8 +370,6 @@ func mineApproval(r *http.Request, approvals []task.Approval) *task.Approval {
 	return best
 }
 
-// The locked tests of the task and, for a subtask, of the root whose branch it shares; the task's
-// own row wins when both lock a path.
 func (s *Server) diffLocks(ctx context.Context, t *task.Task) (map[string]map[string]project.LockedPath, error) {
 	out := map[string]map[string]project.LockedPath{}
 	ids := []string{t.ID}
@@ -436,7 +400,6 @@ func (s *Server) diffTarget(ctx context.Context, pid, root string, from *task.Ap
 	}
 	tg.proj = proj
 	if proj.CodeOnRunner() {
-		// diffTargets reads its snapshot.
 		tg.onMachine = true
 		return tg
 	}
@@ -453,8 +416,6 @@ func (s *Server) diffTarget(ctx context.Context, pid, root string, from *task.Ap
 	return tg
 }
 
-// parseApprovalRef reads an approval's approved_at_ref, "pid@sha,pid@sha" (the format currentRef
-// writes).
 func parseApprovalRef(ref string) map[string]string {
 	out := map[string]string{}
 	for _, part := range strings.Split(ref, ",") {
@@ -496,13 +457,12 @@ func modeName(m project.TaskDiffMode) string {
 
 func (tg diffTarget) cacheKey(mode project.TaskDiffMode, path string) string {
 	if tg.snap != nil {
-		// A snapshot never changes: its id names its whole content.
 		return strings.Join([]string{tg.pid, modeName(mode), "snap:" + tg.snap.ID, path, tg.lockSig}, "|")
 	}
 	return strings.Join([]string{tg.pid, modeName(mode), tg.refs.Base, tg.refs.Head, tg.from, path, tg.lockSig}, "|")
 }
 
-// The snapshot's id and time: a run that sent the same commits again moves the stored row to its
+// The snapshot's id and time: a run that sends the same commits again moves the stored row to its
 // own end (project.SaveDiffSnapshot), so the id alone would answer 304 with the older time.
 func (tg diffTarget) snapshotSig() string {
 	if tg.snap == nil {
@@ -511,9 +471,8 @@ func (tg diffTarget) snapshotSig() string {
 	return tg.snap.ID + "@" + tg.snap.CreatedAt.UTC().Format(time.RFC3339Nano)
 }
 
-// W/"d1-<hash>": every input of the response, the locale included because a project's error text
-// is localized, and whether the caller may edit projects because an on-machine notice links the
-// setting only for those who may.
+// Every input of the response goes in: the locale because error text is localized, and mayEdit
+// because an on-machine notice links the setting only for those who may.
 func diffETag(targets, mineTargets []diffTarget, mine *task.Approval, mode project.TaskDiffMode,
 	path, locale string, mayEdit bool) string {
 	h := sha256.New()
@@ -540,9 +499,6 @@ func diffETag(targets, mineTargets []diffTarget, mine *task.Approval, mode proje
 	return `W/"d1-` + hex.EncodeToString(h.Sum(nil))[:32] + `"`
 }
 
-// computeDiffs returns, per target, a project.TaskDiff or the error that project hit. Cache hits
-// are served as is; in full mode one miss recomputes the whole response, so the total budget walks
-// files in project order.
 func (s *Server) computeDiffs(ctx context.Context, t *task.Task, targets []diffTarget, mode project.TaskDiffMode,
 	path string) ([]any, error) {
 	cache := s.taskDiffs()
@@ -555,8 +511,6 @@ func (s *Server) computeDiffs(ctx context.Context, t *task.Task, targets []diffT
 	})
 }
 
-// cachedDiffs answers what the cache holds: per target its diff or error, the keys of the targets
-// without an error, and whether any of those missed.
 func cachedDiffs(cache *taskDiffCache, targets []diffTarget, mode project.TaskDiffMode, path string) (out []any, keys []string, missing bool) {
 	out = make([]any, len(targets))
 	keys = make([]string, 0, len(targets))
@@ -577,8 +531,6 @@ func cachedDiffs(cache *taskDiffCache, targets []diffTarget, mode project.TaskDi
 	return out, keys, missing
 }
 
-// readDiffs computes every target's diff. In full mode it recomputes all of them, so the total
-// budget walks files in project order; otherwise cache hits are kept.
 func (s *Server) readDiffs(ctx context.Context, cache *taskDiffCache, root string, targets []diffTarget,
 	mode project.TaskDiffMode, path string) []any {
 	out := make([]any, len(targets))
@@ -617,7 +569,6 @@ func (s *Server) readDiffs(ctx context.Context, cache *taskDiffCache, root strin
 	return out
 }
 
-// snapshotDiff answers one target from its stored snapshot.
 func (s *Server) snapshotDiff(ctx context.Context, tg *diffTarget, opts project.TaskDiffOpts) (project.TaskDiff, error) {
 	snap, err := s.projectStore.DiffSnapshotPayload(ctx, tg.snap.ID)
 	if err != nil {
@@ -630,7 +581,6 @@ func (s *Server) snapshotDiff(ctx context.Context, tg *diffTarget, opts project.
 	return d, nil
 }
 
-// The api.diff key for an error the project store returned.
 func diffErrorKey(err error) string {
 	if errors.Is(err, project.ErrCodeOnRunner) {
 		return "api.diff.errors.code_on_runner"

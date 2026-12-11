@@ -28,20 +28,18 @@ const (
 )
 
 type Chat struct {
-	ID          string `json:"id"`
-	WorkspaceID string `json:"workspace_id"`
-	AgentType   string `json:"agent_type"`
-	TaskID      string `json:"task_id,omitempty"`
-	ThreadID    string `json:"thread_id,omitempty"`
-	Title       string `json:"title"`
-	CreatedBy   string `json:"created_by"`
-	// Stable id of the creator's credential (auth.OwnerFromContext); "" on chats created before
-	// it was recorded, which VisibleTo matches by CreatedBy instead.
-	Owner      string     `json:"-"`
-	SessionID  string     `json:"-"`
-	CreatedAt  time.Time  `json:"created_at"`
-	UpdatedAt  time.Time  `json:"updated_at"`
-	ArchivedAt *time.Time `json:"archived_at,omitempty"`
+	ID          string     `json:"id"`
+	WorkspaceID string     `json:"workspace_id"`
+	AgentType   string     `json:"agent_type"`
+	TaskID      string     `json:"task_id,omitempty"`
+	ThreadID    string     `json:"thread_id,omitempty"`
+	Title       string     `json:"title"`
+	CreatedBy   string     `json:"created_by"`
+	Owner       string     `json:"-"`
+	SessionID   string     `json:"-"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	ArchivedAt  *time.Time `json:"archived_at,omitempty"`
 	// Delegation counts only while DelegatedUntil is in the future (use Delegated); lapsed values
 	// are left in place, not swept.
 	DelegatedBy    string     `json:"delegated_by,omitempty"`
@@ -123,8 +121,6 @@ func EncodeTools(meta map[string]string, calls []ToolCall, limit int) {
 	meta[MetaTools] = string(raw)
 }
 
-// Keys a turn's assistant message carries besides the tools: the turn it answers (its
-// transcript's name), what it cost and what it changed in Thulu.
 const (
 	MetaTurnID        = "turn_id"
 	MetaModel         = "model"
@@ -136,15 +132,11 @@ const (
 	MetaNumTurns      = "num_turns"
 	MetaStopReason    = "stop_reason"
 	MetaEffects       = "effects"
-	// MetaCanceled marks the failure of a turn its person stopped.
-	MetaCanceled = "canceled"
-	// MetaRefs lists the tasks a message mentioned with #, comma-separated.
-	MetaRefs = "refs"
-	// MetaHandoffFrom names the chat whose conversation a first message carried over.
-	MetaHandoffFrom = "handoff_from"
+	MetaCanceled      = "canceled"
+	MetaRefs          = "refs"
+	MetaHandoffFrom   = "handoff_from"
 )
 
-// What a turn's octopus-api calls changed: the web shows them under the reply.
 type EffectAction string
 
 const (
@@ -167,7 +159,6 @@ type Effect struct {
 	Error       bool         `json:"error,omitempty"`
 }
 
-// At most this many effects are kept per turn; a batch past it is a script, not a conversation.
 const maxEffects = 30
 
 func EncodeEffects(meta map[string]string, fx []Effect) {
@@ -193,7 +184,6 @@ func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 // Never change: databases that already ran these migrations under this name would rerun them all.
 const MigrationComponent = "chats"
 
-// internal/schema reads this for the migrations lock and lint; a published migration never changes.
 func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 	migrations := []migrate.Migration{
 		{ID: 1, SQL: `
@@ -225,9 +215,8 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 				created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 			);
 			CREATE INDEX IF NOT EXISTS idx_chatmsg_chat ON chat_messages_v2(chat_id, created_at);`},
-		// The CREATE shim keeps this idempotent where component "chat" never ran.
-		// session_id is deliberately not migrated: it names a container that is gone and cannot be
-		// resumed.
+		// The CREATE shim keeps this idempotent where component "chat" never ran. session_id is
+		// deliberately not migrated: it names a container that is gone and cannot be resumed.
 		{ID: 2, SQL: `
 			CREATE TABLE IF NOT EXISTS chat_messages (
 				id            TEXT PRIMARY KEY,
@@ -276,8 +265,7 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 			);`},
 	}
 	// Unstamped chats are hidden from every tenant; adopt task-linked ones into their task's
-	// workspace.
-	// Guarded on tasks: on a fresh database the chat store can migrate before it exists.
+	// workspace. Guarded on tasks: on a fresh database the chat store can migrate before it exists.
 	adoptable, err := in.ColumnExists("tasks", "workspace_id")
 	if err != nil {
 		return nil, err
@@ -289,8 +277,6 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 			 WHERE chats.workspace_id = '' AND chats.task_id <> ''
 			   AND t.id = chats.task_id AND t.workspace_id <> ''`})
 	}
-	// Not backfilled: emails can't be mapped to user ids here, so existing rows keep owner '' and
-	// VisibleTo falls back to created_by.
 	migrations = append(migrations, migrate.Migration{ID: 6, SQL: `
 		ALTER TABLE chats ADD COLUMN IF NOT EXISTS owner TEXT NOT NULL DEFAULT ''`})
 	return migrations, nil
@@ -319,8 +305,8 @@ const chatCols = `id, workspace_id, agent_type, task_id, thread_id, title, creat
 	created_at, updated_at, archived_at, delegated_by, delegated_until`
 
 func (s *Store) CreateChat(ctx context.Context, c *Chat) error {
-	// "" is the unstamped row no workspace reads; a chat carries an agent transcript, so it
-	// must be stamped.
+	// "" is the unstamped row no workspace reads; a chat carries an agent transcript, so it must be
+	// stamped.
 	if strings.TrimSpace(c.WorkspaceID) == "" {
 		return apperr.Invalid("chat.errors.workspace_required")
 	}
@@ -467,7 +453,6 @@ func (s *Store) RenameChat(ctx context.Context, id, title string) error {
 	return s.execOne(ctx, `UPDATE chats SET title = ?, updated_at = ? WHERE id = ?`, title, time.Now(), id)
 }
 
-// SetTask links the chat to a task, or unlinks it with "".
 func (s *Store) SetTask(ctx context.Context, id, taskID string) error {
 	return s.execOne(ctx, `UPDATE chats SET task_id = ?, updated_at = ? WHERE id = ?`, taskID, time.Now(), id)
 }

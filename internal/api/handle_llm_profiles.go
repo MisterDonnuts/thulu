@@ -32,8 +32,7 @@ type createProfileReq struct {
 	SmallFastModel string                   `json:"small_fast_model"`
 	Kind           string                   `json:"kind"`
 	Federation     *engine.FederationConfig `json:"federation,omitempty"`
-	// A machine profile: runs go to this runner and its CLI login pays.
-	RunnerID string `json:"runner_id"`
+	RunnerID       string                   `json:"runner_id"`
 	profileSecretFields
 	IsDefault bool `json:"is_default"`
 }
@@ -470,7 +469,6 @@ func (s *Server) handleGetEffectiveLLM(w http.ResponseWriter, r *http.Request) {
 		HostFallback: s.hostLLMCredentialAllowed(),
 	}
 	if resolved.RunnerID != "" {
-		// The machine's own login is the credential: runnable unless the machine is gone.
 		name, warnings, revoked, err := s.machineWarnings(r.Context(), wsID, resolved)
 		if err != nil {
 			writeError(w, r, http.StatusInternalServerError, err)
@@ -595,7 +593,6 @@ func (s *Server) updatedProfileInput(
 	return in, nil
 }
 
-// Rows written before providers existed have none; they use the engine's own.
 func storedProvider(ctx context.Context, p *secrets.LLMProfile) string {
 	if p.Provider != "" {
 		return p.Provider

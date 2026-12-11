@@ -15,9 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// What the default flow adds travels in the bundle: the board's flow flags, type agents and send-back
-// cap, the project's release mode, and the task's merge commits, flow flags and locked tests. A
-// second import of the same bundle leaves a locked test that moved on since alone.
 func TestRoundTripFlowFields(t *testing.T) {
 	ctx := context.Background()
 	src := buildStores(t, testpg.New(t), t.TempDir())
@@ -101,7 +98,6 @@ func TestRoundTripFlowFields(t *testing.T) {
 		t.Fatalf("locked files = %+v", files)
 	}
 
-	// The task moves on here: a person approved a change to the locked test.
 	moved := locked
 	moved.BlobSHA, moved.LockedRef = "222", "proj_f@bbb"
 	must(t, dst.task.PutLockedFile(ctx, moved), "relock")

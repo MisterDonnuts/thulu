@@ -35,7 +35,6 @@ func TestCollectTurnReadsEffectsAndCost(t *testing.T) {
 	if res.OutputTokens != 520 || res.CacheRead != 62000 || res.CacheCreation != 2500 || res.InputTokens != 14 {
 		t.Errorf("usage = in %d out %d cr %d cc %d", res.InputTokens, res.OutputTokens, res.CacheRead, res.CacheCreation)
 	}
-	// The last request's prompt plus its answer: 8 + 32000 + 500 + 120.
 	if res.ContextTokens != 32628 {
 		t.Errorf("ContextTokens = %d, want 32628", res.ContextTokens)
 	}
@@ -96,7 +95,6 @@ func TestLiveTurnFollowsThenReadsTranscript(t *testing.T) {
 		t.Fatal("FollowTurn did not return when the turn ended")
 	}
 
-	// After the end, a new follower reads the file.
 	var replay []string
 	m.FollowTurn(context.Background(), "chat-1", "msg-1", func(l string) bool {
 		replay = append(replay, l)
@@ -132,9 +130,9 @@ func TestLineWriterSplitsAndFlushes(t *testing.T) {
 
 func TestTitleFrom(t *testing.T) {
 	for in, want := range map[string]string{
-		"\n  ¿Por qué volvió a Fix local?\nmás": "¿Por qué volvió a Fix local?",
-		strings.Repeat("palabra ", 20):          "palabra palabra palabra palabra palabra palabra palabra…",
-		"   ":                                   "",
+		"\n  ¿Por qué volvió a Rework?\nmás": "¿Por qué volvió a Rework?",
+		strings.Repeat("palabra ", 20):       "palabra palabra palabra palabra palabra palabra palabra…",
+		"   ":                                "",
 	} {
 		if got := titleFrom(in); got != want {
 			t.Errorf("titleFrom(%q) = %q, want %q", in, got, want)
@@ -147,7 +145,7 @@ func TestDefaultTitle(t *testing.T) {
 		"":                        true,
 		"Manager":                 true,
 		"Manager · ABC-123: algo": true,
-		"Claves PAPER":            false,
+		"Claves API":              false,
 	} {
 		if got := defaultTitle(&chat.Chat{AgentType: "manager", Title: title}); got != want {
 			t.Errorf("defaultTitle(%q) = %v", title, got)

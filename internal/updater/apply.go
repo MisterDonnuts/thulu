@@ -74,7 +74,7 @@ func (u *updateRun) apply(ctx context.Context, latest bool) error {
 	} else {
 		res, runErr = u.applyDocker(ctx, m, current, st, prev)
 	}
-	if res == "" { // empty Result: declined at the prompt, nothing ran, nothing to record
+	if res == "" {
 		return runErr
 	}
 	u.finish(ctx, st, res, runErr)
@@ -287,7 +287,6 @@ func (u *updateRun) planDocker(ctx context.Context, m *release.Manifest, current
 	if err != nil {
 		return nil, apperr.Wrap(err, "updater.errors.read_path", "path", "deploy/.env")
 	}
-	// Unreadable init answers pull every engine's image on purpose: that costs disk, never a run.
 	var engines []string
 	if answers, aerr := initwizard.LoadAnswers(u.in.Root); aerr == nil {
 		engines = answers.Engines
@@ -333,8 +332,6 @@ func (u *updateRun) planDocker(ctx context.Context, m *release.Manifest, current
 func (u *updateRun) checkManualSteps(m *release.Manifest) error {
 	steps := m.ManualSteps
 	if u.in.Mode == initwizard.ModeKubernetes {
-		// A cluster's variables live in a Secret this CLI cannot read, so the operator confirms
-		// them as manual steps.
 		for _, k := range m.Requires {
 			steps = append(steps, i18n.Text("updater.labels.manual_step_set_var", "name", k))
 		}
@@ -442,7 +439,6 @@ func (u *updateRun) composeUp(ctx context.Context) error {
 	return u.opts.Runner.Run(ctx, "docker", u.composeArgs("up", "-d", "--no-build", "--remove-orphans")...)
 }
 
-// Without the version check, a container restarting into the old image would count as success.
 func (u *updateRun) waitFor(ctx context.Context, version string) error {
 	if u.in.DaemonURL == "" {
 		u.say("updater.cli.no_daemon_url")
@@ -595,7 +591,6 @@ func (u *updateRun) applyKube(ctx context.Context, m *release.Manifest, current 
 	return ResultOK, nil
 }
 
-// Falls back to OCTOPUS_IMAGE for .env files written by an older updater without the managed block.
 func blockImages(raw string, getenv func(string) string) []string {
 	block := readBlock(raw)
 	var out []string

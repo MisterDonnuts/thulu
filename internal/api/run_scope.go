@@ -12,9 +12,7 @@ import (
 )
 
 // callerWorkspace and RequireRole don't limit which task a run key acts on; this file does, so a
-// prompt-injected run can't act on other tasks.
-// Board reads stay workspace-wide on purpose: planners and reviewers read neighboring tasks for
-// context.
+// prompt-injected run can't act on other tasks. Board reads stay workspace-wide on purpose.
 
 const errRunTaskScope = "api.scope.errors.run_task_scope"
 
@@ -27,9 +25,8 @@ func (s *Server) confineRunKey(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// personOnlyWrite names the refusal for a write that is a person's call. A delegated chat's
-// decisions and merges never reach here: holdForConfirmation holds them for its person
-// (heldDecisionRoutes). Its conversation and upload writes are refused like any run's.
+// A delegated chat's decisions and merges never reach here: holdForConfirmation holds them for its
+// person (heldDecisionRoutes). Its conversation and upload writes are refused like any run's.
 func personOnlyWrite(route string) string {
 	switch {
 	case strings.HasPrefix(route, "/tasks/{id}/flags/{flagId}"),
@@ -42,7 +39,6 @@ func personOnlyWrite(route string) string {
 	case route == "/tasks/{id}/converse" || strings.HasPrefix(route, "/tasks/{id}/conversation/"):
 		return "api.scope.errors.run_conversation"
 	case route == "/tasks/{id}/merge", route == "/projects/upload", route == "/projects/{id}/upload":
-		// What lands on an upload project's branches is a person's call, like merging a PR.
 		return "api.scope.errors.run_merge"
 	case heldGithubTool(route) != "":
 		// A delegated chat's merge or deployment review is held by holdForConfirmation before
@@ -124,11 +120,9 @@ func runMayUseOwnChat(w http.ResponseWriter, r *http.Request, scope auth.RunScop
 	return true
 }
 
-// Evidence environments hold sealed logins and the URL the next batch types them into, so a
-// prompt-injected run that could repoint base_url would collect them. Runs only read Evidence;
-// the writers are a batch's runner key on its own batch, a recording chat saving its take, and a
-// run whose octopus-api grant names evidence_batch_run queueing a batch (its handler narrows it).
-// Their handlers check the exact credential again.
+// Evidence environments hold sealed logins and the URL the next batch types them into, so a run
+// that could repoint base_url would collect them. Runs only read Evidence, except the named writers
+// below; their handlers check the exact credential again.
 func (s *Server) runMayWriteEvidence(w http.ResponseWriter, r *http.Request, scope auth.RunScope, route string) bool {
 	switch {
 	case strings.HasPrefix(route, "/evidence/jobs/{batch}/"):
@@ -148,9 +142,8 @@ func (s *Server) runMayWriteEvidence(w http.ResponseWriter, r *http.Request, sco
 	return false
 }
 
-// A batch move reaches other people's tasks, so a run needs octopus-api's tasks_move_batch named in
-// its grant (no scope implies it). The board travels in the body: the handler holds a run to the
-// board of its own task (runOwnBoard).
+// A batch move reaches other people's tasks, so a run needs tasks_move_batch named in its grant (no
+// scope implies it). The handler holds a run to its own task's board (runOwnBoard).
 func (s *Server) runMayMoveBatch(w http.ResponseWriter, r *http.Request, scope auth.RunScope) bool {
 	if !s.runNamesTool(r.Context(), scope, octopusAPIServer, toolTasksMoveBatch) {
 		writeErrKey(w, r, http.StatusForbidden, "api.scope.errors.run_tool_not_named",
@@ -160,9 +153,8 @@ func (s *Server) runMayMoveBatch(w http.ResponseWriter, r *http.Request, scope a
 	return true
 }
 
-// A deploy watch opens release tasks from then on without anyone asking, so a run reaches the
-// watches only with the matching deploy_watch_* tool named in its grant, and only through its own
-// task: the projects the watch can land on are that task's.
+// A deploy watch opens release tasks without anyone asking, so a run reaches watches only with the
+// matching deploy_watch_* tool named in its grant, and only through its own task.
 func (s *Server) runMayUseDeployWatches(w http.ResponseWriter, r *http.Request, scope auth.RunScope) bool {
 	tool := toolDeployWatchList
 	switch r.Method {
@@ -182,7 +174,6 @@ func (s *Server) runMayUseDeployWatches(w http.ResponseWriter, r *http.Request, 
 	return true
 }
 
-// runOwnBoard is the board of the run's own task, or "" for a key that is not a task run's.
 func (s *Server) runOwnBoard(ctx context.Context, scope auth.RunScope) string {
 	if !scope.IsRun() || scope.TaskID == "" || s.taskStore == nil {
 		return ""
@@ -206,8 +197,6 @@ const (
 	toolDeployWatchDelete = "deploy_watch_delete"
 )
 
-// runNamesTool reports whether the run's grant for server lists tool by name. It reads the grant the
-// run launched with, as the MCP proxy enforces it; a scope ("read", "write") never counts.
 func (s *Server) runNamesTool(ctx context.Context, scope auth.RunScope, server, tool string) bool {
 	entry, _, ok := s.mcpProxyGrant(ctx, scope, auth.APIKeyWorkspace(ctx), server)
 	return ok && slices.Contains(entry.Tools, tool)
@@ -238,7 +227,7 @@ func (s *Server) requireRunTaskAccess(w http.ResponseWriter, r *http.Request, sc
 }
 
 // A run moves only its own agent's session on its own task, and reads its sandbox's. A delegated
-// chat reads any agent's session on a task of its workspace, as its person would; it writes none.
+// chat reads any agent's session on a task of its workspace; it writes none.
 func (s *Server) requireRunOwnSession(w http.ResponseWriter, r *http.Request, scope auth.RunScope, read bool) bool {
 	id := r.PathValue("id")
 	agent := r.URL.Query().Get("agent")
@@ -321,7 +310,6 @@ func (s *Server) runTaskID(ctx context.Context, id string) string {
 	return ""
 }
 
-// Read from the dispatcher-minted key, never from the request body.
 func runOriginTask(r *http.Request) string {
 	if scope := auth.APIKeyRunScope(r.Context()); scope.IsRun() {
 		return scope.TaskID

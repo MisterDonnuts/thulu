@@ -38,8 +38,6 @@ func (t TokenOptimizer) Normalize() TokenOptimizer {
 	return t
 }
 
-// Definitions saved before the worker moved to the agent carry a level without engine or model;
-// they load as off rather than as a policy no save would accept.
 func (t TokenOptimizer) OrOff() TokenOptimizer {
 	t = t.Normalize()
 	if !t.On() || t.Engine == "" || t.Model == "" {
@@ -97,8 +95,6 @@ func TokenOptimizerLabels(t TokenOptimizer) map[string]string {
 	return out
 }
 
-// The prefix match also catches labels of the earlier shape (per-stage, threshold_bytes) so a save
-// clears them.
 func IsTokenOptimizerLabel(key string) bool {
 	return key == LabelTokenOptimizer || strings.HasPrefix(key, LabelTokenOptimizer+".")
 }

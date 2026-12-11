@@ -15,22 +15,13 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// Locked tests: a stage with lock_tests writes the tests the code must pass, and the stages after it
-// may not quietly rewrite them. When the lock stage closes a run with exit 0 the daemon records the
-// git blob of every test file that run added or changed, plus the paths the agent listed in
-// locked-tests.txt. After each later run it compares; a changed blob opens a system approval
-// "test_change" in the current stage, which holds the task there until a person decides.
-
-// The system approval a changed locked test opens.
 const ApprovalKeyTestChange = "test_change"
 
 const (
-	lockedTestsFile = runner.LockedTestsFile
-	// Uploaded by a pod to /tasks/{id}/locked-tests; read back like verdict.md.
+	lockedTestsFile       = runner.LockedTestsFile
 	ReportKindLockedTests = "locked_tests"
 )
 
-// One locked file whose blob moved, as the approval's payload carries it.
 type testChange struct {
 	Project string `json:"project"`
 	Path    string `json:"path"`
@@ -43,19 +34,12 @@ type testChangePayload struct {
 	Files []testChange `json:"files"`
 }
 
-// What the locked-tests check found at a run's end; the auditor's signals mode reads it.
 type lockedTestsResult struct {
-	// A test another stage locked changed.
-	Touched bool
-	// A project's locked tests could not be compared (its code on a machine that sent nothing, a
-	// worktree git could not read).
+	Touched   bool
 	Unchecked bool
 }
 
-// After the worktrees are committed: lock in a lock_tests stage, check anywhere else that still has
-// its code.
 func (d *Dispatcher) lockedTestsAfterRun(ctx context.Context, t *Task, stage Stage, instanceID, outputDir string, exitCode int) lockedTestsResult {
-	// Taken first, so a run that locks or checks nothing does not leave its report behind.
 	reported := d.runnerTests.take(instanceID)
 	if t == nil || d.projects == nil || len(t.ProjectIDs) == 0 {
 		return lockedTestsResult{}
@@ -74,8 +58,6 @@ func (d *Dispatcher) lockedTestsAfterRun(ctx context.Context, t *Task, stage Sta
 	}
 }
 
-// HEADs of the task's worktrees when a lock_tests run started, so its post-run diff covers that run
-// alone. Recorded in agent_run_started.
 func (d *Dispatcher) lockStageHeads(ctx context.Context, t *Task, stage Stage) string {
 	if info, _ := d.stagesFor(t).Get(stage); !info.LockTests {
 		return ""
@@ -107,7 +89,6 @@ func (d *Dispatcher) runStartHeads(ctx context.Context, instanceID string) map[s
 	return parseRefs(p.Heads)
 }
 
-// Disk first (Docker), then what the pod uploaded for this run.
 func (d *Dispatcher) lockedTestsList(ctx context.Context, taskID, instanceID, outputDir string) string {
 	if body, ok := readFile(outputDir, lockedTestsFile); ok {
 		return body
@@ -125,16 +106,14 @@ func (d *Dispatcher) lockedTestsList(ctx context.Context, taskID, instanceID, ou
 	return ""
 }
 
-// What one lock_tests run knows while it locks, project by project.
 type lockRun struct {
 	owner  string
 	stage  Stage
 	pre    map[string]string
 	listed []string
-	// The files this stage locked before, keyed by project and path joined with a NUL.
-	owned map[string]bool
-	ref   string
-	now   time.Time
+	owned  map[string]bool
+	ref    string
+	now    time.Time
 }
 
 func (d *Dispatcher) lockTests(ctx context.Context, t *Task, stage Stage, instanceID, outputDir string, reported map[string]runner.TestFiles) {
@@ -161,7 +140,6 @@ func (d *Dispatcher) lockTests(ctx context.Context, t *Task, stage Stage, instan
 		locked += d.lockRunnerTests(ctx, t, &run, pid, files)
 	}
 	d.warnUnchecked(ctx, t, unchecked)
-	// The baseline moved: what a later stage's approval asked about is moot.
 	d.waiveTestChanges(ctx, t, "", "task.approvals.events.tests_relocked")
 	if locked == 0 {
 		return
@@ -173,7 +151,6 @@ func (d *Dispatcher) lockTests(ctx context.Context, t *Task, stage Stage, instan
 		"task.log.record_tests_locked", "task", t.ID)
 }
 
-// How many files the run locked in one project.
 func (d *Dispatcher) lockProjectTests(ctx context.Context, t *Task, run *lockRun, pid string) int {
 	head, err := d.projects.WorktreeHead(ctx, pid, run.owner)
 	if err != nil {
@@ -195,20 +172,14 @@ func (d *Dispatcher) lockProjectTests(ctx context.Context, t *Task, run *lockRun
 	return d.storeLocks(ctx, t, run, pid, lockFiles{tests: tests, blobs: blobs, listed: listed, base: base, ref: run.ref})
 }
 
-// What a lock_tests run left in one project, read on the daemon's worktree or reported by a runner.
 type lockFiles struct {
-	// The test files the run added, changed or deleted.
-	tests []string
-	// Blobs at the run's end of tests (a deleted one is absent).
-	blobs map[string]string
-	// The files under the paths locked-tests.txt lists, with their blobs.
+	tests  []string
+	blobs  map[string]string
 	listed map[string]string
-	// Blobs of tests on the default branch; nil when it does not resolve.
-	base map[string]string
-	ref  string
+	base   map[string]string
+	ref    string
 }
 
-// storeLocks records the files the run locks in one project and returns how many.
 func (d *Dispatcher) storeLocks(ctx context.Context, t *Task, run *lockRun, pid string, f lockFiles) int {
 	blobs := maps.Clone(f.blobs)
 	if blobs == nil {
@@ -219,9 +190,6 @@ func (d *Dispatcher) storeLocks(ctx context.Context, t *Task, run *lockRun, pid 
 			delete(blobs, p)
 		}
 	}
-	// A listed file is locked whatever the globs say; a listed directory locks each file it holds
-	// now (files added to it later are not locked). A listed path missing from this project belongs
-	// to another one.
 	maps.Copy(blobs, f.listed)
 	paths := slices.Sorted(maps.Keys(blobs))
 	locked := 0
@@ -237,7 +205,6 @@ func (d *Dispatcher) storeLocks(ctx context.Context, t *Task, run *lockRun, pid 
 	return locked
 }
 
-// The test files the run added, changed or deleted in the project, by the contract's globs.
 func (d *Dispatcher) testsChangedByRun(ctx context.Context, t *Task, run *lockRun, pid, head string) []string {
 	if run.pre[pid] == head {
 		return nil
@@ -255,15 +222,10 @@ func (d *Dispatcher) testsChangedByRun(ctx context.Context, t *Task, run *lockRu
 	return tests
 }
 
-// Whether the run locks test file p of project pid, whose blob at HEAD is blob ("" when deleted).
 func (r *lockRun) locks(pid, p, blob string, base map[string]string) bool {
-	// A rebase onto the default branch shows its files as changed; those are not this stage's. A
-	// file this stage locked before is its own whatever the default branch has: deleting it now must
-	// move the baseline, or the next stage gets asked about the deletion.
 	return r.owned[pid+"\x00"+p] || base == nil || blob != base[p]
 }
 
-// The files the stage already locked on this task, keyed by project and path joined with a NUL.
 func (d *Dispatcher) ownedLocks(ctx context.Context, taskID string, stage Stage) map[string]bool {
 	files, err := d.store.ListLockedFiles(ctx, taskID)
 	if err != nil {
@@ -279,7 +241,6 @@ func (d *Dispatcher) ownedLocks(ctx context.Context, taskID string, stage Stage)
 	return out
 }
 
-// The blobs origin/<default> has for the paths; nil when the default branch does not resolve.
 func (d *Dispatcher) defaultBlobs(ctx context.Context, pid, owner string, paths []string) map[string]string {
 	if len(paths) == 0 {
 		return nil
@@ -295,11 +256,6 @@ func (d *Dispatcher) defaultBlobs(ctx context.Context, pid, owner string, paths 
 	return blobs
 }
 
-// The locked files the default branch changed after the point each was locked from (the merge base
-// of the commit that locked it and origin/<default>), mapped to their blob on the default branch.
-// Only these may take the default branch's version without asking: a rebase brings that version. A
-// file the default branch never touched going back to its blob there is a revert of the lock
-// stage's work. A file whose locking commit no longer resolves is left out, so it asks.
 func (d *Dispatcher) movedOnDefault(ctx context.Context, pid, owner string, list []LockedFile) map[string]string {
 	def := d.projects.WorktreeDefaultCommit(ctx, pid, owner)
 	if def == "" {
@@ -371,12 +327,10 @@ func (d *Dispatcher) checkLockedTests(ctx context.Context, t *Task, stage Stage,
 	case complete:
 		d.waiveTestChanges(ctx, t, stage, "task.approvals.events.tests_restored")
 	default:
-		// A worktree that could not be read proves nothing: a pending approval stays pending.
 	}
 	return lockedTestsResult{Touched: len(changes) > 0, Unchecked: len(unchecked) > 0 || !complete}
 }
 
-// The locked files of the task by project, leaving out the ones this stage locked itself.
 func (d *Dispatcher) lockedByOtherStages(ctx context.Context, taskID string, stage Stage) (map[string][]LockedFile, error) {
 	files, err := d.store.ListLockedFiles(ctx, taskID)
 	if err != nil {
@@ -392,7 +346,6 @@ func (d *Dispatcher) lockedByOtherStages(ctx context.Context, taskID string, sta
 	return byProject, nil
 }
 
-// The locked files of one project whose blob moved; false when the worktree could not be read.
 func (d *Dispatcher) projectTestChanges(ctx context.Context, t *Task, pid string, list []LockedFile) ([]testChange, bool) {
 	owner := t.SandboxRootID()
 	head, err := d.projects.WorktreeHead(ctx, pid, owner)
@@ -417,7 +370,6 @@ func (d *Dispatcher) projectTestChanges(ctx context.Context, t *Task, pid string
 		if now == f.BlobSHA {
 			continue
 		}
-		// A rebase brought the default branch's version; deleting a locked test always counts.
 		if moved, ok := upstream[f.Path]; ok && now != "" && now == moved {
 			continue
 		}
@@ -457,9 +409,6 @@ func (d *Dispatcher) openTestChange(ctx context.Context, t *Task, stage Stage, c
 		if a.Stage != stage {
 			continue
 		}
-		// Same question, newer list: one approval per stage, decided on what the last run left.
-		// A changes_requested one goes back to pending, since the run that answered it changed them
-		// again.
 		logx.Warn(d.store.SetApprovalPayload(ctx, a.ID, payload), "task.log.update_test_change", "task", t.ID)
 		if a.Status != ApprovalPending {
 			_, err := d.store.SetApprovalStatus(ctx, a.ID, ApprovalPending, a.DecidedBy, a.DecidedNote, "")
@@ -481,7 +430,6 @@ func (d *Dispatcher) openTestChange(ctx context.Context, t *Task, stage Stage, c
 	d.systemComment(ctx, t.ID, note)
 }
 
-// stage "" waives them in every stage.
 func (d *Dispatcher) waiveTestChanges(ctx context.Context, t *Task, stage Stage, summaryKey string) {
 	pending := d.pendingTestChanges(ctx, t.ID)
 	for i := range pending {
@@ -498,8 +446,6 @@ func (d *Dispatcher) waiveTestChanges(ctx context.Context, t *Task, stage Stage,
 	}
 }
 
-// A person approved or waived the change: the files' current blobs become the baseline, so the next
-// run does not ask again about the same edit. The stage that locked them stays the owner.
 func (d *Dispatcher) relockTestChange(ctx context.Context, a *Approval) {
 	if a == nil || a.Source != ApprovalFromSystem || a.Key != ApprovalKeyTestChange || !a.Status.Settled() {
 		return
@@ -524,8 +470,6 @@ func (d *Dispatcher) relockTestChange(ctx context.Context, a *Approval) {
 	}
 }
 
-// A runner that did not report the blobs (one from before TestLock, or one that could not read its
-// tree) leaves the daemon nothing to compare. Said once per task and project.
 func (d *Dispatcher) warnUnchecked(ctx context.Context, t *Task, projects []string) {
 	for _, pid := range projects {
 		if d.store.hasTaskEvent(ctx, t.ID, EventLockedTestsUnchecked, pid) {

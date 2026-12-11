@@ -3,8 +3,6 @@ description: How to use octopus-delegate to hand off reading large files to a ch
 type: knowledge
 enforcement: on_demand
 requires: []
-# Bump on every change: the daemon syncs this skill at boot only when version exceeds the stored
-# one.
-# when: token_optimizer limits it to runs whose Token optimizer is not off.
+# Bump on every change: the daemon syncs this skill at boot only when the version increases.
 version: 4
 when: token_optimizer

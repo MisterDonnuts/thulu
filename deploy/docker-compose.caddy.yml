@@ -1,36 +1,10 @@
-# Thulu — Caddy stack from a published image (HTTPS, no checkout).
-#
-# The same stack as docker-compose.yml: Caddy in front with a Let's Encrypt
-# certificate for OCTOPUS_DOMAIN, the daemon behind it, the bundled Postgres
-# and the MCP servers. The difference is where the images come from: every one
-# is pulled from the registry and no service has a `build:` key, so a binary
-# installed from a release can run it without the source tree.
-# deploy/compose_variants_test.go fails when the two files drift apart in
-# anything else.
-#
-# Prerequisites:
-#   1. Ports 80 and 443 must be reachable from the internet (for Let's Encrypt)
-#   2. Docker + Docker Compose v2 installed
-#
-# Images: the daemon is ${OCTOPUS_IMAGE}, or
-# ${OCTOPUS_IMAGE_REGISTRY}/octopus:${OCTOPUS_VERSION}; each MCP server is
-# ${OCTOPUS_IMAGE_REGISTRY}/octopus-mcp-<name>:${OCTOPUS_VERSION}. `octopus
-# init` pins OCTOPUS_VERSION to its own release.
-#
-# Usage:
-#   thulu init                                          # writes deploy/.env and starts this stack
-#   docker compose -f deploy/docker-compose.caddy.yml logs -f
-#
-# MCP servers: each native one is a service behind a profile of its own name.
-# COMPOSE_PROFILES in deploy/.env (written by `thulu init`) decides which
-# start, and the matching MCP_<NAME>_URL tells the daemon where each answers.
-#
-# Backup:
-#   ./deploy/backup.sh
+# Caddy stack from published images (HTTPS, no checkout): docker-compose.yml
+# without `build:` keys; deploy/compose_variants_test.go fails when they drift.
+# Ports 80 and 443 must be reachable from the internet for Let's Encrypt.
+# COMPOSE_PROFILES in deploy/.env decides which MCP servers start.
 
-# Log rotation for every service. Docker's json-file driver otherwise keeps a
-# container's whole output for as long as the container exists, and the
-# daemon's log alone grows without bound on a busy install.
+# Log rotation: Docker's json-file driver otherwise keeps a container's whole
+# output for as long as the container exists.
 x-logging: &default-logging
   driver: json-file
   options:
@@ -79,8 +53,7 @@ services:
       OCTOPUS_JWT_SECRET: ${OCTOPUS_JWT_SECRET:?set OCTOPUS_JWT_SECRET in deploy/.env (thulu init generates one)}
       OCTOPUS_ALLOWED_ORIGINS: https://${OCTOPUS_DOMAIN:?set OCTOPUS_DOMAIN in deploy/.env}
       OCTOPUS_LOG_FORMAT: json
-      # Update checks (docs/upgrade-guide.md): the daemon only reports what
-      # is available; `thulu update` installs it.
+      # The daemon only reports available updates; `thulu update` installs them.
       OCTOPUS_UPDATE_SOURCE: ${OCTOPUS_UPDATE_SOURCE:-github}
       OCTOPUS_UPDATE_CHANNELS: ${OCTOPUS_UPDATE_CHANNELS:-stable}
       OCTOPUS_UPDATE_INTERVAL: ${OCTOPUS_UPDATE_INTERVAL:-12h}
@@ -91,7 +64,6 @@ services:
       # agent container (on the agents network, also private addresses)
       # cannot forge X-Forwarded-For. "private" would trust the agents too.
       OCTOPUS_TRUSTED_PROXIES: ${OCTOPUS_TRUSTED_PROXIES:-${OCTOPUS_EDGE_SUBNET:-10.85.85.0/28}}
-      # Optional SSO
       OCTOPUS_OIDC_ISSUER: ${OCTOPUS_OIDC_ISSUER:-}
       OCTOPUS_OIDC_CLIENT_ID: ${OCTOPUS_OIDC_CLIENT_ID:-}
       OCTOPUS_OIDC_CLIENT_SECRET: ${OCTOPUS_OIDC_CLIENT_SECRET:-}
@@ -102,7 +74,6 @@ services:
       # Postgres is required. The default points at the `pg` service below;
       # override in .env to use a managed Postgres (RDS, Cloud SQL, …).
       OCTOPUS_DATABASE_URL: ${OCTOPUS_DATABASE_URL:-postgres://octopus:${OCTOPUS_PG_PASSWORD}@pg:5432/octopus?sslmode=disable}
-      # Docker socket for launching agents and sandboxes.
       DOCKER_HOST: unix:///var/run/docker.sock
       # Agents join the agents network, where the daemon and the MCP servers
       # answer by service name. Nothing has to be published on the host for
@@ -128,12 +99,9 @@ services:
       # the socket file, while every API call (starting a privileged
       # container included) still goes through — so it is not pretended here.
       - /var/run/docker.sock:/var/run/docker.sock
-    # The image runs as an unprivileged user and the socket is mode 660: without
-    # membership in the group that owns it, every Docker call is "permission
-    # denied" and the container restart-loops. `thulu init` reads the number
-    # from inside a container (it varies per host, 999 on most Linux) and writes
-    # it to deploy/.env. There is no default: falling back to group 0 would
-    # hand the daemon the root group.
+    # The image runs as an unprivileged user and the socket is mode 660, so it needs
+    # the group that owns it or every Docker call is "permission denied". `thulu init`
+    # writes the number to deploy/.env. No default: group 0 would be the root group.
     group_add:
       - "${OCTOPUS_DOCKER_GID:?set OCTOPUS_DOCKER_GID in deploy/.env to the group of /var/run/docker.sock (thulu init detects it)}"
     expose:
@@ -203,10 +171,8 @@ services:
       octopus:
         condition: service_healthy
 
-  # ── MCP servers (one profile each; see COMPOSE_PROFILES) ────────────────────
-  # Images: ${OCTOPUS_IMAGE_REGISTRY}/octopus-mcp-<name>:${OCTOPUS_VERSION}. An
-  # air-gapped install mirrors them and points OCTOPUS_IMAGE_REGISTRY at the
-  # mirror.
+  # MCP servers, one profile each (see COMPOSE_PROFILES). An air-gapped install
+  # mirrors the images and points OCTOPUS_IMAGE_REGISTRY at the mirror.
 
   octopus-api:
     <<: *mcp-server

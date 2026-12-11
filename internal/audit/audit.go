@@ -124,11 +124,10 @@ type Entry struct {
 	ClientIP     string            `json:"client_ip,omitempty"`
 	UserAgent    string            `json:"user_agent,omitempty"`
 	CreatedAt    time.Time         `json:"created_at"`
-	// Empty on rows written before the column existed; the UI must show it as unknown, not guess.
-	ActorType  string `json:"actor_type,omitempty"`
-	ActorLabel string `json:"actor_label,omitempty"`
-	PrevHash   string `json:"prev_hash,omitempty"`
-	RowHash    string `json:"row_hash,omitempty"`
+	ActorType    string            `json:"actor_type,omitempty"`
+	ActorLabel   string            `json:"actor_label,omitempty"`
+	PrevHash     string            `json:"prev_hash,omitempty"`
+	RowHash      string            `json:"row_hash,omitempty"`
 }
 
 type Store struct {
@@ -141,7 +140,6 @@ func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 // Never change: the name keys the migration history, so another one would rerun every migration.
 const MigrationComponent = "audit"
 
-// A published migration never changes; internal/schema reads this for the migrations lock and lint.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: `
@@ -169,8 +167,8 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 			CREATE INDEX IF NOT EXISTS idx_audit_created_id ON audit_log(created_at, id);
 			CREATE INDEX IF NOT EXISTS idx_audit_workspace_created_id ON audit_log(workspace_id, created_at, id);`},
 
-		// seq orders the hash chain: created_at is truncated to the second and ids are random.
-		// Pre-existing rows keep empty hashes; the chain starts after them.
+		// seq orders the hash chain: created_at is truncated to the second and ids are random. Rows
+		// without hashes predate the chain, which starts after them.
 		{ID: 3, SQL: `
 			ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS actor_type  TEXT NOT NULL DEFAULT '';
 			ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS actor_label TEXT NOT NULL DEFAULT '';
@@ -203,8 +201,6 @@ func (s *Store) DB() *sql.DB { return s.db }
 // The row hash covers created_at in this format; it must match what the column returns on read.
 const auditTimeFormat = "2006-01-02 15:04:05"
 
-// Audit failures never propagate to callers. The sink gets the entry even when the insert failed,
-// on purpose.
 func (s *Store) Log(e Entry) {
 	if e.ID == "" {
 		e.ID = newID()
@@ -434,8 +430,6 @@ type ExportRow struct {
 	Metadata string
 }
 
-// Exporter is set by ee/: it writes the rows as CSV or NDJSON. Without it the audit log has no
-// export, and Store.Export returns ErrExportUnavailable before writing anything.
 var Exporter func(rows iter.Seq2[ExportRow, error], format string, w io.Writer) error
 
 var ErrExportUnavailable error = apperr.Forbidden("audit.errors.export_unavailable")

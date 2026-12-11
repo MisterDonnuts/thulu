@@ -24,8 +24,6 @@ type watchEnv struct {
 	release *task.Task
 }
 
-// newWatchEnv is the batch board with a release type, a GitHub project and a task in Release on it,
-// the shape of the release agent's run.
 func newWatchEnv(t *testing.T) watchEnv {
 	t.Helper()
 	e := newBatchEnv(t)
@@ -97,7 +95,6 @@ func TestDeployWatchRunNeedsTheNamedTool(t *testing.T) {
 		}
 	}
 
-	// Named, but through another task than its own.
 	other := e.task(t, "someone else's", rbRelease, e.project)
 	key := e.watchKey(t, "deploy_watch_set")
 	if w := keyDo(t, e.h, http.MethodPut, "/tasks/"+other.ID+"/deploy-watches", key, body); w.Code != http.StatusForbidden ||
@@ -105,7 +102,6 @@ func TestDeployWatchRunNeedsTheNamedTool(t *testing.T) {
 		t.Errorf("set through another task = %d %s, want 403 run_task_scope", w.Code, w.Body)
 	}
 
-	// A project the task does not have.
 	foreign := importWatchProject(t, e.srv, e.ws, "billing", "https://github.com/acme/billing")
 	w := keyDo(t, e.h, http.MethodPut, path, key, map[string]any{"project_id": foreign, "source": "github_workflow", "target": "deploy.yml"})
 	if w.Code != http.StatusForbidden || errCode(t, w) != "api.deploy_watches.errors.project_not_of_task" {
@@ -190,7 +186,6 @@ func TestDeployWatchSetUpdatesListsAndDeletes(t *testing.T) {
 	}
 }
 
-// A person needs admin to register a watch; the project page lists and deletes them.
 func TestDeployWatchPersonRolesAndProjectPage(t *testing.T) {
 	e := newWatchEnv(t)
 	dev, _ := mintWorkspaceUserAs(t, e.srv, "dev@test.com", "Dev", auth.RoleDeveloper)
@@ -224,8 +219,6 @@ func TestDeployWatchPersonRolesAndProjectPage(t *testing.T) {
 	}
 }
 
-// The generated automation is the daemon's: the automations API refuses to edit or delete it, and
-// no hand-written recipe may carry the deploy_watch step that reads with the daemon's access.
 func TestManagedAutomationRefusesHandEdits(t *testing.T) {
 	e := newWatchEnv(t)
 	w := putJSON(t, e.h, "/tasks/"+e.release.ID+"/deploy-watches", map[string]any{"source": "github_workflow", "target": "Deploy"}, e.token)
@@ -345,8 +338,6 @@ func TestDeployWatchTemplatePerSource(t *testing.T) {
 	}
 }
 
-// A polled watch opens one release task per change: the first reading is the baseline, the same
-// reading again opens nothing, and a new version or a failure each opens one.
 func TestPolledWatchOpensOneTaskPerChange(t *testing.T) {
 	e := newWatchEnv(t)
 	ctx := t.Context()
@@ -397,8 +388,8 @@ func TestPolledWatchOpensOneTaskPerChange(t *testing.T) {
 		return out
 	}
 
-	fire() // baseline
-	fire() // same reading
+	fire()
+	fire()
 	if got := releaseTasks(); len(got) != 0 {
 		t.Fatalf("baseline and a repeat opened %d tasks", len(got))
 	}

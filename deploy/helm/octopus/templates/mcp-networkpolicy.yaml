@@ -1,13 +1,8 @@
 {{- /*
-One NetworkPolicy for every MCP server of this release (mcp.networkPolicy).
-
-The servers act for whichever agent calls them, of any tenant, and
-thulu-browser loads any page an agent names, so a compromised or misused
-server must not become a way into the cluster. Ingress: the daemon (its MCP
-health probe) and, in kubernetes mode, the agent pods of tenant namespaces,
-on the SSE port only. Egress: DNS, the daemon's API, and the public internet
-on publicPorts, minus privateCIDRs (cluster, node and metadata ranges) and,
-with excludeNodeAddresses, every node's own IPv4 address.
+MCP servers act for any tenant's agent and thulu-browser loads any page, so a
+compromised server must not become a way into the cluster. Ingress: the daemon
+and tenant agent pods, SSE port only. Egress: DNS, the daemon's API and the public
+internet minus privateCIDRs and, with excludeNodeAddresses, every node's IPv4.
 */ -}}
 {{- $np := .Values.mcp.networkPolicy -}}
 {{- if $np.enabled -}}

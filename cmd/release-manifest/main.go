@@ -1,19 +1,5 @@
-// Command release-manifest writes octopus-release.json for a release, from
-// what the release workflow already produced: the image digests its image
-// jobs pushed, the chart digest, the deploy bundle and binaries on disk, and
-// the migrations lock in the tagged tree.
-//
-//	go run ./cmd/release-manifest \
-//	  -version 0.3.0 -commit $GITHUB_SHA \
-//	  -images dist/images \
-//	  -third-party postgres=postgres:16-alpine@sha256:… -third-party caddy=caddy:2-alpine@sha256:… \
-//	  -chart-ref oci://ghcr.io/misterdonnuts/charts/octopus:0.3.0 -chart-digest sha256:… \
-//	  -bundle dist/octopus_0.3.0_deploy.tar.gz -binaries dist \
-//	  -o dist/octopus-release.json
-//
-// Release-specific facts nobody can derive (new required variables, manual
-// steps, advisories fixed) come from releases/<version>.json when present.
-// The workflow signs the output; this command never sees a key.
+// Command release-manifest writes octopus-release.json from what the release
+// workflow produced. The workflow signs the output; this command never sees a key.
 package main
 
 import (

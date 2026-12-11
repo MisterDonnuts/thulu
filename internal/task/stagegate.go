@@ -25,29 +25,20 @@ const (
 	GateStageDeleted   GateCause = "stage_deleted"
 	GateBoardDeleted   GateCause = "board_deleted"
 	GateTypeRelocation GateCause = "type_relocation"
-	// The person already decided on GitHub: the move passes and waives what it skips, with the
-	// merger as author, so the approval does not stay pending for good.
-	GateMerge GateCause = "merge"
-	// A release agent moving a batch: the gate holds, as for an automation.
-	GateRelease GateCause = "release"
+	GateMerge          GateCause = "merge"
+	GateRelease        GateCause = "release"
 )
 
 func (c GateCause) Administrative() bool {
 	return c == GateStageDeleted || c == GateBoardDeleted || c == GateTypeRelocation || c == GateMerge
 }
 
-// For an administrative move Blocking lists what the move skipped.
-// A required approval not opened yet has an empty ID; StageExitGate relies on that.
-// When Checks is set, the approved approvals in Blocking wait for the required checks of those pull
-// requests.
 type GateVerdict struct {
 	Passed   bool
 	Blocking []Approval
 	Checks   []ChecksHold
 }
 
-// OnlyChecks says whether the move waits for nothing but the required checks: every approval it
-// lists is already decided.
 func (v GateVerdict) OnlyChecks() bool {
 	return len(v.Checks) > 0 && !slices.ContainsFunc(v.Blocking, func(a Approval) bool { return !a.Status.Settled() })
 }
@@ -99,7 +90,6 @@ func (s *Store) StageExitCheck(ctx context.Context, t *Task, from, to Stage, cau
 	if len(blocking) > 0 {
 		return GateVerdict{Blocking: blocking}, nil
 	}
-	// Only asked once nothing else holds: it reads GitHub.
 	if held, holds := s.checksHeld(ctx, t, reg, fromInfo, list, skipped); len(held) > 0 {
 		return GateVerdict{Blocking: held, Checks: holds}, nil
 	}
@@ -107,8 +97,7 @@ func (s *Store) StageExitCheck(ctx context.Context, t *Task, from, to Stage, cau
 }
 
 // Already-opened approvals of jumped stages hold the move, or stepping back then jumping forward
-// skips their gate.
-// Requirements a jumped stage never opened do not hold.
+// skips their gate. Requirements a jumped stage never opened do not hold.
 func jumpedOver(reg stagepkg.Registry, from, to types.StageInfo, toKnown bool) map[Stage]bool {
 	out := map[Stage]bool{}
 	stages := reg.List()
@@ -156,7 +145,6 @@ func (s *Store) StageExitGate(ctx context.Context, t *Task, from, to Stage, caus
 	if !slices.ContainsFunc(v.Blocking, func(a Approval) bool { return a.ID == "" }) {
 		return v, nil
 	}
-	// Ignoring the error is deliberate: if opening fails, the placeholders still refuse the move.
 	info, _ := s.board(t.BoardID).Get(from)
 	opened, ensureErr := s.EnsureStageApprovals(ctx, t, info)
 	logx.Warn(ensureErr, "task.approvals.log.ensure", "task", t.ID)
@@ -216,8 +204,6 @@ func (d *Dispatcher) holdForApprovals(ctx context.Context, t *Task, taskID strin
 	}
 	d.systemComment(ctx, taskID, note)
 	d.setStatus(ctx, taskID, StatusAwaitingApproval)
-	// The last approval may have landed between the gate and the status write, with nothing parked
-	// yet for it to move.
 	d.ApprovalsSettled(ctx, taskID)
 	return true
 }
@@ -251,8 +237,6 @@ func (d *Dispatcher) DecideApproval(ctx context.Context, t *Task, id string, sta
 	return d.decideApproval(ctx, t, id, status, by, note, true)
 }
 
-// Compatibility: a rejected flag via the flags alias never resumed or kicked back the task, and
-// must not start now.
 func (d *Dispatcher) DecideFlag(ctx context.Context, t *Task, id string, status ApprovalStatus, by, note string) (*Approval, error) {
 	return d.decideApproval(ctx, t, id, status, by, note, false)
 }
@@ -270,16 +254,12 @@ func (d *Dispatcher) decideApproval(
 	if a.TaskID != t.ID {
 		return nil, apperr.NotFound("task.approvals.errors.not_found")
 	}
-	// A stage's own approval vouches for what its agent produced: approving it while that agent
-	// still works approves a definition, a design or a change that does not exist yet.
 	if status.Settled() && a.Source == ApprovalFromStage && a.Stage == t.Stage {
 		if _, runStage, alive := d.liveRun(t); alive && runStage == a.Stage {
 			return nil, apperr.Conflict("task.approvals.errors.stage_agent_working",
 				"approval", a.Label, "stage", d.stageNote(t, a.Stage))
 		}
 	}
-	// Nothing acts on changes requested in a stage the task has not reached, and entering it sends
-	// the approval back to pending with the note cleared: the request would be lost.
 	if status == ApprovalChangesRequested && d.stageAhead(t, a.Stage) {
 		return nil, apperr.Conflict("task.approvals.errors.changes_ahead",
 			"approval", a.Label, "stage", d.stageNote(t, a.Stage))
@@ -311,11 +291,6 @@ func (d *Dispatcher) decideApproval(
 	return decided, nil
 }
 
-// While a run works on the task, do nothing: a resume would be refused and a kick_back would move
-// the task under its container.
-// The decision stays changes_requested and deliverLateChanges delivers it when the run ends.
-// Whether stage comes after the task's current one on its board (an approval an agent asked to be
-// decided there).
 func (d *Dispatcher) stageAhead(t *Task, stage Stage) bool {
 	if stage == "" || stage == t.Stage {
 		return false
@@ -349,8 +324,6 @@ func (d *Dispatcher) applyChangesRequested(ctx context.Context, t *Task, list []
 	case types.ChangesStay:
 		return false
 	case types.ChangesKickBack:
-		// Only a stage before this one qualifies: a forward target would carry the task past the
-		// approvals holding it.
 		target := kickBackTarget(stages, t.Stage, info.ChangesKickBackTo)
 		if target == "" {
 			return false
@@ -394,8 +367,6 @@ func quoteNote(note string) string {
 	return strings.Join(lines, "\n")
 }
 
-// When it returns true the run's end must not settle or move the task.
-// The instance's launch time separates requests the run never saw from ones it answered.
 func (d *Dispatcher) deliverLateChanges(ctx context.Context, taskID, instance string) bool {
 	started := instanceStartedAt(instance)
 	if started.IsZero() {
@@ -415,7 +386,6 @@ func (d *Dispatcher) deliverLateChanges(ctx context.Context, taskID, instance st
 	if len(late) == 0 {
 		return false
 	}
-	// The task still reads running here; a launch that gives up must leave it idle.
 	settle := func() { d.store.casStatus(context.WithoutCancel(ctx), taskID, StatusRunning, StatusIdle) }
 	return d.applyChangesRequested(ctx, t, late, settle)
 }
@@ -433,8 +403,6 @@ func instanceStartedAt(instance string) time.Time {
 	return time.UnixMilli(ms).UTC()
 }
 
-// Changes requested after the run started stay: the run never saw them, and deliverLateChanges
-// sends them.
 func (d *Dispatcher) resetApprovalsAfterRun(ctx context.Context, t *Task, stage Stage, exitCode int, instance string) {
 	if t == nil || exitCode != 0 {
 		return
@@ -466,8 +434,6 @@ func (s *Store) casStatus(ctx context.Context, taskID string, from, to RunStatus
 	return n == 1
 }
 
-// Stored as the approval ref and compared by ResetStaleApprovals: keep the format and sort order
-// stable. Empty resets nothing.
 func (d *Dispatcher) currentRef(ctx context.Context, t *Task) string {
 	if d.projects == nil || t == nil || len(t.ProjectIDs) == 0 {
 		return ""
@@ -490,9 +456,6 @@ func (d *Dispatcher) currentRef(ctx context.Context, t *Task) string {
 	return strings.Join(parts, ",")
 }
 
-// JumpedRequirements lists the labels of the approvals that the stages strictly between from and to
-// would ask a task of typeID for. Moving past them never opens them, so the gate cannot hold the
-// move; a caller that must never skip an approval refuses such a move instead.
 func JumpedRequirements(reg stagepkg.Registry, typeID string, from, to Stage) []string {
 	fromInfo, okFrom := reg.Get(from)
 	toInfo, okTo := reg.Get(to)

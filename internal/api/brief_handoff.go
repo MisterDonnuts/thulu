@@ -17,10 +17,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Stage agents hand the task on through verdict.md and the auditor's feedback.md, not through
-// comments: the brief carries what the stage that sent the task back wrote, this stage's own last
-// send-back or block, and the `delta` and `next` the earlier stages left. The core brief leaves out
-// this stage's own last verdict: its "Your last pass" section already says it.
 func (s *Server) writeBriefHandoff(ctx context.Context, b *strings.Builder, t *task.Task, core bool) {
 	reports, err := s.taskStore.ListReports(ctx, t.ID)
 	if err != nil {
@@ -65,7 +61,6 @@ type stageEntry struct {
 	Via  string `json:"via"`
 }
 
-// The send-back that put the task in its stage, when the latest entry into that stage was one.
 func writeHandoffKickBack(b *strings.Builder, t *task.Task, reports []task.Report, events []task.WorkflowEvent,
 	label func(task.Stage) string,
 ) {
@@ -115,7 +110,6 @@ func writeHandoffKickBack(b *strings.Builder, t *task.Task, reports []task.Repor
 	}
 }
 
-// Readiness compares a finding with its own last send-back; a relaunched block says why it stopped.
 func writeHandoffPrevious(b *strings.Builder, stage task.Stage, reports []task.Report) {
 	r := latestReport(reports, task.ReportKindStageVerdict, stage, time.Time{})
 	if r == nil {
@@ -158,7 +152,6 @@ func writeHandoffEarlier(b *strings.Builder, stages []types.StageInfo, before in
 	}
 }
 
-// The latest agent report of kind from stage; a non-zero notAfter leaves out later ones.
 func latestReport(reports []task.Report, kind string, stage task.Stage, notAfter time.Time) *task.Report {
 	for i := len(reports) - 1; i >= 0; i-- {
 		r := &reports[i]
@@ -206,9 +199,6 @@ func writeHandoffFields(b *strings.Builder, meta map[string]any) {
 	}
 }
 
-// verdict.md's front matter as a map, and the text after it. Read here rather than through the
-// dispatcher's verdict reader: the brief only needs the optional handoff fields, and a body without
-// front matter is passed on as it is.
 func verdictFrontMatter(body string) (map[string]any, string) {
 	s := strings.TrimSpace(body)
 	if !strings.HasPrefix(s, "---") {
@@ -225,7 +215,6 @@ func verdictFrontMatter(body string) (map[string]any, string) {
 	return meta, strings.TrimSpace(parts[2])
 }
 
-// A string stays as written; a list becomes one bullet per item, a map one "key: value" line.
 func handoffText(v any) string {
 	switch x := v.(type) {
 	case nil:

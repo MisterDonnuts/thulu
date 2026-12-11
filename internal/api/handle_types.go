@@ -14,6 +14,6 @@ func (s *Server) handleListTypes(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	// A nil slice serializes as null and leaves the "Loading…" placeholder in agents.astro stuck.
+	// A nil slice serializes as null and leaves the "Loading..." placeholder in agents.astro stuck.
 	writeJSON(w, http.StatusOK, nonNil(discovered))
 }

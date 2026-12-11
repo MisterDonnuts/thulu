@@ -1,11 +1,3 @@
-// Package deploy carries the deployment tree — compose files, the Caddyfile,
-// the Helm chart — as data inside the binary.
-//
-// It exists so that a Thulu installed from a release has the same files a
-// checkout would have given it. `thulu init` reads deploy/.env.example and
-// starts a compose file or the Helm chart by path; without the tree, a
-// downloaded binary can configure nothing and start nothing, and "install
-// without cloning" would mean "clone anyway, quietly".
 package deploy
 
 import (
@@ -18,19 +10,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/deployfiles"
 )
 
-// Files is the tree, rooted at the deploy directory itself: "docker-compose.yml",
-// "helm/octopus/Chart.yaml".
-//
-// The patterns are enumerated one by one, and none of them uses the `all:`
-// prefix, because this same directory is where a running install keeps its
-// secrets: deploy/.env holds the JWT secret, deploy/values-*.yaml the OIDC
-// client secret, and both are gitignored precisely because they are per-machine.
-// A pattern broad enough to be convenient would bake whatever a developer had
-// lying around into every binary they build. embed_test.go asserts the result.
-//
-// A directory pattern skips names that start with "_" or ".", and Helm keeps
-// its named templates in exactly such files. Without the last line below, the
-// chart a downloaded binary installs has no octopus.fullname and fails to render.
+// Files is the deploy tree, listed pattern by pattern without `all:` so the
+// gitignored secrets kept in this directory never get embedded; the last pattern
+// adds Helm's _*.tpl files, which a directory pattern skips.
 //
 //go:embed .env.example
 //go:embed Caddyfile backup.sh Dockerfile Dockerfile.dev
@@ -39,30 +21,16 @@ import (
 //go:embed helm/octopus/.helmignore helm/octopus/templates/_helpers.tpl helm/octopus/templates/_mcp.tpl
 var Files embed.FS
 
-// ReleasePublicKey is the public half of the release signing key, an ECDSA
-// P-256 key. Release manifests are signed with it; the CLI verifies them against this copy, so verifying a
-// release needs no network. SECURITY.md publishes the same key. Rotation adds
-// a second key here for one overlapping release.
+// ReleasePublicKey is the ECDSA P-256 public key the CLI verifies release manifests against.
 //
 //go:embed octopus-release.pub
 var ReleasePublicKey []byte
 
-// Marker is the file whose presence means a directory already holds the
-// deployment tree. Everything that looks for a root looks for this one.
+// Marker is the file whose presence means a directory already holds the deployment tree.
 const Marker = "docker-compose.yml"
 
-// Materialize writes the embedded tree into <root>/deploy and returns the
-// paths it created, relative to root.
-//
-// Files that already exist are left untouched rather than refreshed. The
-// operator's own edits live in this directory — a hand-tuned Caddyfile, a
-// compose override — and an update that silently reverted them would be a
-// worse failure than a stale file, which `thulu update` reports anyway.
-//
-// Every file on disk that equals the embedded copy is recorded in
-// deploy/.octopus-files.json with its hash. `thulu apply` replaces a
-// recorded file whose hash still matches and stops at one that does not: that
-// is a hand edit, which belongs in deploy/docker-compose.override.yml.
+// Materialize writes the embedded tree into <root>/deploy, leaving existing files untouched, and
+// returns the paths it created relative to root.
 func Materialize(root string) ([]string, error) {
 	written, err := materialize(root)
 	if err != nil {

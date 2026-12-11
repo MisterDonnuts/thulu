@@ -14,7 +14,6 @@ const logShipEvery = time.Second
 // Stays under the daemon's 4 MB per log call.
 const maxLogBuffer = 2 << 20
 
-// How long one log call may take, and the last one when the runner is on its way out.
 const (
 	logShipTimeout      = 30 * time.Second
 	logShipQuickTimeout = 5 * time.Second
@@ -38,8 +37,7 @@ func newLogShipper(ctx context.Context, c *Client, jobID string) *logShipper {
 	})
 }
 
-// newStdoutShipper sends a chat turn's engine output as it prints, each chunk with the bytes sent
-// before it. A chunk that fails still counts: the daemon sees the gap and stops following live.
+// A failed chunk still advances the offset: the daemon sees the gap and stops following live.
 func newStdoutShipper(ctx context.Context, c *Client, jobID string) *logShipper {
 	var sent int64
 	return startShipper(ctx, jobID, func(ctx context.Context, chunk []byte) error {
@@ -49,7 +47,6 @@ func newStdoutShipper(ctx context.Context, c *Client, jobID string) *logShipper 
 	})
 }
 
-// send runs under the shipper's lock, one chunk at a time and in order.
 func startShipper(ctx context.Context, jobID string, send func(context.Context, []byte) error) *logShipper {
 	s := &logShipper{ctx: ctx, send: send, jobID: jobID, timeout: logShipTimeout, stop: make(chan struct{}), done: make(chan struct{})}
 	go s.loop()
@@ -93,11 +90,9 @@ func (s *logShipper) flushLocked() {
 	s.buf.Reset()
 	ctx, cancel := context.WithTimeout(s.ctx, s.timeout)
 	defer cancel()
-	// A failed chunk is dropped, not retried: the run matters more than its log.
 	logx.Warn(s.send(ctx, chunk), "hostrun.log.ship_failed", "job", s.jobID, "bytes", len(chunk))
 }
 
-// close sends what is left; quick gives that last call logShipQuickTimeout.
 func (s *logShipper) close(quick bool) {
 	if quick {
 		s.mu.Lock()

@@ -58,8 +58,6 @@ func TestProjectTestStatsCountsATaskOnTwoProjectsOnce(t *testing.T) {
 	}
 }
 
-// Runs from before rounds were stamped (round 0) are one round of their task, in the metric and in the
-// task's row.
 func TestProjectTestStatsCountsRoundZero(t *testing.T) {
 	s := newTestStore(t)
 	ctx := t.Context()

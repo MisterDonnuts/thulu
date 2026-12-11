@@ -1,7 +1,6 @@
-// Unprefixed values are refused unless OCTOPUS_SECRETBOX_ALLOW_PLAINTEXT=1: anyone able to write
-// the column could plant a credential.
-// No AAD: a database writer can swap sealed values between rows of the same kind and they still
-// decrypt.
+// Unprefixed values are refused unless OCTOPUS_SECRETBOX_ALLOW_PLAINTEXT=1: anyone able to write the
+// column could plant a credential. No AAD: a database writer can swap sealed values between rows of
+// the same kind and they still decrypt.
 package secretbox
 
 import (
@@ -268,8 +267,7 @@ func NeedsRewrap(stored string) bool {
 		return kr.current != nil
 	}
 	if rest, ok := strings.CutPrefix(stored, v2Prefix); ok {
-		// Without a current key a v2 value stays: rewriting it as v1 would move it back under the
-		// JWT secret.
+		// Without a current key a v2 value stays: rewriting it as v1 would move it back under the JWT secret.
 		kid, _, _ := strings.Cut(rest, ":")
 		return kr.current != nil && kid != kr.current.id
 	}

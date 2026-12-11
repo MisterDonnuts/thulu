@@ -170,8 +170,6 @@ func TestInvitation_AllowlistStillGates(t *testing.T) {
 	}
 }
 
-// Pending invitations take no place; the cap applies when someone accepts. A refused invitation
-// stays pending and goes through on a later sign-in once a place frees.
 func TestInvitation_SeatCapAppliesOnAccept(t *testing.T) {
 	f := newInvitationFixture(t)
 	f.h.WithSeatLimit(func(string) int { return 2 })
@@ -237,7 +235,6 @@ func TestInvitation_SeatCapAppliesOnAccept(t *testing.T) {
 	}
 }
 
-// Without a cap (self-hosted) every invitation goes through.
 func TestInvitation_NoCapAcceptsAll(t *testing.T) {
 	f := newInvitationFixture(t)
 	for i := range 6 {

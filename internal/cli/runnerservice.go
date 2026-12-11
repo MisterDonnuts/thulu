@@ -24,9 +24,6 @@ var (
 	specForRunnerService   = service.SpecFor
 )
 
-// mergedSpec is the service a reinstall writes: it keeps what someone added to the file already
-// there (a PATH entry, a variable) instead of writing it away, and runner.json's service_env wins
-// over both.
 func mergedSpec(ctx context.Context, config string, cfg *hostrun.Config) (service.Spec, service.Merged, error) {
 	spec, err := specForRunnerService(config)
 	if err != nil {

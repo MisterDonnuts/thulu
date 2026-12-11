@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# A run's git hook, linked under every hook name by commit-hooks.sh. commit-msg drops the lines that
-# credit the engine; then every hook hands over to the repository's own (core.hooksPath or
-# .git/hooks), with the same arguments and stdin, and exits with its status. thulu-github's commit
-# tool goes through the daemon instead, which drops the same lines (stripEngineTrailers).
+# commit-msg drops the lines that credit the engine, as the daemon's stripEngineTrailers does; every
+# hook then hands over to the repository's own with the same arguments and stdin.
 name=${0##*/}
 
 if [ "$name" = commit-msg ] && [ -f "${1:-}" ]; then
   tmp="$1.thulu-$$"
-  # Trailing blank lines go too, so the message does not end in the gap the trailers left.
   # i18n-ignore an awk program, not a message
   if awk '
     { low = tolower($0) }
@@ -31,6 +28,6 @@ if [ -n "$own" ] && [ -f "$own" ] && [ -x "$own" ]; then
   there=$(cd "$(dirname "$own")" && pwd -P)
   [ "$here" = "$there" ] || exec "$own" "$@"
 fi
-# No hook of its own: read what git feeds these hooks, so it never writes to a closed pipe.
+# No hook of its own: drain stdin so git never writes to a closed pipe.
 case "$name" in pre-push | post-rewrite | reference-transaction) cat >/dev/null ;; esac
 exit 0

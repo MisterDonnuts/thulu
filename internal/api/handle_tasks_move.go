@@ -16,13 +16,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// A deploy that carries more is rare, and each task can cost a compare against GitHub.
 const (
 	batchMoveMax     = 50
 	batchMoveNoteMax = 2000
 )
 
-// Why a task of the batch stayed where it was. Part of the API: the release agent reads them.
+// Part of the API: the release agent reads them.
 const (
 	moveSkipNotFound       = "not_found"
 	moveSkipOtherBoard     = "other_board"
@@ -42,16 +41,14 @@ const (
 )
 
 type batchMoveReq struct {
-	BoardID   string     `json:"board_id"`
-	TaskIDs   []string   `json:"task_ids"`
-	FromStage task.Stage `json:"from_stage"`
-	ToStage   task.Stage `json:"to_stage"`
-	Note      string     `json:"note"`
-	// The deployed commit, recorded on each task; with require_included, every task's merge_sha
-	// for project_id must be one of its ancestors.
-	DeployedSHA     string `json:"deployed_sha,omitempty"`
-	ProjectID       string `json:"project_id,omitempty"`
-	RequireIncluded bool   `json:"require_included,omitempty"`
+	BoardID         string     `json:"board_id"`
+	TaskIDs         []string   `json:"task_ids"`
+	FromStage       task.Stage `json:"from_stage"`
+	ToStage         task.Stage `json:"to_stage"`
+	Note            string     `json:"note"`
+	DeployedSHA     string     `json:"deployed_sha,omitempty"`
+	ProjectID       string     `json:"project_id,omitempty"`
+	RequireIncluded bool       `json:"require_included,omitempty"`
 }
 
 type batchMoved struct {
@@ -83,23 +80,16 @@ func (r *batchMoveResp) skip(id, reason, detail string) {
 	r.Skipped = append(r.Skipped, batchSkipped{ID: id, Reason: reason, Detail: detail})
 }
 
-// batchMove is a validated request: the board's stages, the caller, and the project when the move
-// is tied to a deploy.
 type batchMove struct {
 	batchMoveReq
 	boardID string
 	reg     stagepkg.Registry
 	actor   string
-	// The run's own task, when the caller is a run: it never moves itself.
 	ownTask string
 	proj    *project.Project
 }
 
-// POST /tasks/batch-move
-//
-// Moves several tasks of one board forward from one stage to another in a single request, each
-// through the stage-exit gate: a task an approval holds is reported, never moved past it. Under
-// /tasks, not /boards/{id}, because it writes tasks: a run's key holds tasks:write, never
+// Under /tasks, not /boards/{id}, because it writes tasks: a run's key holds tasks:write, never
 // flows:write.
 func (s *Server) handleBatchMoveTasks(w http.ResponseWriter, r *http.Request) {
 	var req batchMoveReq
@@ -114,8 +104,8 @@ func (s *Server) handleBatchMoveTasks(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.boardForCaller(w, r, boardID); !ok {
 		return
 	}
-	// A delegated chat acts for its person on any board of the workspace (boardForCaller checked it);
-	// another run moves only on its own task's board.
+	// A delegated chat acts for its person on any board of the workspace (boardForCaller checked
+	// it); another run moves only on its own task's board.
 	if scope := auth.APIKeyRunScope(r.Context()); scope.IsRun() && !scope.Delegated() && s.runOwnBoard(r.Context(), scope) != boardID {
 		writeErrKey(w, r, http.StatusForbidden, "api.scope.errors.run_own_board_only")
 		return
@@ -192,8 +182,6 @@ func batchMoveInputError(m batchMove) (string, []any) {
 	return "", nil
 }
 
-// forwardMoveError refuses a destination that is not a later column of the board: a batch never
-// sends work back, and a virtual stage is not a column.
 func forwardMoveError(reg stagepkg.Registry, from, to task.Stage) (string, []any) {
 	fromInfo, okFrom := reg.Get(from)
 	toInfo, okTo := reg.Get(to)
@@ -208,9 +196,8 @@ func forwardMoveError(reg stagepkg.Registry, from, to task.Stage) (string, []any
 	return "", nil
 }
 
-// A run's batch starts at the merge_target stage or after it: the columns before it hold the agents
-// and verdicts that check the work, and a batch from there would carry tasks past them. A board
-// without a merge_target has no such column, so a run moves nothing on it.
+// A run's batch starts at the merge_target stage or after it: earlier columns hold the agents and
+// verdicts that check the work. A board without a merge_target lets a run move nothing.
 func fromMergeTargetOn(reg stagepkg.Registry, from task.Stage) bool {
 	target, ok := mergeTargetOf(reg)
 	if !ok {
@@ -231,8 +218,6 @@ func uniqueIDs(ids []string) []string {
 	return out
 }
 
-// batchCandidates reads each task and keeps those the batch may move. Another workspace's task
-// answers not_found, like a missing one.
 func (s *Server) batchCandidates(r *http.Request, m batchMove) ([]*task.Task, batchMoveResp) {
 	resp := batchMoveResp{Moved: []batchMoved{}, Gated: []batchGated{}, Skipped: []batchSkipped{}}
 	wid, unrestricted := s.callerWorkspace(r)
@@ -263,7 +248,6 @@ func (s *Server) batchIneligible(m batchMove, t *task.Task) (string, string) {
 	case t.Stage != m.FromStage:
 		return moveSkipWrongStage, string(t.Stage)
 	case t.Status == task.StatusRunning:
-		// Moving it would orphan the agent working on it.
 		return moveSkipRunning, ""
 	case !s.stagesFor(t).Valid(m.ToStage):
 		return moveSkipTypeSkipsStage, t.TypeID
@@ -274,8 +258,6 @@ func (s *Server) batchIneligible(m batchMove, t *task.Task) (string, string) {
 	return projectIneligible(m, t)
 }
 
-// A task that changed other repositories too is in production only when each of them deployed it,
-// and one deployed SHA speaks for one project.
 func projectIneligible(m batchMove, t *task.Task) (string, string) {
 	if m.ProjectID == "" {
 		return "", ""
@@ -295,8 +277,6 @@ func projectIneligible(m batchMove, t *task.Task) (string, string) {
 	return "", ""
 }
 
-// keepIncluded drops the tasks whose merge commit the deployed SHA does not carry, or carries and
-// later reverts.
 func (s *Server) keepIncluded(ctx context.Context, m batchMove, tasks []*task.Task, resp *batchMoveResp) ([]*task.Task, error) {
 	repo, _, err := s.deployRepo(ctx, m.proj)
 	if err != nil {

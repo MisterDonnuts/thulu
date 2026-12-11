@@ -884,41 +884,25 @@ const LANGUAGES = locales.map((code) => ({
   </main>
 
   <style is:global>
-    /* Page-owned styles.
-       `is:global` because the pollers build most of the rows below with
-       innerHTML, and a scoped rule never reaches markup no Astro template
-       saw. Shared pieces live elsewhere: `.page` (styles/page.css), the
-       `.page-head` trio (PageHead.astro), the tables (Table.astro), the list
-       rows (ListRow, listRowHTML()) and `.panel-head-actions`, `.form-error`,
-       `.code-inline`, `.select-sm` (styles/primitives/). */
+    /* is:global because the pollers build most rows below with innerHTML, and a scoped rule never
+       reaches markup no Astro template saw. */
 
-    /* ── Prose ── */
-    /* Secondary prose: the empty states, the one-line notes under a control.
-       Also written on credentials.astro, which declares it nowhere — see
-       COMPONENTS.md before promoting this to styles/base.css. */
     .small {
       font-size: var(--t-sm);
     }
 
-    /* ── Form ── */
-    /* The fields are the form primitives (styles/primitives/form.css). */
-    /* styles/base.css already gives .grow its flex: 1. */
     .form-row .grow {
       min-width: 200px;
     }
-    /* A help line under a row of controls that is not a field (the ingest
-       address, the key form): the gap a field would give it. */
     .control-help {
       margin-top: var(--s-2);
     }
-    /* An input and the button that acts on it, wrapping on a narrow panel. */
     .control-row {
       display: flex;
       flex-wrap: wrap;
       gap: var(--s-2);
     }
 
-    /* ── Events ── */
     .wh-events-pick {
       min-width: 0;
       margin: 0;
@@ -928,20 +912,14 @@ const LANGUAGES = locales.map((code) => ({
     .wh-events-pick > legend {
       margin-bottom: var(--s-2);
     }
-    /* The specific events sit under the wildcard; ticking it dims them. */
     #events-specific {
       margin-top: var(--s-3);
     }
 
-    /* ── Webhook list ── */
-    /* The endpoints panel is flush, so the secret shown above the list brings
-       the row's own inset. */
     .wh-callout {
       margin: var(--s-3) var(--s-4);
     }
 
-    /* ── Audit table ── */
-    /* The quieter cells of the log (columns in lib/audit-view.ts). */
     td.audit-time {
       font-size: var(--t-xs);
       color: var(--fg-3);
@@ -961,14 +939,11 @@ const LANGUAGES = locales.map((code) => ({
       padding: var(--s-3);
     }
 
-    /* ── Settings grid ── */
     .settings-grid {
       display: grid;
       gap: var(--s-4);
       grid-template-columns: 1fr 1fr;
     }
-    /* A panel whose rows carry a long second line (API keys, run keys) takes
-       the grid's whole width instead of wrapping it into five. */
     .settings-grid > .grid-span {
       grid-column: 1 / -1;
     }
@@ -978,7 +953,6 @@ const LANGUAGES = locales.map((code) => ({
       }
     }
 
-    /* ── API keys ── */
     .key-form {
       margin-bottom: var(--s-3);
     }
@@ -999,14 +973,12 @@ const LANGUAGES = locales.map((code) => ({
       margin-bottom: var(--s-4);
     }
 
-    /* ── Updates ── */
     .upd-facts {
       margin: 0 0 var(--s-3);
     }
     .upd-advisories {
       margin-top: var(--s-3);
     }
-    /* The callouts the summary stacks under the facts. */
     #upd-summary .callout {
       margin-top: var(--s-3);
     }
@@ -1043,8 +1015,6 @@ const LANGUAGES = locales.map((code) => ({
     .upd-detail {
       margin-top: var(--s-1);
     }
-    /* Stacked into cards on a phone (UPDATES_TABLE), the cell with a command
-       or a reported log takes the card's whole width. */
     @media (max-width: 640px) {
       .list-table-stack td.upd-wide {
         grid-column: 1 / -1;
@@ -1057,7 +1027,6 @@ const LANGUAGES = locales.map((code) => ({
       margin: var(--s-2) 0;
     }
 
-    /* ── Retention ── */
     .ret-rows {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto auto;
@@ -1074,7 +1043,6 @@ const LANGUAGES = locales.map((code) => ({
     .ret-default {
       font-size: var(--t-sm);
     }
-    /* A row's error spans the grid under the row it is about. */
     .ret-row-error {
       grid-column: 1 / -1;
       margin-top: calc(-1 * var(--s-1));
@@ -1094,21 +1062,16 @@ const LANGUAGES = locales.map((code) => ({
     .key-warning {
       margin-bottom: var(--s-2);
     }
-    /* The strip a key's Rotate opens under its row: a small Field and its
-       buttons, lined up on the select. */
     .key-rotate {
       display: flex;
       align-items: flex-end;
       flex-wrap: wrap;
       gap: var(--s-2);
     }
-    /* The specific events while the wildcard is ticked: still listed, plainly
-       not what gets sent. */
     .is-dim {
       opacity: 0.5;
     }
 
-    /* ── EE / license ── */
     .license-features {
       display: flex;
       flex-wrap: wrap;
@@ -1118,7 +1081,6 @@ const LANGUAGES = locales.map((code) => ({
       margin-top: var(--s-3);
     }
 
-    /* ── AI engines ── */
     .llm-intro {
       font-size: var(--t-sm);
       line-height: var(--lh-loose);
@@ -1128,9 +1090,6 @@ const LANGUAGES = locales.map((code) => ({
     .llm-cross {
       margin-bottom: var(--s-4);
     }
-    /* The lines under a profile's name: what it runs, what the provider
-       said when it refused the key (.text-warn or .text-danger), and who
-       uses it. */
     .prof-line,
     .prof-note {
       display: block;
@@ -1139,9 +1098,6 @@ const LANGUAGES = locales.map((code) => ({
       color: var(--fg-4);
     }
 
-    /* ── Team member rows ── */
-    /* The bar stacks its notes over the form with air between them, so a
-       callout (read-only, seats full) never sits on the first label. */
     .invite-bar {
       display: flex;
       flex-direction: column;
@@ -1155,14 +1111,11 @@ const LANGUAGES = locales.map((code) => ({
     .invite-hint {
       max-width: 72ch;
     }
-    /* The owner's role, where the other rows have a selector: the words a
-       .select-sm would show, at its size and inset, so the column lines up. */
     .member-role-fixed {
       font-size: var(--t-sm);
       color: var(--fg-2);
       padding: 0 var(--s-3);
     }
-    /* Why the owner's row has no selector, under its meta line. */
     .member-owner-note {
       color: var(--fg-2);
     }
@@ -1442,7 +1395,7 @@ const LANGUAGES = locales.map((code) => ({
         }
       }
 
-      // Trusted catalog HTML that carries its own markup; never route user data through here.
+      // Trusted catalog HTML; never route user data through here.
       $("llm-intro").innerHTML = t("settings.llm.intro_html");
       $("llm-cross-text").innerHTML = t("settings.llm.cross_html");
 
@@ -1861,8 +1814,7 @@ const LANGUAGES = locales.map((code) => ({
           const ct = $("webhooks-list");
           const empty = ct.querySelector<HTMLElement>(".row-empty");
           if (whs.length === 0) {
-            // The shipped .row-empty reads "Loading…"; test its text, not its presence, or an empty
-            // install loads forever.
+            // The shipped .row-empty reads "Loading…": test its text, not its presence.
             const none = t("settings.webhooks.empty.none");
             if (empty?.textContent?.trim() !== none) {
               ct.innerHTML = emptyRowHTML(none, { as: "div" });
@@ -1893,8 +1845,6 @@ const LANGUAGES = locales.map((code) => ({
         created_at: string;
       }
 
-      // Entries never change: redraw only when markup differs, so the "Go to the entry" tone mark
-      // survives polls.
       const auditDrawn = new WeakMap<HTMLElement, string>();
       function createAuditRow(entry: AuditEntry): HTMLElement {
         const html = auditRowHTML(entry);
@@ -1949,8 +1899,8 @@ const LANGUAGES = locales.map((code) => ({
           });
           line.title = report.head ?? "";
           brokenRow = report.ok ? "" : (report.broken_at ?? "");
-          // Verify covers the whole install's log; the table shows only this workspace, so the row
-          // may be absent.
+          // Verify covers the whole install's log; the table shows only this workspace, so the row may
+          // be absent.
           $("audit-chain-goto").hidden = !auditRowOf(brokenRow);
         } catch (err) {
           setText(
@@ -1993,8 +1943,7 @@ const LANGUAGES = locales.map((code) => ({
       }
 
       async function loadAudit() {
-        // Refetch the whole paged window so the poller doesn't collapse "Load more" back to page
-        // one.
+        // Refetch the whole paged window so the poller does not collapse "Load more" to page one.
         const limit = auditWindowLimit(auditEntries.length);
         try {
           const entries = await fetchAudit(limit, 0);
@@ -2058,13 +2007,12 @@ const LANGUAGES = locales.map((code) => ({
               const j = (await resp.json()) as { error?: string };
               if (j.error) msg = j.error;
             } catch {
-              /* body may not be JSON */
+              /* Body may not be JSON. */
             }
             toast(msg, "err");
             return;
           }
           const blob = await resp.blob();
-          // format=json streams NDJSON from the daemon.
           const ext = format === "json" ? "ndjson" : "csv";
           const fallback = `audit-${new Date().toISOString().slice(0, 10)}.${ext}`;
           const filename = filenameFromDisposition(
@@ -2358,7 +2306,6 @@ const LANGUAGES = locales.map((code) => ({
 
       async function initKeyForm() {
         const me = await sessionInfo();
-        // A no-login install has no session; the public auth config carries the same cap.
         const capSeconds =
           me?.api_key_max_ttl_seconds ?? (await authConfig()).api_key_max_ttl_seconds;
         keyMaxDays = maxKeyDays(capSeconds);
@@ -2415,7 +2362,6 @@ const LANGUAGES = locales.map((code) => ({
             role?: string;
             permissions?: string[];
           }>("/auth/api-keys", body);
-          // Show what the server granted, which may differ from what was asked.
           revealKey(
             result.key,
             grantedLine(result.role, result.permissions ?? [], result.expires_at),
@@ -2679,7 +2625,6 @@ const LANGUAGES = locales.map((code) => ({
         return agentsOnDefault(engineName, llmProfiles, llmAgents, llmEngines);
       }
 
-      // A machine profile shows its machine and the engine's login there in place of the key.
       function profileStatus(p: LLMProfile) {
         if (!p.runner_id) {
           const trouble = keyTrouble(p);
@@ -2921,7 +2866,7 @@ const LANGUAGES = locales.map((code) => ({
       let profEditing: LLMProfile | null = null;
       let profEngine: EngineInfo | null = null;
 
-      // Escape is handled here because this page has no initKeyboard() Esc cascade.
+      // This page has no initKeyboard() Esc cascade, so the modal handles Escape.
       const profDialog = bindModal(profModal, {
         onClose: () => {
           profEditing = null;
@@ -3098,7 +3043,7 @@ const LANGUAGES = locales.map((code) => ({
         syncKeyPlaceholder();
         syncProviderFields();
 
-        // The current default can't be unticked: it stops being default only when another profile
+        // The current default cannot be unticked: it stops being default only when another profile
         // takes over, else the engine falls back to the host credential.
         pf.isDefault.checked = p ? !!p.is_default : asDefault || !hasDefault;
         pf.isDefault.disabled = !!p?.is_default;
@@ -3135,7 +3080,6 @@ const LANGUAGES = locales.map((code) => ({
         pf.error.hidden = false;
       }
 
-      // POSTs a new profile or PATCHes the one being edited; key is the key just typed, if any.
       async function saveProfile(
         eng: EngineInfo,
         editing: LLMProfile | null,
@@ -3166,7 +3110,6 @@ const LANGUAGES = locales.map((code) => ({
         }
       }
 
-      // A machine profile carries no credential: only the machine, the model and the effort.
       function saveMachineProfile(eng: EngineInfo, editing: LLMProfile | null, name: string) {
         const problem = validateMachineForm(name, pf.runner.value);
         if (problem) return profileFormError(problem);
@@ -3366,7 +3309,7 @@ const LANGUAGES = locales.map((code) => ({
         if (count === 0) return;
         btn.disabled = true;
         try {
-          // One PATCH: the daemon applies all changes or none, so don't split per row.
+          // One PATCH: the daemon applies all changes or none, so do not split per row.
           await api.patch("/settings", check.changes);
           toast(t("settings.health.retention.saved", { count }), "ok");
           await loadRetention();
@@ -3712,8 +3655,8 @@ const LANGUAGES = locales.map((code) => ({
           updateMemberRow(row, m, null);
           return row;
         }
-        // "owner" appears only for members granted it by role before the daemon refused that, so
-        // the selector shows the truth.
+        // "owner" shows only for members granted it by role on older data, so the selector shows the
+        // truth.
         const strayOwner =
           m.role === "owner"
             ? `<option value="owner" disabled>${esc(t("settings.roles.owner"))}</option>`
@@ -3807,7 +3750,7 @@ const LANGUAGES = locales.map((code) => ({
         try {
           live = liveKeysBy(await api.get<KeyLite[]>("/auth/api-keys"), m.user_id);
         } catch {
-          // The key list is for admins with key management.
+          // Only admins with key management may list keys.
         }
         let revoked = false;
         const remove = async (revoke: boolean) => {
@@ -4202,8 +4145,7 @@ const LANGUAGES = locales.map((code) => ({
           reconcile<Member>({
             container: ct,
             items: members,
-            // The owner row is built differently, so the key changes on transfer to force a
-            // rebuild.
+            // The owner row is built differently, so the key changes on transfer to force a rebuild.
             key: (m) => `${m.user_id}${m.owner ? ":owner" : ""}`,
             create: createMemberRow,
             update: updateMemberRow,
@@ -4360,8 +4302,6 @@ const LANGUAGES = locales.map((code) => ({
         } catch (err) {
           showInviteError(err instanceof ApiError ? err.message : t("settings.team.invite.failed"));
         } finally {
-          // The send may have taken the last seat: loadSeats (via loadTeam) decides whether the
-          // button stays off.
           inviteSubmit.disabled = inviteSeatsFull;
         }
       });

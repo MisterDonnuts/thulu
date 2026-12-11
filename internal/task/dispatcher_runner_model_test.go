@@ -16,8 +16,6 @@ func runnerModelEnv(t *testing.T, resolved secrets.ResolvedLLM, agent *types.Age
 	return env
 }
 
-// Case 13: a project on a machine with a key profile runs on the machine with the profile's model
-// and without its key.
 func TestRunnerRunsTakeTheProfileModelWithoutItsKey(t *testing.T) {
 	def := secrets.ResolvedLLM{Source: "workspace_default", Engine: "claude-code", Provider: "anthropic",
 		Model: "opus", Effort: "high", Credential: "sk-ant-secret"}

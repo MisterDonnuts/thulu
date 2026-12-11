@@ -40,7 +40,6 @@ func TestCredentialGate_StopsTheLaunch(t *testing.T) {
 	})
 	tk := gatedTask(t, store)
 
-	// launcher is nil: getting past the gate would panic here.
 	d.launchStage(context.Background(), tk, tk.Stage, "developer", &types.AgentType{Name: "developer"}, launchOpts{})
 
 	after, err := store.Get(t.Context(), tk.ID)

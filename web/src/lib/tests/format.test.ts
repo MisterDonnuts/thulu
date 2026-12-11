@@ -74,7 +74,7 @@ describe("scheduleText in English", () => {
   it("takes an IANA alias of a zone for the same zone", () => {
     expect(sameZone("America/Argentina/Buenos_Aires", "America/Buenos_Aires")).toBe(true);
     expect(sameZone("Asia/Calcutta", "Asia/Kolkata")).toBe(true);
-    expect(sameZone("Europe/Madrid", "Africa/Lagos")).toBe(false); // same in winter only
+    expect(sameZone("Europe/Madrid", "Africa/Lagos")).toBe(false);
     expect(sameZone("UTC", "America/Buenos_Aires")).toBe(false);
     expect(sameZone("Nowhere/Zone", "UTC")).toBe(false);
   });

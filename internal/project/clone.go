@@ -12,15 +12,13 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// Every row existing before these migrations has its clone on disk, which the empty default means.
+// The empty default means the clone is on disk.
 var cloneMigrations = []migrate.Migration{
 	{ID: 27, SQL: `ALTER TABLE projects ADD COLUMN IF NOT EXISTS clone_status TEXT NOT NULL DEFAULT ''`},
 	{ID: 28, SQL: `ALTER TABLE projects ADD COLUMN IF NOT EXISTS clone_error TEXT NOT NULL DEFAULT ''`},
 	{ID: 29, SQL: `ALTER TABLE projects ADD COLUMN IF NOT EXISTS clone_detail TEXT NOT NULL DEFAULT ''`},
 }
 
-// Generous on purpose: it only stops a stalled transfer from holding a project in "cloning"
-// forever.
 const backgroundCloneTimeout = 30 * time.Minute
 
 type cloneRegistry struct {
@@ -56,7 +54,6 @@ func (s *Store) CreateInBackground(ctx context.Context, name, repoURL string, op
 	if err := s.insertProject(ctx, proj, proj.templateJSON()); err != nil {
 		return nil, err
 	}
-	// The clone outlives the request; WithoutCancel keeps ctx's values (the caller's language).
 	cloneCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), backgroundCloneTimeout)
 	s.clones.start(proj.ID, cancel)
 	go func() {
@@ -92,7 +89,6 @@ func (s *Store) runBackgroundClone(ctx context.Context, proj Project, opts Creat
 	n, nerr := rowsAffected(res)
 	logx.Warn(nerr, "project.log.clone_state", "id", proj.ID)
 	if werr == nil && nerr == nil && n == 0 && err == nil {
-		// No row updated: the project was deleted while it cloned, so the clone is nobody's.
 		logx.Warn(os.RemoveAll(proj.Path), "project.log.cleanup_clone_dir", "path", proj.Path)
 	}
 	return &proj

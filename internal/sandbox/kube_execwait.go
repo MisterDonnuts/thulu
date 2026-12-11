@@ -12,8 +12,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// Create returns before the Service routes to the pod, so the first exec can be refused.
-// A refused dial never reached the exec agent, so retrying cannot run the command twice.
+// Create returns before the Service routes to the pod, so the first exec can be refused. A refused
+// dial never reached the exec agent, so retrying cannot run the command twice.
 const (
 	execStartGrace     = 3 * time.Minute
 	execDialRetryFirst = 250 * time.Millisecond

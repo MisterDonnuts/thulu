@@ -1,6 +1,5 @@
 ---
-// Read before anyone has a session (the login page links here): never load Layout.astro or call an
-// authenticated route.
+// Read before anyone has a session: never load Layout.astro or call an authenticated route.
 import "@fontsource-variable/inter";
 import IconSprite from "../components/IconSprite.astro";
 import { locale, SLOT, t, tParts } from "../i18n";
@@ -25,10 +24,6 @@ const operatorParts = tParts("legal.operator", { entity: SLOT, contact: SLOT });
     <script is:inline src="/boot/theme.js"></script>
     <title>{t("layout.page_title", { page: title })}</title>
     <style is:global>
-      /* Like the login page, these pages never load Layout.astro, so they
-         import the sheets they need into the layers Layout uses: the tokens,
-         the reset with the focus ring and the icon sizing, and the callout
-         of the draft notice. The rules below are unlayered and win. */
       @layer octopus.tokens, octopus.base, octopus.primitives;
       @import "../styles/tokens.css" layer(octopus.tokens);
       @import "../styles/base.css" layer(octopus.base);
@@ -165,7 +160,7 @@ const operatorParts = tParts("legal.operator", { entity: SLOT, contact: SLOT });
           if (!r.ok) return;
           fillLegalIdentity(document, (await r.json()) as AuthConfigLegal);
         } catch {
-          /* the daemon is unreachable: the page keeps "not configured" */
+          /* daemon unreachable */
         }
       })();
     </script>

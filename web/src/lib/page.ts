@@ -63,7 +63,7 @@ if (typeof document !== "undefined") {
 }
 
 // Pages must rewrite the URL through here: history.replaceState fires no event, so the hash bridge
-// would keep a stale lastHash and ignore a link back to it.
+// would keep a stale lastHash.
 export function replaceURL(url: string | URL): void {
   // eslint-disable-next-line no-restricted-syntax -- the helper itself
   history.replaceState(history.state, "", url);

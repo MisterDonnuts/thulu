@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-// What picker.css paints, read in jsdom against the markup lib/ui/picker.ts
-// writes. It lives here, not next to picker.test.ts, because it reads the
-// sheet off the disk (Vitest hands a CSS import over empty) and src/ has no
-// Node types. The focused list (:focus-within) is left to the browser.
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

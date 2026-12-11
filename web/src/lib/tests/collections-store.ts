@@ -1,16 +1,12 @@
-// The project's collections, loaded once per page show and shared by every tab that shows or
-// changes membership (library bar, case page, Colecciones, Por revisar).
-
 import type { Collection, setMembership as SetMembership } from "../tests-api";
 
 export type MembershipBody = Parameters<typeof SetMembership>[0];
 export type MembershipResult = Awaited<ReturnType<typeof SetMembership>>;
 
 export interface CollectionsStore {
-  list(): Promise<Collection[]>; // listCollections(projectId, tz); cached per page show
-  invalidate(): void; // after any save, membership change or run
+  list(): Promise<Collection[]>;
+  invalidate(): void;
   onChange(fn: () => void, signal: AbortSignal): void;
-  // POST /evidence/collections/membership, then invalidate. Undo posts the result's `undo` here.
   setMembership(body: MembershipBody): Promise<MembershipResult>;
 }
 
@@ -27,7 +23,6 @@ export function createCollectionsStore(src: CollectionsSource): CollectionsStore
       if (!cached) {
         const p = src.load();
         cached = p;
-        // A failed load is not kept: the next list() asks again.
         p.catch(() => {
           if (cached === p) cached = null;
         });

@@ -1,8 +1,3 @@
-// The status line under the task's title. The daemon derives `attention` (what a person must do
-// now) and `upcoming_approvals` (what a later stage will ask) and returns them with GET /tasks/{id};
-// this module only lays them out. An older daemon sends neither field, and the detail then keeps
-// the approval banner and the header buttons it always had.
-
 import { t } from "../i18n";
 import { formatSeconds } from "./time";
 import { agoLabel } from "./task-card";
@@ -50,8 +45,6 @@ export interface TaskAttention {
   options?: string[] | null;
   approval_id?: string;
   question_id?: string;
-  // The comment thread a person answers in: the open stop, the approval's thread or the question's
-  // comment. Absent on older daemons and older tasks.
   thread_id?: string;
 }
 
@@ -65,13 +58,11 @@ export interface UpcomingApproval {
 }
 
 // A daemon that knows the contract always sends the `attention` key, null when nothing needs a
-// person. Its absence means an older daemon: the detail falls back to today's banner and buttons.
+// person. Its absence means an older daemon: the detail falls back to the banner and buttons.
 export function hasAttentionContract(task: object | null | undefined): boolean {
   return !!task && Object.hasOwn(task, "attention");
 }
 
-// "TC-3", "TC-4", "TC-5", "TC-6", "TC-9" → "TC-3–6, TC-9". Three or more consecutive numbers with
-// the same prefix fold into a range; anything that does not end in a number stays as written.
 export function refsText(refs: readonly string[]): string {
   const parsed = refs.map((r) => {
     const m = /^(.*?)(\d+)$/.exec(r);
@@ -99,8 +90,6 @@ export function refsText(refs: readonly string[]): string {
   return out.join(", ");
 }
 
-// The buttons the card offers. The daemon names them; a daemon that sends none gets the ones its
-// kind always allows, so the card never ends up with no way forward.
 export function cardOptions(att: TaskAttention): AttentionOption[] {
   const given = (att.options ?? []).filter((o): o is AttentionOption =>
     (OPTIONS as readonly string[]).includes(o),
@@ -148,8 +137,6 @@ export function needsYouWord(): RunWord {
   return { id: "needs_you", label: t("lib.needs_you.chip"), tone: "warning", icon: "i-flag" };
 }
 
-// The run length the "Re-run" item quotes: the median of the finished runs of that stage, so one
-// stuck run does not make every rerun look like an hour.
 export function typicalSeconds(
   runs: ReadonlyArray<{ stage: string; startedAt: string; finishedAt: string; state: string }>,
   stage: string,
@@ -173,8 +160,6 @@ export function rerunLabel(stageLabel: string, seconds: number): string {
 
 export type CardForm = "" | "waive";
 
-// What the header's status line offers, in order; the first one leads. Send back and Re-run with a
-// reason live in the ⋯ menu, which every state has.
 export type StatusAction = "missing" | "skip" | "answer" | "approval" | "stop" | "rerun";
 
 export function statusActions(att: TaskAttention, readOnly = false): StatusAction[] {
@@ -204,8 +189,6 @@ export function statusActionLabel(a: Exclude<StatusAction, "rerun">): string {
   }
 }
 
-// The cases still waiting on a person: the attention's items whose case has not moved on since
-// (given access and running again, passed, skipped). The header counts them live.
 export function liveNeedCount(
   att: Pick<TaskAttention, "items"> | null | undefined,
   cases?: ReadonlyArray<{ key: string; status?: string }> | null,
@@ -238,8 +221,6 @@ const PILL_TONE: Record<StatusTone, { badge: BadgeTone; dot: DotTone }> = {
   muted: { badge: "muted", dot: "neutral" },
 };
 
-// One line under the title: a pill with the state (and its live number), one sentence on what is
-// going on, and what the person can do about it.
 export function statusLineHTML(s: StatusLine): string {
   const pill = badgeHTML(s.pill, PILL_TONE[s.tone].badge, {
     shape: "pill",
@@ -276,7 +257,6 @@ export function waiveProblemText(p: WaiveProblem): string {
   return p === "cases" ? t("lib.needs_you.waive.need_case") : t("lib.needs_you.waive.need_reason");
 }
 
-// Every needs-person case starts checked: the person unchecks the ones they will test by hand.
 export function waiveFormHTML(
   items: readonly AttentionNeed[],
   draft?: Partial<WaiveDraft>,
@@ -315,14 +295,11 @@ export interface StageChoice {
   label: string;
 }
 
-// The stages a task can be sent back to: the ones before its current stage in the board's flow.
 export function earlierStages(flow: readonly StageChoice[], current: string): StageChoice[] {
   const i = flow.findIndex((s) => s.id === current);
   return i <= 0 ? [] : flow.slice(0, i);
 }
 
-// The body of the dialog that asks why a task moves back: the reason travels with the move and is
-// posted as a decision, so the earlier stage's agent reads why it got the task back.
 export function moveBackReasonHTML(id = "move-back-reason"): string {
   return (
     fieldHTML({
@@ -334,14 +311,11 @@ export function moveBackReasonHTML(id = "move-back-reason"): string {
   );
 }
 
-// What a person says when sending a task back: why, and whether it returns here once done.
 export interface MoveBack {
   reason: string;
   returnHere: boolean;
 }
 
-// Sent as return_here: the daemon opens a return lane, so once the earlier column finishes the
-// task comes straight back instead of walking every column in between again.
 export function returnHereHTML(id = "act-return-here"): string {
   return checkHTML({
     id,
@@ -351,8 +325,6 @@ export function returnHereHTML(id = "act-return-here"): string {
   });
 }
 
-// The ⋯ menu's three ways to change where the task goes. Each asks why: the reason travels with
-// the request and the daemon posts it in Comments as a decision.
 export type ActionKind = "rerun" | "send_back" | "move";
 
 export function actionTitle(kind: ActionKind, stageLabel: string): string {
@@ -388,8 +360,6 @@ function actionPlaceholder(kind: ActionKind): string {
   }
 }
 
-// The stages each action can go to: back is the ones before the current stage (nearest first
-// picked), move is every other stage, re-run stays where it is.
 export function actionChoices(
   kind: ActionKind,
   flow: readonly StageChoice[],
@@ -445,8 +415,6 @@ export function actionFormHTML(
 
 export type ActionProblem = "stage" | "reason";
 
-// A reason is asked only where the agent that gets the task cannot go on without it: a task that
-// goes back. Re-running or moving forward goes with or without one, as the daemon takes it.
 export function actionProblem(
   kind: ActionKind,
   values: { stage?: unknown; reason?: unknown },
@@ -466,7 +434,6 @@ export function actionProblemText(p: ActionProblem): string {
     : t("lib.needs_you.action.need_reason");
 }
 
-// The first value that has text: the daemon may send a field as "" instead of leaving it out.
 const filled = (...xs: Array<string | null | undefined>): string => xs.find((x) => !!x) ?? "";
 
 export function upcomingText(a: UpcomingApproval, stageLabel: (id: string) => string): string {
@@ -490,8 +457,6 @@ export function runningLineText(r: RunningLine): string {
   return t("lib.needs_you.running.line_ago", { stage: r.stage, agent: who, ago });
 }
 
-// Why the person sees the task as blocked, for the rail's "Blocked by" while it holds no
-// dependencies: the daemon's headline when it sent one, else the block label.
 export function blockedReason(att: TaskAttention | null | undefined, fallback: string): string {
   return att ? headlineOf(att) : fallback;
 }

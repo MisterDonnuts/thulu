@@ -16,10 +16,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/project"
 )
 
-// deployWatchObserver is the deploy_watch step of a polled watch's automation. It reads the watch's
-// endpoint or cloud with the daemon's own access (no agent, no run key), stores what it saw on the
-// watch and reports whether that is a change: a success/failure transition or a new version. The
-// automation opens a release task only when it is.
 type deployWatchObserver struct {
 	s      *Server
 	client *http.Client
@@ -36,7 +32,6 @@ const (
 	deployWatchVersionMax  = 120
 )
 
-// The fields a health or version endpoint commonly answers its build with, in the order tried.
 var deployVersionFields = []string{"version", "sha", "commit", "git_sha", "revision", "build"}
 
 func (o *deployWatchObserver) Observe(ctx context.Context, workspaceID, watchID string) (map[string]any, error) {
@@ -77,8 +72,6 @@ func (o *deployWatchObserver) Observe(ctx context.Context, workspaceID, watchID 
 	}, nil
 }
 
-// The first reading is the baseline. After it, a change of state is one, and so is a new version;
-// a reading with no version (an endpoint that does not say it) keeps the last one.
 func observationChanged(w *project.DeployWatch, obs project.DeployObservation) bool {
 	if obs.Error != "" || w.LastState == "" {
 		return false
@@ -86,7 +79,6 @@ func observationChanged(w *project.DeployWatch, obs project.DeployObservation) b
 	return obs.State != w.LastState || (obs.Version != "" && obs.Version != w.LastVersion)
 }
 
-// The task fingerprint: one task per state and version the watch moves to.
 func observationFingerprint(obs project.DeployObservation) string {
 	v := obs.Version
 	if v == "" {
@@ -95,8 +87,6 @@ func observationFingerprint(obs project.DeployObservation) string {
 	return obs.State + "-" + v
 }
 
-// An endpoint that answers 2xx is up; anything else, an unreachable host included, is a failure,
-// which is what a broken deploy looks like from outside.
 func (o *deployWatchObserver) readHTTP(ctx context.Context, url string) (project.DeployObservation, string) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	if err != nil {
@@ -110,7 +100,6 @@ func (o *deployWatchObserver) readHTTP(ctx context.Context, url string) (project
 	}
 	defer resp.Body.Close()
 	obs := project.DeployObservation{State: project.WatchStateSuccess}
-	// A body cut short still tells up from down by its status; it only loses the version.
 	if body, readErr := io.ReadAll(io.LimitReader(resp.Body, deployWatchBodyLimit)); readErr == nil {
 		obs.Version = versionFromBody(body)
 	}
@@ -138,7 +127,6 @@ func versionFromBody(body []byte) string {
 	return ""
 }
 
-// Versions land in task titles and fingerprints; a long or multi-line one is clipped to one line.
 func clipVersion(v string) string {
 	v = strings.Join(strings.Fields(v), " ")
 	v = templateSafe(v)
@@ -148,9 +136,6 @@ func clipVersion(v string) string {
 	return v
 }
 
-// A cloud watch reads the environment's deploy markers through thulu-cloud with the credential the
-// environment is granted, as the metrics collector does. The newest revision is the version; its
-// state is success, since a revision Cloud Run lists is one it rolled out.
 func (o *deployWatchObserver) readCloud(ctx context.Context, w *project.DeployWatch) (project.DeployObservation, string) {
 	if o.s.envCollector == nil {
 		return project.DeployObservation{Error: i18n.Text("api.deploy_watches.errors.cloud_off")}, ""

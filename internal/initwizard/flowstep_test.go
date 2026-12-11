@@ -55,8 +55,6 @@ func TestAskFlowTakesEitherBoard(t *testing.T) {
 	}
 }
 
-// A first install has no "nothing at all": a third option does not exist, so the answer is asked
-// again and input that ends falls back to the default.
 func TestAskFlowOffersNoEmptyBoardOnAFirstInstall(t *testing.T) {
 	iv := &Interviewer{}
 	out := askBoard(t, iv, "3\n")
@@ -110,7 +108,6 @@ func TestLoadPreviousTellsAFirstInstallFromARerun(t *testing.T) {
 	}
 }
 
-// Answers files written before the board choice say install_flow true or false.
 func TestLoadAnswersReadsTheOldFlowAnswer(t *testing.T) {
 	for _, c := range []struct {
 		body, want string
@@ -148,8 +145,6 @@ func TestLoadAnswersReadsTheOldFlowAnswer(t *testing.T) {
 	}
 }
 
-// fakeWorkshop answers /workshop/plan with resolution for the flow it is asked about and records
-// each apply body.
 type fakeWorkshop struct {
 	resolution string
 	blocked    bool

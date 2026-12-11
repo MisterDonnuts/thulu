@@ -31,8 +31,6 @@ FROM alpine:3.24@sha256:ccc
 	}
 }
 
-// A FROM that loses its digest would make every other tag of that line look stale to
-// PlanStaleBases.
 func TestRepositoryDockerfilesPinTheirBases(t *testing.T) {
 	root := filepath.Join("..", "..")
 	var froms []string

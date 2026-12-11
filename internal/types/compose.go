@@ -14,10 +14,8 @@ import (
 )
 
 type ComposeServiceSpec struct {
-	Build composeBuild `yaml:"build"`
-	Image string       `yaml:"image"`
-	// container_name is ignored on purpose: the launcher names containers from INSTANCE_ID
-	// (containerNameFor).
+	Build       composeBuild      `yaml:"build"`
+	Image       string            `yaml:"image"`
 	EnvFile     composeEnvFile    `yaml:"env_file"`
 	Environment []string          `yaml:"environment"`
 	Volumes     []string          `yaml:"volumes"`

@@ -44,8 +44,8 @@ const (
 
 	AgentReapOnExitKey = "agent.reap_on_exit"
 
-	// Empty means unset: readers must not fall back to the daemon's own host, which is unreachable
-	// from the cloud the application runs in.
+	// Empty means unset: readers must not fall back to the daemon's own host, which is unreachable from
+	// the cloud the application runs in.
 	IngestPublicURLKey = "ingest.public_url"
 
 	EnvMetricsIntervalSecondsKey = "envmetrics.interval_seconds"
@@ -66,7 +66,6 @@ const (
 
 	JanitorDiskFreeMinPercentKey = "janitor.disk_free_min_percent"
 
-	// Deliberately absent from defaults: audit retention is opt-in, unset or 0 keeps every entry.
 	AuditRetentionDaysKey = "audit.retention_days"
 )
 
@@ -94,23 +93,19 @@ func DerivePriorities(board []types.StageInfo) SandboxPriorities {
 	return out
 }
 
-// SandboxPrioritiesKey is absent on purpose: its default depends on the stage board, seeded later
-// by SeedSandboxPriorities.
 var defaults = map[string]any{
-	SandboxMaxKey:              3,
-	SandboxIdleEvictSecondsKey: DefaultSandboxIdleEvictSeconds,
-	SandboxAcquireBlockMsKey:   2 * 60_000,
-	ChatMaxKey:                 5,
-	ChatIdleEvictSecondsKey:    30 * 60,
-	ChatTurnTimeoutSecondsKey:  5 * 60,
-	AgentMemoryBytesKey:        DefaultAgentMemoryBytes,
-	AgentPidsLimitKey:          1024,
-	AgentNanoCPUsKey:           0,
-	AgentMaxContainersKey:      0,
-	MentionMaxContainersKey:    3,
-	AgentReapOnExitKey:         true,
-	// Matches the rollup's 5-minute bucket width: faster polls overwrite the same bucket, slower
-	// ones leave gaps.
+	SandboxMaxKey:                     3,
+	SandboxIdleEvictSecondsKey:        DefaultSandboxIdleEvictSeconds,
+	SandboxAcquireBlockMsKey:          2 * 60_000,
+	ChatMaxKey:                        5,
+	ChatIdleEvictSecondsKey:           30 * 60,
+	ChatTurnTimeoutSecondsKey:         5 * 60,
+	AgentMemoryBytesKey:               DefaultAgentMemoryBytes,
+	AgentPidsLimitKey:                 1024,
+	AgentNanoCPUsKey:                  0,
+	AgentMaxContainersKey:             0,
+	MentionMaxContainersKey:           3,
+	AgentReapOnExitKey:                true,
 	EnvMetricsIntervalSecondsKey:      5 * 60,
 	IngestPublicURLKey:                "",
 	RetentionRunLogsDaysKey:           30,
@@ -118,16 +113,14 @@ var defaults = map[string]any{
 	RetentionWebhookDeliveriesDaysKey: 30,
 	RetentionRunKeysDaysKey:           7,
 	RetentionSandboxRowsDaysKey:       30,
-	// The cache panel's longest range is 90 days.
-	RetentionCacheMetricsDaysKey:  90,
-	RetentionStuckWorktreeDaysKey: 14,
-	JanitorDiskFreeMinPercentKey:  10,
+	RetentionCacheMetricsDaysKey:      90,
+	RetentionStuckWorktreeDaysKey:     14,
+	JanitorDiskFreeMinPercentKey:      10,
 }
 
 func DefaultValues() map[string]any { return maps.Clone(defaults) }
 
-// GET /settings serves the whole table, so an unknown key one admin writes is handed to every
-// caller.
+// GET /settings serves the whole table, so an unknown key one admin writes is handed to every caller.
 func KnownKey(key string) bool {
 	if key == SandboxPrioritiesKey {
 		return true
@@ -373,9 +366,6 @@ func NormalizeIngestPublicURL(raw string) (string, error) {
 	if v == "" {
 		return "", nil
 	}
-	// net/url fails a missing scheme two ways: "10.0.0.5:8585" is a parse error,
-	// "localhost:8585" parses with scheme "localhost".
-	// Every refusal must name the http:// fix.
 	u, err := url.Parse(v)
 	if err != nil {
 		return "", apperr.WrapKind(apperr.KindInvalid, err, "settings.errors.ingest_url_unparsable", "value", v)

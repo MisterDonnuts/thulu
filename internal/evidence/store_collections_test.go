@@ -9,8 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/evidence"
 )
 
-// Corridas, the Colecciones menus and the Resumen tell collections apart only by name: a project
-// refuses a second collection with the same name, whatever the case, on create and on rename.
 func TestCollectionNamesAreUniquePerProject(t *testing.T) {
 	s, _ := newStores(t)
 	ctx := context.Background()
@@ -41,13 +39,11 @@ func TestCollectionNamesAreUniquePerProject(t *testing.T) {
 	if apperr.Code(err) != "evidence.errors.collection_name_taken" {
 		t.Fatalf("rename error key: %v", err)
 	}
-	// Changing only the case of its own name is not a clash.
 	recased := "SMOKE"
 	got, err := s.UpdateCollection(ctx, "ws", smoke.ID, "ana", smoke.Version, evidence.CollectionPatch{Name: &recased})
 	if err != nil || got.Name != "SMOKE" {
 		t.Fatalf("recase own name: %v %+v", err, got)
 	}
-	// Two collections that shared a name before the check (raw rows here) can still be edited.
 	if _, err = s.DB().Exec(`UPDATE evidence_collections SET name = 'SMOKE' WHERE id = $1`, nightly.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -57,8 +53,6 @@ func TestCollectionNamesAreUniquePerProject(t *testing.T) {
 	}
 }
 
-// Colecciones shows a new draft and Duplicar's copy on top: the daemon stores a created collection
-// first, so a reload keeps it there. The seeded defaults keep their order (Smoke, then the nightly).
 func TestCreatedCollectionsGoFirst(t *testing.T) {
 	s, _ := newStores(t)
 	ctx := context.Background()

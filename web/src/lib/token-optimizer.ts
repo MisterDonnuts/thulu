@@ -29,9 +29,8 @@ export function isOptimizerLevel(v: unknown): v is OptimizerLevel {
   return typeof v === "string" && (OPTIMIZER_LEVELS as string[]).includes(v);
 }
 
-// The editor detects dirty state by comparing JSON, so load and harvest must both go through here
-// (same keys, same order).
-// An unknown level (older "" that followed the workspace) reads as off.
+// The editor's dirty check compares JSON, so load and harvest both go through here (same keys,
+// same order). An unknown level reads as off.
 export function normalizeAgentOptimizer(
   v: Partial<Record<keyof AgentTokenOptimizer, unknown>> | null | undefined,
 ): AgentTokenOptimizer {
@@ -104,7 +103,6 @@ export function workerReasonText(reason: string | undefined): string {
     : t("lib.token_optimizer.reasons.unknown");
 }
 
-// A saved enforce stays selectable even where it can't apply, so the form shows what is stored.
 export function modeOptionsHTML(selected: OptimizerLevel, agentEngine: string): string {
   return OPTIMIZER_LEVELS.map(
     (l) =>

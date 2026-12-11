@@ -24,28 +24,20 @@ type Runner struct {
 	client    *Client
 	repoLocks sync.Map
 	mcpList   mcpListCache
-	// How the runner reads and signals processes; the zero value is this machine's (hostProcs).
-	procs procOS
+	procs     procOS
 
-	mu sync.Mutex
-	// The jobs this process is running, by id (janitor.go).
+	mu   sync.Mutex
 	jobs map[string]*job
 
 	marksMu sync.Mutex
-	// The run each process's environment names, read once per process (sweepMarked).
-	marks map[procKey]runMark
+	marks   map[procKey]runMark
 
-	// Memory (memory.go). mem reads the machine's available memory and newSampler makes what reads a
-	// run's processes; nil for this machine's own. scope says whether runs get a systemd scope.
-	mem        memoryProbe
-	newSampler func() memSampler
-	scope      scopeSupport
-	adm        admission
-	// Disk (diskguard.go): reads the free disk; nil for this machine's own.
-	diskp diskProbe
-	// Asks reportFolders for a report now: the admission state changed.
-	pushInv chan struct{}
-	// The daemon answered 404 to the worktrees listing once; said in the log once (reclaim.go).
+	mem                  memoryProbe
+	newSampler           func() memSampler
+	scope                scopeSupport
+	adm                  admission
+	diskp                diskProbe
+	pushInv              chan struct{}
 	worktreesUnsupported bool
 }
 
@@ -92,7 +84,6 @@ func AddProject(path, projectID, dir string) error {
 }
 
 func Preflight(cfg *Config) error {
-	// Without both, a run's processes outlive it.
 	if !processControl || !procTableSupported {
 		return apperr.Precondition("hostrun.errors.unsupported_os", "os", runtime.GOOS)
 	}
@@ -119,7 +110,6 @@ func Preflight(cfg *Config) error {
 	return nil
 }
 
-// How long the runner waits after a failed claim, or before it checks the machine's memory again.
 var claimBackoff = 5 * time.Second
 
 func (r *Runner) Run(ctx context.Context) error {
@@ -138,7 +128,6 @@ func (r *Runner) Run(ctx context.Context) error {
 	}
 	log.Printf("[runner] %s", i18n.Log("hostrun.log.started", "name", r.cfg.Name, "daemon", r.cfg.DaemonURL,
 		"projects", len(projects), "concurrency", r.cfg.Concurrency))
-	// A refusal from the daemon stops claiming in both pools; the jobs already taken finish.
 	claimCtx, stopClaims := context.WithCancel(ctx)
 	defer stopClaims()
 	var wg sync.WaitGroup
@@ -152,7 +141,6 @@ func (r *Runner) Run(ctx context.Context) error {
 		defer wg.Done()
 		r.janitor(claimCtx, janitorEvery)
 	}()
-	// On the runner's own context: the jobs already taken still run after a refusal stops claiming.
 	go func() {
 		defer wg.Done()
 		r.memoryFloor(ctx, memEvery)
@@ -186,8 +174,6 @@ type claimPool struct {
 	size int
 }
 
-// claimLoop takes the jobs of one pool while it has a free slot. Jobs run on jobCtx, so a refusal
-// that stops claiming does not cut short the work already taken.
 func (r *Runner) claimLoop(ctx, jobCtx context.Context, wg *sync.WaitGroup, p claimPool) error {
 	slots := make(chan struct{}, max(p.size, 1))
 	for {
@@ -196,8 +182,6 @@ func (r *Runner) claimLoop(ctx, jobCtx context.Context, wg *sync.WaitGroup, p cl
 			return nil
 		case slots <- struct{}{}:
 		}
-		// Read again before each claim, so a folder allowed or a project mapped meanwhile counts
-		// from the next run on.
 		logx.Warn(r.cfg.Reload(), "hostrun.log.reload_failed")
 		if !r.admit() {
 			<-slots
@@ -221,7 +205,7 @@ func (r *Runner) claimLoop(ctx, jobCtx context.Context, wg *sync.WaitGroup, p cl
 			continue
 		}
 		j := r.newJob(resp)
-		// Before any process of the job exists: the janitor kills those of jobs not running.
+		// Register before any process of the job exists: the janitor kills processes of jobs not running.
 		r.addJob(j)
 		wg.Add(1)
 		go func() {

@@ -15,7 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Starts every launch at once and never reports an exit, so a relaunch returns 200.
 type acceptingLauncher struct {
 	agent    *types.AgentType
 	launches atomic.Int32
@@ -97,8 +96,6 @@ func codeOf(t *testing.T, body []byte) string {
 	return e.Code
 }
 
-// A person moving a task back must say why; the reason becomes a decision answering the open stop
-// and the stage_entered event points at it. Forward moves take a reason but do not need one.
 func TestDecisions_PersonMovingBackNeedsAReason(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)
@@ -160,7 +157,6 @@ func TestDecisions_PersonMovingBackNeedsAReason(t *testing.T) {
 	}
 }
 
-// Keys (automations, agents) move tasks back without a reason; old agents keep working.
 func TestDecisions_KeysMoveBackWithoutAReason(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)
@@ -177,8 +173,6 @@ func TestDecisions_KeysMoveBackWithoutAReason(t *testing.T) {
 		t.Errorf("a move without a reason posted %+v", d)
 	}
 
-	// An agent's run key sends a subtask of its task back without a reason, as old agents do (a run
-	// never moves its own task).
 	parent := taskIDFor(t, h, token, "the agent's own task")
 	child := subtaskIDFor(t, h, token, parent, "a subtask")
 	if w := moveTask(t, h, token, child, "in_progress"); w.Code != http.StatusOK {
@@ -194,7 +188,6 @@ func TestDecisions_KeysMoveBackWithoutAReason(t *testing.T) {
 	}
 }
 
-// A relaunch without a reason is only a timeline event; with one, a decision in the stop.
 func TestDecisions_RelaunchReasonIsOptional(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)
@@ -239,8 +232,6 @@ func TestDecisions_RelaunchReasonIsOptional(t *testing.T) {
 	}
 }
 
-// waitForIdle waits for the relaunch's launch goroutine to settle the task's status, so the next
-// relaunch is not refused as a run in flight.
 func waitForIdle(t *testing.T, srv *Server, id string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -253,7 +244,6 @@ func waitForIdle(t *testing.T, srv *Server, id string) {
 	}
 }
 
-// A waiver with a reason is a decision in the stop that names the cases it covered.
 func TestDecisions_WaiveAnswersTheStop(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)
@@ -278,13 +268,11 @@ func TestDecisions_WaiveAnswersTheStop(t *testing.T) {
 		len(ds[0].Meta.Cases) != 1 || ds[0].Meta.Cases[0] != cases[0].Key || ds[0].Body != "no Google account in staging" {
 		t.Fatalf("decisions = %+v", ds)
 	}
-	// The last blocked case settled: the stop resolved itself.
 	if open, _ := srv.taskStore.OpenStopThread(ctx, id); open != "" {
 		t.Error("the stop is still open with no case blocked")
 	}
 }
 
-// An approval opens its own thread; deciding it answers there and attention points at it.
 func TestDecisions_ApprovalDecisionRepliesInItsThread(t *testing.T) {
 	t.Parallel()
 	srv, h := newIntegrationServer(t)

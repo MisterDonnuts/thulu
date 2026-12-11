@@ -1,13 +1,6 @@
 // Copyright (c) 2026 Mister.D LLC. Licensed under the Thulu Enterprise License, see ee/LICENSE.
 // SPDX-License-Identifier: LicenseRef-Thulu-Enterprise
 
-// license issues Thulu Enterprise licenses, signed with an ed25519 key.
-//
-//	go run ./ee/cmd/license keygen
-//	OCTOPUS_LICENSE_SIGNING_KEY=<private hex> go run ./ee/cmd/license \
-//	  -licensee "Acme Corp" -features "*" [-expires 2027-01-01]
-//
-// The daemon verifies the token offline against the public key in ee/licensing; it never phones home.
 package main
 
 import (

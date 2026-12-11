@@ -24,7 +24,6 @@ func realTemp(t *testing.T) string {
 	return dir
 }
 
-// Fake CLIs are files "thulu <version>": IsThulu and Version read them instead of running them.
 func fakeCLI(t *testing.T, path, version string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -82,7 +81,6 @@ func TestSyncCLIReplacesEveryOldCopyOnPath(t *testing.T) {
 	usr := filepath.Join(base, "usr", "local", "bin")
 	current := filepath.Join(base, "opt", "bin")
 	fakeCLI(t, filepath.Join(local, "thulu"), "1.1.0")
-	// octopus from before the rename, a symlink to the same file: replaced once, through its target.
 	if err := os.Symlink(filepath.Join(local, "thulu"), filepath.Join(local, "octopus")); err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +254,6 @@ func TestReadVersionsSkipsThisCLI(t *testing.T) {
 	}
 }
 
-// harnessCLI gives an update run a PATH with an old CLI on it, and a fake new one as this process.
 func harnessCLI(t *testing.T, opts *Options) (onPath string) {
 	t.Helper()
 	base := realTemp(t)
@@ -297,8 +294,6 @@ func TestUpdateLeavesTheCLIWhenItRollsBack(t *testing.T) {
 	}
 }
 
-// The case of the 1.1.0 report: the stack is already on the newest release, but the CLI on PATH is
-// not. "Already on" must still bring the CLI along.
 func TestUpdateAlreadyOnStillFixesTheCLI(t *testing.T) {
 	h, _ := twoReleases(t, nil)
 	opts := h.opts("1.1.0")

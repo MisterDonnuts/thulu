@@ -1,8 +1,7 @@
 package project
 
-// Must match byte for byte the shell side in sandbox/setup.go (TestSetupKeyGoMatchesShell).
-// No files: line when there are no support files, so manifests from before that field keep their
-// keys.
+// Must match the shell side in sandbox/setup.go byte for byte (TestSetupKeyGoMatchesShell). No
+// files: line without support files, which keeps existing setup keys stable.
 
 import (
 	"archive/tar"

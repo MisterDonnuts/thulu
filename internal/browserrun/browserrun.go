@@ -1,6 +1,6 @@
 // thulu-browser's browser_run_script runs caller JS inside the server's Node process, so on a
-// shared server
-// one run can patch fetch and read other runs' keys. Multi-tenant installs must use per-run.
+// shared server one run can patch fetch and read other runs' keys. Multi-tenant installs must use
+// per-run browsers.
 package browserrun
 
 import (
@@ -39,8 +39,6 @@ const (
 	publishedImage = "octopus-mcp-browser"
 )
 
-// Sized for one Chromium driven by one agent; the limit leaves headroom for heavy pages without
-// taking the node.
 const (
 	DefaultPort          = 3010
 	defaultCPURequest    = "500m"
@@ -50,10 +48,7 @@ const (
 )
 
 const (
-	ServerName = "thulu-browser"
-	// "1" on the SSE URL of a run on a runner makes thulu-browser sessions open localhost on the
-	// Docker host
-	// (HOST_GATEWAY), where that run's agent serves the app.
+	ServerName        = "thulu-browser"
 	HostLoopbackQuery = "host_loopback"
 	// mcp-config.sh reads the server URL from this var.
 	URLEnv = "MCP_THULU_BROWSER_URL"

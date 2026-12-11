@@ -1,9 +1,3 @@
-// Karma config thulu-gates passes instead of the project's (`ng test --karma-config`, or
-// `karma start`). It loads the project's config untouched and then: runs once without watching,
-// leaves out quarantined specs with karma-jasmine's --grep, sends coverage to the gate's output
-// directory instead of the repo, and adds a reporter that appends one JSON line per spec that
-// starts or ends to $THULU_GATES_PROGRESS, so a run cut short by a hang still says which spec never
-// finished. It lives outside the client repo; every path comes from the environment.
 
 const { appendFileSync } = require("node:fs");
 const { dirname, isAbsolute, join, resolve } = require("node:path");
@@ -18,13 +12,12 @@ function write(line) {
   try {
     appendFileSync(progressFile, JSON.stringify(line) + "\n");
   } catch {
-    // the gate reads what it can
+    // The gate reads what it can.
   }
 }
 
 function ProgressReporter(baseReporterDecorator, emitter) {
   baseReporterDecorator(this);
-  // The base decorator prints nothing for these; the project's own reporters do the talking.
   this.adapters = [];
   emitter.on("browser_info", (browser, info) => {
     if (info && info.thuluGates) write({ event: "start", name: info.thuluGates.name, browser: browser.name });

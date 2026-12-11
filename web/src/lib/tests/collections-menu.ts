@@ -1,6 +1,3 @@
-// The "Colecciones ▾" menu: put the chosen cases in a collection or take them out, at once, with
-// Deshacer in the toast. Used by the library's action bar and the case page's meta line.
-
 import { t } from "../../i18n";
 import { reasonLabel } from "../evidence-view";
 import {
@@ -24,7 +21,6 @@ function inCount(c: Collection, caseIds: string[]): number {
   return caseIds.filter((id) => members.has(id)).length;
 }
 
-// "Después de cada deploy, en Staging y Producción".
 export function collectionSummary(c: Collection): string {
   return t("tests.common.cols_menu.summary", {
     when: scheduleText(c.trigger, c.schedule, c.schedule_tz),
@@ -32,8 +28,6 @@ export function collectionSummary(c: Collection): string {
   });
 }
 
-// canCreate is false under Sin proyecto: a collection needs a project, so there is no "Nueva
-// colección con estos N" there.
 export function collectionsMenuEntries(
   cols: Collection[],
   caseIds: string[],
@@ -80,12 +74,10 @@ export function collectionsMenuEntries(
   ];
 }
 
-// The API leaves out the collections a change did not touch.
 function idsAt(rec: Record<string, string[]>, id: string): string[] {
   return Object.hasOwn(rec, id) ? rec[id] : [];
 }
 
-// All of them in: take them out. Otherwise add the ones that are missing.
 export function membershipBody(c: Collection, caseIds: string[]): MembershipBody {
   const all = inCount(c, caseIds) === caseIds.length;
   return all
@@ -93,9 +85,6 @@ export function membershipBody(c: Collection, caseIds: string[]): MembershipBody
     : { case_ids: caseIds, add: [c.id], remove: [] };
 }
 
-// "Agregaste 3 casos a Smoke." / "Sacaste EV-3 de Smoke.", plus the cases that stay out of
-// production because they are not safe there. The response lists the keys of the cases it
-// added or removed; `keys` still maps an id to its key for a caller that has one.
 export function membershipToast(
   c: Collection,
   res: MembershipResult,
@@ -118,7 +107,6 @@ export function membershipToast(
   const off = idsAt(res.prod_staging_only, c.id).length;
   if (!off) return msg;
   const where = envList(c.environments.filter((e) => !e.is_production));
-  // The toast already names the one case: the note says "it", not "1".
   const it = one !== "" && off === 1;
   let note: string;
   if (it)
@@ -149,9 +137,6 @@ function errText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-// Bound once per trigger: the first call builds the menu right after the trigger, loads the
-// collections and opens it; from then on bindMenu's own click toggles it and a call only updates
-// the cases it acts on. The menu goes away with the trigger's container when the caller redraws.
 export function openCollectionsMenu(
   anchor: HTMLElement,
   caseIds: string[],
@@ -204,7 +189,6 @@ function paint(state: OpenState): void {
   );
 }
 
-// The list may have changed since the last open (a save in Colecciones): repaint once it arrives.
 async function reload(state: OpenState, ctx: TestsCtx): Promise<void> {
   let cols: Collection[];
   try {

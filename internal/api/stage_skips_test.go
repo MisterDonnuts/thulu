@@ -95,7 +95,6 @@ func TestStageSkips_PersonAddsAndRemoves(t *testing.T) {
 	}
 }
 
-// Only the refinement stage's agent adds skips; any agent on the task removes them.
 func TestStageSkips_AgentKeys(t *testing.T) {
 	t.Parallel()
 	rig := newRunScopeRig(t)
@@ -117,7 +116,6 @@ func TestStageSkips_AgentKeys(t *testing.T) {
 	if got := skipsOf(t, rig, rig.a); len(got) != 1 || got[0].By != "agent:refiner" {
 		t.Errorf("skips = %+v", got)
 	}
-	// A column a person already skips stays theirs when the refiner names it too.
 	if w := postJSONAuth(t, rig.h, add, rig.token, skipBody("ai_review", "a person's call")); w.Code != http.StatusOK {
 		t.Fatalf("person add = %d: %s", w.Code, w.Body.String())
 	}
@@ -135,7 +133,6 @@ func TestStageSkips_AgentKeys(t *testing.T) {
 	if w := keyDo(t, rig.h, http.MethodPost, rm, viewer, map[string]any{"reason": "x"}); w.Code != http.StatusForbidden {
 		t.Errorf("a viewer removing = %d, want 403", w.Code)
 	}
-	// A subtask's run reaches its parent's other writes, but a removal could send the parent back.
 	if w := keyDo(t, rig.h, http.MethodPost, rm, rig.keyA1, map[string]any{"reason": "x"}); w.Code != http.StatusForbidden ||
 		!strings.Contains(w.Body.String(), "skip_remove_own_task") {
 		t.Errorf("a subtask's run removing = %d, want 403: %s", w.Code, w.Body.String())
@@ -194,7 +191,6 @@ func TestStageSkips_PatchRefusesTheList(t *testing.T) {
 	}
 }
 
-// A person dragging the task into a skipped column runs it: the skip goes, and the reason names them.
 func TestStageSkips_MovingIntoTheColumnDropsTheSkip(t *testing.T) {
 	t.Parallel()
 	rig := newRunScopeRig(t)

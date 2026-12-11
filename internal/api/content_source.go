@@ -100,8 +100,8 @@ func regularFilePaths(dir string) ([]string, error) {
 			}
 			return nil
 		}
-		// Regular files only: following a symlink out of the content root is the escape this
-		// endpoint must not offer.
+		// Regular files only: following a symlink out of the content root is the escape this endpoint must
+		// not offer.
 		if info, statErr := d.Info(); statErr == nil && info.Mode().IsRegular() {
 			paths = append(paths, p)
 		}
@@ -131,8 +131,7 @@ func (d dbContent) Files(ctx context.Context, kind, owner string) ([]contentFile
 	return out, nil
 }
 
-// The system copy of a skill wins so every workspace reads the same one; handle_skills.go refuses
-// workspace skills under a system name, and an older one is shadowed.
+// The system copy of a skill wins; handle_skills.go refuses workspace skills under a system name.
 type catalogContent struct {
 	store  *agentstore.Store
 	tenant string
@@ -151,8 +150,8 @@ func (c catalogContent) Files(ctx context.Context, kind, owner string) ([]conten
 	return dbContent(c).Files(ctx, kind, owner)
 }
 
-// Falls back per server and whole: a server the source knows, even only by tool.yaml, is served
-// from the source alone. catalogTools must apply the same order.
+// A server the source knows, even only by tool.yaml, is served from the source alone. catalogTools
+// must apply the same order.
 type withNativeTools struct{ contentSource }
 
 func (n withNativeTools) Files(ctx context.Context, kind, owner string) ([]contentFile, error) {

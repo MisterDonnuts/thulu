@@ -10,8 +10,6 @@ import { parseTake } from "./schema.js";
 import { pointAt } from "./selector.js";
 
 const ACTIONS = new Set(["click", "fill", "type", "select", "check", "press"]);
-// What the live view lists as the case's steps; checks (verify, a11y) go out as `check`, and the
-// staging (shots, notes, beats, waits) stays in the take without an event.
 const LIVE_STEPS = new Set(["goto", "click", "fill", "type", "select", "check", "press", "hover", "scroll"]);
 const CHECKS = new Set(["verify", "a11y"]);
 const BOX_TIMEOUT_MS = 1_000;
@@ -49,12 +47,10 @@ export class LiveTake {
     this.#onEvent = onEvent ?? (() => {});
   }
 
-  /** The take's steps, without the ones dropped as detours. */
   get steps() {
     return this.#entries.filter((e) => !e.dropped).map((e) => e.step);
   }
 
-  /** The timing of each action filmed so far. */
   get metrics() {
     return this.#director.metrics;
   }
@@ -83,8 +79,6 @@ export class LiveTake {
     take.#emit("take", { state: "started", title: take.title });
     const here = page.url();
     if (safeOrigin(here)) {
-      // The page the take starts on, labelled the way the live view shows it, so the saved take
-      // and its replays read "Open https://…" and not a bare "goto /".
       const opening = { kind: "goto", url: here, label: autoLabel({ kind: "goto", url: here }) };
       take.#record(opening, take.#portable(opening), undefined, { opening: true });
     }
@@ -96,8 +90,6 @@ export class LiveTake {
   }
 
   /**
-   * Play a step on camera and write it into the take. A step that fails is
-   * not written: the take keeps only what worked.
    * @param {object} step  ready to play; a fill with `secret` names the secret
    * @param {string} [secretValue]  the secret's value, held only while typing
    */
@@ -122,8 +114,6 @@ export class LiveTake {
   }
 
   /**
-   * Strike a step out as a detour: the live view crosses it out and the take (and every replay)
-   * leaves it out.
    * @returns {{ index: number, label: string }}
    */
   dropStep(index, reason = "") {
@@ -137,7 +127,6 @@ export class LiveTake {
     return { index: entry.index, label: entry.label };
   }
 
-  /** The take as the live view rebuilds it after a (re)connect. */
   snapshot() {
     return {
       title: this.title,
@@ -147,7 +136,6 @@ export class LiveTake {
     };
   }
 
-  /** Every step and check filmed so far, dropped ones included, for evidence_recording. */
   entries() {
     return this.#entries.map((e) => ({ index: e.index, type: e.type, label: e.label, dropped: e.dropped,
       ...(e.type === "check" ? { pass: e.live.pass } : {}) }));
@@ -169,8 +157,6 @@ export class LiveTake {
     }
   }
 
-  // The opening step when `step` opens the same page again before anything else was filmed: the
-  // agent navigated to the page the take already started on. That is one step, not two.
   #reopens(step) {
     const [only, ...rest] = this.#entries;
     if (step.kind !== "goto" || rest.length || !only?.opening || only.dropped) return null;
@@ -182,7 +168,6 @@ export class LiveTake {
     const at = new Date().toISOString();
     const again = opening ? null : this.#reopens(step);
     if (again) {
-      // Keep the opening's place and take the agent's words for it.
       again.opening = false;
       again.label = label;
       again.step = { ...portable, label };
@@ -237,7 +222,6 @@ export class LiveTake {
     };
   }
 
-  /** The HTTP writes the page sent to the take's origin since the take started. */
   writes() {
     return requestsFor(this.#page).writes({ origins: [this.baseUrl], since: this.#startedAt });
   }

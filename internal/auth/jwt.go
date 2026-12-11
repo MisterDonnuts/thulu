@@ -62,8 +62,6 @@ type Claims struct {
 
 const jwtHeader = `{"alg":"HS256","typ":"JWT"}`
 
-// Short on purpose: if the per-request token_version recheck is bypassed, a leaked access token
-// still dies quickly.
 const defaultAccessTTL = 30 * time.Minute
 
 func AccessTTL() time.Duration {

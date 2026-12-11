@@ -4,8 +4,6 @@
 export const CINEMA = "__octopusCinema";
 
 /**
- * Installed with addInitScript (and evaluated once on the current document), so
- * it is present on every page the take visits.
  * @param {{ redactCss?: string[], badge?: string }} opts
  */
 export function installCinema(opts) {
@@ -112,7 +110,6 @@ export function installCinema(opts) {
       u.track.style.display = "block";
       u.bar.animate([{ width: "0%" }, { width: "100%" }], { duration: ms, easing: "linear", fill: "forwards" });
     },
-    // Strings arrive already translated: this runs in the page and cannot reach the i18n catalog.
     verdict(v) {
       const u = mount();
       const color = v.pass ? TONE.ok : TONE.bad;
@@ -138,7 +135,6 @@ export function installCinema(opts) {
       u.badge.textContent = state.badge;
       u.badge.classList.toggle("hidden", !state.badge);
     },
-    // A pill over the page for a moment: how long the app made the viewer wait in the time just cut.
     stamp(text, ms) {
       const u = mount();
       u.stamp.textContent = text || "";
@@ -169,19 +165,6 @@ export function cinemaCall([method, args]) {
 }
 
 /**
- * The annotation drawn over a capture: a dim veil with holes over the
- * spotlight, numbered frames and notes, redaction blocks, and a header with
- * what is shown and where. Standalone, so it works on a page without cinema.
- *
- * Nothing it draws covers anything else it draws. Every piece is measured as
- * rendered and placed where it touches no frame, number, note or panel and
- * stays whole on screen. A note with no free place next to its element goes to
- * the nearest free place on screen, under its number, and only with none left
- * to the list at the bottom; the header and the list move to the other edge of
- * the screen when they would hide a highlighted element.
- *
- * Returns { crowded: true } when even that failed (the list or a number had to
- * cover a highlighted element): the shot asks for too much on one screen.
  * @param {{ regions: {box:{x:number,y:number,width:number,height:number}, note?:string, tone?:string}[],
  *           redactions: {x:number,y:number,width:number,height:number}[],
  *           title?: string, context: string[], notes: string[], dim: boolean }} input

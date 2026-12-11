@@ -19,8 +19,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// On: only the chat's creator, signed in (no API key), with workspace policy allowing it.
-// Off: the creator or a workspace admin, since turning it off only removes authority.
 func (s *Server) handleChatDelegation(w http.ResponseWriter, r *http.Request) {
 	if !s.chatRequired(w, r) {
 		return
@@ -93,7 +91,6 @@ func (s *Server) startDelegation(w http.ResponseWriter, r *http.Request, c *chat
 	writeJSON(w, http.StatusOK, s.chatView(r.Context(), updated, false))
 }
 
-// API keys, operator keys included, are refused: this records a person's consent, not a script's.
 func requirePerson(w http.ResponseWriter, r *http.Request, key string) (auth.Author, bool) {
 	if _, ok := auth.PersonRole(r.Context()); !ok {
 		writeErrKey(w, r, http.StatusForbidden, "api.chats.errors.person_required", "what", i18n.TCtx(r.Context(), key))
@@ -110,10 +107,8 @@ func orNobody(s string) string {
 }
 
 // Must wrap outside RequireRole: a held task DELETE later runs with the delegating person's role,
-// not the key's. The other holds (held_actions.go) need a key that clears the role gate itself, so
-// what the person could not do is refused at once instead of waiting for a confirmation that fails.
-// Requests the key may never make (a task's conversation, project uploads, chats) are not held, so
-// they get refused instead of approved by habit.
+// not the key's. Requests the key may never make are not held, so they are refused instead of
+// approved by habit.
 func (s *Server) holdForConfirmation(minRole auth.Role, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		scope := auth.APIKeyRunScope(r.Context())
@@ -192,8 +187,6 @@ func (s *Server) holdAction(w http.ResponseWriter, r *http.Request, scope auth.R
 	})
 }
 
-// A task, board or automation the key cannot see is answered 404 here instead of being held,
-// matching the handler; so is a request the handler would turn down for its body.
 func (s *Server) describeHeld(w http.ResponseWriter, r *http.Request, body []byte) (string, bool) {
 	_, route, _ := strings.Cut(r.Pattern, " ")
 	if tool := heldGithubTool(route); tool != "" {
@@ -245,7 +238,7 @@ func (s *Server) handleListChatActions(w http.ResponseWriter, r *http.Request) {
 }
 
 // Replays with the confirming person's credentials, so confirming grants nothing they lacked.
-// DecideAction claims the action first so a double click or two tabs run it once.
+// DecideAction claims the action first so a double click runs it once.
 func (s *Server) handleConfirmChatAction(w http.ResponseWriter, r *http.Request) {
 	c, a, person, ok := s.decidableAction(w, r)
 	if !ok {
@@ -324,8 +317,8 @@ func (s *Server) decided(w http.ResponseWriter, r *http.Request, err error) bool
 	return false
 }
 
-// Middleware outside the mux (auth, CSRF, rate limits) already ran for r and is not re-run.
-// The confirmed action in the context is what lets the github_held.go routes through.
+// Middleware outside the mux (auth, CSRF, rate limits) already ran for r and is not re-run. The
+// confirmed action in the context lets the github_held.go routes through.
 func (s *Server) replayAsCaller(r *http.Request, a *chat.Action) (int, string) {
 	req, err := http.NewRequestWithContext(withConfirmedAction(r.Context(), a), a.Method, a.Path, bytes.NewReader(a.Body))
 	if err != nil {
@@ -357,9 +350,6 @@ func (s *Server) handleGetDelegationPolicy(w http.ResponseWriter, r *http.Reques
 	if !s.chatRequired(w, r) {
 		return
 	}
-	// targetWorkspace, not newResourceWorkspace: the latter 400s a dev-mode dashboard that names no
-	// workspace,
-	// and the drawer then assumes delegation is allowed.
 	wid, ok := s.targetWorkspace(w, r)
 	if !ok {
 		return

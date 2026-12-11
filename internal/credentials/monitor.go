@@ -11,14 +11,10 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// Sweeps are nearly free; re-introspection costs a provider call per credential. The dispatch gate
-// still catches keys expiring between sweeps.
 const (
 	DefaultSweepInterval = 15 * time.Minute
 	DefaultStaleAfter    = 6 * time.Hour
-	// Bounds re-introspections per sweep so first boot on a large workspace does not fire every
-	// provider call at once.
-	DefaultSweepBatch = 25
+	DefaultSweepBatch    = 25
 )
 
 type Change struct {

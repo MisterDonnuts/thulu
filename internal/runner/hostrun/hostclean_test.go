@@ -18,7 +18,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// testTmp points the machine's /tmp at a folder of the test's own, resolved.
 func testTmp(t *testing.T) string {
 	t.Helper()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
@@ -129,8 +128,6 @@ func TestChatCleanupEmptiesTmp(t *testing.T) {
 	mustBeGone(t, claudeTmp)
 }
 
-// folderJob prepares a kill fixture whose job works on a folder project: a checkout mapped in the
-// config, the runner's clone of it, and the task worktree the job creates.
 func folderJob(t *testing.T, f *killFixture, script string) (j *job, mirror string) {
 	t.Helper()
 	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"} {
@@ -151,9 +148,6 @@ func folderJob(t *testing.T, f *killFixture, script string) (j *job, mirror stri
 	return j, f.r.cfg.mirrorDir("p1")
 }
 
-// On a real task the evidence agent copied the worktree to /tmp and ran `ng serve` from the copy. At the
-// run's end the copy goes: the server worked in it, and its .git file points at the run's worktree.
-// The copy's .git is never used to run git: the live worktree stays registered.
 func TestRunRemovesTmpCopyOwnedByRun(t *testing.T) {
 	testTmp(t)
 	f := newKillFixture(t)
@@ -184,7 +178,6 @@ sleep 1
 	}
 }
 
-// A file the run left in /tmp that nothing ties to it stays where it is and shows on the run.
 func TestRunReportsUnattributedTmpEntries(t *testing.T) {
 	tmp := testTmp(t)
 	writeFile(t, filepath.Join(tmp, "older.log"), "there before the run")
@@ -208,7 +201,6 @@ func TestRunReportsUnattributedTmpEntries(t *testing.T) {
 	}
 }
 
-// Containers created while the run ran are reported, never removed.
 func TestHostContainersCreatedDuringTheRunAreReported(t *testing.T) {
 	bin := t.TempDir()
 	count := filepath.Join(bin, "calls")
@@ -238,8 +230,6 @@ if [ "$n" -gt 1 ]; then printf 'bbb\tshop-db-1\trunning\nccc\tjob-x\texited\n'; 
 	}
 }
 
-// A container the run created from its own folders (a compose project in its worktree, a bind mount
-// of a /tmp copy it made) goes with the run; one nothing ties to the run is only reported.
 func TestHostContainersOfTheRunAreRemoved(t *testing.T) {
 	bin := t.TempDir()
 	count, removed := filepath.Join(bin, "calls"), filepath.Join(bin, "removed")
@@ -317,8 +307,6 @@ func TestBuildCachePruned(t *testing.T) {
 	mustExist(t, big)
 }
 
-// ---- worktree sweep -------------------------------------------------------------------------------
-
 type sweepFixture struct {
 	r       *Runner
 	remote  string
@@ -367,7 +355,6 @@ func newSweepFixture(t *testing.T) *sweepFixture {
 	return s
 }
 
-// worktree creates the task worktree of branch with one commit of its own.
 func (s *sweepFixture) worktree(t *testing.T, branch string) string {
 	t.Helper()
 	wt := filepath.Join(s.r.cfg.worktreesDir(), branch, "app")
@@ -394,7 +381,6 @@ func TestWorktreeSweepRemovesClosedBranch(t *testing.T) {
 	gone := filepath.Join(s.r.cfg.WorkDir, "repos", "gone")
 	gitIn(t, filepath.Dir(gone), "clone", "-q", "--no-checkout", s.remote, gone)
 
-	// A daemon that fails removes nothing.
 	s.failing = true
 	s.r.sweepWorktrees(ctx)
 	mustExist(t, closed)
@@ -417,7 +403,6 @@ func TestWorktreeSweepRemovesClosedBranch(t *testing.T) {
 		t.Errorf("the closed worktree is still registered:\n%s", list)
 	}
 
-	// A branch a running job uses stays even when the daemon calls it closed.
 	s.open["p1"] = nil
 	s.r.jobs = map[string]*job{"j1": {spec: &runner.JobSpec{ID: "j1", Projects: []runner.JobProject{{ID: "p1", Branch: "task-b"}}}}}
 	s.r.sweepWorktrees(ctx)
@@ -431,7 +416,6 @@ func TestWorktreeSweepKeepsUnsavedWork(t *testing.T) {
 	writeFile(t, filepath.Join(unpushed, "dirty.txt"), "never committed")
 	busy := s.worktree(t, "task-c")
 	writeFile(t, filepath.Join(busy, "dirty.txt"), "git cannot commit this now")
-	// git holds the worktree's index: the commit fails, so nothing of it can be saved.
 	adminDir := worktreeGitdir(busy)
 	writeFile(t, filepath.Join(adminDir, "index.lock"), "")
 
@@ -450,8 +434,6 @@ func TestWorktreeSweepKeepsUnsavedWork(t *testing.T) {
 	}
 	mustExist(t, filepath.Join(busy, "dirty.txt"))
 
-	// The clone stays though the daemon no longer names its project: a worktree and an unsent ref
-	// still need it.
 	s.r.sweepWorktrees(ctx)
 	mustExist(t, s.mirror)
 }

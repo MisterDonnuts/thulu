@@ -1,5 +1,5 @@
-// Credentials are referenced as {env:...}, never written into the config.
-// Every MCP server is "remote": OpenCode tries streamable HTTP and falls back to SSE itself.
+// Credentials are referenced as {env:...}, never written into the config. Every MCP server is
+// "remote": OpenCode tries streamable HTTP and falls back to SSE itself.
 'use strict';
 const path = require('path');
 const { readServers } = require(path.join(__dirname, 'mcp-servers.js'));
@@ -14,8 +14,7 @@ if (!model) {
 const provider = (process.env.OCTOPUS_LLM_PROVIDER || 'openai-compatible').trim();
 const base = (process.env.OCTOPUS_LLM_BASE_URL || '').trim().replace(/\/+$/, '');
 
-// Anthropic's SDK wants the /v1 that Claude Code's ANTHROPIC_BASE_URL leaves out; the OpenAI bases
-// already carry it.
+// Anthropic's SDK wants the /v1 that Claude Code's ANTHROPIC_BASE_URL leaves out.
 const providers = {
   anthropic: { npm: '@ai-sdk/anthropic', baseURL: base ? base + '/v1' : '' },
   openai: { npm: '@ai-sdk/openai', baseURL: base },

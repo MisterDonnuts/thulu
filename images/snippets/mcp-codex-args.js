@@ -1,6 +1,5 @@
-// http: the key goes through env_http_headers so it never lands in a flag. sse: codex has no SSE
-// client, so mcp-remote --transport sse-only (http-first only 404s).
-// Output is one token per line so the caller can mapfile -t it without word-splitting.
+// The key goes through env_http_headers so it never lands in a flag. codex has no SSE client, so SSE
+// servers go through mcp-remote --transport sse-only. One token per line for mapfile -t.
 'use strict';
 const path = require('path');
 const { readServers, runKey } = require(path.join(__dirname, 'mcp-servers.js'));

@@ -682,8 +682,6 @@ func TestPodExitedReportsTheContainerThatEndedThePod(t *testing.T) {
 	}
 }
 
-// Agent and browser containers must keep the image entrypoint so tini stays PID 1 (reaps orphans,
-// forwards SIGTERM); a command: replaces it.
 func TestBuildPodKeepsTheImageInit(t *testing.T) {
 	rt, _ := newFakeRuntime(t, Config{RunAsNonRoot: true, Browser: browserConfig(t, browserrun.ModePerRun, nil)})
 	spec := baseSpec()

@@ -1,7 +1,3 @@
-// suppressions: a new comment that silences a linter, type checker, scanner or coverage has to
-// name the rule and give a reason of at least five words on the same line
-// (golangci nolintlint style). It also flags changes to gate configuration: loosening a
-// linter or a threshold is the same move as editing a locked test, so it needs a person.
 
 import { basename } from "node:path";
 
@@ -13,8 +9,6 @@ export const id = "suppressions";
 
 const MIN_REASON_WORDS = 5;
 
-// Each marker: a regex on the line (group "rules" when the syntax carries rule ids, "rest" with
-// what follows), whether a rule id is required, and how to cut the reason out of the rest.
 // The markers are spelled with character classes so this file does not match itself.
 const C = String.raw`(?:\/\/|\/\*|#|--)`;
 const MARKERS = [
@@ -47,7 +41,6 @@ function cleanReason(s) {
     .trim();
 }
 
-// inspect returns the suppression on a line, if any: {kind, rules: [], reason, ok, problem}.
 export function inspect(text) {
   for (const m of MARKERS) {
     const hit = m.re.exec(text);
@@ -81,7 +74,6 @@ export function inspect(text) {
   return null;
 }
 
-// Gate configuration. Files in ALWAYS count on any change; CONDITIONAL ones only when a changed
 // line (added or removed) matches, since tsconfig.json or package.json change for other reasons.
 const ALWAYS = [
   ".golangci.{yml,yaml,toml,json}",

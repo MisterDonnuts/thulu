@@ -38,11 +38,10 @@ type ToolDef struct {
 type ExposedTool struct {
 	Name        string `json:"name" yaml:"name"`
 	Description string `json:"description,omitempty" yaml:"description"`
-	// Scope outside read/write (thulu-github "deploy", octopus-api "board") is never implied and
+	// A scope outside read/write (thulu-github "deploy", octopus-api "board") is never implied and
 	// must be named. Empty: the picker treats the server as one grant.
 	Scope string `json:"scope,omitempty" yaml:"scope"`
-	// The approval key a person must approve on the run's task before the daemon mints what the
-	// tool needs (thulu-github run_dispatch: deploy_prod). The daemon enforces its own copy.
+	// The daemon enforces its own copy (githubToolApprovals).
 	RequiresApproval string `json:"requires_approval,omitempty" yaml:"requires_approval"`
 }
 
@@ -62,7 +61,6 @@ func (s *Server) handleListTools(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, apperr.Wrap(err, "api.tools.errors.read_tools"))
 		return
 	}
-	// mergeToolDefs keeps the first entry per name: add declared, then runtime, then registered.
 	mergeToolDefs(byName, declared)
 	mergeToolDefs(byName, s.runtimeToolDefs(r))
 	mergeToolDefs(byName, s.registeredToolDefs(r))
@@ -131,10 +129,9 @@ func mergeToolDefs(dst map[string]ToolDef, defs []ToolDef) {
 	}
 }
 
-// Store vs agents dir is all-or-nothing: a catalog half from rows, half from the dir the import
-// replaced, is worse than either.
-// Builtin descriptors fill in per name, else a bare octopus-api (read-only on the server) reads as
-// every tool granted.
+// Store vs agents dir is all-or-nothing: a catalog half from rows, half from the replaced dir, is
+// worse than either. Builtin descriptors fill in per name, else a bare octopus-api reads as every
+// tool granted.
 func (s *Server) catalogTools(r *http.Request) ([]ToolDef, error) {
 	declared, err := s.declaredTools(r)
 	if err != nil {

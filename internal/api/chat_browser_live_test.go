@@ -15,8 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/chatruntime"
 )
 
-// liveUpstream stands in for thulu-browser's GET /live: it records the key it was opened with and
-// streams until the client goes.
 type liveUpstream struct {
 	srv    *httptest.Server
 	mu     sync.Mutex

@@ -137,8 +137,6 @@ func TestIntegrateResultWithoutAPushIsANoOp(t *testing.T) {
 	}
 }
 
-// Case 54: integrating deletes the result branch, so a later run that fails before pushing cannot
-// reset the worktree back onto an old result after the daemon rebased the task branch.
 func TestAnIntegratedResultIsNotIntegratedAgain(t *testing.T) {
 	repo := t.TempDir()
 	gitRunT(t, repo, "init", "-b", "main")
@@ -213,8 +211,6 @@ func gitCmd(dir string, args ...string) *exec.Cmd {
 	return cmd
 }
 
-// A result that drops the task's commits is set aside under refs/octopus/parked/, out of the next
-// integration's way, and goes with the task's worktree.
 func TestADivergedResultIsParkedUntilTheWorktreeGoes(t *testing.T) {
 	store := newTestStore(t)
 	proj, err := store.Create(t.Context(), "Parked", testgit.BareRepo(t), CreateOpts{WorkspaceID: testWS})

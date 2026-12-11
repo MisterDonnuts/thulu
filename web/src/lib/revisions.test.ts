@@ -37,8 +37,6 @@ describe("revisionAction", () => {
 describe("renderHistory", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  // /skills/ defines no `.btn.primary` of its own: anything but the shared button classes renders
-  // Back native and Restore neutral.
   it("draws Back and Restore with the shared button classes", async () => {
     vi.spyOn(api, "get").mockResolvedValue([rev({ id: 2, sha256: "b" }), rev({ sha256: "a" })]);
     vi.spyOn(api, "getText").mockResolvedValue("body");

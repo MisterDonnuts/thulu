@@ -9,15 +9,13 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// A compare page carries the changed files with their patches; a large diff runs past readLimit.
 const compareReadLimit = 16 << 20
 
 const comparePerPage = 100
 
 var commitSHARe = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
 
-// ValidCommitSHA accepts a full or abbreviated hex commit id; branch names and other refs are
-// refused, so a compare between two of them answers the same question tomorrow.
+// Only hex commit ids: a compare between refs would not answer the same question tomorrow.
 func ValidCommitSHA(s string) bool { return commitSHARe.MatchString(s) }
 
 type CompareCommit struct {
@@ -26,15 +24,12 @@ type CompareCommit struct {
 }
 
 type Comparison struct {
-	// ahead, behind, identical or diverged, as GitHub reports head against base.
 	Status       string
 	TotalCommits int
-	// Oldest first, at most pages × 100; Complete says whether that is all of them.
-	Commits  []CompareCommit
-	Complete bool
+	Commits      []CompareCommit
+	Complete     bool
 }
 
-// BaseIsAncestor: head contains base (it is ahead of it, or the same commit).
 func (c *Comparison) BaseIsAncestor() bool {
 	return c.Status == "ahead" || c.Status == "identical"
 }
@@ -50,8 +45,6 @@ type compareResponse struct {
 	} `json:"commits"`
 }
 
-// Compare reads GET /repos/{owner}/{repo}/compare/{base}...{head}. pages bounds how many pages of
-// commits it reads; 1 is enough when only the status matters.
 func Compare(ctx context.Context, token, owner, repo, base, head string, pages int) (*Comparison, error) {
 	if token == "" {
 		return nil, apperr.Invalid("github.errors.token_required")

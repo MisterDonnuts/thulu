@@ -12,7 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testpg"
 )
 
-// shippedDeployTemplates returns the specs of the factory templates that listen to deploy events.
 func shippedDeployTemplates(t *testing.T) []string {
 	t.Helper()
 	src, err := os.ReadFile("../../web/src/lib/automation-templates.ts")
@@ -30,8 +29,6 @@ func shippedDeployTemplates(t *testing.T) []string {
 	return out
 }
 
-// The watch-deploy templates name the Thulu board, its release type and its Release column: with
-// the flow installed, Save accepts them as they ship.
 func TestIntegration_DeployTemplatesSaveOnTheThuluFlow(t *testing.T) {
 	t.Parallel()
 	srv, h, token := newFlowServer(t)

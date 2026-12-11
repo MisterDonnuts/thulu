@@ -58,9 +58,8 @@ func Import(ctx context.Context, s Stores, b *Bundle, attachments map[string][]b
 	return st, nil
 }
 
-// Importing into another workspace of the same install would keep existing tasks in place while
-// overwriting
-// their boards and projects; refuse before writing anything.
+// Importing into another workspace of the same install would overwrite boards and projects under
+// existing tasks; refuse before writing anything.
 func checkOwnership(ctx context.Context, s Stores, b *Bundle) error {
 	boards := map[string]string{}
 	for _, info := range s.Boards.BoardList() {
@@ -287,7 +286,6 @@ func importTasks(ctx context.Context, s Stores, b *Bundle, attachments map[strin
 		}
 		if wrote {
 			st.Tasks++
-			// Only a task this import created: the rows of one already here stay as they are.
 			if err := s.Tasks.ImportCriteria(ctx, t.ID, ts.Criteria); err != nil {
 				return err
 			}

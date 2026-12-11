@@ -10,8 +10,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Reads tools/*/server.js TOOLS and module-level *_TOOLS tables against each tool.yaml; the regexes
-// are formatting-sensitive on purpose so a reshaped table fails here.
 var (
 	toolsTableRe = regexp.MustCompile(`(?m)^(export )?const ([A-Z]+_)?TOOLS = \[`)
 	toolNameRe   = regexp.MustCompile(`(?m)^    name: "([a-z0-9_]+)",`)

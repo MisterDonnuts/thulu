@@ -16,7 +16,6 @@ func TestFlowLabelsReadInTheViewersLocale(t *testing.T) {
 	if !ok {
 		t.Fatal("mini flow missing")
 	}
-	// Installed by someone reading English: the stored names are the English ones.
 	spec := f.Spec("en", nil, nil)
 
 	board := f.LocalizeBoard(spec.Info, "es")
@@ -25,7 +24,7 @@ func TestFlowLabelsReadInTheViewersLocale(t *testing.T) {
 	}
 
 	stages := spec.Stages
-	stages[2].Label = "Shipping dock" // a person renamed ship after the install
+	stages[2].Label = "Shipping dock"
 	got := f.LocalizeStages(stages, "es")
 	want := map[types.Stage]string{"in_progress": "Construir", "ship": "Shipping dock"}
 	for _, st := range got {
@@ -37,7 +36,6 @@ func TestFlowLabelsReadInTheViewersLocale(t *testing.T) {
 		t.Errorf("LocalizeStages changed its input: %q", spec.Stages[1].Label)
 	}
 
-	// Installed in Spanish and read in English comes back to the English names.
 	back := f.LocalizeStages(f.Spec("es", nil, nil).Stages, "en")
 	if back[1].Label != "Build" {
 		t.Errorf("in_progress read in en = %q, want Build", back[1].Label)
