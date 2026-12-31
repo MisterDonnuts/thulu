@@ -57,10 +57,9 @@ func TestIntegrationDaemonTenantSecrets(t *testing.T) {
 	daemon, err := NewWithClient(daemonClient, Config{
 		RuntimeClassName: runtimeClass,
 		Image:            "busybox:stable",
-		// busybox runs as root, which PSA "restricted" rejects at the kubelet.
-		Isolation:     TenantIsolation{PodSecurity: PodSecurityBaseline},
-		TenantSecrets: TenantSecrets{ClusterRole: role, ServiceAccount: saName, Namespace: saNS},
-		CABundle:      []byte(testCAPEMValid(t)),
+		Isolation:        TenantIsolation{PodSecurity: PodSecurityBaseline},
+		TenantSecrets:    TenantSecrets{ClusterRole: role, ServiceAccount: saName, Namespace: saNS},
+		CABundle:         []byte(testCAPEMValid(t)),
 	})
 	if err != nil {
 		t.Fatal(err)

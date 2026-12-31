@@ -122,6 +122,10 @@
 .card-off .card-head > :is(h2, h3, h4) {
   color: var(--fg-2);
 }
+.card-waiting {
+  border-color: var(--color-warning-border);
+  box-shadow: 0 0 0 3px var(--warn-soft);
+}
 .card-target {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);

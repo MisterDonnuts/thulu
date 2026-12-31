@@ -1,5 +1,5 @@
 import { locale, t } from "../i18n";
-import { unitShort } from "./time";
+import { clockText, unitShort } from "./time";
 import {
   chartBarsHTML,
   chartLegendHTML,
@@ -21,17 +21,13 @@ import {
 
 export { niceMax };
 
-// Mirrors envmetrics.SeriesData.
 export interface SeriesData {
   label: string;
-  // Aligned by position with PanelData.buckets; a short series reads undefined past its end, which
-  // must draw a gap like null, not NaN.
   points?: Array<number | null | undefined>;
   value: number;
   previous?: number | null;
 }
 
-// Mirrors envmetrics.PanelData.
 export interface PanelData {
   panel_id: string;
   type: string;
@@ -74,7 +70,6 @@ function trim(v: number): string {
   return String(Number(v.toFixed(v >= 100 ? 0 : 1)));
 }
 
-// OTLP writes dimensionless as "1"; UCUM annotations like "{requests}" belong in the title.
 function unitLabel(unit: string): string {
   if (unit === "1" || unit === "count") return "";
   if (unit.startsWith("{") && unit.endsWith("}")) return "";
@@ -109,7 +104,7 @@ export function timeAxis(buckets: string[]): string[] {
   const at = (i: number) => {
     const d = new Date(buckets[i]);
     if (Number.isNaN(d.getTime())) return "";
-    const clock = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+    const clock = clockText(d);
     if (!spansDays) return clock;
     return `${d.toLocaleDateString(locale, { month: "short", day: "numeric" })} ${clock}`;
   };
@@ -223,8 +218,6 @@ const RENDERERS: Record<string, ((p: PanelData) => string) | undefined> = {
   table: renderTable,
 };
 
-// Must match the server's chart catalog; both sides pin it in a test, or a valid panel renders
-// blank.
 export const CHART_RENDERERS = Object.keys(RENDERERS);
 
 export function panelWidth(p: PanelData): 1 | 2 {

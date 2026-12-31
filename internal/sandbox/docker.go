@@ -79,8 +79,6 @@ const (
 	defaultSandboxTmpSize   = "2g"
 )
 
-// Dropped from Docker's default set: NET_RAW (packet spoofing), MKNOD, SETFCAP, SETPCAP, SYS_CHROOT,
-// AUDIT_WRITE.
 var sandboxRootCaps = []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "SETUID", "SETGID", "KILL", "NET_BIND_SERVICE"}
 
 type dockerLimits struct {
@@ -322,8 +320,6 @@ func (d *Docker) ListSandboxes(ctx context.Context) ([]ListedContainer, error) {
 	return out, nil
 }
 
-// Never set Entrypoint: the image's init (tini) must stay PID 1 to reap what `docker exec` commands
-// leave behind.
 func sandboxContainerConfig(image string, labels map[string]string, exposed nat.PortSet, env []string, rootless bool) *container.Config {
 	cfg := &container.Config{
 		Image:        image,
@@ -339,7 +335,6 @@ func sandboxContainerConfig(image string, labels map[string]string, exposed nat.
 	return cfg
 }
 
-// No workspace id means no cache: a cache is never shared between workspaces.
 func (d *Docker) cacheWiring(opts CreateOpts) ([]mount.Mount, []string) {
 	if !d.cache || opts.WorkspaceID == "" {
 		return nil, nil
@@ -483,7 +478,6 @@ type ExecOpts struct {
 	Files     []ExecFile
 }
 
-// JSON tags must match the schema documented in the MCP exec tool description.
 type ExecResult struct {
 	Stdout     string `json:"stdout"`
 	Stderr     string `json:"stderr"`

@@ -5,8 +5,6 @@ ARG NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=120000
 
 WORKDIR /app
 
-# npm is removed in the same layer so its vendored dependencies are not in the runtime image
-# scanners see.
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts \
  && npm cache clean --force \
@@ -14,11 +12,9 @@ RUN npm ci --omit=dev --ignore-scripts \
            /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
            /root/.npm /tmp/*
 
-COPY server.js i18n.js boards.js decisions.js task-tools.js ./
+COPY server.js i18n.js boards.js decisions.js assistant.js catalog.js task-tools.js library.js map.js learning.js ./
 COPY locales ./locales
 
-# Numeric uid so runAsNonRoot can verify it; must match runAsUser 1000 in
-# mcp.podSecurityContext of deploy/helm/octopus/values.yaml.
 USER 1000:1000
 
 EXPOSE 3000

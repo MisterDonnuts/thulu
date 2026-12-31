@@ -1,7 +1,3 @@
-// Each *HTML() here must write the same markup as its Astro twin (FilterBar, FilterField,
-// SearchInput, Chip, FilterChips); a variant must exist here, in the component and in
-// styles/primitives/toolbar.css.
-
 import { t } from "../../i18n";
 import { dotHTML, type DotTone } from "./badge";
 import { countHTML } from "./count";

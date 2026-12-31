@@ -1,0 +1,32 @@
+---
+import {
+  outcomeCellClasses,
+  outcomeChoiceAttrs,
+  outcomeStripClasses,
+  type OutcomeCell,
+  type OutcomeChoice,
+  type OutcomeStripSize,
+} from "../lib/ui/outcome";
+
+interface Props {
+  label: string;
+  cells?: readonly OutcomeCell[];
+  choices?: readonly OutcomeChoice[];
+  size?: OutcomeStripSize;
+  class?: string;
+  [key: string]: unknown;
+}
+const { label, cells = [], choices, size, class: cls, ...rest } = Astro.props;
+---
+
+<span
+  class={outcomeStripClasses({ size, cls, pick: Boolean(choices) })}
+  role={choices ? "group" : "img"}
+  aria-label={label}
+  {...rest}
+  >{
+    choices
+      ? choices.map((c) => <button {...outcomeChoiceAttrs(c)} {...c.attrs} />)
+      : cells.map((c) => <i class={outcomeCellClasses(c.tone)} title={c.tip} aria-hidden="true" />)
+  }</span
+>

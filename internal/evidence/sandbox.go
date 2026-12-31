@@ -12,12 +12,8 @@ import (
 )
 
 type SandboxStarter interface {
-	// Must fail with *SandboxFailure, or with ctx's error when canceled or timed out;
-	// sandboxFailure relies on it.
 	Start(ctx context.Context, req SandboxRequest) (*SandboxApp, error)
-	// Best effort and must be idempotent: several exit paths call it.
 	Stop(ctx context.Context, owner string)
-	// Must be known before Start creates anything, so every path can tear the sandbox down.
 	Owner(batchID string) string
 	Leftovers(ctx context.Context) []string
 }
@@ -67,7 +63,6 @@ func (s *Service) launchSandbox(ctx context.Context, b *Batch) error {
 	return nil
 }
 
-// Every exit path must tear the sandbox down and release the slot.
 func (s *Service) startSandbox(ctx context.Context, b *Batch) {
 	bg := context.WithoutCancel(ctx)
 	owner := s.Sandbox.Owner(b.ID)
@@ -169,8 +164,6 @@ func (s *Service) FailUnreachable(ctx context.Context, ws, batchID, msg string) 
 	return nil
 }
 
-// Must run before Start closes the batches left running: a still-starting sandbox fails its batch
-// as an environment failure so no case moves.
 func (s *Service) reapSandboxes(ctx context.Context, running []Batch) {
 	if s.Sandbox == nil {
 		return

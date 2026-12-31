@@ -5,8 +5,6 @@ import { join } from "node:path";
 
 const GIT_TIMEOUT = 120_000;
 
-// diff.noprefix or diff.mnemonicPrefix in the user's config would change a/ and b/, which the
-// parser strips.
 const PREFIXES = ["--src-prefix=a/", "--dst-prefix=b/"];
 
 async function git(run, root, args, opts = {}) {
@@ -76,7 +74,6 @@ export function parseUnifiedDiff(text) {
   let newLine = 0;
   let oldPath = null;
   let status = "M";
-  // Headers only appear before the first hunk: inside one, a removed "-- x" reads "--- x".
   let inHeader = false;
   for (const line of text.split("\n")) {
     if (line.startsWith("diff --git ")) {
@@ -133,7 +130,6 @@ export function baseLine(d, n) {
   return n + shift;
 }
 
-// Git appends a tab to a path that contains a space; it is not part of the path.
 function headerPath(line) {
   return unquote(line.slice(4).replace(/\t$/, ""));
 }
@@ -200,8 +196,6 @@ export async function lsFiles(run, root) {
   return r.stdout.split("\0").filter(Boolean);
 }
 
-// When git cannot register a worktree (Docker mounts .git read-only), base is exported with git
-// archive instead; the export is not a repo and leaves out export-ignore paths.
 export async function addWorktree(run, root, base) {
   const dir = mkdtempSync(join(tmpdir(), "thulu-gates-base-"));
   const wt = await git(run, root, ["worktree", "add", "--detach", "--force", dir, base], { timeoutMs: 300_000, allowFail: true });

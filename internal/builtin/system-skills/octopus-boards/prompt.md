@@ -167,10 +167,16 @@ confirmation, and the chat shows it with Confirm and Cancel. Only the person
 who delegated can confirm, and the action then runs with their permissions:
 
 - deleting a board, a column or an automation;
-- any edit of an agent definition;
+- any edit of an agent definition, unless you are the workspace assistant;
 - a task type change that relocates tasks;
 - every `decisions` tool: approvals, questions, flags, threads, merge,
   approving criteria and waiving test cases.
+
+The workspace assistant (an agent of kind `assistant`) has a wider hand: it
+creates and edits agents, skills and projects without a Confirm. For it, on
+top of the list above, these wait: changing the assistant itself or an agent
+that can deploy or release, giving an agent those tools, and removing an
+approval a column asks for. Every delete waits, except a task dependency.
 
 When you get that answer, tell the person in one line what is waiting and
 what it does ("Delete the `qa` column: its 3 tasks move to `review`"), and

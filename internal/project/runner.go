@@ -17,11 +17,8 @@ var runnerPathMigration = migrate.Migration{ID: 31, SQL: `ALTER TABLE projects A
 
 func (p *Project) CodeOnRunner() bool { return p.Source == SourceRunner }
 
-// CodeOnRunner counts even with RunnerID lost, so the run fails on the runner with a reason
-// instead of as a Docker run with no code.
 func (p *Project) RunsOnRunner() bool { return p.RunnerID != "" || p.CodeOnRunner() }
 
-// repoURL is descriptive only and never fetched by the daemon, hence no ValidateRepoURLResolved.
 func (s *Store) CreateOnRunner(ctx context.Context, name, repoURL, runnerID string, opts CreateOpts) (*Project, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -50,8 +47,6 @@ func (s *Store) CreateOnRunner(ctx context.Context, name, repoURL, runnerID stri
 		return nil, apperr.Conflict("project.errors.name_taken", "name", name)
 	}
 	id := generateID()
-	// The directory is never created; claiming the name gives the stage sidecar its Path and avoids
-	// colliding with a clone of the same name.
 	path, err := s.claimProjectDir(name, id)
 	if err != nil {
 		return nil, err
@@ -89,7 +84,6 @@ func (s *Store) deleteRunnerProject(ctx context.Context, proj *Project) error {
 	return err
 }
 
-// Echoing the current value always passes so a GET-then-PATCH never fails.
 func (p *Project) checkRunnerPatch(runnerID string) error {
 	if runnerID == p.RunnerID {
 		return nil
@@ -107,8 +101,6 @@ func (p *Project) checkRunnerPatch(runnerID string) error {
 	return nil
 }
 
-// Sets the folder only where none is recorded: what a runner reports from its local config must
-// not undo a change made in the dashboard.
 func (s *Store) AdoptRunnerPath(ctx context.Context, workspaceID, runnerID, projectID, path string) (bool, error) {
 	res, err := s.db.ExecContext(ctx, s.rb(`UPDATE projects SET runner_path = ?
 		WHERE id = ? AND workspace_id = ? AND runner_id = ? AND runner_path = ''`),

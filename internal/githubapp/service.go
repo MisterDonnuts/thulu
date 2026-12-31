@@ -34,17 +34,14 @@ const (
 	envWebhookSecret = "OCTOPUS_GITHUB_APP_WEBHOOK_SECRET"
 )
 
-// Refresh early so an in-flight git push never straddles GitHub's expiry.
 const tokenExpiryMargin = 5 * time.Minute
 
 type Service struct {
 	store *Store
 	httpc *http.Client
 
-	mu    sync.RWMutex
-	cache map[string]cachedToken
-	// The PUT/DELETE credential handlers must call InvalidateConfig; env-sourced config only
-	// changes on restart.
+	mu        sync.RWMutex
+	cache     map[string]cachedToken
 	cfg       *AppConfig
 	cfgSource string
 
@@ -105,8 +102,6 @@ func (s *Service) loadConfig(ctx context.Context) (*AppConfig, string, error) {
 	return cfg, "db", nil
 }
 
-// Tokens minted under removed credentials stay valid on GitHub for up to an hour, so the token
-// cache is cleared too.
 func (s *Service) InvalidateConfig() {
 	s.mu.Lock()
 	s.cfg, s.cfgSource = nil, ""
@@ -189,8 +184,6 @@ func (s *Service) BotLogin(ctx context.Context) string {
 	return cfg.Slug + "[bot]"
 }
 
-// A token never carries more than its caller asked for: agents can fetch their project's token from
-// the daemon.
 type Permissions map[string]string
 
 var (
@@ -199,10 +192,8 @@ var (
 	PermsPush         = Permissions{"metadata": "read", "contents": "write", "pull_requests": "write"}
 	PermsAgentTools   = Permissions{"metadata": "read", "contents": "write", "pull_requests": "write", "actions": "read"}
 	PermsActionsWrite = Permissions{"metadata": "read", "contents": "write", "pull_requests": "write", "actions": "write"}
-	// GitHub files merging under "Contents: write" and the daemon pushes with its own token, so a run's
-	// token only reads contents: it can open and review PRs but not merge past the review approval.
-	PermsRunTools = Permissions{"metadata": "read", "contents": "read", "pull_requests": "write", "actions": "read"}
-	// Contents stays read so the chat's token cannot merge around the person's confirmation.
+	// Keep contents at read: with write, a run could merge its own PR past the review approval.
+	PermsRunTools         = Permissions{"metadata": "read", "contents": "read", "pull_requests": "write", "actions": "read"}
 	PermsDelegatedChat    = Permissions{"metadata": "read", "contents": "read", "pull_requests": "write", "actions": "read"}
 	PermsMerge            = Permissions{"metadata": "read", "contents": "write", "pull_requests": "write"}
 	PermsDeploymentReview = Permissions{"metadata": "read", "actions": "read", "deployments": "write"}
@@ -213,15 +204,11 @@ var (
 var (
 	PermDeploymentsWrite = Permissions{"deployments": "write"}
 	PermWorkflowsWrite   = Permissions{"workflows": "write"}
-	// An installation without "Checks: read" refuses the whole mint (422), so only the tool that
-	// reads checks asks for it.
-	PermChecksRead = Permissions{"checks": "read"}
+	PermChecksRead       = Permissions{"checks": "read"}
 )
 
 const EnvAllowWorkflowWrites = "OCTOPUS_GITHUB_ALLOW_WORKFLOW_WRITES"
 
-// Off by default: a pushed workflow runs with the repository's secrets, so allowing it lets whoever
-// steers the agent read them.
 func WorkflowWritesAllowed() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(EnvAllowWorkflowWrites))) {
 	case "1", "true", "yes", "on":
@@ -260,7 +247,6 @@ func (s *Service) InstallationTokenForRepo(ctx context.Context, installationID i
 	return s.MintToken(ctx, installationID, repo, PermsPush)
 }
 
-// Errors are returned, never answered with a wider token.
 func (s *Service) MintToken(ctx context.Context, installationID int64, repo string, perms Permissions) (string, error) {
 	if len(perms) == 0 {
 		return "", apperr.Invalid("githubapp.errors.mint_no_permissions")
@@ -368,8 +354,6 @@ type RemoteInstallation struct {
 	SuspendedAt         *time.Time `json:"suspended_at"`
 }
 
-// Redirect query params are attacker-controlled; never persist an installation not fetched with our
-// own App JWT.
 func (s *Service) FetchInstallation(ctx context.Context, installationID int64) (*RemoteInstallation, error) {
 	cfg, _, err := s.config(ctx)
 	if err != nil {
@@ -418,7 +402,6 @@ func (s *Service) ListInstallationRepos(ctx context.Context, installationID int6
 	return out, nil
 }
 
-// The user token must never be stored.
 func (s *Service) exchangeUserCode(ctx context.Context, code string) (string, error) {
 	cfg, _, err := s.config(ctx)
 	if err != nil {
@@ -526,8 +509,6 @@ func (s *Service) doJSON(ctx context.Context, method, target, authorization stri
 			msg = fmt.Sprintf("HTTP %d", resp.StatusCode)
 		}
 		e := apperr.New("githubapp.errors.api", "message", msg)
-		// A 422 on a mint is GitHub refusing a permission the installation lacks; the resolver's
-		// checks fallback keys on KindUnprocessable.
 		if resp.StatusCode == http.StatusUnprocessableEntity {
 			return e.WithKind(apperr.KindUnprocessable)
 		}

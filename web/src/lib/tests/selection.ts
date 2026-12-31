@@ -42,8 +42,6 @@ export class Selection {
   }
 }
 
-// A group box drawn with data-tp-ind is "some": HTML has no attribute for it, so set it here
-// after every redraw.
 export function applyIndeterminate(root: ParentNode): void {
   for (const el of root.querySelectorAll<HTMLInputElement>("input[data-tp-ind]")) {
     el.indeterminate = true;

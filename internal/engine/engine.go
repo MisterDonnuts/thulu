@@ -31,11 +31,8 @@ func KeyKindByID(kinds []KeyKind, id string) (KeyKind, bool) {
 }
 
 type Engine interface {
-	// Must stay stable: agents pin to it.
 	Name() string
 
-	// Malformed lines are skipped: one bad line must not break a session's accounting, and tail
-	// reads start mid-line.
 	ParseStream(r io.Reader) iter.Seq[Event]
 
 	AuthEnv(ctx context.Context) []string
@@ -54,7 +51,28 @@ func CapabilitiesIn(ctx context.Context, e Engine) Capabilities {
 	return e.Capabilities()
 }
 
+type CLI struct {
+	Package string
+	Version string
+	Binary  string
+}
+
+func VersionEnv(name string) string {
+	return "OCTOPUS_ENGINE_VERSION_" + strings.ToUpper(strings.ReplaceAll(name, "-", "_"))
+}
+
+func LabelOf(name string) string {
+	if eng, err := Get(name); err == nil {
+		if l := eng.Capabilities().Label; l != "" {
+			return l
+		}
+	}
+	return name
+}
+
 type Capabilities struct {
+	CLI CLI
+
 	ResumableSessions bool
 
 	StreamJSON bool
@@ -69,8 +87,11 @@ type Capabilities struct {
 
 	Models []string
 
-	// Must match the adapter's own fallback in images/snippets/engines/<name>.sh.
 	DefaultModel string
+
+	ExecutorModel string
+
+	Answers bool
 
 	TurnBudget bool
 
@@ -94,12 +115,10 @@ type Capabilities struct {
 
 	CloudProviders []string
 
-	// Must not return the provider key vars: the dispatcher clears those before applying it.
 	CloudEnv func(CloudConfig) map[string]string
 
 	CloudGatewayEnv func(cfg CloudConfig, runToken string) map[string]string
 
-	// Must set only the variables its Federated KeyKind lists in EnvVars.
 	FederationEnv func(cfg FederationConfig, identityToken string) map[string]string
 
 	FederationAudience string
@@ -111,7 +130,6 @@ type Capabilities struct {
 	MachineLogin *MachineLogin
 }
 
-// Field names mirror usage.Pricing, which is seeded from these rows.
 type ModelPrice struct {
 	Model              string
 	InPerMTok          float64
@@ -119,12 +137,10 @@ type ModelPrice struct {
 	CacheReadPerMTok   float64
 	CacheCreatePerMTok float64
 
-	// Only for names distinctive enough not to appear inside another vendor's model ids.
 	Family bool
 }
 
 type KeyKind struct {
-	// Stable: sent over the wire in PUT /llm-key.
 	ID string
 
 	Label string
@@ -135,8 +151,6 @@ type KeyKind struct {
 
 	Clears []string
 
-	// A Claude Pro/Max OAuth token is bound to the Claude Code client, so the gateway cannot
-	// present it.
 	NoGateway bool
 
 	OwnerOnly bool
@@ -184,8 +198,6 @@ type Event struct {
 
 	TS time.Time
 
-	// Claude Code prints one assistant line per content block, all with the same id and usage:
-	// count each id once.
 	MessageID       string
 	ParentToolUseID string
 	OutputBytes     int

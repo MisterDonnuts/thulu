@@ -18,8 +18,14 @@ export function secretPrefix(name: string): string {
   return i > 0 ? name.slice(0, i) : name;
 }
 
+export const linkedOptionId = (accountId: string): string => `a:${accountId}`;
+
 export function accountOptions(
-  env: { id: string; secret_names: string[] | null },
+  env: {
+    id: string;
+    secret_names: string[] | null;
+    accounts?: Array<{ id: string; name: string; secret_names: string[] }>;
+  },
   requests: readonly AccountRequest[],
 ): AccountOption[] {
   const out: AccountOption[] = [
@@ -27,16 +33,23 @@ export function accountOptions(
   ];
   const names = env.secret_names ?? [];
   const have = new Set(names);
+  const fromAccounts = new Set<string>();
+  for (const a of env.accounts ?? []) {
+    out.push({ id: linkedOptionId(a.id), label: a.name, secrets: [...a.secret_names] });
+    a.secret_names.forEach((n) => fromAccounts.add(n));
+  }
   const seen = new Set<string>();
   for (const r of requests) {
     if (!r.enabled_on.includes(env.id)) continue;
     const secrets = r.secrets.filter((s) => have.has(s));
     if (!secrets.length || seen.has(r.label)) continue;
+    if (out.some((o) => sameSet(o.secrets, secrets))) continue;
     seen.add(r.label);
     out.push({ id: `r:${r.label}`, label: r.label, secrets });
   }
   const groups = new Map<string, string[]>();
   for (const name of names) {
+    if (fromAccounts.has(name)) continue;
     const p = secretPrefix(name);
     groups.set(p, [...(groups.get(p) ?? []), name]);
   }

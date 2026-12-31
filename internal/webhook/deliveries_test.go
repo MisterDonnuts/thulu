@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 	"github.com/MisterDonnuts/thulu/internal/webhook"
 )
 
@@ -40,14 +41,14 @@ func TestDeliveries_ListAndRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	list, err := store.ListDeliveries(t.Context(), ep.ID, "ws-1", 50)
+	list, _, err := store.ListDeliveries(t.Context(), ep.ID, "ws-1", listpage.Request{Limit: 50})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(list) != 1 || list[0].StatusCode != http.StatusBadGateway || list[0].Delivered || list[0].Event != "test" {
 		t.Fatalf("deliveries = %+v, want one failed 502", list)
 	}
-	if other, _ := store.ListDeliveries(t.Context(), ep.ID, "ws-2", 50); len(other) != 0 {
+	if other, _, _ := store.ListDeliveries(t.Context(), ep.ID, "ws-2", listpage.Request{Limit: 50}); len(other) != 0 {
 		t.Errorf("another workspace read %d deliveries", len(other))
 	}
 
@@ -62,7 +63,7 @@ func TestDeliveries_ListAndRetry(t *testing.T) {
 		if _, err := disp.ProcessDue(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		list, _ = store.ListDeliveries(t.Context(), ep.ID, "ws-1", 50)
+		list, _, _ = store.ListDeliveries(t.Context(), ep.ID, "ws-1", listpage.Request{Limit: 50})
 		if len(list) >= 2 || time.Now().After(deadline) {
 			break
 		}

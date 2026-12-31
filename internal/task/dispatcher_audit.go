@@ -16,9 +16,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Read the auditor's verdict only from its own output dir or its key's report, never from the
-// agent's output.
-
 type auditedRun struct {
 	Agent     string   `json:"agent"`
 	Instance  string   `json:"instance"`
@@ -141,8 +138,6 @@ func (d *Dispatcher) launchAuditor(ctx context.Context, t *Task, stage Stage, ag
 	agentType = d.auditorAgentType(ctx, t.WorkspaceID, agentType, stage)
 	env := buildAuditorEnv(t, stage, instanceID, d.agentBaseURL, agentType, run)
 	runKeyID := d.mintRunKey(ctx, env, t, auditorRunScope(t, stage, agentType, run.Agent))
-	// Callers release the slot first. Returns true: an audit that was asked for and could not run
-	// must not let the task through.
 	failed := func(err error) bool {
 		d.revokeRunKey(ctx, runKeyID)
 		d.systemComment(ctx, t.ID, NoteOf("task.comments.auditor_launch_failed",
@@ -243,10 +238,17 @@ func (d *Dispatcher) finishAudit(
 			"container_id": containerID,
 			"instance_id":  instanceID,
 			"stage":        string(stage),
+			"output_dir":   outputDir,
 			"exit":         exitCode,
 			"audited":      run.Instance,
 		}), "task.log.record_auditor_finished", "task", taskID)
+	d.settleAudit(ctx, taskID, stage, run, containerID, instanceID, outputDir, exitCode)
+}
 
+func (d *Dispatcher) settleAudit(
+	ctx context.Context, taskID string, stage Stage, run auditedRun,
+	containerID, instanceID, outputDir string, exitCode int,
+) {
 	t, err := d.store.Get(ctx, taskID)
 	logx.Warn(err, "task.log.finish_audit_get_task", "task", taskID)
 	if runOutlived(t, stage, containerID) {
@@ -292,19 +294,28 @@ func (d *Dispatcher) postAuditArtifacts(ctx context.Context, taskID, instanceID,
 	}
 }
 
-func (d *Dispatcher) reconcileAudit(ctx context.Context, e ExitedTaskAgent, taskID string, stage Stage) {
-	raw, ok := d.store.EventPayloadForInstance(ctx, EventAuditorRunStarted, e.InstanceID)
-	var started struct {
-		Audited auditedRun `json:"audited"`
-	}
+type auditStart struct {
+	OutputDir string     `json:"output_dir"`
+	Audited   auditedRun `json:"audited"`
+}
+
+func (d *Dispatcher) auditStarted(ctx context.Context, instanceID string) (auditStart, bool) {
+	var started auditStart
+	raw, ok := d.store.EventPayloadForInstance(ctx, EventAuditorRunStarted, instanceID)
 	if !ok || json.Unmarshal(raw, &started) != nil || started.Audited.Agent == "" {
+		return auditStart{}, false
+	}
+	return started, true
+}
+
+func (d *Dispatcher) reconcileAudit(ctx context.Context, e ExitedTaskAgent, taskID string, stage Stage) {
+	started, ok := d.auditStarted(ctx, e.InstanceID)
+	if !ok {
 		started.Audited = auditedRun{Agent: e.AgentType}
 	}
 	d.finishAudit(ctx, taskID, stage, started.Audited, e.ContainerID, e.InstanceID, e.OutputDir, e.ExitCode)
 }
 
-// The feedback route checks this against the auditor key's scope so a verdict only lands on the run
-// that key was minted for.
 func IsAuditInstanceFor(instanceID, taskID, stage string) bool {
 	gotTask, gotStage, ok := parseAuditInstanceID(instanceID)
 	return ok && gotTask == taskID && string(gotStage) == stage

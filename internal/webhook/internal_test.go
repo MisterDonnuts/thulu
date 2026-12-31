@@ -3,13 +3,16 @@ package webhook
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 	"github.com/MisterDonnuts/thulu/internal/testpg"
 )
 
@@ -321,7 +324,7 @@ func TestDeliverySeries_RetryOnlyWhenExhausted(t *testing.T) {
 	}
 	list := func() []Delivery {
 		t.Helper()
-		got, err := s.ListDeliveries(ctx, ep.ID, "ws-1", 0)
+		got, _, err := s.ListDeliveries(ctx, ep.ID, "ws-1", listpage.Request{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -373,7 +376,7 @@ func TestDeliverySeries_RetryOnlyWhenExhausted(t *testing.T) {
 
 	ep2, _ := s.CreateEndpoint(ctx, "ws-1", "http://127.0.0.1:1", []string{"*"})
 	s.recordDelivery(ctx, ep2.ID, "", Payload{ID: "pt", Event: "webhook.test"}, 0, 1, 5, "refused", false)
-	test, err := s.ListDeliveries(ctx, ep2.ID, "ws-1", 0)
+	test, _, err := s.ListDeliveries(ctx, ep2.ID, "ws-1", listpage.Request{})
 	if err != nil || len(test) != 1 || !test[0].Retryable {
 		t.Fatalf("test delivery = %+v, %v; want one retryable row", test, err)
 	}
@@ -390,7 +393,7 @@ func TestDeliverySeries_RetryOnlyWhenExhausted(t *testing.T) {
 	if queued != 1 {
 		t.Errorf("outbox rows for the test delivery = %d, want 1", queued)
 	}
-	if got, _ := s.ListDeliveries(ctx, ep2.ID, "ws-1", 0); got[0].State != DeliveryRetrying || got[0].Retryable {
+	if got, _, _ := s.ListDeliveries(ctx, ep2.ID, "ws-1", listpage.Request{}); got[0].State != DeliveryRetrying || got[0].Retryable {
 		t.Errorf("retried test delivery = %+v, want retrying and not retryable", got[0])
 	}
 }
@@ -403,7 +406,7 @@ func TestPlaceDeliveries(t *testing.T) {
 		{ID: "t1"},
 		{ID: "c1", outboxID: "o3", outboxStatus: ""},
 	}
-	placeDeliveries(list)
+	placeDeliveries(list, map[string]bool{})
 	want := map[string]struct {
 		state     string
 		retryable bool
@@ -418,5 +421,47 @@ func TestPlaceDeliveries(t *testing.T) {
 		if w := want[d.ID]; d.State != w.state || d.Retryable != w.retryable {
 			t.Errorf("%s = %s/%v, want %s/%v", d.ID, d.State, d.Retryable, w.state, w.retryable)
 		}
+	}
+}
+
+func TestDeliveryPagesKnowTheLastAttempt(t *testing.T) {
+	s := newInternalStore(t)
+	ctx := t.Context()
+	ep, _ := s.CreateEndpoint(ctx, "ws-1", "https://example.com", []string{"*"})
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	for _, d := range []struct {
+		id, series string
+		attempt    int
+		at         time.Time
+	}{{"z1", "o1", 1, at}, {"a2", "o1", 2, at}, {"m3", "o1", 3, at}, {"x1", "o2", 1, at.Add(-time.Hour)}} {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO webhook_deliveries
+			(id, endpoint_id, event, payload, attempt, duration_ms, error, delivered, created_at, outbox_id)
+			VALUES ($1, $2, 'task.created', '{}', $3, 1, 'refused', 0, $4, $5)`, d.id, ep.ID, d.attempt, d.at, d.series); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := map[string]string{}
+	var order []string
+	page := listpage.Request{Limit: 1}
+	for range 5 {
+		list, next, err := s.ListDeliveries(ctx, ep.ID, "ws-1", page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range list {
+			order = append(order, list[i].ID)
+			got[list[i].ID] = list[i].State
+		}
+		if next == "" {
+			break
+		}
+		page.Cursor = next
+	}
+	if !slices.Equal(order, []string{"m3", "a2", "z1", "x1"}) {
+		t.Errorf("order = %v", order)
+	}
+	want := map[string]string{"m3": DeliveryFailed, "a2": DeliveryRetried, "z1": DeliveryRetried, "x1": DeliveryFailed}
+	if !maps.Equal(got, want) {
+		t.Errorf("states = %v, want %v", got, want)
 	}
 }

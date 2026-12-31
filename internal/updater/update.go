@@ -36,12 +36,11 @@ type Options struct {
 	SyncCLI         bool
 	Registry        string
 	ChartRegistry   string
-	// Never print it or pass it on a command line.
-	APIKey      string
-	Operator    string
-	Yes         bool
-	Values      string
-	ReuseValues bool
+	APIKey          string
+	Operator        string
+	Yes             bool
+	Values          string
+	ReuseValues     bool
 
 	Prompter *initwizard.Prompter
 	Runner   initwizard.Runner

@@ -21,9 +21,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Tenant policies deny pod-to-pod traffic, so each sandbox gets two pod-owned policies opening its
-// app ports to its own task group's pods only.
-
 const LabelSandboxRoot = "thulu.dev/sandbox-root"
 
 const (
@@ -31,8 +28,6 @@ const (
 	previewClientsPolicyPrefix = "octopus-preview-clients-"
 )
 
-// Must match the app.kubernetes.io/name of the shared thulu-browser Deployment in the Helm chart
-// (templates/_mcp.tpl).
 const sharedBrowserName = "thulu-browser"
 
 type SandboxPreview struct {
@@ -58,8 +53,6 @@ func (r *Runtime) EnsureSandboxPreview(ctx context.Context, p SandboxPreview) er
 	return nil
 }
 
-// A shared browser serves every workspace, so any agent that drives it reaches every sandbox's app
-// ports; only per-run mode keeps tenants apart.
 func (r *Runtime) sharedBrowserPeer() *networkingv1.NetworkPolicyPeer {
 	iso := r.cfg.Isolation
 	if r.cfg.Browser.PerRun() || iso.ControlPlaneNamespace == "" {
@@ -116,8 +109,6 @@ func (r *Runtime) sandboxPreviewPolicies(p SandboxPreview) []*networkingv1.Netwo
 	}}
 }
 
-// A policy owned by another (replaced) pod is recreated, not updated: in place it would keep that
-// owner and be garbage-collected with it.
 func putOwnedPolicy(ctx context.Context, client kubernetes.Interface, ns string, want *networkingv1.NetworkPolicy, owner types.UID) error {
 	cl := client.NetworkingV1().NetworkPolicies(ns)
 	existing, err := ownedPolicy(ctx, client, ns, want.Name, owner)

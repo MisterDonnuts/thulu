@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -74,5 +75,28 @@ func TestOpenAPISpec_DeliveriesAreAList(t *testing.T) {
 	schema := op.Responses["200"].Content["application/json"].Schema
 	if schema.Type != "array" || schema.Items == nil || schema.Items.Ref != "#/components/schemas/"+schemaWebhookDelivery {
 		t.Errorf("deliveries response = %+v, want an array of %s", schema, schemaWebhookDelivery)
+	}
+}
+
+func TestOpenAPISpec_HasTheWakeUpsOfTheAssistant(t *testing.T) {
+	spec := buildOpenAPISpec("en")
+	view := spec.Paths["/assistant"]["get"].Responses["200"].Content["application/json"].Schema
+	if view.Ref != "#/components/schemas/"+schemaAssistant {
+		t.Errorf("GET /assistant answers %+v, want %s", view, schemaAssistant)
+	}
+	if _, ok := spec.Components.Schemas[schemaAssistant].Properties["wakes_more"]; !ok {
+		t.Error("the assistant's schema has no wakes_more")
+	}
+	op := spec.Paths["/assistant/wakes"]["get"]
+	var query []string
+	for _, p := range op.Parameters {
+		query = append(query, p.In+":"+p.Name)
+	}
+	if !slices.Equal(query, []string{"query:limit", "query:before", "query:workspace"}) {
+		t.Errorf("parameters = %v, want limit, before and workspace", query)
+	}
+	page := op.Responses["200"].Content["application/json"].Schema
+	if page.Properties["wakes"].Items == nil || page.Properties["more"].Type != "boolean" {
+		t.Errorf("GET /assistant/wakes answers %+v, want wakes and more", page)
 	}
 }

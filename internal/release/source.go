@@ -25,14 +25,11 @@ const (
 	SourceOff    = "off"
 
 	DefaultRepo = "MisterDonnuts/thulu"
-	// `octopus mirror` writes this file at the mirror root; keep the name in sync.
-	IndexFile = "releases.json"
+	IndexFile   = "releases.json"
 )
 
 var ErrSourceOff error = apperr.Precondition("release.errors.source_off", "env", EnvSource)
 
-// Binaries and bundles bypass this bound: callers stream them to disk and check them against the
-// manifest.
 const maxAsset = 4 << 20
 
 type Listing struct {
@@ -67,8 +64,6 @@ func SourceFromEnv(getenv func(string) string, client *http.Client) (Source, err
 	default:
 		u, err := url.Parse(v)
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "" || u.User != nil {
-			// The value is echoed into the daemon log and Settings → Updates, so credentials (user
-			// info, presigned query) must not reach the message.
 			return nil, apperr.Invalid("release.errors.source_invalid", "env", EnvSource, "value", sourceLabel(v))
 		}
 		return &Mirror{Base: strings.TrimRight(u.String(), "/"), Client: client}, nil
@@ -144,8 +139,6 @@ func FetchManifest(ctx context.Context, s Source, keys Keys, version string) (*M
 		}
 	}
 	if m.Version != version {
-		// A correctly signed manifest of another version served under this name is a downgrade
-		// dressed as an upgrade.
 		return nil, nil, apperr.Unprocessable("release.errors.manifest_version_mismatch", "asked", version, "signed", m.Version)
 	}
 	return m, body, nil
@@ -177,7 +170,6 @@ func get(ctx context.Context, client *http.Client, rawURL string, header http.He
 	return resp, nil
 }
 
-// A presigned URL carries its credential in the query.
 func redact(raw string) string {
 	if i := strings.IndexByte(raw, '?'); i >= 0 {
 		return raw[:i]
@@ -280,8 +272,6 @@ func (g *GitHub) Open(ctx context.Context, version, file string) (io.ReadCloser,
 	}
 	for _, a := range r.Assets {
 		if a.Name == file {
-			// The asset URL redirects to storage; the client drops Authorization on the new host,
-			// so the token does not leak.
 			resp, err := get(ctx, g.Client, a.URL, g.header("application/octet-stream"))
 			if err != nil {
 				return nil, apperr.Wrap(err, "release.errors.asset_download", "file", file, "version", version)
@@ -292,9 +282,6 @@ func (g *GitHub) Open(ctx context.Context, version, file string) (io.ReadCloser,
 	return nil, apperr.NotFound("release.errors.asset_missing", "version", version, "file", file)
 }
 
-// Nothing a mirror serves is trusted: manifests are verified with the release key, everything else
-// against a verified manifest.
-// Layout <base>/releases.json and <base>/<version>/<file> must match what `octopus mirror` writes.
 type Mirror struct {
 	Base   string
 	Client *http.Client

@@ -1,7 +1,3 @@
-// Round N+1 starts when the task enters a stage earlier in board order than the one it left. The
-// daemon stamps `round` on stage_entered; older events carry none and get it from the same rule
-// here.
-
 import { splitFrontmatter } from "./reports";
 
 export interface FlowEvent {

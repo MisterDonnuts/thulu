@@ -24,7 +24,6 @@ app.kubernetes.io/name: {{ include "octopus.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
-{{/* octopus.selectorLabels as key=value pairs (OCTOPUS_CONTROL_PLANE_POD_SELECTOR). */}}
 {{- define "octopus.selectorLabelsList" -}}
 {{- $pairs := list -}}
 {{- range $k, $v := include "octopus.selectorLabels" . | fromYaml -}}
@@ -79,9 +78,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s://%s.%s.svc:%v" (ternary "https" "http" .Values.tls.enabled) (include "octopus.fullname" .) .Release.Namespace .Values.service.port -}}
 {{- end -}}
 
-{{/*
-Mirrors internal/githubcfg: github.apiUrl, else <github.url>/api/v3, else empty (github.com).
-*/}}
 {{- define "octopus.githubAPIURL" -}}
 {{- if .Values.github.apiUrl -}}
 {{- trimSuffix "/" .Values.github.apiUrl -}}

@@ -18,8 +18,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// hostMemory reads the machine's available memory: kern.memorystatus_level is the percent of memory
-// macOS counts as available (free, inactive, purgeable), of hw.memsize.
 type hostMemory struct{}
 
 func (hostMemory) AvailableMB() (int64, error) {
@@ -36,9 +34,6 @@ func (hostMemory) AvailableMB() (int64, error) {
 
 var footprintEvery = 10 * time.Second
 
-// Takes the larger of resident size and physical footprint: RSS leaves out compressed and swapped
-// pages, the footprint leaves out clean and shared pages. Both come from proc_pid_rusage without
-// starting a program; ps and top are only the fallback, since they can fail under memory pressure.
 type darwinSampler struct {
 	lastTop time.Time
 	top     map[procKey]int64
@@ -77,8 +72,6 @@ func (s *darwinSampler) fallback(ctx context.Context, procs []procInfo) map[proc
 	ctx, cancel := context.WithTimeout(ctx, detailsTimeout)
 	defer cancel()
 	list := pidList(procs)
-	// ps exits 1 when one of the pids is gone; it still prints the others. G204: a fixed program and
-	// numbers.
 	out, err := exec.CommandContext(ctx, "ps", "-o", "pid=,rss=", "-p", strings.Join(list, ",")).Output() //nolint:gosec // see above
 	if err != nil && len(out) == 0 {
 		logx.Warn(apperr.Wrap(err, "hostrun.errors.ps_all"), "hostrun.log.memory_sample_failed")
@@ -91,7 +84,6 @@ func (s *darwinSampler) fallback(ctx context.Context, procs []procInfo) map[proc
 		for _, pid := range list {
 			args = append(args, "-pid", pid)
 		}
-		// G204: a fixed program; the arguments are flags and pids.
 		top, err := exec.CommandContext(ctx, "top", args...).Output() //nolint:gosec // see above
 		if err != nil {
 			logx.Warn(apperr.Wrap(err, "hostrun.errors.top"), "hostrun.log.memory_sample_failed")
@@ -111,19 +103,13 @@ func (s *darwinSampler) fallback(ctx context.Context, procs []procInfo) map[proc
 	return held
 }
 
-// proc_pid_rusage(3) is called without cgo the way golang.org/x/sys reaches libc: the linker imports
-// the symbol and a trampoline in memprobe_darwin.s jumps to it.
-//
 //go:cgo_import_dynamic libproc_proc_pid_rusage proc_pid_rusage "/usr/lib/libSystem.B.dylib"
 
-// The trampoline's address, set in memprobe_darwin.s.
 var libprocProcPidRusageTrampolineAddr uintptr
 
 //go:linkname syscallSyscall syscall.syscall
 func syscallSyscall(fn, a1, a2, a3 uintptr) (r1, r2 uintptr, err syscall.Errno)
 
-// RUSAGE_INFO_V0, and the offsets of ri_resident_size and ri_phys_footprint in struct
-// rusage_info_v0 (sys/resource.h): a 16-byte uuid, then uint64 fields.
 const (
 	rusageInfoV0          = 0
 	rusageInfoV0Size      = 96
@@ -133,7 +119,6 @@ const (
 
 func rusageMemory(pid int) (resident, footprint int64, err error) {
 	var buf [rusageInfoV0Size]byte
-	// G103: the kernel fills buf, which outlives the call; the pointer is not kept.
 	_, _, errno := syscallSyscall(libprocProcPidRusageTrampolineAddr, uintptr(pid), rusageInfoV0,
 		uintptr(unsafe.Pointer(&buf[0]))) //nolint:gosec // see above
 	if errno != 0 {

@@ -1,17 +1,10 @@
-# Development stack, everything in containers: daemon with live reload (air) on
-# :8585, Astro dev server on :4321, Postgres on 127.0.0.1:5433. Ports bind to
-# 127.0.0.1 unless OCTOPUS_BIND says otherwise. Needs OCTOPUS_JWT_SECRET and
-# OCTOPUS_PG_PASSWORD in deploy/.env (`thulu init` writes both).
 
-# Log rotation: Docker's json-file driver otherwise keeps a container's whole
-# output for as long as the container exists.
 x-logging: &default-logging
   driver: json-file
   options:
     max-size: "10m"
     max-file: "3"
 
-# Hardening shared by every MCP server; see docker-compose.yml.
 x-mcp-server: &mcp-server
   logging: *default-logging
   restart: unless-stopped
@@ -33,20 +26,11 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile.dev
     working_dir: /workspace
-    # Everything `thulu init` writes lands here. Compose only passes the
-    # variables named in `environment:` below, so without this file
-    # OCTOPUS_DEV_MODE, OCTOPUS_LICENSE_KEY, OCTOPUS_OPERATOR_WORKSPACE, the
-    # OIDC group mapping and the MCP URLs would not arrive.
     env_file:
       - path: .env
         required: false
     environment:
-      # No committed fallback: a secret every checkout shares signs sessions
-      # anybody can forge. `openssl rand -hex 32` if you are not using init.
       OCTOPUS_JWT_SECRET: ${OCTOPUS_JWT_SECRET:?set OCTOPUS_JWT_SECRET in deploy/.env (thulu init generates one)}
-      # The dashboard runs on Vite (:4321) and calls the API on :8585, so
-      # both origins, under both loopback spellings, have to be allowed.
-      # deploy/.env wins when `thulu init` wrote a list there.
       OCTOPUS_ALLOWED_ORIGINS: ${OCTOPUS_ALLOWED_ORIGINS:-http://localhost:4321,http://127.0.0.1:4321,http://localhost:8585,http://127.0.0.1:8585}
       OCTOPUS_LOG_FORMAT: text
       OCTOPUS_PUBLIC_HOST: localhost
@@ -54,17 +38,9 @@ services:
       DOCKER_HOST: unix:///var/run/docker.sock
       OCTOPUS_AGENT_NETWORK: ${OCTOPUS_AGENT_NETWORK:-octopus-dev-agents}
       OCTOPUS_AGENT_BASE_URL: http://api:8585
-      # Bare repos under /data/sources (the local-project pattern) may be
-      # registered as file:///data/sources/<name>.git. Nothing else on the
-      # volume can: not a project checkout, not a worktree.
       OCTOPUS_GIT_LOCAL_REMOTE_ROOT: ${OCTOPUS_GIT_LOCAL_REMOTE_ROOT:-/data/sources}
-      # Optional SSO: set these in deploy/.env and uncomment the lines below
-      # OCTOPUS_OIDC_ISSUER: ${OCTOPUS_OIDC_ISSUER:-}
-      # OCTOPUS_OIDC_CLIENT_ID: ${OCTOPUS_OIDC_CLIENT_ID:-}
-      # OCTOPUS_OIDC_CLIENT_SECRET: ${OCTOPUS_OIDC_CLIENT_SECRET:-}
     volumes:
       - ..:/workspace:cached
-      # Named volumes keep the Linux Go caches apart from the host's.
       - go-mod-cache:/go/pkg/mod
       - go-build-cache:/root/.cache/go-build
       - octopus-dev-data:/data
@@ -89,8 +65,6 @@ services:
     volumes:
       - octopus-dev-pg:/var/lib/postgresql/data
     ports:
-      # Loopback only, on 5433 to avoid colliding with a host-installed
-      # Postgres.
       - "127.0.0.1:5433:5432"
     networks:
       - octopus-dev
@@ -106,14 +80,10 @@ services:
     working_dir: /web
     command: sh -c "npm ci --prefer-offline --no-audit && npm run dev -- --host 0.0.0.0"
     environment:
-      # Astro/Vite sometimes misses file events on bind-mounts; polling is the
-      # reliable cross-platform fallback (Mac, WSL, Linux).
       CHOKIDAR_USEPOLLING: "true"
       CHOKIDAR_INTERVAL: "500"
     volumes:
       - ../web:/web:cached
-      # Isolate node_modules so the host arch (arm64 on Apple Silicon) does
-      # not collide with the Linux container's binaries (esbuild, sharp…).
       - web-node-modules:/web/node_modules
     ports:
       - "${OCTOPUS_BIND:-127.0.0.1}:4321:4321"
@@ -122,8 +92,6 @@ services:
     depends_on:
       - api
 
-  # MCP servers, one profile each (see COMPOSE_PROFILES), built from the checkout.
-  # server.js is mounted over the image's copy so an edit needs only a restart.
 
   octopus-api:
     <<: *mcp-server
@@ -139,7 +107,12 @@ services:
       - ../tools/octopus-api/i18n.js:/app/i18n.js:ro
       - ../tools/octopus-api/boards.js:/app/boards.js:ro
       - ../tools/octopus-api/decisions.js:/app/decisions.js:ro
+      - ../tools/octopus-api/assistant.js:/app/assistant.js:ro
+      - ../tools/octopus-api/catalog.js:/app/catalog.js:ro
       - ../tools/octopus-api/task-tools.js:/app/task-tools.js:ro
+      - ../tools/octopus-api/library.js:/app/library.js:ro
+      - ../tools/octopus-api/map.js:/app/map.js:ro
+      - ../tools/octopus-api/learning.js:/app/learning.js:ro
       - ../tools/octopus-api/locales:/app/locales:ro
 
   thulu-github:
@@ -151,7 +124,6 @@ services:
     environment:
       OCTOPUS_API: http://api:8585
       HOME: /tmp
-      # GitHub Enterprise Server; empty = api.github.com.
       GITHUB_API_URL: ${OCTOPUS_GITHUB_API_URL:-}
     volumes:
       - ../tools/thulu-github/server.js:/app/server.js:ro
@@ -166,9 +138,6 @@ services:
     build:
       context: ../tools/thulu-browser
     shm_size: 1gb
-    # The browser tools read and write scripts and screenshots under
-    # /agents-shared (their documented contract). Here it is scratch, like /tmp:
-    # a screenshot reaches the task by upload through the daemon API.
     tmpfs:
       - /tmp
       - /agents-shared
@@ -176,8 +145,6 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       OCTOPUS_API: http://api:8585
-      # The sessions of a run on a runner open localhost on this host, where
-      # its agent serves the app (lib/host-proxy.js). Empty turns it off.
       HOST_GATEWAY: ${OCTOPUS_BROWSER_HOST_GATEWAY-host.docker.internal}
       HOME: /tmp
     volumes:

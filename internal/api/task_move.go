@@ -14,15 +14,12 @@ import (
 )
 
 type stageMove struct {
-	To    task.Stage
-	Cause task.GateCause
-	// Recorded as the stage_entered payload's "via"; the send-back count reads it.
-	Via      string
-	Actor    string
-	ByPerson bool
-	Extra    map[string]any
-	// An automation's move stamps its id and chain depth here, or two recipes that move a task back
-	// and forth never stop.
+	To         task.Stage
+	Cause      task.GateCause
+	Via        string
+	Actor      string
+	ByPerson   bool
+	Extra      map[string]any
 	EventExtra map[string]any
 	WaiveNote  string
 	Placement  bool
@@ -30,8 +27,6 @@ type stageMove struct {
 	req        *http.Request
 }
 
-// A closed gate is not an error: it returns the task unmoved with the verdict, for the caller to
-// report.
 func (s *Server) moveTaskStage(ctx context.Context, t *task.Task, m stageMove) (*task.Task, task.GateVerdict, error) {
 	pass := task.GateVerdict{Passed: true}
 	if t == nil || t.Stage == m.To {
@@ -52,7 +47,6 @@ func (s *Server) moveTaskStage(ctx context.Context, t *task.Task, m stageMove) (
 		return t, v, nil
 	}
 	if m.Cause.Administrative() {
-		// Must run before the move: afterwards the task is no longer in from.
 		s.recordSkippedApprovalsNote(ctx, t, from, m.To, m.Cause, m.Actor, m.WaiveNote)
 	}
 	idle := task.StatusIdle
@@ -95,6 +89,7 @@ func (s *Server) stageMoved(ctx context.Context, prev, updated *task.Task, m sta
 		s.cancelQuestionsOnMove(ctx, updated, m)
 	}
 	s.taskDispatcher.HandleStageEntered(launch, updated, prev.Stage)
+	s.noteGoalProgress(launch, updated)
 }
 
 func (s *Server) auditStageChange(ctx context.Context, prev, updated *task.Task, m stageMove) {

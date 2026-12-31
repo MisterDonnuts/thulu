@@ -1,7 +1,17 @@
 import { t } from "../i18n";
 import type { RunInfo } from "./activity";
 import type { Visit } from "./rounds";
-import { esc, icoSvg, sectionHeadHTML } from "./ui";
+import {
+  noteHTML,
+  panelHTML,
+  PATH_NODE_R,
+  PATH_NODE_Y,
+  pathChartHTML,
+  pathLegendHTML,
+  sectionHeadHTML,
+  type PathLink,
+  type PathTone,
+} from "./ui";
 
 export interface JourneyColumn {
   id: string;
@@ -66,8 +76,6 @@ export interface JourneyModel {
   W: number;
   running: boolean;
   height: number;
-  Y: number;
-  R: number;
   nodes: JourneyNode[];
   hops: JourneyHop[];
   x: (id: string) => number;
@@ -76,8 +84,6 @@ export interface JourneyModel {
 
 export const JOURNEY_MIN_W = 780;
 const PAD_X = 58;
-const Y = 92;
-const R = 13;
 const FAILED = new Set(["failed", "not_started", "out_of_turns"]);
 
 export function labelLines(label: string): string[] {
@@ -148,7 +154,7 @@ export function journeyModel(input: JourneyInput): JourneyModel | null {
   const hops = [...byKey.values()];
   const backs = hops.filter((h) => h.back);
   const maxDepth = Math.max(40, ...backs.map((h) => 22 + (idx(h.from) - idx(h.to)) * 13 + 10));
-  const height = Y + R + maxDepth + 28;
+  const height = PATH_NODE_Y + PATH_NODE_R + maxDepth + 28;
 
   const nodes: JourneyNode[] = cols.map((col) => {
     const p = per.get(col.id) ?? tally();
@@ -173,7 +179,7 @@ export function journeyModel(input: JourneyInput): JourneyModel | null {
     return { col, x: x(col.id), ...p, now, lines: labelLines(col.label), badges };
   });
 
-  return { W, running: input.running, height, Y, R, nodes, hops, x, idx };
+  return { W, running: input.running, height, nodes, hops, x, idx };
 }
 
 export function spanText(ms: number): string {
@@ -182,9 +188,6 @@ export function spanText(ms: number): string {
     ? t("lib.journey.minutes", { m })
     : t("lib.journey.hours", { h: Math.floor(m / 60), mm: String(m % 60).padStart(2, "0") });
 }
-
-const HEX = /^#[0-9a-f]{3,8}$/i;
-const n2 = (v: number) => String(Math.round(v * 100) / 100);
 
 function nodeTip(nd: JourneyNode): string {
   const lines = [nd.col.agent ? `${nd.col.label} · ${nd.col.agent}` : nd.col.label];
@@ -212,87 +215,98 @@ function forwardTip(h: JourneyHop, label: (id: string) => string): string {
   return h.person ? `${base} · ${t("lib.journey.tip.by_person")}` : base;
 }
 
-export function journeySvgHTML(m: JourneyModel): string {
-  const { W, height, nodes } = m;
-  const label = (id: string) => nodes.find((nd) => nd.col.id === id)?.col.label ?? id;
-  let svg = "";
-  for (const h of m.hops.filter((h) => !h.back)) {
-    const x1 = m.x(h.from);
-    const x2 = m.x(h.to);
-    const tip = forwardTip(h, label);
-    if (m.idx(h.to) - m.idx(h.from) === 1) {
-      const cnt =
-        h.rounds.length > 1
-          ? `<text x="${n2((x1 + x2) / 2)}" y="${Y - 6}" class="cnt">×${h.rounds.length}</text>`
-          : "";
-      svg += `<g class="hop fwd"><title>${esc(tip)}</title><line x1="${n2(x1 + R + 3)}" y1="${Y}" x2="${n2(x2 - R - 5)}" y2="${Y}" marker-end="url(#ah-fwd)"/>${cnt}</g>`;
-    } else {
-      const rx = (x2 - x1) / 2;
-      const ry = 18;
-      const skipped = nodes
-        .slice(m.idx(h.from) + 1, m.idx(h.to))
-        .map((nd) => nd.col.label)
-        .join(", ");
-      svg += `<g class="hop fwd skip"><title>${esc(`${tip} · ${t("lib.journey.tip.skipped", { stages: skipped })}`)}</title><path d="M ${n2(x1 + 3)} ${Y + R + 2} A ${n2(rx)} ${ry} 0 0 0 ${n2(x2 - 3)} ${Y + R + 2}" marker-end="url(#ah-fwd)"/><text x="${n2((x1 + x2) / 2)}" y="${Y + R + ry + 14}" class="cnt">${esc(t("lib.journey.skipped", { count: h.rounds.length }))}</text></g>`;
-    }
+const BADGE_TONE: Record<BadgeKind, PathTone> = {
+  now: "warn",
+  run: "info",
+  q: "special",
+  blk: "warn",
+  fail: "danger",
+};
+
+const SKIP_DEPTH = 18;
+
+function forwardLink(m: JourneyModel, h: JourneyHop, label: (id: string) => string): PathLink {
+  const tip = forwardTip(h, label);
+  const ends = { from: m.x(h.from), to: m.x(h.to) };
+  if (m.idx(h.to) - m.idx(h.from) === 1) {
+    return {
+      ...ends,
+      title: tip,
+      label: h.rounds.length > 1 ? `×${h.rounds.length}` : undefined,
+      attrs: { "data-hop": "forward" },
+    };
   }
+  const stages = m.nodes
+    .slice(m.idx(h.from) + 1, m.idx(h.to))
+    .map((nd) => nd.col.label)
+    .join(", ");
+  return {
+    ...ends,
+    title: `${tip} · ${t("lib.journey.tip.skipped", { stages })}`,
+    label: t("lib.journey.skipped", { count: h.rounds.length }),
+    depth: SKIP_DEPTH,
+    attrs: { "data-hop": "skip" },
+  };
+}
+
+function backLinks(m: JourneyModel, label: (id: string) => string): PathLink[] {
   const seen = new Map<string, number>();
   const span = (h: JourneyHop) => m.idx(h.from) - m.idx(h.to);
-  for (const h of m.hops.filter((h) => h.back).sort((a, b) => span(b) - span(a))) {
-    const x1 = m.x(h.from);
-    const x2 = m.x(h.to);
-    const key = h.from + ">" + h.to;
+  const backs = m.hops.filter((h) => h.back).sort((a, b) => span(b) - span(a));
+  return backs.map((h) => {
+    const key = `${h.from}>${h.to}`;
     const nth = (seen.get(key) ?? -1) + 1;
     seen.set(key, nth);
-    const ry = 22 + span(h) * 13 + nth * 9;
-    const rx = (x1 - x2) / 2;
-    const cls = h.person ? "person" : "agent";
+    const count = h.rounds.length;
     const head = h.person
-      ? t("lib.journey.tip.back_person", { to: label(h.to), count: h.rounds.length })
-      : t("lib.journey.tip.back_agent", {
-          from: label(h.from),
-          to: label(h.to),
-          count: h.rounds.length,
-        });
-    const tip = [head, ...h.whys].join("\n");
-    const n = h.rounds.length;
-    svg += `<g class="hop back ${cls}"><title>${esc(tip)}</title><path d="M ${n2(x1 - 3)} ${Y + R + 2} A ${n2(rx)} ${ry} 0 0 1 ${n2(x2 + 3)} ${Y + R + 2}" marker-end="url(#ah-${cls})"/><g transform="translate(${n2((x1 + x2) / 2)} ${Y + R + 2 + ry})"><rect x="-${10 + n * 13}" y="-9" width="${20 + n * 26}" height="18" rx="9" class="lblbg ${cls}"/><text y="4" class="arc-lbl ${cls}">${h.rounds.map((r) => "R" + r).join(" · ")}</text></g></g>`;
-  }
-  for (const nd of nodes) {
-    const cls = [
-      "node",
-      nd.now ? "now" : "",
-      nd.now ? (m.running ? "running" : "waiting") : "",
-      nd.visits ? "" : "unseen",
-    ]
-      .filter(Boolean)
-      .join(" ");
-    const color = HEX.test(nd.col.color) ? ` style="--sc:${nd.col.color}"` : "";
-    const lines = nd.lines
-      .map((l, j) => `<text x="${n2(nd.x)}" y="${16 + j * 13}" class="nl">${esc(l)}</text>`)
-      .join("");
-    const halo = nd.now ? `<circle cx="${n2(nd.x)}" cy="${Y}" r="${R + 5}" class="halo"/>` : "";
-    const badges = nd.badges
-      .map(
-        (b) =>
-          `<g class="bdg ${b.kind}" transform="translate(${n2(b.x)} ${Y - R - 26})"><rect width="${n2(b.w)}" height="16" rx="8"/><use href="#i-${b.icon}" x="4" y="2" width="12" height="12"/><text x="18" y="11.5">${esc(b.text)}</text></g>`,
-      )
-      .join("");
-    svg += `<g class="${cls}"><title>${esc(nodeTip(nd))}</title>${lines}${halo}<circle cx="${n2(nd.x)}" cy="${Y}" r="${R}" class="nc"${color}/><text x="${n2(nd.x)}" y="${Y + 4}" class="nv">${nd.visits || ""}</text>${badges}</g>`;
-  }
-  const markers = ["fwd", "agent", "person"]
-    .map(
-      (k) =>
-        `<marker id="ah-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="ah ${k}"/></marker>`,
-    )
-    .join("");
-  return `<svg viewBox="0 0 ${n2(W)} ${height}" width="${n2(W)}" height="${height}" role="img" aria-label="${esc(t("lib.journey.label"))}"><defs>${markers}</defs>${svg}</svg>`;
+      ? t("lib.journey.tip.back_person", { to: label(h.to), count })
+      : t("lib.journey.tip.back_agent", { from: label(h.from), to: label(h.to), count });
+    return {
+      from: m.x(h.from),
+      to: m.x(h.to),
+      title: [head, ...h.whys].join("\n"),
+      tone: h.person ? "special" : "warn",
+      label: h.rounds.map((r) => `R${r}`).join(" · "),
+      labelWidth: 20 + count * 26,
+      depth: 22 + span(h) * 13 + nth * 9,
+      attrs: { "data-hop": h.person ? "person" : "agent" },
+    };
+  });
+}
+
+export function journeyChartHTML(m: JourneyModel): string {
+  const label = (id: string) => m.nodes.find((nd) => nd.col.id === id)?.col.label ?? id;
+  const here = m.running ? "running" : "now";
+  return pathChartHTML({
+    width: m.W,
+    height: m.height,
+    label: t("lib.journey.label"),
+    links: [
+      ...m.hops.filter((h) => !h.back).map((h) => forwardLink(m, h, label)),
+      ...backLinks(m, label),
+    ],
+    nodes: m.nodes.map((nd) => ({
+      x: nd.x,
+      lines: nd.lines,
+      title: nodeTip(nd),
+      color: nd.col.color,
+      value: nd.visits ? String(nd.visits) : undefined,
+      state: nd.now ? here : undefined,
+      badges: nd.badges.map((b) => ({ ...b, tone: BADGE_TONE[b.kind] })),
+    })),
+  });
 }
 
 function legendHTML(): string {
-  const bi = (kind: string, icon: string) =>
-    `<span class="ar-bdg-i ${kind}">${icoSvg(icon, { size: "sm" })}</span>`;
-  return `<div class="ar-legend ar-jl"><span><b class="ar-lg-n">7</b> ${esc(t("lib.journey.legend.times"))}</span><span><span class="ar-lg-line agent"></span> ${esc(t("lib.journey.legend.agent_back"))}</span><span><span class="ar-lg-line person"></span> ${esc(t("lib.journey.legend.person_back"))}</span><span>${bi("q", "help")} ${esc(t("lib.journey.legend.questions"))}</span><span>${bi("blk", "stop")} ${esc(t("lib.journey.legend.stops"))}</span><span>${bi("fail", "x")} ${esc(t("lib.journey.legend.fails"))}</span><span>${esc(t("lib.journey.legend.round"))}</span></div>`;
+  return pathLegendHTML([
+    { node: "7", label: t("lib.journey.legend.times") },
+    { link: "warn", label: t("lib.journey.legend.agent_back") },
+    { link: "special", label: t("lib.journey.legend.person_back") },
+    { icon: "help", tone: "special", label: t("lib.journey.legend.questions") },
+    { icon: "stop", tone: "warn", label: t("lib.journey.legend.stops") },
+    { icon: "x", tone: "danger", label: t("lib.journey.legend.fails") },
+    { label: t("lib.journey.legend.round") },
+  ]);
 }
 
 export function journeyHTML(input: JourneyInput): string {
@@ -301,7 +315,7 @@ export function journeyHTML(input: JourneyInput): string {
   const head = sectionHeadHTML({
     title: t("lib.journey.title"),
     level: 4,
-    asideHTML: `<span class="tv-sec-r">${esc(t("lib.journey.hint"))}</span>`,
+    asideHTML: noteHTML({ tag: "span", text: t("lib.journey.hint") }),
   });
-  return `<div>${head}<div class="ar-card ar-journey"><div class="ar-jscroll">${journeySvgHTML(m)}</div>${legendHTML()}</div></div>`;
+  return `<div>${head}${panelHTML({ bodyHTML: journeyChartHTML(m), flush: true, footHTML: legendHTML() })}</div>`;
 }

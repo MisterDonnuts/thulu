@@ -26,7 +26,7 @@
     "search": "Search agents",
     "navigate": "navigate",
     "none": "No agents. Click + New agent.",
-    "load_failed": "Could not load agents: {error}",
+    "load_failed": "Could not load the agents.",
     "no_matches": "No matches for “{query}”."
   },
   "empty": {
@@ -54,14 +54,19 @@
     "stages": "Stages",
     "stages_hint": "where it runs; change them later in Settings",
     "default_skills_hint_clone": "added to the skills the cloned agent already has, on each of its stages",
-    "default_skills_needs_stage": "tick at least one stage to pick skills"
+    "default_skills_needs_stage": "tick at least one stage to pick skills",
+    "assistant": "Workspace assistant",
+    "assistant_hint": "Wakes up on its own, follows the boards and writes to one person in chats it opens. It only works in chats; one per workspace.",
+    "tester": "Tester",
+    "tester_hint": "Has a browser in every stage and chat it runs in, and its clicks can be made by a decision model or a lighter model while it thinks."
   },
   "tabs": {
     "settings": "Settings",
     "skills": "Skills",
     "mcp": "MCP",
     "prompts": "Prompts",
-    "aria": "Agent sections"
+    "aria": "Agent sections",
+    "assistant": "Assistant"
   },
   "status": {
     "creating": "Creating…"
@@ -204,7 +209,9 @@
       "release": "Release",
       "boards": "Board admin",
       "decisions": "Decisions",
-      "other": "Other"
+      "assistant": "Assistant",
+      "other": "Other",
+      "catalog": "Skills and Workshop"
     },
     "group_by_name": "{group} · granted by name",
     "group_whole": "Whole group",
@@ -214,7 +221,9 @@
       "release": "They move other tasks of the board in bulk and run Tests batches against production. No scope includes them, and the daemon refuses them to a run that does not name them: tick them only on the release stage.",
       "boards": "They create, change and delete boards, columns, task types and automations. No scope includes them: tick them only on the chat of an agent that manages boards. All of them ticked saves the group as boards, which also gets the tools added to it later.",
       "decisions": "They decide for a person: approvals, questions, flags, threads, merge, criteria and waived test cases. No scope includes them, and in a chat each one waits for the person's Confirm. All of them ticked saves the group as decisions.",
-      "other": "No scope includes them: the server grants them only when named one by one."
+      "assistant": "The workspace assistant's own tools: write to its person in its one chat, see whether they answered, read and change its notes, ask for its next wake-up. The daemon answers them only to the assistant's chat key. All of them ticked saves the group as assistant.",
+      "other": "No scope includes them: the server grants them only when named one by one.",
+      "catalog": "They write the workspace's skills and install agents, skills and flows from the Workshop. No scope includes them, and the daemon runs them only for the workspace assistant. All of them ticked saves the group as catalog."
     },
     "deploy_template_title": "Grants thulu-github@read plus run_dispatch, run_watch and run_logs: what a stage that deploys through GitHub Actions needs",
     "grant_stage": {
@@ -253,10 +262,6 @@
     "discard_prompt_edits": "Edits to this prompt will be lost.",
     "delete_file_title": "Delete \"{path}\"?",
     "delete_file_message": "This removes the file from the agent.",
-    "discard_prompt_title": "Discard unsaved prompt changes?",
-    "discard_prompt_message": "Your edits to this prompt will be lost.",
-    "discard_settings_title": "Discard unsaved settings?",
-    "discard_settings_message": "Your changes to this agent will be lost.",
     "delete_agent_title": "Delete agent \"{name}\"?",
     "delete_agent_message": "It leaves the list and the pickers, and its prompts stay in the history. Tasks that had it assigned keep naming it: if you later create another agent with this name, those tasks run with the new one.",
     "delete_agent_used": {
@@ -290,7 +295,17 @@
     "delete_file_failed": "Couldn't delete file",
     "delete_agent_failed": "Couldn't delete agent",
     "create_failed": "Create failed: {error}",
-    "use_in_column_failed": "Could not use it in {column}: {error}"
+    "use_in_column_failed": "Could not use it in {column}: {error}",
+    "agent_failed": "{name} did not load.",
+    "prompts_failed": "The prompts did not load.",
+    "file_failed": "{path} did not load."
+  },
+  "unread": {
+    "stages": "Could not load the stages. The agent keeps the ones it has.",
+    "skills": "Could not load the skills. The agent keeps the ones it has.",
+    "tools": "Could not load the MCP servers. The agent keeps the ones it has.",
+    "engines": "Could not load the AI engines. The agent keeps the one it has.",
+    "profiles": "Could not load the model profiles. The agent keeps the one it has."
   },
   "role": {
     "developer": "Only an admin changes settings, skills, MCP and prompts. Your role can pick the agent's model profile.",
@@ -343,5 +358,131 @@
     "engines_missing_html": "An engine without a usable default credential can't be picked. <a href=\"/settings/#llm\">Set one in Settings → AI engines</a>.",
     "engine_required": "Pick the engine of the model that reads large files.",
     "model_required": "Name the model that reads large files."
+  },
+  "assistant": {
+    "badge": "Assistant",
+    "title": "Workspace assistant",
+    "intro_html": "It wakes for questions, approvals, stalled tasks, an alarm it sets itself and every 4 hours, and only when something is new since last time. It writes to one person, always in the same chat, and acts with that person's hand: it builds boards, agents and tasks on its own; deleting, deciding approvals, merging or touching deploys waits for their <b>Confirm</b> in the chat.",
+    "status": {
+      "no_agent": "The daemon sees no enabled assistant in this workspace, so it does not wake up.",
+      "no_recipient": "Pick who it reports to. Until then it does not wake up.",
+      "no_recipient_viewer": "An admin has to pick who it reports to. Until then it does not wake up.",
+      "ready": {
+        "one": "Reports to {name}. Woke up {count} time in the last 24 h, out of {max} a day.",
+        "other": "Reports to {name}. Woke up {count} times in the last 24 h, out of {max} a day."
+      },
+      "failing": "Its wake-ups fail since {when}. The error is in its log chat."
+    },
+    "recipient": "Reports to",
+    "recipient_hint": "A member with the Developer role or above. Its chats are delegated to this person.",
+    "recipient_no_members": "This install has no member list: it reports to whoever saves.",
+    "recipient_me": "Me (whoever saves)",
+    "max_role": "Role limit",
+    "max_role_hint": "What it may do with the person's hand.",
+    "max_role_same": "Same as the person",
+    "max_role_developer": "Developer",
+    "auto_confirm": "Confirm automatically for me",
+    "auto_confirm_hint": "What waits for your Confirm today (deleting, merging, deciding approvals, touching agents that deploy) runs at once, with your hand and as admin at most. Each action is still recorded in the chat and the audit log.",
+    "auto_confirm_only": "Only {name} can turn it on: the assistant acts with their hand.",
+    "runs_per_day": "Wake-ups per day",
+    "runs_per_day_help": "Empty means 40. Up to {max}.",
+    "msgs_per_hour": "Messages per hour",
+    "msgs_per_hour_help": "Empty means 6. Up to {max}.",
+    "answers_per_task": "Answers per task and stage",
+    "answers_per_task_help": "Empty means 3. Up to {max}. Past that, the question waits for a person until the task changes stage.",
+    "notes": "Notes",
+    "notes_hint": "What it remembers between wake-ups. It edits them too.",
+    "notes_updated": "Last changed {when}.",
+    "wake_title": "Wake-ups",
+    "facts": {
+      "next": "Next",
+      "next_with_reason": "{when} · {reason}",
+      "next_none": "None asked for; events and the 4 h heartbeat wake it.",
+      "last": "Last",
+      "never": "Never",
+      "pending": "Waiting",
+      "pending_count": {
+        "one": "{count} event",
+        "other": "{count} events"
+      }
+    },
+    "buttons": {
+      "save": "Save",
+      "save_notes": "Save notes",
+      "wake": "Wake up now",
+      "open_log": "Open its log"
+    },
+    "wakes": {
+      "title": "Recent wake-ups",
+      "none": "It has not woken up yet."
+    },
+    "errors": {
+      "exists": "This workspace already has an assistant. There can be only one.",
+      "exists_named": "This workspace already has one: {name}.",
+      "load_failed": "The assistant did not load.",
+      "runs_range": "A whole number from 0 to {max}.",
+      "msgs_range": "A whole number from 0 to {max}.",
+      "answers_range": "A whole number from 0 to {max}.",
+      "save_failed": "Could not save: {error}",
+      "busy": "It is already awake. Try again when it finishes.",
+      "wake_failed": "Could not wake it up: {error}",
+      "quiet_both": "Set both hours, or leave both empty."
+    },
+    "toasts": {
+      "saved": "Assistant settings saved.",
+      "notes_saved": "Notes saved.",
+      "woke": "Waking it up. Follow it in its log."
+    },
+    "quiet_start": "Quiet from",
+    "quiet_end": "Quiet until",
+    "quiet_help": "In these hours it does not write to you; what it has to say waits. Empty is never.",
+    "quiet_zone": "Time zone: {zone}.",
+    "goals": {
+      "title": "Ideas",
+      "none": "No ideas yet. Tell it one in its chat and it takes it from start to finish.",
+      "load_failed": "The ideas did not load."
+    }
+  },
+  "tester": {
+    "title": "Tester",
+    "hint": "A tester tests with a browser wherever it runs (a column, a chat, a case in Tests): it works out what to test and judges the result, and the executor below can make the clicks.",
+    "on": "It is a tester",
+    "on_hint": "It gets the browser in every stage and chat it runs in, and is offered when a case is created. Once any agent is marked, only the marked ones are offered.",
+    "chat_ok": "Works in the Chat stage",
+    "chat_missing": "It lacks the Chat stage, where recording happens",
+    "prompt_ok": "Has a prompt for Chat",
+    "prompt_missing": "It lacks a prompt for Chat",
+    "prompt_go": "Write the prompt",
+    "browser_ok": "The browser connects by itself in every stage and chat",
+    "executor_hint": "Makes the clicks in each run of this agent. In Tests, the first case of a project starts with this; after that, the last choice is remembered.",
+    "kind_locked": "A tester-kind agent is always a tester"
+  },
+  "categories": {
+    "button": "Categories",
+    "button_hint": "Group the agents list into categories of your own",
+    "field": "Category",
+    "menu_label": "Move to category",
+    "none": "No category",
+    "manage": "Manage categories…",
+    "title": "Agent categories",
+    "lede": "They only order this list: an agent works the same in any category. Rename one by editing its name.",
+    "new_label": "New category",
+    "new_placeholder": "Development, Review, Tests…",
+    "add": "Add",
+    "name_label": "Category name",
+    "count": {
+      "one": "{count} agent",
+      "other": "{count} agents"
+    },
+    "move_up": "Move up",
+    "move_down": "Move down",
+    "delete": "Delete category",
+    "delete_title": "Delete \"{name}\"?",
+    "delete_message": "Its agents stay, with no category.",
+    "empty": "No categories yet. Add the first one below.",
+    "errors": {
+      "save_failed": "Could not save the category: {error}",
+      "name_required": "Write a name."
+    }
   }
 }

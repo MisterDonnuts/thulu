@@ -305,7 +305,6 @@ export function createScanner(source) {
         const ctx = context(node);
         const ignored = isIgnored(lines, at);
         if (ctx === "key" || keyLiteral(file, line, text)) {
-          // checked as a key
         } else if (ctx !== "skip" && !ignored) {
           const attr = hasTextAttr(text);
           if (attr)

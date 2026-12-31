@@ -106,13 +106,13 @@ func TestBrowserSidecarShape(t *testing.T) {
 	}
 
 	res := b.Resources
-	if q := res.Requests[corev1.ResourceCPU]; q.String() != "500m" {
+	if q := res.Requests[corev1.ResourceCPU]; q.String() != "100m" {
 		t.Errorf("cpu request %s", q.String())
 	}
-	if q := res.Requests[corev1.ResourceMemory]; q.String() != "1Gi" {
+	if q := res.Requests[corev1.ResourceMemory]; q.String() != "256Mi" {
 		t.Errorf("memory request %s", q.String())
 	}
-	if q := res.Limits[corev1.ResourceCPU]; q.String() != "1" {
+	if q := res.Limits[corev1.ResourceCPU]; q.String() != "2" {
 		t.Errorf("cpu limit %s", q.String())
 	}
 	if q := res.Limits[corev1.ResourceMemory]; q.String() != "1536Mi" {

@@ -76,6 +76,7 @@ func (d *Dispatcher) RecordRunnerReport(ctx context.Context, taskID string, rep 
 	case runner.StopDaemonLost:
 		d.systemComment(ctx, taskID, NoteOf("task.comments.runner_stopped_daemon_lost", "runner", rep.Runner))
 	}
+	d.recordRunnerCut(ctx, taskID, rep)
 	for _, w := range rep.Warnings {
 		logx.Warn(d.store.RecordEvent(ctx, taskID, EventRunnerWarning, rep.RunID, "runner:"+rep.Runner,
 			NoteOf("task.comments.runner_warning", "runner", rep.Runner, "warning", w).Text(),

@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { localized } from "./activity";
 import { personName } from "./person";
+import { blockLabel, type BlockInfo } from "./task-detail";
 import type { AvatarKind } from "./ui/avatar";
 
 export interface HistoryCtx {
@@ -62,8 +63,6 @@ function credentialBlockedText(faults: unknown): string {
   }
 }
 
-// Causes from internal/task/stage_skips.go SkipCause*. The daemon writes a system cause's reason in
-// its own language, so those lines come from the cause alone.
 function skipRemovedText(p: Record<string, unknown>, stage: string): string {
   const who = historyActor(str(p.by));
   const reason = str(p.reason);
@@ -113,6 +112,25 @@ export function auditChecksText(checks: unknown): string {
     .join(", ");
 }
 
+function verdictText(p: Record<string, unknown>, ctx: HistoryCtx): string {
+  const v = str(p.verdict);
+  if (v === "kick_back")
+    return str(p.kick_back_to)
+      ? t("lib.history.verdict.kick_back_to", { stage: ctx.stageLabel(str(p.kick_back_to)) })
+      : t("lib.history.verdict.kick_back");
+  return VERDICT[v] ? t(VERDICT[v]) : "";
+}
+
+export function mergedText(p: Record<string, unknown>): string {
+  const commit = (str(p.commit) || str(p.merge_sha)).slice(0, 7);
+  const branch = str(p.branch) || str(p.pr_url);
+  const target = str(p.target) || str(p.base);
+  if (!branch || !target) return "";
+  return commit
+    ? t("lib.activity.sys.merged", { branch, target, commit })
+    : t("lib.activity.sys.merged_nocommit", { branch, target });
+}
+
 export function historyText(
   e: { kind: string; payload?: Record<string, unknown> | null },
   ctx: HistoryCtx,
@@ -151,14 +169,28 @@ export function historyText(
         return t("lib.history.finished.failed", { stage: where, code: exit });
       return t("lib.history.finished.done", { stage: where });
     }
-    case "auditor_verdict": {
-      const v = str(p.verdict);
-      if (v === "kick_back")
-        return str(p.kick_back_to)
-          ? t("lib.history.verdict.kick_back_to", { stage: stage(p.kick_back_to) })
-          : t("lib.history.verdict.kick_back");
-      return VERDICT[v] ? t(VERDICT[v]) : "";
+    case "auditor_verdict":
+      return verdictText(p, ctx);
+    case "stage_verdict": {
+      const verdict = verdictText(p, ctx);
+      return verdict && str(p.stage)
+        ? t("lib.history.agent_verdict", { stage: stage(p.stage), verdict })
+        : verdict;
     }
+    case "kick_back_limit":
+      if (!str(p.from) || !str(p.to)) return "";
+      return t("lib.history.kick_back_limit", {
+        from: stage(p.from),
+        to: stage(p.to),
+        count: Number(p.count) || 0,
+        max: Number(p.max) || 0,
+      });
+    case "task_blocked":
+      return str(p.cause) ? blockLabel(p as unknown as BlockInfo) : "";
+    case "resources_released":
+      return str(p.stage) ? t("lib.history.released", { stage: stage(p.stage) }) : "";
+    case "branch_merged":
+      return mergedText(p);
     case "auditor_skipped":
       if (!str(p.agent) || !str(p.stage)) return "";
       return t("lib.history.auditor_skipped", {

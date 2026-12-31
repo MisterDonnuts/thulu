@@ -9,7 +9,7 @@ import {
   casePageHTML,
   causeText,
   headHTML,
-  metaLineHTML,
+  caseMetaHTML,
   moreEntries,
   notFoundHTML,
   originHTML,
@@ -98,6 +98,9 @@ describe("case page band", () => {
     expect(b.actionsHTML).toContain("See the environment");
     expect(b.actionsHTML).toContain("Run again");
     expect(causeText("weird")).toBe("the runner failed");
+    expect(causeText("not_applicable")).toBe(
+      "a shared flow does not apply in this environment or account",
+    );
   });
 
   it("calls a flaky case flaky", () => {
@@ -113,7 +116,7 @@ describe("case page band", () => {
     expect(b.actionsHTML ?? "").not.toContain("Run now");
     const html = casePageHTML(view({ envId: "e2", data: casePage({ selected: null }) }), 0);
     expect(text(html)).not.toContain("not reached");
-    expect(html).not.toContain("tp-st-off");
+    expect(html).not.toContain('data-state="pending"');
   });
 
   it("shows a case that never ran", () => {
@@ -136,16 +139,16 @@ describe("case page parts", () => {
   });
 
   it("writes the meta line with the collections token", () => {
-    const html = metaLineHTML(view());
+    const html = caseMetaHTML(view());
     expect(text(html)).toContain("Runs on Staging and Production");
     expect(html).toContain("token-sm");
     expect(text(html)).toContain("Smoke and Nightly");
     expect(text(html)).toContain("QA_EMAIL, QA_PASSWORD");
     const none = casePage({ secrets_used: [], collections: [] });
-    expect(text(metaLineHTML(view({ data: none })))).toContain(
+    expect(text(caseMetaHTML(view({ data: none })))).toContain(
       "Account: None: tests without signing in",
     );
-    expect(text(metaLineHTML(view({ data: none })))).toContain("none");
+    expect(text(caseMetaHTML(view({ data: none })))).toContain("none");
   });
 
   it("offers to record a case without a take, and to record again one with it", () => {
@@ -164,7 +167,7 @@ describe("case page parts", () => {
     const html = resultBarHTML(view());
     expect(html).toContain('data-tp-env="e2"');
     expect(html).toContain('data-tp-run="r9"');
-    expect(html).toMatch(/data-tp-run="r9"[^>]*aria-pressed="true"/);
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-tp-run="r9"/);
     const one = casePage();
     one.results = [one.results[0]];
     expect(text(resultBarHTML(view({ data: one })))).toContain("Runs only on Staging");
@@ -192,12 +195,12 @@ describe("case page parts", () => {
 
   it("draws steps with checks, the failed box and a not-reached check", () => {
     const html = casePageHTML(view(), 1);
-    expect(html).toContain("tp-st-on");
+    expect(html).toContain('aria-current="step"');
     expect(text(html)).toContain("Expected Signed in on 4242");
     expect(text(html)).toContain("Saw Login button shown");
     expect(text(html)).toContain("not reached");
     expect(text(html)).toContain("2.4 s of waiting cut");
-    expect(html).toContain("tp-player");
+    expect(html).toContain("data-tp-player");
     expect(text(html)).toContain("27 page errors");
   });
 

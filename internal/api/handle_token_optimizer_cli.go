@@ -65,7 +65,6 @@ func (s *Server) handleTokenOptimizerPrepare(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	row.Provider, row.Status = tokenopt.ProviderClaudeCode, usage.DelegationStarted
-	// Unlike recordDelegation, a failed write is answered: finish needs the row.
 	if err := s.usageStore.AddDelegation(ctx, row); err != nil {
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
@@ -88,7 +87,6 @@ type finishRequest struct {
 	DurationMs    int64   `json:"duration_ms"`
 }
 
-// Only a catalog key, never a message or output that could carry file contents.
 const maxFinishErrorCode = 128
 
 func (f *finishRequest) validate() error {
@@ -134,8 +132,6 @@ func validErrorCode(code string) bool {
 	return true
 }
 
-// Only the preparing run may close the row, once. No policy check on purpose: the call was paid for
-// regardless.
 func (s *Server) handleTokenOptimizerFinish(w http.ResponseWriter, r *http.Request) {
 	scope, _, ok := s.delegatingRun(w, r)
 	if !ok {

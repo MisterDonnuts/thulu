@@ -1,0 +1,73 @@
+{
+  "title": "Learning",
+  "subtitle": "Lessons the curator drew from closed tasks. Nothing reaches the agents until a person approves it.",
+  "off": {
+    "title": "Learning is off in this workspace",
+    "body": "Agents can mark lessons, but nobody reviews closed tasks until an admin turns it on.",
+    "link": "Turn it on in Settings › Learning"
+  },
+  "task": {
+    "title": "Signals of the task",
+    "signals": "Signals",
+    "reviews": "Reviews",
+    "lede": "Task {task}: score {score}. A review runs when the score reaches the threshold or an agent marked a lesson."
+  },
+  "list": {
+    "title": "Proposals",
+    "filter": "Show"
+  },
+  "detail": {
+    "title": "Proposal",
+    "pick": "Pick a proposal to read it.",
+    "text": "Text to apply",
+    "tasks": {
+      "one": "from {count} task",
+      "other": "from {count} tasks"
+    },
+    "decided": "{status} by {by} on {at}",
+    "recurred": {
+      "one": "The trouble came back in {count} task since.",
+      "other": "The trouble came back in {count} tasks since."
+    },
+    "manual": "Approving records that you carry it over by hand: Thulu does not change this target.",
+    "approve": "Approve and apply",
+    "approve_manual": "Mark as done",
+    "reject": "Reject",
+    "why": "Why",
+    "evidence": "Evidence",
+    "recurred_none": "The trouble did not come back since."
+  },
+  "reject": {
+    "title": "Reject this proposal?",
+    "body": "The curator reads your reason and stops proposing the same lesson.",
+    "reason": "Reason"
+  },
+  "toasts": {
+    "applied": "Approved and applied",
+    "approved": "Marked as done",
+    "rejected": "Rejected",
+    "held": "Waiting for the person to confirm in the chat"
+  },
+  "stats": {
+    "pending": "pending",
+    "title": "How it is going",
+    "intro": "Acceptance tells which kinds of lessons are worth reviewing. A low rate for a signal means its lessons are noise here.",
+    "by_target": "By where it goes",
+    "by_signal": "By signal",
+    "acceptance": "{pct} accepted of {count} decided",
+    "month_cost": "{cost} this month",
+    "conventions": {
+      "one": "{count} proposal is a team convention: worth writing down where people read it.",
+      "other": "{count} proposals are team conventions: worth writing down where people read them."
+    },
+    "col": {
+      "where": "Where",
+      "signal": "Signal"
+    }
+  },
+  "errors": {
+    "proposals_failed": "The proposals did not load.",
+    "stats_failed": "The numbers did not load.",
+    "task_failed": "The signals of the task did not load."
+  }
+}

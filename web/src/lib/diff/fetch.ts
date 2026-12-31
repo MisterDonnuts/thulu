@@ -1,6 +1,3 @@
-// lib/api.ts has no ETag support, so this talks to fetch directly and retries a 401 once the way
-// api.ts does.
-
 import { ApiError } from "../api";
 import { apiBase, recoverFromUnauthorized } from "../auth";
 import type { DiffResponse } from "./model";
@@ -51,7 +48,7 @@ export async function fetchDiff(
       const e = body as { error?: string; message?: string };
       msg = e.error ?? e.message ?? msg;
     } catch {
-      // The body may not be JSON.
+      msg = `HTTP ${resp.status}`;
     }
     throw new ApiError(resp.status, msg, body);
   }
@@ -77,7 +74,6 @@ export class DiffCache {
     const res = await this.fetcher(taskId, q, kept?.etag);
     if (res.status === 304 && kept) return kept.body;
     if (res.status === 304) {
-      // A 304 for a body this page never kept (another tab's ETag): ask again without it.
       const fresh = await this.fetcher(taskId, q);
       if (fresh.status === 304) throw new ApiError(304, "HTTP 304");
       this.entries.set(key, { etag: fresh.etag, body: fresh.body });

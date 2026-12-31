@@ -12,22 +12,13 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/browserrun"
 )
 
-// The NetworkPolicy controller programs a new pod's IP asynchronously, and until
-// then the daemon's port refuses the pod: wait-network must run before every other
-// init container and sidecar.
 const waitNetworkContainerName = "wait-network"
 
-// ExitNetworkClosed is the wait-network exit code the dispatcher maps to a NetworkPolicy run-failure
-// hint.
+// ExitNetworkClosed is the exit code of wait-network.
 const ExitNetworkClosed = 94
 
-// Far beyond the few seconds kube-router takes; reaching it means the policy is wrong, not slow.
 const waitNetworkSeconds = 60
 
-// curl exit 6 (DNS), 7 (refused), or 28 with no connect time mean no TCP connection; any other
-// result, HTTP or TLS errors included, means the daemon is reachable.
-// An image without curl skips the wait rather than block the pod.
-//
 //i18n:ignore shell script; its lines go to the container log, which stays in English
 const waitNetworkScript = `limit=$1
 url="${OCTOPUS_API%/}/health/live"

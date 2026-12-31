@@ -21,8 +21,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/project"
 )
 
-// /git/ bypasses the env-API-key gate (see buildHandler) because git sends Basic auth; gitAuthorize
-// enforces a task-scoped token on every request.
 func (s *Server) registerGitRoutes(mux *http.ServeMux) {
 	if s.authStore == nil || s.taskStore == nil || s.projectStore == nil {
 		return
@@ -37,9 +35,6 @@ func (s *Server) registerGitRoutes(mux *http.ServeMux) {
 	log.Printf("[git] %s", i18n.Log("api.git.log.transport_mounted", "path", "/git/"))
 }
 
-// Every task of a project shares this repo and git-http-backend applies any ref update sent: refuse
-// unless every command updates the task's own branch. Deletes refused, force-push allowed. Not a
-// pre-receive hook: it would live in a repo the agent can push into.
 func (s *Server) guardGitPush(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		repoPath, isPush := strings.CutSuffix(r.URL.Path, "/git-receive-pack")
@@ -53,8 +48,6 @@ func (s *Server) guardGitPush(next http.Handler) http.Handler {
 			return
 		}
 		repoPath = strings.Trim(repoPath, "/")
-		// Pass unauthorized requests through so the transport sends the Basic challenge git needs
-		// to retry with credentials.
 		scope, ok := gitAuthorize(s.lookupKeyScope, r, repoPath)
 		if !ok {
 			next.ServeHTTP(w, r)
@@ -83,8 +76,6 @@ func (s *Server) guardGitPush(next http.Handler) http.Handler {
 	})
 }
 
-// Includes the result branch result-push.sh pushes to in Kubernetes mode, named after the sandbox
-// root (a subtask pushes to its parent's).
 func (s *Server) gitPushableRefs(ctx context.Context, taskID string) []string {
 	refs := []string{
 		"refs/heads/" + project.TaskBranchName(taskID),

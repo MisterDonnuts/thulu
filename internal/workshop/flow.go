@@ -44,7 +44,6 @@ type FlowStage struct {
 	RequiredApprovals []FlowApproval    `json:"required_approvals,omitempty"`
 }
 
-// Not types.ApprovalRequirement: its UnmarshalJSON would swallow the labels.
 type FlowApproval struct {
 	Key            string            `json:"key"`
 	Label          string            `json:"label"`

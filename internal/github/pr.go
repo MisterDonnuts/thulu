@@ -81,8 +81,6 @@ func OpenPR(ctx context.Context, token string, req OpenPRReq) (*OpenPRResp, erro
 	return nil, parsePRError(resp.StatusCode, respBody)
 }
 
-// GitHub answers 422 both when the PR exists and when head has no commits beyond base; both map to
-// ErrAlreadyExists.
 func parsePRError(status int, body []byte) error {
 	var apiErr struct {
 		Message string `json:"message"`
@@ -116,11 +114,8 @@ func parsePRError(status int, body []byte) error {
 
 var ErrAlreadyExists error = apperr.Conflict("github.errors.pr_already_exists")
 
-// Private repositories on some plans take no drafts; the caller opens a regular pull request.
 var ErrDraftUnsupported error = apperr.Unprocessable("github.errors.draft_unsupported")
 
-// GitHub's 422 never says which PR exists. The head filter wants owner:branch; only same-repo heads,
-// since task branches go to the project's own remote.
 func FindPRByHead(ctx context.Context, token, owner, repo, head string) (*OpenPRResp, error) {
 	if token == "" {
 		return nil, apperr.Invalid("github.errors.token_required")
@@ -161,8 +156,6 @@ func FindPRByHead(ctx context.Context, token, owner, repo, head string) (*OpenPR
 	return &out[0], nil
 }
 
-// Owner and repo come from a project's repo_url; path-escape so a '/' or '?' cannot retarget the
-// API path.
 func reposURL(owner, repo string) string {
 	return githubcfg.APIURL() + "/repos/" + url.PathEscape(owner) + "/" + url.PathEscape(repo)
 }
@@ -190,7 +183,6 @@ func ParseRemote(remote string) (owner, repo string, ok bool) {
 	return splitOwnerRepo(strings.Trim(u.Path, "/"))
 }
 
-// Strict on purpose: only an exact PR URL on the configured GitHub host is trusted.
 func ParsePRURL(raw string) (owner, repo string, number int, ok bool) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil ||

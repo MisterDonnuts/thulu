@@ -14,8 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/usage"
 )
 
-// Match the full id, not a prefix: K8s run ids ("refiner-task-<id>-<stage>-<ts>") collapse to the
-// agent name under a prefix match and return another run's log.
 func findLogFileByContainerID(dataDir, containerID string) string {
 	if len(containerID) < 8 {
 		return ""
@@ -84,8 +82,6 @@ func (s *Server) sessionForCaller(w http.ResponseWriter, r *http.Request, id str
 
 var errSessionNotFound error = apperr.NotFound("api.usage.errors.session_not_found")
 
-// A run no session or live runtime can place is visible only to unrestricted callers: otherwise
-// anyone guessing a pod name gets a live transcript.
 func (s *Server) runForCaller(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := r.PathValue("id")
 	wid, unrestricted := s.callerWorkspace(r)
@@ -96,8 +92,6 @@ func (s *Server) runForCaller(w http.ResponseWriter, r *http.Request) (string, b
 	return "", false
 }
 
-// Wired as the usage store's WorkspaceResolver: "" leaves the session invisible to scoped callers,
-// so both task and project are tried.
 func (s *Server) sessionWorkspace(ctx context.Context, taskID, projectID string) string {
 	if wid := s.taskWorkspace(ctx, taskID); wid != "" {
 		return wid
@@ -121,11 +115,8 @@ func (s *Server) taskWorkspace(ctx context.Context, taskID string) string {
 	return t.WorkspaceID
 }
 
-// The event hub's topic resolver calls this with no request deadline to borrow.
 const runWorkspaceLookup = 5 * time.Second
 
-// Pod labels are DNS-1123 sanitized: trust the label's workspace only after the task lookup misses,
-// so a rewritten id resolves to nothing rather than a near match.
 func (s *Server) runWorkspace(ctx context.Context, id string) string {
 	if sess := s.usageStore.Get(ctx, id); sess != nil && sess.WorkspaceID != "" {
 		return sess.WorkspaceID

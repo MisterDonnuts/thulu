@@ -174,8 +174,6 @@ func (s *Server) hasAgentSource() bool {
 	return s.agentSource != nil || s.agentStore != nil || s.agentCatalog != nil
 }
 
-// The engine renders templates only in text fields; boards, stages, agents, projects and
-// environments are used as written, so a "{{ }}" there would only fail at run time.
 func literalRef(field, v string) error {
 	if strings.Contains(v, "{{") {
 		return apperr.Invalid("api.automations.errors.ref_templated", "field", field, "value", v)

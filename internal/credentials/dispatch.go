@@ -7,9 +7,6 @@ import (
 	"strings"
 )
 
-// The gate runs the same Authorize as tool calls so the two cannot disagree. Only expired/invalid
-// block; disabling a credential is the operator's way to run without it, so it must never block.
-
 type Fault struct {
 	CredentialID string   `json:"credential_id"`
 	Name         string   `json:"name"`
@@ -26,11 +23,8 @@ func (f Fault) String() string {
 }
 
 type DispatchRequest struct {
-	// Must be built exactly as the runtime builds it, or the gate and enforcement disagree.
-	Reach Reach
-	Stage string
-	// Same format as thulu.mcp.default.<stage>; nil means the stage is not narrowed. Honoring
-	// suffixes keeps the gate from blocking on tools the agent never gets.
+	Reach      Reach
+	Stage      string
 	MCPEntries []string
 }
 
@@ -92,8 +86,6 @@ func blocksDispatch(r Reason) bool {
 	return r == ReasonExpired || r == ReasonInvalid
 }
 
-// A suffix is a tool list only if every segment is a cataloged tool of that server; otherwise it is
-// a scope (e.g. `write`) and the whole server stays in play. When in doubt, include.
 func (a *Authorizer) stageFilter(entries []string) func(server, tool string) bool {
 	if entries == nil {
 		return func(string, string) bool { return true }

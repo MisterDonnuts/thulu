@@ -21,13 +21,10 @@ import (
 
 var Names = []string{"thulu", "octopus"}
 
-// A copy that sees it prints its version and nothing else, so two copies never probe each other in
-// turn.
 const ProbeEnv = "OCTOPUS_VERSION_PROBE"
 
 const moduleOwner = "github.com/MisterDonnuts/"
 
-// Reads the Go build info: another tool may be called octopus too.
 func IsThulu(path string) bool {
 	bi, err := buildinfo.ReadFile(path)
 	if err != nil {
@@ -69,9 +66,6 @@ func Resolve(path string) string {
 	return path
 }
 
-// Written next to dst and renamed over it: the new inode lets a running process keep the old file,
-// and macOS does not kill the new one for a code signature cached on the old inode, as it does
-// after a cp over a signed binary.
 func Replace(src, dst string) error {
 	resolved := Resolve(src)
 	body, err := safepath.ReadFile(filepath.Dir(resolved), filepath.Base(resolved))

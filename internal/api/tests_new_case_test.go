@@ -380,3 +380,16 @@ func TestNewCaseDiscard(t *testing.T) {
 		t.Error("the chat survived Descartar")
 	}
 }
+
+func TestNewCaseBriefKeepsTheWholeText(t *testing.T) {
+	rig := newNewCaseRig(t)
+	what := "Buy tools.\n" + strings.Repeat("check that the cart lists the product with its quantity. ", 30)
+	created := rig.create(t, what)
+	msgs, err := rig.srv.chatSvc.Store().ListMessages(t.Context(), created.Recording.ChatID, 10, "")
+	if err != nil || len(msgs) == 0 {
+		t.Fatalf("brief: %v %v", msgs, err)
+	}
+	if got := msgs[0].Metadata["what"]; got != strings.TrimSpace(what) {
+		t.Errorf("the brief's what has %d runes, want all %d", len([]rune(got)), len([]rune(strings.TrimSpace(what))))
+	}
+}

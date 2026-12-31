@@ -7,12 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/workloadid"
 )
 
-// The /.well-known documents are public: the provider fetches them with no Thulu credential. They
-// hold public keys only.
-
-// Must stay well under workloadid.RotationLead, how long a rotated-in key is published before it
-// signs.
-//
 //i18n:ignore HTTP header value, not a message
 const issuerCacheControl = "public, max-age=300"
 

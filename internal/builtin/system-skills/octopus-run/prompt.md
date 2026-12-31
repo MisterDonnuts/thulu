@@ -143,6 +143,22 @@ question whose default contradicts the decision, and never leave as
   nobody took yet: never for what an answer or an earlier approval decided,
   and never twice for the same key (check the brief's approvals).
 
+## Project knowledge and lessons
+
+The brief's "Project knowledge" section holds the rules people wrote for
+the project; follow them. It also lists the project's documents: load one
+(`project-<project>-<doc>` as a skill, or the file the brief names) when
+the work touches its subject. `project_rules_get` and `project_doc_get`
+read them again.
+
+When you learn something the next agent on this project would need and
+nothing you read says it, mark it with `learning_mark`: a command that
+needs a flag, a file that must not be edited, how to seed a database, a
+tool that behaves differently than its docs say. Mark it when you learn
+it, not at the end. Never mark what this task fixed, a guess, or what the
+knowledge already says; at most 3 marks a run. A person reviews every
+lesson before agents read it. You cannot edit the knowledge yourself.
+
 ## Git and PRs
 
 - Reading with git works: `status`, `diff`, `log`, `blame`.

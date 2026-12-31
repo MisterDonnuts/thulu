@@ -11,9 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Idempotent through the finish event postStageRun writes. The Kubernetes janitor re-runs it before
-// every sweep, which is safe only because the kube launcher's scan leaves out pods a live exit
-// watch still owns.
 func (d *Dispatcher) Reconcile(ctx context.Context) {
 	d.reconcileMu.Lock()
 	defer d.reconcileMu.Unlock()
@@ -82,8 +79,6 @@ func (d *Dispatcher) replayOrphan(ctx context.Context, e ExitedTaskAgent, taskID
 	return reconcileProcessed
 }
 
-// The Kubernetes janitor deletes a terminated agent pod only when this holds, so a pod whose exit a
-// restart lost survives until Reconcile replays it.
 func (d *Dispatcher) ExitSettled(ctx context.Context, instanceID string) bool {
 	if taskID, _, ok := parseTaskInstanceID(instanceID); ok {
 		return d.store.HasFinishEventForInstance(ctx, instanceID) || d.taskGone(ctx, taskID)
@@ -179,14 +174,20 @@ func parseTaskInstanceID(instanceID string) (taskID string, stage Stage, ok bool
 	return parseStageInstanceID(instanceID, "-task-")
 }
 
-// Must match the instance ids launchStage and the auditor launch mint.
+func RanInStage(instanceID string, stage Stage) bool {
+	_, ran, ok := parseTaskInstanceID(instanceID)
+	if !ok {
+		_, ran, ok = parseAuditInstanceID(instanceID)
+	}
+	return ok && ran == stage
+}
+
 func parseStageInstanceID(instanceID, anchor string) (taskID string, stage Stage, ok bool) {
 	idx := strings.LastIndex(instanceID, anchor)
 	if idx < 0 {
 		return "", "", false
 	}
 	tail := instanceID[idx+len(anchor):]
-	// taskID has no hyphens (hex-generated), so split from the right.
 	lastDash := strings.LastIndex(tail, "-")
 	if lastDash < 0 {
 		return "", "", false
@@ -202,8 +203,6 @@ func parseStageInstanceID(instanceID, anchor string) (taskID string, stage Stage
 	}
 	stageStr := rest[stageDash+1:]
 	taskID = rest[:stageDash]
-	// Shape-only, not registry membership: a run whose stage was deleted mid-flight must still
-	// reconcile its artifacts and commit.
 	if taskID == "" || strings.Contains(taskID, "-") || !types.ValidStageID(stageStr) {
 		return "", "", false
 	}

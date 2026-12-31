@@ -18,10 +18,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/netguard"
 )
 
-// A node's public IP is outside the private ranges, so open egress on 443 would
-// reach its host-network listeners: node addresses are excluded from the world
-// rule and fed to netguard.
-
 const nodeListTimeout = 10 * time.Second
 
 const netguardSource = "kubernetes-nodes"
@@ -32,8 +28,7 @@ type nodeAddrCache struct {
 	failing bool
 }
 
-// RefreshNodeAddrs reloads the node addresses, keeping the last good set on a failed listing so the
-// nodes stay closed to tenant pods.
+// RefreshNodeAddrs keeps the last good set when listing fails, so nodes stay closed to tenant pods.
 func (r *Runtime) RefreshNodeAddrs(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, nodeListTimeout)
 	defer cancel()

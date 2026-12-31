@@ -70,7 +70,6 @@ func procCwds(ctx context.Context, pids []int) map[int]string {
 	}
 	args := []string{"-a", "-d", "cwd", "-Fn", "-p", strings.Join(list, ",")}
 	out, err := exec.CommandContext(ctx, "lsof", args...).Output() //nolint:gosec // G204: fixed flags and numeric pids
-	// lsof exits 1 when one of the pids is gone; its output still holds for the rest.
 	if err != nil && len(out) == 0 {
 		return nil
 	}

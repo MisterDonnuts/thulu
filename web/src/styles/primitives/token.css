@@ -1,3 +1,8 @@
+.token-line {
+  color: var(--fg);
+  font-size: var(--t-md);
+  line-height: 2;
+}
 .token-wrap {
   position: relative;
   display: inline-block;
@@ -63,6 +68,7 @@
   color: var(--fg-2);
   cursor: default;
 }
+.token:not([aria-haspopup])::after,
 .token:disabled::after {
   display: none;
 }

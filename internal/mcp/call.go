@@ -48,7 +48,6 @@ func (c *Caller) Call(ctx context.Context, sseURL, tool string, args map[string]
 	if err != nil {
 		return nil, apperr.Wrap(err, "mcp.errors.call_connect")
 	}
-	// Close, never drain: an SSE stream has no end.
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, apperr.New("mcp.errors.call_sse_status", "status", resp.StatusCode)
@@ -86,7 +85,6 @@ func (c *Caller) Call(ctx context.Context, sseURL, tool string, args map[string]
 	if err := json.Unmarshal(raw, &result); err != nil {
 		return nil, apperr.Wrap(err, "mcp.errors.call_decode_result")
 	}
-	// MCP reports tool failure inside a successful JSON-RPC response (isError).
 	if failed, ok := result["isError"].(bool); ok && failed {
 		return result, &ToolError{Tool: tool, Message: firstText(result)}
 	}

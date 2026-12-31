@@ -15,9 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/sandbox/sandboxid"
 )
 
-// The prewarm job and the images' /etc/profile.d/octopus-cache.sh rely on these paths and env; that
-// hook re-prepends the mise shims to PATH because Debian's /etc/profile resets it in a login shell.
-
 const (
 	CacheMountPath     = "/cache"
 	CacheSnapshotsPath = CacheMountPath + "/snapshots"
@@ -28,11 +25,8 @@ const (
 	cacheVolumeName       = "cache"
 )
 
-// The cache env replaces PATH, so this must repeat the sandbox images' base PATH.
 const sandboxBasePath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-// MISE_TRUSTED_CONFIG_PATHS: the sandbox runs project code anyway, and an untrusted mise.toml would
-// block every command on a prompt nobody can answer.
 func cacheEnv() [][2]string {
 	return [][2]string{
 		{CacheDirEnv, CacheMountPath},
@@ -132,7 +126,6 @@ func RemoveCacheVolumes(ctx context.Context, api CacheVolumeAPI, workspaceID str
 	if cache == "" {
 		return nil
 	}
-	// The snapshots volume first: it is mounted inside the cache one.
 	for _, name := range []string{snapshots, cache} {
 		err := api.VolumeRemove(ctx, name, false)
 		if err != nil && !errdefs.IsNotFound(err) {

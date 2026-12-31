@@ -6,8 +6,7 @@ import {
   advisoriesHTML,
   checkErrorSummary,
   commandHTML,
-  historyColumns,
-  historyRowsHTML,
+  historyEntry,
   lastErrorHTML,
   noReleasesLine,
   packageButtons,
@@ -286,70 +285,56 @@ describe("versionsRowsHTML", () => {
   });
 });
 
-describe("historyRowsHTML", () => {
-  it("escapes the reported detail", () => {
-    const html = historyRowsHTML([
-      {
-        at: "2026-10-01T12:00:00Z",
-        kind: "system.update_reported",
-        from: "0.2.0",
-        to: "0.3.0",
-        result: "rolled_back",
-        operator: "ops@host",
-        detail: "<b>x</b>",
-        actor: "deploy key",
-      },
-    ]);
-    expect(html).toContain("&lt;b&gt;x&lt;/b&gt;");
-    expect(html).toContain("rolled back");
-    expect(html).toContain("ops@host");
-  });
-
-  it("shows the reported detail as a capped log, red when the run failed", () => {
-    const row = (result: string) =>
-      historyRowsHTML([
-        {
-          at: "2026-10-01T12:00:00Z",
-          kind: "system.update_reported",
-          from: "0.2.0",
-          to: "0.3.0",
-          result,
-          detail: "line one\nline two",
-          actor: "deploy key",
-        },
-      ]);
+describe("historyEntry", () => {
+  const report = (over: Partial<UpdateHistoryEntry> = {}) =>
+    historyEntry({
+      at: "2026-10-01T12:00:00Z",
+      kind: "system.update_reported",
+      from: "0.2.0",
+      to: "0.3.0",
+      result: "ok",
+      actor: "deploy key",
+      ...over,
+    });
+  const body = (html: string | undefined) => {
     const tpl = document.createElement("template");
-    tpl.innerHTML = `<table><tbody>${row("failed")}</tbody></table>`;
-    const log = tpl.content.querySelector(".upd-detail");
-    expect(log?.className).toBe(
-      "code-block code-block-multi code-block-wrap code-block-h-sm code-block-danger upd-detail",
-    );
-    expect(log?.querySelector("pre")?.textContent).toBe("line one\nline two");
-    tpl.innerHTML = `<table><tbody>${row("ok")}</tbody></table>`;
-    expect(tpl.content.querySelector(".upd-detail")?.className).not.toContain("danger");
+    tpl.innerHTML = html ?? "";
+    return tpl.content;
+  };
+
+  it("tells the versions, the result, who ran it and the image, all escaped", () => {
+    const e = report({
+      result: "rolled_back",
+      operator: "ops@host",
+      detail: "<b>x</b>",
+      image: "registry/<thulu>:0.3.0",
+    });
+    expect(e.titleHTML).toContain("0.2.0 → 0.3.0");
+    expect(e.badgeHTML).toContain("rolled back");
+    expect(e.meta).toBe("ops@host (deploy key)");
+    expect(e.bodyHTML).toContain("&lt;b&gt;x&lt;/b&gt;");
+    expect(e.bodyHTML).toContain("registry/&lt;thulu&gt;:0.3.0");
   });
 
-  it("names the first start instead of an unknown version, and a good run in words", () => {
-    const html = historyRowsHTML([
-      {
-        at: "2026-10-01T12:00:00Z",
-        kind: "system.version_changed",
-        from: "",
-        to: "dev",
-        actor: "system",
-      },
-      {
-        at: "2026-10-02T12:00:00Z",
-        kind: "system.update_reported",
-        from: "dev",
-        to: "0.3.0",
-        result: "ok",
-        actor: "deploy key",
-      },
-    ]);
-    expect(html).not.toContain("?");
-    expect(html).toContain("first start</span> → dev");
-    expect(html).toContain(">succeeded<");
+  it("opens to the whole detail in a capped block, red when the run failed", () => {
+    const failed = body(report({ result: "failed", detail: "line one\nline two" }).bodyHTML);
+    const block = failed.querySelector(".code-block");
+    expect(block?.classList).toContain("code-block-h-sm");
+    expect(block?.classList).toContain("code-block-danger");
+    expect(block?.querySelector("pre")?.textContent).toBe("line one\nline two");
+    const good = body(report({ detail: "line one" }).bodyHTML);
+    expect(good.querySelector(".code-block-danger")).toBeNull();
+  });
+
+  it("has nothing to open without a detail or an image", () => {
+    expect(report().bodyHTML).toBeUndefined();
+    expect(report().badgeHTML).toContain("succeeded");
+  });
+
+  it("names the first start instead of an unknown version", () => {
+    const e = report({ kind: "system.version_changed", from: "", to: "dev", result: undefined });
+    expect(e.title).toContain("first start → dev");
+    expect(e.badgeHTML).toBeUndefined();
   });
 });
 
@@ -468,37 +453,6 @@ describe("unreportedChanges", () => {
 describe("update tables", () => {
   it("mark the column with a command or a log to take a stacked card's whole width", () => {
     expect(versionsColumns().map((c) => c.cls)).toEqual([undefined, undefined, "upd-wide"]);
-    expect(historyColumns().map((c) => c.cls)).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      "upd-wide",
-    ]);
-  });
-
-  it("label every history cell for the stacked phone layout and mark a failed run", () => {
-    const html = historyRowsHTML([
-      {
-        at: "2026-10-01T12:00:00Z",
-        kind: "system.update_reported",
-        from: "0.2.0",
-        to: "0.3.0",
-        result: "failed",
-        actor: "deploy key",
-      },
-      {
-        at: "2026-10-02T12:00:00Z",
-        kind: "system.update_reported",
-        from: "0.3.0",
-        to: "0.3.1",
-        result: "ok",
-        actor: "deploy key",
-      },
-    ]);
-    const [bad, good] = html.split("</tr>");
-    expect(bad).toContain('data-tone="danger"');
-    expect(good).not.toContain("data-tone");
-    for (const col of historyColumns()) expect(bad).toContain(`data-label="${col.label}"`);
   });
 
   it("give the kept versions three columns, the command filling the row", () => {

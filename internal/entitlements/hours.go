@@ -174,7 +174,6 @@ func (s *Store) crossedNotice(ctx context.Context, workspaceID, period string, r
 	return 0
 }
 
-// Persisted before the run starts so a restart in the middle cannot hand out a second trial.
 func (s *Store) startTrial(ctx context.Context, ent Entitlement) error {
 	stored, err := s.hasRow(ctx, ent.WorkspaceID)
 	if err != nil {
@@ -199,7 +198,6 @@ func (s *Store) hasRow(ctx context.Context, workspaceID string) (bool, error) {
 	return err == nil, err
 }
 
-// One statement so two launches crossing the line together post the notice once.
 func (s *Store) markWarned(ctx context.Context, workspaceID, period string, pct int) (bool, error) {
 	res, err := s.db.ExecContext(ctx, s.rb(
 		`INSERT INTO workspace_hour_usage (workspace_id, period, warned_pct) VALUES (?, ?, ?)

@@ -1,0 +1,9 @@
+{
+  "errors": {
+    "bad_request": "the request isn't valid JSON with state and questions",
+    "no_assets": "screenshots are turned off for this executor",
+    "no_questions": "the request needs at least one question",
+    "unreachable": "couldn't reach Jev",
+    "bad_asset": "the request takes one JPG or PNG screenshot"
+  }
+}

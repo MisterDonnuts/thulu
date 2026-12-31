@@ -66,7 +66,7 @@ SUMMARY
   github.com/google/gnostic-models                               v0.7.0                                 Apache-2.0
   github.com/google/go-containerregistry                         v0.21.5                                Apache-2.0
   github.com/google/uuid                                         v1.6.0                                 BSD-3-Clause
-  github.com/grpc-ecosystem/grpc-gateway/v2                      v2.31.0                                BSD-3-Clause
+  github.com/grpc-ecosystem/grpc-gateway/v2                      v2.34.0                                BSD-3-Clause
   github.com/jackc/pgpassfile                                    v1.0.0                                 MIT
   github.com/jackc/pgservicefile                                 v0.0.0-20240606120523-5a60cdf6a761     MIT
   github.com/jackc/pgx/v5                                        v5.13.0                                MIT
@@ -99,15 +99,15 @@ SUMMARY
   github.com/vbatts/tar-split                                    v0.12.2                                BSD-3-Clause
   github.com/x448/float16                                        v0.8.4                                 MIT
   github.com/xo/terminfo                                         v0.0.0-20220910002029-abceb7e1c41e     MIT
-  go.opentelemetry.io/auto/sdk                                   v1.2.1                                 Apache-2.0
+  go.opentelemetry.io/auto/sdk                                   v1.2.2                                 Apache-2.0
   go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp  v0.71.0                                Apache-2.0
-  go.opentelemetry.io/otel                                       v1.47.0                                Apache-2.0
-  go.opentelemetry.io/otel/log                                   v1.47.0                                Apache-2.0
-  go.opentelemetry.io/otel/metric                                v1.47.0                                Apache-2.0
-  go.opentelemetry.io/otel/trace                                 v1.47.0                                Apache-2.0
+  go.opentelemetry.io/otel                                       v1.48.0                                Apache-2.0
+  go.opentelemetry.io/otel/log                                   v1.48.0                                Apache-2.0
+  go.opentelemetry.io/otel/metric                                v1.48.0                                Apache-2.0
+  go.opentelemetry.io/otel/trace                                 v1.48.0                                Apache-2.0
   go.opentelemetry.io/proto/otlp                                 v1.11.1                                Apache-2.0
   go.yaml.in/yaml/v2                                             v2.4.4                                 Apache-2.0 MIT
-  go.yaml.in/yaml/v3                                             v3.0.5                                 Apache-2.0
+  go.yaml.in/yaml/v3                                             v3.0.6                                 Apache-2.0
   golang.org/x/crypto                                            v0.60.0                                BSD-3-Clause
   golang.org/x/net                                               v0.64.0                                BSD-3-Clause
   golang.org/x/oauth2                                            v0.38.0                                BSD-3-Clause
@@ -116,9 +116,9 @@ SUMMARY
   golang.org/x/term                                              v0.48.0                                BSD-3-Clause
   golang.org/x/text                                              v0.44.0                                BSD-3-Clause
   golang.org/x/time                                              v0.15.0                                BSD-3-Clause
-  google.golang.org/genproto/googleapis/api                      v0.0.0-20260928230214-8a89bd6388cc     Apache-2.0
-  google.golang.org/genproto/googleapis/rpc                      v0.0.0-20260928230214-8a89bd6388cc     Apache-2.0
-  google.golang.org/grpc                                         v1.84.0                                Apache-2.0
+  google.golang.org/genproto/googleapis/api                      v0.0.0-20261202194610-22e8acf14972     Apache-2.0
+  google.golang.org/genproto/googleapis/rpc                      v0.0.0-20261202194610-22e8acf14972     Apache-2.0
+  google.golang.org/grpc                                         v1.85.0                                Apache-2.0
   google.golang.org/protobuf                                     v1.36.12                               BSD-3-Clause
   gopkg.in/evanphx/json-patch.v4                                 v4.13.0                                BSD-3-Clause
   gopkg.in/inf.v0                                                v0.9.1                                 BSD-3-Clause
@@ -140,19 +140,19 @@ SUMMARY
   npm:@pierre/patches                                            0.0.1                                  Apache-2.0
   npm:@pierre/theme                                              2.1.0                                  Apache-2.0
   npm:@pierre/theming                                            1.0.2                                  Apache-2.0
-  npm:@shikijs/core                                              4.6.0                                  MIT
-  npm:@shikijs/engine-javascript                                 4.6.0                                  MIT
-  npm:@shikijs/engine-oniguruma                                  4.6.0                                  MIT
-  npm:@shikijs/langs                                             4.6.0                                  MIT
-  npm:@shikijs/primitive                                         4.6.0                                  MIT
-  npm:@shikijs/themes                                            4.6.0                                  MIT
-  npm:@shikijs/types                                             4.6.0                                  MIT
+  npm:@shikijs/core                                              4.8.3                                  MIT
+  npm:@shikijs/engine-javascript                                 4.8.3                                  MIT
+  npm:@shikijs/engine-oniguruma                                  4.8.3                                  MIT
+  npm:@shikijs/langs                                             4.8.3                                  MIT
+  npm:@shikijs/primitive                                         4.8.3                                  MIT
+  npm:@shikijs/themes                                            4.8.3                                  MIT
+  npm:@shikijs/types                                             4.8.3                                  MIT
   npm:@shikijs/vscode-textmate                                   10.1.0                                 MIT
   npm:@types/hast                                                3.0.5                                  MIT
   npm:@types/mdast                                               4.0.4                                  MIT
   npm:@types/unist                                               3.0.3                                  MIT
   npm:@ungap/structured-clone                                    1.4.0                                  ISC
-  npm:astro                                                      7.5.0                                  MIT
+  npm:astro                                                      7.5.5                                  MIT
   npm:ccount                                                     2.0.1                                  MIT
   npm:character-entities-html4                                   2.1.0                                  MIT
   npm:character-entities-legacy                                  3.0.0                                  MIT
@@ -178,7 +178,7 @@ SUMMARY
   npm:regex                                                      6.1.0                                  MIT
   npm:regex-recursion                                            6.0.2                                  MIT
   npm:regex-utilities                                            2.3.0                                  MIT
-  npm:shiki                                                      4.6.0                                  MIT
+  npm:shiki                                                      4.8.3                                  MIT
   npm:space-separated-tokens                                     2.0.2                                  MIT
   npm:stringify-entities                                         4.0.5                                  MIT
   npm:trim-lines                                                 3.0.1                                  MIT
@@ -2663,7 +2663,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-github.com/grpc-ecosystem/grpc-gateway/v2 v2.31.0
+github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0
 License: BSD-3-Clause
 --------------------------------------------------------------------------------
 LICENSE
@@ -4141,7 +4141,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-go.opentelemetry.io/auto/sdk v1.2.1
+go.opentelemetry.io/auto/sdk v1.2.2
 License: Apache-2.0
 --------------------------------------------------------------------------------
 LICENSE
@@ -4388,7 +4388,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-go.opentelemetry.io/otel v1.47.0
+go.opentelemetry.io/otel v1.48.0
 License: Apache-2.0
 --------------------------------------------------------------------------------
 LICENSE
@@ -4626,7 +4626,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-go.opentelemetry.io/otel/log v1.47.0
+go.opentelemetry.io/otel/log v1.48.0
 License: Apache-2.0
 --------------------------------------------------------------------------------
 LICENSE
@@ -4864,7 +4864,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-go.opentelemetry.io/otel/metric v1.47.0
+go.opentelemetry.io/otel/metric v1.48.0
 License: Apache-2.0
 --------------------------------------------------------------------------------
 LICENSE
@@ -5102,7 +5102,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-go.opentelemetry.io/otel/trace v1.47.0
+go.opentelemetry.io/otel/trace v1.48.0
 License: Apache-2.0
 --------------------------------------------------------------------------------
 LICENSE
@@ -5607,7 +5607,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ================================================================================
-go.yaml.in/yaml/v3 v3.0.5
+go.yaml.in/yaml/v3 v3.0.6
 License: Apache-2.0
 --------------------------------------------------------------------------------
 LICENSE
@@ -6127,7 +6127,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ================================================================================
-google.golang.org/genproto/googleapis/api v0.0.0-20260928230214-8a89bd6388cc
+google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972
 License: Apache-2.0
 --------------------------------------------------------------------------------
 LICENSE
@@ -6136,7 +6136,7 @@ The standard text of the Apache License, Version 2.0, reproduced once
 under "APACHE LICENSE 2.0" at the end of this file.
 
 ================================================================================
-google.golang.org/genproto/googleapis/rpc v0.0.0-20260928230214-8a89bd6388cc
+google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972
 License: Apache-2.0
 --------------------------------------------------------------------------------
 LICENSE
@@ -6145,7 +6145,7 @@ The standard text of the Apache License, Version 2.0, reproduced once
 under "APACHE LICENSE 2.0" at the end of this file.
 
 ================================================================================
-google.golang.org/grpc v1.84.0
+google.golang.org/grpc v1.85.0
 License: Apache-2.0
 --------------------------------------------------------------------------------
 LICENSE
@@ -9044,7 +9044,7 @@ specific language governing permissions and limitations under the License.
 Declared in package.json: apache-2.0
 
 ================================================================================
-npm:@shikijs/core 4.6.0
+npm:@shikijs/core 4.8.3
 License: MIT
 --------------------------------------------------------------------------------
 LICENSE
@@ -9075,7 +9075,7 @@ SOFTWARE.
 Declared in package.json: MIT
 
 ================================================================================
-npm:@shikijs/engine-javascript 4.6.0
+npm:@shikijs/engine-javascript 4.8.3
 License: MIT
 --------------------------------------------------------------------------------
 LICENSE
@@ -9106,7 +9106,7 @@ SOFTWARE.
 Declared in package.json: MIT
 
 ================================================================================
-npm:@shikijs/engine-oniguruma 4.6.0
+npm:@shikijs/engine-oniguruma 4.8.3
 License: MIT
 --------------------------------------------------------------------------------
 LICENSE
@@ -9137,7 +9137,7 @@ SOFTWARE.
 Declared in package.json: MIT
 
 ================================================================================
-npm:@shikijs/langs 4.6.0
+npm:@shikijs/langs 4.8.3
 License: MIT
 --------------------------------------------------------------------------------
 LICENSE
@@ -9168,7 +9168,7 @@ SOFTWARE.
 Declared in package.json: MIT
 
 ================================================================================
-npm:@shikijs/primitive 4.6.0
+npm:@shikijs/primitive 4.8.3
 License: MIT
 --------------------------------------------------------------------------------
 LICENSE
@@ -9199,7 +9199,7 @@ SOFTWARE.
 Declared in package.json: MIT
 
 ================================================================================
-npm:@shikijs/themes 4.6.0
+npm:@shikijs/themes 4.8.3
 License: MIT
 --------------------------------------------------------------------------------
 LICENSE
@@ -9230,7 +9230,7 @@ SOFTWARE.
 Declared in package.json: MIT
 
 ================================================================================
-npm:@shikijs/types 4.6.0
+npm:@shikijs/types 4.8.3
 License: MIT
 --------------------------------------------------------------------------------
 LICENSE
@@ -9405,7 +9405,7 @@ PERFORMANCE OF THIS SOFTWARE.
 Declared in package.json: ISC
 
 ================================================================================
-npm:astro 7.5.0
+npm:astro 7.5.5
 License: MIT
 --------------------------------------------------------------------------------
 LICENSE
@@ -10230,7 +10230,7 @@ SOFTWARE.
 Declared in package.json: MIT
 
 ================================================================================
-npm:shiki 4.6.0
+npm:shiki 4.8.3
 License: MIT
 --------------------------------------------------------------------------------
 LICENSE

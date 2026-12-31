@@ -2,6 +2,7 @@ package task
 
 import (
 	"context"
+	"maps"
 	"os"
 	"strings"
 
@@ -71,8 +72,6 @@ func resolvedEngine(resolved secrets.ResolvedLLM, err error, agentType *types.Ag
 	return strings.TrimSpace(resolved.Engine)
 }
 
-// Every credential, endpoint and gateway var must be cleared: an env credential outranks the stored
-// login and would bill someone else.
 func applyPersonalLogin(env map[string]string, p personalRun) error {
 	eng, err := engine.Get(p.engine)
 	if err != nil {
@@ -103,9 +102,9 @@ func (d *Dispatcher) applyRunLLM(ctx context.Context, env map[string]string, t *
 	return d.authorizeRun(ctx, env, run)
 }
 
-// NODE_EXTRA_CA_CERTS is dropped because the login containers do not mount the corporate CA.
 func (d *Dispatcher) LoginEgressEnv(engineName string) map[string]string {
 	env := agentEgressEnv(os.Getenv, engineName, d.agentBaseURL, d.LLMGatewayURL())
 	delete(env, "NODE_EXTRA_CA_CERTS")
+	maps.Copy(env, d.engineVersionEnv())
 	return env
 }

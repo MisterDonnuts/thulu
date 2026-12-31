@@ -13,9 +13,12 @@ import (
 
 const Name = "claude-code"
 
+const (
+	Package = "@anthropic-ai/claude-code"
+	Version = "2.1.355"
+)
+
 type Config struct {
-	// Re-read on every AuthEnv call so a token refresh reaches the next turn without restarting the
-	// daemon or recreating containers; don't cache it.
 	EnvFile string
 }
 
@@ -44,6 +47,8 @@ func (c *claudeCode) Capabilities() engine.Capabilities {
 
 func (c *claudeCode) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 	return engine.Capabilities{
+		CLI: engine.CLI{Package: Package, Version: Version, Binary: "claude"},
+
 		ResumableSessions: true,
 		StreamJSON:        true,
 		StreamingInput:    true,
@@ -52,11 +57,12 @@ func (c *claudeCode) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 
 		Skills: true,
 
-		Models: []string{"sonnet", "opus", "haiku"},
-		// Must match claude-code.sh's `--model "${MODEL:-sonnet}"`.
-		DefaultModel: "sonnet",
-		TurnBudget:   true,
-		Pricing:      pricing,
+		Models:        []string{"sonnet", "opus", "haiku"},
+		DefaultModel:  "sonnet",
+		ExecutorModel: "sonnet",
+		Answers:       true,
+		TurnBudget:    true,
+		Pricing:       pricing,
 
 		Label:            i18n.TCtx(ctx, "engine.labels.claude_code"),
 		Provider:         "anthropic",
@@ -77,10 +83,7 @@ func (c *claudeCode) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 				EnvVars:   []string{"CLAUDE_CODE_OAUTH_TOKEN"},
 				Clears:    []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"},
 				NoGateway: true,
-				// It bills one person's subscription, so only the installation owner may use it.
 				OwnerOnly: true,
-				// Off in Kubernetes unless the operator turns it on: a shared cluster runs work for
-				// many people on one person's subscription.
 				KubeOptIn: KubeOAuthOptInEnv,
 			},
 			{
@@ -88,7 +91,6 @@ func (c *claudeCode) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 				Label:     i18n.TCtx(ctx, "engine.labels.anthropic_federation"),
 				Federated: true,
 				EnvVars:   federationVars,
-				// These outrank federation in the CLI's credential order; a leftover one would silently win.
 				Clears:    []string{"ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"},
 				NoGateway: true,
 			},
@@ -112,18 +114,26 @@ func (c *claudeCode) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 const KubeOAuthOptInEnv = "OCTOPUS_KUBE_ALLOW_CLAUDE_OAUTH_TOKEN"
 
 var pricing = []engine.ModelPrice{
-	{Model: "claude-opus-4-7", InPerMTok: 15.0, OutPerMTok: 75.0, CacheReadPerMTok: 1.50, CacheCreatePerMTok: 18.75},
+	{Model: "claude-opus-5-6", InPerMTok: 4.0, OutPerMTok: 20.0, CacheReadPerMTok: 0.20, CacheCreatePerMTok: 5.0},
+	{Model: "claude-opus-5-5", InPerMTok: 4.0, OutPerMTok: 20.0, CacheReadPerMTok: 0.20, CacheCreatePerMTok: 5.0},
+	{Model: "claude-opus-5", InPerMTok: 5.0, OutPerMTok: 25.0, CacheReadPerMTok: 0.50, CacheCreatePerMTok: 6.25},
+	{Model: "claude-opus-4-8", InPerMTok: 5.0, OutPerMTok: 25.0, CacheReadPerMTok: 0.50, CacheCreatePerMTok: 6.25},
+	{Model: "claude-opus-4-7", InPerMTok: 5.0, OutPerMTok: 25.0, CacheReadPerMTok: 0.50, CacheCreatePerMTok: 6.25},
+	{Model: "claude-opus-4-6", InPerMTok: 5.0, OutPerMTok: 25.0, CacheReadPerMTok: 0.50, CacheCreatePerMTok: 6.25},
+	{Model: "claude-sonnet-5-6", InPerMTok: 2.0, OutPerMTok: 10.0, CacheReadPerMTok: 0.10, CacheCreatePerMTok: 2.50},
+	{Model: "claude-sonnet-5-5", InPerMTok: 2.0, OutPerMTok: 10.0, CacheReadPerMTok: 0.10, CacheCreatePerMTok: 2.50},
+	{Model: "claude-sonnet-5", InPerMTok: 2.0, OutPerMTok: 10.0, CacheReadPerMTok: 0.20, CacheCreatePerMTok: 2.50},
 	{Model: "claude-sonnet-4-6", InPerMTok: 3.0, OutPerMTok: 15.0, CacheReadPerMTok: 0.30, CacheCreatePerMTok: 3.75},
+	{Model: "claude-haiku-4-5", InPerMTok: 1.0, OutPerMTok: 5.0, CacheReadPerMTok: 0.10, CacheCreatePerMTok: 1.25},
 	{Model: "claude-haiku-4-5-20251001", InPerMTok: 1.0, OutPerMTok: 5.0, CacheReadPerMTok: 0.10, CacheCreatePerMTok: 1.25},
-	{Model: "opus", InPerMTok: 15.0, OutPerMTok: 75.0, CacheReadPerMTok: 1.50, CacheCreatePerMTok: 18.75, Family: true},
-	{Model: "sonnet", InPerMTok: 3.0, OutPerMTok: 15.0, CacheReadPerMTok: 0.30, CacheCreatePerMTok: 3.75, Family: true},
-	{Model: "haiku", InPerMTok: 1.0, OutPerMTok: 5.0, CacheReadPerMTok: 0.10, CacheCreatePerMTok: 1.25, Family: true},
+	{Model: "claude-haiku-5-5", InPerMTok: 0.10, OutPerMTok: 0.50, CacheReadPerMTok: 0.01, CacheCreatePerMTok: 0.125},
+	{Model: "opus", InPerMTok: 4.0, OutPerMTok: 20.0, CacheReadPerMTok: 0.20, CacheCreatePerMTok: 5.0, Family: true},
+	{Model: "sonnet", InPerMTok: 2.0, OutPerMTok: 10.0, CacheReadPerMTok: 0.10, CacheCreatePerMTok: 2.50, Family: true},
+	{Model: "haiku", InPerMTok: 0.10, OutPerMTok: 0.50, CacheReadPerMTok: 0.01, CacheCreatePerMTok: 0.125, Family: true},
 }
 
 const FederationAudience = "https://api.anthropic.com"
 
-// The CLI reads the token from ANTHROPIC_IDENTITY_TOKEN_FILE: claude-code.sh writes this var to
-// disk, points that var at it and unsets this one.
 const IdentityJWTEnv = "OCTOPUS_ANTHROPIC_IDENTITY_JWT"
 
 var federationVars = []string{
@@ -149,12 +159,8 @@ func federationEnv(c engine.FederationConfig, identityToken string) map[string]s
 	return env
 }
 
-// The Google SDK reads a file: claude-code.sh decodes this to disk and sets
-// GOOGLE_APPLICATION_CREDENTIALS before the CLI starts.
 const VertexKeyFileEnv = "OCTOPUS_VERTEX_CREDENTIALS_B64"
 
-// Absent secrets stay unset so the SDK's default credential chain (instance role, IRSA, workload
-// identity) supplies them.
 func cloudEnv(c engine.CloudConfig) map[string]string {
 	env := map[string]string{}
 	set := func(k, v string) {
@@ -182,14 +188,11 @@ func cloudEnv(c engine.CloudConfig) map[string]string {
 	default:
 		return env
 	}
-	// ANTHROPIC_SMALL_FAST_MODEL is deprecated, but older CLIs in pinned images still read it.
 	set("ANTHROPIC_DEFAULT_HAIKU_MODEL", c.SmallFastModel)
 	set("ANTHROPIC_SMALL_FAST_MODEL", c.SmallFastModel)
 	return env
 }
 
-// c.Secret is cleared so no cloud secret enters the run; the CLI's own signing is skipped and the
-// run token goes out as "Authorization: Bearer".
 func cloudGatewayEnv(c engine.CloudConfig, runToken string) map[string]string {
 	c.Secret = engine.CloudSecret{}
 	env := cloudEnv(c)

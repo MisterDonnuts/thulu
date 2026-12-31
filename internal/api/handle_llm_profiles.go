@@ -129,6 +129,10 @@ func (s *Server) handleCreateLLMProfile(w http.ResponseWriter, r *http.Request) 
 		writeError(w, r, http.StatusBadRequest, err)
 		return
 	}
+	if err := s.refuseGatewayLoopback(shape.baseURL); err != nil {
+		writeError(w, r, http.StatusBadRequest, err)
+		return
+	}
 	fed, federates, cred, status, err := s.newProfileCredential(r, desc, shape, req)
 	if err != nil {
 		writeError(w, r, status, err)
@@ -451,7 +455,6 @@ func (s *Server) handleGetEffectiveLLM(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	// Must match the dispatcher's merge so the view shows what a run actually uses.
 	if at != nil {
 		resolved = resolved.ForAgent(at.Model, at.Effort)
 	}
@@ -496,7 +499,6 @@ func agentSupportsEngine(at *types.AgentType, name string) bool {
 	return len(at.SupportedEngines) == 0 && at.Engine == "" && name == engine.DefaultName
 }
 
-// Treat the result as read-only: SupportedEngines is shared with the discovery result.
 func (s *Server) lookupAgentType(workspaceID, name string) *types.AgentType {
 	if s.taskDispatcher == nil {
 		return nil
@@ -528,27 +530,14 @@ func (s *Server) updatedProfileInput(
 	ctx context.Context, desc engineDescriptor, existing *secrets.LLMProfile, req updateProfileReq,
 ) (secrets.LLMProfileInput, error) {
 	current := storedProvider(ctx, existing)
-	shape := profileShape{
-		provider:       strings.TrimSpace(req.Provider),
-		baseURL:        strings.TrimSpace(orExisting(req.BaseURL, existing.BaseURL)),
-		orgID:          strings.TrimSpace(orExisting(req.OrgID, existing.OrgID)),
-		authHeader:     strings.TrimSpace(orExisting(req.AuthHeader, existing.AuthHeader)),
-		region:         strings.TrimSpace(orExisting(req.Region, existing.Region)),
-		projectID:      strings.TrimSpace(orExisting(req.ProjectID, existing.ProjectID)),
-		smallFastModel: strings.TrimSpace(orExisting(req.SmallFastModel, existing.SmallFastModel)),
-	}
-	if shape.provider == "" {
-		shape.provider = current
-		if !desc.supportsProvider(current) {
-			shape.provider = desc.Provider
-		}
-	}
-	if err := validateProfileShape(desc, shape); err != nil {
+	shape, err := s.updatedShape(desc, current, existing, req)
+	if err != nil {
 		return secrets.LLMProfileInput{}, err
 	}
 	kind := strings.TrimSpace(req.Kind)
 	sec := req.trimmed()
-	if in, federates, err := s.updatedFederation(desc, shape, existing, req); err != nil || federates {
+	in, federates, err := s.updatedFederation(desc, shape, existing, req)
+	if err != nil || federates {
 		return in, err
 	}
 	cred, err := buildProfileCredential(desc, shape, sec, kind)
@@ -558,7 +547,7 @@ func (s *Server) updatedProfileInput(
 	if existing.Federation != nil && !cred.set && !engine.IsCloudProvider(shape.provider) {
 		return secrets.LLMProfileInput{}, apperr.Invalid("api.llm.errors.key_required")
 	}
-	in := secrets.LLMProfileInput{
+	in = secrets.LLMProfileInput{
 		Name:           req.Name,
 		Engine:         desc.Name,
 		Model:          orExisting(req.Model, existing.Model),
@@ -591,6 +580,33 @@ func (s *Server) updatedProfileInput(
 		}
 	}
 	return in, nil
+}
+
+func (s *Server) updatedShape(
+	desc engineDescriptor, current string, existing *secrets.LLMProfile, req updateProfileReq,
+) (profileShape, error) {
+	shape := profileShape{
+		provider:       strings.TrimSpace(req.Provider),
+		baseURL:        strings.TrimSpace(orExisting(req.BaseURL, existing.BaseURL)),
+		orgID:          strings.TrimSpace(orExisting(req.OrgID, existing.OrgID)),
+		authHeader:     strings.TrimSpace(orExisting(req.AuthHeader, existing.AuthHeader)),
+		region:         strings.TrimSpace(orExisting(req.Region, existing.Region)),
+		projectID:      strings.TrimSpace(orExisting(req.ProjectID, existing.ProjectID)),
+		smallFastModel: strings.TrimSpace(orExisting(req.SmallFastModel, existing.SmallFastModel)),
+	}
+	if shape.provider == "" {
+		shape.provider = current
+		if !desc.supportsProvider(current) {
+			shape.provider = desc.Provider
+		}
+	}
+	if err := validateProfileShape(desc, shape); err != nil {
+		return profileShape{}, err
+	}
+	if shape.baseURL == existing.BaseURL {
+		return shape, nil
+	}
+	return shape, s.refuseGatewayLoopback(shape.baseURL)
 }
 
 func storedProvider(ctx context.Context, p *secrets.LLMProfile) string {

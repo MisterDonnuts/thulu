@@ -14,7 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// Recorded in schema_migrations. Never change it.
 const MigrationComponent = "runner"
 
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
@@ -73,6 +72,7 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 		{ID: 3, SQL: `
 			ALTER TABLE runners ADD COLUMN IF NOT EXISTS protocol INT NOT NULL DEFAULT 1;
 			ALTER TABLE runner_jobs ADD COLUMN IF NOT EXISTS min_protocol INT NOT NULL DEFAULT 1;`},
+		{ID: 4, SQL: `ALTER TABLE runners ADD COLUMN IF NOT EXISTS engine_updates TEXT NOT NULL DEFAULT '';`},
 	}, nil
 }
 
@@ -160,7 +160,6 @@ func (s *Store) Register(ctx context.Context, req RegisterRequest) (*RegisterRes
 	return &RegisterResponse{RunnerID: id, WorkspaceID: ws, Name: name, Credential: cred}, nil
 }
 
-// Must stay well under 2*DefaultLease, the window Online is computed from.
 const seenEvery = 10 * time.Second
 
 func (s *Store) Authenticate(ctx context.Context, credential, version string, protocol int) (*Runner, error) {
@@ -233,7 +232,6 @@ func (s *Store) List(ctx context.Context, ws string) ([]Runner, error) {
 	return out, rows.Err()
 }
 
-// An empty ws skips the workspace check: only the daemon's own lookups may pass it.
 func (s *Store) Get(ctx context.Context, ws, id string) (*Runner, error) {
 	r, err := s.scanRunner(s.db.QueryRowContext(ctx, `SELECT `+runnerCols+` FROM runners WHERE id = $1`, id))
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && ws != "" && r.WorkspaceID != ws) {
@@ -285,8 +283,6 @@ func (s *Store) Enqueue(ctx context.Context, j *Job) error {
 	return nil
 }
 
-// Env and stdin hold the run's API key and the person's message: the statement that takes the job
-// also drops them. A job the claiming runner's protocol would misread stays queued.
 func (s *Store) Claim(ctx context.Context, runnerID string, protocol int, projects []string, lease time.Duration, kinds ...string) (*JobSpec, error) {
 	now := s.now()
 	runs, chats := len(kinds) == 0 || slices.Contains(kinds, ClaimRun), len(kinds) == 0 || slices.Contains(kinds, ClaimChat)
@@ -328,7 +324,6 @@ func (s *Store) Heartbeat(ctx context.Context, runnerID, jobID string, lease tim
 	return cancel, nil
 }
 
-// A log chunk or an output upload must pass Held before it is written anywhere.
 func (s *Store) Held(ctx context.Context, runnerID, jobID string) (*Job, error) {
 	j, err := s.GetJob(ctx, jobID)
 	if err != nil {
@@ -377,8 +372,6 @@ func (s *Store) RequestCancel(ctx context.Context, jobID string) error {
 	return nil
 }
 
-// AdoptRunning extends leases ending before now+grace so their runners can heartbeat after a daemon
-// restart. Only the daemon holding the singleton lease calls it, once at start.
 func (s *Store) AdoptRunning(ctx context.Context, grace time.Duration) (int64, error) {
 	out, err := s.db.ExecContext(ctx, `UPDATE runner_jobs SET lease_until = $1
 		WHERE state = $2 AND (lease_until IS NULL OR lease_until < $1)`, s.now().Add(grace), StateRunning)

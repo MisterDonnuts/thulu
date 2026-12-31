@@ -14,8 +14,6 @@ const envQuestionsSandboxGrace = "OCTOPUS_QUESTIONS_SANDBOX_GRACE"
 
 const defaultQuestionsSandboxGrace = 30 * time.Minute
 
-// Mirrors retention.stuck_worktree_days's default; the Kubernetes janitor has no settings store to
-// read it.
 const parkedClaimTTL = 14 * 24 * time.Hour
 
 func questionsSandboxGrace() time.Duration {
@@ -32,8 +30,6 @@ func questionsSandboxGrace() time.Duration {
 	return d
 }
 
-// Parked tasks only in Docker mode: in Kubernetes, releasing the sandbox also drops the worktree
-// claim the resume needs.
 func sandboxReleasable(t *task.Task, now time.Time, failedTTL, grace time.Duration, dockerMode bool) bool {
 	switch {
 	case isJanitorReleasableStatus(t.Status):

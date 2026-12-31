@@ -43,7 +43,7 @@ describe("Resumen with a library", () => {
     expect(html).toContain(
       'href="/tests/?project=p1&amp;tab=runs&amp;collection_id=c1&amp;environment_id=e1"',
     );
-    expect(html).toContain("tp-sq-bad");
+    expect(html).toContain("outcome-cell-danger");
     expect(text(html)).toContain("Has not run yet");
     expect(html).toContain('aria-label="Runs of Smoke on Staging, newest on the right"');
   });
@@ -111,10 +111,10 @@ describe("Resumen with a library", () => {
     expect(text(html)).not.toContain("2/6");
     expect(html).toContain("dot-pulse");
     expect(html).toContain('title="2/6 so far"');
-    expect(html.match(/class="tp-sq /g)).toHaveLength(3);
+    expect(html.match(/class="outcome-cell /g)).toHaveLength(3);
     const first = square("none", 10, { status: "queued", passed: 0, total: 6 });
     const only = libraryRowHTML({ ...row, squares: [first], last: first }, v);
-    expect(only).not.toContain("tp-sq ");
+    expect(only).not.toContain("outcome-cell ");
     expect(text(only)).toContain("Running");
     const done = libraryRowHTML(
       { ...row, squares: [square("ok", 9, { status: "done" })], last: null },
@@ -156,7 +156,7 @@ describe("Resumen before a library", () => {
     expect(text(html)).toContain("Test rounds in tasks");
     expect(text(html)).toContain("Closed without running any of its 3 cases");
     expect(text(html)).toContain("untested");
-    expect(html).toContain("tp-lgd");
+    expect(html).toContain("chart-legend");
   });
 
   it("drops the task key from the title and keeps the stage", () => {
@@ -172,28 +172,28 @@ describe("Resumen before a library", () => {
       stage_label: "Review",
     };
     const html = taskRowHTML(row, v);
-    expect(html).toContain("<span>Theme</span><span>Review</span>");
+    expect(html).toMatch(/>Theme<\/span><span[^>]*>Review<\/span>/);
   });
 
   it("moves a note after the key onto the key line", () => {
-    expect(keyAndTitle("SHOP-3043 (v2): Login on dev.web-app", "SHOP-3043")).toEqual({
-      key: "SHOP-3043 (v2)",
+    expect(keyAndTitle("SHOP-12 (v2): Login on dev.web-app", "SHOP-12")).toEqual({
+      key: "SHOP-12 (v2)",
       title: "Login on dev.web-app",
     });
-    expect(keyAndTitle("SHOP-3043: Login (beta)", "SHOP-3043")).toEqual({
-      key: "SHOP-3043",
+    expect(keyAndTitle("SHOP-12: Login (beta)", "SHOP-12")).toEqual({
+      key: "SHOP-12",
       title: "Login (beta)",
     });
     const html = taskRowHTML(
       {
         ...s.tasks.rows[0],
-        task_key: "SHOP-3043",
-        title: "SHOP-3043 (v2): Login",
+        task_key: "SHOP-12",
+        title: "SHOP-12 (v2): Login",
         stage_label: "",
       },
       v,
     );
-    expect(html).toContain("<b>SHOP-3043 (v2)</b>");
+    expect(html).toContain(">SHOP-12 (v2)</span>");
   });
 
   it("puts the catch-all kind last and gives every kind its own tone and swatch", () => {

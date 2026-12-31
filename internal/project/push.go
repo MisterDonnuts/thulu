@@ -12,8 +12,6 @@ func (s *Store) PushBranch(ctx context.Context, projectID, taskID string) (PushR
 	return s.PushBranchAuth(ctx, projectID, taskID, "")
 }
 
-// ghToken travels only as a -c url.insteadOf argument; it must never reach the repo's git config or
-// the rebase env.
 func (s *Store) PushBranchAuth(ctx context.Context, projectID, taskID, ghToken string) (PushResult, error) {
 	w, err := s.hostWorktreeGit(ctx, projectID, taskID)
 	if err != nil {
@@ -26,7 +24,6 @@ type PushResult struct {
 	Rebased bool
 }
 
-// Returned after the rebase was aborted: the worktree is already back to its pre-rebase state.
 type RebaseConflictError struct {
 	Base  string
 	Files []string

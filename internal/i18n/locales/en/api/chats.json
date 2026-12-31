@@ -6,6 +6,7 @@
     "turn_running_retry": "a turn is running; retry when it finishes",
     "unknown_before_id": "unknown before message id",
     "text_required": "text is required",
+    "send_key_too_long": "the Idempotency-Key header takes at most {max} characters",
     "turn_already_running": "a turn is already running in this chat",
     "archived": "chat is archived",
     "delegated_write_only": "this chat acts for {person}; only they can write in it",
@@ -36,7 +37,10 @@
     "browser_live_no_browser": "This agent has no browser of its own.",
     "browser_live_refused": "The browser refused this chat's key.",
     "browser_live_busy": "Too many people are watching this browser already.",
-    "browser_live_unreachable": "The browser does not answer."
+    "browser_live_unreachable": "The browser does not answer.",
+    "browser_answer_empty": "pick an option or write an answer",
+    "browser_not_waiting": "the agent already went on: this answer came too late",
+    "held_raw_token": "Do not send a GitHub token here: save it as a credential and pass github_credential_id."
   },
   "audit": {
     "created": "Chat created with {agent}",
@@ -49,7 +53,8 @@
     "action_confirmed": "{person} confirmed what {agent} asked: {summary} (HTTP {code})",
     "action_canceled": "{person} turned down what {agent} asked: {summary}",
     "policy_on": "Delegated chats turned on",
-    "policy_off": "Delegated chats turned off"
+    "policy_off": "Delegated chats turned off",
+    "action_auto_confirmed": "{agent} did for {person}, under their automatic confirmation: {summary} (HTTP {code})"
   },
   "labels": {
     "nobody": "nobody",
@@ -83,6 +88,8 @@
     "held_flag_reject": "Reject «{approval}» on task «{title}»",
     "held_flag_update": "Edit the approval «{approval}» on task «{title}»",
     "held_question_answer": "Answer the question {agent} asked on task «{title}»",
+    "held_proposal_approve": "Approve the proposed lesson «{title}»",
+    "held_proposal_reject": "Reject the proposed lesson «{title}»",
     "held_question_cancel": "Cancel the question {agent} asked on task «{title}»",
     "held_thread_apply": "Send a thread to the agent of task «{title}» to apply it",
     "held_thread_resolve": "Resolve a thread on task «{title}»",
@@ -91,7 +98,16 @@
     "held_task_merge_into": "Merge task «{title}» into {target}",
     "held_criteria_approve": "Approve the acceptance criteria of task «{title}»",
     "held_test_cases_waive": "Waive test cases {cases} on task «{title}»: {reason}",
-    "browser_live": "watching the agent's browser"
+    "browser_live": "watching the agent's browser",
+    "browser_act": "act on the agent's browser",
+    "held_stage_approvals": "Change the approvals column «{stage}» of board «{board}» asks for",
+    "held_project_create": "Create project «{project}» from {repo} with a stored GitHub credential",
+    "held_project_update": "Change {fields} of project «{project}»",
+    "held_project_delete": "Delete project «{project}»",
+    "held_workshop": "Install from the Workshop: {items}",
+    "held_skill_write": "Change skill «{skill}», used by an agent that needs your confirmation",
+    "held_skill_delete": "Delete from skill «{skill}»",
+    "held_category_delete": "Delete an agent category"
   },
   "hints": {
     "awaiting_confirmation": "{person} has to confirm this in the chat before it runs. Do not retry it: tell them what you asked for and why."

@@ -165,7 +165,6 @@ func (j *job) selectTools(ctx context.Context, cfg *Config, t *runTools, thulu [
 	}
 	deny, err := j.denyUnselected(ctx, append(slices.Clone(selected), thulu...))
 	if err != nil {
-		// Fail closed: without the list nothing tells the connectors apart, so none load.
 		t.warnings = append(t.warnings, i18n.Text("hostrun.warnings.connectors_off", "err", apperr.Text(err)))
 		return selected, nil
 	}

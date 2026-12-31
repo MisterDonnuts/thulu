@@ -5,7 +5,6 @@ import (
 	"strings"
 )
 
-// A run key owns nothing, so it reaches a personal chat only through RunChatID.
 type Viewer struct {
 	Owner     string
 	Author    string
@@ -17,13 +16,10 @@ type Creator struct {
 	Owner string
 }
 
-// CreatedBy of the chats the daemon opens itself. No credential signs as it (persons are emails or
-// prefixed ids, keys "key:").
 const SystemCreator = "system"
 
 func (c *Chat) Personal() bool { return c.CreatedBy != SystemCreator }
 
-// Workspace admins are not an exception: a personal chat stays with its creator.
 func (c *Chat) VisibleTo(v Viewer) bool { return audienceOf(c).includes(v) }
 
 type audience struct {
@@ -57,7 +53,6 @@ func (a audience) includes(v Viewer) bool {
 
 func (c *Chat) Listed(v Viewer) bool { return c.Personal() && c.VisibleTo(v) }
 
-// Run keys are left to the caller: they list at most their own chat.
 func listedClause(v Viewer) (string, []any) {
 	or := []string{`(owner = '' AND created_by = '')`}
 	args := []any{SystemCreator}

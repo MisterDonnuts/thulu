@@ -25,8 +25,6 @@ export interface SignalMapping {
   signal: string;
 }
 
-// Pushed signals arrive normalized by our decoder, so their unit is fixed here.
-// Do not fall back to DEFAULT_UNITS: pull units follow the cloud API (an ALB reports seconds).
 export const PUSHED_UNITS: Record<string, string> = {
   latency_p50: "ms",
   latency_p95: "ms",
@@ -108,13 +106,10 @@ export interface PushedSeries {
   pts: SeriesPoint[];
 }
 
-// Derived from points on purpose: writing mapping rows on ingest would let a client create
-// unbounded control-plane rows via service.name and bypass the approval gate.
 export function pushedSignals(detail: {
   mappings: SignalMapping[];
   points: SeriesPoint[];
 }): PushedSeries[] {
-  // NUL separator: service.name is set by the sender, so a space or dash would merge unrelated series.
   const key = (service: string, signal: string) => `${service}\u0000${signal}`;
   const claimed = new Set(detail.mappings.map((m) => key(m.service, m.signal)));
   const groups = new Map<string, PushedSeries>();

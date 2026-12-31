@@ -9,7 +9,6 @@ export const id = "suppressions";
 
 const MIN_REASON_WORDS = 5;
 
-// The markers are spelled with character classes so this file does not match itself.
 const C = String.raw`(?:\/\/|\/\*|#|--)`;
 const MARKERS = [
   { kind: "nolint", re: new RegExp(String.raw`\/\/\s*[n]olint\b(?::(?<rules>[\w,.-]+))?(?<rest>.*)$`), needsRule: true },
@@ -74,7 +73,6 @@ export function inspect(text) {
   return null;
 }
 
-// line (added or removed) matches, since tsconfig.json or package.json change for other reasons.
 const ALWAYS = [
   ".golangci.{yml,yaml,toml,json}",
   "eslint.config.*",

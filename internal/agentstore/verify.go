@@ -1,8 +1,5 @@
 package agentstore
 
-// treeManifest and storeManifest must mirror what GET /run/bundle writes (fixed mode, zero mtime,
-// sorted paths).
-
 import (
 	"context"
 	"crypto/sha256"

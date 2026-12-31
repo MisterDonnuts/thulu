@@ -125,10 +125,13 @@
     "mark": "≈{amount}",
     "tooltip": "Incluye {amount} estimados con la tabla de precios por modelo: el motor no informó el costo de esas sesiones."
   },
+  "errors": {
+    "load": "No se pudo cargar el uso",
+    "stale": "No se pudieron cargar estos filtros. Los números de abajo son de la última lectura que funcionó."
+  },
   "toasts": {
     "nothing_to_export": "Todavía no hay nada para exportar. Esperá a que carguen los datos.",
-    "filter_options_failed": "No se pudieron cargar las opciones de filtro",
-    "load_failed": "No se pudieron cargar los datos de uso: {error}"
+    "filter_options_failed": "No se pudieron cargar las opciones de filtro"
   },
   "unpriced": {
     "none": "sin precio",

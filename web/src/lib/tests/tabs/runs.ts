@@ -10,9 +10,12 @@ import {
   type BatchesResponse,
   type SquareKind,
 } from "../../tests-api";
+import { tableFoot } from "../../paged";
 import { badgeHTML, type BadgeTone } from "../../ui/badge";
-import { esc } from "../../ui/dom";
 import { emptyStateHTML } from "../../ui/empty";
+import type { LogFoot } from "../../ui/log";
+import { metaLineHTML } from "../../ui/meta";
+import { noteHTML } from "../../ui/note";
 import { panelHTML } from "../../ui/panel";
 import { tableHTML, type TableColumn, type TableRow } from "../../ui/table";
 import { tagHTML } from "../../ui/tag";
@@ -20,7 +23,6 @@ import { filterChipsHTML } from "../../ui/toolbar";
 import { isLive, watchBatch } from "../batches";
 import type { Mounted, TabDef, TestsCtx } from "../context";
 import { durationText, whenShort } from "../format";
-import { metaInlineHTML } from "../steps-view";
 import { loadErrorHTML, loadingHTML, staleHTML } from "../view-state";
 
 const WHERE: BatchWhere[] = ["all", "staging", "production", "branches"];
@@ -62,8 +64,8 @@ export function chipsHTML(counts: BatchesResponse["counts"], where: BatchWhere):
 export function collectionCell(b: Batch): { text?: string; html?: string } {
   if (!b.collection_id) return { text: "—" };
   if (!b.collection_name)
-    return { html: `<span class="tp-muted">${esc(t("tests.runs.deleted_collection"))}</span>` };
-  return { html: `<b>${esc(b.collection_name)}</b>` };
+    return { html: noteHTML({ text: t("tests.runs.deleted_collection"), tag: "span" }) };
+  return { text: b.collection_name };
 }
 
 export function whereCell(b: Batch): string[] {
@@ -92,6 +94,8 @@ export function byCell(b: Batch): string {
       return t("tests.runs.by.schedule");
     case "candidate":
       return t("tests.runs.by.candidate");
+    case "library":
+      return t("tests.runs.by.library");
     case "agent":
       return t("tests.runs.by.agent");
     case "recording":
@@ -117,9 +121,9 @@ export function resultHTML(b: Batch): string {
 
 export function runsColumns(): TableColumn[] {
   return [
-    { label: t("tests.runs.col.collection"), width: "title" },
+    { label: t("tests.runs.col.collection"), width: "title", strong: true },
     { label: t("tests.runs.col.where") },
-    { label: t("tests.runs.col.by") },
+    { label: t("tests.runs.col.by"), quiet: true },
     { label: t("tests.runs.col.result"), width: "shrink" },
     { label: t("tests.runs.col.when"), width: "shrink", cls: "tp-nowrap" },
     { label: t("tests.runs.col.took"), width: "shrink", num: true, cls: "tp-nowrap" },
@@ -131,11 +135,11 @@ export function runRow(b: Batch, now?: Date): TableRow {
     id: `tp-batch-${b.id}`,
     cells: [
       collectionCell(b),
-      { html: metaInlineHTML(whereCell(b)) },
-      { html: `<span class="tp-muted">${esc(byCell(b))}</span>` },
+      { html: metaLineHTML(whereCell(b), { tag: "span", inherit: true }) },
+      byCell(b),
       { html: resultHTML(b) },
-      { html: `<span class="tp-nowrap">${esc(whenShort(batchAt(b), now))}</span>` },
-      { html: `<span class="tp-nowrap">${esc(durationText(b.duration_ms))}</span>` },
+      whenShort(batchAt(b), now),
+      durationText(b.duration_ms),
     ],
   };
 }
@@ -144,13 +148,21 @@ export function runsTableHTML(batches: Batch[], now?: Date): string {
   return panelHTML({
     tag: "div",
     flush: true,
-    cls: "tp-runs-card",
     bodyHTML: tableHTML(
       runsColumns(),
       batches.map((b) => runRow(b, now)),
       { label: t("tests.runs.table_label"), empty: t("tests.runs.no_match") },
     ),
   });
+}
+
+const STEP = 50;
+const MAX = 500;
+
+export function runsFoot(shown: number, total: number, asked: number): LogFoot {
+  if (shown >= total) return {};
+  if (asked >= MAX || shown < asked) return { cut: shown };
+  return { left: total - shown, step: STEP };
 }
 
 export interface FilterNames {
@@ -215,6 +227,8 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   let names: FilterNames | undefined;
   let stale = false;
   let seq = 0;
+  let limit = STEP;
+  let shownKey = "";
   const gone = (): boolean => ctx.signal.aborted;
   const watching = new Set<string>();
 
@@ -222,11 +236,25 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   const top = host.querySelector<HTMLElement>("#tp-runs-top") as HTMLElement;
   const body = host.querySelector<HTMLElement>("#tp-runs-body") as HTMLElement;
   body.innerHTML = loadingHTML("rows");
+  const foot = document.createElement("div");
+  const drawFoot = tableFoot(foot, {
+    state: () => (data ? runsFoot(data.batches.length, data.counts[where], limit) : {}),
+    more: showMore,
+  });
+  const viewKey = (): string =>
+    JSON.stringify([where, params.get("collection_id"), params.get("environment_id")]);
+
+  function paintTop(): void {
+    if (data)
+      top.innerHTML = filterTagHTML(params, data.batches, names) + chipsHTML(data.counts, where);
+  }
 
   function paint(): void {
-    if (!data) return;
-    top.innerHTML = filterTagHTML(params, data.batches, names) + chipsHTML(data.counts, where);
+    if (!data || shownKey !== viewKey()) return;
+    paintTop();
     body.innerHTML = (stale ? staleHTML() : "") + runsTableHTML(data.batches);
+    body.querySelector(".table-wrap")?.after(foot);
+    drawFoot();
     for (const b of data.batches) watch(b);
   }
 
@@ -259,18 +287,36 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     paint();
   }
 
+  const read = (count: number): Promise<BatchesResponse> =>
+    listBatches({
+      project_id: ctx.projectId,
+      where,
+      collection_id: params.get("collection_id") ?? undefined,
+      environment_id: params.get("environment_id") ?? undefined,
+      limit: count,
+    });
+
+  function show(res: BatchesResponse): void {
+    data = res;
+    shownKey = viewKey();
+    stale = false;
+    paint();
+  }
+
+  async function showMore(): Promise<void> {
+    const mine = ++seq;
+    const count = Math.min(limit + STEP, MAX);
+    const res = await read(count);
+    if (mine !== seq || gone()) return;
+    limit = count;
+    show(res);
+  }
+
   async function load(): Promise<void> {
     const mine = ++seq;
     if (!names && (params.get("collection_id") || params.get("environment_id"))) void loadNames();
     try {
-      // "none" is a filter of its own (batches without a project), never "every project".
-      const res = await listBatches({
-        project_id: ctx.projectId,
-        where,
-        collection_id: params.get("collection_id") ?? undefined,
-        environment_id: params.get("environment_id") ?? undefined,
-        limit: 50,
-      });
+      const res = await read(limit);
       if (mine !== seq || ctx.signal.aborted) return;
       const unfiltered = !params.get("collection_id") && !params.get("environment_id");
       if (res.counts.all === 0 && unfiltered) {
@@ -280,21 +326,22 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         try {
           runs = (await getSummary(ctx.projectId)).tasks.runs;
         } catch {
-          // the empty state still reads without the task numbers
+          runs = { total: 0, with_video: 0, tasks: 0 };
         }
         if (mine !== seq || gone()) return;
         body.innerHTML = emptyRunsHTML(runs);
         return;
       }
-      data = res;
-      stale = false;
-      paint();
+      show(res);
     } catch (err) {
       if (mine !== seq || ctx.signal.aborted) return;
-      if (data) {
+      if (data && shownKey === viewKey()) {
         stale = true;
         paint();
-      } else body.innerHTML = loadErrorHTML(err, "data-tp-retry-runs");
+      } else {
+        paintTop();
+        body.innerHTML = loadErrorHTML(err, "data-tp-retry-runs");
+      }
     }
   }
 
@@ -333,6 +380,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     onRoute(r) {
       where = whereOf(r.params);
       params = new URLSearchParams(r.params);
+      if (shownKey !== viewKey()) limit = STEP;
       void load();
     },
     refresh: () => void load(),

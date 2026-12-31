@@ -18,12 +18,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Providers compare this byte for byte with each token's iss; it must not change once a federation
-// issuer is registered.
 const IssuerEnv = "OCTOPUS_WORKLOAD_IDENTITY_ISSUER"
 
-// Anthropic caches a fetched key set for up to a minute and asks issuers to publish a new key well
-// ahead of first use.
 const RotationLead = 15 * time.Minute
 
 const RetiredKeyGrace = MaxTokenTTL + time.Hour
@@ -42,7 +38,6 @@ type Key struct {
 
 type Store interface {
 	WorkloadIdentityKeys(ctx context.Context) ([]Key, error)
-	// Must insert k and set retired_at = retireAt on every unretired key in the same transaction.
 	AddWorkloadIdentityKey(ctx context.Context, k Key, retireAt time.Time) error
 }
 
@@ -102,7 +97,6 @@ type RunClaims struct {
 	TTL         time.Duration
 }
 
-// Federation trust rules match on this sub format; changing it breaks registered rules.
 func Subject(c RunClaims) string {
 	sub := SubjectPrefix(c.WorkspaceID)
 	switch {
@@ -120,8 +114,6 @@ func SubjectPrefix(workspaceID string) string {
 	return "octopus:workspace:" + workspaceID + ":"
 }
 
-// No jti: the CLI re-reads the same token on every exchange, and the provider treats a token with a
-// jti as single-use.
 func (i *Issuer) Mint(ctx context.Context, c RunClaims) (string, error) {
 	if err := i.Ready(); err != nil {
 		return "", err
@@ -171,7 +163,6 @@ func sign(k parsedKey, claims map[string]any) (string, error) {
 	if err != nil {
 		return "", apperr.Wrap(err, "workloadid.errors.sign")
 	}
-	// JWS ES256 is r || s, each left-padded to 32 bytes (RFC 7518 §3.4), not ASN.1.
 	sig := make([]byte, 64)
 	r.FillBytes(sig[:32])
 	s.FillBytes(sig[32:])
@@ -227,7 +218,6 @@ func thumbprintFields(pub *ecdsa.PublicKey) JWK {
 
 func keyID(pub *ecdsa.PublicKey) string {
 	j := thumbprintFields(pub)
-	// Members in lexicographic order, no whitespace, as RFC 7638 §3 requires.
 	canon := `{"crv":"` + j.Crv + `","kty":"` + j.Kty + `","x":"` + j.X + `","y":"` + j.Y + `"}`
 	sum := sha256.Sum256([]byte(canon))
 	return base64.RawURLEncoding.EncodeToString(sum[:])

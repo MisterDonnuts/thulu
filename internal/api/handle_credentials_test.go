@@ -755,7 +755,7 @@ func TestIntegration_InternalResolve_RecordsTheKeysAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get task: %v", err)
 	}
-	ds, err := f.srv.credStore.ListDecisions(t.Context(), tk.WorkspaceID, 10)
+	ds, _, err := f.srv.credStore.ListDecisions(t.Context(), credentials.DecisionQuery{WorkspaceID: tk.WorkspaceID})
 	if err != nil || len(ds) == 0 {
 		t.Fatalf("decisions = %v, err = %v", ds, err)
 	}

@@ -1,5 +1,3 @@
-// Board administration tools, all in the `boards` group outside the read/write ladder: a grant
-// names the group (octopus-api@write+boards) or the tool, never rides on `write`.
 
 import { t } from "./i18n.js";
 
@@ -386,7 +384,6 @@ export function boardsModule({ callApi, ok, enc }) {
     board_types_get: async ({ board_id }) => ok(await callApi("GET", `/boards/${enc(board_id)}/types`)),
     board_types_set: async ({ board_id, types, move_to, move_to_stage }) => {
       if (!Array.isArray(types)) throw new Error(t("errors.types_not_array"));
-      // move_to is sent even when empty: "" re-types the removed type's tasks as untyped.
       const q = new URLSearchParams();
       if (move_to !== undefined && move_to !== null) q.set("move_to", move_to);
       if (move_to_stage) q.set("move_to_stage", move_to_stage);

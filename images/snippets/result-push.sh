@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# Forced: a rebased branch is rewritten. A clone's origin may embed a key: strip it and push through
-# the env helper. Sourced by entrypoint-base.sh: never `exit` or change shell options.
 : "${OCTOPUS_ROOT:=/workspace}"
 
 if [ -n "${OCTOPUS_RESULT_REF:-}" ]; then
-  # Literal on purpose: git expands ${OCTOPUS_API_KEY} when it runs the helper.
   # shellcheck disable=SC2016
   # i18n-ignore a git credential helper, not a message
   _octopus_git_helper='!f() { test "$1" = get || exit 0; echo username=octopus; echo "password=${OCTOPUS_API_KEY}"; }; f'
@@ -26,7 +23,6 @@ if [ -n "${OCTOPUS_RESULT_REF:-}" ]; then
       if [ -n "${OCTOPUS_API_KEY:-}" ]; then
         helper_args=(-c credential.helper= -c "credential.helper=${_octopus_git_helper}")
       fi
-      # gitremote.FinalPushHeader makes the daemon integrate this push and leave GitHub to the column.
       # i18n-ignore an HTTP header, not a message
       if ! git "${helper_args[@]}" -c "http.extraHeader=X-Octopus-Final-Push: 1" \
         push origin "+HEAD:${OCTOPUS_RESULT_REF}" >/dev/null 2>&1; then

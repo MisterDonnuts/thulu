@@ -85,7 +85,6 @@ type Store struct {
 
 type WorkspaceResolver func(ctx context.Context, taskID, projectID string) string
 
-// Call once during wiring, before serving: workspaceOf is read without a lock.
 func (s *Store) WithWorkspaceResolver(fn WorkspaceResolver) *Store {
 	s.workspaceOf = fn
 	return s
@@ -95,7 +94,6 @@ func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
 func (s *Store) DataDir() string { return s.dataDir }
 
-// Never change: the name keys the migration history, so another one would rerun every migration.
 const MigrationComponent = "usage"
 
 func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
@@ -193,8 +191,6 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 	}...)
 	rollup = append(rollup, attributionMigrations()...)
 
-	// The workspace backfill needs workspace_id from the schema block and must run before migration 29
-	// rebuilds the rollup.
 	backfill, err := workspaceBackfill(in)
 	if err != nil {
 		return nil, err
@@ -222,7 +218,6 @@ func NewStore(db *sql.DB, dataDir string) (*Store, error) {
 	if err := seedPricing(context.Background(), db); err != nil {
 		logx.Warn(err, "usage.log.seed_model_pricing")
 	}
-	// Needs the seeded pricing table, so it runs after seedPricing.
 	if err := s.estimateUnpricedSessions(ctx); err != nil {
 		logx.Warn(err, "usage.log.estimate_unpriced")
 	}
@@ -235,8 +230,6 @@ func NewStore(db *sql.DB, dataDir string) (*Store, error) {
 	return s, nil
 }
 
-// Guarded: tasks/projects may not have migrated yet. A skipped migration stays unrecorded and runs
-// on a later boot.
 func workspaceBackfill(in migrate.Inspector) ([]migrate.Migration, error) {
 	var out []migrate.Migration
 	byTask, err := in.ColumnExists("tasks", "workspace_id")
@@ -321,7 +314,6 @@ func (s *Store) RunWorkspace(ctx context.Context, taskID, projectID string) stri
 	return s.workspaceOf(ctx, taskID, projectID)
 }
 
-// Order must match scanSession; count must match sessionInsertPlaceholders.
 const sessionColumns = `id, agent, agent_type, engine, model, started_at, finished_at, duration_ms,
 	turns, input_tokens, output_tokens, cache_read, cache_creation,
 	cost_usd, stop_reason, logs_file, output_dir,
@@ -329,8 +321,6 @@ const sessionColumns = `id, agent, agent_type, engine, model, started_at, finish
 
 const sessionInsertPlaceholders = `?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?`
 
-// workspace_id keeps the existing value when the re-insert can't prove an owner; otherwise a second
-// collection strips attribution and hides the run from its tenant.
 const sessionUpsertClause = `ON CONFLICT(id) DO UPDATE SET
 	agent = excluded.agent, agent_type = excluded.agent_type, engine = excluded.engine,
 	model = excluded.model, started_at = excluded.started_at, finished_at = excluded.finished_at,
@@ -350,7 +340,6 @@ func (s *Store) Add(ctx context.Context, sess Session) error {
 	if sess.WorkspaceID == "" && s.workspaceOf != nil {
 		sess.WorkspaceID = s.workspaceOf(ctx, sess.TaskID, sess.ProjectID)
 	}
-	// Must run before upsertDailyRollup, which folds in the final cost.
 	s.estimateCost(ctx, &sess)
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -401,8 +390,6 @@ func (s *Store) Get(ctx context.Context, id string) *Session {
 	return sess
 }
 
-// id breaks finished_at ties; runs often finish in the same microsecond and a timestamp-only cursor
-// would skip one.
 const sessionOrder = ` ORDER BY finished_at DESC, id DESC`
 
 func (s *Store) Sessions(ctx context.Context, sc Scope) []Session {
@@ -529,8 +516,6 @@ func (s *Store) Totals(ctx context.Context, sc Scope) AgentSummary {
 	return s.totalsWhere(ctx, "all", where, args...)
 }
 
-// No Scope: callers reach this via taskForCaller, which already enforced the workspace; filtering
-// again drops the task's unattributed runs.
 func (s *Store) TotalsByIDs(ctx context.Context, ids []string) AgentSummary {
 	if len(ids) == 0 {
 		var t AgentSummary

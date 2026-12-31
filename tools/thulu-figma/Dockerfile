@@ -15,8 +15,6 @@ RUN npm ci --omit=dev --ignore-scripts \
 COPY server.js figma.js i18n.js ./
 COPY locales ./locales
 
-# Numeric uid so runAsNonRoot can verify it; must match runAsUser 1000 in the chart's
-# mcp.podSecurityContext.
 USER 1000:1000
 
 EXPOSE 3000

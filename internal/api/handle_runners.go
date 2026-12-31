@@ -18,7 +18,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/usage"
 )
 
-// Call before Start: runnerRoute.runner is read without a lock.
 func (s *Server) SetRunners(store *runner.Store) {
 	s.runnerStore = store
 	if store == nil || s.runnerRoute == nil {
@@ -64,6 +63,7 @@ func (s *Server) registerRunnerRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /runners/tokens", rr(auth.RoleAdmin, s.handleCreateRunnerToken))
 	mux.HandleFunc("DELETE /runners/{id}", rr(auth.RoleAdmin, s.handleRevokeRunner))
 	mux.HandleFunc("POST /runners/{id}/projects", rr(auth.RoleAdmin, s.handleCreateRunnerProject))
+	mux.HandleFunc("POST /runners/{id}/engines/{engine}/update", rr(auth.RoleAdmin, s.handleUpdateRunnerEngine))
 	mux.HandleFunc("GET /runners/{id}/repos", rr(auth.RoleDeveloper, s.handleRunnerRepos))
 
 	mux.HandleFunc("POST "+runnerAPIPrefix+"register", s.handleRunnerRegister)
@@ -82,8 +82,6 @@ func (s *Server) registerRunnerRoutes(mux *http.ServeMux, rr roleGate) {
 
 const runnerAPIPrefix = "/runner/v1/"
 
-// Routes under this prefix bypass the auth middleware; each must go through runnerAuth (register
-// checks its token itself).
 func isRunnerAPI(p string) bool { return strings.HasPrefix(p, runnerAPIPrefix) }
 
 func isRunnerLongCall(r *http.Request) bool {
@@ -292,8 +290,7 @@ func (s *Server) patchRunnerAllowed(w http.ResponseWriter, r *http.Request,
 	}
 	rn, err := s.runnerStore.Get(r.Context(), current.WorkspaceID, id)
 	if err == nil && rn.WorkspaceID != current.WorkspaceID {
-		// Get with an empty workspace is unscoped, so without this an operator project (no
-		// workspace) could take any tenant's runner.
+		// Get with an empty workspace is unscoped: without this check a project could take any tenant's runner.
 		err = apperr.NotFound("runner.errors.not_found", "id", id)
 	}
 	if err != nil {
@@ -340,8 +337,6 @@ func (s *Server) runnerAuth(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// A runner on a protocol the daemon cannot serve must fail loudly, not misread a job. Older ones in
-// range keep working: Claim hands them only the jobs they understand.
 func (s *Server) runnerProtocolOK(w http.ResponseWriter, r *http.Request) bool {
 	if !s.runnersReady(w, r) {
 		return false
@@ -424,8 +419,6 @@ func (s *Server) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Detached from the long poll's context: a claim that commits as the wait ends must not come back
-// as a timeout with the job left taken.
 func (s *Server) claimJob(ctx context.Context, rn *runner.Runner, req runner.ClaimRequest) (*runner.JobSpec, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), claimQueryTimeout)
 	defer cancel()

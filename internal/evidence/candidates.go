@@ -40,6 +40,7 @@ const (
 	ReasonMainNotRun      = "main_not_run"
 	ReasonMainPending     = "main_pending"
 	ReasonSameAsLibrary   = "same_as_library"
+	ReasonExtendsLibrary  = "extends_library"
 	ReasonSameAsCandidate = "same_as_candidate"
 	ReasonPairSameSteps   = "pair_same_steps"
 	ReasonNoRecording     = "no_recording"
@@ -60,20 +61,21 @@ const (
 )
 
 type CandidateSource struct {
-	WorkspaceID string
-	ProjectID   string
-	TaskID      string
-	TestCaseID  string
-	TestCaseKey string
-	Title       string
-	Description string
-	Steps       string
-	Expected    string
-	Priority    string
-	Position    int
-	Runs        []SourceRun
-	Take        json.RawMessage
-	MergedAt    *time.Time
+	WorkspaceID   string
+	ProjectID     string
+	TaskID        string
+	TestCaseID    string
+	TestCaseKey   string
+	Title         string
+	Description   string
+	Steps         string
+	Expected      string
+	Priority      string
+	Position      int
+	LibraryCaseID string
+	Runs          []SourceRun
+	Take          json.RawMessage
+	MergedAt      *time.Time
 }
 
 type SourceRun struct {
@@ -140,6 +142,8 @@ func stepSig(st rawStep) string {
 	switch {
 	case st.Kind == "goto":
 		return "goto|" + gotoPath(st.URL)
+	case st.Kind == "use":
+		return "use|" + collapse(st.Flow)
 	case signedKinds[st.Kind]:
 		target := st.Target
 		if target == "" {
@@ -233,14 +237,9 @@ func MergeTakes(primary, secondary json.RawMessage) (json.RawMessage, []string, 
 			cases[collapse(st.Case)] = true
 		}
 	}
-	steps, err := json.Marshal(pSteps)
+	out, err := encodeTake(p, pSteps)
 	if err != nil {
-		return nil, nil, apperr.Wrap(err, "evidence.errors.take_not_json")
-	}
-	p["steps"] = steps
-	out, err := json.Marshal(p)
-	if err != nil {
-		return nil, nil, apperr.Wrap(err, "evidence.errors.take_not_json")
+		return nil, nil, err
 	}
 	return out, dropped, nil
 }
@@ -305,10 +304,21 @@ func insertAfterChecks(steps []json.RawMessage, at int, raw json.RawMessage) []j
 
 func titleWords(s string) map[string]bool {
 	out := map[string]bool{}
-	for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+	for _, w := range strings.FieldsFunc(strings.ToLower(foldAccents(s)), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
 		if len([]rune(w)) >= 4 {
 			out[w] = true
 		}
 	}
 	return out
 }
+
+var accentFolder = func() *strings.Replacer {
+	from, to := []rune(accentFrom), []rune(accentTo)
+	pairs := make([]string, 0, 2*len(from))
+	for i := range from {
+		pairs = append(pairs, string(from[i]), string(to[i]))
+	}
+	return strings.NewReplacer(pairs...)
+}()
+
+func foldAccents(s string) string { return accentFolder.Replace(s) }

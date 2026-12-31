@@ -134,8 +134,6 @@ func TestTransport_ProxyChecksTarget(t *testing.T) {
 	defer proxy.Close()
 
 	pu, _ := url.Parse(proxy.URL)
-	// http.ProxyFromEnvironment caches the environment once per process, so t.Setenv cannot drive
-	// it.
 	c := NewWithPolicy(Policy{}, http.ProxyURL(pu)).Client(5 * time.Second)
 
 	if _, err := c.Get("http://169.254.169.254/latest/meta-data/"); !errors.Is(err, ErrBlocked) {

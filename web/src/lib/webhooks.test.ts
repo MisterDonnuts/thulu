@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   canRetryDelivery,
-  deliveriesTableHTML,
-  deliveryColumns,
   deliveriesPending,
+  deliveryEntry,
   deliveryResult,
   deliveryState,
   eventDescription,
@@ -156,31 +155,35 @@ describe("validateWebhookForm", () => {
   });
 });
 
-describe("deliveriesTableHTML", () => {
+describe("deliveryEntry", () => {
   const base = {
+    id: "d1",
     event: "task.created",
-    status_code: 0,
+    status_code: 502,
     attempt: 3,
     duration_ms: 120,
+    delivered: false,
     created_at: "2026-10-01T12:00:00Z",
   };
 
-  it("marks a failed attempt and offers Retry only where it is safe", () => {
-    const html = deliveriesTableHTML([
-      { ...base, id: "d1", delivered: false, retryable: true, state: "failed" },
-      { ...base, id: "d2", delivered: true, status_code: 200, state: "delivered" },
-    ]);
-    const [failed, ok] = html.split("</tr>").filter((r) => r.includes("<td"));
-    expect(failed).toContain('data-tone="danger"');
-    expect(failed).toContain('class="btn btn-sm wh-retry-btn"');
-    expect(failed).toContain('data-id="d1"');
-    expect(ok).not.toContain("data-tone");
-    expect(ok).not.toContain("wh-retry-btn");
+  it("tells the event, how it ended, the answer, the attempt and the time it took", () => {
+    const e = deliveryEntry({ ...base, state: "failed", retryable: true });
+    expect(e.titleHTML).toContain("task.created");
+    expect(e.badgeHTML).toContain("Failed; no more attempts");
+    expect(e.badgeHTML).toContain("badge-danger");
+    expect(e.detail).toBe("HTTP 502 · attempt 3 · 120ms");
   });
 
-  it("keeps one header cell per column, the actions one hidden from sight", () => {
-    const html = deliveriesTableHTML([]);
-    expect(html.match(/<th[ >]/g)).toHaveLength(deliveryColumns().length);
-    expect(html).toContain("visually-hidden");
+  it("offers Retry with the id of that delivery, only on one that can be sent again", () => {
+    expect(deliveryEntry({ ...base, retryable: true }).actionsHTML).toContain('data-id="d1"');
+    expect(deliveryEntry({ ...base, delivered: true }).actionsHTML).toBeUndefined();
+  });
+
+  it("folds the same answer to the same event, and never a failure with a delivery", () => {
+    const failed = deliveryEntry(base);
+    expect(deliveryEntry({ ...base, id: "d2", attempt: 1 }).same).toBe(failed.same);
+    expect(deliveryEntry({ ...base, delivered: true, status_code: 200 }).same).not.toBe(
+      failed.same,
+    );
   });
 });

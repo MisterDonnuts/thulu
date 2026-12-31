@@ -1,6 +1,3 @@
-// npm treats a failed download of an optional native dependency as success; this postinstall fails
-// the install instead.
-
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,11 +20,6 @@ function parentOf(key) {
   return i === -1 ? "" : key.slice(0, i);
 }
 
-/**
- * @param {{ packages: Record<string, any> }} lock  parsed package-lock.json
- * @param {{ os: string, cpu: string, libc?: string, omitDev?: boolean }} platform
- * @param {(key: string) => boolean} installed  whether node_modules holds key
- */
 export function missingNativeDeps(lock, platform, installed) {
   const missing = [];
   for (const [key, pkg] of Object.entries(lock.packages ?? {})) {

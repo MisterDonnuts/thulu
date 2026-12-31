@@ -1,5 +1,3 @@
-// Keep in sync with Count.astro and styles/primitives/count.css.
-
 import { locale } from "../../i18n";
 import { badgeGlyph, type DotTone } from "./badge";
 import { attrsHTML, esc, type Attrs } from "./dom";

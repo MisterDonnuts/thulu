@@ -22,13 +22,9 @@ import (
 )
 
 const (
-	hostedDirName = ".hosted"
-	// Kept inside the hosted directory so the finished repository can be moved there with os.Rename
-	// (same filesystem).
+	hostedDirName   = ".hosted"
 	incomingDirName = ".incoming"
-	// Only the daemon can write a clone's .git (agents see it read-only), so this marker cannot be
-	// forged; it unlocks the file transport.
-	hostedMarker = "octopus-hosted"
+	hostedMarker    = "octopus-hosted"
 )
 
 const (
@@ -38,7 +34,6 @@ const (
 
 var commitIdentity = []string{"-c", "user.name=" + commitName, "-c", "user.email=" + commitEmail}
 
-// Hosted paths are built from the id, and an imported bundle can carry any string as one.
 var hostedIDPattern = regexp.MustCompile(`^[a-z0-9]{1,64}$`)
 
 func (s *Store) hostedRoot() string { return filepath.Join(s.baseDir, hostedDirName) }
@@ -57,7 +52,6 @@ func hostedClone(projPath string) bool {
 
 func bareGit(dir string) localGitExec { return localGitExec{gitDir: dir, hosted: true} }
 
-// update-ref's old-value check would catch a race; the lock keeps it from surfacing as an error.
 func (s *Store) hostedLock(id string) *sync.Mutex {
 	return s.hostedLocks.Get(id)
 }
@@ -74,8 +68,6 @@ func (s *Store) IncomingFile() (*os.File, error) {
 	return f, nil
 }
 
-// The CLI opens a store too while the daemon may be mid-upload, so only entries older than any live
-// request are removed.
 func (s *Store) clearIncoming() {
 	dir := filepath.Join(s.hostedRoot(), incomingDirName)
 	entries, err := os.ReadDir(dir)
@@ -151,7 +143,6 @@ func (s *Store) CreateFromUpload(ctx context.Context, name, src string, opts Cre
 	if err != nil {
 		return nil, UploadReport{}, err
 	}
-	// Drop the marker: it names a commit of another repository and must not be committed.
 	takeBaseMarker(up)
 
 	bare := s.hostedRepoDir(id)
@@ -220,7 +211,6 @@ func seedHosted(ctx context.Context, bare string, up *unpacked, report *UploadRe
 		if base == "" {
 			return "", "", apperr.Invalid("project.errors.upload_empty")
 		}
-		// History but no files: committing the empty folder would delete every file.
 		return branch, base, nil
 	}
 	msg := i18n.TCtx(ctx, "project.commits.upload_initial")
@@ -239,8 +229,6 @@ func seedHosted(ctx context.Context, bare string, up *unpacked, report *UploadRe
 	return branch, commit, nil
 }
 
-// Written into branch zips by ArchiveBranch and read back by ReuploadProject to detect that the
-// default branch moved. Never committed.
 const baseMarker = ".octopus-base"
 
 const maxBaseMarkerBytes = 128
@@ -362,9 +350,6 @@ func (s *Store) ReuploadProject(ctx context.Context, id, src string, lim UploadL
 	return report, nil
 }
 
-// from need not be on head's line (a folder downloaded from a task branch): count from the
-// merge-base, or replacing head undoes what landed since.
-// 0 when from is unknown or shares no history with head.
 func commitsSince(bare, from, head string) int {
 	if from == "" || from == head {
 		return 0
@@ -449,8 +434,6 @@ func initBare(dir, branch string) error {
 
 var errNoHistory = apperr.Invalid("project.errors.upload_no_history")
 
-// The upload's config, hooks and info are never copied: the daemon writes its own config (an
-// uploaded core.sshCommand would run on the host).
 func adoptUploadedGit(ctx context.Context, src, bare string) (branch, tip string, err error) {
 	branch, detached, err := readUploadedHead(src)
 	if err != nil {
@@ -500,8 +483,6 @@ func readUploadedHead(src string) (branch, detached string, err error) {
 			return "", "", errNoHistory
 		}
 	}
-	// moveUploadedGit writes a config that cannot describe these formats; git would misread the
-	// repository.
 	if cfg, readErr := os.ReadFile(filepath.Join(src, "config")); readErr == nil { //nolint:gosec // G304: inside the daemon's unpack dir
 		low := strings.ToLower(string(cfg))
 		if strings.Contains(low, "objectformat") || strings.Contains(low, "refstorage") {
@@ -553,12 +534,9 @@ func moveUploadedGit(src, bare, branch string) error {
 	return nil
 }
 
-// up.keep excludes the paths the upload skipped on purpose, so a file base tracked and the upload
-// skipped stays as it was.
 func commitUpload(bare string, up *unpacked, base, message string) (commit string, changed bool, err error) {
 	index := filepath.Join(filepath.Dir(up.files), "index")
 	g := localGitExec{gitDir: bare, workTree: up.files, index: index, hosted: true}
-	// Existing files keep base's mode: the browser cannot tell an executable from any other file.
 	fileMode := "core.fileMode=true"
 	if base != "" {
 		fileMode = "core.fileMode=false"
@@ -621,7 +599,7 @@ func cloneHosted(bare, dest string) error {
 
 func fetchHostedBranch(proj *Project, branch string) error {
 	return gitRun(proj.Path, "fetch", "--no-recurse-submodules", "--", "origin",
-		"+refs/heads/"+branch+":refs/remotes/origin/"+branch)
+		branchRefspec(branch))
 }
 
 const (
@@ -639,7 +617,6 @@ type MergeResult struct {
 	Conflicts []string `json:"conflicts,omitempty"`
 }
 
-// The caller must push the task branch first.
 func (s *Store) MergeInto(ctx context.Context, projectID, branch, target string) (MergeResult, error) {
 	proj, err := s.Get(ctx, projectID)
 	if err != nil {
@@ -702,7 +679,6 @@ func (s *Store) MergeInto(ctx context.Context, projectID, branch, target string)
 	return res, nil
 }
 
-// git merge-tree --write-tree exits 1 on conflicts; that is an answer here, not a failure.
 func mergeTree(ctx context.Context, g localGitExec, bare, ours, theirs string) (string, []string, error) {
 	cmd, err := g.commandContext(ctx, bare, []string{"merge-tree", "--write-tree", "--name-only", "--no-messages", ours, theirs})
 	if err != nil {
@@ -733,14 +709,7 @@ func (s *Store) Branches(ctx context.Context, projectID string) ([]string, error
 	if err != nil {
 		return nil, err
 	}
-	branches := []string{}
-	for _, name := range all {
-		if strings.HasPrefix(name, taskBranchName("")) || strings.HasPrefix(name, ResultBranchName("")) {
-			continue
-		}
-		branches = append(branches, name)
-	}
-	return branches, nil
+	return withoutTaskBranches(all), nil
 }
 
 func (s *Store) TaskBranches(ctx context.Context, projectID string) ([]string, error) {

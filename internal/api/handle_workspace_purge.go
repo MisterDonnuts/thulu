@@ -64,7 +64,6 @@ func (s *Server) mayPurgeWorkspace(r *http.Request, claims *auth.Claims, wsID, o
 	return claims != nil && claims.UserID == ownerID
 }
 
-// Each step aborts on failure so a partial purge can be retried; the workspace row goes last.
 func (s *Server) purgeWorkspace(ctx context.Context, wsID string) error {
 	if err := s.purgeWorkspaceResources(ctx, wsID); err != nil {
 		return err
@@ -77,8 +76,6 @@ func (s *Server) purgeWorkspace(ctx context.Context, wsID string) error {
 	if err := s.purgeWorkspaceConfig(ctx, wsID); err != nil {
 		return err
 	}
-	// Must run before the identity step: once the workspace row is gone the purge cannot be
-	// retried.
 	if s.tenantTeardown != nil {
 		if err := s.tenantTeardown(ctx, wsID); err != nil {
 			return apperr.Wrap(err, "api.workspace.errors.tenant_teardown")
@@ -106,6 +103,11 @@ func (s *Server) purgeWorkspaceConfig(ctx context.Context, wsID string) error {
 	}
 	if s.entitlements != nil {
 		if err := s.entitlements.DeleteByWorkspace(wsID); err != nil {
+			return err
+		}
+	}
+	if s.assistantStore != nil {
+		if err := s.assistantStore.DeleteByWorkspace(ctx, wsID); err != nil {
 			return err
 		}
 	}
@@ -145,8 +147,6 @@ func (s *Server) purgeWorkspaceResources(ctx context.Context, wsID string) error
 			return err
 		}
 		for i := range projects {
-			// Grants are not revoked here: the workspace's credentials are erased in
-			// purgeWorkspaceConfig.
 			if err := s.projectStore.Delete(ctx, projects[i].ID); err != nil {
 				return err
 			}

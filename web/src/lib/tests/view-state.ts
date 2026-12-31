@@ -32,8 +32,6 @@ export function loadingHTML(kind: "cards" | "rows" | "case"): string {
   );
 }
 
-// The daemon answers 404 with "project.errors.not_found"; older handlers use a
-// "…project_not_found" code.
 export function projectMissing(err: unknown): boolean {
   return (
     err instanceof ApiError &&

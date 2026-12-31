@@ -1,0 +1,52 @@
+---
+import Button from "./Button.astro";
+import {
+  fileCardClasses,
+  fileCardToggle,
+  fileCardToneAttr,
+  filePathParts,
+  type FileCardNoteTone,
+  type FileCardToggle,
+} from "../lib/ui/file-card";
+
+interface Props {
+  path: string;
+  toggle: FileCardToggle;
+  open?: boolean;
+  done?: boolean;
+  note?: string;
+  noteTone?: FileCardNoteTone;
+  class?: string;
+  [key: string]: unknown;
+}
+const { path, toggle, open = false, done, note, noteTone, class: cls, ...rest } = Astro.props;
+const { dir, base } = filePathParts(path);
+const { cls: toggleClass, attrs, ...button } = fileCardToggle(toggle, open);
+---
+
+<article class={fileCardClasses({ open, done, cls })} {...rest}>
+  <header class="file-card-head">
+    <Button {...button} class={toggleClass} {...attrs} />
+    <span class="file-card-path" title={path}
+      ><bdi><span class="file-card-dir">{dir}</span><span class="file-card-base">{base}</span></bdi
+      ></span
+    >
+    <slot name="tags" />
+    {
+      Astro.slots.has("aside") && (
+        <span class="file-card-aside">
+          <slot name="aside" />
+        </span>
+      )
+    }
+  </header>
+  {
+    note && (
+      <div class="file-card-note" data-tone={fileCardToneAttr(noteTone)}>
+        <span>{note}</span>
+        <slot name="note-action" />
+      </div>
+    )
+  }
+  <div class="file-card-body" hidden={!open || undefined}><slot /></div>
+</article>

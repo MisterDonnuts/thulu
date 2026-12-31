@@ -1,11 +1,3 @@
-{{- /*
-Paths the public edge must not serve: agents and MCP servers reach them on the
-in-cluster Service, never through the ingress. A second Ingress claims them with
-a higher priority and refuses them; with Traefik an ipAllowList of 127.0.0.1/32,
-other controllers need ingress.blockedPaths.annotations that deny on their own.
-Prefixes end in "/": Traefik turns a Prefix into a raw PathPrefix, so "/git"
-would also swallow "/github/...".
-*/ -}}
 {{- $block := .Values.ingress.blockedPaths | default dict -}}
 {{- if and .Values.ingress.enabled $block.enabled -}}
 {{- $traefik := dig "traefik" "middleware" true $block -}}
@@ -27,8 +19,6 @@ would also swallow "/github/...".
 {{- $paths = append $paths (dict "path" "/openapi.json" "pathType" "Exact") -}}
 {{- end -}}
 {{- if not $block.exposeGithub -}}
-{{- /* Only the endpoints GitHub and the browser hit from outside. /github/app
-     and /github/installations are the dashboard's own API and stay routed. */ -}}
 {{- range list "/github/webhook" "/github/setup" "/github/oauth/callback" -}}
 {{- $paths = append $paths (dict "path" . "pathType" "Exact") -}}
 {{- end -}}
@@ -39,9 +29,6 @@ would also swallow "/github/...".
 {{- range $block.extra -}}
 {{- $paths = append $paths (dict "path" .path "pathType" (.pathType | default "Prefix")) -}}
 {{- end -}}
-{{- /* The main Ingress's controller annotations (TLS router, cert resolver), so
-     these paths are claimed on the same entrypoints. cert-manager's are left
-     out: two Ingresses asking for one Certificate fight over it. */ -}}
 {{- $annotations := dict -}}
 {{- range $k, $v := (.Values.ingress.annotations | default dict) -}}
 {{- if not (hasPrefix "cert-manager.io/" $k) -}}

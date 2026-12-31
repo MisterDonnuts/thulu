@@ -130,7 +130,7 @@ describe("markup", () => {
   it("lists the priorities with their icons and None", () => {
     const html = priorityChoicesHTML("high");
     expect(html).toMatch(/aria-checked="true"[^>]*data-cm-priority="high"/);
-    expect(html).toContain("prio-urgent");
+    expect(html).toMatch(/data-cm-priority="urgent"[\s\S]*?data-tone="danger"/);
     expect(html).toContain(">None<");
   });
 });

@@ -23,8 +23,6 @@ func (d *Dispatcher) ApplyTokenOptimizer(ctx context.Context, env map[string]str
 }
 
 func (d *Dispatcher) applyTokenOptimizer(ctx context.Context, env map[string]string, workspaceID string, agentType *types.AgentType, stage string) {
-	// The worker signs in with a workspace profile; runs on a runner's own login must get no
-	// workspace credential.
 	if onMachine(env) {
 		return
 	}
@@ -43,7 +41,6 @@ func (d *Dispatcher) applyTokenOptimizer(ctx context.Context, env map[string]str
 		return
 	}
 	maps.Copy(env, tokenopt.Env(res, oauth))
-	// agentType is shared by every run of the agent; gate a copy.
 	gated := *agentType
 	gated.ActiveWhen = append(slices.Clone(agentType.ActiveWhen), types.SkillWhenTokenOptimizer)
 	if skills := gated.DefaultSkills(stage); skills != "" {

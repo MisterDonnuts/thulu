@@ -137,7 +137,6 @@ func withoutDevToken(r *http.Request) string {
 	q := r.URL.Query()
 	q.Del(DevTokenQueryParam)
 	dest := r.URL.Path
-	// "//host" and "/\host" redirect off-site in browsers: fall back to "/".
 	if !strings.HasPrefix(dest, "/") || strings.HasPrefix(dest, "//") || strings.HasPrefix(dest, `/\`) {
 		dest = "/"
 	}

@@ -1,41 +1,4 @@
 {
-  "actions": {
-    "more_aria": "More actions for {key}",
-    "record": "Record with the agent",
-    "run_on": "Run on…"
-  },
-  "status": {
-    "draft": "Needs recording",
-    "ready": "Not run yet",
-    "queued": "Waiting",
-    "running": "Running",
-    "pass": "Passed",
-    "fail": "Failed",
-    "blocked": "Blocked",
-    "error": "Couldn't run",
-    "canceled": "Canceled"
-  },
-  "status_hint": {
-    "draft": "No agent has recorded it yet, so it can't run.",
-    "ready": "Recorded, waiting for its first run.",
-    "queued": "Waiting for a free runner.",
-    "running": "Running right now.",
-    "pass": "Every check passed on the last run.",
-    "fail": "A check failed on the last run.",
-    "blocked": "A step failed before a check could run.",
-    "error": "The run never got to test anything. Open it to see why.",
-    "canceled": "Someone canceled the run."
-  },
-  "batch_status": {
-    "queued": "Waiting",
-    "running": "Running",
-    "done": "Done",
-    "canceled": "Canceled",
-    "error": "Couldn't run",
-    "all_passed": "All passed",
-    "blocked": "Some blocked",
-    "problems": "Something failed"
-  },
   "case_form": {
     "title": "Title",
     "title_placeholder": "Checkout applies a discount code",
@@ -53,54 +16,8 @@
     "safe_for_prod_hint": "It only reads: no orders, payments, emails or data changes. Only a person can set this; agents cannot, and a take an agent records clears it.",
     "edit_title_short": "Edit steps"
   },
-  "cases": {
-    "env_result_aria": "{env}: {status}, {when}",
-    "more_envs": {
-      "one": "+{count} more environment",
-      "other": "+{count} more environments"
-    },
-    "no_video_yet": "No video yet",
-    "not_recorded": "Not recorded yet",
-    "not_run_here": "Not run here",
-    "status_on": "{status} on {env}"
-  },
   "columns": {
-    "actions": "Actions",
-    "case": "Case",
-    "key": "Key",
-    "priority": "Priority",
-    "project": "Project",
-    "result": "Latest result"
-  },
-  "counts": {
-    "passed": {
-      "one": "{count} passed",
-      "other": "{count} passed"
-    },
-    "failed": {
-      "one": "{count} failed",
-      "other": "{count} failed"
-    },
-    "blocked": {
-      "one": "{count} blocked",
-      "other": "{count} blocked"
-    },
-    "errored": {
-      "one": "{count} couldn't run",
-      "other": "{count} couldn't run"
-    },
-    "canceled": {
-      "one": "{count} canceled",
-      "other": "{count} canceled"
-    },
-    "pending": {
-      "one": "{count} to go",
-      "other": "{count} to go"
-    },
-    "none": "No runs"
-  },
-  "deploy": {
-    "label": "After each deploy of {repo} to {environment}"
+    "project": "Project"
   },
   "detail": {
     "capture_aria": "Capture {n} of {total}",
@@ -108,25 +25,7 @@
     "capture_next": "Next capture",
     "capture_open": "Open full size",
     "capture_prev": "Previous capture",
-    "captures": "Captures",
-    "col_actions": "Actions",
-    "col_check": "Check",
-    "col_duration": "Took",
-    "col_env": "Environment",
-    "col_expected": "Expected",
-    "col_how": "How",
-    "col_observed": "What happened",
-    "col_result": "Result",
-    "col_trigger": "Started by",
-    "col_when": "When",
-    "measured": "Measured",
-    "no_checks": "This run has no checks.",
-    "no_history": "No runs yet.",
-    "observed_by_agent": "Seen by the agent",
-    "show": "Show",
-    "showing": "Showing",
-    "step": "Step {step}",
-    "measured_metric": "Measured · {metric} {value}"
+    "captures": "Captures"
   },
   "env_form": {
     "new_title": "New environment",
@@ -143,6 +42,7 @@
     "logins": "Test logins",
     "logins_hint": "Accounts the agent and the runs type in when the app asks for them. Use test accounts only: once saved, nobody can read a value back.",
     "login_add": "Add test login",
+    "linked_accounts": "Linked accounts: {accounts}. Edit them under Test accounts.",
     "login_drop": "Remove",
     "login_name": "Name",
     "login_name_placeholder": "ADMIN_PASSWORD",
@@ -184,24 +84,10 @@
     "schedules_link": "Go to Collections"
   },
   "envs": {
-    "delete_aria": "Delete {name}",
-    "logins_count": {
-      "one": "{count} test login",
-      "other": "{count} test logins"
-    },
-    "no_logins": "No test logins",
-    "manual_only": "Runs only when someone starts it",
-    "never_ran": "Nothing has run here yet.",
     "new": "New environment",
-    "run_here": "Run all here",
-    "view": "View",
     "label_with_project": "{env} · {project}",
     "no_url": "No address yet",
     "open_project": "Open project",
-    "other": "Other sites",
-    "other_hint": "Sites outside your projects. Every case can run here.",
-    "production": "Production",
-    "project_empty": "This project has no environment yet.",
     "schedule_scope": {
       "all": {
         "one": "Runs the recorded case of every project.",
@@ -260,14 +146,6 @@
     "moved": "This page is now called Tests.",
     "link": "Go to Tests"
   },
-  "runs": {
-    "cancel": "Cancel",
-    "checks_short": "{passed}/{total} checks",
-    "no_runs": "This batch has no runs.",
-    "open": "Open",
-    "watch": "Watch",
-    "unknown_env": "Deleted environment"
-  },
   "saving": "Saving…",
   "schedule": {
     "label_off": "Off",
@@ -276,18 +154,6 @@
     "label_daily": "Every day at {time} ({tz})",
     "label_weekdays": "Weekdays at {time} ({tz})",
     "label_custom": "{cron} ({tz})"
-  },
-  "trigger": {
-    "manual": "Run by hand",
-    "manual_by": "Run by {who}",
-    "schedule": "On schedule",
-    "deploy": "After a deploy",
-    "deploy_ref": "After deploy {ref}",
-    "api": "From CI",
-    "agent": "Queued by an agent",
-    "agent_task": "Queued by an agent for task {task}",
-    "recording": "First run after a recording",
-    "recording_by": "First run after {who} recorded it"
   },
   "can": {
     "viewer": "Your role can look but not change anything here.",
@@ -303,51 +169,12 @@
     "repo_not_github": "Runs after a deploy work only with GitHub repositories.",
     "unknown": "You can't do this here."
   },
-  "picker": {
-    "no_project": "Without a project",
-    "cases_count": {
-      "one": "{count} case",
-      "other": "{count} cases"
-    }
-  },
-  "link": {
-    "action": "Move to a project",
-    "action_aria": "Move {name} to a project"
-  },
   "sandbox": {
     "name": "Sandbox",
-    "badge": "On demand",
-    "about": "A fresh copy of {project} for every batch, started from the branch you pick. It goes away when the batch ends.",
-    "default_branch": "Starts from {branch} unless you pick another branch",
-    "port": "App on port {port}",
-    "run": "Run on a branch",
     "write_script": "Write the init script",
     "edit_script": "Fix the init script",
     "ask_admin_write": "Ask a workspace admin to add it.",
-    "ask_admin_fix": "Ask a workspace admin to fix it.",
-    "starting": "Starting the Sandbox",
-    "steps_aria": "Starting the Sandbox",
-    "phase_room": "Getting a machine",
-    "phase_source": "Getting the code",
-    "phase_setup": "Running the init script",
-    "phase_start": "Starting the app",
-    "failed_short": "Didn't start",
-    "failed_title": "The Sandbox didn't start, so no case ran.",
-    "failed_unknown": "The Sandbox stopped before the app answered.",
-    "failed_note": "Check the init script, then try again.",
-    "failed_note_ask": "Ask a workspace admin to check the init script, then try again.",
-    "failed_note_branch": "Check that the branch exists, then try again.",
-    "failed_note_busy": "Every sandbox was busy. Try again in a few minutes.",
-    "failed_note_octopus": "The problem is on Thulu's side. Try again, and if it fails again, tell whoever runs Thulu.",
-    "show_log": "Show what the init script printed",
-    "show_details": "Show details",
-    "retry": "Try again",
-    "source_title": "Code from the branch {branch}",
-    "not_run": "Not run",
-    "not_run_count": {
-      "one": "1 case not run",
-      "other": "{count} cases not run"
-    }
+    "ask_admin_fix": "Ask a workspace admin to fix it."
   },
   "cause": {
     "browser_image": "Thulu could not pull the browser image; tell whoever runs this installation.",
@@ -356,25 +183,5 @@
     "deadline": "The batch ran past its time limit and was stopped.",
     "daemon_restarted": "Thulu restarted while this batch ran. Run it again.",
     "runner_lost": "The runner stopped before this run finished. Run it again."
-  },
-  "findings": {
-    "http": "{status} {method} {url}",
-    "failed": "Request failed: {method} {url} ({error})",
-    "pageerror": "Uncaught error: {text}",
-    "console": "Console error: {text}"
-  },
-  "timing": {
-    "lab": "Lab numbers from one run, not field data",
-    "profile": "profile {profile}",
-    "cpu": "CPU {factor}x",
-    "waits_cut": {
-      "one": "{wait} of waiting cut from the video ({count} wait)",
-      "other": "{wait} of waiting cut from the video ({count} waits)"
-    },
-    "waits_filmed": "waits filmed in real time",
-    "steps_dropped": "the per-step list was too large to keep here; the metrics file has it",
-    "col_step": "Step",
-    "response": "Response",
-    "dead": "none (dead)"
   }
 }

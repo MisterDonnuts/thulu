@@ -22,6 +22,9 @@ import { buttonHTML } from "../../ui/button";
 import { esc } from "../../ui/dom";
 import { emptyStateHTML } from "../../ui/empty";
 import { icoSvg } from "../../ui/icon";
+import { listRowHTML, listRowsHTML } from "../../ui/list-row";
+import { metaLineHTML } from "../../ui/meta";
+import { noteHTML } from "../../ui/note";
 import { panelHTML } from "../../ui/panel";
 import { chartLegendHTML } from "../../ui/chart";
 import { progressBarHTML, type ProgressTone } from "../../ui/progress";
@@ -40,7 +43,6 @@ import {
 import type { Outcome } from "../outcome";
 import { routeURL } from "../router";
 import { legendHTML, squareStripHTML, verdictTicksHTML } from "../squares";
-import { metaHTML } from "../steps-view";
 import { loadErrorHTML, loadingHTML, staleHTML } from "../view-state";
 
 export interface SummaryView {
@@ -86,7 +88,7 @@ export function blockedKinds(
 }
 
 function ofHTML(part: number, whole: number): string {
-  return `${esc(String(part))} <small class="tp-of">${esc(t("tests.summary.of", { total: whole }))}</small>`;
+  return `${esc(String(part))} ${noteHTML({ text: t("tests.summary.of", { total: whole }), tag: "span" })}`;
 }
 
 export function breakEnvs(rows: SummaryRow[]): EnvRef[] {
@@ -145,7 +147,11 @@ function libraryMetrics(lib: LibrarySummary, v: SummaryView): string[] {
   if (!cr.total && v.projectId === "none")
     critSub = esc(t("tests.summary.metric.no_features_here"));
   else if (!cr.total)
-    critSub = `<a href="${esc(routeURL({ project: v.projectId, tab: "library" }))}">${esc(t("tests.summary.metric.mark_critical"))}</a>`;
+    critSub = buttonHTML({
+      label: t("tests.summary.metric.mark_critical"),
+      variant: "link",
+      href: routeURL({ project: v.projectId, tab: "library" }),
+    });
   else if (missing.length)
     critSub = esc(
       missing.length === 1
@@ -201,7 +207,6 @@ function tasksMetrics(ts: TasksSummary, v: SummaryView): string[] {
             color: `var(--${BAR_TONES[i % BAR_TONES.length]})`,
             swatch: "square" as const,
           })),
-          { cls: "tp-nlegend" },
         )
       : esc(t("tests.summary.metric.no_blocked")),
   });
@@ -226,8 +231,24 @@ function batchTip(sq: Square, now?: Date): string {
   return keys.length ? t("tests.summary.square.tip_keys", { tip, keys: listOf(keys) }) : tip;
 }
 
-function lastHTML(badge: string, when: string): string {
-  return `<span class="tp-rl">${badge}<span>${esc(when)}</span></span>`;
+function runRowHTML(o: {
+  href: string;
+  title: string;
+  meta: string[];
+  stripHTML: string;
+  badgeHTML?: string;
+  when?: string;
+}): string {
+  return listRowHTML({
+    href: o.href,
+    cls: "tp-rr",
+    cells: true,
+    title: o.title,
+    metaHTML: metaLineHTML(o.meta, { tag: "span", oneLine: true }),
+    asideHTML:
+      `<span class="tp-rr-sqs">${o.stripHTML}</span>` +
+      `<span class="tp-rl">${o.badgeHTML ?? ""}${o.when ? noteHTML({ text: o.when, size: "xs", tag: "span" }) : ""}</span>`,
+  });
 }
 
 export function libraryRowHTML(r: SummaryRow, v: SummaryView): string {
@@ -237,13 +258,9 @@ export function libraryRowHTML(r: SummaryRow, v: SummaryView): string {
     params: { collection_id: r.collection_id, environment_id: r.environment.id },
   });
   const where = [r.environment.label, scheduleText(r.trigger, r.schedule, r.schedule_tz)];
-  const name = `<span class="tp-rn"><b>${esc(r.collection_name)}</b>${metaHTML(where)}</span>`;
-  if (!r.squares.length) {
-    return (
-      `<a class="tp-rr" href="${esc(href)}">${name}` +
-      `<span class="tp-rr-sqs tp-muted">${esc(t("tests.summary.never_ran"))}</span><span class="tp-rl"></span></a>`
-    );
-  }
+  const row = { href, title: r.collection_name, meta: where };
+  if (!r.squares.length)
+    return runRowHTML({ ...row, stripHTML: esc(t("tests.summary.never_ran")) });
   const done = r.squares.filter((sq) => !squareLive(sq));
   const strip = done.length
     ? squareStripHTML(
@@ -268,10 +285,12 @@ export function libraryRowHTML(r: SummaryRow, v: SummaryView): string {
         KIND_TONE[last.kind],
         { shape: "pill" },
       );
-  return (
-    `<a class="tp-rr" href="${esc(href)}">${name}<span class="tp-rr-sqs">${strip}</span>` +
-    `${lastHTML(badge, whenShort(last.at, v.now))}</a>`
-  );
+  return runRowHTML({
+    ...row,
+    stripHTML: strip,
+    badgeHTML: badge,
+    when: whenShort(last.at, v.now),
+  });
 }
 
 export const squareLive = (sq: Pick<Square, "status">): boolean =>
@@ -312,16 +331,13 @@ export function keyAndTitle(title: string, key: string): { key: string; title: s
 export function taskRowHTML(r: TaskRoundsRow, v: SummaryView): string {
   const href = taskAnchor(r.task_id, r.board_id, "tests");
   const kt = keyAndTitle(r.title, r.task_key);
-  const name =
-    `<span class="tp-rn"><b>${esc(kt.key)}</b>` +
-    `${metaHTML([kt.title, r.stage_label].filter(Boolean))}</span>`;
-  if (!r.rounds.length) {
-    return (
-      `<a class="tp-rr" href="${esc(href)}">${name}` +
-      `<span class="tp-rr-sqs tp-muted">${esc(t("tests.summary.closed_untested_row", { count: r.untested_cases }))}</span>` +
-      `${lastHTML(badgeHTML(t("tests.summary.untested"), "warn", { shape: "pill" }), "")}</a>`
-    );
-  }
+  const row = { href, title: kt.key, meta: [kt.title, r.stage_label] };
+  if (!r.rounds.length)
+    return runRowHTML({
+      ...row,
+      stripHTML: esc(t("tests.summary.closed_untested_row", { count: r.untested_cases })),
+      badgeHTML: badgeHTML(t("tests.summary.untested"), "warn", { shape: "pill" }),
+    });
   const strip = squareStripHTML(
     r.rounds.map((x) => ({ kind: x.kind, tip: roundTip(x, v.now) })),
     { label: t("tests.summary.rounds_label", { key: r.task_key }) },
@@ -332,10 +348,12 @@ export function taskRowHTML(r: TaskRoundsRow, v: SummaryView): string {
     ? t("tests.summary.ratio", { passed: last.pass, total: ran + last.waived })
     : t("tests.summary.round.waived", { count: last.waived });
   const badge = badgeHTML(label, KIND_TONE[last.kind], { shape: "pill" });
-  return (
-    `<a class="tp-rr" href="${esc(href)}">${name}<span class="tp-rr-sqs">${strip}</span>` +
-    `${lastHTML(badge, whenShort(last.at, v.now))}</a>`
-  );
+  return runRowHTML({
+    ...row,
+    stripHTML: strip,
+    badgeHTML: badge,
+    when: whenShort(last.at, v.now),
+  });
 }
 
 export function runsPanelHTML(s: Summary, v: SummaryView): string {
@@ -352,7 +370,8 @@ export function runsPanelHTML(s: Summary, v: SummaryView): string {
   return panelHTML({
     title: library ? t("tests.summary.runs_title") : t("tests.summary.rounds_title"),
     asideHTML: legendHTML(kinds),
-    bodyHTML: rows ? `<div class="tp-rrs">${rows}</div>` : empty,
+    bodyHTML: rows ? `<div class="row-list">${rows}</div>` : empty,
+    flush: true,
     cls: "tp-panel",
   });
 }
@@ -398,13 +417,14 @@ function failRowHTML(o: {
   ticks: Outcome[];
   action: { label: string; href: string };
 }): string {
-  return (
-    `<div class="tp-fl">${dotHTML(o.tone, { cls: "tp-fl-dot" })}` +
-    `<span class="tp-ft"><b><span class="tp-key">${esc(o.key)}</span> ${esc(o.title)}</b>${metaHTML(o.meta)}</span>` +
-    `${o.ticks.length ? verdictTicksHTML(o.ticks) : "<span></span>"}` +
-    buttonHTML({ label: o.action.label, href: o.action.href, size: "sm" }) +
-    `</div>`
-  );
+  return listRowHTML({
+    cls: "tp-fl",
+    leadHTML: dotHTML(o.tone),
+    titleHTML: `${noteHTML({ text: o.key, tag: "span", mono: true })} ${esc(o.title)}`,
+    metaHTML: metaLineHTML(o.meta, { tag: "span" }),
+    asideHTML: o.ticks.length ? verdictTicksHTML(o.ticks) : undefined,
+    actions: [{ label: o.action.label, href: o.action.href }],
+  });
 }
 
 export function libraryFailHTML(f: LibraryFailing, v: SummaryView): string {
@@ -465,8 +485,9 @@ export function failingPanelHTML(s: Summary, v: SummaryView): string {
   return panelHTML({
     title: t("tests.summary.failing.title"),
     bodyHTML: rows
-      ? `<div class="tp-fls">${rows}</div>`
+      ? `<div class="row-list">${rows}</div>`
       : emptyStateHTML({ size: "inline", body: t("tests.summary.failing.empty") }),
+    flush: true,
     cls: "tp-panel",
   });
 }
@@ -526,18 +547,20 @@ export function todoPanelHTML(s: Summary, v: SummaryView): string {
   const rows = s.todo
     .map((n) => todoOf(n, s, v))
     .filter((x): x is TodoView => x !== null)
-    .map(
-      (x) =>
-        `<a class="tp-at" href="${esc(x.href)}">${dotHTML(x.tone, { cls: "tp-fl-dot" })}` +
-        `<span class="tp-at-text"><b>${esc(x.title)}</b><span>${esc(x.meta)}</span></span>` +
-        `<span class="tp-at-go">${icoSvg("chevron-right", { size: "sm" })}</span></a>`,
-    )
-    .join("");
+    .map((x) => ({
+      href: x.href,
+      leadHTML: dotHTML(x.tone),
+      title: x.title,
+      meta: x.meta,
+      wrap: true,
+      asideHTML: icoSvg("chevron-right", { size: "sm" }),
+    }));
   return panelHTML({
     title: t("tests.summary.todo.title"),
-    bodyHTML: rows
-      ? `<div class="tp-ats">${rows}</div>`
+    bodyHTML: rows.length
+      ? listRowsHTML(rows)
       : emptyStateHTML({ size: "inline", body: t("tests.summary.todo.empty") }),
+    flush: true,
     cls: "tp-panel",
   });
 }

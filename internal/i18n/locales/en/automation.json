@@ -10,7 +10,10 @@
     "task_stage_changed": "a task entered a new stage",
     "task_failed": "an agent run failed",
     "deployment_status": "a GitHub deployment changed state (success, failure, in progress…)",
-    "workflow_run": "a GitHub Actions workflow run was requested, started or completed"
+    "workflow_run": "a GitHub Actions workflow run was requested, started or completed",
+    "task_stalled": "a task's run stopped and waits for someone (failed, blocked, out of turns, not started)",
+    "question_asked": "an agent asked a question with task_ask",
+    "approval_requested": "a task opened an approval"
   },
   "runs": {
     "timeout": "recipe exceeded its {timeout} timeout",

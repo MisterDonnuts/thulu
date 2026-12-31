@@ -18,12 +18,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// A pod mounting a claim that is gone is stranded for good; the grace only covers a claim that is
-// created right after its pod.
 const strandedPodGrace = 10 * time.Minute
 
 const (
-	// Covers a launch in flight: the env Secret exists a moment before its pod.
 	orphanEnvSecretAge         = 10 * time.Minute
 	unscheduledPodGrace        = 10 * time.Minute
 	unscheduledDefaultDeadline = 4 * time.Hour
@@ -126,7 +123,6 @@ func (j *kubeJanitor) SweepLeftovers(ctx context.Context) {
 	secrets, err := j.rt.SweepOrphanEnvSecrets(ctx, orphanEnvSecretAge)
 	switch {
 	case apierrors.IsForbidden(err):
-		// A chart older than this daemon grants no list on Secrets; say it once, not every minute.
 		j.secretsForbidden.Do(func() {
 			log.Printf("[kube-janitor] %s", i18n.Log("daemon.log.kube_janitor_secrets_forbidden", "err", err))
 		})
@@ -139,8 +135,6 @@ func (j *kubeJanitor) SweepLeftovers(ctx context.Context) {
 	}
 }
 
-// taskGone holds only for a run of a task the database answers it does not have; any other error
-// keeps the pod.
 func (j *kubeJanitor) taskGone(ctx context.Context, pod kuberuntime.RunningPod) bool {
 	taskID, ok := task.InstanceTaskID(pod.InstanceID)
 	if !ok {
@@ -169,8 +163,6 @@ func (j *kubeJanitor) exitSettled(ctx context.Context, pod kuberuntime.ExitedPod
 	return j.runs.ExitSettled(ctx, pod.InstanceID)
 }
 
-// An owner with no task row may be an automation sandbox ("auto:<run>") the automation engine
-// releases itself: its claim may go, but releasing its sandbox could kill an automation mid-run.
 func (j *kubeJanitor) claimReleasable(ctx context.Context, ownerID string) (bool, error) {
 	root, err := j.tasks.GetRow(ctx, ownerID)
 	if errors.Is(err, task.ErrNotFound) {
@@ -183,8 +175,6 @@ func (j *kubeJanitor) claimReleasable(ctx context.Context, ownerID string) (bool
 	if err != nil || !finished {
 		return false, err
 	}
-	// A release_resources stage still runs its release agent, and pulling the sandbox from under it
-	// mid-run only makes its next call rebuild it. The next sweep looks again.
 	if running, err := j.groupRunning(ctx, root); err != nil || running {
 		return false, err
 	}

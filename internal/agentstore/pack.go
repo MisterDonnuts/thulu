@@ -33,7 +33,7 @@ func (s *Store) ExportPack(ctx context.Context, tenant string) (Pack, error) {
 	}
 	pack := Pack{Version: PackVersion, CreatedAt: time.Now().UTC(), Agents: agents}
 
-	for _, kind := range []string{KindAgent, KindSkill, KindTool} {
+	for _, kind := range []string{KindAgent, KindSkill, KindTool, KindProject} {
 		owners, ownerErr := s.ListOwners(ctx, tenant, kind)
 		if ownerErr != nil {
 			return Pack{}, ownerErr

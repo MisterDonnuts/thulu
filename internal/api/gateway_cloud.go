@@ -71,8 +71,6 @@ func cloudGatewayTarget(res secrets.ResolvedLLM, base llmgateway.Target) (llmgat
 	if err != nil {
 		return llmgateway.Target{}, err
 	}
-	// With PrivateLink or Private Service Connect the cloud's public name resolves to a private address,
-	// which must stay reachable.
 	base.Upstream, base.AllowPrivate = upstream, allowPrivate
 	return base, nil
 }
@@ -98,7 +96,6 @@ func permitVertex(project, region string) func(method, path string) error {
 	}
 }
 
-// An upstream would resolve "." and ".." to another path than the one vetted.
 func dotSegment(s string) bool { return s == "." || s == ".." }
 
 func bedrockSigner(secret engine.CloudSecret, region string) func(context.Context, *http.Request, []byte) error {

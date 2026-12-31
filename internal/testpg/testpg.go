@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib" // pgx stdlib driver
+	_ "github.com/jackc/pgx/v5/stdlib" // registers the pgx driver
 )
 
 //nolint:gosec // G101: well-known dev placeholder for the local stack, not a secret.
@@ -44,8 +44,6 @@ func provision(t *testing.T, tpl *Template) *sql.DB {
 	}
 
 	dbName := randDBName(t)
-	// Identifiers cannot be bound: dbName is crypto/rand hex and the template name is validated in
-	// NewFromTemplate.
 	create := fmt.Sprintf("CREATE DATABASE %s", dbName)
 	if tpl != nil {
 		tplName, tplErr := ensureTemplate(t, base, admin, tpl)
@@ -144,8 +142,6 @@ func teardown(ctx context.Context, t *testing.T, admin, pool *sql.DB, dbName str
 			t.Logf("testpg teardown: pool close: %v", err)
 		}
 	}
-	// A goroutine that outlived the test would otherwise make DROP DATABASE fail with "is being
-	// accessed by other users".
 	terminateQ := `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
 		WHERE datname=$1 AND pid <> pg_backend_pid()`
 	if _, err := admin.ExecContext(ctx, terminateQ, dbName); err != nil {

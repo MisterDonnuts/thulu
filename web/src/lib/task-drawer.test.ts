@@ -11,8 +11,8 @@ import {
 
 const terminal = (s: string) => s === "done";
 
-function q(root: ParentNode, sel: string): Element {
-  const el = root.querySelector(sel);
+function q(root: ParentNode, sel: string): HTMLElement {
+  const el = root.querySelector<HTMLElement>(sel);
   if (!el) throw new Error(`no ${sel}`);
   return el;
 }
@@ -33,14 +33,14 @@ describe("blockedByHTML", () => {
     box.innerHTML = blockedByHTML(deps, terminal);
     const ids = [...box.querySelectorAll<HTMLElement>("[data-dep-id]")].map((e) => e.dataset.depId);
     expect(ids).toEqual(["h1", "h2", "s1"]);
-    const unmet = q(box, ".dep-unmet");
+    const unmet = q(box, '[data-dep="unmet"]');
     expect(q(unmet, ".row-title").textContent).toBe("Schema");
     expect(q(unmet, ".badge.badge-warn").textContent).toBe("blocking");
     expect(q(unmet, "use").getAttribute("href")).toBe("#i-lock");
-    const met = q(box, ".dep-met");
+    const met = q(box, '[data-dep="met"]');
     expect(met.textContent).not.toContain("blocking");
     expect(q(met, "use").getAttribute("href")).toBe("#i-check");
-    expect(q(box, ".dep-soft").textContent).toContain("heads-up");
+    expect(q(box, '[data-dep="soft"]').textContent).toContain("heads-up");
   });
 
   it("escapes titles and falls back to a short id", () => {
@@ -60,11 +60,11 @@ describe("blocksHTML", () => {
     ]);
     const box = document.createElement("div");
     box.innerHTML = html;
-    expect(box.querySelectorAll(".row-list > .row.row-sm.dep")).toHaveLength(2);
-    expect(q(box, '[data-dep-id="a"]').classList.contains("dep-plain")).toBe(true);
+    expect(box.querySelectorAll(".row-list > .row.row-sm[data-dep]")).toHaveLength(2);
+    expect(q(box, '[data-dep-id="a"]').dataset.dep).toBe("plain");
     expect(q(box, '[data-dep-id="a"]').querySelector(".badge")).toBeNull();
     const soft = q(box, '[data-dep-id="b"]');
-    expect(soft.classList.contains("dep-soft")).toBe(true);
+    expect(soft.dataset.dep).toBe("soft");
     expect(q(soft, ".badge.badge-muted.badge-dashed").textContent).toBe("heads-up");
     expect(blocksHTML([])).toContain("None");
   });
@@ -75,10 +75,10 @@ describe("blocksHTML", () => {
       { task_id: "a", title: "Front", kind: "hard", stage: "dev" },
       { task_id: "b", title: "Later", kind: "soft", stage: "dev" },
     ]);
-    const rows = [...box.querySelectorAll<HTMLElement>(".dep")];
+    const rows = [...box.querySelectorAll<HTMLElement>("[data-dep]")];
     expect(rows).toHaveLength(2);
-    for (const row of rows) expect(row.querySelector(".row-lead .dep-ico svg")).not.toBeNull();
-    expect(q(box, ".dep-plain").querySelector("use")?.getAttribute("href")).toContain(
+    for (const row of rows) expect(row.querySelector(".row-lead .glyph svg")).not.toBeNull();
+    expect(q(box, '[data-dep="plain"]').querySelector("use")?.getAttribute("href")).toContain(
       "i-arrow-right",
     );
   });

@@ -39,6 +39,7 @@
     "base_url_not_absolute": "base_url tiene que ser una URL absoluta",
     "base_url_has_credentials": "base_url no puede llevar credenciales; poné la key en el perfil",
     "base_url_http_not_allowed": "base_url tiene que usar https://; http plano sólo se acepta para localhost y los hosts de OCTOPUS_LLM_ALLOW_HTTP_HOSTS",
+    "base_url_loopback": "{host} es la máquina donde corre Thulu, así que los agentes no llegan a un servidor ahí: usá una dirección a la que Thulu llegue, como host.docker.internal si Thulu corre en Docker, y agregá su host a OCTOPUS_LLM_ALLOW_HTTP_HOSTS",
     "base_url_https_required": "base_url tiene que usar https://",
     "kind_needs_kube_opt_in": "no se puede guardar un {kind} con los agentes en Kubernetes: un cluster compartido correría trabajo de otras personas con la suscripción de una sola. El operador puede permitírselo al dueño de la instalación con {env}=1",
     "owner_only_kind": "sólo el dueño de la instalación (rol owner en el workspace que nombra {env}) puede guardar un {kind}: es una suscripción personal, se mantiene para pruebas",

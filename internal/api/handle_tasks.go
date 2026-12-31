@@ -92,7 +92,6 @@ func (s *Server) repoRequirementError(ctx context.Context, t *task.Task, stage t
 	return "", "", false
 }
 
-// A real lookup, not len(): links can predate the delete-project cascade.
 func (s *Server) hasLiveProject(ctx context.Context, t *task.Task) bool {
 	for _, pid := range t.ProjectIDs {
 		if _, err := s.projectStore.Get(ctx, pid); err == nil {
@@ -114,7 +113,6 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 	)
 	wid, unrestricted := s.callerWorkspace(r)
 	if !unrestricted && wid == "" {
-		// An empty workspace would reach the SQL as "every workspace".
 		setNextCursor(w, "")
 		writeJSON(w, http.StatusOK, []task.Task{})
 		return
@@ -124,8 +122,6 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 	if parentID != "" {
 		tasks, err = s.taskStore.ListChildren(r.Context(), parentID)
 	} else {
-		// The workspace filter must be in the query, not applied afterwards, or the cursor leaks
-		// other tenants' rows.
 		f := task.CardFilter{
 			Board:    r.URL.Query().Get("board"),
 			Stage:    r.URL.Query().Get("stage"),
@@ -167,6 +163,8 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		StageAssignments map[task.Stage]string `json:"stage_assignments,omitempty"`
 		Tags             []string              `json:"tags,omitempty"`
 		Priority         string                `json:"priority,omitempty"`
+		BaseBranches     map[string]string     `json:"base_branches,omitempty"`
+		GoalID           string                `json:"goal_id,omitempty"`
 	}
 	if !decodeBody(w, r, &body) {
 		return
@@ -175,7 +173,10 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		writeErrKey(w, r, http.StatusBadRequest, "api.tasks.errors.title_required")
 		return
 	}
-	// Older clients send singular project_id.
+	if err := s.goalForNewTask(r, body.GoalID); err != nil {
+		writeError(w, r, apperr.Status(err), err)
+		return
+	}
 	if len(body.ProjectIDs) == 0 && body.ProjectID != "" {
 		body.ProjectIDs = []string{body.ProjectID}
 	}
@@ -203,6 +204,11 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	assigns := resolveAssignments(s.boards, boardID, typeID, templates, body.StageAssignments)
+	bases, err := s.basesFor(r.Context(), nil, body.ProjectIDs, body.BaseBranches)
+	if err != nil {
+		writeError(w, r, 0, err)
+		return
+	}
 
 	t := &task.Task{
 		Title:            body.Title,
@@ -215,9 +221,8 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		BoardID:          boardID,
 		TypeID:           typeID,
 		OriginTaskID:     runOriginTask(r),
+		BaseBranches:     bases,
 	}
-	// Gates run before the insert, so a refusal never leaves the task created for a retry to
-	// duplicate.
 	moveTo := body.Stage
 	if moveTo != "" {
 		t.Stage = s.stagesFor(t).Initial()
@@ -228,10 +233,11 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := s.taskStore.Create(r.Context(), t); err != nil {
+	if err = s.taskStore.Create(r.Context(), t); err != nil {
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
 	}
+	s.linkGoalTask(r, t, body.GoalID)
 	s.recordEvent(r.Context(), t.ID, task.EventTaskCreated, "", "user", t.Title, nil)
 	s.emit(r, "task.created", "task.created", t.ID, "task", i18n.Text("api.tasks.audit.task_created", "title", t.Title),
 		map[string]string{"task_id": t.ID, "title": t.Title})
@@ -320,7 +326,6 @@ func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// Only on single-task GET: it calls the container runtime, too costly for list endpoints.
 	if s.taskDispatcher != nil {
 		t.RunAlive, t.CanSteer = s.taskDispatcher.SteerState(t)
 		s.taskDispatcher.MarkCurrent(r.Context(), t)
@@ -336,7 +341,7 @@ func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.taskWithAttention(r, t))
 }
 
-func taskCopyBase(src *task.Task, prefix string) *task.Task {
+func taskCopyBase(src *task.Task, prefix string, bases map[string]string) *task.Task {
 	title := src.Title
 	if !strings.HasPrefix(title, prefix) {
 		title = prefix + title
@@ -355,6 +360,7 @@ func taskCopyBase(src *task.Task, prefix string) *task.Task {
 		WorkspaceID:      src.WorkspaceID,
 		BoardID:          src.BoardID,
 		TypeID:           src.TypeID,
+		BaseBranches:     bases,
 	}
 }
 
@@ -365,7 +371,12 @@ func (s *Server) handleCloneTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clone := taskCopyBase(src, i18n.TCtx(r.Context(), "api.tasks.labels.copy_prefix"))
+	bases, err := s.copyBases(r.Context(), src)
+	if err != nil {
+		writeError(w, r, 0, err)
+		return
+	}
+	clone := taskCopyBase(src, i18n.TCtx(r.Context(), "api.tasks.labels.copy_prefix"), bases)
 	clone.OriginTaskID = runOriginTask(r)
 	if err := s.taskStore.Create(r.Context(), clone); err != nil {
 		writeError(w, r, http.StatusInternalServerError, err)
@@ -391,7 +402,12 @@ func (s *Server) handleForkTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fork := taskCopyBase(src, i18n.Text("api.tasks.labels.fork_prefix"))
+	bases, err := s.copyBases(r.Context(), src)
+	if err != nil {
+		writeError(w, r, 0, err)
+		return
+	}
+	fork := taskCopyBase(src, i18n.Text("api.tasks.labels.fork_prefix"), bases)
 	fork.Stage = src.Stage
 	fork.Status = task.StatusIdle
 	fork.OriginTaskID = runOriginTask(r)
@@ -525,8 +541,6 @@ func (s *Server) relaunchNow(w http.ResponseWriter, r *http.Request, t *task.Tas
 		return false
 	}
 	s.cancelQuestionsFor(r, t, "task.questions.reply.canceled_relaunch")
-	// A person taking a task out of blocked restarts the send-back count; the move-by-hand reset is
-	// in applyUpdateSideEffects.
 	if t.Status == task.StatusBlocked && !author.Agent {
 		s.recordEvent(r.Context(), t.ID, task.EventKickBackReset, "", author.Label(),
 			i18n.Text("api.tasks.timeline.kick_back_reset"), map[string]string{"stage": string(t.Stage)})
@@ -606,8 +620,6 @@ func (s *Server) checkStageTransition(ctx context.Context, id string, prev *task
 	}
 	prevInfo, _ := s.stagesFor(prev).Get(prev.Stage)
 	leaving := prev.Stage != *p.Stage
-	// Blockers must finish first: this task's worktree is created on leaving the initial stage and
-	// must branch from a main that has their work.
 	if prevInfo.Initial && leaving {
 		blocked, blockers, blockErr := s.taskStore.IsBlocked(ctx, id)
 		logx.Warn(blockErr, "api.tasks.log.is_blocked_check", "task", id)
@@ -638,8 +650,7 @@ func (s *Server) checkStageTransition(ctx context.Context, id string, prev *task
 	return 0, nil, true
 }
 
-// Not task.Patch: its daemon-owned fields include worktree_paths, which the launcher bind-mounts (a
-// caller could mount any host path). Those fields are declared here only to refuse them by name.
+// Never decode into task.Patch: a caller could set worktree_paths and bind-mount any host path.
 type taskPatchRequest struct {
 	Title            *string               `json:"title,omitempty"`
 	Body             *string               `json:"body,omitempty"`
@@ -655,8 +666,9 @@ type taskPatchRequest struct {
 	FlowFlags        *[]string             `json:"flow_flags,omitempty"`
 	Reason           *string               `json:"reason,omitempty"`
 	ReturnHere       bool                  `json:"return_here,omitempty"`
+	BaseBranches     map[string]string     `json:"base_branches,omitempty"`
+	BaseVersions     map[string]string     `json:"base_versions,omitempty"`
 
-	// Edited through POST /tasks/{id}/stage-skips and .../remove, which check who may add one.
 	StageSkips json.RawMessage `json:"stage_skips,omitempty"`
 
 	BranchName      json.RawMessage `json:"branch_name,omitempty"`
@@ -705,11 +717,10 @@ func (req *taskPatchRequest) patch() task.Patch {
 		BoardID:          req.BoardID,
 		TypeID:           req.TypeID,
 		Archived:         req.Archived,
+		BaseVersions:     req.BaseVersions,
 	}
 }
 
-// The flow flags decide which conditional stages run; a later stage's agent could drop "ui" and
-// skip its own QA, so only a person edits them here.
 func personFlowFlags(w http.ResponseWriter, r *http.Request, in *[]string, p *task.Patch) bool {
 	if in == nil {
 		return true
@@ -732,9 +743,6 @@ func personFlowFlags(w http.ResponseWriter, r *http.Request, in *[]string, p *ta
 	return true
 }
 
-// A run moving its own task picks which stages run after it, skipping their agents and approvals;
-// retyping or changing board does the same. The parent counts too. A delegated chat acts for a
-// person.
 func (s *Server) runMovesOwnTask(ctx context.Context, prev *task.Task, p task.Patch) bool {
 	scope := auth.APIKeyRunScope(ctx)
 	if !scope.IsRun() || scope.Delegated() || scope.TaskID == "" {
@@ -773,6 +781,14 @@ func (s *Server) callerPatch(w http.ResponseWriter, r *http.Request, prev *task.
 	return p, true
 }
 
+func writeTaskUpdateError(w http.ResponseWriter, r *http.Request, err error) {
+	if stale, ok := errors.AsType[*task.TextConflictError](err); ok {
+		writeJSON(w, http.StatusConflict, errRefusal(r.Context(), map[string]any{"conflicts": stale.Conflicts}, err))
+		return
+	}
+	writeError(w, r, 0, err)
+}
+
 func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
@@ -795,13 +811,11 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if badPID := s.invisiblePatchProject(r, p); badPID != "" {
-		writeErrKey(w, r, http.StatusBadRequest, "api.tasks.errors.project_not_found", "project", badPID)
+	if err := s.patchProjects(r, prev, &p, req.BaseBranches); err != nil {
+		writeError(w, r, 0, err)
 		return
 	}
 
-	// Order matters: board gate, then type gate, then stage gate; each changes what the next
-	// accepts.
 	if status, body, ok := s.checkBoardTransition(r, prev, &p); !ok {
 		writeJSON(w, status, body)
 		return
@@ -825,16 +839,15 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 	}
 	p.By = authorLabel(r)
 
-	// Stored before the move: the run the move launches must already know it returns.
 	lane := stageChanged && req.ReturnHere && s.taskDispatcher != nil &&
 		s.taskDispatcher.OpenReturnLane(r.Context(), prev, prev.Stage, *p.Stage, p.By, reasonText(req.Reason))
 
-	updated, err := s.taskStore.Update(r.Context(), id, p)
+	updated, err := s.savePatch(r.Context(), prev, p)
 	if err != nil {
 		if lane {
 			s.taskStore.ClearReturnLane(r.Context(), id)
 		}
-		writeError(w, r, http.StatusInternalServerError, err)
+		writeTaskUpdateError(w, r, err)
 		return
 	}
 
@@ -845,6 +858,9 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 
 	full, err := s.taskStore.Get(r.Context(), id)
 	logx.Warn(err, "api.tasks.log.reload_after_update", "task", id)
+	if full != nil {
+		logx.Warn(s.taskStore.AnswerWith(r.Context(), full, updated), "api.tasks.log.reload_after_update", "task", id)
+	}
 	writeJSON(w, http.StatusOK, full)
 }
 
@@ -992,8 +1008,6 @@ func (s *Server) applyUpdateSideEffects(r *http.Request, prev, updated *task.Tas
 	d moveDecision,
 ) {
 	if stageChanged {
-		// Only a person's move resets the board's send-back count: an agent moving its own task
-		// must not wipe it.
 		m := stageMove{To: updated.Stage, Cause: task.GateManual, Via: task.ViaManual, Actor: "user", req: r}
 		if a, err := auth.AuthorFromRequest(r); err == nil {
 			if a.Agent {
@@ -1001,7 +1015,6 @@ func (s *Server) applyUpdateSideEffects(r *http.Request, prev, updated *task.Tas
 			} else {
 				m.ByPerson = true
 			}
-			// Before stageMoved: entering the new stage resolves the stop this decision answers.
 			action := task.DecisionMove
 			if d.back {
 				action = task.DecisionSendBack
@@ -1032,8 +1045,6 @@ func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// Subtasks share the parent's worktree; deleting the parent alone would orphan them and lose
-	// their checkout.
 	if !t.IsSubtask() {
 		children, err := s.taskStore.ListChildren(r.Context(), id)
 		if err != nil {
@@ -1134,8 +1145,6 @@ func (s *Server) deliverComment(w http.ResponseWriter, r *http.Request, t *task.
 		Explicit:     notifyAgent != nil,
 		AgentAnswers: len(mentioned) > 0,
 	})
-	// The run that read the comment answers it in its own session; a mention run of the same agent
-	// would answer it twice.
 	if notifyErr == nil && notice.Delivery == task.DeliverySteered {
 		mentioned = slices.DeleteFunc(mentioned, func(at *types.AgentType) bool { return at.Name == notice.Agent })
 	}
@@ -1283,8 +1292,6 @@ func (s *Server) converseMention(
 
 var mentionRe = regexp.MustCompile(`@([A-Za-z0-9][A-Za-z0-9_-]*)`)
 
-// Who a comment may launch comes from commentSource (the credential), never the body. An agent
-// never falls back to the thread's last agent: that would be itself or the one it just answered.
 func (s *Server) dispatchMentions(ctx context.Context, taskID string, c *task.Comment) {
 	s.launchMentions(ctx, taskID, c, s.mentionTargets(ctx, taskID, c))
 }
@@ -1316,8 +1323,6 @@ func (s *Server) launchMentions(ctx context.Context, taskID string, c *task.Comm
 	}
 	for _, at := range agents {
 		if s.mentionPrechecked(ctx, t.ID, c.ThreadID(), at) {
-			// Own goroutine: a mention parks on the conversation cap, and one busy agent must not
-			// block the others named.
 			go s.taskDispatcher.HandleMention(ctx, t, at, c)
 		}
 	}
@@ -1605,14 +1610,9 @@ func (s *Server) handleServeAttachment(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", a.MimeType)
 	}
 	w.Header().Set("Accept-Ranges", "bytes")
-	// The viewer iframes PDFs/text, so framing by self is allowed; `sandbox allow-scripts` without
-	// allow-same-origin puts uploaded HTML in an opaque origin, away from this origin's cookies and
-	// DOM, while Chrome's PDF viewer still works.
 	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 	w.Header().Set("Content-Security-Policy", "sandbox allow-scripts; frame-ancestors 'self'") //i18n:ignore HTTP header value
-	// Attachment bytes never change for an ID. Private, not public: a shared cache would serve
-	// authorized content to anyone.
-	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable") //i18n:ignore HTTP header value
+	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")                    //i18n:ignore HTTP header value
 	http.ServeFile(w, r, a.Path)
 }
 
@@ -1633,8 +1633,6 @@ func (s *Server) handleListReports(w http.ResponseWriter, r *http.Request) {
 	s.listTaskResource(w, r, func(id string) (any, error) { return s.taskStore.ListReports(r.Context(), id) })
 }
 
-// auditor_feedback is excluded: its verdict moves the task and only the auditor may file it, via
-// its own route.
 var postableReportKinds = map[string]bool{
 	task.ReportKindEvidence:   true,
 	task.ReportKindAgentIndex: true,
@@ -1753,8 +1751,6 @@ func (s *Server) handleImportFlags(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// Same rule as the Docker path (postStageRun): only a stage with ingest_flags reads flags.yaml,
-	// so a later stage's agent cannot rewrite which stages run.
 	if author.Agent && !s.runIngestsFlags(r, author, t) {
 		writeErrKey(w, r, http.StatusForbidden, "api.tasks.errors.flags_import_stage",
 			"stage", auth.APIKeyRunScope(r.Context()).Stage)
@@ -1792,15 +1788,11 @@ func (s *Server) runIngestsFlags(r *http.Request, author auth.Author, t *task.Ta
 	return ok && info.IngestFlags
 }
 
-// The verdict is not applied here: postStageRun reads it after the container exits
-// (Dispatcher.auditorVerdict), for both runtimes.
 func (s *Server) handleImportAuditorFeedback(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if _, ok := s.taskForCaller(w, r, id); !ok {
 		return
 	}
-	// Only the auditor's run key may file: the judged agent holds a key to the same task and must
-	// not grade itself.
 	author, ok := requireAuthor(w, r)
 	if !ok {
 		return
@@ -1836,7 +1828,6 @@ func (s *Server) handleImportAuditorFeedback(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusCreated, rep)
 }
 
-// Kubernetes path; postStageRun reads it after the container exits (Dispatcher.agentVerdict).
 func (s *Server) handleImportStageVerdict(w http.ResponseWriter, r *http.Request) {
 	s.importStageRunFile(w, r, task.ReportKindStageVerdict)
 }
@@ -1858,8 +1849,6 @@ func (s *Server) handleListLockedFiles(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"files": files})
 }
 
-// The run key's scope must name the instance, so the file lands only on the run that key was minted
-// for.
 func (s *Server) importStageRunFile(w http.ResponseWriter, r *http.Request, kind string) {
 	id := r.PathValue("id")
 	if _, ok := s.taskForCaller(w, r, id); !ok {
@@ -1869,8 +1858,6 @@ func (s *Server) importStageRunFile(w http.ResponseWriter, r *http.Request, kind
 	if !ok {
 		return
 	}
-	// The auditor judges through auditor-feedback; letting it file here would let it skip the
-	// stage's own gates.
 	if !author.Agent || author.IsAuditor() {
 		writeErrKey(w, r, http.StatusForbidden, "api.tasks.errors.stage_verdict_agent_only")
 		return
@@ -1908,7 +1895,6 @@ func (s *Server) handleUpdateFlag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	flagID := r.PathValue("flagId")
-	// Without this, a caller could pass another workspace's flagID under their own task id.
 	if existing, err := s.taskStore.GetFlag(r.Context(), flagID); err != nil || existing.TaskID != id {
 		writeErrKey(w, r, http.StatusNotFound, "api.tasks.errors.flag_not_found", "flag", flagID)
 		return
@@ -2150,8 +2136,11 @@ func (s *Server) handleGetTaskBrief(w http.ResponseWriter, r *http.Request) {
 	b.WriteString(i18n.Text("api.tasks.prompts.brief_title", "title", t.Title))
 	b.WriteString(i18n.Text("api.tasks.prompts.brief_stage", "stage", t.Stage))
 	s.writeBriefBoard(&b, t)
+	s.writeBriefRunnerCut(r.Context(), &b, t, strings.TrimSpace(r.URL.Query().Get("audit")) != "")
 	s.writeBriefLockedTests(r.Context(), &b, t)
 	s.writeBriefRepos(r.Context(), &b, t)
+	s.writeBriefKnowledge(r.Context(), &b, t)
+	s.writeBriefTesting(r, &b, t)
 	if len(t.Tags) > 0 {
 		b.WriteString(i18n.Text("api.tasks.prompts.brief_tags", "tags", strings.Join(t.Tags, ", ")))
 	}
@@ -2200,13 +2189,10 @@ func (s *Server) writeBriefBoard(b *strings.Builder, t *task.Task) {
 		}
 		b.WriteString(i18n.Text("api.tasks.prompts.brief_flow", "flow", strings.Join(ids, " → ")))
 	}
-	// octopus-run tells the agent to write verdict.md only when the brief says so.
 	if info, ok := s.boards.BoardFor(boardID, t.TypeID).Get(t.Stage); ok {
 		if info.AgentVerdict {
 			b.WriteString(i18n.Text("api.tasks.prompts.brief_stage_verdict"))
 		}
-		// octopus-run documents flags.yaml's surface and locked-tests.txt; the brief says when they
-		// count. The surface matters only on a board with conditional stages.
 		if info.IngestFlags && hasConditionalStage(stages) {
 			b.WriteString(i18n.Text("api.tasks.prompts.brief_stage_surface"))
 		}
@@ -2254,8 +2240,13 @@ func (s *Server) writeBriefRepos(ctx context.Context, b *strings.Builder, t *tas
 	b.WriteString(i18n.Text("api.tasks.prompts.brief_repos_heading"))
 	b.WriteString(i18n.Text("api.tasks.prompts.brief_repos_intro"))
 	for _, pid := range t.ProjectIDs {
-		proj, err := s.projectStore.Get(ctx, pid)
+		own, err := s.projectStore.Get(ctx, pid)
 		if err != nil {
+			continue
+		}
+		proj, err := s.projectStore.ForTask(ctx, pid, t.ID)
+		if err != nil {
+			logx.Warn(err, "api.tasks.log.read_base_branch", "task", t.ID, "project", pid)
 			continue
 		}
 		mount := filepath.Base(proj.Path)
@@ -2266,13 +2257,7 @@ func (s *Server) writeBriefRepos(ctx context.Context, b *strings.Builder, t *tas
 		} else {
 			b.WriteString(i18n.Text("api.tasks.prompts.brief_repo_url", "repo", proj.RepoURL))
 		}
-		if proj.DefaultBranch != "" {
-			b.WriteString(i18n.Text("api.tasks.prompts.brief_repo_branch", "branch", proj.DefaultBranch))
-			// A pod clones only the task branch, so tools there cannot find the base by branch name.
-			if base := s.projectStore.WorktreeBase(ctx, pid, t.ID); base != "" {
-				b.WriteString(i18n.Text("api.tasks.prompts.brief_repo_base", "sha", base, "branch", proj.DefaultBranch))
-			}
-		}
+		s.writeBriefRepoBase(ctx, b, t, proj, own.DefaultBranch)
 		if proj.Description != "" {
 			fmt.Fprintf(b, "\n%s\n", proj.Description)
 		}
@@ -2348,7 +2333,6 @@ func writeBriefTestCases(b *strings.Builder, t *task.Task) {
 		if expected := briefLine(c.Expected); expected != "" {
 			b.WriteString(i18n.Text("api.tasks.prompts.brief_test_case_expected", "expected", expected))
 		}
-		// Same tree counts as the same code: a squash does not make the case run again.
 		if len(c.Runs) > 0 && c.Runs[0].Current != nil {
 			key := "api.tasks.prompts.brief_test_case_run_older"
 			if *c.Runs[0].Current {

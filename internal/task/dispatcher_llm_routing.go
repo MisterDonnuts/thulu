@@ -17,10 +17,8 @@ import (
 )
 
 type llmRouting struct {
-	gatewayOn  bool
-	gatewayURL string
-	// Off by default: on a shared daemon the host credential bills one tenant's work to the
-	// operator's key. OCTOPUS_ALLOW_HOST_LLM_CREDENTIAL=1 turns it on.
+	gatewayOn   bool
+	gatewayURL  string
 	hostAllowed bool
 }
 
@@ -57,8 +55,6 @@ func (d *Dispatcher) hostCredential(engineName, workspaceID, agentName string) e
 	if err != nil || eng.Capabilities().Provider == "" {
 		return nil
 	}
-	// The returned error must not name OCTOPUS_ALLOW_HOST_LLM_CREDENTIAL: task readers cannot set
-	// it, so the operator hint goes to the log.
 	log.Printf("[task] %s", i18n.Log("task.log.host_llm_credential_off",
 		"agent", agentName, "engine", engineName, "workspace", workspaceID))
 	if workspaceID == "" {
@@ -68,8 +64,6 @@ func (d *Dispatcher) hostCredential(engineName, workspaceID, agentName string) e
 		"agent", agentName, "workspace", workspaceID, "engine", engineName)
 }
 
-// Every other credential var is cleared so the container holds nothing a prompt injection could use
-// outside this run. A task run needs its run key, or every model call gets a 401.
 func (d *Dispatcher) applyGatewayEnv(env map[string]string, caps engine.Capabilities, provider string, taskRun bool) error {
 	token := env["OCTOPUS_API_KEY"]
 	if taskRun && (d.keys == nil || token == "") {
@@ -90,18 +84,27 @@ func (d *Dispatcher) applyGatewayEnv(env map[string]string, caps engine.Capabili
 	return nil
 }
 
-// Must match where the agent runtime mounts OCTOPUS_EXTRA_CA_BUNDLE.
 const agentCAPath = "/etc/octopus/ca.crt"
 
 func (d *Dispatcher) applyAgentEgressEnv(env map[string]string) {
 	for k, v := range agentEgressEnv(os.Getenv, env["ENGINE"], d.agentBaseURL, d.LLMGatewayURL()) {
 		env[k] = v
 	}
+	maps.Copy(env, d.engineVersionEnv())
 }
 
-// Proxy vars are set in both cases because tools disagree on which they read. NO_PROXY always names
-// the daemon, gateway, loopback and cluster hosts: proxying them breaks the agent's API calls or
-// hands the proxy the run token.
+func (d *Dispatcher) WithEngineVersions(env func() map[string]string) *Dispatcher {
+	d.engineVersions = env
+	return d
+}
+
+func (d *Dispatcher) engineVersionEnv() map[string]string {
+	if d.engineVersions == nil {
+		return nil
+	}
+	return d.engineVersions()
+}
+
 func agentEgressEnv(getenv func(string) string, engineName string, daemonURLs ...string) map[string]string {
 	out := map[string]string{}
 

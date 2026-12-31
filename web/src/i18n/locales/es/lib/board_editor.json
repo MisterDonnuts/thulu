@@ -2,7 +2,6 @@
   "board": {
     "edit": "Editar tablero",
     "done": "Terminar edición",
-    "done_short": "Listo",
     "edit_title": "Reordená, renombrá y agregá columnas",
     "editing_hint": "Arrastrá una columna por la manija para reordenarla. Hacé doble clic en un nombre para renombrarla, o usá ⋯ para el color, el comportamiento o borrarla. Los cambios se guardan al toque."
   },
@@ -10,8 +9,7 @@
     "move": "Mover la columna {column}",
     "options": "Opciones de la columna {column}",
     "options_title": "Opciones de la columna",
-    "rename": "Renombrar la columna {column}",
-    "rename_title": "Doble clic o Enter para renombrar",
+    "rename_title": "Doble clic para renombrar",
     "grip_hint": "Apretá Espacio para levantar la columna, las flechas para moverla y Espacio de nuevo para soltarla. Escape la devuelve a su lugar. {alt} con la flecha izquierda o derecha la mueve un lugar."
   },
   "menu": {

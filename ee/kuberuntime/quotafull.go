@@ -21,8 +21,7 @@ var ErrQuotaFull = kubeapi.ErrQuotaFull
 
 var ErrQuotaTooSmall error = apperr.Precondition("kuberuntime.errors.quota_too_small")
 
-// QuotaRefusal maps kube-apiserver's quota refusal (403 "exceeded quota", the only place the numbers
-// appear, or 409 Conflict on the ResourceQuota) to a quota error.
+// QuotaRefusal turns kube-apiserver's quota refusal into a quota error.
 func QuotaRefusal(err error) error {
 	if err == nil {
 		return nil

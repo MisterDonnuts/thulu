@@ -12,9 +12,9 @@ describe("squareStripHTML", () => {
       { label: "Smoke on Staging: last 2 runs" },
     );
     expect(html).toBe(
-      '<span class="tp-sqs" role="img" aria-label="Smoke on Staging: last 2 runs">' +
-        '<i class="tp-sq tp-sq-ok" title="today 03:00 · 34/34" aria-hidden="true"></i>' +
-        '<i class="tp-sq tp-sq-bad" title="today 04:00 · 31/34 · EV-14 failed" aria-hidden="true"></i></span>',
+      '<span class="outcome-strip" role="img" aria-label="Smoke on Staging: last 2 runs">' +
+        '<i class="outcome-cell outcome-cell-ok" title="today 03:00 · 34/34" aria-hidden="true"></i>' +
+        '<i class="outcome-cell outcome-cell-danger" title="today 04:00 · 31/34 · EV-14 failed" aria-hidden="true"></i></span>',
     );
   });
 
@@ -29,7 +29,7 @@ describe("squareStripHTML", () => {
         label: "x",
       },
     );
-    expect(html).toMatch(/^<span class="tp-sqs tp-sqs-mini"/);
+    expect(html).toMatch(/^<span class="outcome-strip outcome-strip-sm"/);
     expect(
       squareStripHTML([
         { kind: "ok", tip: "a" },
@@ -40,7 +40,9 @@ describe("squareStripHTML", () => {
 
   it("never writes a kind it does not know into a class", () => {
     // @ts-expect-error not a kind
-    expect(squareStripHTML([{ kind: "x y", tip: "a" }], { label: "l" })).toContain("tp-sq-none");
+    expect(squareStripHTML([{ kind: "x y", tip: "a" }], { label: "l" })).toContain(
+      "outcome-cell-muted",
+    );
   });
 
   it("escapes tooltips and labels", () => {
@@ -60,13 +62,12 @@ describe("squareButtonsHTML", () => {
       "r2",
     );
     expect(html).toMatch(
-      /^<span class="tp-sqs tp-sqs-buttons" role="group" aria-label="Latest runs">/,
+      /^<span class="outcome-strip outcome-strip-pick" role="group" aria-label="Latest runs">/,
     );
     expect(html).toContain(
-      '<button type="button" class="tp-sq tp-sq-ok" data-tp-run="r1" aria-label="Passed yesterday 03:00" title="Passed yesterday 03:00" aria-pressed="false"></button>',
+      '<button type="button" class="outcome-cell outcome-cell-ok" aria-label="Passed yesterday 03:00" title="Passed yesterday 03:00" aria-pressed="false" data-tp-run="r1"></button>',
     );
-    expect(html).toContain('class="tp-sq tp-sq-bad tp-sq-on" data-tp-run="r2"');
-    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('aria-pressed="true" data-tp-run="r2"');
   });
 });
 
@@ -74,8 +75,8 @@ describe("verdictTicksHTML", () => {
   it("draws one tick per result and reads them out in order", () => {
     const html = verdictTicksHTML(["pass", "blocked", "fail"]);
     expect(html).toBe(
-      '<span class="tp-vs" role="img" aria-label="Latest results, newest on the right: Passes, Blocked, Fails" title="Latest results, newest on the right">' +
-        '<i class="tp-v tp-v-ok"></i><i class="tp-v tp-v-warn"></i><i class="tp-v tp-v-bad"></i></span>',
+      '<span class="outcome-strip outcome-strip-xs" role="img" aria-label="Latest results, newest on the right: Passes, Blocked, Fails" title="Latest results, newest on the right">' +
+        '<i class="outcome-cell outcome-cell-ok" aria-hidden="true"></i><i class="outcome-cell outcome-cell-warn" aria-hidden="true"></i><i class="outcome-cell outcome-cell-danger" aria-hidden="true"></i></span>',
     );
   });
 });
@@ -83,7 +84,7 @@ describe("verdictTicksHTML", () => {
 describe("legendHTML", () => {
   it("names each colour it shows", () => {
     const html = legendHTML(["ok", "bad", "warn", "none"]);
-    expect(html).toContain('<i class="tp-sq tp-sq-ok" aria-hidden="true"></i>all passed');
+    expect(html).toContain("all passed");
     expect(html).toContain("something failed");
     expect(html).toContain("blocked or flaky");
     expect(html).toContain("only waived");

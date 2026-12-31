@@ -9,7 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Free is Bavail and Used is Blocks−Bfree, so the percentage matches df despite the root reserve.
 func statDisk(path string) (Disk, uint64, error) {
 	var st syscall.Statfs_t
 	if err := syscall.Statfs(path, &st); err != nil {

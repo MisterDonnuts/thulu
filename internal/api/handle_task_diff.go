@@ -306,8 +306,6 @@ func (s *Server) noSnapshotState(ctx context.Context, tg *diffTarget) error {
 		return errSnapshotPending
 	}
 	tg.runnerName = rn.Name
-	// Protocol zero means the runner has not called since protocols were recorded, so it cannot be
-	// told apart.
 	if rn.Protocol > 0 && rn.Protocol < runner.ProtocolDiffSnapshot {
 		return errRunnerOutdated
 	}
@@ -393,7 +391,7 @@ func (s *Server) diffLocks(ctx context.Context, t *task.Task) (map[string]map[st
 
 func (s *Server) diffTarget(ctx context.Context, pid, root string, from *task.Approval, locked map[string]project.LockedPath) diffTarget {
 	tg := diffTarget{pid: pid, locked: locked, lockSig: lockSignature(locked)}
-	proj, err := s.projectStore.Get(ctx, pid)
+	proj, err := s.projectStore.ForTask(ctx, pid, root)
 	if err != nil {
 		tg.err = err
 		return tg
@@ -462,8 +460,6 @@ func (tg diffTarget) cacheKey(mode project.TaskDiffMode, path string) string {
 	return strings.Join([]string{tg.pid, modeName(mode), tg.refs.Base, tg.refs.Head, tg.from, path, tg.lockSig}, "|")
 }
 
-// The snapshot's id and time: a run that sends the same commits again moves the stored row to its
-// own end (project.SaveDiffSnapshot), so the id alone would answer 304 with the older time.
 func (tg diffTarget) snapshotSig() string {
 	if tg.snap == nil {
 		return ""
@@ -471,8 +467,6 @@ func (tg diffTarget) snapshotSig() string {
 	return tg.snap.ID + "@" + tg.snap.CreatedAt.UTC().Format(time.RFC3339Nano)
 }
 
-// Every input of the response goes in: the locale because error text is localized, and mayEdit
-// because an on-machine notice links the setting only for those who may.
 func diffETag(targets, mineTargets []diffTarget, mine *task.Approval, mode project.TaskDiffMode,
 	path, locale string, mayEdit bool) string {
 	h := sha256.New()

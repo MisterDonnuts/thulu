@@ -37,13 +37,13 @@ describe("projects landing", () => {
   it("counts blocked runs and collections in the singular when there is one", () => {
     const d = document.createElement("div");
     d.innerHTML = projectCardHTML(project({ blocked_runs: 1 }));
-    expect(d.textContent).toContain("1blocked run");
+    expect(d.textContent).toMatch(/blocked run1/);
     expect(d.textContent).not.toContain("blocked runs");
     expect(d.textContent).toContain("passed with video");
     d.innerHTML = projectCardHTML(project({ blocked_runs: 26 }));
-    expect(d.textContent).toContain("26blocked runs");
+    expect(d.textContent).toMatch(/blocked runs26/);
     d.innerHTML = noProjectCardHTML({ library_cases: 1, collections: 1 });
-    expect(d.querySelectorAll(".tp-pc-stat span").item(1).textContent).toBe("collection");
+    expect(d.querySelectorAll(".tp-pc-stats .stat-label").item(1).textContent).toBe("collection");
   });
 
   it("links a card to its project", () => {

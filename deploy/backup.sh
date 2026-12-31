@@ -1,16 +1,10 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
-# The dump holds password hashes, API key hashes and encrypted credentials.
 umask 077
 
 # BEGIN i18n: written by `go test ./internal/i18n/shell -update` from
 # internal/i18n/shell/locales. Edit the catalog, then regenerate.
-#
-# msg KEY [NAME VALUE]... prints a message in the reader's language;
-# msg_en prints it in English, for logs and for text kept outside Thulu.
-# A count chooses between a message's plural forms.
-# The language is OCTOPUS_LOCALE, else the terminal's (LC_ALL, LC_MESSAGES, LANG).
 _i18n_locale() {
   for _i18n_v in "${OCTOPUS_LOCALE:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
     case $_i18n_v in
@@ -249,12 +243,10 @@ restore_db() {
 
 copy_data() {
   if [ "$SOURCE" = compose ]; then
-    # busybox tar in the daemon image may lack --exclude, so entries are listed by hand.
     # shellcheck disable=SC2016 # i18n-ignore the script runs, and expands, inside the container
     inner='cd /data && set -- && for e in * .[!.]*; do [ -e "$e" ] || continue; case $e in logs|runs|backup-status.json) ;; *) set -- "$@" "$e" ;; esac; done && if [ $# -gt 0 ]; then tar -cf - "$@"; fi'
     compose run --rm --no-deps -T --entrypoint sh octopus -c "$inner" >"$TEMP_DIR/data.tar"
     if [ -s "$TEMP_DIR/data.tar" ]; then
-      # -p: keep archived modes; a non-root tar would apply umask 077.
       tar -xpf "$TEMP_DIR/data.tar" -C "$1"
     fi
     rm -f "$TEMP_DIR/data.tar"
@@ -269,8 +261,7 @@ copy_data() {
   done
 }
 
-# Copy entry by entry: copying "$1/." would stamp the staging dir's owner and mode onto the data dir
-# and lock out the daemon.
+# Not "$1/.": it would stamp the staging dir's owner and mode on the data dir and lock out the daemon.
 restore_data() {
   local entries=() entry
   for entry in "$1"/* "$1"/.[!.]*; do
@@ -316,8 +307,6 @@ abs_path() {
   fi
 }
 
-# OCTOPUS_DATABASE_URL is left out on purpose: it holds a password and the daemon can read this
-# file.
 restore_env() {
   case "$SOURCE" in
   host) printf 'OCTOPUS_DATA_DIR=%s\n' "$(abs_path "$DATA_DIR")" ;;
@@ -373,7 +362,6 @@ if [ "${RESTORE:-}" = "1" ]; then
 
   TMP_RESTORE=$(mktemp -d "$(dirname "$ARCHIVE_PATH")/.octopus_restore.XXXXXX" 2>/dev/null || mktemp -d)
   trap 'rm -rf "$TMP_RESTORE"' EXIT
-  # -p: keep archived modes; a non-root tar would apply umask 077.
   tar -xpzf "$ARCHIVE_PATH" -C "$TMP_RESTORE"
 
   if [ -f "$TMP_RESTORE/postgres.sql" ]; then
@@ -394,7 +382,6 @@ fi
 mkdir -p "$BACKUP_DIR"
 echo "==> $(msg backup.cli.backing_up)"
 
-# Staged next to the archive, not in $TMPDIR: /tmp may be RAM or a small / that the copy would fill.
 TEMP_DIR=$(mktemp -d "$BACKUP_DIR/.octopus_backup.XXXXXX")
 trap 'rm -rf "$TEMP_DIR"' EXIT
 
@@ -420,8 +407,6 @@ FINISHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 echo "==> $(msg backup.cli.backup_complete archive "$ARCHIVE" size "$ARCHIVE_SIZE")"
 msg backup.cli.secretbox_reminder
 
-# Snapshots named in deploy/.octopus-update.json or OCTOPUS_KEPT_SNAPSHOTS are never pruned:
-# `thulu update -to X -restore` restores exactly those files.
 KEEP="${OCTOPUS_BACKUP_KEEP:-}"
 ENV_FILE="$(dirname "$0")/.env"
 if [ -z "$KEEP" ] && [ -f "$ENV_FILE" ]; then
@@ -508,11 +493,9 @@ if [ -n "$REMOTE" ]; then
     exit 1
   }
   msg backup.cli.pushing remote "$REMOTE"
-  # Restricted backup shells have mkdir but not -p.
   "${SSH_ARGV[@]}" "$REMOTE_HOST" mkdir "$REMOTE_DIR" >/dev/null 2>&1 || true
   rsync -e "$REMOTE_SSH" --chmod=F600 "$UPLOAD" "$REMOTE_HOST:$REMOTE_DIR/" || remote_failed
 
-  # rsync --list-only works on restricted shells where ls does not.
   LISTING=$(rsync -e "$REMOTE_SSH" --list-only "$REMOTE_HOST:$REMOTE_DIR/") || remote_failed
   REMOTE_PRUNED=0
   REMOTE_KEPT=0

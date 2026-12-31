@@ -1,7 +1,8 @@
 import { t } from "../i18n";
 import { agentLink } from "./agent-link";
-import { runAgoLabel, type TestCasePriority } from "./test-cases";
-import { fmtMs, formatSeconds, unitShort } from "./time";
+import { type TestCasePriority } from "./test-cases";
+import { formatSeconds } from "./time";
+import type { Executor } from "./tests-new-case/crew";
 
 export type CaseStatus =
   "draft" | "ready" | "queued" | "running" | "pass" | "fail" | "blocked" | "error" | "canceled";
@@ -304,64 +305,9 @@ export const CASE_STATUS_ORDER: CaseStatus[] = [
   "canceled",
 ];
 
-const STATUS_KEYS = {
-  draft: "evidence.status.draft",
-  ready: "evidence.status.ready",
-  queued: "evidence.status.queued",
-  running: "evidence.status.running",
-  pass: "evidence.status.pass",
-  fail: "evidence.status.fail",
-  blocked: "evidence.status.blocked",
-  error: "evidence.status.error",
-  canceled: "evidence.status.canceled",
-} as const satisfies Record<CaseStatus, string>;
-
-const STATUS_HINT_KEYS = {
-  draft: "evidence.status_hint.draft",
-  ready: "evidence.status_hint.ready",
-  queued: "evidence.status_hint.queued",
-  running: "evidence.status_hint.running",
-  pass: "evidence.status_hint.pass",
-  fail: "evidence.status_hint.fail",
-  blocked: "evidence.status_hint.blocked",
-  error: "evidence.status_hint.error",
-  canceled: "evidence.status_hint.canceled",
-} as const satisfies Record<CaseStatus, string>;
-
 const isCaseStatus = (s: string): s is CaseStatus => (CASE_STATUS_ORDER as string[]).includes(s);
 
-export function statusLabel(s: string): string {
-  if (s === NOT_RUN) return t("evidence.cases.not_run_here");
-  return isCaseStatus(s) ? t(STATUS_KEYS[s]) : s;
-}
-
-export function statusHint(s: string): string {
-  return isCaseStatus(s) ? t(STATUS_HINT_KEYS[s]) : "";
-}
-
-export function statusTone(s: string): "ok" | "bad" | "err" | "warn" | "live" | "idle" | "none" {
-  switch (s) {
-    case "pass":
-      return "ok";
-    case "fail":
-      return "bad";
-    case "error":
-      return "err";
-    case "blocked":
-      return "warn";
-    case "queued":
-    case "running":
-      return "live";
-    case "ready":
-      return "idle";
-    default:
-      return "none";
-  }
-}
-
 export const isActiveRun = (s: string): boolean => s === "queued" || s === "running";
-export const isActiveBatch = (b: Pick<EvBatch, "status">): boolean =>
-  b.status === "queued" || b.status === "running";
 
 const LIBRARY_ORDER: LibraryStatus[] = [...CASE_STATUS_ORDER, NOT_RUN];
 
@@ -468,31 +414,6 @@ export function batchesURL(envId: string, limit = 30): string {
   return `/evidence/batches?${p.toString()}`;
 }
 
-export function caseHash(key: string, runId = ""): string {
-  return `#case-${encodeURIComponent(key)}${runId ? `/${encodeURIComponent(runId)}` : ""}`;
-}
-
-export function parseCaseHash(hash: string): { key: string; runId: string } | null {
-  if (!hash.startsWith("#case-")) return null;
-  const rest = hash.slice("#case-".length);
-  const slash = rest.indexOf("/");
-  const key = safeDecode(slash < 0 ? rest : rest.slice(0, slash));
-  if (!key) return null;
-  return { key, runId: slash < 0 ? "" : safeDecode(rest.slice(slash + 1)) };
-}
-
-function safeDecode(s: string): string {
-  try {
-    return decodeURIComponent(s);
-  } catch {
-    return s;
-  }
-}
-
-export function whenLabel(iso: string | null | undefined): string {
-  return iso ? runAgoLabel(iso) : "";
-}
-
 export function durationLabel(ms: number | null | undefined): string {
   if (!ms || ms < 0) return "";
   return formatSeconds(Math.max(1, Math.round(ms / 1000)));
@@ -523,27 +444,6 @@ export function pendingCount(c: BatchCounts): number {
   return Math.max(0, c.total - c.passed - c.failed - c.blocked - c.errored - (c.canceled ?? 0));
 }
 
-export function triggerLabel(trigger: string, ref: string): string {
-  switch (trigger) {
-    case "manual":
-      return ref ? t("evidence.trigger.manual_by", { who: ref }) : t("evidence.trigger.manual");
-    case "schedule":
-      return t("evidence.trigger.schedule");
-    case "deploy":
-      return ref ? t("evidence.trigger.deploy_ref", { ref }) : t("evidence.trigger.deploy");
-    case "api":
-      return t("evidence.trigger.api");
-    case "agent":
-      return ref ? t("evidence.trigger.agent_task", { task: ref }) : t("evidence.trigger.agent");
-    case "recording":
-      return ref
-        ? t("evidence.trigger.recording_by", { who: ref })
-        : t("evidence.trigger.recording");
-    default:
-      return trigger;
-  }
-}
-
 export function lastBatchByEnv(batches: EvBatch[]): Map<string, EvBatch> {
   const out = new Map<string, EvBatch>();
   for (const b of batches) if (!out.has(b.environment_id)) out.set(b.environment_id, b);
@@ -557,20 +457,6 @@ export function batchesSignature(batches: EvBatch[]): string {
       return `${b.id}:${b.status}:${c.passed}:${c.failed}:${c.blocked}:${c.errored}:${c.canceled ?? 0}`;
     })
     .join("|");
-}
-
-export function latestPoster(c: Pick<EvCase, "latest">): string {
-  let best = "";
-  let bestAt = -Infinity;
-  for (const r of Object.values(c.latest ?? {})) {
-    if (!r.poster_id) continue;
-    const at = r.finished_at ? new Date(r.finished_at).getTime() : 0;
-    if (at > bestAt) {
-      best = r.poster_id;
-      bestAt = at;
-    }
-  }
-  return best;
 }
 
 export const isRecorded = (c: Pick<EvCase, "status" | "has_take">): boolean =>
@@ -602,55 +488,6 @@ export function pickRun(runs: EvRun[], wanted: string, envId = ""): EvRun | null
 
 export function checksSummary(checks: EvCheck[]): { passed: number; total: number } {
   return { passed: checks.filter((c) => c.pass).length, total: checks.length };
-}
-
-const METRIC_NAMES: Record<EvMetric, string> = {
-  ttfb: "TTFB", // i18n-ignore metric name
-  fcp: "FCP", // i18n-ignore metric name
-  lcp: "LCP", // i18n-ignore metric name
-  cls: "CLS", // i18n-ignore metric name
-  inp: "INP", // i18n-ignore metric name
-  response: "",
-};
-
-export function metricName(m: EvMetric): string {
-  return METRIC_NAMES[m] || t("evidence.timing.response");
-}
-
-export function metricValue(m: EvMetric | "", v: number | null | undefined): string {
-  if (v === null || v === undefined || !isFinite(v)) return "—";
-  if (m === "cls") return v.toFixed(2);
-  return v === 0 ? unitShort(0, "millisecond") : fmtMs(v);
-}
-
-export function findingLabel(f: EvFinding): string {
-  const times = f.count > 1 ? ` ×${f.count}` : "";
-  switch (f.kind) {
-    case "http":
-      return `${t("evidence.findings.http", { status: f.status ?? "", method: f.method ?? "", url: f.url ?? "" })}${times}`;
-    case "failed":
-      return `${t("evidence.findings.failed", { method: f.method ?? "", url: f.url ?? "", error: f.text ?? "" })}${times}`;
-    case "pageerror":
-      return `${t("evidence.findings.pageerror", { text: f.text ?? "" })}${times}`;
-    default:
-      return `${t("evidence.findings.console", { text: f.text ?? "" })}${times}`;
-  }
-}
-
-export function waitsCut(m: EvMetrics | undefined): { ms: number; count: number } | null {
-  const cut = (m?.waits?.gaps ?? []).filter((g) => g.cut);
-  if (!cut.length) return null;
-  return { ms: cut.reduce((s, g) => s + g.ms, 0), count: cut.length };
-}
-
-export function profileLabel(m: EvMetrics | undefined): string {
-  const p = m?.profile ?? {};
-  const parts: string[] = [];
-  if (p.network) parts.push(p.network);
-  if (p.cpu_throttle && p.cpu_throttle > 1)
-    parts.push(t("evidence.timing.cpu", { factor: p.cpu_throttle }));
-  if (p.color_scheme) parts.push(p.color_scheme);
-  return parts.join(" · ");
 }
 
 export function libraryIndex(cases: EvCase[]): Map<string, string> {
@@ -700,8 +537,6 @@ export function parseTime(s: string): [number, number] | null {
   return h <= 23 && min <= 59 ? [h, min] : null;
 }
 
-// cronFromSchedule() falls back to 09:00 on a bad time; check this first so that fallback is never
-// saved.
 export function scheduleTimeOK(f: ScheduleForm): boolean {
   return (f.preset !== "daily" && f.preset !== "weekdays") || parseTime(f.time) !== null;
 }
@@ -748,12 +583,6 @@ export function scheduleLabel(cron: string, tz: string): string {
   }
 }
 
-export function deployLabel(env: Pick<EvEnvironment, "on_deploy" | "deploy">): string {
-  const d = env.deploy;
-  if (!env.on_deploy || !d?.available || !d.repo) return "";
-  return t("evidence.deploy.label", { repo: d.repo, environment: d.environment });
-}
-
 export const envKind = (env: Pick<EvEnvironment, "kind">): EnvKind => env.kind ?? "standalone";
 
 export function envLabel(env: Pick<EvEnvironment, "kind" | "name" | "display_name">): string {
@@ -776,7 +605,6 @@ export function envLongLabel(
     : label;
 }
 
-// Must match evidence.CaseRunsOn in the daemon.
 export function caseRunsOn(
   caseProjectId: string,
   env: Pick<EvEnvironment, "kind" | "project_id">,
@@ -837,15 +665,6 @@ export const scriptFailure = (reason: string | undefined): boolean =>
 export function sentence(text: string): string {
   const s = text.trim();
   return s ? s.charAt(0).toLocaleUpperCase() + s.slice(1) : "";
-}
-
-export function sameName(a: string, b: string): boolean {
-  const norm = (s: string) =>
-    s
-      .trim()
-      .toLowerCase()
-      .replace(/[\s_-]+/g, "-");
-  return norm(a) === norm(b);
 }
 
 export interface EnvGroup {
@@ -951,29 +770,8 @@ export function slugify(s: string): string {
 export const isSandboxBatch = (b: Pick<EvBatch, "sandbox_status">): boolean =>
   Boolean(b.sandbox_status);
 
-export const isSandboxStarting = (b: Pick<EvBatch, "sandbox_status">): boolean =>
-  b.sandbox_status === "pending" || b.sandbox_status === "starting";
-
 export const isSandboxFailed = (b: Pick<EvBatch, "sandbox_status">): boolean =>
   b.sandbox_status === "failed";
-
-export const SANDBOX_STEPS = ["room", "source", "setup", "start"] as const;
-export type SandboxStep = (typeof SANDBOX_STEPS)[number];
-
-export function sandboxStep(phase: string | undefined): SandboxStep {
-  if (phase === "source" || phase === "start") return phase;
-  if (phase === "tools" || phase === "setup") return "setup";
-  return "room";
-}
-
-const STEP_KEYS = {
-  room: "evidence.sandbox.phase_room",
-  source: "evidence.sandbox.phase_source",
-  setup: "evidence.sandbox.phase_setup",
-  start: "evidence.sandbox.phase_start",
-} as const satisfies Record<SandboxStep, string>;
-
-export const sandboxStepLabel = (step: SandboxStep): string => t(STEP_KEYS[step]);
 
 export const shortCommit = (sha: string | undefined): string => (sha ?? "").slice(0, 7);
 
@@ -1022,7 +820,7 @@ export function timeZones(): string[] {
     const all = Intl.supportedValuesOf("timeZone");
     if (all.length) return all.includes("UTC") ? all : ["UTC", ...all];
   } catch {
-    // an engine without supportedValuesOf
+    return ["UTC"];
   }
   return ["UTC"];
 }
@@ -1076,8 +874,13 @@ export interface RecordingAgent {
   browser: boolean;
   ready: boolean;
   reason?: string;
-  // Absent from older daemons; only an explicit false means no prompt.
   prompt_ready?: boolean;
+  description?: string;
+  tester?: boolean;
+  executor?: Executor;
+  engine?: string;
+  engine_label?: string;
+  model?: string;
 }
 
 export interface RecordingAgents {
@@ -1105,7 +908,6 @@ export function recordingAgentLabel(a: RecordingAgent): string {
   return name;
 }
 
-// Link by name, not type: /agents/ looks agents up by name and a clone keeps its source's type.
 export function recordingPromptHref(a: RecordingAgent): string {
   return agentLink(a.name || a.type, "prompts");
 }
@@ -1122,30 +924,6 @@ const CAUSE_KEYS: Record<string, string> = {
 export function causeLabel(cause: string | undefined): string {
   const key = cause ? CAUSE_KEYS[cause] : undefined;
   return key ? t(key) : "";
-}
-
-export function cardEnv(
-  c: Pick<EvCase, "project_id">,
-  envs: EvEnvironment[],
-  filtered = "",
-): EvEnvironment | null {
-  if (filtered) return envs.find((env) => env.id === filtered) ?? null;
-  const runs = envs.filter(
-    (env) => envKind(env) !== "sandbox" && !env.is_production && caseRunsOn(c.project_id, env),
-  );
-  return runs.find((env) => c.project_id && env.project_id === c.project_id) ?? runs.at(0) ?? null;
-}
-
-export function cardStatus(
-  c: Pick<EvCase, "project_id" | "status" | "has_take" | "latest">,
-  envs: EvEnvironment[],
-  filtered = "",
-): { status: string; env: EvEnvironment | null } {
-  if (!isRecorded(c)) return { status: c.status, env: null };
-  const env = cardEnv(c, envs, filtered);
-  if (!env) return { status: c.status, env: null };
-  const latest = c.latest && env.id in c.latest ? c.latest[env.id] : null;
-  return { status: latest ? latest.status : NOT_RUN, env };
 }
 
 export type CaseSort = "newest" | "priority" | "status";

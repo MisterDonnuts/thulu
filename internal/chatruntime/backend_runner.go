@@ -54,7 +54,6 @@ func machineChatID(runnerID, chatID string) string {
 	return machineChatPrefix + runnerID + "-" + chatID
 }
 
-// Runner ids are hex, so the first dash after the prefix ends it.
 func machineOf(id string) string {
 	rest, ok := strings.CutPrefix(id, machineChatPrefix)
 	if !ok {

@@ -14,29 +14,52 @@ import type { TestCase } from "../test-cases";
 import {
   getAccountRequests,
   listEnvironments,
+  listFeatures,
   type AccountRequest,
   type Environment,
+  type Feature,
 } from "../tests-api";
 import { buttonHTML } from "../ui/button";
 import { calloutHTML } from "../ui/callout";
 import { confirmDialog } from "../ui/confirm";
-import { attrsHTML, esc } from "../ui/dom";
+import { selectHTML } from "../ui/control";
+import { esc } from "../ui/dom";
 import { emptyStateHTML } from "../ui/empty";
-import {
-  fieldControlAttrs,
-  fieldHTML,
-  formErrorHTML,
-  setFieldError,
-  setFormError,
-} from "../ui/form";
+import { formErrorHTML, setFieldError, setFormError } from "../ui/form";
+import { icoSvg } from "../ui/icon";
+import { listRowsHTML, type ListRowOptions } from "../ui/list-row";
+import { noteHTML } from "../ui/note";
+import { pageHeadHTML } from "../ui/page-head";
+import { panelHTML } from "../ui/panel";
+import { talkBoxHTML } from "../ui/talk-box";
 import type { Mounted, TestsCtx } from "../tests/context";
 import { whenShort } from "../tests/format";
 import { routeURL } from "../tests/router";
 import { errorText } from "../tests/view-state";
-import { accountOptions, defaultAccount, type AccountOption } from "./accounts";
+import { openAccountModal } from "../test-accounts";
+import { accountOptions, defaultAccount, linkedOptionId, type AccountOption } from "./accounts";
 import { discardRecording, listOpenRecordings, startNewCase, type OpenRecording } from "./api";
+import {
+  executorIcon,
+  executorName,
+  executorProblem,
+  firstCrew,
+  isSame,
+  loadCrewPref,
+  loadExecutors,
+  loadTesters,
+  rememberCrew,
+  saveCrewPref,
+  type Crew,
+  type CrewPref,
+  type ExecutorChoices,
+} from "./crew";
+import { bindExecutor, crewHTML, paintKeepingFocus } from "./crew-picker";
 
 export const WHAT_MAX = 4000;
+
+const IDEAS_MAX = 2;
+const NEW_ACCOUNT = "__new__";
 
 const runes = (s: string): number => [...s].length;
 
@@ -83,12 +106,15 @@ export function defaultEnv(envs: readonly Environment[]): Environment | null {
   return open.find((e) => !e.is_production) ?? open.at(0) ?? null;
 }
 
-function agentNoteHTML(list: RecordingAgents | null): { html: string; blocked: boolean } {
+function agentNoteHTML(
+  list: RecordingAgents | null,
+  crew: Crew | null,
+): { html: string; blocked: boolean } {
   if (!list) return { html: "", blocked: false };
-  const { agent, block } = recordingPick(list, "");
+  const picked = list.agents.find((a) => a.name === crew?.agent)?.type ?? "";
+  const { agent, block } = recordingPick(list, picked);
   const name = agent ? agent.name || agent.type : "";
-  const link = (href: string, label: string) =>
-    ` <a class="tnc-link" href="${esc(href)}">${esc(label)}</a>`;
+  const link = (href: string, label: string) => ` <a href="${esc(href)}">${esc(label)}</a>`;
   if (block === "no_agent")
     return {
       html:
@@ -113,55 +139,101 @@ function agentNoteHTML(list: RecordingAgents | null): { html: string; blocked: b
   return { html: "", blocked: false };
 }
 
-function unfinishedHTML(list: readonly OpenRecording[], ctx: TestsCtx): string {
-  if (!list.length) return "";
-  const rows = list
-    .map((r) => {
-      const title = r.case.title || t("tests.new.prescreen.untitled");
-      const meta = [r.environment?.label ?? "", whenShort(r.created_at)]
-        .filter(Boolean)
-        .map((part) => `<span>${esc(part)}</span>`)
-        .join("");
-      const href = routeURL({ project: ctx.projectId, view: "new", recordingId: r.id });
-      return (
-        `<li class="tnc-open-row" data-rec="${esc(r.id)}">` +
-        `<span class="tnc-open-text"><span class="tnc-open-title">${esc(title)}</span>` +
-        (meta ? `<span class="tnc-open-meta tp-meta">${meta}</span>` : "") +
-        `</span>` +
-        `<span class="tnc-open-actions">` +
-        `<a class="tnc-link" href="${esc(href)}">${esc(t("tests.new.prescreen.resume"))}</a>` +
-        (ctx.canWrite
-          ? `<button type="button" class="tnc-lnk tnc-lnk-muted" data-discard="${esc(r.id)}">${esc(t("tests.new.prescreen.discard"))}</button>`
-          : "") +
-        `</span></li>`
-      );
-    })
-    .join("");
-  return `<section class="tnc-open" aria-labelledby="tnc-open-h"><h2 class="tnc-h2" id="tnc-open-h">${esc(t("tests.new.prescreen.unfinished"))}</h2><ul class="tnc-open-list">${rows}</ul></section>`;
+function unfinishedRows(list: readonly OpenRecording[], ctx: TestsCtx): ListRowOptions[] {
+  return list.map((r) => {
+    const title = r.case.title || t("tests.new.prescreen.untitled");
+    return {
+      attrs: { "data-rec": r.id },
+      size: "sm",
+      leadHTML: icoSvg("refresh"),
+      title: t("tests.new.prescreen.resume_title", { title }),
+      titleHref: routeURL({ project: ctx.projectId, view: "new", recordingId: r.id }),
+      aside: [r.environment?.label ?? "", whenShort(r.created_at)].filter(Boolean).join(", "),
+      actions: ctx.canWrite
+        ? [
+            {
+              iconOnly: true,
+              icon: "x",
+              variant: "ghost",
+              label: t("tests.new.prescreen.discard"),
+              attrs: { "data-discard": r.id },
+            },
+          ]
+        : [],
+    };
+  });
 }
 
-function envOptionsHTML(envs: readonly Environment[], selected: string): string {
-  return envs
-    .map((e) => {
+function ideaRows(features: readonly Feature[]): ListRowOptions[] {
+  return features
+    .filter((f) => f.cases === 0)
+    .slice(0, IDEAS_MAX)
+    .map((f) => {
+      const text = t("tests.new.prescreen.idea", { feature: f.name });
+      return {
+        size: "sm",
+        leadHTML: icoSvg("plus"),
+        title: text,
+        titleAction: true,
+        titleAttrs: { "data-idea": text, "data-feature": f.id },
+        aside: t("tests.new.prescreen.idea_hint"),
+      };
+    });
+}
+
+const startsHTML = (rows: ListRowOptions[]): string =>
+  rows.length ? listRowsHTML(rows, { as: "ul", cls: "tnc-starts" }) : "";
+
+function envSelectHTML(envs: readonly Environment[], value: string): string {
+  return selectHTML({
+    size: "sm",
+    value,
+    options: envs.map((e) => {
       const p = permission(e, "record");
-      const label = p.allowed ? envLabel(e) : `${envLabel(e)} · ${reasonLabel(p.reason)}`;
-      return `<option${attrsHTML({ value: e.id, selected: e.id === selected, disabled: !p.allowed })}>${esc(label)}</option>`;
-    })
-    .join("");
+      return {
+        value: e.id,
+        label: p.allowed ? envLabel(e) : `${envLabel(e)} · ${reasonLabel(p.reason)}`,
+        disabled: !p.allowed,
+      };
+    }),
+    attrs: { id: "tnc-env", "aria-label": t("tests.new.prescreen.env") },
+  });
 }
 
-function accountOptionsHTML(options: readonly AccountOption[], selected: string): string {
-  return options
-    .map(
-      (o) =>
-        `<option${attrsHTML({ value: o.id, selected: o.id === selected })}>${esc(o.label)}</option>`,
-    )
-    .join("");
+function accountSelectHTML(
+  accounts: readonly AccountOption[],
+  value: string,
+  canAdd: boolean,
+): string {
+  const options = accounts.map((o) => ({ value: o.id, label: o.label }));
+  if (canAdd) options.push({ value: NEW_ACCOUNT, label: t("tests.new.prescreen.other_account") });
+  return selectHTML({
+    size: "sm",
+    value,
+    options,
+    attrs: { id: "tnc-acct", "aria-label": t("tests.new.prescreen.account") },
+  });
 }
 
-interface AgentsResponse {
-  agents: RecordingAgents["agents"] | null;
-  auto: string;
+function crewButtonHTML(crew: Crew, choices: ExecutorChoices | null, open: boolean): string {
+  const e = crew.executor;
+  const executor = executorName(e, choices);
+  const label = executor
+    ? t("tests.crew.button_with", { tester: crew.agent, executor })
+    : t("tests.crew.button", { tester: crew.agent });
+  const second = isSame(e) ? "" : `${icoSvg(executorIcon(e))}<span>${esc(executor)}</span>`;
+  return buttonHTML({
+    label: crew.agent,
+    icon: "bot",
+    variant: "ghost",
+    trailingHTML: second + icoSvg("chevron-down", { size: "sm" }),
+    attrs: {
+      "data-crew-open": "",
+      "aria-haspopup": "dialog",
+      "aria-expanded": String(open),
+      "aria-label": label,
+    },
+  });
 }
 
 interface Loaded {
@@ -171,13 +243,15 @@ interface Loaded {
   open: OpenRecording[];
   testCase: TestCase | null;
   taskRef: TaskRef | null;
+  features: Feature[];
+  pref: CrewPref;
 }
 
 async function load(ctx: TestsCtx): Promise<Loaded> {
   const pid = ctx.projectId === "none" ? "" : ctx.projectId;
   const fromTask = ctx.route.params.get("from_task") ?? "";
   const fromTC = ctx.route.params.get("from_tc") ?? "";
-  const [envs, requests, agents, open, testCase, task] = await Promise.all([
+  const [envs, requests, agents, open, testCase, task, features, pref] = await Promise.all([
     listEnvironments(pid || undefined).then((r) => r.environments),
     pid
       ? getAccountRequests(pid).then(
@@ -185,10 +259,7 @@ async function load(ctx: TestsCtx): Promise<Loaded> {
           () => [] as AccountRequest[],
         )
       : Promise.resolve([] as AccountRequest[]),
-    api.get<AgentsResponse>("/evidence/recording-agents").then(
-      (r) => ({ agents: r.agents ?? [], auto: r.auto }),
-      () => null,
-    ),
+    loadTesters().catch(() => null),
     listOpenRecordings(pid).then(
       (r) => r.recordings ?? [],
       () => [] as OpenRecording[],
@@ -202,6 +273,13 @@ async function load(ctx: TestsCtx): Promise<Loaded> {
     fromTask && fromTC
       ? api.get<{ title?: string }>(`/tasks/${encodeURIComponent(fromTask)}`).catch(() => null)
       : Promise.resolve(null),
+    pid
+      ? listFeatures(pid).then(
+          (r) => r.features,
+          () => [] as Feature[],
+        )
+      : Promise.resolve([] as Feature[]),
+    loadCrewPref(),
   ]);
   return {
     envs: pickableEnvs(envs, ctx.projectId),
@@ -210,26 +288,35 @@ async function load(ctx: TestsCtx): Promise<Loaded> {
     open,
     testCase,
     taskRef: fromTask ? taskRef(fromTask, task?.title ?? "") : null,
+    features,
+    pref,
   };
 }
 
 export function mountPrescreen(host: HTMLElement, ctx: TestsCtx): Mounted {
   const signal = ctx.signal;
-  host.innerHTML = `<div class="tnc-pre-wrap" aria-busy="true"><div class="card tnc-pre"><h1 class="tnc-h1">${esc(t("tests.new.title"))}</h1><p class="tnc-lead">${esc(t("tests.new.prescreen.lead"))}</p></div></div>`;
+  const hello = (subtitle?: string): string =>
+    pageHeadHTML({ hero: true, title: t("tests.new.prescreen.hello"), subtitle });
+  host.innerHTML = `<div class="tnc-pre-wrap" aria-busy="true">${hello()}</div>`;
   let data: Loaded | null = null;
   let account: AccountOption[] = [];
   let starting = false;
+  let crew: Crew | null = null;
+  let choices: ExecutorChoices | null = null;
+  let choicesFor = "";
+  let accountId = "";
+  let feature = ctx.route.params.get("feature") ?? "";
 
+  const projectKey = ctx.projectId;
   const envsHref = routeURL({ project: ctx.projectId, tab: "envs" });
 
   function render(d: Loaded): void {
     const wrap = host.querySelector(".tnc-pre-wrap") as HTMLElement;
     wrap.removeAttribute("aria-busy");
-    const open = unfinishedHTML(d.open, ctx);
+    const open = unfinishedRows(d.open, ctx);
     if (!d.envs.length) {
       wrap.innerHTML =
-        open +
-        `<div class="card tnc-pre"><h1 class="tnc-h1">${esc(t("tests.new.title"))}</h1>` +
+        hello() +
         emptyStateHTML({
           size: "block",
           icon: "server",
@@ -237,57 +324,128 @@ export function mountPrescreen(host: HTMLElement, ctx: TestsCtx): Mounted {
           body: t("tests.new.prescreen.no_envs.body"),
           action: { label: t("tests.new.prescreen.no_envs.action"), href: envsHref },
         }) +
-        `</div>`;
+        startsHTML(open);
       return;
     }
     const env = defaultEnv(d.envs);
     account = env ? accountOptions(env, d.requests) : [];
     const acc = account.length ? defaultAccount(account) : null;
+    accountId = acc?.id ?? "";
     const tc = d.testCase;
-    const from =
-      tc && d.taskRef ? `<p class="tnc-from">${esc(fromLine(tc.key, d.taskRef))}</p>` : "";
-    const whatAttrs = fieldControlAttrs({ for: "tnc-what", help: true, error: true });
-    const what = fieldHTML({
-      label: t("tests.new.prescreen.what"),
-      for: "tnc-what",
-      help: t("tests.new.prescreen.what_help"),
-      errorId: "tnc-what-error",
-      control: `<textarea${attrsHTML({ id: "tnc-what", class: "tnc-what", rows: 6, maxlength: WHAT_MAX * 2, ...whatAttrs })}>${esc(tc ? prefillFrom(tc) : "")}</textarea>`,
+    const words = (text: string) => noteHTML({ tag: "span", text });
+    const box = talkBoxHTML({
+      cls: "tnc-ask",
+      text: {
+        id: "tnc-what",
+        label: t("tests.new.prescreen.what"),
+        placeholder: t("tests.new.prescreen.what_ph"),
+        value: tc ? prefillFrom(tc) : "",
+        attrs: { maxlength: WHAT_MAX * 2, "aria-describedby": "tnc-what-error" },
+      },
+      leadHTML:
+        `<div class="tnc-words">${words(t("tests.new.prescreen.in"))}` +
+        envSelectHTML(d.envs, env?.id ?? "") +
+        words(t("tests.new.prescreen.with")) +
+        `${accountSelectHTML(account, accountId, ctx.canWrite)}</div>`,
+      trailHTML: `<div class="tnc-crew-slot" data-crew-slot></div>`,
+      send: { id: "tnc-start", label: t("tests.new.prescreen.start") },
+      floatHTML: panelHTML({
+        tag: "div",
+        raised: true,
+        cls: "tnc-crew",
+        attrs: {
+          "data-crew": "",
+          role: "dialog",
+          "aria-label": t("tests.crew.dialog"),
+          hidden: true,
+        },
+      }),
     });
-    const envField = fieldHTML({
-      label: t("tests.new.prescreen.env"),
-      for: "tnc-env",
-      control: `<select id="tnc-env">${envOptionsHTML(d.envs, env?.id ?? "")}</select>`,
-    });
-    const accField = fieldHTML({
-      label: t("tests.new.prescreen.account"),
-      for: "tnc-acct",
-      control: `<select id="tnc-acct">${accountOptionsHTML(account, acc?.id ?? "")}</select>`,
-      helpHTML: `<a class="tnc-link" href="${esc(envsHref)}">${esc(t("tests.new.prescreen.add_account"))}</a>`,
-    });
-    const note = agentNoteHTML(d.agents);
-    const blockedByRole = !ctx.canWrite;
     wrap.innerHTML =
-      open +
-      `<form class="card tnc-pre" novalidate>` +
-      `<h1 class="tnc-h1">${esc(t("tests.new.title"))}</h1>` +
-      `<p class="tnc-lead">${esc(t("tests.new.prescreen.lead"))}</p>${from}` +
-      what +
-      `<div class="tnc-two">${envField}${accField}</div>` +
-      `<p class="tnc-warn" data-prod-warn hidden>${esc(t("tests.new.prescreen.prod_warning"))}</p>` +
-      (note.html ? `<p class="tnc-agent-note" role="note">${note.html}</p>` : "") +
-      (blockedByRole ? calloutHTML({ tone: "info", body: t("tests.new.prescreen.viewer") }) : "") +
-      formErrorHTML({ id: "tnc-pre-error" }) +
-      `<div class="tnc-go">` +
-      buttonHTML({
-        label: t("tests.new.prescreen.start"),
-        variant: "primary",
-        type: "submit",
-        id: "tnc-start",
-        disabled: note.blocked || blockedByRole || !env,
+      hello(tc && d.taskRef ? fromLine(tc.key, d.taskRef) : undefined) +
+      `<div class="field">${box}<p class="field-error" id="tnc-what-error" hidden></p></div>` +
+      noteHTML({
+        tone: "warn",
+        text: t("tests.new.prescreen.prod_warning"),
+        attrs: { "data-prod-warn": "", hidden: true },
       }) +
-      `</div></form>`;
+      noteHTML({ tone: "warn", attrs: { "data-agent-note": "", role: "note", hidden: true } }) +
+      (ctx.canWrite ? "" : calloutHTML({ tone: "info", body: t("tests.new.prescreen.viewer") })) +
+      formErrorHTML({ id: "tnc-pre-error" }) +
+      startsHTML([...open, ...(tc || !ctx.canWrite ? [] : ideaRows(d.features))]);
+    const panel = host.querySelector<HTMLElement>("[data-crew]");
+    if (panel)
+      bindExecutor(
+        panel,
+        {
+          executor: () => crew?.executor ?? {},
+          choices: () => choices,
+          pick: (e) => {
+            if (!crew) return;
+            crew = { ...crew, executor: e };
+            paintCrew();
+          },
+        },
+        signal,
+      );
     syncEnv();
+    paintCrew();
+    fetchChoices();
+    if (ctx.canWrite && !tc) host.querySelector<HTMLElement>("#tnc-what")?.focus();
+  }
+
+  function paintCrew(): void {
+    const slot = host.querySelector<HTMLElement>("[data-crew-slot]");
+    const panel = host.querySelector<HTMLElement>("[data-crew]");
+    if (!slot || !panel || !data) return;
+    slot.innerHTML = crew ? crewButtonHTML(crew, choices, !panel.hidden) : "";
+    const body = panel.querySelector<HTMLElement>(".panel-body");
+    if (crew && body && !panel.hidden)
+      paintKeepingFocus(body, crewHTML(crew, data.agents?.agents ?? [], choices));
+    const note = agentNoteHTML(data.agents, crew);
+    const problem = note.html || esc(crew ? executorProblem(choices, crew.executor) : "");
+    const el = host.querySelector<HTMLElement>("[data-agent-note]");
+    if (el) {
+      el.innerHTML = problem;
+      el.hidden = !problem;
+    }
+    const go = host.querySelector<HTMLButtonElement>("#tnc-start");
+    if (go) go.disabled = starting || Boolean(problem) || !ctx.canWrite || !selected();
+  }
+
+  function toggleCrew(on: boolean): void {
+    const panel = host.querySelector<HTMLElement>("[data-crew]");
+    if (!panel || panel.hidden === !on) return;
+    panel.hidden = !on;
+    paintCrew();
+    if (on) panel.querySelector<HTMLElement>("input:checked")?.focus();
+  }
+
+  function fetchChoices(): void {
+    const agent = crew?.agent ?? "";
+    if (!agent || agent === choicesFor) return;
+    choicesFor = agent;
+    choices = null;
+    loadExecutors(agent).then(
+      (c) => {
+        if (signal.aborted || choicesFor !== agent) return;
+        choices = c;
+        paintCrew();
+      },
+      () => {
+        if (signal.aborted || choicesFor !== agent) return;
+        choicesFor = "";
+        ctx.toast(t("tests.crew.load_failed"), "err");
+      },
+    );
+  }
+
+  function pickTester(name: string): void {
+    const a = data?.agents?.agents.find((x) => (x.name || x.type) === name);
+    if (!a || !crew || crew.agent === name) return;
+    crew = { ...crew, agent: name };
+    fetchChoices();
+    paintCrew();
   }
 
   function selected(): Environment | null {
@@ -301,18 +459,43 @@ export function mountPrescreen(host: HTMLElement, ctx: TestsCtx): Mounted {
     if (warn) warn.hidden = !env?.is_production;
   }
 
-  function changeEnv(): void {
+  function changeEnv(pick?: string): void {
     const env = selected();
     const select = host.querySelector<HTMLSelectElement>("#tnc-acct");
     if (!env || !select || !data) return;
     account = accountOptions(env, data.requests);
-    select.innerHTML = accountOptionsHTML(account, defaultAccount(account).id);
+    const want = pick && account.some((a) => a.id === pick) ? pick : defaultAccount(account).id;
+    select.outerHTML = accountSelectHTML(account, want, ctx.canWrite);
+    accountId = want;
     syncEnv();
+    paintCrew();
+  }
+
+  function newAccount(): void {
+    if (!data) return;
+    const env = selected();
+    openAccountModal({
+      envs: data.envs,
+      preselect: env ? [env.id] : [],
+      canWrite: ctx.canWrite,
+      toast: (msg) => ctx.toast(msg),
+      onSaved: (saved) => {
+        const pid = ctx.projectId === "none" ? "" : ctx.projectId;
+        void listEnvironments(pid || undefined).then(
+          (r) => {
+            if (signal.aborted || !data) return;
+            data.envs = pickableEnvs(r.environments, ctx.projectId);
+            changeEnv(saved ? linkedOptionId(saved.id) : undefined);
+          },
+          () => undefined,
+        );
+      },
+    });
   }
 
   async function start(): Promise<void> {
     if (starting || !data) return;
-    const form = host.querySelector("form.tnc-pre") as HTMLFormElement;
+    const form = host.querySelector("form.tnc-ask") as HTMLFormElement;
     const area = host.querySelector("#tnc-what") as HTMLTextAreaElement;
     const errBox = host.querySelector("#tnc-pre-error") as HTMLElement;
     const btn = host.querySelector("#tnc-start") as HTMLButtonElement;
@@ -335,14 +518,13 @@ export function mountPrescreen(host: HTMLElement, ctx: TestsCtx): Mounted {
     setFieldError(area, "");
     const env = selected();
     if (!env) return;
-    const accId = host.querySelector<HTMLSelectElement>("#tnc-acct")?.value ?? "";
-    const acc = account.find((a) => a.id === accId);
+    const acc = account.find((a) => a.id === accountId);
     const fromTask = ctx.route.params.get("from_task") ?? "";
     const tc = data.testCase;
-    const feature = ctx.route.params.get("feature") ?? "";
     starting = true;
     btn.disabled = true;
-    btn.textContent = t("tests.new.prescreen.starting");
+    btn.setAttribute("aria-label", t("tests.new.prescreen.starting"));
+    toggleCrew(false);
     form.setAttribute("aria-busy", "true");
     try {
       const res = await startNewCase({
@@ -352,14 +534,16 @@ export function mountPrescreen(host: HTMLElement, ctx: TestsCtx): Mounted {
         account: acc?.secrets.length ? { label: acc.label, secrets: acc.secrets } : null,
         ...(tc && fromTask ? { from: { task_id: fromTask, test_case_id: tc.id } } : {}),
         ...(feature ? { feature_id: feature } : {}),
+        ...(crew ? { agent: crew.agent, executor: crew.executor } : {}),
       });
+      if (crew) void saveCrewPref(rememberCrew(data.pref, projectKey, crew));
       if (signal.aborted) return;
       ctx.go({ view: "new", recordingId: res.recording.id }, { replace: true });
     } catch (err) {
       if (signal.aborted) return;
       starting = false;
       btn.disabled = false;
-      btn.textContent = t("tests.new.prescreen.start");
+      btn.setAttribute("aria-label", t("tests.new.prescreen.start"));
       form.removeAttribute("aria-busy");
       setFormError(errBox, errorText(err));
     }
@@ -379,7 +563,7 @@ export function mountPrescreen(host: HTMLElement, ctx: TestsCtx): Mounted {
     const row = host.querySelector(`[data-rec="${CSS.escape(id)}"]`);
     const list = row?.parentElement;
     row?.remove();
-    if (list && !list.children.length) list.closest(".tnc-open")?.remove();
+    if (list && !list.children.length) list.remove();
   }
 
   host.addEventListener(
@@ -393,23 +577,77 @@ export function mountPrescreen(host: HTMLElement, ctx: TestsCtx): Mounted {
   host.addEventListener(
     "change",
     (e) => {
-      if ((e.target as HTMLElement).id === "tnc-env") changeEnv();
+      const target = e.target as HTMLInputElement;
+      if (target.dataset.tester) pickTester(target.dataset.tester);
+      if (target.id === "tnc-env") changeEnv();
+      if (target.id !== "tnc-acct") return;
+      if (target.value !== NEW_ACCOUNT) {
+        accountId = target.value;
+        return;
+      }
+      target.value = accountId;
+      newAccount();
     },
     { signal },
   );
   host.addEventListener(
     "click",
     (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>("[data-discard]");
+      const el = e.target as HTMLElement;
+      const panel = host.querySelector<HTMLElement>("[data-crew]");
+      if (el.closest("[data-crew-open]")) {
+        toggleCrew(panel?.hidden ?? false);
+        return;
+      }
+      const idea = el.closest<HTMLElement>("[data-idea]");
+      if (idea) takeIdea(idea.dataset.idea ?? "", idea.dataset.feature ?? "");
+      const b = el.closest<HTMLElement>("[data-discard]");
       if (b) void discard(b.dataset.discard ?? "");
     },
     { signal },
   );
 
+  document.addEventListener(
+    "click",
+    (e) => {
+      const el = e.target as HTMLElement;
+      if (el.isConnected && !el.closest("[data-crew],[data-crew-open]")) toggleCrew(false);
+    },
+    { signal },
+  );
+  host.addEventListener(
+    "keydown",
+    (e) => {
+      const panel = host.querySelector<HTMLElement>("[data-crew]");
+      if (e.key === "Escape" && panel && !panel.hidden) {
+        e.stopPropagation();
+        toggleCrew(false);
+        host.querySelector<HTMLElement>("[data-crew-open]")?.focus();
+        return;
+      }
+      const area = (e.target as HTMLElement).id === "tnc-what";
+      if (area && e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        void start();
+      }
+    },
+    { signal },
+  );
+
+  function takeIdea(text: string, featureId: string): void {
+    const area = host.querySelector<HTMLTextAreaElement>("#tnc-what");
+    if (!area) return;
+    area.value = text;
+    feature = featureId;
+    area.focus();
+    area.setSelectionRange(text.length, text.length);
+  }
+
   void load(ctx).then(
     (d) => {
       if (signal.aborted) return;
       data = d;
+      crew = d.agents ? firstCrew(d.agents.agents, d.agents.auto, d.pref, projectKey) : null;
       render(d);
     },
     (err) => {
@@ -417,20 +655,20 @@ export function mountPrescreen(host: HTMLElement, ctx: TestsCtx): Mounted {
       const wrap = host.querySelector<HTMLElement>(".tnc-pre-wrap");
       if (!wrap) return;
       wrap.removeAttribute("aria-busy");
-      wrap.innerHTML = `<div class="card tnc-pre">${emptyStateHTML({
-        size: "block",
-        tone: "danger",
-        icon: "alert",
-        title: t("tests.common.load_error"),
-        body: errorText(err),
-      })}</div>`;
+      wrap.innerHTML =
+        hello() +
+        emptyStateHTML({
+          size: "block",
+          tone: "danger",
+          icon: "alert",
+          title: t("tests.common.load_error"),
+          body: errorText(err),
+        });
     },
   );
 
   return {
-    destroy() {
-      // ctx.signal drops the listeners on unmount.
-    },
+    destroy: () => undefined,
     isDirty: () => false,
   };
 }

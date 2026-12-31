@@ -7,9 +7,10 @@ const web = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p) => readFileSync(join(web, p), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 function rule(css, selector) {
-  const at = css.indexOf(`\n${selector} {`);
+  const sheet = `\n${css}`;
+  const at = sheet.indexOf(`\n${selector} {`);
   expect(at, selector).toBeGreaterThanOrEqual(0);
-  return css.slice(at, css.indexOf("}", at));
+  return sheet.slice(at, sheet.indexOf("}", at));
 }
 
 function media(css, query) {
@@ -49,36 +50,25 @@ describe("Pruebas base sheet", () => {
   });
 
   it("shows four lines of a long Esperaba / Vio until it is opened", () => {
-    expect(rule(css, ".tp-ck-long:has(> .tp-ck-more:not([open])) > p")).toContain(
-      "-webkit-line-clamp: 4",
-    );
+    expect(
+      rule(
+        read("src/styles/primitives/run-steps.css"),
+        ".check-result-long:has(> .check-result-more:not([open])) > p",
+      ),
+    ).toContain("-webkit-line-clamp: 4");
   });
 
-  it("keeps the library row's inset in the first track, not in subgrid padding", () => {
-    expect(rule(css, ".tp-lrs")).toContain("calc(var(--s-4) + var(--tp-box-col))");
-    expect(rule(css, ".tp-lr")).not.toContain("padding-inline-start");
-    expect(rule(css, ".tp-lr > .tp-lcb")).toContain("margin-inline-start: var(--s-4)");
+  it("lines the marks, the keys and the environments of the library up in one grid", () => {
+    expect(rule(css, ".tp-lrs")).toContain("grid-template-columns");
+    expect(rule(css, ".tp-lr")).toContain("grid-template-columns: subgrid");
+    expect(rule(css, ".tp-lra")).toContain("grid-template-columns: subgrid");
   });
 
   it("cuts a Resumen row's title with an ellipsis and keeps the stage whole", () => {
-    const meta = rule(css, ".tp-rn .tp-meta");
-    expect(meta).toContain("flex-wrap: nowrap");
-    expect(meta).toContain("gap: 0");
-    expect(rule(css, ".tp-rn .tp-meta > span")).toContain("flex: none");
-    const first = rule(css, ".tp-rn .tp-meta > span:first-child");
-    expect(first).toContain("text-overflow: ellipsis");
-    expect(first).toContain("min-width: 0");
-    expect(css).not.toContain(".tp-rn .tp-meta > span:last-child:not(:first-child)");
-  });
-
-  it("lines panel rows up with their heading", () => {
-    expect(rule(css, ".tp-rrs,\n.tp-erows")).toContain("padding-inline: var(--s-3)");
-  });
-
-  it("draws Detalles técnicos as a closed card", () => {
-    const tech = rule(css, ".tp-tech");
-    expect(tech).toContain("border: 1px solid var(--line)");
-    expect(tech).toContain("border-radius: var(--r-lg)");
+    const meta = read("src/styles/primitives/meta.css");
+    expect(meta).toMatch(/\.meta-line-one \{[^}]*flex-wrap: nowrap/);
+    expect(meta).toMatch(/\.meta-line-one > \.meta-part \{[^}]*flex: none/);
+    expect(meta).toMatch(/\.meta-part:first-child \{[^}]*text-overflow: ellipsis/);
   });
 });
 
@@ -98,15 +88,5 @@ describe("selection bars", () => {
     expect(narrow.some((b) => /\.trv-bar \.action-bar-label \{\s*flex-basis: auto;/.test(b))).toBe(
       true,
     );
-  });
-});
-
-describe("meta separators", () => {
-  it("use the same dot in Colecciones and Por revisar as everywhere else", () => {
-    for (const p of ["src/styles/tests/collections.css", "src/styles/tests/review.css"]) {
-      const css = read(p);
-      expect(css, p).not.toMatch(/border-radius: 50%;\s*background: var\(--fg-4\)/);
-      expect(css, p).toContain('content: "·"');
-    }
   });
 });

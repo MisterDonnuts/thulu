@@ -5,15 +5,11 @@ import { calloutClasses } from "./ui/callout";
 
 export const OPERATOR_ENV = "OCTOPUS_OPERATOR_WORKSPACE";
 
-// Unknown reads as writable: the server still decides every write, and read-only would lock out
-// no-login installs.
 export async function mayWriteInstallWide(): Promise<boolean> {
   const me = await sessionInfo();
   return me?.operator !== false;
 }
 
-// Recognized by the daemon's 403 message naming OCTOPUS_OPERATOR_WORKSPACE; changing that message
-// breaks this.
 export function isOperatorRefusal(e: unknown): boolean {
   return e instanceof ApiError && e.status === 403 && e.message.includes(OPERATOR_ENV);
 }

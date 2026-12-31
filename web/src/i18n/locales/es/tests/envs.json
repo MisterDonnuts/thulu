@@ -2,7 +2,7 @@
   "envs_title": "Entornos",
   "envs_aside": "Los mismos que la página del proyecto",
   "accounts_title": "Cuentas de prueba",
-  "accounts_aside": "Viven en Credenciales",
+  "accounts_aside": "Cifradas como las credenciales",
   "url_set": "URL cargada",
   "prod_only_safe": "sólo casos seguros para producción",
   "ready": "listo",
@@ -21,6 +21,13 @@
     "one": "pedida 1 vez",
     "other": "pedida {count} veces"
   },
-  "new_account": "Nueva cuenta de prueba en Credenciales",
-  "no_accounts": "Ningún caso pidió una cuenta de prueba."
+  "new_account": "Nueva cuenta",
+  "no_accounts": "Todavía no hay cuentas de prueba.",
+  "create_account": "Crear",
+  "account_elsewhere": {
+    "one": "y 1 entorno de otro proyecto",
+    "other": "y {count} entornos de otros proyectos"
+  },
+  "account_unlinked": "sin entorno",
+  "asked_title": "Pedidas por los agentes"
 }

@@ -221,8 +221,6 @@ func (s *Store) libraryCounts(ctx context.Context, ws, projectID string, counts 
 	return nil
 }
 
-// The accented letters a search ignores and what each reads as. Both strings list the same number
-// of letters in the same order. A fixed map because no migration installs the unaccent extension.
 const (
 	accentFrom = "áàâäãåéèêëíìîïóòôöõúùûüñçýÿÁÀÂÄÃÅÉÈÊËÍÌÎÏÓÒÔÖÕÚÙÛÜÑÇÝ"
 	accentTo   = "aaaaaaeeeeiiiiooooouuuuncyyAAAAAAEEEEIIIIOOOOOUUUUNCY"

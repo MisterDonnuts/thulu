@@ -27,7 +27,6 @@ import (
 )
 
 const (
-	// The source may be api.github.com, which rate-limits per address.
 	updateCheckEvery = time.Minute
 	updateCheckWait  = 30 * time.Second
 
@@ -77,8 +76,6 @@ func (s *Server) changePackage(st updatecheck.State, rel updatecheck.Release, lo
 	}
 	mode := s.updateMode()
 	f := changepkg.Facts{From: from, Mode: mode, Source: st.Source, Notes: rel.Notes, Locale: locale}
-	// In Docker the daemon gets deploy/.env whole (env_file), so a missing variable is missing from
-	// the install. In Kubernetes the new chart may set it, so it is not checked.
 	if mode == modeDocker {
 		f.MissingEnv = []string{}
 		for _, k := range rel.Manifest.Requires {
@@ -108,11 +105,9 @@ type updateAdvisoryView struct {
 }
 
 type updateReleaseView struct {
-	Version     string     `json:"version"`
-	Channel     string     `json:"channel"`
-	PublishedAt *time.Time `json:"published_at,omitempty"`
-	// Notes is unsigned markdown from the source; the UI must render it through its sanitizing
-	// renderer.
+	Version     string                `json:"version"`
+	Channel     string                `json:"channel"`
+	PublishedAt *time.Time            `json:"published_at,omitempty"`
 	Notes       string                `json:"notes,omitempty"`
 	NotesURL    string                `json:"notes_url,omitempty"`
 	Commit      string                `json:"commit"`
@@ -194,13 +189,10 @@ func (s *Server) updateStatus(ctx context.Context, st updatecheck.State) updateS
 	if st.CurrentManifest != nil {
 		v.RollbackTo = st.CurrentManifest.RollbackTo
 	}
-	// Iterate oldest first so FixedIn names the first release carrying the fix, not the newest.
 	fixed := map[string]bool{}
 	for i := len(st.Releases) - 1; i >= 0; i-- {
 		r := st.Releases[i]
 		if !r.Verified() {
-			// Unverified manifest: show only what the source listed; the command verifies the build
-			// before installing.
 			v.Available = append([]updateReleaseView{{
 				Version:     r.Version,
 				Channel:     r.Channel,
@@ -291,8 +283,6 @@ func (s *Server) handleUpdatesCheck(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	// The check outlives the request: the request deadline is shorter than a slow source, and a cut
-	// check wastes the rate-limited call.
 	done := make(chan error, 1)
 	go func() { done <- c.Check(context.WithoutCancel(r.Context())) }()
 	select {
@@ -335,8 +325,6 @@ func (s *Server) handleUpdatesPackage(w http.ResponseWriter, r *http.Request) {
 		writeErrKey(w, r, http.StatusBadRequest, "api.updates.errors.to_required")
 		return
 	}
-	// Only a release the last check verified: the package is built from its signed manifest, and
-	// nothing the request sent reaches the body.
 	st := c.State()
 	var rel updatecheck.Release
 	for _, offered := range st.Releases {
@@ -418,7 +406,6 @@ func (s *Server) handleUpdatesVersions(w http.ResponseWriter, r *http.Request) {
 		history = h
 	}
 	spans := versionSpans(history)
-	// Lists written by an older CLI (or none) may lack the running version.
 	versions := kept.FromEnv(os.Getenv)
 	if !slices.ContainsFunc(versions, func(v kept.Version) bool { return v.Version == current }) {
 		versions = append([]kept.Version{{Version: current}}, versions...)
@@ -442,8 +429,6 @@ func (s *Server) handleUpdatesVersions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// Versions from CLI reports end up in commands and filenames: a semver or build stamp only, never a
-// path or shell word.
 var versionToken = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$`)
 
 type versionSpan struct{ since, until *time.Time }
@@ -494,11 +479,7 @@ func (s *Server) handleUpdatesHistory(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, []updateHistoryView{})
 		return
 	}
-	limit := 100
-	if n, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && n > 0 && n <= 1000 {
-		limit = n
-	}
-	entries, err := s.auditStore.UpdateHistory(r.Context(), limit)
+	entries, err := s.auditStore.UpdateHistory(r.Context(), limitParam(r, 100, 1000))
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, apperr.Wrap(err, "api.updates.errors.read_history_failed"))
 		return
@@ -536,7 +517,6 @@ type updateEvent struct {
 	Detail     string `json:"detail"`
 }
 
-// The labels are read back by auditValues; keep both in sync.
 var updateResults = map[string]string{
 	"ok":          "api.updates.labels.result_ok",
 	"failed":      "api.updates.labels.result_failed",
@@ -579,7 +559,6 @@ func (e *updateEvent) validate(now time.Time) error {
 	return nil
 }
 
-// Control characters would let a report forge extra lines in a log or CSV export.
 func printable(s string, multiline bool) bool {
 	for _, r := range s {
 		if multiline && (r == '\n' || r == '\t') {

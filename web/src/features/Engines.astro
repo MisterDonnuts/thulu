@@ -1,0 +1,107 @@
+---
+import Modal from "../components/Modal.astro";
+import SectionHead from "../components/SectionHead.astro";
+import { SLOT, t, tParts } from "../i18n";
+import EngineLogins from "./EngineLogins.astro";
+
+const [crossBefore, , crossAfter] = tParts("settings.llm.cross", { link: SLOT });
+---
+
+<div class="engines">
+  <div id="engines-list"></div>
+  <section id="engines-tests" hidden>
+    <SectionHead title={t("settings.llm.sections.tests")} />
+    <div id="engines-jev"></div>
+  </section>
+  <section id="engines-limits" hidden>
+    <SectionHead title={t("settings.llm.sections.limits")} />
+    <div id="engines-limit-rows"></div>
+  </section>
+  <p class="field-help">
+    {crossBefore}<a href="/credentials/">{t("settings.llm.cross_link")}</a>{crossAfter}
+  </p>
+</div>
+
+<div id="engines-menus"></div>
+
+<Modal
+  id="prof-modal"
+  title={t("settings.llm.engine.add")}
+  size="sm"
+  cancel
+  primary={{
+    label: t("common.buttons.save"),
+    id: "prof-save",
+    type: "submit",
+    form: "prof-form",
+  }}
+>
+  <form id="prof-form" class="form-stack" novalidate></form>
+</Modal>
+<EngineLogins />
+
+<style is:global>
+  .engines {
+    display: grid;
+    gap: var(--s-8);
+  }
+  .engines > * {
+    min-width: 0;
+  }
+  .engines > section > .callout {
+    margin-bottom: var(--s-4);
+  }
+  .fold-toggle[aria-expanded="true"] .fold-meta:has(> .eng-runs) {
+    display: none;
+  }
+  .eng-line {
+    display: block;
+  }
+  .eng-add {
+    margin-inline-start: calc(-1 * var(--s-3));
+  }
+  .eng-foot {
+    margin: var(--s-3) 0 0;
+  }
+  .eng-form .field {
+    max-width: 440px;
+  }
+  .eng-short input {
+    width: 120px;
+  }
+  .eng-key {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+  }
+  .eng-key input {
+    flex: 1;
+    min-width: 0;
+  }
+  #engines-menus .eng-users {
+    max-height: 312px;
+  }
+  .eng-skeleton {
+    min-height: 60px;
+  }
+  .eng-skeleton .row-main {
+    margin-inline-start: var(--s-8);
+  }
+  .eng-skeleton-title {
+    width: 100px;
+  }
+  .eng-skeleton-meta {
+    width: 220px;
+    max-width: 100%;
+  }
+  .eng-two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 200px);
+    gap: var(--s-4);
+  }
+  @media (max-width: 480px) {
+    .eng-two {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

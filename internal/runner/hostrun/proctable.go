@@ -81,7 +81,6 @@ func parseProcArgs(b []byte) (argv, env []string, err error) {
 	return argv, env, nil
 }
 
-// The command in parentheses may hold spaces and parentheses, so fields count from the last ')'.
 func parseProcStat(b []byte) (procInfo, error) {
 	s := string(b)
 	open, closing := strings.IndexByte(s, '('), strings.LastIndexByte(s, ')')

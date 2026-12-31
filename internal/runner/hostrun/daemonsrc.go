@@ -17,11 +17,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// The runner fetches into one bare mirror per project by URL, never through a remote, since tasks
-// sharing the mirror reach it by their own URL. Each job works in its own clone, so jobs never
-// fight over a branch and the agent's git config stays out of the mirror.
-
-// Fetched branches land here, not in refs/heads, so nothing the agent does in its clone moves them.
 const daemonRefs = "refs/octopus/heads/"
 
 const unsentRefs = "refs/octopus/unsent/"
@@ -30,23 +25,16 @@ func unsentRef(resultRef, jobID string) string {
 	return unsentRefs + resultRef + "/" + branchDir.ReplaceAllString(jobID, "_")
 }
 
-// A first fetch copies the whole history, often over a home uplink, so a fetch has no deadline: one
-// that moves less than 1 KB/s for a minute fails instead.
 var daemonFetchLimits = []string{"-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=60"}
 
-// The daemon answers a final push once the result is integrated, which may wait on a publish of the
-// same task to GitHub (agentPublishTimeout, 2 minutes); the upload comes on top.
 const resultPushTimeout = 5 * time.Minute
 
 //i18n:ignore a git identity, not a message
 var thuluIdentity = [][]string{{"user.name", "Thulu"}, {"user.email", "noreply@thulu.dev"}}
 
-// The helper reads the key from the env when git asks, so it never lands in a URL or a config.
-//
 //i18n:ignore credential helper shell snippet
 const daemonHelper = `!f() { test "$1" = get || exit 0; echo username=octopus; echo "password=${OCTOPUS_API_KEY}"; }; f`
 
-// The empty value drops the person's helpers first: osxkeychain would otherwise store the run key.
 var daemonCredential = []string{"-c", "credential.helper=", "-c", "credential.helper=" + daemonHelper}
 
 func (j *job) daemonGitURL() string { return strings.TrimRight(j.r.cfg.DaemonURL, "/") + "/git/" }
@@ -108,7 +96,6 @@ func (j *job) fetchDaemon(ctx context.Context, p runner.JobProject, mirror strin
 	if err != nil {
 		return "", err
 	}
-	// Task worktrees branch from the daemon's origin/<default>; its local default stays where the clone left it.
 	def := "refs/remotes/origin/" + p.DefaultBranch
 	if !refs[def] {
 		def = "refs/heads/" + p.DefaultBranch
@@ -189,7 +176,6 @@ func (j *job) jobClone(ctx context.Context, p runner.JobProject, mirror, dir, st
 	if _, err := git(ctx, filepath.Dir(dir), "clone", "--quiet", "--shared", "--no-checkout", "--", mirror, dir); err != nil {
 		return err
 	}
-	// Scoped to the daemon's /git/: another host the agent reaches from here must never get the key.
 	helper := "credential." + j.daemonGitURL() + ".helper"
 	steps := [][]string{
 		{"remote", "set-url", "origin", j.daemonRepoURL(p)},
@@ -200,7 +186,6 @@ func (j *job) jobClone(ctx context.Context, p runner.JobProject, mirror, dir, st
 	}
 	checkout := []string{"checkout", "--quiet", "--detach", tip}
 	if !j.spec.ReadOnly {
-		// The person's signing setup may need a touch or a dialog nobody answers mid-run.
 		steps = append(steps, []string{"config", "remote.origin.push", "+HEAD:refs/heads/" + j.spec.ResultRef},
 			[]string{"config", "commit.gpgsign", "false"})
 		for _, kv := range thuluIdentity {
@@ -218,9 +203,6 @@ func (j *job) jobClone(ctx context.Context, p runner.JobProject, mirror, dir, st
 	return nil
 }
 
-// pushResult hands the run's work to the daemon on the result branch, which the daemon integrates
-// into the task's worktree. HEAD goes even when the agent left the task branch: the clone is deleted
-// after the run, and the daemon refuses a result that drops the task's commits.
 func (j *job) pushResult(ctx context.Context, p runner.JobProject, dir string) (runner.PushedBranch, error) {
 	if err := j.finalPush(ctx, p, dir, "HEAD"); err != nil {
 		return runner.PushedBranch{}, err
@@ -241,8 +223,6 @@ func (j *job) finalPush(ctx context.Context, p runner.JobProject, dir, src strin
 	return apperr.Wrap(err, "hostrun.errors.result_push", "project", p.Name, "ref", j.spec.ResultRef)
 }
 
-// saveUnsent keeps the clone's HEAD in its mirror, where the next job of the task finds it. A fetch
-// from the clone, not a push into the mirror: the agent's hooks and the person's push settings stay out.
 func saveUnsent(ctx context.Context, clone, mirror, ref string) error {
 	_, err := git(ctx, mirror, "fetch", "--quiet", "--no-tags", "--end-of-options", clone, "+HEAD:"+ref)
 	return err

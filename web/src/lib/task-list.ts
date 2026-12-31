@@ -3,14 +3,19 @@ import { agentChipHTML, labelTagHTML, repoChipHTML } from "./chips";
 import { needsYou, type FilterTask, type SubtaskMode } from "./board-view";
 import { CARD_TAGS } from "./task-card";
 import { taskPriorityTagHTML } from "./task-detail";
+import { fmtDateClock } from "./time";
 import {
   attrsHTML,
   buttonHTML,
+  cellLinkHTML,
+  cellTreeHTML,
   esc,
+  groupHeadHTML,
   icoSvg,
-  isHexColor,
+  noteHTML,
   tableHeadAttrs,
   tableHeadLabelHTML,
+  tableRowClasses,
   tagHTML,
   type TableColumn,
   type TableSort,
@@ -22,7 +27,6 @@ export type ListSortKey = "title" | "stage" | "status" | "priority" | "updated";
 export type ListSort = "" | ListSortKey;
 export type SortDir = "asc" | "desc";
 
-// Must match tasksViewPref in internal/api/handle_preferences.go.
 export interface TasksViewPref {
   layout: TasksLayout;
   group: ListGroup;
@@ -39,7 +43,6 @@ export function defaultTasksView(): TasksViewPref {
   return { layout: "board", group: "none", sort: "", dir: "asc" };
 }
 
-// Each field falls back on its own: one value from a newer daemon does not reset the others.
 export function parseTasksView(v: unknown): TasksViewPref {
   const out = defaultTasksView();
   if (!v || typeof v !== "object" || Array.isArray(v)) return out;
@@ -65,7 +68,7 @@ export function cacheTasksView(storage: Pick<Storage, "setItem"> | null, v: Task
   try {
     storage?.setItem(TASKS_VIEW_CACHE, JSON.stringify(v));
   } catch {
-    // The account keeps the preference; this browser opens on the daemon's answer.
+    return;
   }
 }
 
@@ -123,7 +126,6 @@ export function statusRank(x: SortableTask, terminal: boolean): number {
 }
 
 function timeOf(x: SortableTask): number {
-  // Truthy, not ??: an empty updated_at falls back to created_at.
   const stamp = [x.updated_at, x.created_at].find((v) => !!v) ?? "";
   const ms = Date.parse(stamp);
   return Number.isNaN(ms) ? 0 : ms;
@@ -258,8 +260,6 @@ interface ListColumn {
   width?: TableColumn["width"];
 }
 
-// The page sheet hides the later columns as the list narrows (see styles/task-list.css); the order
-// here is the order they give way in reverse.
 export const LIST_COLUMNS: readonly ListColumn[] = [
   { id: "task", label: () => t("tasks.list.columns.task"), sort: "title", width: "fill" },
   { id: "stage", label: () => t("tasks.list.columns.stage"), sort: "stage" },
@@ -308,17 +308,15 @@ export function listGroupHeadHTML(g: GroupHeadView): string {
   const name = g.folded
     ? t("tasks.list.group.show", { stage: g.label, count: g.count })
     : t("tasks.list.group.hide", { stage: g.label });
-  const dot = `<span class="tl-dot" aria-hidden="true"${
-    isHexColor(g.color ?? "") ? ` style="--tl-dot:${esc(g.color ?? "")}"` : ""
-  }></span>`;
-  return (
-    `<th colspan="${listSpan()}" scope="colgroup">` +
-    `<button type="button" class="tl-fold" data-fold="${esc(g.id)}" aria-expanded="${String(!g.folded)}" aria-label="${esc(name)}" title="${esc(name)}">` +
-    `${icoSvg("i-chevron-right", { size: "sm", cls: "tl-fold-ico" })}${dot}` +
-    `<span class="tl-group-name">${esc(g.label)}</span>` +
-    `<span class="tl-group-count">${esc(String(g.count))}</span>` +
-    `</button></th>`
-  );
+  return `<th colspan="${listSpan()}" scope="colgroup">${groupHeadHTML({
+    as: "button",
+    band: true,
+    title: g.label,
+    dot: g.color ?? "",
+    meta: String(g.count),
+    expanded: !g.folded,
+    attrs: { "data-fold": g.id, "aria-label": name, title: name },
+  })}</th>`;
 }
 
 export interface ListRowView {
@@ -342,23 +340,19 @@ export interface ListRowView {
   progressHTML: string;
   age: string;
   updatedISO: string;
-  lifted?: boolean;
 }
 
 function stageCellHTML(id: string, s: ListStage, canMove: boolean): string {
   const name = s.label || s.id;
-  const tag = tagHTML(name, {
-    size: "sm",
-    color: s.color,
-    dot: true,
-    title: canMove ? undefined : name,
-  });
-  if (!canMove) return tag;
+  const look = { size: "sm", color: s.color, dot: true } as const;
+  if (!canMove) return tagHTML(name, { ...look, title: name });
   const label = t("tasks.drawer.props.change_stage_named", { stage: name });
-  return (
-    `<button type="button" class="tl-stage" data-row-stage="${esc(id)}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(label)}" title="${esc(label)}">` +
-    `${tag}${icoSvg("i-chevron-down", { size: "sm", cls: "tl-stage-ico" })}</button>`
-  );
+  return tagHTML(name, {
+    ...look,
+    menu: true,
+    title: label,
+    attrs: { "data-row-stage": id, "aria-label": label },
+  });
 }
 
 function tagsCellHTML(tags: string[]): string {
@@ -375,44 +369,58 @@ function tagsCellHTML(tags: string[]): string {
   );
 }
 
-const NONE = `<span class="tl-none" aria-hidden="true">—</span>`;
-
 function cell(id: ListColumnID, inner: string): string {
-  return `<td class="tl-c-${id}">${inner || NONE}</td>`;
+  const cls = `tl-c-${id}`;
+  return inner
+    ? `<td class="${cls}">${inner}</td>`
+    : `<td class="${cls} cell-quiet"><span aria-hidden="true">—</span></td>`;
 }
 
 export function listRowCellsHTML(r: ListRowView): string {
-  const toggle =
-    r.kids > 0
-      ? buttonHTML({
-          label: r.open
-            ? t("lib.task_card.labels.hide_subtasks")
-            : t("lib.task_card.labels.show_subtasks", { count: r.kids }),
-          icon: "chevron-right",
-          iconOnly: true,
-          size: "xs",
-          variant: "ghost",
-          cls: "tl-expand",
-          attrs: { "aria-expanded": String(r.open), "data-row-expand": r.id },
-        })
-      : `<span class="tl-expand-gap" aria-hidden="true"></span>`;
   const sub = [
     r.partOf
-      ? `<span class="tl-sub-item">${icoSvg("i-corner-up", { size: "sm" })}${esc(t("lib.task_card.part_of", { title: r.partOf }))}</span>`
+      ? noteHTML({
+          tag: "span",
+          size: "xs",
+          cls: "tl-row-note",
+          html: `${icoSvg("i-corner-up", { size: "sm" })}${esc(t("lib.task_card.part_of", { title: r.partOf }))}`,
+        })
       : "",
     r.blocked
-      ? `<span class="tl-sub-item tl-sub-warn">${icoSvg("i-lock", { size: "sm" })}${esc(r.blocked)}</span>`
+      ? noteHTML({
+          tag: "span",
+          size: "xs",
+          tone: "warn",
+          cls: "tl-row-note",
+          html: `${icoSvg("i-lock", { size: "sm" })}${esc(r.blocked)}`,
+        })
       : "",
   ]
     .filter(Boolean)
     .join("");
-  const task =
-    `<div class="tl-task">${toggle}<span class="tl-type">${r.typeHTML}</span>` +
-    `<div class="tl-task-text"><a class="tl-open" href="${esc(r.href)}" data-open-row="${esc(r.id)}">${esc(r.title)}</a>` +
-    (sub ? `<span class="tl-sub">${sub}</span>` : "") +
-    `</div></div>`;
+  const task = cellTreeHTML({
+    child: r.depth === 1,
+    toggle:
+      r.kids > 0
+        ? {
+            label: r.open
+              ? t("lib.task_card.labels.hide_subtasks")
+              : t("lib.task_card.labels.show_subtasks", { count: r.kids }),
+            expanded: r.open,
+            attrs: { "data-row-expand": r.id },
+          }
+        : undefined,
+    leadHTML: r.typeHTML,
+    html:
+      cellLinkHTML({
+        text: r.title,
+        href: r.href,
+        strong: true,
+        attrs: { "data-open-row": r.id },
+      }) + (sub ? `<span class="tl-row-notes">${sub}</span>` : ""),
+  });
   const updated = r.age
-    ? `<time class="tl-age" datetime="${esc(r.updatedISO)}" title="${esc(new Date(r.updatedISO).toLocaleString())}">${esc(r.age)}</time>`
+    ? `<time datetime="${esc(r.updatedISO)}" title="${esc(fmtDateClock(r.updatedISO, "short", true))}">${esc(r.age)}</time>`
     : "";
   const menu = buttonHTML({
     label: t("lib.task_card.labels.actions_for", { title: r.title }),
@@ -436,10 +444,8 @@ export function listRowCellsHTML(r: ListRowView): string {
   ].join("");
 }
 
-export function listRowClasses(r: Pick<ListRowView, "depth" | "match" | "lifted">): string {
-  return ["tl-row", r.depth === 1 && "tl-row-kid", r.match && "is-match", r.lifted && "is-lifted"]
-    .filter(Boolean)
-    .join(" ");
+export function listRowClasses(r: Pick<ListRowView, "match">): string {
+  return tableRowClasses({ opens: true, marked: r.match, cls: "tl-row" });
 }
 
 export function neighborRow(ids: readonly string[], id: string, key: string): string | null {

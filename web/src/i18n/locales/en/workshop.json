@@ -270,5 +270,8 @@
     "release": "release",
     "flow": "flow",
     "default": "default"
+  },
+  "learning": {
+    "link": "Proposals from learning"
   }
 }

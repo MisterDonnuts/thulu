@@ -40,8 +40,6 @@ func apiURL(getenv func(string) string) string {
 	return DefaultAPIURL
 }
 
-// GitHub Enterprise Server serves GraphQL at /api/graphql next to the REST /api/v3; github.com at
-// api.github.com/graphql.
 func GraphQLURL() string {
 	api := APIURL()
 	if base, ok := strings.CutSuffix(api, "/api/v3"); ok {
@@ -66,7 +64,6 @@ func OAuthAuthorizeURL() string { return WebURL() + "/login/oauth/authorize" }
 
 func OAuthTokenURL() string { return WebURL() + "/login/oauth/access_token" }
 
-// GHES serves Apps under /github-apps/, github.com under /apps/.
 func AppInstallURL(slug string) string {
 	prefix := "/apps/"
 	if !IsDotCom() {
@@ -83,7 +80,6 @@ func IsGitHubHost(host string) bool {
 	return strings.EqualFold(host, Host())
 }
 
-// GITHUB_API_URL and GITHUB_SERVER_URL are the names thulu-github reads.
 func Env() map[string]string { return EnvFrom(os.Getenv) }
 
 func EnvFrom(getenv func(string) string) map[string]string {
@@ -101,7 +97,6 @@ func parseBase(getenv func(string) string, key string) (string, bool) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") ||
 		u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		// Keep the value out of the log: it may carry a credential.
 		log.Printf("[githubcfg] %s", i18n.Log("githubcfg.log.invalid_base_url", "name", key))
 		return "", false
 	}

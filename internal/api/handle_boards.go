@@ -17,9 +17,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/workshop"
 )
 
-// The board store is unscoped on purpose (dispatcher, janitor and terminality need every board);
-// workspace filtering happens here, in the API layer.
-
 func (s *Server) visibleBoards(r *http.Request) []stagepkg.BoardInfo {
 	wid, unrestricted := s.callerWorkspace(r)
 	all := s.boards.BoardList()
@@ -130,8 +127,6 @@ func localizedBoards(r *http.Request, boards []stagepkg.BoardInfo) []stagepkg.Bo
 }
 
 func (s *Server) handleListBoards(w http.ResponseWriter, r *http.Request) {
-	// Must run before visibleBoards: it may seed the workspace's default board, which the list has
-	// to include.
 	defaultID := s.callerDefaultBoard(r)
 	boards := s.visibleBoards(r)
 	if s.taskStore != nil {
@@ -271,7 +266,6 @@ func (s *Server) boardSeedStages(
 	}
 }
 
-// The id is immutable: it is stamped on every task row and used as a metric label.
 type BoardPatch struct {
 	Label        *string `json:"label"`
 	Description  *string `json:"description"`
@@ -324,8 +318,6 @@ func (s *Server) handleDeleteBoard(w http.ResponseWriter, r *http.Request) {
 	fallback := types.Stage(r.URL.Query().Get("stage"))
 	moved := 0
 
-	// The second pass catches tasks created between the list and the delete; a board still holding
-	// tasks after it is not deleted.
 	for pass := range 2 {
 		held, listErr := s.taskStore.ListByBoard(r.Context(), id)
 		if listErr != nil {

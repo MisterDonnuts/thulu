@@ -107,11 +107,8 @@ type Store struct{ db *sql.DB }
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 func (s *Store) DB() *sql.DB        { return s.db }
 
-// Never change: the name keys the migration history.
 const MigrationComponent = "envmetrics"
 
-// Append only: a published migration never changes. internal/schema reads this for the migrations
-// lock and lint.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	migrations := make([]migrate.Migration, 0, 16)
 	migrations = append(migrations, []migrate.Migration{
@@ -153,8 +150,6 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 		{ID: 8, SQL: `ALTER TABLE environment_metric_mappings
 			ADD COLUMN IF NOT EXISTS note TEXT NOT NULL DEFAULT ''`},
 	}...)
-	// customMigrations and dashboardMigrations continue this component's id sequence; new ids go
-	// after theirs.
 	migrations = append(migrations, customMigrations()...)
 	migrations = append(migrations, dashboardMigrations()...)
 	return migrations, nil
@@ -269,7 +264,6 @@ func (s *Store) ActiveMappings(ctx context.Context) ([]Mapping, error) {
 	return scanMappings(rows)
 }
 
-// Retire must run before promote, or the promote violates uq_env_mappings_active.
 func (s *Store) ApproveMappings(ctx context.Context, envID string) (int, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -287,8 +281,6 @@ func (s *Store) ApproveMappings(ctx context.Context, envID string) (int, error) 
 		StatusDisabled, now, envID, StatusActive, envID, StatusProposed); retireErr != nil {
 		return 0, retireErr
 	}
-	// Not-applicable rows must never become active: the collector would get a mapping with no
-	// source.
 	if _, naErr := tx.ExecContext(ctx, s.rb(
 		`UPDATE environment_metric_mappings SET status = ?, updated_at = ?
 		  WHERE environment_id = ? AND status = ? AND not_applicable = ?`),
@@ -309,8 +301,6 @@ func (s *Store) ApproveMappings(ctx context.Context, envID string) (int, error) 
 	return int(n), nil
 }
 
-// Approving a flag must activate the same proposals the Environments panel does, or the flag goes
-// green and nothing gets collected.
 func (s *Store) EnvironmentForFlag(ctx context.Context, flagID string) (string, error) {
 	if strings.TrimSpace(flagID) == "" {
 		return "", nil
@@ -364,7 +354,6 @@ func (s *Store) DeleteForEnvironment(ctx context.Context, envID string) error {
 	return deleteDashboardsForEnvironment(ctx, s, envID)
 }
 
-// Last value wins: summing a p95 is meaningless (usage_daily, unlike this, accumulates).
 func (s *Store) WritePoints(ctx context.Context, pts []Point) error {
 	if len(pts) == 0 {
 		return nil

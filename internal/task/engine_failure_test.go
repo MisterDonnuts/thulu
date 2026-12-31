@@ -55,6 +55,16 @@ func TestEngineFailureText(t *testing.T) {
 			i18n.Text("task.comments.run_engine_api_error", "status", 429, "message", "Rate limit reached"),
 		},
 		{
+			"unknown model",
+			`{"type":"result","is_error":true,"terminal_reason":"api_error","api_error_status":404,"result":"API Error: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-next\"}}"}`,
+			i18n.Text("task.comments.run_engine_not_found", "message", "model: claude-next"),
+		},
+		{
+			"cli too old",
+			`{"type":"result","is_error":true,"terminal_reason":"api_error","api_error_status":400,"result":"API Error: 400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"code\":\"claude_code_version_too_old\",\"message\":\"Update Claude Code\"}}"}`,
+			i18n.Text("task.comments.run_engine_too_old", "message", "Update Claude Code"),
+		},
+		{
 			"no status",
 			`{"type":"result","is_error":true,"terminal_reason":"api_error","result":"Connection error."}`,
 			i18n.Text("task.comments.run_engine_api_failed", "message", "Connection error"),

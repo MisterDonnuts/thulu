@@ -23,8 +23,6 @@ func (s *Server) handleListWebhooks(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	// The dashboard does whs.length on the answer; null throws and leaves the panel on
-	// "Loading...".
 	endpoints = nonNil(endpoints)
 	writeJSON(w, http.StatusOK, endpoints)
 }
@@ -50,9 +48,6 @@ func (s *Server) handleCreateWebhook(w http.ResponseWriter, r *http.Request) {
 		writeErrKey(w, r, http.StatusBadRequest, "api.webhooks.errors.url_required")
 		return
 	}
-	// The delivery client refuses loopback, private and metadata addresses on every connect; this
-	// check only surfaces it at save time. An unresolved host passes and the connect-time check
-	// decides.
 	if err := netguard.CheckURL(r.Context(), body.URL); err != nil && !errors.Is(err, netguard.ErrUnresolved) {
 		writeError(w, r, http.StatusBadRequest, apperr.WrapKind(apperr.KindInvalid, err, "api.webhooks.errors.invalid_url"))
 		return
@@ -108,7 +103,6 @@ func (s *Server) handleTestWebhook(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, delivered)
 }
 
-// Rotation is also how an endpoint with legacy_signing moves to HMAC keyed with the secret itself.
 func (s *Server) handleRotateWebhookSecret(w http.ResponseWriter, r *http.Request) {
 	wsID, ok := s.workspaceIDFromRequest(w, r)
 	if !ok {
@@ -153,6 +147,13 @@ func (s *Server) handleListWebhookDeliveries(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
+	page, ok := pageFromQuery(w, r)
+	if !ok {
+		return
+	}
+	if page.Limit == 0 {
+		page.Limit = deliveriesListed
+	}
 	id := r.PathValue("id")
 	if _, err := s.webhookStore.GetEndpoint(r.Context(), id, wsID); errors.Is(err, sql.ErrNoRows) {
 		writeErrKey(w, r, http.StatusNotFound, "api.webhooks.errors.not_found")
@@ -161,7 +162,7 @@ func (s *Server) handleListWebhookDeliveries(w http.ResponseWriter, r *http.Requ
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	list, err := s.webhookStore.ListDeliveries(r.Context(), id, wsID, deliveriesListed)
+	list, next, err := s.webhookStore.ListDeliveries(r.Context(), id, wsID, page)
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
@@ -170,6 +171,7 @@ func (s *Server) handleListWebhookDeliveries(w http.ResponseWriter, r *http.Requ
 	for i := range list {
 		list[i].Error = webhook.FailureText(list[i].Error, locale)
 	}
+	setNextCursor(w, next)
 	writeJSON(w, http.StatusOK, list)
 }
 

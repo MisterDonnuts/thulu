@@ -1,5 +1,4 @@
 ---
-// Markup must match disclosureHTML() in lib/ui/disclosure.ts.
 import Icon from "./Icon.astro";
 import { DISCLOSURE_CARET, disclosureClasses, type DisclosureVariant } from "../lib/ui/disclosure";
 
@@ -7,6 +6,8 @@ interface Props {
   summary?: string;
   variant?: DisclosureVariant;
   ruled?: boolean;
+  inset?: boolean;
+  meta?: string;
   open?: boolean;
   bodyId?: string;
   class?: string;
@@ -16,18 +17,27 @@ const {
   summary,
   variant = "help",
   ruled = false,
+  inset = false,
+  meta,
   open = false,
   bodyId,
   class: extra,
   ...rest
 } = Astro.props;
+const hasMeta = Boolean(meta) || Astro.slots.has("meta");
 ---
 
-<details class={disclosureClasses({ variant, ruled, cls: extra })} open={open} {...rest}>
+<details class={disclosureClasses({ variant, ruled, inset, cls: extra })} open={open} {...rest}>
   <summary class="disclosure-summary">
     <Icon name={DISCLOSURE_CARET} class="disclosure-caret" /><span
       ><slot name="summary">{summary}</slot></span
-    >
+    >{
+      hasMeta && (
+        <span class="disclosure-meta">
+          <slot name="meta">{meta}</slot>
+        </span>
+      )
+    }
   </summary>
   <div class="disclosure-body" id={bodyId}><slot /></div>
 </details>

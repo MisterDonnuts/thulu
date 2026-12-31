@@ -1,6 +1,3 @@
-// Openers unregister on page abort: the router keeps the header across navigations, and a stale
-// opener would open a modal no longer in the document.
-
 import { navigate } from "astro:transitions/client";
 import { pageSignal, replaceURL } from "./page";
 

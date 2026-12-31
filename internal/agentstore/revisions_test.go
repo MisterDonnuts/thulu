@@ -2,7 +2,11 @@ package agentstore
 
 import (
 	"errors"
+	"slices"
+	"strconv"
 	"testing"
+
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 )
 
 func TestEveryChangeLandsInTheHistory(t *testing.T) {
@@ -349,5 +353,51 @@ func TestRestoreDeletedBringsTheWholeOwnerBack(t *testing.T) {
 	}
 	if _, err := s.RestoreDeleted(ctx, GlobalTenant, KindSkill, "notes", "cata"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("restoring with nothing deleted = %v, want ErrNotFound", err)
+	}
+}
+
+func TestRevisionsPageBackToTheFirstOne(t *testing.T) {
+	s, ctx := newStore(t)
+	put := func(body string) {
+		t.Helper()
+		if _, err := s.PutFile(ctx, GlobalTenant, KindAgent, "developer", "prompts/main.md", []byte(body), "ana"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 5 {
+		put("v" + strconv.Itoa(i))
+	}
+	all, err := s.ListRevisions(ctx, GlobalTenant, KindAgent, "developer", "prompts/main.md", 0)
+	if err != nil || len(all) != 5 {
+		t.Fatalf("history = %d entries, %v; want 5", len(all), err)
+	}
+	var got []int64
+	page := listpage.Request{Limit: 2}
+	for range all {
+		revs, next, err := s.RevisionsPage(ctx, GlobalTenant, KindAgent, "developer", "prompts/main.md", page)
+		if err != nil || len(revs) > 2 {
+			t.Fatalf("page of %d, %v; want at most 2", len(revs), err)
+		}
+		if len(got) == 0 {
+			put("newer")
+		}
+		for i := range revs {
+			got = append(got, revs[i].ID)
+		}
+		if next == "" {
+			break
+		}
+		page.Cursor = next
+	}
+	want := make([]int64, 0, len(all))
+	for i := range all {
+		want = append(want, all[i].ID)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("walked %v, want %v", got, want)
+	}
+	page.Cursor = listpage.Encode(listpage.Key{ID: "x"})
+	if _, _, err := s.RevisionsPage(ctx, GlobalTenant, KindAgent, "developer", "prompts/main.md", page); !errors.Is(err, listpage.ErrBadCursor) {
+		t.Fatalf("a cursor of another list = %v, want ErrBadCursor", err)
 	}
 }

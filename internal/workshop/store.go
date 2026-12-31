@@ -136,7 +136,6 @@ func skillExists(ctx context.Context, st State, name string) error {
 	return nil
 }
 
-// Must count like budget.decode so an export never exceeds what Decode accepts.
 func (s *Set) size() (files, bytes int) {
 	for i := range s.Agents {
 		for _, body := range s.Agents[i].Files {

@@ -10,7 +10,7 @@
   },
   "llm": {
     "title": "Motores de IA",
-    "subtitle": "La clave y el modelo con que corre cada motor, los perfiles que pueden elegir los agentes, cuánto puede durar una corrida y el tope de horas extra."
+    "subtitle": "Con qué corren los agentes y con qué cuenta."
   },
   "webhooks": {
     "title": "Webhooks",
@@ -43,5 +43,9 @@
   "runners": {
     "title": "Runners",
     "subtitle": "Las máquinas que corren agentes con su git y su login de claude, y las carpetas que permite cada una."
+  },
+  "learning": {
+    "title": "Aprendizaje",
+    "subtitle": "Cuándo se revisan las tareas cerradas en busca de lecciones y cuánto puede gastar el curador."
   }
 }

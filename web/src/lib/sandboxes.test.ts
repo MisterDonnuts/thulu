@@ -3,18 +3,22 @@ import { describe, expect, it } from "vitest";
 import {
   SANDBOX_DEFAULTS,
   anyAgentUsesSandbox,
+  changedSettings,
   checkPriorities,
   checkSandboxForm,
   killMessage,
   portLinks,
   queueColumns,
+  rebaseTexts,
   refusedField,
   sandboxColumns,
   sandboxOwner,
   sandboxOwnerName,
   settingNumber,
+  settingTexts,
   taskHref,
   toUnit,
+  withClashes,
 } from "./sandboxes";
 import { tableRowHTML } from "./ui/table";
 
@@ -230,5 +234,63 @@ describe("sandboxColumns and queueColumns", () => {
     expect(cols).toHaveLength(6);
     expect(cols[0]).toMatchObject({ num: true, cls: "pos" });
     expect(cols.map((c) => c.cls)).toContain("wait");
+  });
+});
+
+describe("saving settings somebody else may change", () => {
+  const stages = ["build", "review"];
+  const values = {
+    "sandbox.max": 3,
+    "sandbox.idle_evict_seconds": 45,
+    "sandbox.acquire_block_ms": 120_000,
+    "sandbox.priorities": { build: 10, review: 20, elsewhere: 7 },
+  };
+  const read = { values, versions: {} };
+  const shown = settingTexts(values, stages);
+
+  function patchOf(texts: typeof shown) {
+    const check = checkSandboxForm(texts);
+    const prio = checkPriorities(texts.priorities);
+    if (!check.ok || !prio.ok) throw new Error("invalid texts");
+    return changedSettings(texts, read, check.values, prio.values);
+  }
+
+  it("sends nothing the person did not change, not even a rounded time", () => {
+    expect(patchOf(shown)).toEqual({});
+    expect(patchOf({ ...shown, max: "5" })).toEqual({ "sandbox.max": 5 });
+  });
+
+  it("keeps the weights of stages that have no field here", () => {
+    expect(patchOf({ ...shown, priorities: { build: "15", review: "20" } })).toEqual({
+      "sandbox.priorities": { build: 15, review: 20, elsewhere: 7 },
+    });
+  });
+
+  it("takes what the others changed in the fields the person did not touch", () => {
+    const now = settingTexts(
+      { ...values, "sandbox.max": 8, "sandbox.priorities": { build: 10, review: 30 } },
+      stages,
+    );
+    const mine = { ...shown, priorities: { build: "15", review: "20" } };
+    expect(rebaseTexts(mine, shown, now)).toEqual({
+      texts: { ...shown, max: "8", priorities: { build: "15", review: "30" } },
+      clashes: [],
+    });
+  });
+
+  it("keeps mine and lists the fields both changed, unless both wrote the same", () => {
+    const now = settingTexts(
+      { ...values, "sandbox.max": 8, "sandbox.priorities": { build: 40, review: 25 } },
+      stages,
+    );
+    const mine = { ...shown, max: "5", priorities: { build: "15", review: "25" } };
+    const { texts, clashes } = rebaseTexts(mine, shown, now);
+    expect(texts).toEqual(mine);
+    expect(clashes).toEqual([
+      { field: "max", mine: "5", theirs: "8" },
+      { field: "priorities", stage: "build", mine: "15", theirs: "40" },
+    ]);
+    expect(withClashes(texts, clashes, "theirs")).toEqual(now);
+    expect(withClashes(now, clashes, "mine")).toEqual(mine);
   });
 });

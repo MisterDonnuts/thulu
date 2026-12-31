@@ -148,11 +148,8 @@ export async function run(ctx) {
         if (hyperfine) {
           const json = join(raw, `hyperfine-${side}-${r}.json`);
           fresh(json);
-          // hyperfine 2 refuses shell syntax ("&&") unless --shell is given; 1.x accepts it too.
           const hr = await exec(ctx, res, hyperfine, ["--shell", "sh", "--runs", "2", "--warmup", "1", "--export-json", json, "-n", side, `cd ${shellQuote(root)} && ${command}`], { timeoutMs: remaining });
           if (hr.timedOut) return timedOut(res, budget / 1000, true);
-          // hyperfine stops at the first failing run and writes no times; without this check the
-          // side has no samples and the comparison passes.
           if (hr.code !== 0) {
             res.status = "error";
             res.summary = t("perf.command_failed", { side, code: hr.code, detail: firstLine(hr.stderr || hr.stdout) || "-" });

@@ -14,7 +14,6 @@ export interface IngestToken {
   name: string;
   prefix: string;
   status: string;
-  // Absent or empty means any address.
   allow_cidrs?: string[];
   created_at: string;
   last_seen_at?: string;
@@ -42,8 +41,6 @@ export function labelReject(reason?: string): string {
   }
 }
 
-// The setting wins: the browser's origin is often a LAN or tunnel address the app's cloud cannot
-// reach.
 export function ingestBase(
   setting: string | null | undefined,
   origin: string,

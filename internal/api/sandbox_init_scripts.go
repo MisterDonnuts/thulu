@@ -11,8 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// The task's projects here are the sandbox owner's, the same set resolveTaskWorkspace mounts; keep
-// them in sync.
 type sandboxInitScripts struct{ s *Server }
 
 func (b sandboxInitScripts) sandboxOwner(ctx context.Context, taskID string) (*task.Task, error) {
@@ -32,8 +30,6 @@ func (b sandboxInitScripts) sandboxOwner(ctx context.Context, taskID string) (*t
 	return t, nil
 }
 
-// The task's workspace is the boundary, not its project id list: skip projects from other
-// workspaces.
 func (b sandboxInitScripts) ownerProject(ctx context.Context, owner *task.Task, projectID string) (*project.Project, bool) {
 	proj, err := b.s.projectStore.Get(ctx, projectID)
 	if err != nil || proj == nil || proj.WorkspaceID != owner.WorkspaceID {

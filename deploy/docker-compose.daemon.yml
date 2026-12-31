@@ -1,10 +1,4 @@
-# Development stack (`make up`); agents run as sibling containers via the
-# Docker socket. Needs deploy/.env with OCTOPUS_JWT_SECRET, OCTOPUS_API_KEY and
-# OCTOPUS_PG_PASSWORD: no committed fallbacks, a default here is a credential
-# every checkout shares. Pair with tools/docker-compose.yml for the MCP services.
 
-# Log rotation: Docker's json-file driver otherwise keeps a container's whole
-# output for as long as the container exists.
 x-logging: &default-logging
   driver: json-file
   options:
@@ -17,37 +11,19 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-      # `make up` passes the dev stamp (scripts/dev-version.sh); a bare
-      # `docker compose build` reports "dev", which nothing can order.
       args:
         VERSION: ${OCTOPUS_BUILD_VERSION:-dev}
     image: octopus-daemon:latest
     container_name: octopus-daemon
     restart: unless-stopped
-    # No `init: true`: the image's ENTRYPOINT already starts tini as PID 1.
-    # Memory cap on the daemon process; sandboxes have their own cgroup.
     mem_limit: 4g
-    # Root so the daemon can use /var/run/docker.sock: Docker API access is
-    # root-equivalent on the host whatever the uid. Wire `group_add` to the host's
-    # docker gid to run unprivileged.
     user: "0:0"
     environment:
-      # Agents get octopus-data through volume subpath mounts (Docker API >= 1.45),
-      # so worktrees stay live without bind mounts.
       OCTOPUS_DATA_VOLUME: octopus-data
       DOCKER_HOST: unix:///var/run/docker.sock
-      # A stable JWT secret is required: a generated one invalidates sessions
-      # on every restart. Set it from your secrets management; rotate by
-      # replacing it and restarting, which ends all existing sessions.
       OCTOPUS_JWT_SECRET: ${OCTOPUS_JWT_SECRET:?set OCTOPUS_JWT_SECRET in deploy/.env}
-      # Agents (and their MCPs: thulu-github, thulu-browser, …) authenticate to
-      # the daemon with this key via the X-API-Key header. The dispatcher
-      # injects it into every launched container's env. Treat it as a secret —
-      # rotate by replacing it in deploy/.env and restarting; in-flight agents
-      # will fail their next API call.
       OCTOPUS_API_KEY: ${OCTOPUS_API_KEY:?set OCTOPUS_API_KEY in deploy/.env}
       OCTOPUS_LOG_FORMAT: text
-      # The daemon only reports available updates; `thulu update` installs them.
       OCTOPUS_UPDATE_SOURCE: ${OCTOPUS_UPDATE_SOURCE:-github}
       OCTOPUS_UPDATE_CHANNELS: ${OCTOPUS_UPDATE_CHANNELS:-stable}
       OCTOPUS_UPDATE_INTERVAL: ${OCTOPUS_UPDATE_INTERVAL:-12h}
@@ -55,35 +31,17 @@ services:
       OCTOPUS_PUBLIC_HOST: host.docker.internal
       OCTOPUS_AGENT_NETWORK: ${OCTOPUS_AGENT_NETWORK:-octopus-agents}
       OCTOPUS_AGENT_BASE_URL: http://octopus:8585
-      # Model calls go through the daemon's LLM gateway, which holds the
-      # workspace's key (or signs for Bedrock / Vertex); agents only get a
-      # token that dies with the run. `off` in .env puts the key in the agent.
       OCTOPUS_LLM_GATEWAY: ${OCTOPUS_LLM_GATEWAY:-on}
-      # Bare repos under /data/sources (the local-project pattern) may be
-      # registered as file:///data/sources/<name>.git. Nothing else on the
-      # volume can: not a project checkout, not a worktree.
       OCTOPUS_GIT_LOCAL_REMOTE_ROOT: ${OCTOPUS_GIT_LOCAL_REMOTE_ROOT:-/data/sources}
-      # Postgres is the only supported backend. The `pg` service below runs
-      # alongside the daemon on the compose network; override OCTOPUS_DATABASE_URL
-      # via .env to point at an external managed Postgres for production.
       OCTOPUS_DATABASE_URL: ${OCTOPUS_DATABASE_URL:-postgres://octopus:${OCTOPUS_PG_PASSWORD}@pg:5432/octopus?sslmode=disable}
-      # The MCP servers of tools/docker-compose.yml, by service name on the shared
-      # network. Forwarded to every agent as MCP_<NAME>_URL; the daemon's own
-      # metrics collector also derives its /collect base URL from thulu-cloud's.
       MCP_OCTOPUS_API_URL: ${MCP_OCTOPUS_API_URL:-http://octopus-api:3000/sse}
       MCP_THULU_GITHUB_URL: ${MCP_THULU_GITHUB_URL:-http://thulu-github:3000/sse}
       MCP_THULU_BROWSER_URL: ${MCP_THULU_BROWSER_URL:-http://thulu-browser:3000/sse}
       MCP_THULU_CLOUD_URL: ${MCP_THULU_CLOUD_URL:-http://thulu-cloud:3000/sse}
       MCP_THULU_FIGMA_URL: ${MCP_THULU_FIGMA_URL:-http://thulu-figma:3000/sse}
-      # These act on Thulu for the calling agent, so they get its run key.
       OCTOPUS_MCP_FORWARD_CREDENTIAL: ${OCTOPUS_MCP_FORWARD_CREDENTIAL:-octopus-api,thulu-github,thulu-browser,thulu-cloud,thulu-figma}
     volumes:
-      # Repo mount: the daemon reads build assets (images/, tools/) from here. It is
-      # never bind-mounted into agent containers.
       - ..:/workspace:cached
-      # Shared data volume: project worktrees and run outputs. Postgres lives
-      # in the `pg` service. Mounted into each agent at /workspace/projects/<name>
-      # via subpath.
       - octopus-data:/data
       - /var/run/docker.sock:/var/run/docker.sock
     ports:
@@ -111,8 +69,6 @@ services:
       POSTGRES_DB: ${OCTOPUS_PG_DB:-octopus}
     volumes:
       - octopus-pg:/var/lib/postgresql/data
-    # Loopback 5433 so host tooling reaches the same DB; the daemon uses pg:5432.
-    # The Go tests' default DSN (internal/testpg) uses password `octopus`.
     ports:
       - "127.0.0.1:${OCTOPUS_PG_HOST_PORT:-5433}:5432"
     networks:
@@ -126,8 +82,6 @@ services:
 networks:
   octopus:
     driver: bridge
-  # Shared with tools/docker-compose.yml and with every agent the daemon
-  # launches. Postgres is not on it.
   agents:
     name: ${OCTOPUS_AGENT_NETWORK:-octopus-agents}
     driver: bridge

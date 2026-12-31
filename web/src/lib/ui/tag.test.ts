@@ -118,6 +118,13 @@ describe("tagHTML", () => {
     expect(tagHTML("x", { disabled: true })).not.toContain("disabled");
   });
 
+  it("tells that it opens a menu, and shows it", () => {
+    expect(tagHTML("Review", { menu: true, attrs: { "data-stage": "a" } })).toBe(
+      '<button class="tag" type="button" aria-haspopup="menu" aria-expanded="false" data-stage="a"><span class="tag-label">Review</span><svg class="ico tag-caret" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>',
+    );
+    expect(() => tagHTML("x", { menu: true, href: "/x" })).toThrow(/opens no menu/);
+  });
+
   it("gives a removable tag an X named after the label", () => {
     expect(tagHTML("docs", { removable: { attrs: { "data-tag": "docs" } } })).toBe(
       '<span class="tag tag-removable"><span class="tag-label">docs</span><button type="button" class="tag-x" aria-label="Remove docs" data-tag="docs"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></span>',

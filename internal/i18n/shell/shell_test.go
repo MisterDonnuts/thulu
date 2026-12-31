@@ -28,7 +28,6 @@ type localeSource int
 
 const (
 	terminal localeSource = iota
-	// The container's LANG/LC_* are the image's, not the reader's; only OCTOPUS_LOCALE counts.
 	daemon
 )
 
@@ -57,6 +56,7 @@ var skipScripts = map[string]string{
 	"scripts/ci/":                    "CI tooling, read by people debugging a workflow run",
 	"scripts/compat.sh":              "developer tool",
 	"scripts/dev-version.sh":         "developer tool",
+	"scripts/previous-release.sh":    "developer tool",
 	"scripts/third-party-notices.sh": "maintainer tool; its output is the English THIRD_PARTY_NOTICES file",
 	"scripts/k8s-dev.sh":             "developer tool",
 	"wiki/shots-kit/":                "maintainer tool that takes the docs site's screenshots",
@@ -828,8 +828,6 @@ func (g *guard) checkBlock(t *testing.T, root string, tgt target) {
 
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
-// A $ or backtick in a message is a command for the reader, which shellcheck (SC2016) reads as an
-// unquoted expansion.
 func literalShell(cat catalog, keys []string) bool {
 	for _, loc := range cat.locales() {
 		for _, key := range keys {
@@ -864,16 +862,10 @@ func generate(tgt target, cat catalog, keys map[string]bool) string {
 	}
 	w(0, beginMark+": written by `go test ./internal/i18n/shell -update` from")
 	w(0, "# internal/i18n/shell/locales. Edit the catalog, then regenerate.")
-	w(0, "#")
-	w(0, "# msg KEY [NAME VALUE]... prints a message in the reader's language;")
-	w(0, "# msg_en prints it in English, for logs and for text kept outside Thulu.")
-	w(0, "# A count chooses between a message's plural forms.")
 	if tgt.locale == terminal {
-		w(0, "# The language is OCTOPUS_LOCALE, else the terminal's (LC_ALL, LC_MESSAGES, LANG).")
 		w(0, "_i18n_locale() {")
 		w(1, `for _i18n_v in "${OCTOPUS_LOCALE:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do`)
 	} else {
-		w(0, "# The language is OCTOPUS_LOCALE, which the daemon passes to the container.")
 		w(0, "_i18n_locale() {")
 		w(1, "# shellcheck disable=SC2066 # one source here; the terminal variant loops over four")
 		w(1, `for _i18n_v in "${OCTOPUS_LOCALE:-}"; do`)
@@ -931,7 +923,6 @@ func generate(tgt target, cat catalog, keys map[string]bool) string {
 	w(1, `if [ "$_i18n_n" = 1 ]; then _i18n_form=:one; fi`)
 	w(1, `_i18n_tmpl "$_i18n_loc:$_i18n_key$_i18n_form" || _i18n_tmpl "$_i18n_loc:$_i18n_key" ||`)
 	w(2, `_i18n_tmpl "en:$_i18n_key$_i18n_form" || _i18n_tmpl "en:$_i18n_key" || _i18n_t=$_i18n_key`)
-	// Single pass over the template so a value containing "{name}" is not expanded again.
 	w(1, "_i18n_out=")
 	w(1, "while :; do")
 	w(2, "case $_i18n_t in *'{'*) ;; *) break ;; esac")

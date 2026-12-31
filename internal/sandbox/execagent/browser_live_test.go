@@ -3,6 +3,7 @@ package execagent
 import (
 	"bufio"
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,6 +17,7 @@ func liveMux(s *Server) http.Handler {
 	m := http.NewServeMux()
 	m.Handle("/exec", s)
 	m.Handle(BrowserLivePath, s)
+	m.Handle(BrowserAnswerPath, s)
 	return m
 }
 
@@ -123,5 +125,39 @@ func TestBrowserLiveForwardsOnlyTheKeyAndAUUIDSessionAndStreams(t *testing.T) {
 	resp2.Body.Close()
 	if q := (<-got).query; q != "" {
 		t.Errorf("a session that is not a UUID went upstream: %q", q)
+	}
+}
+
+func TestBrowserActCarriesTheBodyAndTheKeyOnly(t *testing.T) {
+	var got string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		got = r.Method + " " + r.URL.Path + " " + r.Header.Get("X-API-Key") + r.Header.Get("Authorization") + " " + string(raw)
+		w.WriteHeader(http.StatusConflict)
+		_, _ = w.Write([]byte(`{"error":"late"}`))
+	}))
+	defer upstream.Close()
+	s := NewServer("tok")
+	s.getenv = func(string) string {
+		return "http://127.0.0.1:" + upstream.URL[strings.LastIndex(upstream.URL, ":")+1:] + "/sse"
+	}
+	srv := httptest.NewServer(liveMux(s))
+	defer srv.Close()
+	post := func(token string) int {
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+BrowserAnswerPath, strings.NewReader(`{"pick":"e7"}`))
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("X-API-Key", "oct_chat")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if code := post("nope"); code != http.StatusUnauthorized || got != "" {
+		t.Errorf("wrong token = %d, upstream saw %q", code, got)
+	}
+	if code := post("tok"); code != http.StatusConflict || got != `POST /live/answer oct_chat {"pick":"e7"}` {
+		t.Errorf("status %d, upstream saw %q", code, got)
 	}
 }

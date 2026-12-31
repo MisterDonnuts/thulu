@@ -74,7 +74,6 @@ func (s *Server) handlePutSessionSnapshot(w http.ResponseWriter, r *http.Request
 		writeErrKey(w, r, http.StatusRequestEntityTooLarge, "api.sessions.errors.snapshot_too_large", "max", maxBytes)
 		return
 	}
-	// maxBytes+1 lets the store detect an oversized body.
 	body := http.MaxBytesReader(w, r.Body, maxBytes+1)
 	n, err := task.SaveSessionSnapshot(s.sessionsRoot(), ref, body, maxBytes)
 	if err != nil {
@@ -84,7 +83,6 @@ func (s *Server) handlePutSessionSnapshot(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]any{"sid": ref.SessionID, "bytes": n})
 }
 
-// The entrypoint reads 404 as "rehydrate from the transcript".
 func (s *Server) handleGetSessionSnapshot(w http.ResponseWriter, r *http.Request) {
 	scope, ok := sessionRunScope(w, r)
 	if !ok {
@@ -132,8 +130,6 @@ func (s *Server) handleConversationTranscript(w http.ResponseWriter, r *http.Req
 	if scope.IsRun() && agent == "" {
 		agent = scope.Agent
 	}
-	// The transcript is made of run logs, which an operator key reads under /usage/sessions only
-	// with runs:read; this route must not bypass that.
 	if !scope.IsRun() && auth.IsAPIKeyAuthed(r.Context()) && !auth.APIKeyGrants(r.Context(), auth.PermRunsRead) {
 		writeErrKey(w, r, http.StatusForbidden, "api.sessions.errors.runs_read_required")
 		return
@@ -153,15 +149,11 @@ func (s *Server) handleConversationTranscript(w http.ResponseWriter, r *http.Req
 		writeErrKey(w, r, http.StatusNotFound, "api.sessions.errors.no_transcript")
 		return
 	}
-	// nosniff comes from middleware so a browser never renders it. ServeContent sets
-	// Content-Length, which the entrypoint uses to detect a cut download.
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8") //i18n:ignore HTTP header value
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeContent(w, r, "", time.Time{}, strings.NewReader(md))
 }
 
-// Docker rows hold the agent type in AgentType and the container name in Agent; Kubernetes rows
-// hold the name. Match either.
 func (s *Server) transcriptRuns(r *http.Request, taskID, agent string) []task.TranscriptRun {
 	if s.usageStore == nil || s.usageStore.DataDir() == "" {
 		return nil
@@ -187,8 +179,6 @@ func (s *Server) transcriptRuns(r *http.Request, taskID, agent string) []task.Tr
 	return out
 }
 
-// LogsFile comes from the database: confine it to <data>/logs so a poisoned row cannot read
-// arbitrary files.
 func runLogOpener(logsDir string, sess *usage.Session) func() (io.ReadCloser, error) {
 	return func() (io.ReadCloser, error) {
 		rel, err := safepath.Rel(logsDir, sess.LogsFile)

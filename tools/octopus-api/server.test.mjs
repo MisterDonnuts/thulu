@@ -21,6 +21,7 @@ const STAGES = {
 const TASKS = {
   t_acme: { id: "t_acme", title: "on acme", stage: "acme_doing", board_id: "acme" },
   t_none: { id: "t_none", title: "boardless", stage: "backlog" },
+  t_know: { id: "t_know", title: "two repos", stage: "in_progress", project_ids: ["p_web", "p_api"] },
   t_talk: {
     id: "t_talk", title: "talked about", stage: "review",
     comments: [
@@ -103,13 +104,16 @@ function fakeDaemon() {
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
-      const rec = { method: req.method, path: url.pathname, query: url.searchParams, body: body ? JSON.parse(body) : null };
+      const text = String(req.headers["content-type"] ?? "").startsWith("text/plain");
+      const sent = body && !text ? JSON.parse(body) : body || null;
+      const rec = { method: req.method, path: url.pathname, query: url.searchParams, body: sent };
       calls.push(rec);
       const json = (code, v) => {
         res.writeHead(code, { "content-type": "application/json" });
         res.end(JSON.stringify(v));
       };
 
+      if (url.pathname === "/skills" && req.method === "POST") return json(201, { name: rec.body.name });
       if (url.pathname.startsWith("/tasks/t_held") || url.pathname === "/boards/held") {
         return json(202, { status: "awaiting_confirmation", action_id: "act_9", message: "Ana has to confirm this in the chat." });
       }
@@ -192,6 +196,13 @@ function fakeDaemon() {
         if (req.method === "GET") return json(200, { watches: [{ id: "dw_1", source: "http", last_state: "success" }] });
         if (req.method === "DELETE") return json(200, { status: "deleted" });
       }
+      const knowMatch = url.pathname.match(/^\/projects\/([^/]+)\/knowledge$/);
+      if (req.method === "GET" && knowMatch) {
+        return json(200, { rules: `rules of ${knowMatch[1]}`, slug: knowMatch[1].slice(2), docs: [{ name: "seed", description: "seeding", body: "secret body" }] });
+      }
+      if (req.method === "POST" && /^\/tasks\/[^/]+\/learning\/marks$/.test(url.pathname)) {
+        return json(201, { id: "sig_1", marks_left: 2 });
+      }
       const taskMatch = url.pathname.match(/^\/tasks\/([^/]+)$/);
       if (taskMatch) {
         const t = TASKS[taskMatch[1]];
@@ -203,6 +214,12 @@ function fakeDaemon() {
       }
       if (/^\/tasks\/[^/]+\/(criteria|relaunch|comments)$/.test(url.pathname)) {
         return json(200, { ok: true, received: rec.body });
+      }
+      if (req.method === "GET" && /^\/evidence\/tasks\/[^/]+\/map(\/(screen|route|coverage))?$/.test(url.pathname)) {
+        return json(200, { screens: [] });
+      }
+      if (req.method === "GET" && /^\/evidence\/tasks\/[^/]+\/library\/search$/.test(url.pathname)) {
+        return json(200, { cases: [] });
       }
       if (/^\/tasks\/[^/]+\/(test-cases(\/|$)|reports$)/.test(url.pathname)) {
         return json(200, { ok: true, received: rec.body });
@@ -363,6 +380,26 @@ test("task_create pins the task to the session's board — the model never picks
   assert.equal(isError, false, text);
   const post = calls.find((r) => r.method === "POST" && r.path === "/tasks");
   assert.equal(post.body.board_id, "acme");
+  await c.close();
+});
+
+test("the base branch of each project travels on create and update", async () => {
+  const c = await connect("task=t_acme&scope=write&tools=task_create,task_create_on_board,task_update");
+  const base_branches = { p1: "release/1.3" };
+  const sent = async (tool, args, method) => {
+    calls = [];
+    const { text, isError } = await call(c, tool, args);
+    assert.equal(isError, false, text);
+    return calls.find((r) => r.method === method).body;
+  };
+  const task = { title: "hotfix", project_ids: ["p1"], base_branches };
+  assert.deepEqual((await sent("task_create", task, "POST")).base_branches, base_branches);
+  assert.deepEqual(
+    (await sent("task_create_on_board", { ...task, board_id: "default" }, "POST")).base_branches,
+    base_branches,
+  );
+  assert.deepEqual((await sent("task_update", { id: "t_acme", base_branches }, "PATCH")).base_branches, base_branches);
+  assert.ok(!("base_branches" in (await sent("task_create", { title: "plain" }, "POST"))));
   await c.close();
 });
 
@@ -1655,13 +1692,16 @@ const BOARD_TOOLS = [
 const DECISION_TOOLS = [
   "task_approval_decide", "task_question_answer", "task_question_cancel", "task_flag_decide",
   "task_thread_apply", "task_thread_resolve", "task_merge", "task_criteria_approve", "task_test_cases_waive",
+  "learning_proposal_approve", "learning_proposal_reject",
 ];
 const NEW_READS = [
   "task_brief", "task_usage", "task_flags", "task_approvals", "task_pull_requests", "inbox_list",
   "task_transcript", "run_logs", "run_tool_events", "run_breakdown", "task_updates", "task_comments",
+  "project_rules_get", "project_docs_list", "project_doc_get", "learning_proposals_list",
 ];
 const NEW_WRITES = [
   "task_queue_cancel", "task_fork", "task_ensure_pr", "task_subtasks_order", "task_section_delete", "verdict_submit",
+  "learning_mark",
 ];
 
 const toolNames = async (c) => (await c.listTools()).tools.map((t) => t.name);
@@ -1943,4 +1983,207 @@ test("verdict_submit is a write that posts the verdict and returns the daemon's 
   assert.deepEqual(schema.properties.verdict.enum, ["continue", "kick_back", "block"]);
   assert.deepEqual(schema.required, ["id", "verdict", "body"]);
   await c.close();
+});
+
+const ASSISTANT_TOOLS = [
+  "assistant_send", "assistant_history", "assistant_goals", "assistant_goal_create", "assistant_goal_update",
+  "assistant_chats", "assistant_notes_get", "assistant_notes_set", "assistant_wake_at",
+];
+const CATALOG_TOOLS = ["skill_get", "skill_create", "skill_write", "workshop_list", "workshop_plan", "workshop_install"];
+
+test("the assistant group rides on no scope and its tools send the daemon's payloads", async () => {
+  const w = await connect("task=t_acme&scope=write");
+  const writeNames = await toolNames(w);
+  for (const n of ASSISTANT_TOOLS) assert.ok(!writeNames.includes(n), `${n} rides on scope=write`);
+  await w.close();
+
+  const c = await connect("tools=write+decisions+assistant");
+  const names = await toolNames(c);
+  for (const n of [...ASSISTANT_TOOLS, "inbox_list", "task_question_answer"]) assert.ok(names.includes(n), `${n} missing`);
+  calls = [];
+  const noText = await call(c, "assistant_send", { text: " " });
+  assert.equal(noText.isError, true);
+  assert.equal(calls.length, 0, "a refused send must not reach the daemon");
+  await call(c, "assistant_send", { text: "Needs your OK" });
+  await call(c, "assistant_notes_set", { notes: "asked at 10:00" });
+  await call(c, "assistant_wake_at", { in_minutes: 45, reason: "re-insist" });
+  const [send, notes, wake] = calls;
+  assert.equal(send.path, "/assistant/messages");
+  assert.deepEqual(send.body, { text: "Needs your OK" });
+  assert.equal(notes.method, "PUT");
+  assert.deepEqual(notes.body, { notes: "asked at 10:00" });
+  assert.deepEqual(wake.body, { in_minutes: 45, reason: "re-insist" });
+
+  calls = [];
+  await call(c, "assistant_history", { limit: 5 });
+  await call(c, "assistant_goals", { status: "open" });
+  await call(c, "assistant_goal_create", { title: "Sell gift cards", plan: "1. page", board_id: "shop" });
+  await call(c, "assistant_goal_update", { id: "goal-1", status: "done", summary: "live", add_task_ids: ["t_1"] });
+  const sent = calls.map((x) => [x.method, x.path, x.query.toString(), x.body]);
+  assert.deepEqual(sent.slice(0, 2).map((x) => x.slice(0, 3)), [
+    ["GET", "/assistant/messages", "limit=5"],
+    ["GET", "/assistant/goals", "status=open"],
+  ]);
+  assert.deepEqual(sent[2].slice(0, 2), ["POST", "/assistant/goals"]);
+  assert.deepEqual(sent[2][3], { title: "Sell gift cards", plan: "1. page", board_id: "shop" });
+  assert.deepEqual(sent[3].slice(0, 2), ["PATCH", "/assistant/goals/goal-1"]);
+  assert.deepEqual(sent[3][3], { status: "done", summary: "live", add_task_ids: ["t_1"] });
+  await c.close();
+});
+
+test("the catalog group rides on no scope; its tools write skills and install from the Workshop", async () => {
+  const w = await connect("task=t_acme&scope=write");
+  const writeNames = await toolNames(w);
+  for (const n of CATALOG_TOOLS) assert.ok(!writeNames.includes(n), `${n} rides on scope=write`);
+  await w.close();
+
+  const c = await connect("tools=read+catalog");
+  const names = await toolNames(c);
+  for (const n of CATALOG_TOOLS) assert.ok(names.includes(n), `${n} missing`);
+  calls = [];
+  await call(c, "skill_create", { name: "pricing", description: "How we price", content: "Round up." });
+  await call(c, "skill_write", { name: "pricing", path: "refs/a b.md", content: "More." });
+  const items = [{ kind: "flow", name: "thulu" }];
+  await call(c, "workshop_install", { items, resolutions: { "flow/thulu": "copy" }, names: { "flow/thulu": "shop" } });
+  assert.deepEqual(calls.map((x) => [x.method, x.path]), [
+    ["POST", "/skills"],
+    ["PUT", "/skills/pricing/files/prompt.md"],
+    ["PUT", "/skills/pricing/files/refs/a%20b.md"],
+    ["POST", "/workshop/apply"],
+  ]);
+  assert.deepEqual(calls[0].body, { name: "pricing", description: "How we price" });
+  assert.equal(calls[1].body, "Round up.");
+  assert.deepEqual(calls[3].body, { items, resolutions: { "flow/thulu": "copy" }, names: { "flow/thulu": "shop" } });
+  await c.close();
+});
+
+test("tool.yaml and both locales describe the assistant and catalog tools in their groups", async () => {
+  const yaml = (await import("node:fs")).readFileSync(path.join(HERE, "tool.yaml"), "utf8");
+  const { loadCatalogs } = await import("./i18n.js");
+  const catalogs = loadCatalogs();
+  for (const [name, group] of [...ASSISTANT_TOOLS.map((n) => [n, "assistant"]), ...CATALOG_TOOLS.map((n) => [n, "catalog"])]) {
+    assert.match(yaml, new RegExp(`- name: ${name}\\n    description: .+\\n    scope: ${group}\\n`), name);
+    for (const lang of ["en", "es"]) assert.ok(catalogs[lang][`tools.${name}.description`], `${lang}: ${name}`);
+  }
+  assert.match(yaml, /\n {2}assistant: .+\n/);
+  assert.match(yaml, /\n {2}catalog: .+\n/);
+});
+
+test("library_search sends only the filters given to the task's library route", async () => {
+  const req = await onlyRequest("library_search", { id: "t_acme", query: "pagar tarjeta", url: "/cart", limit: 5 });
+  assert.equal(req.method, "GET");
+  assert.equal(req.path, "/evidence/tasks/t_acme/library/search");
+  assert.equal(req.query.toString(), "q=pagar+tarjeta&url=%2Fcart&limit=5");
+});
+
+test("library_case_get keeps what reusing a case needs", async () => {
+  const { libraryCaseView } = await import("./library.js");
+  const view = libraryCaseView({
+    case: {
+      id: "c1", key: "EV-3", title: "Pay", steps: "1. pay", expected: "paid", status: "pass", feature_id: "f1",
+      take: { steps: [{ kind: "goto", url: "/cart" }, { kind: "click", target: "Pay" }, { kind: "verify", case: "paid" }] },
+      runs: [{ environment_id: "e1", status: "pass", finished_at: "t1", take: {} }, {}, {}, {}],
+    },
+    recordings: [{ id: "r1" }],
+  });
+  assert.deepEqual(view.recorded_steps, ["goto /cart", "click Pay", "verify paid"]);
+  assert.equal(view.runs.length, 3);
+  assert.deepEqual(view.runs[0], { environment_id: "e1", status: "pass", finished_at: "t1" });
+  assert.equal(view.recordings, undefined);
+});
+
+test("library tools are reads, in tool.yaml and in every locale", async () => {
+  const yaml = (await import("node:fs")).readFileSync(path.join(HERE, "tool.yaml"), "utf8");
+  const { loadCatalogs } = await import("./i18n.js");
+  const catalogs = loadCatalogs();
+  const c = await connect("task=t_acme&scope=read");
+  const names = (await c.listTools()).tools.map((x) => x.name);
+  await c.close();
+  for (const name of ["library_search", "library_case_get"]) {
+    assert.ok(names.includes(name), name);
+    assert.match(yaml, new RegExp(`- name: ${name}\\n    description: .+\\n    scope: read\\n`), name);
+    for (const lang of ["en", "es"]) assert.ok(catalogs[lang][`tools.${name}.description`], `${lang}: ${name}`);
+  }
+});
+
+test("map tools read the task's map routes with only the context given", async () => {
+  const overview = await onlyRequest("map_overview", { id: "t_acme", environment: "e1" });
+  assert.equal(overview.path, "/evidence/tasks/t_acme/map");
+  assert.equal(overview.query.toString(), "environment=e1");
+  const screen = await onlyRequest("map_screen", { id: "t_acme", path: "/orders/4", account: "Admin" });
+  assert.equal(screen.path, "/evidence/tasks/t_acme/map/screen");
+  assert.equal(screen.query.toString(), "path=%2Forders%2F4&account=Admin");
+  const route = await onlyRequest("map_route", { id: "t_acme", from: "/", to: "/cart" });
+  assert.equal(route.path, "/evidence/tasks/t_acme/map/route");
+  const cov = await onlyRequest("map_coverage", { id: "t_acme" });
+  assert.equal(cov.path, "/evidence/tasks/t_acme/map/coverage");
+  assert.equal(cov.query.toString(), "");
+});
+
+test("map tools are reads, in tool.yaml and in every locale", async () => {
+  const yaml = (await import("node:fs")).readFileSync(path.join(HERE, "tool.yaml"), "utf8");
+  const { loadCatalogs } = await import("./i18n.js");
+  const catalogs = loadCatalogs();
+  const c = await connect("task=t_acme&scope=read");
+  const names = (await c.listTools()).tools.map((x) => x.name);
+  await c.close();
+  for (const name of ["map_overview", "map_screen", "map_route", "map_coverage"]) {
+    assert.ok(names.includes(name), name);
+    assert.match(yaml, new RegExp(`- name: ${name}\\n    description: .+\\n    scope: read\\n`), name);
+    for (const lang of ["en", "es"]) assert.ok(catalogs[lang][`tools.${name}.description`], `${lang}: ${name}`);
+  }
+});
+
+test("task_test_case_add and _update declare where a case comes from", async () => {
+  const c = await connect("task=t_acme&scope=write");
+  const tools = (await c.listTools()).tools;
+  await c.close();
+  const add = tools.find((x) => x.name === "task_test_case_add").inputSchema.properties.cases.items.properties;
+  const upd = tools.find((x) => x.name === "task_test_case_update").inputSchema.properties;
+  for (const props of [add, upd]) {
+    assert.deepEqual(props.reuse.enum, ["library", "extend", "new"]);
+    assert.equal(props.library_case_id.type, "string");
+  }
+});
+
+test("project_rules_get with no project reads every project of the run's task", async () => {
+  const c = await connect("task=t_know&scope=read");
+  calls = [];
+  const r = await call(c, "project_rules_get", {});
+  await c.close();
+  assert.equal(r.isError, false, r.text);
+  assert.deepEqual(parse(r.text), [
+    { project_id: "p_web", rules: "rules of p_web" },
+    { project_id: "p_api", rules: "rules of p_api" },
+  ]);
+  assert.deepEqual(calls.map((x) => x.path), ["/tasks/t_know", "/projects/p_web/knowledge", "/projects/p_api/knowledge"]);
+});
+
+test("project_docs_list names each document's skill and leaves the body out", async () => {
+  const c = await connect("task=t_know&scope=read");
+  const r = await call(c, "project_docs_list", { project_id: "p_web" });
+  await c.close();
+  assert.deepEqual(parse(r.text), [{ project_id: "p_web", docs: [{ name: "seed", skill: "project-web-seed", description: "seeding" }] }]);
+});
+
+test("learning_mark posts to the session's task, whatever the arguments say", async () => {
+  const req = await onlyRequest("learning_mark", {
+    kind: "pitfall", summary: "Run jest with --maxWorkers=2.", why_useful: "Every test task on this repo.",
+    scope: "project", evidence: ["npx jest --maxWorkers=2", " "], task_id: "t_other",
+  });
+  assert.equal(req.method, "POST");
+  assert.equal(req.path, "/tasks/t_acme/learning/marks");
+  assert.deepEqual(req.body, {
+    kind: "pitfall", summary: "Run jest with --maxWorkers=2.", why_useful: "Every test task on this repo.",
+    scope: "project", evidence: ["npx jest --maxWorkers=2"],
+  });
+});
+
+test("learning_proposal_reject needs a reason before it calls the daemon", async () => {
+  const c = await connect("task=t_acme&tools=learning_proposal_reject");
+  calls = [];
+  const r = await call(c, "learning_proposal_reject", { id: "lp_1", reason: "  " });
+  await c.close();
+  assert.equal(r.isError, true);
+  assert.equal(calls.length, 0);
 });

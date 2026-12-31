@@ -50,12 +50,9 @@ linters:
     errcheck:
       check-type-assertions: true
       check-blank: true
-      # Only functions whose error no caller can act on; keep this list short.
       exclude-functions:
         - (net/http.ResponseWriter).Write
         - (*encoding/json.Encoder).Encode
-        # errcheck matches the concrete receiver type, so interface- and concrete-typed handles are
-        # listed separately.
         - (io.Closer).Close
         - (*database/sql.Rows).Close
         - (*database/sql.DB).Close
@@ -92,8 +89,6 @@ linters:
       excludes:
         - G104
         - G306
-      # Most sensitive thresholds: suppress false positives per site with an
-      # explained //nolint:gosec, never by raising the threshold.
       confidence: low
       severity: low
 
@@ -160,7 +155,6 @@ linters:
 
     misspell:
       locale: US
-      # GitHub's REST API conclusions and the MCP spec (notifications/canceled) spell it this way.
       ignore-rules:
         - cancelled
 
@@ -203,8 +197,6 @@ linters:
     paths:
       - web/node_modules/
     rules:
-      # Test-only fixture packages that are not _test.go files; gosec reads testgit's exec of git as
-      # command injection.
       - path: "internal/(testgit|testdocker)/"
         linters:
           - gosec
@@ -238,9 +230,6 @@ linters:
           - revive
           - gocritic
 
-      # The CSRF cookie is HttpOnly:false on purpose: the SPA echoes it in X-CSRF-Token
-      # (double-submit, CSRFMiddleware).
-      # File-scoped so any new cookie elsewhere is still gated.
       - path: "internal/auth/cookies\\.go"
         text: "G124"
         linters:
@@ -255,8 +244,6 @@ linters:
         linters:
           - contextcheck
 
-      # ee/ is not under internal/ only because it carries its own license; nothing outside this
-      # module imports it either.
       - path: "(internal|ee)/"
         text: "exported.*should have comment"
         linters:

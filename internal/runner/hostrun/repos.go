@@ -16,9 +16,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// Task worktrees come from the runner's own clone, never the person's checkout, so the agent's git
-// (config, hooks, `git branch -D`) cannot reach their repository.
-
 func (c *Config) mirrorDir(projectID string) string {
 	return filepath.Join(c.WorkDir, "repos", branchDir.ReplaceAllString(projectID, "_"))
 }

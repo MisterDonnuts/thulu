@@ -83,6 +83,7 @@
     "labels": {
       "board": "Tablero",
       "repos": "Repos",
+      "base": "Rama base",
       "type": "Tipo",
       "title": "Título",
       "body": "Descripción",
@@ -92,6 +93,7 @@
     "hints": {
       "board": "(la tarea aparece en su primera columna)",
       "repos": "(opcional: los agentes que necesitan un repo se bloquean hasta que vincules uno)",
+      "base": "(de dónde parte la tarea y a dónde va su pull request)",
       "type": "(define por qué columnas pasa esta tarea)",
       "tags": "(separadas por coma)"
     },
@@ -100,7 +102,7 @@
       "body": "Describí la tarea: contexto, restricciones, criterios de aceptación",
       "tags": "frontend, checkout"
     },
-    "no_projects_html": "Todavía no hay proyectos: la tarea se va a crear sin repo vinculado. <a href=\"/projects/\" style=\"color:var(--accent)\">Creá uno</a> si tu agente lo necesita.",
+    "no_projects_html": "Todavía no hay proyectos: la tarea se va a crear sin repo vinculado. <a href=\"/projects/\">Creá uno</a> si tu agente lo necesita.",
     "clone_failed": "No se pueden elegir porque falló su clon: {projects}.",
     "board_note": {
       "here": "{projects}: sus tareas van a {board}. Esta se va a crear en {current}, el tablero que tenés abierto.",
@@ -194,7 +196,9 @@
       "canceled": "{title} se queda en {stage}."
     },
     "no_match": "Ninguna tarea coincide",
-    "clear_filters": "Quitar los filtros"
+    "clear_filters": "Quitar los filtros",
+    "types_failed": "No se cargaron los tipos de tarea de este tablero ({error}) y las tarjetas se ven sin ellos. Se sigue intentando.",
+    "load_failed": "No se pudo cargar el tablero"
   },
   "types": {
     "untyped_option": "Sin tipo: pasa por todas las columnas",
@@ -203,7 +207,7 @@
   },
   "confirm": {
     "move_back_title": "¿Devolver \"{title}\" a {stage}?",
-    "move_back_message": "Contale al agente de {stage} por qué le vuelve la tarea. El motivo queda en Comments junto con el movimiento.",
+    "move_back_message": "Contale al agente de {stage} por qué le vuelve la tarea. El motivo queda en Comentarios junto con el movimiento.",
     "move_back_button": "Devolver",
     "move_back_need_reason": "Escribí por qué vuelve la tarea.",
     "fork_running_title": "¿Bifurcar una tarea que está corriendo?",

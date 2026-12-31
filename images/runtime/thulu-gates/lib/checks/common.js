@@ -51,8 +51,6 @@ export function fresh(...paths) {
   for (const p of paths) rmSync(p, { recursive: true, force: true });
 }
 
-// Thulu commits whatever a run leaves in the repo, so tools that can only write inside the project
-// (Stryker, mutmut) get the listed paths restored to how they found them.
 export function guardPaths(dir, rels) {
   const before = rels.map((rel) => {
     const abs = join(dir, rel);
@@ -73,7 +71,6 @@ export function guardPaths(dir, rels) {
           writeFileSync(b.abs, b.content);
         }
       } catch {
-        // Left as the tool did; the verifier's git status step lists it.
       }
     }
   };
@@ -192,7 +189,6 @@ export function linkNodeModules(root, baseRoot, dir) {
       try {
         symlinkSync(from, to, "dir");
       } catch {
-        // Left without packages: its outside errors count as new, the safe side.
       }
     }
     if (!d) return;
@@ -212,7 +208,6 @@ export function linkBaseDeps(root, baseRoot, p) {
       try {
         symlinkSync(from, to, "dir");
       } catch {
-        // Left without it: the base run reports what it can.
       }
     }
   }

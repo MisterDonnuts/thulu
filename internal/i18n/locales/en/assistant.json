@@ -1,0 +1,25 @@
+{
+  "errors": {
+    "not_configured": "this workspace has no assistant set up",
+    "schema": "could not create the assistant tables",
+    "decode_events": "could not read the assistant's pending events",
+    "get": "could not read the assistant's settings",
+    "list": "could not list the assistants",
+    "put": "could not save the assistant's settings",
+    "notes_too_long": "the notes are too long: at most {max} characters",
+    "claim": "could not start the assistant's wake-up",
+    "record_wake": "could not record the assistant's wake-up",
+    "list_wakes": "could not list the assistant's wake-ups",
+    "crypto_rand": "could not generate an id",
+    "bad_quiet_hours": "quiet hours need a start and an end, different from each other, as HH:MM",
+    "bad_timezone": "unknown time zone \"{timezone}\"",
+    "goal_not_found": "no such goal in this workspace",
+    "goal_title": "a goal needs a title of at most {max} characters",
+    "goal_plan": "the plan is too long: at most {max} characters",
+    "goal_summary": "the summary is too long: at most {max} characters",
+    "goal_status": "unknown goal status \"{status}\": use open, done or dropped",
+    "too_many_goals": "there are already {max} open goals; close one first",
+    "put_goal": "could not save the goal",
+    "list_goals": "could not list the goals"
+  }
+}

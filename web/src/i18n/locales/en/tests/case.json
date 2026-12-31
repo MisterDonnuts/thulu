@@ -45,7 +45,8 @@
     "deploy": "deploy",
     "recording": "recording",
     "agent": "task",
-    "candidate": "check on main"
+    "candidate": "check on main",
+    "library": "library replay"
   },
   "cause": {
     "app_unavailable": "the app did not open",
@@ -55,7 +56,8 @@
     "deadline": "it ran past the time limit",
     "daemon_restarted": "Thulu restarted midway",
     "runner_lost": "the runner was lost",
-    "other": "the runner failed"
+    "other": "the runner failed",
+    "not_applicable": "a shared flow does not apply in this environment or account"
   },
   "band": {
     "never_title": "Has not run yet",

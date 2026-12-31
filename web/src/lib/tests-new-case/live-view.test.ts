@@ -35,8 +35,8 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const msg = () => root.querySelector<HTMLElement>('[data-live="msg"]') as HTMLElement;
-const screen = () => root.querySelector<HTMLElement>('[data-live="screen"]') as HTMLElement;
+const msg = () => root.querySelector<HTMLElement>(".browser-msg") as HTMLElement;
+const screen = () => root.querySelector<HTMLElement>(".browser-screen") as HTMLElement;
 const shown = (el: HTMLElement) => !el.hidden;
 
 function opened(running: boolean): { view: LiveView; es: ES } {
@@ -70,7 +70,7 @@ describe("LiveView", () => {
     expect(shown(msg())).toBe(false);
     view.rest("This recording is over: the agent no longer has a browser open.");
     expect(shown(screen())).toBe(true);
-    expect(root.querySelector<HTMLImageElement>('[data-live="img"]')?.src).toBe(
+    expect(root.querySelector<HTMLImageElement>(".browser-img")?.src).toBe(
       "data:image/jpeg;base64,AAAA",
     );
     view.destroy();
@@ -90,7 +90,7 @@ describe("LiveView", () => {
     const view = new LiveView(root, "c1", { onEvent: () => undefined });
     view.rest("This recording is over: the agent no longer has a browser open.");
     view.showPoster("/evidence/artifacts/p1");
-    const img = root.querySelector<HTMLImageElement>('[data-live="img"]') as HTMLImageElement;
+    const img = root.querySelector<HTMLImageElement>(".browser-img") as HTMLImageElement;
     expect(shown(screen())).toBe(true);
     expect(shown(msg())).toBe(false);
     expect(img.src).toContain("/evidence/artifacts/p1");
@@ -105,7 +105,7 @@ describe("LiveView", () => {
     es.emit("session", { state: "attached" });
     es.emit("frame", "AAAA");
     view.showPoster("/evidence/artifacts/p1");
-    expect(root.querySelector<HTMLImageElement>('[data-live="img"]')?.src).toBe(
+    expect(root.querySelector<HTMLImageElement>(".browser-img")?.src).toBe(
       "data:image/jpeg;base64,AAAA",
     );
     view.destroy();

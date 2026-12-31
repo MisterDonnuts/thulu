@@ -13,8 +13,7 @@ import (
 )
 
 const (
-	ManifestFile = "octopus-release.json"
-	// base64 ASN.1 ECDSA P-256 over sha256(manifest bytes), as `cosign sign-blob --key` writes it.
+	ManifestFile  = "octopus-release.json"
 	SignatureFile = ManifestFile + ".sig"
 	BundleFile    = ManifestFile + ".sigstore.json"
 )
@@ -83,7 +82,6 @@ var (
 	safeFile   = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 )
 
-// Unknown fields are refused: a signed document must not be half-read.
 func Parse(b []byte) (*Manifest, error) {
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()

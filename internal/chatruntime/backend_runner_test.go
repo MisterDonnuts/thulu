@@ -15,6 +15,7 @@ type fakeMachine struct {
 	mu       sync.Mutex
 	turns    []MachineTurn
 	stdout   string
+	cut      ExecOutput
 	checkErr error
 }
 
@@ -28,7 +29,9 @@ func (f *fakeMachine) RunTurn(_ context.Context, turn MachineTurn) (ExecOutput, 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.turns = append(f.turns, turn)
-	return ExecOutput{Stdout: []byte(f.stdout)}, nil
+	out := f.cut
+	out.Stdout = []byte(f.stdout)
+	return out, nil
 }
 
 func (f *fakeMachine) turnCount() int {
@@ -73,6 +76,34 @@ func newMachineRig(t *testing.T, maxContainers int) *machineRig {
 func (r *machineRig) turn(t *testing.T, chatID, text string) (*TurnResult, error) {
 	t.Helper()
 	return r.mgr.ExecTurn(t.Context(), testChat(chatID), testAgent(), AcquireOpts{}, text)
+}
+
+func TestATurnTheMachineCutSaysWhyAndWhatWasRunning(t *testing.T) {
+	const use = `{"type":"assistant","message":{"id":"m1","content":[` +
+		`{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"git status"}},` +
+		`{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"bash checks.sh\n  4713 ui"}},` +
+		`{"type":"tool_use","id":"t3","name":"mcp__octopus-api__inbox_list","input":{}}]}}` + "\n" +
+		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"clean"}]}}` + "\n"
+	cut := ExecOutput{ExitCode: 137, Stderr: []byte("[runner] left in /tmp"), StopReason: runner.StopMemoryLimit,
+		StopDetail: "run went over its memory limit (4 GB)"}
+	for _, c := range []struct {
+		name, stdout string
+		out          ExecOutput
+		want         string
+	}{
+		{"with a command running", use, cut,
+			"the machine stopped this turn: run went over its memory limit (4 GB). Commands running at that moment: bash checks.sh 4713 ui"},
+		{"with nothing running", "", cut, "the machine stopped this turn: run went over its memory limit (4 GB)"},
+		{"not cut by the machine", "", ExecOutput{ExitCode: 1, Stderr: []byte("no credential")}, "chat-turn.sh exited 1: no credential"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newMachineRig(t, 5)
+			r.machine.stdout, r.machine.cut = c.stdout, c.out
+			if _, err := r.turn(t, "chat-cut", "hola"); err == nil || err.Error() != c.want {
+				t.Errorf("err = %v, want %q", err, c.want)
+			}
+		})
+	}
 }
 
 func TestMachineChatRunsItsTurnOnTheMachine(t *testing.T) {

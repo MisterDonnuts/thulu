@@ -106,8 +106,8 @@ describe("chartLegendHTML", () => {
       ),
     ).toBe(
       '<div id="legend-net" class="chart-legend chart-legend-head">' +
-        '<span class="chart-legend-item"><i class="chart-key" aria-hidden="true" style="background:var(--viz-1)"></i>In</span>' +
-        '<span class="chart-legend-item"><i class="chart-key" aria-hidden="true" style="background:var(--viz-3)"></i>Out</span>' +
+        '<span class="chart-legend-item"><i class="chart-key" aria-hidden="true" style="--key-color:var(--viz-1)"></i>In</span>' +
+        '<span class="chart-legend-item"><i class="chart-key" aria-hidden="true" style="--key-color:var(--viz-3)"></i>Out</span>' +
         "</div>",
     );
   });
@@ -139,7 +139,7 @@ describe("chartTipHTML", () => {
       }),
     ).toBe(
       '<div class="chart-tip-time">18:48:14</div>' +
-        '<div class="chart-tip-row"><i class="chart-key" aria-hidden="true" style="background:var(--viz-1)"></i>' +
+        '<div class="chart-tip-row"><i class="chart-key" aria-hidden="true" style="--key-color:var(--viz-1)"></i>' +
         '<strong class="chart-tip-value">42%</strong><span class="chart-tip-label">CPU</span></div>',
     );
   });
@@ -560,7 +560,7 @@ describe("chartPanelsHTML", () => {
 describe("chartLegendItemsHTML", () => {
   it("writes a key and a name per series, both escaped", () => {
     expect(chartLegendItemsHTML([{ label: "a<b", color: 'var(--viz-1)"', swatch: "square" }])).toBe(
-      '<span class="chart-legend-item"><i class="chart-key chart-key-square" aria-hidden="true" style="background:var(--viz-1)&quot;"></i>a&lt;b</span>',
+      '<span class="chart-legend-item"><i class="chart-key chart-key-square" aria-hidden="true" style="--key-color:var(--viz-1)&quot;"></i>a&lt;b</span>',
     );
   });
 });

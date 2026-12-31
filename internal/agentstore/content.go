@@ -21,7 +21,6 @@ type File struct {
 	Body      []byte    `json:"-"`
 }
 
-// ORDER BY path is required: the run bundle archive must be byte-identical across runs.
 func (s *Store) ListOwner(ctx context.Context, tenant, kind, owner string) ([]File, error) {
 	if err := ValidateKind(kind); err != nil {
 		return nil, err
@@ -102,7 +101,6 @@ func (s *Store) ReadFile(ctx context.Context, tenant, kind, owner, path string) 
 	return f, nil
 }
 
-// The secret scan lives in the store, not the handlers, so every write path gets it.
 func (s *Store) PutFile(ctx context.Context, tenant, kind, owner, path string, body []byte, actor string) (File, error) {
 	return s.putFile(ctx, tenant, kind, owner, path, body, actor, "")
 }
@@ -147,8 +145,6 @@ func validateFile(kind, owner, path string, body []byte) error {
 func (s *Store) putFileTx(ctx context.Context, tx *sql.Tx, tenant, kind, owner, path string,
 	body []byte, actor, reason string,
 ) (File, error) {
-	// Read inside the transaction so the revision cannot record a predecessor a concurrent write
-	// replaced.
 	var prev sql.NullString
 	prevErr := tx.QueryRowContext(ctx, s.rb(
 		`SELECT blob_sha FROM content_files

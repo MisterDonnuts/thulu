@@ -44,11 +44,10 @@ const (
 )
 
 type CommentMeta struct {
-	Action    string   `json:"action,omitempty"`
-	FromStage Stage    `json:"from_stage,omitempty"`
-	ToStage   Stage    `json:"to_stage,omitempty"`
-	Cases     []string `json:"cases,omitempty"`
-	// decision: the names of the secrets an access grant stored, never their values.
+	Action     string   `json:"action,omitempty"`
+	FromStage  Stage    `json:"from_stage,omitempty"`
+	ToStage    Stage    `json:"to_stage,omitempty"`
+	Cases      []string `json:"cases,omitempty"`
 	Secrets    []string `json:"secrets,omitempty"`
 	ReportID   string   `json:"report_id,omitempty"`
 	RunID      string   `json:"run_id,omitempty"`
@@ -90,7 +89,6 @@ func commentKindOr(k CommentKind) CommentKind {
 	return k
 }
 
-// Shares the task store's single sequence with Migrations.
 var commentKindMigration = migrate.Migration{ID: 53, SQL: `ALTER TABLE task_comments
 			ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'comment',
 			ADD COLUMN IF NOT EXISTS meta TEXT NOT NULL DEFAULT ''`}

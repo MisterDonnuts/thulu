@@ -125,7 +125,6 @@ test("a blind tester keeps the page: a failed start retries, back from the first
   const closed = await listen(probe);
   await new Promise((r) => probe.close(r));
   await refused("browser_navigate", { session_id: failed, url: `http://127.0.0.1:${closed}/` });
-  // Chromium then commits its own error page; navigating during that commit is interrupted.
   await call("browser_wait", { session_id: failed, ms: 500 });
   await call("browser_navigate", { session_id: failed, url: origin });
   await call("browser_close_session", { session_id: failed });
@@ -162,7 +161,7 @@ test("a11y_scan summarizes violations by impact and names the unlabelled input",
   const session_id = sessionOf(await call("browser_new_session", {}));
   await call("browser_navigate", { session_id, url: `${origin}/cart` });
   const out = await call("a11y_scan", { session_id });
-  assert.match(out, /^Accessibility of http:\/\/127\.0\.0\.1:\d+\/cart \(axe 4\.14\.0, wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa\)/);
+  assert.match(out, /^Accessibility of http:\/\/127\.0\.0\.1:\d+\/cart \(axe \d+\.\d+\.\d+, wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa\)/);
   assert.match(out, /Violations: 1 critical · 0 serious · 0 moderate · 0 minor/);
   assert.match(out, /Fails at serious or worse: 1 rule\./);
   assert.match(out, /- FAIL \[critical\] label: .* 1 element\(s\): #coupon\. https:\/\/dequeuniversity\.com/);

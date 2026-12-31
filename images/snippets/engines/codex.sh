@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Flags and --json schema match the codex-cli pin in images/kube-agent/Dockerfile. EFFORT stays
-# unwired while Capabilities() declares EffortFlag=false.
 
 : "${OCTOPUS_ROOT:=/workspace}"
 
@@ -16,8 +14,6 @@ engine_auth_check() {
   fi
 }
 
-# codex authenticates from ~/.codex/auth.json, not OPENAI_API_KEY; the key digest catches a rotated
-# key. login reads the key from its own stdin so the prompt on engine_run's stdin stays intact.
 codex_ensure_auth() {
   [ -n "${OPENAI_API_KEY:-}" ] || return 0
   local marker="${CODEX_HOME:-$HOME/.codex}/.octopus-key-sha256" sum
@@ -30,7 +26,6 @@ codex_ensure_auth() {
   fi
 }
 
-# codex has no SSE client, so SSE entries need mcp-remote.
 codex_mcp_args() {
   [ -n "${OCTOPUS_MCP_SERVERS:-}" ] || return 0
   local gen="${OCTOPUS_ROOT}/snippets/mcp-codex-args.js"
@@ -48,7 +43,6 @@ codex_quiet_args() {
   printf '%s\n' -c analytics.enabled=false -c check_for_update_on_startup=false -c feedback.enabled=false
 }
 
-# codex-cli ignores OPENAI_BASE_URL: the base URL only arrives through its config.
 codex_base_url_args() {
   [ -n "${OPENAI_BASE_URL:-}" ] || return 0
   printf '%s\n' -c "openai_base_url=\"$OPENAI_BASE_URL\""
@@ -62,8 +56,6 @@ codex_rollout() {
   find "$(codex_home)/sessions" -type f -name "rollout-*-$1.jsonl" 2>/dev/null | head -1
 }
 
-# `codex exec resume` needs only the rollout file; never export auth.json, config.toml or sqlite
-# state. A run container starts with no sessions, so the newest rollout is the run's.
 engine_session_save() {
   local dir="$1" root files f rel sid
   root="$(codex_home)/sessions"
@@ -87,7 +79,6 @@ codex_session_restore() {
   [ -n "$(codex_rollout "$SESSION_ID")" ]
 }
 
-# A resume codex cannot do prints "no rollout found" on stderr and nothing on stdout.
 codex_resume_failed() {
   case "$1" in
   '{"type":"error"'* | '{"type":"turn.failed"'*) return 0 ;;
@@ -95,8 +86,6 @@ codex_resume_failed() {
   return 1
 }
 
-# The run is unattended and the container is the boundary; codex's prompts and inner sandbox would
-# deadlock it.
 codex_cli() {
   local mcp_args=()
   mapfile -t mcp_args < <(codex_mcp_args)
@@ -114,12 +103,26 @@ codex_cli() {
     -
 }
 
-# The resume subcommand rejects --model; it reuses the session's model.
 codex_resume() { codex_cli resume "$SESSION_ID"; }
 codex_fresh() { codex_cli --model "${MODEL:-gpt-5.4-mini}"; }
 
+engine_answer() {
+  local image line
+  local -a args=()
+  export CODEX_HOME="$ANSWER_HOME/codex"
+  mkdir -p "$CODEX_HOME"
+  codex_ensure_auth
+  while IFS= read -r line; do args+=("$line"); done < <(codex_base_url_args; codex_quiet_args)
+  image=$(answer_js split "$ANSWER_DIR")
+  [ -z "$image" ] || args+=(-i "$image")
+  codex exec --model "$MODEL" --json --ephemeral --skip-git-repo-check --sandbox read-only \
+    -c "model_instructions_file=\"$ANSWER_SYSTEM\"" -c 'model_reasoning_effort="low"' \
+    -c 'shell_environment_policy.inherit="none"' -c 'web_search="disabled"' --disable shell_tool --disable unified_exec \
+    --disable multi_agent --disable apps --disable plugins --disable image_generation \
+    ${args[@]+"${args[@]}"} - <"$ANSWER_DIR/message.txt" | answer_js codex-answer
+}
+
 engine_run() {
   codex_ensure_auth
-  # codex --json never names the model, and usage prices a run by it.
   ENGINE_SESSION_MODEL="${MODEL:-gpt-5.4-mini}" engine_session_run codex_resume_failed codex_session_restore codex_resume codex_fresh
 }

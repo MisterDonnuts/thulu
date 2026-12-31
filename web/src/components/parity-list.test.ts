@@ -39,6 +39,8 @@ describe("ListRow.astro and listRowHTML()", () => {
         badgesHTML: '<span class="badge">revoked</span>',
         actionsHTML: rotate,
         dim: true,
+        cells: true,
+        change: "added",
         boxed: true,
         cls: "key-row",
         attrs: { id: "k1", "data-id": "k1" },
@@ -60,6 +62,7 @@ describe("ListRow.astro and listRowHTML()", () => {
         titleHref: "/webhooks/1",
         mono: true,
         reveal: true,
+        opens: true,
         actionsHTML: rotate,
       },
     },
@@ -76,6 +79,10 @@ describe("ListRow.astro and listRowHTML()", () => {
       },
     },
     {
+      name: "a line of a log",
+      ts: { size: "xs", inline: true, title: "Bash", meta: "make test", aside: "12 s" },
+    },
+    {
       name: "a row whose title takes every line it needs",
       ts: { wrap: "all", title: "checkout-api · checkout_payment_errors_total" },
     },
@@ -89,6 +96,16 @@ describe("ListRow.astro and listRowHTML()", () => {
         meta: "Writes the code",
         id: "cmdk-opt-0",
         attrs: { role: "option", "aria-selected": "true", "data-index": "0" },
+      },
+    },
+    {
+      name: "a flush row whose title is a button",
+      ts: {
+        flush: true,
+        title: "Work account",
+        titleAction: true,
+        titleAttrs: { "data-edit": "p1" },
+        meta: "opus, key …x7Qa",
       },
     },
     {
@@ -157,6 +174,19 @@ describe("GroupHead.astro and groupHeadHTML()", () => {
       name: "a title that links to the group's page",
       ts: { as: "tr", cols: 8, band: true, title: "Coupons", href: "/tasks/#task-t1" },
     },
+    {
+      name: "a head that folds its rows",
+      ts: { as: "button", expanded: true, title: "Build", meta: "3", attrs: { "data-cat": "b" } },
+    },
+    {
+      name: "a head led by the color of its group",
+      ts: { as: "button", band: true, dot: "#22aa55", title: "Done", meta: "4" },
+    },
+    {
+      name: "a table row led by a dot with no color",
+      ts: { as: "tr", cols: 3, dot: "", title: "Later" },
+    },
+    { name: "a folded head", ts: { as: "button", title: "Build", icon: "folder" } },
   ];
   for (const c of cases) {
     it(c.name, async () => {

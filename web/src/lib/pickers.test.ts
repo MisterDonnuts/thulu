@@ -35,6 +35,11 @@ describe("boardOptions", () => {
     expect(html).toContain('<option value="b2" selected>Research</option>');
     expect(html).toContain('<option value="b1">Default</option>');
   });
+  it("keeps the saved board when the list does not have it", () => {
+    const html = boardOptions([], "b9");
+    expect(html).toContain('<option value="b9" selected>');
+    expect(html).toContain("b9)");
+  });
   it("escapes a label", () => {
     expect(boardOptions([{ id: "x", label: "<b>" }] as Board[], "")).not.toContain("<b>");
   });
@@ -103,6 +108,11 @@ describe("stageAgentRows", () => {
   });
   it("treats an agent with no valid_stages as eligible everywhere", () => {
     expect(stageAgentRows(stages, agents, {}).match(/>coder</g)?.length).toBe(2);
+  });
+  it("keeps the saved agent when it is gone or no longer covers the column", () => {
+    const html = stageAgentRows(stages, agents, { build: "reviewer", review: "retired" });
+    const selected = [...html.matchAll(/<option value="([^"]*)" selected>/g)].map((m) => m[1]);
+    expect(selected).toEqual(["reviewer", "retired"]);
   });
   it("marks the currently assigned agent", () => {
     expect(stageAgentRows(stages, agents, { build: "coder" })).toContain(

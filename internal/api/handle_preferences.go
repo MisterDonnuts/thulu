@@ -11,6 +11,7 @@ import (
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
+	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
 type preferenceSpec struct {
@@ -21,11 +22,11 @@ var preferenceSpecs = map[string]preferenceSpec{
 	"tasks.view":    {normalize: normalizeTasksView},
 	"task.comments": {normalize: normalizeTaskComments},
 	"task.diff":     {normalize: normalizeTaskDiff},
+	"tests.crew":    {normalize: normalizeTestsCrew},
 }
 
 const maxPreferenceBody = 4 << 10
 
-// Must match TasksViewPref in web/src/lib/task-list.ts.
 type tasksViewPref struct {
 	Layout string `json:"layout"`
 	Group  string `json:"group"`
@@ -39,6 +40,38 @@ var (
 	tasksSorts   = []string{"", "title", "stage", "status", "priority", "updated"}
 	tasksDirs    = []string{"asc", "desc"}
 )
+
+type testsCrewPref struct {
+	Recent []testsCrew `json:"recent"`
+}
+
+type testsCrew struct {
+	Project  string         `json:"project"`
+	Agent    string         `json:"agent"`
+	Executor types.Executor `json:"executor"`
+}
+
+const maxTestsCrews = 12
+
+func normalizeTestsCrew(raw []byte) (any, error) {
+	var v testsCrewPref
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&v); err != nil {
+		return nil, apperr.WrapKind(apperr.KindInvalid, err, "api.server.errors.invalid_body")
+	}
+	out := testsCrewPref{Recent: []testsCrew{}}
+	seen := map[string]bool{}
+	for _, c := range v.Recent {
+		if c.Project == "" || seen[c.Project] || len(out.Recent) == maxTestsCrews {
+			continue
+		}
+		seen[c.Project] = true
+		c.Executor = c.Executor.OrSame(func(string) bool { return true })
+		out.Recent = append(out.Recent, c)
+	}
+	return out, nil
+}
 
 func normalizeTasksView(raw []byte) (any, error) {
 	var v tasksViewPref
@@ -73,7 +106,6 @@ func normalizeTasksView(raw []byte) (any, error) {
 	return v, nil
 }
 
-// Must match CommentsPref in web/src/lib/comments.ts.
 type taskCommentsPref struct {
 	Sort string `json:"sort"`
 }
@@ -97,7 +129,6 @@ func normalizeTaskComments(raw []byte) (any, error) {
 	return v, nil
 }
 
-// Must match DiffPref in web/src/lib/diff/model.ts.
 type taskDiffPref struct {
 	Style string `json:"style"`
 }

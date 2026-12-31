@@ -1,13 +1,4 @@
 #!/bin/sh
-# Regenerates THIRD_PARTY_NOTICES: the licenses of the third-party code the octopus binary and
-# web/dist ship.
-#
-#   scripts/third-party-notices.sh            # writes THIRD_PARTY_NOTICES at the repo root
-#   scripts/third-party-notices.sh -          # writes to stdout
-#   scripts/third-party-notices.sh some/path  # writes there
-#
-# Offline. Needs the Go module cache (`go mod download`), web/node_modules (`npm ci`) and node.
-# Exits 1 if a license is missing, unrecognised or looks copyleft; the file is still written.
 
 set -eu
 
@@ -27,8 +18,6 @@ warn() {
 	status=1
 }
 
-# Fails here, with a clear message, if a module is missing from the cache: with
-# GOPROXY=off `go list -e` below would otherwise drop it without saying so.
 if ! go mod download >/dev/null 2>"$tmp/download.err"; then
 	cat "$tmp/download.err" >&2
 	echo "third-party-notices: the Go module cache is incomplete; run 'go mod download' once (needs network)" >&2
@@ -48,7 +37,6 @@ for target in \
 		. >>"$tmp/list"
 done
 
-# web/dist is built separately; its absence is the one error that does not matter here.
 if grep '^ERROR	' "$tmp/list" | grep -v 'pattern all:dist: no matching files found' >"$tmp/errors"; then
 	cat "$tmp/errors" >&2
 	warn "go list reported errors"
@@ -168,7 +156,6 @@ const lock = JSON.parse(fs.readFileSync("web/package-lock.json", "utf8"));
 const packages = lock.packages || {};
 const walk = new Set((process.env.WALK_DEPS || "").split(/\s+/).filter(Boolean));
 const fail = (msg) => { console.error("third-party-notices: " + msg); process.exit(3); };
-// The lockfile key node would load "name" from, seen from the package at "from".
 function resolve(name, from) {
   let base = from;
   for (;;) {
@@ -185,7 +172,6 @@ function add(key, deep) {
   const name = key.slice(key.lastIndexOf("node_modules/") + "node_modules/".length);
   const id = name + "@" + e.version;
   if (rows.has(id)) return;
-  // The license goes last: an empty one must not shift the columns `read` splits on tabs.
   rows.set(id, [name, e.version, "web/" + key, e.license || ""]);
   if (!deep) return;
   for (const dep of Object.keys(e.dependencies || {}).sort()) {
@@ -252,8 +238,6 @@ while IFS='	' read -r name version dir declared; do
 		if [ -s "$tmp/readme/$name/LICENSE.from-README" ]; then src=$tmp/readme/$name; fi
 	fi
 	entry "npm:$name" "$version" "$src" "$elect"
-	# Every distinct banner, sorted: grep -r walks a directory in file-system order, which differs
-	# between hosts.
 	banners=$(grep -rhoE '@license [^*]*' "$dir/dist" 2>/dev/null | sed 's/[[:space:]]*$//' |
 		LC_ALL=C sort -u | awk 'NR > 1 { printf ", " } { printf "%s", $0 }' || true)
 	{

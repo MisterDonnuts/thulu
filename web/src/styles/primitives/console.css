@@ -1,0 +1,51 @@
+.console {
+  min-width: 0;
+  overflow: auto;
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--color-well);
+  color: var(--fg-2);
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  line-height: var(--lh-loose);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.console-sm {
+  max-height: 14rem;
+}
+.console-lg {
+  max-height: 28rem;
+}
+.console:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.console-event {
+  margin-bottom: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-inline-start: 2px solid var(--line-strong);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  background: var(--color-tint-1);
+}
+.console-event[data-tone="accent"] {
+  border-inline-start-color: var(--accent);
+}
+.console-event[data-tone="special"] {
+  border-inline-start-color: var(--purple);
+}
+.console-event[data-tone="warn"] {
+  border-inline-start-color: var(--warn);
+}
+.console-event[data-tone="ok"] {
+  border-inline-start-color: var(--ok);
+}
+.console-event-head {
+  display: block;
+  color: var(--fg-3);
+}
+.console-event-text {
+  display: block;
+  color: var(--fg);
+}

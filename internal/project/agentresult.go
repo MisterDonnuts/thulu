@@ -10,8 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// The agent's clone is the source of truth: a rebased result resets the worktree onto it. rewritten
-// (the branch lost its old tip) tells Publish to force-with-lease.
 func (s *Store) IntegrateAgentResult(ctx context.Context, projectID, taskID, resultRef string) (bool, error) {
 	if err := validateTaskID(taskID); err != nil {
 		return false, err
@@ -27,7 +25,6 @@ func integrateResultIntoWorktree(projPath, worktreeDir, resultRef string) (bool,
 	if err := ValidateBranchName(resultRef); err != nil {
 		return false, apperr.Wrap(err, "project.errors.integrate_failed")
 	}
-	// A full ref name is never read as an option.
 	ref := "refs/heads/" + resultRef
 	tip, err := gitOutput(projPath, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
 	if err != nil {
@@ -45,13 +42,10 @@ func integrateResultIntoWorktree(projPath, worktreeDir, resultRef string) (bool,
 	if err != nil {
 		return false, err
 	}
-	// Integrated, so a later run that pushes nothing cannot bring this result back over newer work.
-	// Only this tip goes: a push that landed meanwhile stays for the next integration.
 	logx.Warn(gitRun(projPath, "update-ref", "-d", ref, tip), "project.log.delete_result_branch", "branch", resultRef)
 	return rewritten, nil
 }
 
-// Under refs/octopus/, so no branch listing or task-branch fetch picks a parked result up.
 func parkedResultPrefix(resultRef string) string { return "refs/octopus/parked/" + resultRef + "/" }
 
 func (s *Store) ParkAgentResult(ctx context.Context, projectID, resultRef string) (string, error) {
@@ -97,15 +91,12 @@ func moveWorktreeOnto(g GitExec, worktreeDir, ref, label, upstream string) (bool
 	if len(missing) > 0 {
 		return false, apperr.Conflict("project.errors.integrate_diverged", "ref", label, "commits", strings.Join(missing, ", "))
 	}
-	// --keep refuses rather than discard uncommitted changes in the worktree.
 	if err := g.Run(worktreeDir, "reset", "--keep", ref); err != nil {
 		return false, apperr.Wrap(err, "project.errors.integrate_reset_failed", "ref", label)
 	}
 	return true, nil
 }
 
-// git cherry skips commits ref carries under another id. Commits reachable from upstream are the
-// base, not the worktree's own work: ref may have branched from an older point of it.
 func ownCommits(g GitExec, worktreeDir, ref, upstream string) ([]string, error) {
 	out, err := g.Output(worktreeDir, "cherry", ref, "HEAD")
 	if err != nil {

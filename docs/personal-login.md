@@ -22,8 +22,8 @@ Amazon Bedrock or Google Vertex AI, set up as a workspace credential.
 
 ## How it connects
 
-Settings → AI engines → the Claude Code card → "Your own account" → "Use my
-account". The section lives in the card of each engine that has a personal
+Settings → AI engines → open Claude Code → "Your account" → "Use my
+account". The section lives inside each engine that has a personal
 login (today only Claude Code).
 
 1. `POST /me/engine-logins/claude-code` answers `202` at once and the daemon

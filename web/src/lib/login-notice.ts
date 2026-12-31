@@ -1,5 +1,3 @@
-// Reason codes come from internal/auth/login_reasons.go; keep both in sync.
-
 import { t } from "../i18n";
 
 export const PENDING_ACCESS = "pending_access";

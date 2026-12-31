@@ -5,6 +5,10 @@ export interface LiveStep {
   label: string;
   kind: string;
   dropped: boolean;
+  shot?: string;
+  at?: number[];
+  failed?: boolean;
+  notRun?: boolean;
 }
 
 export interface LiveCheck {
@@ -12,6 +16,8 @@ export interface LiveCheck {
   step: number | null;
   label: string;
   pass: boolean | null;
+  at?: number;
+  notRun?: boolean;
 }
 
 export interface CaseModel {
@@ -127,16 +133,105 @@ export function checksOf(m: CaseModel, stepIndex: number): LiveCheck[] {
   return m.checks.filter((c) => c.step === stepIndex);
 }
 
-// Step views number steps 0-based; the live view numbers the take's entries 1-based.
+export interface Entry {
+  key: string;
+  kind: "step" | "check";
+  n: number;
+  index: number;
+  label: string;
+  dropped: boolean;
+  bad: boolean;
+  doing: boolean;
+  shot?: string;
+  at: number[];
+  notRun: boolean;
+}
+
+const CHECK_KINDS = new Set(["verify", "a11y"]);
+
+export function entriesOf(m: CaseModel): Entry[] {
+  const out: Entry[] = [];
+  const check = (c: LiveCheck): Entry => ({
+    key: `c${c.index}`,
+    kind: "check",
+    n: 0,
+    index: c.index,
+    label: c.label,
+    dropped: false,
+    bad: c.pass === false,
+    doing: false,
+    at: c.at === undefined ? [] : [c.at],
+    notRun: c.notRun === true,
+  });
+  const known = new Set(m.steps.map((s) => s.index));
+  out.push(...m.checks.filter((c) => c.step === null && !m.steps.length).map(check));
+  let n = 0;
+  for (const s of m.steps) {
+    out.push({
+      key: `s${s.index}`,
+      kind: "step",
+      n: s.dropped ? 0 : ++n,
+      index: s.index,
+      label: s.label,
+      dropped: s.dropped,
+      bad: s.failed === true,
+      doing: false,
+      shot: s.shot,
+      at: s.at ?? [],
+      notRun: s.notRun === true,
+    });
+    out.push(...checksOf(m, s.index).map((c) => ({ ...check(c), shot: s.shot })));
+  }
+  if (m.steps.length)
+    out.push(...m.checks.filter((c) => c.step === null || !known.has(c.step)).map(check));
+  const d = m.doing;
+  if (d) {
+    const kind = CHECK_KINDS.has(d.kind) ? "check" : "step";
+    const landed =
+      kind === "check" ? m.checks.some((c) => c.index === d.index) : known.has(d.index);
+    if (!landed)
+      out.push({
+        key: "now",
+        kind,
+        n: kind === "step" ? n + 1 : 0,
+        index: d.index,
+        label: d.label,
+        dropped: false,
+        bad: false,
+        doing: true,
+        at: [],
+        notRun: false,
+      });
+  }
+  return out;
+}
+
 export function modelFromPage(page: CasePage): CaseModel {
   const views = page.selected?.steps ?? page.steps ?? [];
+  const ran = !!page.selected;
   const steps: LiveStep[] = [];
   const checks: LiveCheck[] = [];
   for (const v of views) {
     const index = v.index + 1;
-    steps.push({ index, label: v.label, kind: v.kind, dropped: false });
+    steps.push({
+      index,
+      label: v.label,
+      kind: v.kind,
+      dropped: false,
+      shot: v.shot_artifact_ids.at(-1),
+      at: v.take_steps ?? [],
+      failed: ran && !!v.error,
+      notRun: ran && !v.ran,
+    });
     for (const c of v.checks) {
-      checks.push({ index: checks.length + 1, step: index, label: c.label, pass: c.pass });
+      checks.push({
+        index: checks.length + 1,
+        step: index,
+        label: c.label,
+        pass: c.pass,
+        at: c.take_step,
+        notRun: ran && c.pass === null,
+      });
     }
   }
   return { title: page.case.title, steps, checks, doing: null, filming: false };

@@ -1,10 +1,20 @@
-// The HTTP writes a page sent, so a read-only case can be proposed for production. Only the method,
-// origin and normalized path are kept, never query strings or bodies.
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const MAX_ENTRIES = 500;
 
 const logs = new WeakMap();
+
+const STREAM = /(?:^|[/?&=._-])(?:event-stream|sse|socket(?:\.io)?|websocket|longpoll|poll|polling|live)(?=$|[/?&=._-])/i;
+
+export function streaming(r) {
+  if (["eventsource", "websocket"].includes(r.resourceType())) return true;
+  try {
+    const u = new URL(r.url());
+    return STREAM.test(`${u.pathname}${u.search}`);
+  } catch {
+    return false;
+  }
+}
 
 const NUMERIC = /^\d+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,7 +38,6 @@ function graphqlOps(postData) {
   const ops = [];
   for (const b of list) {
     if (typeof b.query !== "string") {
-      // A persisted query names no operation type: it may write, so it counts.
       ops.push({ write: true, op: typeof b.operationName === "string" ? b.operationName : undefined });
       continue;
     }
@@ -40,9 +49,6 @@ function graphqlOps(postData) {
   return ops;
 }
 
-/**
- * @returns {{ write: boolean, op?: string }}
- */
 export function classify(method, _url, postData) {
   const m = String(method || "").toUpperCase();
   if (!WRITE_METHODS.has(m)) return { write: false };
@@ -59,6 +65,7 @@ export function classify(method, _url, postData) {
 
 class RequestLog {
   entries = [];
+  opened;
 
   record(req) {
     let u;
@@ -81,10 +88,6 @@ class RequestLog {
       ...(c.op ? { op: c.op } : {}) });
   }
 
-  /**
-   * @param {{ origins: string[], since?: number }} opts
-   * @returns {{ method: string, path: string, count: number, op?: string }[]}
-   */
   writes({ origins = [], since = 0 } = {}) {
     const allowed = new Set();
     for (const o of origins) {
@@ -112,9 +115,42 @@ export function requestsFor(page) {
   if (!log) {
     log = new RequestLog();
     logs.set(page, log);
-    page.on("request", (req) => log.record(req));
+    page.on("request", (req) => {
+      log.record(req);
+      if (req.isNavigationRequest?.() && req.frame() === page.mainFrame()) {
+        let first = req;
+        while (first.redirectedFrom()) first = first.redirectedFrom();
+        log.opened = first.url();
+      }
+    });
   }
   return log;
+}
+
+const touchedContexts = new WeakSet();
+
+export async function watchTouches(page) {
+  const context = page.context();
+  if (touchedContexts.has(context)) return;
+  touchedContexts.add(context);
+  await context.addInitScript(() => {
+    const mark = () => { window.__thuluTouched = true; };
+    addEventListener("pointerdown", mark, true);
+    addEventListener("keydown", mark, true);
+  });
+}
+
+export async function openedUrl(page) {
+  const here = page.url();
+  const opened = logs.get(page)?.opened;
+  if (!opened || opened === here) return here;
+  try {
+    if (new URL(opened).origin !== new URL(here).origin) return here;
+  } catch {
+    return here;
+  }
+  const touched = await page.evaluate(() => Boolean(window.__thuluTouched)).catch(() => true);
+  return touched ? here : opened;
 }
 
 export function describeWrites(writes) {

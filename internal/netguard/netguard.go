@@ -1,6 +1,3 @@
-// Checks run at dial time on the dialed address, so DNS rebinding and redirect hops are caught.
-// Through a proxy the target is resolved and checked before handoff; the proxy re-resolves, leaving
-// a rebinding window.
 package netguard
 
 import (
@@ -32,7 +29,6 @@ type Policy struct {
 	Disabled     bool
 }
 
-// Checked before Allow in Check: no allow-list may admit the metadata endpoints.
 var metadataAddrs = []netip.Addr{
 	netip.MustParseAddr("169.254.169.254"),
 	netip.MustParseAddr("169.254.170.2"),
@@ -153,7 +149,6 @@ func guardDisabled() bool {
 func allowFromEnv() []netip.Prefix {
 	raw := os.Getenv("OCTOPUS_EGRESS_ALLOW_PRIVATE_CIDRS")
 	out, bad := parsePrefixes(raw)
-	// Log the position, not the value, to keep env text out of the log.
 	if len(bad) > 0 {
 		if _, seen := warned.LoadOrStore("allow="+raw, true); !seen {
 			log.Printf("[netguard] %s", i18n.Log("netguard.log.bad_allow_entry", "index", bad[0]))
@@ -187,10 +182,8 @@ func hostPrefix(ip netip.Addr) netip.Prefix {
 }
 
 type Guard struct {
-	policy func() Policy
-	proxy  func(*http.Request) (*url.URL, error)
-	// Only dials to these exact proxy addresses skip the check; the target was already checked in
-	// the Proxy hook.
+	policy     func() Policy
+	proxy      func(*http.Request) (*url.URL, error)
 	proxyAddrs sync.Map
 }
 
@@ -270,7 +263,6 @@ func proxyDialAddr(u *url.URL) string {
 	return net.JoinHostPort(u.Hostname(), port)
 }
 
-// Every resolved address must pass: the proxy may connect to any of them.
 func (g *Guard) checkHost(ctx context.Context, host string) error {
 	p := g.policy()
 	if p.Disabled {

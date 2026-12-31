@@ -94,7 +94,6 @@ func (s *Store) ImportEvent(ctx context.Context, e WorkflowEvent) error {
 	return nil
 }
 
-// The caller must place the bytes at path first; a row without the file is a dangling reference.
 func (s *Store) ImportAttachmentRow(ctx context.Context, a Attachment) error {
 	if a.ID == "" || a.TaskID == "" {
 		return apperr.Invalid("task.errors.import_attachment_ids")

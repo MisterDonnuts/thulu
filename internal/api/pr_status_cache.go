@@ -18,10 +18,8 @@ const prStatusCacheMax = 512
 type prStatusCache struct {
 	mu      sync.Mutex
 	entries map[string]prCacheEntry
-	// gen counts invalidations: a fetch that started before one may hold what the webhook just made
-	// stale, so put drops it.
-	gen uint64
-	now func() time.Time
+	gen     uint64
+	now     func() time.Time
 }
 
 type prCacheEntry struct {

@@ -13,6 +13,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	"github.com/MisterDonnuts/thulu/internal/logx"
 	"github.com/MisterDonnuts/thulu/internal/migrate"
+	"github.com/MisterDonnuts/thulu/internal/patch"
 )
 
 var testCaseFieldMigrations = []migrate.Migration{
@@ -28,12 +29,50 @@ var testCaseFieldMigrations = []migrate.Migration{
 			ADD COLUMN IF NOT EXISTS vtt_attachment_id TEXT NOT NULL DEFAULT ''`},
 }
 
+var testCaseReuseMigrations = []migrate.Migration{
+	{ID: 62, SQL: `ALTER TABLE test_cases
+			ADD COLUMN IF NOT EXISTS library_case_id TEXT NOT NULL DEFAULT '',
+			ADD COLUMN IF NOT EXISTS reuse TEXT NOT NULL DEFAULT ''`},
+	{ID: 63, SQL: `ALTER TABLE test_case_runs ADD COLUMN IF NOT EXISTS evidence_run_id TEXT NOT NULL DEFAULT ''`},
+}
+
 func taskViewMigrations() []migrate.Migration {
 	out := append([]migrate.Migration(nil), criteriaMigrations...)
 	out = append(out, testCaseFieldMigrations...)
 	out = append(out, roundMigrations...)
-	return append(out, stageSkipsMigration, returnLaneMigration, testCaseRunHeadsMigration)
+	out = append(out, stageSkipsMigration, returnLaneMigration, testCaseRunHeadsMigration)
+	out = append(out, testCaseReuseMigrations...)
+	out = append(out, textEditMigrations...)
+	return append(out, baseBranchesMigration)
 }
+
+const (
+	ReuseLibrary = "library"
+	ReuseExtend  = "extend"
+	ReuseNew     = "new"
+)
+
+func normalizeReuse(c *TestCase) error {
+	c.LibraryCaseID = strings.TrimSpace(c.LibraryCaseID)
+	if c.Reuse == "" && c.LibraryCaseID != "" {
+		c.Reuse = ReuseLibrary
+	}
+	switch c.Reuse {
+	case "", ReuseNew:
+		if c.LibraryCaseID != "" {
+			return apperr.Wrap(ErrInvalid, "task.errors.test_case_reuse_new_with_library")
+		}
+	case ReuseLibrary, ReuseExtend:
+		if c.LibraryCaseID == "" {
+			return apperr.Wrap(ErrInvalid, "task.errors.test_case_reuse_needs_library", "reuse", c.Reuse)
+		}
+	default:
+		return apperr.Wrap(ErrInvalid, "task.errors.test_case_unknown_reuse", "reuse", c.Reuse)
+	}
+	return nil
+}
+
+func (c *TestCase) FromLibrary() bool { return c.Reuse == ReuseLibrary && c.LibraryCaseID != "" }
 
 var (
 	descCoversRe        = regexp.MustCompile(`(?i)\b(?:covers?|cubre)\s*:\s*([^\n]*)`)
@@ -125,6 +164,16 @@ func (s *Store) patchCaseFields(ctx context.Context, tx *sql.Tx, taskID string, 
 	if p.Preconditions != nil {
 		c.Preconditions = strings.TrimSpace(*p.Preconditions)
 	}
+	if p.LibraryCaseID != nil || p.Reuse != nil {
+		patch.Set(&c.LibraryCaseID, p.LibraryCaseID)
+		patch.Set(&c.Reuse, p.Reuse)
+		if p.LibraryCaseID != nil && *p.LibraryCaseID == "" && p.Reuse == nil {
+			c.Reuse = ""
+		}
+		if err := normalizeReuse(c); err != nil {
+			return err
+		}
+	}
 	if p.Covers == nil {
 		return nil
 	}
@@ -141,8 +190,6 @@ func (s *Store) patchCaseFields(ctx context.Context, tx *sql.Tx, taskID string, 
 	return nil
 }
 
-// checkStatusPatch refuses the statuses only their own action sets: waived (a waiver with its
-// reason) and queued (giving access). Keeping a case's current status is fine.
 func checkStatusPatch(current string, next *string) error {
 	switch {
 	case next == nil || *next == current:

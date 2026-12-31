@@ -32,7 +32,6 @@ async function save(b: CaseBinding): Promise<void> {
     steps: $<HTMLTextAreaElement>("cf-steps").value,
     expected: $<HTMLTextAreaElement>("cf-expected").value,
   };
-  // Sent only when it changes: the daemon takes it from a signed-in person, never from a key.
   const safe = $<HTMLInputElement>("cf-safe").checked;
   if (safe !== Boolean(c.safe_for_prod)) body.safe_for_prod = safe;
   const btn = $<HTMLButtonElement>("cf-save");

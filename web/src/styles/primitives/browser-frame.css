@@ -1,0 +1,198 @@
+.browser {
+  --browser-mark: #2563c9;
+  --browser-mark-ink: #fff;
+  --browser-edge: var(--color-border-strong);
+  --browser-edge-w: 1px;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  box-shadow:
+    0 0 0 var(--browser-edge-w) var(--browser-edge),
+    var(--shadow-popover-lg);
+  transition: box-shadow var(--dur-slow) var(--ease-out);
+}
+.browser[data-hand] {
+  --browser-edge-w: 2px;
+}
+.browser[data-hand="agent"] {
+  --browser-edge: var(--accent);
+}
+.browser[data-hand="bad"] {
+  --browser-edge: var(--danger);
+}
+.browser[data-hand="pausing"],
+.browser[data-hand="paused"] {
+  --browser-edge: var(--fg-3);
+}
+.browser-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 32px;
+  padding: 0 var(--s-4);
+  background: var(--surface-4);
+  color: var(--fg-2);
+  font-family: var(--font-mono);
+  font-size: var(--t-sm);
+  white-space: nowrap;
+}
+.browser-bar > .ico {
+  flex: none;
+}
+.browser-bar:has(> .browser-url:empty) > .ico {
+  visibility: hidden;
+}
+.browser-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.browser-view {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: var(--browser-ratio, 1.6);
+  overflow: hidden;
+  background: var(--surface-1);
+}
+.browser-screen {
+  position: absolute;
+  inset: 0;
+}
+.browser-screen[data-pointing] {
+  cursor: crosshair;
+}
+.browser-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: filter var(--dur-fast) var(--ease-out);
+}
+.browser[data-hand="pausing"] .browser-screen:not([data-pointing]) > .browser-img {
+  filter: grayscale(0.7) brightness(0.8);
+}
+.browser-peek,
+.browser-film {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--color-media-bg);
+}
+.browser-film {
+  z-index: 3;
+}
+.browser-cursor {
+  position: absolute;
+  top: var(--at-y, 0%);
+  left: var(--at-x, 0%);
+  width: 26px;
+  height: 26px;
+  fill: var(--browser-mark);
+  stroke: var(--browser-mark-ink);
+  stroke-width: 1.6;
+  pointer-events: none;
+  filter: drop-shadow(var(--shadow-on-media));
+  transition:
+    left 0.55s cubic-bezier(0.3, 0.7, 0.2, 1),
+    top 0.55s cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 0.3s;
+}
+.browser-cursor > svg {
+  display: block;
+}
+.browser-cursor[data-still] {
+  opacity: 0;
+}
+.browser[data-hand="pausing"] .browser-cursor {
+  display: none;
+}
+.browser-ring,
+.browser-pick {
+  position: absolute;
+  top: var(--at-y, 0%);
+  left: var(--at-x, 0%);
+  width: var(--at-w, 0%);
+  height: var(--at-h, 0%);
+  border: 3px solid var(--browser-mark);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--browser-mark) 10%, transparent);
+}
+.browser-ring {
+  pointer-events: none;
+}
+.browser-pick {
+  padding: 0;
+  cursor: pointer;
+}
+.browser-pick:hover {
+  background: color-mix(in srgb, var(--browser-mark) 22%, transparent);
+}
+.browser-pick:focus-visible,
+.browser-play:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.browser-play:focus-visible {
+  outline-offset: -4px;
+}
+.browser-pick > b {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--browser-mark);
+  color: var(--browser-mark-ink);
+  font-family: var(--font-sans);
+  font-size: var(--t-md);
+  font-weight: 600;
+  line-height: 1;
+}
+.browser-play {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--color-media-bg) 25%, transparent);
+  cursor: pointer;
+}
+.browser-play > span {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--browser-mark-ink);
+  color: var(--color-media-bg);
+  box-shadow: var(--shadow-popover-lg);
+}
+.browser-play .ico {
+  width: 34px;
+  height: 34px;
+  fill: currentColor;
+}
+.browser-msg {
+  position: relative;
+  z-index: 1;
+  max-width: 44ch;
+  margin: 0;
+  padding: var(--s-5);
+  color: var(--fg-2);
+  font-size: var(--t-base);
+  line-height: var(--lh-snug);
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .browser,
+  .browser-img,
+  .browser-cursor {
+    transition: none;
+  }
+}

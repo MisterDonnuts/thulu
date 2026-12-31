@@ -69,7 +69,6 @@ var chartCatalog = []ChartType{
 	},
 }
 
-// Rendered once at init in the daemon's language; request handlers must use ChartTypesFor.
 var ChartTypes = ChartTypesFor(context.Background())
 
 func ChartTypesFor(ctx context.Context) []ChartType {
@@ -113,7 +112,6 @@ const (
 	AggLast Agg = "last"
 )
 
-// Summing gauges or taking a counter's last value yields meaningless numbers.
 var aggsByKind = map[MetricKind][]Agg{
 	KindCounter: {AggSum, AggAvg, AggMax, AggMin},
 	KindGauge:   {AggAvg, AggMax, AggMin, AggLast},
@@ -274,7 +272,6 @@ func validateSeries(spec ChartType, p Panel, s PanelSeries, i int, where string,
 	return nil
 }
 
-// Matches the retention the janitor keeps.
 const maxRangeHours = 90 * 24
 
 const DefaultRangeHours = 24

@@ -55,7 +55,6 @@ func saveLeftover(ctx context.Context, clone, mirrors, jobID string) error {
 	return saveUnsent(ctx, clone, mirror, unsentRef(resultRef, jobID))
 }
 
-// The agent could rewrite the alternates file, so only a mirror of this runner's counts.
 func cloneMirror(clone, mirrors string) (string, error) {
 	alt := filepath.Join(clone, ".git", "objects", "info", "alternates")
 	b, err := os.ReadFile(alt) //nolint:gosec // G304: a file in this runner's own work dir
@@ -103,8 +102,6 @@ func removeSession(root string) {
 
 var tmpRoot = "/tmp"
 
-// Claude Code ignores TMPDIR and uses /tmp/claude-<uid>/<dir with every non-alphanumeric as "-">,
-// the same name as claudeProjectsDir.
 func claudeTmpDir(dir string) string {
 	return filepath.Join(realPath(tmpRoot), "claude-"+strconv.Itoa(os.Getuid()), nonAlnum.ReplaceAllString(dir, "-"))
 }

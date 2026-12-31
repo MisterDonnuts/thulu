@@ -12,9 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// macOS hides the environment of its own binaries (sh, perl, tail...), so only the process tree ties
-// them to the run. A backgrounded child can outlive its session leader before a poll sees it;
-// reading the table right after each fork catches it.
 type kqForks struct {
 	kq     int
 	wake   chan struct{}

@@ -98,11 +98,6 @@ var ErrNotWorkspaceOwner error = apperr.Forbidden("auth.account.errors.transfer_
 
 var ErrTransferTargetNotMember error = apperr.Invalid("auth.account.errors.transfer_target_not_member")
 
-// The target's role is updated first so a non-member is refused before owner_id (FK to users) is
-// touched. The owner check in the workspace UPDATE locks the row, so a racing second transfer rolls
-// back.
-// The old owner's owner-role keys drop to admin: a key's role is fixed at mint and could still
-// erase the workspace.
 func (s *UserStore) TransferOwnership(ctx context.Context, workspaceID, fromUserID, toUserID string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -147,8 +142,6 @@ func (s *UserStore) TransferOwnership(ctx context.Context, workspaceID, fromUser
 
 var ErrAccountOwnsWorkspaces error = apperr.Conflict("auth.account.errors.still_owns_workspaces")
 
-// Keys the person minted or delegated are revoked, never reassigned: moving them would hand someone
-// a credential they never chose. Owned workspaces must already be purged or transferred.
 func (s *UserStore) DeleteUser(ctx context.Context, userID string) (revokedKeys int64, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -189,14 +182,10 @@ func (s *UserStore) DeleteUser(ctx context.Context, userID string) (revokedKeys 
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}
-	// The cached token version must not outlive the user row, or outstanding access tokens keep
-	// working.
 	s.tokenVersions.invalidate(userID)
 	return revokedKeys, nil
 }
 
-// API keys (even owner keys) and the no-login dev session are refused: these routes are a person's
-// decision, not a workspace's.
 func personSession(w http.ResponseWriter, r *http.Request) (*Claims, bool) {
 	ctx := r.Context()
 	c := ClaimsFromContext(ctx)
@@ -216,8 +205,6 @@ type switchWorkspaceRequest struct {
 	RefreshToken string `json:"refresh_token"`
 }
 
-// Rotates within the same refresh family so the absolute lifetime cap holds and replay detection
-// still works; a new family would let a session renew forever by switching back and forth.
 func (h *Handler) handleSwitchWorkspace(w http.ResponseWriter, r *http.Request) {
 	claims, ok := personSession(w, r)
 	if !ok {
@@ -239,8 +226,6 @@ func (h *Handler) handleSwitchWorkspace(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if role == "" {
-		// Same answer whether the workspace exists or not: membership is the only thing this route
-		// reveals.
 		apperr.WriteJSON(w, r, http.StatusForbidden, apperr.Forbidden("auth.account.errors.not_a_member"))
 		return
 	}
@@ -293,8 +278,6 @@ func (h *Handler) handleSwitchWorkspace(w http.ResponseWriter, r *http.Request) 
 		"expires_at":   tokens.ExpiresAt,
 		"token_type":   tokens.TokenType,
 	}
-	// Tokens go in the body only to a client that sent its refresh token in the body, never to page
-	// script.
 	if fromBody {
 		resp["access_token"] = tokens.AccessToken
 		resp["refresh_token"] = tokens.RefreshToken
@@ -350,12 +333,8 @@ func (h *Handler) handleTransferOwnership(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Bump ends access tokens stamped with the old roles; refresh tokens stay because a refresh
-	// re-reads the role from membership.
 	logx.Warn(h.store.BumpTokenVersion(r.Context(), claims.UserID), "auth.account.log.transfer_bump_version", "user", claims.UserID)
 	logx.Warn(h.store.BumpTokenVersion(r.Context(), target), "auth.account.log.transfer_bump_version", "user", target)
-	// The bump also killed the caller's access token; without a fresh pair the browser's next
-	// request clears all cookies and signs out.
 	logx.Warn(h.reissueCookieSession(w, r, claims.UserID), "auth.account.log.transfer_reissue", "user", claims.UserID)
 
 	label := target
@@ -402,8 +381,6 @@ type deleteAccountRequest struct {
 	Confirm string `json:"confirm"`
 }
 
-// An account without an email can never be confirmed: an empty confirm must not match an empty
-// email.
 func deleteConfirmed(confirm, email string) bool {
 	return email != "" && strings.EqualFold(strings.TrimSpace(confirm), email)
 }

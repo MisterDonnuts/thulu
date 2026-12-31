@@ -19,8 +19,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// DeleteTaskPods deletes a task's non-chat pods by task label; stop answers false for a pod that is
-// not the task's, since the label is a lossy sanitization of the id.
+// DeleteTaskPods asks stop before each pod: two task ids can share a label.
 func (r *Runtime) DeleteTaskPods(ctx context.Context, workspaceID, taskID string, stop func(RunningPod) bool) (int, error) {
 	if taskID == "" {
 		return 0, nil
@@ -65,8 +64,7 @@ func (r *Runtime) SweepOrphanAgentPods(ctx context.Context, grace time.Duration,
 	}, nil)
 }
 
-// SweepUnscheduledPods deletes agent pods no node took after their run deadline plus grace, since
-// activeDeadlineSeconds never starts for them.
+// SweepUnscheduledPods deletes agent pods no node took in time.
 func (r *Runtime) SweepUnscheduledPods(ctx context.Context, defaultDeadline, grace time.Duration, gone func(RunningPod)) (int, error) {
 	return r.sweepPods(ctx, func(_ context.Context, pod *corev1.Pod) (string, bool) {
 		if pod.Spec.NodeName != "" || pod.Status.Phase != corev1.PodPending {
@@ -124,8 +122,7 @@ func (r *Runtime) sweepPods(ctx context.Context, pick func(context.Context, *cor
 
 var envSecretSelectors = []string{LabelManagedBy + "=" + managedByValue, LabelPlane + "=" + planeValue}
 
-// SweepOrphanEnvSecrets deletes per-pod env Secrets older than minAge whose pod is gone, and gives the
-// missing owner reference to those whose pod lives.
+// SweepOrphanEnvSecrets deletes the env Secrets of pods that are gone.
 func (r *Runtime) SweepOrphanEnvSecrets(ctx context.Context, minAge time.Duration) (int, error) {
 	namespaces, err := r.ListManagedNamespaces(ctx)
 	if err != nil {

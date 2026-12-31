@@ -71,7 +71,6 @@ export function initGlobalKeyboard(opts: GlobalKeyboardOpts = {}): void {
   if (installed) return;
   installed = true;
 
-  // Delegated: the router swaps the sheets and the header button on every navigation.
   document.addEventListener("click", (e) => {
     const target = e.target as HTMLElement;
     if (target.closest("#kbd-help-btn")) openHelp();
@@ -97,7 +96,6 @@ export function initGlobalKeyboard(opts: GlobalKeyboardOpts = {}): void {
       for (const close of page.onEscape ?? []) {
         if (close()) return;
       }
-      // Stops the key so a page's own Esc listener cannot close a second layer with the same press.
       if (!e.defaultPrevented && closeTopModal(e.target)) {
         e.preventDefault();
         e.stopImmediatePropagation();

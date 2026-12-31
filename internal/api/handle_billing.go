@@ -13,7 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// Public route: Stripe sends no Thulu credentials, so its signature is the only authentication.
 func (s *Server) handleStripeWebhook(w http.ResponseWriter, r *http.Request) {
 	provider := entitlements.BillingProvider
 	if s.entitlements == nil || provider == nil || !edition.Has(edition.SaaS) {
@@ -42,7 +41,6 @@ func (s *Server) handleStripeWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !ok {
-		// Ack signed events we ignore: Stripe retries any non-2xx.
 		w.WriteHeader(http.StatusOK)
 		return
 	}

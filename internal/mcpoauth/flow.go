@@ -20,7 +20,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/secretbox"
 )
 
-// Never change: the name keys the migration history.
 const MigrationComponent = "mcp_oauth"
 
 const FlowLabel = "octopus-mcp-oauth-flow-v1"
@@ -60,8 +59,7 @@ type StartRequest struct {
 	Client       ClientRequest
 	Scope        string
 	Grants       []credentials.Grant
-	// The caller must restrict Return to a fixed set; this package does not validate it.
-	Return string
+	Return       string
 }
 
 type Started struct {
@@ -292,9 +290,6 @@ func (s *Service) saveFlow(ctx context.Context, state, binder string, f flow) er
 	return apperr.Wrap(err, "mcpoauth.errors.save_flow")
 }
 
-// Delete-and-return in one statement so racing callbacks cannot both get the flow. A wrong binder
-// leaves the row,
-// so someone holding only the state cannot burn the real browser's flow.
 func (s *Service) consumeFlow(ctx context.Context, state, binder string) (*flow, error) {
 	if state == "" || binder == "" {
 		return nil, ErrState
@@ -322,7 +317,6 @@ func (s *Service) consumeFlow(ctx context.Context, state, binder string) (*flow,
 	return &f, nil
 }
 
-// 32 bytes gives a 43-char PKCE verifier, the RFC 7636 minimum.
 func randomToken() (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {

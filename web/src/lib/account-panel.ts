@@ -22,6 +22,7 @@ import {
 import { ApiError } from "./api";
 import { apiBase, sessionInfo } from "./auth";
 import { bindModal } from "./modal";
+import { latest } from "./page";
 import {
   $,
   confirmDialog,
@@ -58,7 +59,6 @@ const modals = {
   rename: () => bindOnce("acct-rename-modal"),
 };
 
-// Keyed by element, not id: the router swaps in a new Settings page with the same ids.
 const bindings = new WeakMap<HTMLElement, ReturnType<typeof bindModal>>();
 function bindOnce(id: string): ReturnType<typeof bindModal> {
   const el = $(id);
@@ -73,7 +73,9 @@ function bindOnce(id: string): ReturnType<typeof bindModal> {
 export async function loadAccountLifecycle(): Promise<void> {
   bindForms();
   const listEl = $("acct-workspaces");
+  const left = () => !listEl.isConnected;
   const session = await sessionInfo();
+  if (left()) return;
   if (!session?.user?.id) {
     listEl.innerHTML = "";
     return;
@@ -81,7 +83,8 @@ export async function loadAccountLifecycle(): Promise<void> {
   me = { id: session.user.id, email: session.user.email ?? "" };
   void fillIdentity(me.email, session.identity_providers ?? []);
   try {
-    renderWorkspaces(await listMemberships());
+    const list = await listMemberships();
+    if (!left()) renderWorkspaces(list);
   } catch (err) {
     listEl.textContent = errText(err, t("settings.account.workspaces.load_failed"));
   }
@@ -95,7 +98,7 @@ async function fillIdentity(email: string, keys: string[]): Promise<void> {
     if (r.ok)
       providers = ((await r.json()) as { sso_providers?: typeof providers }).sso_providers ?? [];
   } catch {
-    /* the provider keys alone will do */
+    providers = [];
   }
   const idp = identityProviderNames(keys, providers);
   el.textContent = idp
@@ -248,7 +251,10 @@ function openRename(m: Membership): void {
   modals.rename().open(input);
 }
 
+const nextTransfer = latest(new AbortController().signal);
+
 async function openTransfer(m: Membership): Promise<void> {
+  const turn = nextTransfer();
   transferTarget = m;
   $("acct-transfer-body").textContent = t("settings.account.transfer.body", {
     name: m.name,
@@ -260,7 +266,9 @@ async function openTransfer(m: Membership): Promise<void> {
   submit.disabled = true;
   modals.transfer().open(select);
   try {
-    const candidates = transferCandidates(await listMembers(m.id), m.owner_id);
+    const members = await listMembers(m.id);
+    if (turn.stale() || !select.isConnected) return;
+    const candidates = transferCandidates(members, m.owner_id);
     for (const c of candidates) {
       const opt = document.createElement("option");
       opt.value = c.user_id;
@@ -271,6 +279,7 @@ async function openTransfer(m: Membership): Promise<void> {
     $("acct-transfer-empty").hidden = candidates.length > 0;
     submit.disabled = candidates.length === 0;
   } catch (err) {
+    if (turn.stale() || !select.isConnected) return;
     showError("acct-transfer-error", errText(err, t("settings.account.transfer.failed")));
   }
 }

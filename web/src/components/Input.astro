@@ -1,0 +1,14 @@
+---
+import { inputAttrs, type InputLook, type InputType } from "../lib/ui/control";
+
+interface Props {
+  type?: InputType;
+  look?: InputLook;
+  mono?: boolean;
+  class?: string;
+  [key: string]: unknown;
+}
+const { type, look, mono, class: cls, ...rest } = Astro.props;
+---
+
+<input {...rest} {...inputAttrs({ type, look, mono, cls })} />

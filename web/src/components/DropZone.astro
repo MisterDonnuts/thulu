@@ -1,5 +1,4 @@
 ---
-// Markup must match dropZoneHTML() in lib/ui/dropzone.ts.
 import Button from "./Button.astro";
 import Icon from "./Icon.astro";
 import { t } from "../i18n";
@@ -20,6 +19,7 @@ interface Props {
   icon?: string;
   accept?: DropAccept;
   overlay?: boolean;
+  pick?: boolean;
   class?: string;
   [key: string]: unknown;
 }
@@ -30,10 +30,12 @@ const {
   icon,
   accept = "both",
   overlay = false,
+  pick = false,
   class: extra,
   ...rest
 } = Astro.props;
 const takes = dropAccepts(accept);
+const inputs = !overlay || pick;
 ---
 
 <div class={dropZoneClasses({ overlay, cls: extra })} {...dropZoneAttrs(id, accept)} {...rest}>
@@ -62,14 +64,10 @@ const takes = dropAccepts(accept);
     )
   }
   {
-    !overlay && takes.folder && (
+    inputs && takes.folder && (
       <input type="file" webkitdirectory multiple hidden data-drop-input="folder" />
     )
   }
-  {!overlay && takes.zip && <input type="file" accept={ZIP_ACCEPT} hidden data-drop-input="zip" />}
-  {
-    !overlay && takes.json && (
-      <input type="file" accept={JSON_ACCEPT} hidden data-drop-input="json" />
-    )
-  }
+  {inputs && takes.zip && <input type="file" accept={ZIP_ACCEPT} hidden data-drop-input="zip" />}
+  {inputs && takes.json && <input type="file" accept={JSON_ACCEPT} hidden data-drop-input="json" />}
 </div>

@@ -144,7 +144,6 @@ func keepTypeIdentity(tt, current []TaskTypeInfo) []TaskTypeInfo {
 	return out
 }
 
-// Caller holds s.mu.
 func (s *Store) inTxLocked(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -160,8 +159,6 @@ func (s *Store) inTxLocked(ctx context.Context, fn func(tx *sql.Tx) error) error
 	return s.reloadLocked(ctx)
 }
 
-// Caller holds s.mu. A workspace's first board must be its default, or its fallbacks land on another
-// tenant's flow.
 func (s *Store) insertBoardRowTx(ctx context.Context, tx *sql.Tx, info BoardInfo) error {
 	isDefault := boolInt(s.workspaceBoardCountLocked(info.WorkspaceID) == 0)
 	flowName, flowRevision, flowHash := info.flowColumns()

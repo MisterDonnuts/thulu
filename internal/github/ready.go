@@ -41,7 +41,6 @@ func MarkPRReady(ctx context.Context, token, owner, repo string, number int) (bo
 	if err := call(ctx, token, http.MethodPost, githubcfg.GraphQLURL(), payload, &out); err != nil {
 		return false, err
 	}
-	// GraphQL reports a refused mutation with 200 and an errors list.
 	if len(out.Errors) > 0 {
 		msgs := make([]string, 0, len(out.Errors))
 		for _, e := range out.Errors {

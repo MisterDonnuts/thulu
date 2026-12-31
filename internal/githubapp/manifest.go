@@ -14,8 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// The daemon's own pushes and PRs mint PermsAgentTools; an App lacking any of it clones but fails
-// every push and PR.
 var RequiredAppPermissions = PermsAgentTools
 
 var RecommendedAppPermissions = PermChecksRead
@@ -47,7 +45,7 @@ func MissingPermissions(granted map[string]string) []PermissionGap {
 		var group []PermissionGap
 		for name, level := range want {
 			if name == "metadata" {
-				continue // every App holds it and GitHub does not let it be unset
+				continue
 			}
 			if permissionRank(granted[name]) < permissionRank(level) {
 				group = append(group, PermissionGap{Name: name, Want: level, Has: granted[name], Required: required})
@@ -72,15 +70,13 @@ type ManifestOptions struct {
 const ManifestCallbackPath = "/github/manifest/callback"
 
 type Manifest struct {
-	Name           string         `json:"name"`
-	URL            string         `json:"url"`
-	HookAttributes map[string]any `json:"hook_attributes"`
-	RedirectURL    string         `json:"redirect_url"`
-	CallbackURLs   []string       `json:"callback_urls"`
-	SetupURL       string         `json:"setup_url"`
-	SetupOnUpdate  bool           `json:"setup_on_update"`
-	// Without this GitHub sends no OAuth code on install, and a SaaS daemon refuses every install
-	// claim (VerifyInstaller).
+	Name                  string            `json:"name"`
+	URL                   string            `json:"url"`
+	HookAttributes        map[string]any    `json:"hook_attributes"`
+	RedirectURL           string            `json:"redirect_url"`
+	CallbackURLs          []string          `json:"callback_urls"`
+	SetupURL              string            `json:"setup_url"`
+	SetupOnUpdate         bool              `json:"setup_on_update"`
 	RequestOAuthOnInstall bool              `json:"request_oauth_on_install"`
 	Public                bool              `json:"public"`
 	DefaultPermissions    map[string]string `json:"default_permissions"`
@@ -94,8 +90,6 @@ func BuildManifest(opts ManifestOptions) (Manifest, string, error) {
 	}
 	root := base.String()
 	perms := RequiredAppPermissions.With(RecommendedAppPermissions)
-	// Must cover githubEventKind and prStatusEvents in internal/api, each backed by a permission the
-	// App holds. issue_comment is left out: it needs Issues, which nothing else asks for.
 	//i18n:ignore GitHub webhook event names
 	events := []string{
 		"pull_request", "pull_request_review", "pull_request_review_comment", "push",
@@ -174,9 +168,6 @@ func MarshalManifest(m Manifest) (string, error) {
 	}
 	return string(b), nil
 }
-
-// Manifest states use a different hash (manifestStateHash), so an install state cannot finish an
-// App registration and vice versa.
 
 const ManifestStateTTL = 30 * time.Minute
 

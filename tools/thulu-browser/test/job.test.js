@@ -50,6 +50,7 @@ const daemon = {
   refuseUploads: new Set(),
   artifacts: [],
   results: new Map(),
+  live: new Map(),
   bodies: [],
   keys: new Set(),
 };
@@ -72,6 +73,11 @@ function daemonHandler(req, res) {
     daemon.bodies.push(body.toString("latin1"));
     res.setHeader("content-type", "application/json");
     let m;
+    if ((m = /^\/evidence\/jobs\/([^/]+)\/runs\/([^/]+)\/live$/.exec(req.url)) && req.method === "POST") {
+      daemon.live.set(m[2], body.toString().trim().split("\n").map((l) => JSON.parse(l)));
+      res.statusCode = 204;
+      return res.end();
+    }
     if ((m = /^\/evidence\/jobs\/([^/]+)\/next$/.exec(req.url)) && req.method === "POST") {
       const batch = m[1];
       daemon.nextCalls.set(batch, (daemon.nextCalls.get(batch) ?? 0) + 1);
@@ -110,6 +116,12 @@ const login = [
   { kind: "click", target: "#go", label: "Sign in" },
 ];
 
+const signInLibrary = { flows: { "sign-in": { params: ["email"], start: "/", steps: [
+  { kind: "fill", target: "#email", value: "{{email}}" },
+  { kind: "fill", target: "#pw", secret: "QA_PASSWORD" },
+  { kind: "click", target: "#go" },
+] } } };
+
 const jobFor = (id, take, extra = {}) => ({
   run: { id, case_key: `EV-${id}`, title: take?.title ?? "broken" },
   take,
@@ -119,7 +131,6 @@ const jobFor = (id, take, extra = {}) => ({
   ...extra,
 });
 
-// Test files run in parallel and share /tmp, so this one renders into its own TMPDIR.
 let workRoot, exitCode;
 
 before(async () => {
@@ -146,6 +157,14 @@ before(async () => {
       { kind: "click", target: "#leave", label: "Leave the site" },
       { kind: "verify", case: "EV-3", expected: "Hello", check: "text", target: "#greeting", label: "Never reached" },
     ])),
+    jobFor("stops", baseTake([
+      { kind: "goto", url: "/", label: "Open the shop" },
+      { kind: "verify", case: "EV-9", expected: "Sign in", check: "text", target: "h1", label: "Heading" },
+      { kind: "verify", case: "EV-9", expected: "Welcome", check: "text", target: "h1", timeout_ms: 300, label: "Says welcome" },
+      { kind: "wait_for", target: "#gone", timeout_ms: 300, label: "The menu opens" },
+      { kind: "click", target: "#go", label: "Sign in" },
+      { kind: "verify", case: "EV-9", expected: "Hello, QA", check: "text", target: "#greeting", label: "Greets me" },
+    ])),
     jobFor("invalid", { version: 1, title: "Broken", steps: [{ kind: "fly" }] }),
     jobFor("effects", baseTake([
       { kind: "goto", url: "/" },
@@ -166,6 +185,16 @@ before(async () => {
       { kind: "wait_for_response", url_part: "/preferences" },
       { kind: "verify", case: "EV-8", expected: "Sign in", check: "text", target: "h1", label: "Heading" },
     ])),
+    jobFor("flow", baseTake([
+      { kind: "goto", url: "/", label: "Open the shop" },
+      { kind: "use", flow: "sign-in", params: { email: "qa@example.com" } },
+      { kind: "verify", case: "EV-10", expected: "Hello, QA", check: "text", target: "#greeting", label: "Greets me" },
+    ]), { library: signInLibrary }),
+    jobFor("elsewhere", baseTake([
+      { kind: "goto", url: "/orders/7", label: "Open an order" },
+      { kind: "use", flow: "sign-in", params: { email: "qa@example.com" } },
+      { kind: "verify", case: "EV-11", expected: "Hello, QA", check: "text", target: "#greeting", label: "Greets me" },
+    ]), { library: signInLibrary }),
     jobFor("quota", baseTake([
       { kind: "goto", url: "/" },
       { kind: "verify", case: "EV-6", expected: "Sign in", check: "text", target: "h1", label: "Heading" },
@@ -177,7 +206,7 @@ before(async () => {
   logs = [];
   exitCode = await job.runJob({ api: origin(api), key: KEY, batch: "b1", pace: 0.3, retryDelays: [10, 10, 10],
     log: (l) => logs.push(l) });
-});
+}, { timeout: 120_000 });
 
 after(async () => {
   if (skip) return;
@@ -190,9 +219,42 @@ const artifactsOf = (run) => daemon.artifacts.filter((a) => a.run === run);
 
 test("the batch runs to the end and exits 0 when the daemon answers 204", { skip }, () => {
   assert.equal(exitCode, 0);
-  assert.equal(daemon.nextCalls.get("b1"), 9, "eight runs, then the 204");
-  assert.deepEqual([...daemon.results.keys()].sort(), ["blocked", "effects", "fail", "invalid", "pass", "quota", "timed", "writes"]);
+  assert.equal(daemon.nextCalls.get("b1"), 12, "eleven runs, then the 204");
+  assert.deepEqual([...daemon.results.keys()].sort(),
+    ["blocked", "effects", "elsewhere", "fail", "flow", "invalid", "pass", "quota", "stops", "timed", "writes"]);
   assert.deepEqual([...daemon.keys], [KEY], "every request carries the batch key, and only it");
+});
+
+test("a run is watched while it plays: its steps in order, its address and its pictures, with no secret", { skip }, () => {
+  const sent = daemon.live.get("pass");
+  const of = (name) => sent.filter((e) => e.event === name).map((e) => e.data);
+  assert.deepEqual(of("film").map((f) => f.state), ["started", "ended"]);
+  assert.equal(of("film")[0].total, 7);
+  assert.deepEqual(of("film_step").map((s) => [s.index, s.label]).slice(0, 4),
+    [[1, "Open the shop"], [2, "Type the test email"], [3, "Type the password"], [4, "Sign in"]]);
+  assert.ok(of("nav").some((n) => n.url.startsWith(origin(app))));
+  const frames = of("frame");
+  assert.ok(frames.length > 2, `${frames.length} pictures`);
+  assert.equal(Buffer.from(frames[0], "base64").subarray(0, 2).toString("hex"), "ffd8", "a JPEG");
+  assert.ok(!JSON.stringify(sent.filter((e) => e.event !== "frame")).includes(PASSWORD));
+});
+
+test("a daemon that does not know the live route, or hangs on it, changes nothing for a run", { skip }, async () => {
+  const { livePush } = await import("../evidence/live-push.js");
+  const old = await serve((_q, res) => { res.statusCode = 404; res.end("{}"); });
+  const hung = await serve(() => {});
+  for (const s of [old, hung]) {
+    const p = livePush({ api: origin(s), key: KEY, batch: "b", run: "r", fps: 50 });
+    for (let i = 0; i < 40; i++) {
+      p.event("film_step", { index: i });
+      p.frame({ data: Buffer.alloc(400_000) });
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    p.close();
+    s.closeAllConnections();
+    s.close();
+  }
+  assert.equal(livePush({ api: "http://127.0.0.1:1", key: KEY, batch: "b", run: "r", fps: 0 }), null);
 });
 
 test("a passing take uploads its files and posts pass with its checks", { skip }, () => {
@@ -251,6 +313,46 @@ test("a step that fails before a planned check posts blocked", { skip }, () => {
   assert.equal(r.failures[0].kind, "click");
   assert.equal(r.failures[0].label, "Leave the site");
   assert.match(r.failures[0].error, /elsewhere\.test/);
+});
+
+test("a failed action ends the run: what follows would only wait for a page that is not there", { skip }, () => {
+  const r = daemon.results.get("stops");
+  assert.equal(r.status, "fail");
+  assert.deepEqual(r.failures.map((f) => [f.step, f.label]), [[3, "The menu opens"]], "a failed check goes on, a failed wait does not");
+  assert.deepEqual(r.checks.map((c) => [c.label, c.pass]), [["Heading", true], ["Says welcome", false]]);
+  assert.ok(!r.timeline.some((e) => e.step >= 4), "the steps after it never played");
+  const sent = daemon.live.get("stops");
+  const of = (name) => sent.filter((e) => e.event === name).map((e) => e.data);
+  assert.deepEqual(of("film_step").map((s) => s.at), [0, 1, 2], "each step names its place in the take; a wait is not filmed");
+  assert.deepEqual(of("film_result").map((s) => [s.at, s.ok]), [[0, true], [1, true], [2, false]]);
+  assert.deepEqual(of("film_result").at(-1).results, { 0: true, 1: true, 2: false }, "a late viewer gets them all");
+});
+
+test("a run reports the screens it went through for the map, without the page's text", { skip }, () => {
+  const pages = daemon.results.get("pass").pages;
+  assert.ok(pages.length >= 1, JSON.stringify(pages));
+  assert.equal(pages[0].via.kind, "goto");
+  assert.equal(new URL(pages[0].url).pathname, "/");
+  assert.equal(pages[0].title, "Shop");
+  assert.match(pages[0].fingerprint, /^[0-9a-f]{16}$/);
+  const signedIn = pages.find((p) => p.via.target === "#go");
+  assert.ok(!signedIn || signedIn.fingerprint !== pages[0].fingerprint, "a new entry only when the screen changed");
+  assert.ok(!JSON.stringify(pages).includes("Hello, QA"), "no text of the page");
+});
+
+test("a shared flow the daemon sends plays in place of its use step", { skip }, () => {
+  const r = daemon.results.get("flow");
+  assert.equal(r.status, "pass", JSON.stringify(r.failures));
+  assert.deepEqual(r.checks.map((c) => [c.label, c.pass]), [["Greets me", true]]);
+});
+
+test("a flow that starts on another page stops the run as a precondition, not a failed step", { skip }, () => {
+  const r = daemon.results.get("elsewhere");
+  assert.notEqual(r.status, "pass");
+  assert.equal(r.failures.length, 1);
+  assert.equal(r.failures[0].kind, "precondition");
+  assert.match(r.failures[0].error, /sign-in.*\/orders\/7/);
+  assert.deepEqual(r.checks, [], "nothing after it ran");
 });
 
 test("an invalid take posts error with the reason, and uploads nothing", { skip }, () => {

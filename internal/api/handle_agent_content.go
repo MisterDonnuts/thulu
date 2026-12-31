@@ -95,6 +95,11 @@ var contentChangeSummaries = map[string]map[string]string{
 		agentstore.ActionDeleted:  "api.skills.audit.content_deleted",
 		agentstore.ActionRestored: "api.skills.audit.content_restored",
 	},
+	agentstore.KindProject: {
+		agentstore.ActionUpdated:  "api.knowledge.audit.updated",
+		agentstore.ActionDeleted:  "api.knowledge.audit.deleted",
+		agentstore.ActionRestored: "api.knowledge.audit.restored",
+	},
 }
 
 func (s *Server) auditContentChange(r *http.Request, tenant, kind, owner, path, action, sha string) {
@@ -102,8 +107,11 @@ func (s *Server) auditContentChange(r *http.Request, tenant, kind, owner, path, 
 		return
 	}
 	resourceType := "agent_content"
-	if kind == agentstore.KindSkill {
+	switch kind {
+	case agentstore.KindSkill:
 		resourceType = "skill_content"
+	case agentstore.KindProject:
+		resourceType = "project_knowledge"
 	}
 	if agentstore.IsReservedTenant(tenant) {
 		tenant = ""
@@ -185,13 +193,17 @@ func (s *Server) listRevisions(w http.ResponseWriter, r *http.Request, kind stri
 		writeJSON(w, http.StatusOK, []agentstore.Revision{})
 		return
 	}
-	revs, err := store.ListRevisions(r.Context(), tenant, kind, r.PathValue("name"),
-		strings.TrimPrefix(r.URL.Query().Get("path"), "/"),
-		atoiDefault(r.URL.Query().Get("limit"), 0))
+	page, ok := pageFromQuery(w, r)
+	if !ok {
+		return
+	}
+	revs, next, err := store.RevisionsPage(r.Context(), tenant, kind, r.PathValue("name"),
+		strings.TrimPrefix(r.URL.Query().Get("path"), "/"), page)
 	if err != nil {
 		writeError(w, r, statusForStoreErr(err), err)
 		return
 	}
+	setNextCursor(w, next)
 	writeJSON(w, http.StatusOK, nonNil(revs))
 }
 
@@ -247,8 +259,6 @@ func (s *Server) revisionStore(w http.ResponseWriter, r *http.Request) (*agentst
 	return store, tenant, true
 }
 
-// Revision ids are a BIGSERIAL shared across tenants, kinds and owners, so kind and owner are
-// checked here. 404, not 403, so callers cannot probe for revisions.
 func (s *Server) ownerRevision(
 	w http.ResponseWriter, r *http.Request, store *agentstore.Store, tenant, kind string,
 ) (agentstore.Revision, bool) {
@@ -271,15 +281,4 @@ func (s *Server) ownerRevision(
 		return agentstore.Revision{}, false
 	}
 	return rev, true
-}
-
-func atoiDefault(s string, def int) int {
-	if s == "" {
-		return def
-	}
-	v, err := strconv.Atoi(s)
-	if err != nil {
-		return def
-	}
-	return v
 }

@@ -74,10 +74,18 @@ describe("StepList.astro and stepListHTML()", () => {
       action: { label: "Set up a key", href: "/settings/#llm" },
     },
     { title: "Unsafe", state: "pending", href: "javascript:alert(1)", attrs: { "data-id": "u" } },
+    { title: "Passed over", state: "skipped" },
+    {
+      title: "Waiting",
+      state: "paused",
+      pick: { label: "Stage Waiting. Change it", attrs: { id: "pick", "aria-haspopup": "true" } },
+    },
+    { title: "Push", state: "pending", lock: "Needs approval" },
   ];
   const cases: Array<{ name: string; opts: StepListOptions }> = [
     { name: "the full checklist", opts: {} },
     { name: "compact, with an id", opts: { compact: true, id: "first-steps-list", cls: "fs" } },
+    { name: "a track", opts: { track: true, attrs: { "aria-label": "Stages" } } },
     { name: "inline, named", opts: { inline: true, attrs: { "aria-label": "Bring-up" } } },
   ];
   for (const c of cases) {
@@ -145,6 +153,25 @@ describe("Disclosure.astro and disclosureHTML()", () => {
         summaryHTML:
           '<span class="tc-row"><span class="tc-key">TC-1</span><span class="disclosure-title">Log in</span></span>',
         bodyHTML: '<div class="tc-detail"><p>Steps</p></div>',
+      },
+    },
+    {
+      name: "row with a note at its end and a padded body",
+      ts: {
+        variant: "row",
+        inset: true,
+        meta: "3 <lines>",
+        summaryHTML: '<span class="disclosure-title">Goal</span>',
+        bodyHTML: "<p>Text</p>",
+      },
+    },
+    {
+      name: "line",
+      ts: {
+        variant: "line",
+        attrs: { "data-ask": "a1" },
+        summaryHTML: '<span class="disclosure-title">Delete the task</span>',
+        bodyHTML: "<div>DELETE /tasks/a1</div>",
       },
     },
   ];

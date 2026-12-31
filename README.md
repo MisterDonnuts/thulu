@@ -32,7 +32,7 @@ For the first agent run you need:
 - a model credential for the engine you pick: an Anthropic API key, Amazon Bedrock or Google Vertex for Claude Code, an OpenAI key for Codex, any OpenAI-compatible API for OpenCode
 - a GitHub repository the agent can push a branch to
 
-A new workspace has no agents: create one or install a sample from the Workshop, assign it to a stage, and create a task.
+`thulu init` asks which board to start with: the Thulu flow, with an agent on each working column, or a minimal board with one agent. You can also leave the board empty, create your own agents or install them from the Workshop, and assign each one to a stage. Then create a task.
 
 The command is `thulu`. Environment variables, images and the Helm chart use the name `octopus` (`OCTOPUS_*`).
 
@@ -40,13 +40,13 @@ The command is `thulu`. Environment variables, images and the Helm chart use the
 
 ### 1. Lay out your stages
 
-A new board starts as Backlog, In progress, Review, Done. Make it Backlog, Development, QA, Human review, Done, or whatever your team uses, with up to 32 stages per board and 64 boards per workspace. You decide which stages get an agent, which advance on their own, and which wait for a person's approval. Task types can skip stages, so a hotfix doesn't go through refinement.
+A new board starts as Backlog, In progress, Review, Done. Make it Backlog, Development, QA, Human review, Done, or whatever your team uses, with up to 32 stages per board and 64 boards per workspace. The Workshop also has the Thulu flow, a board that goes from Refinement to Release. You decide which stages get an agent, which advance on their own, and which wait for a person's approval. Task types can skip stages, so a hotfix doesn't go through refinement.
 
-<img src=".github/assets/readme/board.webp" alt="A Thulu board for a web store with Backlog, Refinement, In progress, Review, QA and Done columns. Cards show their project, tags, blocked state and pending approvals." width="100%">
+<img src=".github/assets/readme/board.webp" alt="The Thulu flow board of a demo workspace, with the Backlog, Refinement, Spec review, Test design and Development columns in view. Cards show their project, tags, the agent at work, open questions and pending approvals." width="100%">
 
 ### 2. Give each stage an agent
 
-Every agent has its own prompt, model, tools and permissions for each stage. The development agent can push while it's in Development; the QA agent gets a browser in QA. None come preinstalled: you write your agents for your stack or import them, and the Workshop has two sample agents and one sample skill to start from.
+Every agent has its own prompt, model, tools and permissions for each stage. The development agent can push while it's in Development; the QA agent gets a browser in QA. You write your agents for your stack, import them, or install them from the Workshop, which ships the Thulu flow's agents and skills. An installed agent is yours to edit.
 
 Claude Code is the main engine. Codex and OpenCode also run agents and auditors, and a stage's auditor can use a different engine from its agent.
 
@@ -60,14 +60,11 @@ When the agent needs something only a person knows, it asks in the task. A block
 
 You turn an auditor on per agent and stage; a new install has none on. It checks the result against your definition of done, in its own container with the repo mounted read-only, and can pass the task, send it back to another stage or block it. The task goes back with the reason, and the next run picks it up from there.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/auditor-kickback-dark.webp">
-  <img src=".github/assets/readme/auditor-kickback.webp" alt="The reports of a task. The auditor's verdict sends it back to In progress because only one of three acceptance criteria is met: a cart of exactly $50.00 is still charged shipping, and there is no new test for a ZIP code with no rate. The second run passes." width="100%">
-</picture>
+<img src=".github/assets/readme/auditor-kickback.webp" alt="An auditor's report on a task. The verdict sends it back to Development with a score of 4 out of 10 because only one of three acceptance criteria is met: no screen reads the saved card, and My account has no way to delete it." width="100%">
 
 ### 5. Get a video of every test
 
-The QA agent, which you also define, runs the app in a real browser, records each case and marks it pass or fail. Every case has a check the tool measures, and measures again each time the test replays. The take is saved to your repo as JSON, and Thulu replays it on another task without a model.
+The QA agent, which you also define, runs the app in a real browser, records each case and marks it pass or fail. Every case has a check the tool measures, and measures again each time the test replays. The take is saved with the case, and Thulu replays it without a model. Once the task merges, a passing case is proposed for the project's library, where a person accepts it. Library cases run on a schedule, after a deploy, or on a later task that reuses them, before its QA agent starts.
 
 <img src=".github/assets/readme/qa-before-after.webp" alt="The same checkout test side by side. Before, on staging, the coupon shows as applied but the total stays at $240.00 and the check fails. After, on the pull request's branch, the total drops to $216.00 and the check passes." width="100%">
 
@@ -79,7 +76,7 @@ The task shows the PR with its CI and review. A stage can require approvals, an 
 
 Merging is a tool (`pr_merge`) that no write permission includes: an admin has to name it on the stage where they want it. If nobody does, no agent can merge.
 
-<img src=".github/assets/readme/approvals.webp" alt="A task held in Review by two pending approvals, QA and Design. Each one has a note field and the buttons Approve, Request changes and Waive." width="100%">
+<img src=".github/assets/readme/approvals.webp" alt="A task held in Human review by two pending approvals, Merge and Design. Each one has a note field and the buttons Approve, Request changes and Waive." width="100%">
 
 ## See where the money went
 
@@ -96,23 +93,25 @@ You pay your model provider directly, on your key. Thulu shows cost and tokens p
 
 - **Isolation.** Agents build and run the app in a per-task container (Docker) or pod (Kubernetes). On Kubernetes the app's preview is reachable only from the pods of the same task.
 - **Your model key, your sign-in.** Anthropic, Amazon Bedrock or Google Vertex (Codex and OpenCode also take OpenAI and OpenAI-compatible APIs such as DeepSeek), per workspace, stored encrypted with AES-256-GCM. SSO over OIDC (one issuer per installation) or GitHub, with IdP groups mapped to four fixed roles; there are no local accounts. AWS, GCP and GitHub credentials are granted per project, environment or workspace.
-- **Audit.** A hash-chained audit log per workspace with 62 event types, exportable as CSV or NDJSON (licensed).
+- **Audit.** A hash-chained audit log per workspace with more than 80 event types, exportable as CSV or NDJSON (licensed).
+- **Project knowledge.** Rules and documents per project that its agents read. With learning turned on, Thulu proposes additions from what went wrong and right in finished tasks, and an admin approves each one.
+- **A workspace assistant**, if you add one. Tell it an idea in a chat: it sets up the board, splits the work into tasks and follows them. Deletions, approvals and merges wait for your Confirm unless you turn on automatic confirmation.
 - **The rest.** Automations (cron, GitHub and board events, metric thresholds), signed outbound webhooks, a persistent chat with an agent, Prometheus `/metrics`, manual updates with a database snapshot and rollback, workspace export and import, and a dashboard, API and CLI in English and Spanish.
 
 The [docs index](docs/README.md) covers each one.
 
 ## What it doesn't do
 
-- **It isn't a swarm.** Each task has one agent per stage, plus the auditor.
+- **It isn't a swarm.** Each task has one agent per stage, plus the auditor. The optional assistant creates and follows tasks; it doesn't work on them.
 - **Claude Code is the main engine.** Live messages to a running agent and the runner on your machine need Claude Code, and Codex gets its skills pasted into the prompt.
 - **Pull requests only on GitHub** (github.com and GitHub Enterprise Server). No GitLab or Bitbucket.
 - **No egress filter in Docker.** Agents get trimmed capabilities and their own network, and the daemon controls the host's Docker through its socket. Egress control (`open` or `proxy-only`) exists only on the Kubernetes runtime.
 - **The Kubernetes runtime needs a license** and has been validated on a single k3s node with Kata.
-- **It starts with no agents.** A new workspace has no agents and the factory board has no approvals: your team defines both.
+- **A workspace starts with no agents** unless you pick a flow in `thulu init` or install one from the Workshop. The factory board has no approvals; the Thulu flow asks for one on a feature's spec and one before the merge.
 - **Tests cover web apps** in Chromium, also at phone size. No native mobile apps.
 - **No native Slack or Jira integration**, only outgoing webhooks and automations with HTTP steps.
 - **No SOC 2 or ISO certification.**
-- **No telemetry, but your code does reach your model provider.** The daemon checks the GitHub API for new releases every 12 hours, without an identifier; `OCTOPUS_UPDATE_SOURCE=off` turns that off. Agents send the code they read to the provider behind your key.
+- **No telemetry, but your code does reach your model provider.** Every 12 hours the daemon asks the GitHub API for new releases and the npm registry for new versions of the engines, without an identifier. `OCTOPUS_UPDATE_SOURCE=off` turns both off, unless `NPM_CONFIG_REGISTRY` names a registry of yours for the second. Agents send the code they read to the provider behind your key.
 
 ## License and plans
 

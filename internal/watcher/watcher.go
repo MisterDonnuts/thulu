@@ -36,9 +36,7 @@ type Watcher struct {
 
 	mu        sync.Mutex
 	callbacks map[string]func(exitCode int, stopReason string)
-	// A callback stays here while it runs: Reconcile must not replay an exit its callback is still
-	// copying outputs for.
-	running map[string]int
+	running   map[string]int
 }
 
 func New(docker *client.Client, reg *registry.Registry, collector *usage.Collector, projectStore *project.Store) *Watcher {
@@ -173,7 +171,6 @@ func (w *Watcher) handleEvent(ctx context.Context, msg events.Message) {
 
 		a.StopReason = w.detectStopReason(ctx, msg.Actor.ID, a.Engine)
 
-		// Read the output mount now: the container may be removed before anyone asks again.
 		a.OutputDir = w.detectOutputDir(ctx, msg.Actor.ID)
 
 		w.registry.Upsert(a)
@@ -208,8 +205,6 @@ func (w *Watcher) handleEvent(ctx context.Context, msg events.Message) {
 	}
 }
 
-// The engine's result line is not the last one: the entrypoint logs the exit and posts outputs
-// after it.
 const stopReasonTailLines = "200"
 
 func (w *Watcher) detectStopReason(ctx context.Context, containerID, engineName string) string {
@@ -267,8 +262,6 @@ func InstanceIDFromEnv(env []string) string {
 	return ""
 }
 
-// .instance_id is written by the entrypoint. The mount is container-writable, so reads go through
-// safepath to refuse planted symlinks.
 func ResolveRunsOutputDir(runsSource, instanceID string) string {
 	if instanceID == "" {
 		if data, err := safepath.ReadFile(runsSource, ".instance_id"); err == nil {

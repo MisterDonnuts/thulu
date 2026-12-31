@@ -36,8 +36,6 @@ func (d dockerRunBrowser) CreateContainer(
 	return d.ContainerCreate(ctx, cfg, hcfg, nil, nil, name)
 }
 
-// Pull before the agent starts: the browser starts after it and a first Chromium pull can take long
-// enough for the agent to give up.
 func (l *taskLauncher) pullRunBrowserImage(ctx context.Context, env map[string]string) error {
 	if !l.srv.browser.PerRun() || !browserrun.Startable(env) {
 		return nil
@@ -67,8 +65,6 @@ func (l *taskLauncher) attachRunBrowser(ctx context.Context, agentID string, env
 	return err
 }
 
-// In per-run mode nothing may point at a shared thulu-browser, which would run scripts next to
-// every other caller's key.
 func (s *Server) wireBrowser(mcpFwd *mcp.Forwarder) {
 	s.taskDispatcher.WithBrowser(s.browser)
 	if s.browser.PerRun() && mcpFwd != nil {
@@ -77,15 +73,12 @@ func (s *Server) wireBrowser(mcpFwd *mcp.Forwarder) {
 }
 
 const (
-	runBrowserPids = 1024
-	// Docker's 64MB /dev/shm default crashes Chromium tabs on real pages.
+	runBrowserPids     = 1024
 	runBrowserShm      = 1 << 30
 	runBrowserTmpfs    = "rw,nosuid,nodev,size=1g" //i18n:ignore tmpfs mount options
 	runBrowserRestarts = 3
 )
 
-// Must not carry the thulu.agent label, or the watcher and reconcile take it for a run. From the
-// agent's env it takes only the daemon URL, the run key and the granted tools.
 func startRunBrowser(ctx context.Context, api runBrowserDocker, cfg browserrun.Config, agentID string, env map[string]string) (string, error) {
 	if err := ensureRunBrowserImage(ctx, api, cfg); err != nil {
 		return "", err
@@ -137,8 +130,7 @@ func runBrowserContainer(cfg browserrun.Config, image, agentID string, env map[s
 		Image:  image,
 		Env:    list,
 		Labels: labels,
-		// Spelled out so a retagged image cannot run the agent's scripts as root.
-		User: "1000:1000",
+		User:   "1000:1000",
 	}
 	hcfg := &container.HostConfig{
 		NetworkMode:    container.NetworkMode("container:" + agentID),
@@ -167,7 +159,6 @@ func runBrowserName(agentID string) string {
 	return "octopus-browser-" + shortContainerID(agentID)
 }
 
-// Runs on agent exit regardless of the reap setting: the browser holds the run key.
 func stopRunBrowsers(ctx context.Context, api runBrowserDocker, agentID string) {
 	removeRunBrowsers(ctx, api, filters.NewArgs(
 		filters.Arg("label", browserrun.LabelBrowser+"=true"),
@@ -175,8 +166,6 @@ func stopRunBrowsers(ctx context.Context, api runBrowserDocker, agentID string) 
 	))
 }
 
-// Skips other installs' containers: an imported workspace keeps its task ids, so another install on
-// the same engine can hold browsers with the same task label.
 func removeRunBrowsers(ctx context.Context, api runBrowserDocker, f filters.Args) int {
 	list, err := api.ContainerList(ctx, container.ListOptions{All: true, Filters: f})
 	if err != nil {

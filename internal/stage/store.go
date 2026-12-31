@@ -17,7 +17,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// The read state is per process: more than one daemon replica would need cross-replica invalidation.
 type Store struct {
 	db *sql.DB
 
@@ -62,15 +61,12 @@ func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
 func (s *Store) DB() *sql.DB { return s.db }
 
-// needs_agent stays in both tables, unread and unwritten, so a binary rolled back to it still finds
-// its rows.
 const stageColumns = `auto_advance, blocked_by_flags,
 	initial_stage, terminal, ingest_flags, push_branch, open_pr, wip_group,
 	required_approvals, on_changes_requested, changes_kick_back_to,
 	agent_verdict, lock_tests, skip_unless, release_resources, merge_target, pr_draft, pr_ready,
 	no_skip, recheck, brief_view, return_max_lines`
 
-// How many values flagArgs returns: one per column in stageColumns.
 const stageColumnCount = 22
 
 func NewStore(db *sql.DB) (*Store, error) {
@@ -92,7 +88,6 @@ func NewStore(db *sql.DB) (*Store, error) {
 	return s, nil
 }
 
-// Never change: databases record applied migrations under this name and would rerun all of them.
 const MigrationComponent = "stages"
 
 func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
@@ -224,11 +219,8 @@ const recheckBriefSQL = `ALTER TABLE stages
 			ADD COLUMN IF NOT EXISTS brief_view       TEXT    NOT NULL DEFAULT '',
 			ADD COLUMN IF NOT EXISTS return_max_lines INTEGER NOT NULL DEFAULT 0;`
 
-// Must equal api.defaultWorkspaceID, or boards created by unscoped callers become invisible to them.
 const FallbackWorkspaceID = "default"
 
-// Empty workspace_id is read as visible to every tenant, so no row may stay empty. Majority ties break
-// on workspace id so concurrent replicas reach the same answer.
 func adoptionSQL(in migrate.Inspector) (string, error) {
 	hasBoard, err := in.ColumnExists("tasks", "board_id")
 	if err != nil {
@@ -336,8 +328,6 @@ type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
-// ON CONFLICT DO NOTHING on purpose: the catalog row is a template shared by every workspace, and
-// one tenant's write must not change what another reads.
 func (s *Store) insertCatalog(ctx context.Context, ex execer, stages []types.StageInfo) error {
 	insert := `INSERT INTO stages (id, label, color, position, ` + stageColumns + `)
 		VALUES (` + placeholders(4+stageColumnCount) + `) ON CONFLICT (id) DO NOTHING`
@@ -356,7 +346,6 @@ func (s *Store) insertCatalog(ctx context.Context, ex execer, stages []types.Sta
 	return nil
 }
 
-// Order must match stageColumns.
 func flagArgs(st types.StageInfo) ([]any, error) {
 	approvals, err := encodeApprovals(st.RequiredApprovals)
 	if err != nil {
@@ -422,7 +411,6 @@ func (s *Store) SaveBoard(ctx context.Context, boardID string, board []types.Sta
 	return s.reloadLocked(ctx)
 }
 
-// Caller holds s.mu.
 func (s *Store) writeBoardTx(ctx context.Context, tx *sql.Tx, boardID string, board []types.StageInfo) error {
 	if err := s.insertCatalog(ctx, tx, board); err != nil {
 		return err
@@ -443,7 +431,6 @@ func (s *Store) writeBoardTx(ctx context.Context, tx *sql.Tx, boardID string, bo
 			return apperr.Wrap(err, "stage.errors.insert_board_stage", "board", boardID, "stage", st.ID)
 		}
 	}
-	// Safe from the empty NOT IN subquery case because this board's rows were just inserted.
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM stages WHERE id NOT IN (SELECT stage_id FROM board_stages)`); err != nil {
 		return err
@@ -494,7 +481,6 @@ func (s *Store) SaveBoardTypes(ctx context.Context, boardID string, tt []TaskTyp
 	return s.reloadLocked(ctx)
 }
 
-// An existing catalog row may belong to another workspace and is left untouched. Caller holds s.mu.
 func (s *Store) writeBoardTypesTx(
 	ctx context.Context, tx *sql.Tx, boardID string, tt []TaskTypeInfo,
 ) error {
@@ -629,7 +615,6 @@ func (s *Store) UpdateBoard(ctx context.Context, info BoardInfo) error {
 	return s.reloadLocked(ctx)
 }
 
-// Callers must relocate tasks first (see the API handler).
 func (s *Store) DeleteBoard(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -675,7 +660,6 @@ func (s *Store) DeleteBoard(ctx context.Context, id string) error {
 	return s.reloadLocked(ctx)
 }
 
-// Clear only this workspace's marker; clearing the whole table strips other tenants of their default.
 func (s *Store) SetDefaultBoard(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -741,8 +725,6 @@ func (s *Store) EnsureDefaultBoard(ctx context.Context, wid string) (BoardInfo, 
 	if b, ok := s.workspaceDefaultLocked(wid); ok {
 		return b, nil
 	}
-	// Adopt before inserting, or the install ends up with a duplicate "Default" board and the seeded one
-	// stays unowned.
 	if adopted, err := s.adoptFallbackBoardsLocked(ctx, wid); err != nil {
 		return BoardInfo{}, err
 	} else if adopted {
@@ -785,8 +767,6 @@ func (s *Store) AdoptFallbackBoards(ctx context.Context, wid string) (bool, erro
 	return s.adoptFallbackBoardsLocked(ctx, wid)
 }
 
-// Only adopt when the install has exactly one workspace and it is wid: with two, FallbackWorkspaceID
-// is where unscoped writes land, and moving its boards would hand one tenant another's flow.
 func (s *Store) adoptFallbackBoardsLocked(ctx context.Context, wid string) (bool, error) {
 	if wid == "" || wid == FallbackWorkspaceID {
 		return false, nil
@@ -840,8 +820,6 @@ func (s *Store) adoptFallbackBoardsLocked(ctx context.Context, wid string) (bool
 	return true, nil
 }
 
-// Never copy another board's labels here: that would leak another workspace's column names to a new
-// tenant.
 func (s *Store) seedStagesLocked(locale string) []types.StageInfo {
 	return DefaultsIn(locale)
 }
@@ -944,8 +922,6 @@ func (s *Store) reloadLocked(ctx context.Context) error {
 			cols = append(cols, st)
 			if !seen[st.ID] {
 				seen[st.ID] = true
-				// The install-wide catalog carries the template identity, never a board's: the first board is some
-				// tenant's.
 				entry := st
 				if ident, ok := catalog[st.ID]; ok {
 					entry.Label, entry.Color = ident.Label, ident.Color
@@ -1239,7 +1215,6 @@ func (s *Store) BoardList() []BoardInfo {
 	return out
 }
 
-// May answer with another tenant's flow; callers that know the workspace must use DefaultBoardIDFor.
 func (s *Store) DefaultBoardID() string { return s.current().defaultID }
 
 func (s *Store) DefaultBoardIDFor(wid string) string {
@@ -1297,8 +1272,6 @@ func copyTypes(in []TaskTypeInfo) []TaskTypeInfo {
 	return out
 }
 
-// Store must not implement Registry: a Registry-typed field would silently answer for the default
-// board.
 func (s *Store) DefaultBoard() Registry {
 	st := s.current()
 	return st.board(st.defaultID)

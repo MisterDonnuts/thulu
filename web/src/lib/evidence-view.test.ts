@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  sameName,
   scriptFailure,
   sentence,
   EMPTY_CASE_FILTERS,
@@ -12,7 +11,6 @@ import {
   batchesURL,
   caseFiltersFromQuery,
   caseFiltersToQuery,
-  caseHash,
   casesURL,
   checksSummary,
   ciHookCurl,
@@ -20,7 +18,6 @@ import {
   cronFromSchedule,
   scheduleTimeOK,
   caseRunsOn,
-  deployLabel,
   durationLabel,
   envLabel,
   envLongLabel,
@@ -36,16 +33,13 @@ import {
   permission,
   pickProject,
   reasonLabel,
-  sandboxStep,
   showProjectPicker,
   slugify,
   lastBatchByEnv,
-  latestPoster,
   libraryIndex,
   listOf,
   normalizeSecretName,
   pageQuery,
-  parseCaseHash,
   parseChapters,
   parseHosts,
   parseTags,
@@ -54,16 +48,11 @@ import {
   pickRun,
   scheduleFromCron,
   scheduleLabel,
-  statusLabel,
-  statusTone,
   tabFromQuery,
   tagsOf,
   totalOf,
-  triggerLabel,
   unwrap,
   visibleStatuses,
-  cardEnv,
-  cardStatus,
   causeLabel,
   recordingAgentLabel,
   recordingPromptHref,
@@ -138,32 +127,10 @@ describe("responses", () => {
 });
 
 describe("statuses", () => {
-  it("labels known statuses and passes unknown ones through", () => {
-    expect(statusLabel("draft")).toBe("Needs recording");
-    expect(statusLabel("pass")).toBe("Passed");
-    expect(statusLabel("weird")).toBe("weird");
-  });
-
-  it("gives each status a tone", () => {
-    expect(statusTone("pass")).toBe("ok");
-    expect(statusTone("fail")).toBe("bad");
-    expect(statusTone("error")).toBe("err");
-    expect(statusTone("blocked")).toBe("warn");
-    expect(statusTone("running")).toBe("live");
-    expect(statusTone("ready")).toBe("idle");
-    expect(statusTone("draft")).toBe("none");
-  });
-
   it("shows chips for statuses with cases plus the picked one, problems first", () => {
     expect(visibleStatuses({ pass: 3, fail: 1, draft: 0 }, "")).toEqual(["fail", "pass"]);
     expect(visibleStatuses({ pass: 3 }, "blocked")).toEqual(["blocked", "pass"]);
     expect(totalOf({ pass: 3, fail: 1, draft: 2 })).toBe(6);
-  });
-
-  it("counts the cases that never ran on an environment last", () => {
-    expect(visibleStatuses({ pass: 1, not_run: 2 }, "")).toEqual(["pass", "not_run"]);
-    expect(totalOf({ fail: 1, not_run: 2 })).toBe(3);
-    expect(statusLabel("not_run")).toBe("Not run here");
   });
 });
 
@@ -223,15 +190,6 @@ describe("address bar", () => {
     expect(batchesURL("", 50)).toBe("/evidence/batches?limit=50");
     expect(batchesURL("e 1")).toBe("/evidence/batches?environment_id=e+1&limit=30");
   });
-
-  it("round-trips the case deep link", () => {
-    expect(caseHash("EV-3")).toBe("#case-EV-3");
-    expect(parseCaseHash("#case-EV-3")).toEqual({ key: "EV-3", runId: "" });
-    expect(parseCaseHash(caseHash("EV-3", "r9"))).toEqual({ key: "EV-3", runId: "r9" });
-    expect(parseCaseHash("#task-1")).toBeNull();
-    expect(parseCaseHash("#case-")).toBeNull();
-    expect(parseCaseHash("#case-%E0")).toEqual({ key: "%E0", runId: "" });
-  });
 });
 
 describe("times", () => {
@@ -273,16 +231,6 @@ describe("batches", () => {
     ).toBe(0);
   });
 
-  it("says who started a batch", () => {
-    expect(triggerLabel("manual", "")).toBe("Run by hand");
-    expect(triggerLabel("manual", "ana")).toBe("Run by ana");
-    expect(triggerLabel("deploy", "v1.2")).toBe("After deploy v1.2");
-    expect(triggerLabel("api", "")).toBe("From CI");
-    expect(triggerLabel("agent", "")).toBe("Queued by an agent");
-    expect(triggerLabel("agent", "a1b2")).toBe("Queued by an agent for task a1b2");
-    expect(triggerLabel("other", "")).toBe("other");
-  });
-
   it("keeps the newest batch of each environment", () => {
     const m = lastBatchByEnv([
       batch({ id: "new", environment_id: "e1" }),
@@ -301,18 +249,6 @@ describe("batches", () => {
 });
 
 describe("cases", () => {
-  it("takes the poster of the newest finished run", () => {
-    const c = evCase({
-      latest: {
-        e1: { run_id: "r1", status: "pass", finished_at: "2026-10-01T10:00:00Z", poster_id: "p1" },
-        e2: { run_id: "r2", status: "fail", finished_at: "2026-10-02T10:00:00Z", poster_id: "p2" },
-        e3: { run_id: "r3", status: "pass", finished_at: "2026-10-03T10:00:00Z", poster_id: "" },
-      },
-    });
-    expect(latestPoster(c)).toBe("p2");
-    expect(latestPoster(evCase())).toBe("");
-  });
-
   it("knows whether a case is recorded", () => {
     expect(isRecorded(evCase({ status: "draft" }))).toBe(false);
     expect(isRecorded(evCase({ status: "pass" }))).toBe(true);
@@ -414,21 +350,6 @@ describe("schedules", () => {
       "Weekdays at 09:00 (America/Buenos_Aires)",
     );
     expect(scheduleLabel("0 9 1 * *", "")).toBe("0 9 1 * * (UTC)");
-  });
-
-  it("describes the deploy trigger", () => {
-    const deploy = { available: true, repo: "acme/web", environment: "staging" };
-    expect(deployLabel({ on_deploy: true, deploy })).toBe(
-      "After each deploy of acme/web to staging",
-    );
-    expect(deployLabel({ on_deploy: false, deploy })).toBe("");
-    expect(deployLabel({ on_deploy: true, deploy: null })).toBe("");
-    expect(
-      deployLabel({
-        on_deploy: true,
-        deploy: { ...deploy, available: false, reason: "repo_not_github" },
-      }),
-    ).toBe("");
   });
 });
 
@@ -587,15 +508,6 @@ describe("environments by project", () => {
 });
 
 describe("sandbox batches", () => {
-  it("folds the daemon's phases into four steps", () => {
-    expect(sandboxStep("")).toBe("room");
-    expect(sandboxStep("room")).toBe("room");
-    expect(sandboxStep("source")).toBe("source");
-    expect(sandboxStep("tools")).toBe("setup");
-    expect(sandboxStep("setup")).toBe("setup");
-    expect(sandboxStep("start")).toBe("start");
-  });
-
   it("reads canceled runs of a failed bring-up as not run", () => {
     expect(isNotRun({ sandbox_status: "failed" }, { status: "canceled" })).toBe(true);
     expect(isNotRun({ sandbox_status: "ready" }, { status: "canceled" })).toBe(false);
@@ -604,12 +516,6 @@ describe("sandbox batches", () => {
 });
 
 describe("environment names and bring-up reasons", () => {
-  it("hides a slug that says what the display name says", () => {
-    expect(sameName("Production", "production")).toBe(true);
-    expect(sameName("Staging EU", "staging-eu")).toBe(true);
-    expect(sameName("Sitio de ejemplo", "staging")).toBe(false);
-  });
-
   it("reads a reason on its own and tells script failures apart", () => {
     expect(sentence(" the app did not answer in time")).toBe("The app did not answer in time");
     expect(sentence("")).toBe("");
@@ -663,45 +569,6 @@ describe("runner causes", () => {
     expect(causeLabel("browser_image")).toMatch(/browser image/);
     expect(causeLabel("something_new")).toBe("");
     expect(causeLabel(undefined)).toBe("");
-  });
-});
-
-describe("the status a case card shows", () => {
-  const envOf = (over: Partial<EvEnvironment>): EvEnvironment => ({
-    id: "e",
-    name: "e",
-    base_url: "",
-    schedule: "",
-    schedule_tz: "",
-    ...over,
-  });
-  const prod = envOf({ id: "prod", kind: "project", project_id: "p1", is_production: true });
-  const staging = envOf({ id: "stg", kind: "project", project_id: "p1" });
-  const other = envOf({ id: "site", kind: "standalone" });
-  const envs = [other, prod, staging];
-  const recorded = evCase({
-    project_id: "p1",
-    status: "fail",
-    has_take: true,
-    latest: {
-      prod: { run_id: "r1", status: "fail", finished_at: null, poster_id: "" },
-      stg: { run_id: "r2", status: "pass", finished_at: null, poster_id: "" },
-    },
-  });
-
-  it("reads the project's first non-production environment", () => {
-    expect(cardEnv(recorded, envs)?.id).toBe("stg");
-    expect(cardStatus(recorded, envs)).toEqual({ status: "pass", env: staging });
-  });
-
-  it("reads the environment the library is filtered by", () => {
-    expect(cardStatus(recorded, envs, "prod").status).toBe("fail");
-    expect(cardStatus(recorded, envs, "site").status).toBe("not_run");
-  });
-
-  it("keeps the case's status when it is not recorded", () => {
-    const draft = evCase({ status: "draft", has_take: false });
-    expect(cardStatus(draft, envs)).toEqual({ status: "draft", env: null });
   });
 });
 

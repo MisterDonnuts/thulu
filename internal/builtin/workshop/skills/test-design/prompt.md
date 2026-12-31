@@ -221,8 +221,8 @@ formatter or linter declared: say so, and nothing else is needed.
 TC-n are for people and for agentic testing: write one per criterion that
 someone can observe in the product (a screen or an API response), following
 `octopus-test-cases`. Put the AC-n it proves in `covers` and what must be in
-place in `preconditions`, with literal data; neither goes in the
-description. Steps are short, one action each; `expected` is the "Pass if"
+place in `preconditions`, with literal data (a login by its test
+account's name, never its password); neither goes in the description. Steps are short, one action each; `expected` is the "Pass if"
 line, observable and with real values. A case over about 12 steps mixes two
 behaviors: split it.
 

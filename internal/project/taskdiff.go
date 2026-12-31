@@ -26,8 +26,7 @@ const (
 	diffTotalMaxBytes = 1 << 20
 	diffTotalMaxFiles = 300
 	diffHugeFileLines = 20000
-	// Paths per git call, so a branch that touches thousands of files stays under ARG_MAX.
-	diffPathsPerCall = 200
+	diffPathsPerCall  = 200
 )
 
 const (
@@ -41,9 +40,7 @@ const (
 var ErrCodeOnRunner = apperr.Precondition("project.errors.runner_code_on_runner", "name", "")
 
 type TaskDiffOpts struct {
-	Mode TaskDiffMode
-	// Optional commit (full or abbreviated SHA) to diff from instead of the merge base. The caller
-	// checks it exists (CommitExists).
+	Mode   TaskDiffMode
 	From   string
 	Path   string
 	Locked map[string]LockedPath
@@ -100,8 +97,6 @@ func (s *Store) TaskDiffRefs(ctx context.Context, projectID, rootTaskID string) 
 	return resolveDiffRefs(ctx, g.g, proj.Path, rootTaskID, proj.DefaultBranch)
 }
 
-// TaskDiff reads the range refs names; refs come from TaskDiffRefs so the content matches the
-// ETag the caller computed.
 func (s *Store) TaskDiff(ctx context.Context, projectID, rootTaskID string, refs DiffRefs, opts TaskDiffOpts) (TaskDiff, error) {
 	proj, g, err := s.diffRepo(ctx, projectID, rootTaskID)
 	if err != nil {
@@ -145,7 +140,7 @@ func (s *Store) RepoMergeBase(ctx context.Context, projectID, a, b string) strin
 }
 
 func (s *Store) diffRepo(ctx context.Context, projectID, rootTaskID string) (*Project, ctxGit, error) {
-	proj, err := s.Get(ctx, projectID)
+	proj, err := s.ForTask(ctx, projectID, rootTaskID)
 	if err != nil {
 		return nil, ctxGit{}, err
 	}
@@ -431,9 +426,6 @@ func dropToBudget(d *TaskDiff, i int) {
 	d.Truncated = true
 }
 
-// diffPatches runs one diff for paths and splits it per file. A file's chunk starts at a line
-// beginning "diff --git "; content lines always start with ' ', '+', '-' or '\', so the split is
-// exact. When the chunks do not pair with the paths in order, it falls back to one diff per path.
 func diffPatches(g ctxGit, dir, left, head string, paths []string) (map[string]string, error) {
 	out := make(map[string]string, len(paths))
 	if len(paths) == 0 {
@@ -510,9 +502,6 @@ func pairs(chunks, paths []string) bool {
 	return true
 }
 
-// capPatch keeps header lines and whole hunks while they fit; the hunk that crosses a cap is cut
-// and its @@ header rewritten to the kept counts. "\ No newline at end of file" counts toward
-// neither side.
 func capPatch(patch string, maxLines, maxBytes int) (out string, shown int, truncated bool) {
 	if patch == "" {
 		return "", 0, false
@@ -580,7 +569,6 @@ func cutHunk(h patchHunk, lineRoom, byteRoom int) (header string, kept []string)
 	if !ok {
 		return "", nil
 	}
-	// The rewritten header is at most as long as the original plus a few digits.
 	kept = keepWithin(h.body, lineRoom, byteRoom-len(h.header)-16)
 	if len(kept) < len(h.body) {
 		kept = endOnContext(kept)
@@ -609,8 +597,6 @@ func keepWithin(body []string, lineRoom, byteRoom int) []string {
 	return body
 }
 
-// git apply reads a hunk with no trailing context as one that ends the file, so when a cut falls
-// right after a change, the hunk ends at the last context line that follows a change.
 func endOnContext(kept []string) []string {
 	if len(kept) == 0 || !isChange(kept[len(kept)-1]) {
 		return kept
@@ -724,7 +710,6 @@ func lsTreeSizes(g ctxGit, dir, commit string, paths []string) (map[string]treeE
 				continue
 			}
 			e := treeEntry{blob: fields[2]}
-			// A submodule entry reads "-" for its size.
 			if size, err := strconv.ParseInt(fields[3], 10, 64); err == nil {
 				e.size = size
 			}
@@ -745,9 +730,6 @@ func generatedByName(p string) bool {
 	return generatedNames[base] || strings.HasSuffix(base, ".min.js") || strings.HasSuffix(base, ".min.css")
 }
 
-// linguist-generated is read from base's .gitattributes, never head's: an agent could otherwise
-// hide its own files from the reviewer. check-attr --source needs git >= 2.40; older git falls back
-// to the names alone.
 func generatedPaths(g ctxGit, dir, base string, paths []string) map[string]bool {
 	out := map[string]bool{}
 	for _, p := range paths {

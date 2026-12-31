@@ -56,6 +56,7 @@
         "title": "Required. Human title.",
         "body": "Markdown description.",
         "project_ids": "Linked projects. Empty for repo-less tasks.",
+        "base_branches": "Branch each project starts from, by project id, e.g. {\"<project id>\":\"release/1.3\"}, for a hotfix or work on top of another branch. The task is compared with that branch, its pull request goes there, and it counts as merged there. A project left out uses its default branch. The branch must exist on the remote.",
         "stage": "Initial column, and it must exist on your board (board_current lists them). Omit to use the board's first column.",
         "stage_assignments": "Per-stage agent name overrides, e.g. {\"in_progress\":\"developer\"}.",
         "type_id": "Task type id (see the board's types: feature, bug, chore...). Omit for the board's default type. A type can skip columns, so it decides the task's flow."
@@ -68,9 +69,11 @@
         "title": "Required. Human title.",
         "body": "Markdown description.",
         "project_ids": "Linked projects. Empty for repo-less tasks.",
+        "base_branches": "Branch each project starts from, by project id, e.g. {\"<project id>\":\"release/1.3\"}, for a hotfix or work on top of another branch. The task is compared with that branch, its pull request goes there, and it counts as merged there. A project left out uses its default branch. The branch must exist on the remote.",
         "stage": "Initial column on the destination board. Omit for its first column.",
         "stage_assignments": "Per-stage agent name overrides, e.g. {\"in_progress\":\"developer\"}.",
-        "type_id": "Task type id (see the board's types: feature, bug, chore...). Omit for the board's default type. A type can skip columns, so it decides the task's flow."
+        "type_id": "Task type id (see the board's types: feature, bug, chore...). Omit for the board's default type. A type can skip columns, so it decides the task's flow.",
+        "goal_id": "The goal this task belongs to, from assistant_goals. Only the workspace assistant has goals."
       }
     },
     "task_move_to_board": {
@@ -156,6 +159,7 @@
     "task_update": {
       "description": "Patch a task. Provide only the fields you want to change. Changing `stage` triggers the dispatcher (launches/relaunches the agent for the new stage). Pending approvals of the stage the task leaves hold every forward move. Do not move the task of your own run: Thulu moves it when you finish, if the stage advances on its own. This tool cannot move a task to another board — use task_move_to_board, so that capability can be granted separately.",
       "params": {
+        "base_branches": "Branch each project starts from, by project id; \"\" goes back to the project's default. Projects left out keep theirs. Refused once the project has code of this task, and on a subtask.",
         "type_id": "Task type id of the task's board (board_types_get); empty for untyped. A type that skips the current column is refused.",
         "priority": "urgent, high, medium, low, or empty to clear.",
         "archived": "true archives the task (off the board), false brings it back.",
@@ -167,7 +171,7 @@
       "description": "Delete a task and its worktrees. Irreversible. Confirm with the user before calling this on anything that has work in flight."
     },
     "task_clone": {
-      "description": "Clone a task into its board's initial stage with the same title/body/projects/assignments/tags. No comments, flags, branches or runtime state. Title is prefixed 'Copy of '."
+      "description": "Clone a task into its board's initial stage with the same title/body/projects/base branches/assignments/tags. No comments, flags, branch of its own or runtime state. Title is prefixed 'Copy of '."
     },
     "task_relaunch": {
       "description": "Re-fire the agent for the task's current stage. Use after a run dies on max_turns. `turns` is optional — defaults to double the agent's current per-stage budget.",
@@ -260,7 +264,7 @@
       }
     },
     "task_test_case_add": {
-      "description": "Add test cases to a task — always as a `cases` array, one or many. Each case needs a `title`; `key` is assigned as TC-<max+1> when omitted. `covers` lists the acceptance criteria it proves (AC-n, see task_criteria_get) and `preconditions` what must be in place before step 1: use these fields, not \"Covers:\" or \"Preconditions:\" lines in the description. `steps` is a short numbered list, one action per step; `expected` is the \"Pass if\" line, checkable at a glance with real values. New cases start pending, not covered, and go last. Use this to write the plan's test cases, instead of a ## Test Cases section in the body. Returns the created cases.",
+      "description": "Add test cases to a task — always as a `cases` array, one or many. Each case needs a `title`; `key` is assigned as TC-<max+1> when omitted. `covers` lists the acceptance criteria it proves (AC-n, see task_criteria_get) and `preconditions` what must be in place before step 1: use these fields, not \"Covers:\" or \"Preconditions:\" lines in the description. `steps` is a short numbered list, one action per step; `expected` is the \"Pass if\" line, checkable at a glance with real values. New cases start pending, not covered, and go last. Use this to write the plan's test cases, instead of a ## Test Cases section in the body. Returns the created cases. When a case is written without `reuse`, its entry in the answer carries `library_matches`, the library cases that look like it: pick reuse library or extend with their key, or set reuse new.",
       "params": {
         "id": "Task id.",
         "cases_title": "Required. At most 200 chars.",
@@ -269,7 +273,9 @@
         "cases_steps": "Short numbered list, one action per step (markdown).",
         "cases_expected": "Pass if: one line someone can check by looking, with real values.",
         "cases_preconditions": "What must be in place before step 1: user, data, configuration, environment, with literal values.",
-        "cases_covers": "Keys of the acceptance criteria this case proves, e.g. ['AC-2']. Once the task has criteria, an unknown key is refused with the valid ones."
+        "cases_covers": "Keys of the acceptance criteria this case proves, e.g. ['AC-2']. Once the task has criteria, an unknown key is refused with the valid ones.",
+        "cases_library_case_id": "The library case this one comes from, by key (EV-12) or id. With reuse 'library' the case replays from the library without new text; with 'extend' the task changes it.",
+        "cases_reuse": "'library' runs the library case as it is, 'extend' changes it for this task, 'new' when you searched and nothing fits. Leave it out only if you did not search: the answer then lists the library cases that look alike (library_matches) and you choose."
       }
     },
     "task_test_case_update": {
@@ -370,7 +376,10 @@
       "description": "Create a new agent type. With `template` it clones that existing agent; without one it starts from the built-in minimal scaffold, with no valid stages until you set them.",
       "params": {
         "name": "New agent name.",
-        "template": "Existing agent to clone. Omit to start from the scaffold."
+        "template": "Existing agent to clone. Omit to start from the scaffold.",
+        "description": "What the agent does, in one or two sentences.",
+        "valid_stages": "Column ids it works in, e.g. [\"in_progress\"].",
+        "skills": "Skills it gets in all of those columns."
       }
     },
     "agent_type_delete": {
@@ -386,7 +395,9 @@
       "description": "Register a new project. `name` and `repo_url` are required. `stage_template` is a default per-stage agent map applied to new tasks linked to this project.",
       "params": {
         "repo_url": "git URL or local path.",
-        "default_branch": "Default 'main'."
+        "default_branch": "Default 'main'.",
+        "default_board_id": "Board where its new tasks go.",
+        "github_credential_id": "Id of a stored GitHub credential, for a private repo. Asking for one waits for the person's Confirm."
       }
     },
     "project_update": {
@@ -889,6 +900,183 @@
         "ask": "With block: what you need from a person, in one or two sentences.",
         "body": "The 3 to 15 lines the next stage reads: findings with file:line and what you checked."
       }
+    },
+    "assistant_send": {
+      "description": "Write to the person you report to. Every message goes to the same chat with them. Send at most one per wake-up, with everything that needs them; messages are capped per hour.",
+      "params": {
+        "text": "The message, in Markdown: everything that needs the person, grouped by task, with task ids and what you need from whom."
+      }
+    },
+    "assistant_chats": {
+      "description": "Your chat with your person: when you last wrote, when they last answered, and whether your last message waits for their reply."
+    },
+    "assistant_notes_get": {
+      "description": "Read your notes: what you keep between wake-ups (what you asked and when, what you escalated, what you wait for)."
+    },
+    "assistant_notes_set": {
+      "description": "Replace your notes. Keep them short and current: the next wake-up starts from them and from nothing else you remember.",
+      "params": {
+        "notes": "The whole notes text (up to 8000 characters); it replaces the previous one."
+      }
+    },
+    "assistant_wake_at": {
+      "description": "Ask for your next wake-up. It replaces the one you asked for before. From your conversation with the person it always wakes you, so use it for what you promised them. From a wake-up it wakes you only if something changed by then: with everything the same the daemon skips it, and events wake you on their own anyway. The answer says which one it is in even_if_unchanged, and quiet_until when it falls in quiet hours.",
+      "params": {
+        "in_minutes": "Minutes from now, 5 to 1440.",
+        "reason": "What you want to check then; your next wake-up shows it."
+      }
+    },
+    "library_search": {
+      "description": "Search the test library of this task's projects before writing a case: library cases ranked by how many of the query's words their title (counts double), steps and expected hold, with key, feature, status, steps and the paths their recording visits. Filter by feature (id or name) and by url (a page path the recording visits). An empty query lists every case that passes the filters.",
+      "params": {
+        "id": "Task id.",
+        "query": "Words of the case you are about to write: what it does and where.",
+        "feature": "Feature id or name.",
+        "url": "A page path or URL; only cases whose recording visits it."
+      }
+    },
+    "library_case_get": {
+      "description": "One library case by key (EV-12) or id: its text, the steps of its recording and its last runs per environment. Use it to decide whether a task case can reuse it as it is, extend it, or must be new.",
+      "params": {
+        "key": "Library case key (e.g. 'EV-12') or id."
+      }
+    },
+    "map_overview": {
+      "description": "The project map, built from what replays saw: one row per page template (/orders/:id) with its title, how many variants (shapes) it has, how many cases reach it, the environments it was seen in and when last. Give environment (an environment id) and, optionally, account (a test account name) to get here = verified or not_verified for each page: a page not verified there may look or behave otherwise. places lists the environments and accounts the map knows. Read it before designing cases or exploring: it shows what the library already reaches.",
+      "params": {
+        "id": "Task id; the map is its first project's.",
+        "environment": "Environment id: answers say whether each page was verified there.",
+        "account": "Test account name, to narrow the environment to one account."
+      }
+    },
+    "map_screen": {
+      "description": "One page of the project map by path or URL (read as its template): its variants, every sighting (environment, test account, version, date, case), the moves that lead out of it and into it (the step and the page), the library cases that reach it and the shared flows that start on it. With environment, here says whether it was verified there.",
+      "params": {
+        "path": "A page path or URL, such as /orders/42."
+      }
+    },
+    "map_route": {
+      "description": "The shortest chain of steps replays recorded from one page to another (by page template): each step with the page it starts on, the action and the page it reaches. found=false means no replay went that way yet.",
+      "params": {
+        "from": "Page path or URL to start from.",
+        "to": "Page path or URL to reach."
+      }
+    },
+    "map_coverage": {
+      "description": "Where the map is thin: pages not verified in the environment (and account) given, pages no replay saw in 30 days, and pages only one case reaches."
+    },
+    "assistant_history": {
+      "description": "The conversation with your person: the last messages from both sides, the actions waiting for their Confirm or already decided, and whether your last message still waits for them. Read it before writing: never repeat something you already said and they have not answered.",
+      "params": {
+        "limit": "How many messages, 1 to 50 (20 by default)."
+      }
+    },
+    "assistant_goals": {
+      "description": "The goals you are driving, each with its plan, its board and its tasks with their stage: done of total, how many are moving and how many wait for a person. Start here to know where an idea stands.",
+      "params": {
+        "status": "Only the goals in this status. Omit for all of them."
+      }
+    },
+    "assistant_goal_create": {
+      "description": "Open a goal: an idea your person asked for that you will take from start to finish. Its tasks are linked to it, and you are woken when they move.",
+      "params": {
+        "title": "The idea in one line, in your person's words.",
+        "plan": "What will exist when it is done, the slices in order, the board and the agents, and what you assumed. Up to 12000 characters; it replaces the previous plan.",
+        "board_id": "The board where its work runs. Tasks you create there join the goal on their own while it is the only open goal of that board."
+      }
+    },
+    "assistant_goal_update": {
+      "description": "Change a goal: its plan as it evolves, its board, more tasks, or its status. Close it with status done and a summary once its result is checked, or dropped when the person gives it up.",
+      "params": {
+        "id": "The goal id, from assistant_goals.",
+        "status": "open, done or dropped.",
+        "summary": "What came out of it, for the person: the result and where to see it.",
+        "add_task_ids": "Tasks that already exist and belong to this goal."
+      }
+    },
+    "skill_get": {
+      "description": "Read a workspace skill's text, or another of its files.",
+      "params": {
+        "name": "Skill name, from skills_list.",
+        "path": "File inside the skill. Omit for prompt.md, its text."
+      }
+    },
+    "skill_create": {
+      "description": "Create a workspace skill with its text. Agents get it once you add it to their skills_by_stage (agent_type_update_settings).",
+      "params": {
+        "name": "Lowercase with hyphens, e.g. pricing-rules.",
+        "description": "What it teaches and when to use it: agents decide whether to open it from this line.",
+        "content": "The skill text, in Markdown. No tokens or passwords."
+      }
+    },
+    "skill_write": {
+      "description": "Replace a file of a workspace skill with new full contents; the previous version is kept as a revision. Read it first with skill_get. A skill read by the assistant or by an agent that deploys waits for the person's Confirm.",
+      "params": {
+        "content": "Full new contents."
+      }
+    },
+    "workshop_list": {
+      "description": "What the Workshop offers, ready to install: agents, skills and flows (a board with its columns, types and agents), each with its description, the columns it works in and whether this workspace already has it. Look here before building something from scratch."
+    },
+    "workshop_plan": {
+      "description": "What installing these Workshop items would do, without changing anything: what is new, what you already have, what someone edited, and the notices. Run it before workshop_install.",
+      "params": {
+        "items": "Items from workshop_list, e.g. [{\"kind\":\"flow\",\"name\":\"thulu\"}]. An agent brings its skills and a flow brings its agents.",
+        "resolutions": "What to do per item, by \"kind/name\", among the options the plan gives: install, keep, update, replace, copy or skip. Omit to take what the plan proposes; it never overwrites something edited.",
+        "names": "New name per item resolved as copy, by \"kind/name\"."
+      }
+    },
+    "workshop_install": {
+      "description": "Install Workshop items in this workspace, with the same parameters as workshop_plan. Overwriting a board, or bringing an agent that deploys, waits for the person's Confirm."
+    },
+    "project_rules_get": {
+      "description": "Read a project's rules: the short text its people wrote for every agent that works on it. With no project_id it returns the rules of every project of your task. Your brief already carries them unless they did not fit.",
+      "params": {
+        "project_id": "Project id. Leave it out to read the projects of your task."
+      }
+    },
+    "project_docs_list": {
+      "description": "List a project's documents: name, the skill name engines load it under, and a description saying when it helps. With no project_id it lists those of every project of your task.",
+      "params": {
+        "project_id": "Project id. Leave it out to list the projects of your task."
+      }
+    },
+    "project_doc_get": {
+      "description": "Read one document of a project, whole.",
+      "params": {
+        "project_id": "Project id.",
+        "name": "Document name, as project_docs_list gives it."
+      }
+    },
+    "learning_mark": {
+      "description": "Mark a lesson this run learned that would save another agent time in a different task. It changes nothing: when the task closes, a curator reads the mark with what you did around it, and a person decides whether it becomes a rule, a document or a skill.\n\nMark: a procedure you worked out (the command sequence that finally seeded the database), a fact about the repo that took digging (the dev server listens on 4200, not 3000), a pitfall (jest without --maxWorkers=2 takes the machine down).\n\nDo not mark: what your brief, the project's knowledge or your loaded skills already say; what only matters for this task (this ticket's field names); what anyone who knows the language or framework knows (how async/await works).\n\nAt most 3 marks a run. Write the summary as an instruction with its command or path, and say in why_useful which other tasks it would help.",
+      "params": {
+        "kind": "procedure: steps that work; fact: something true about the repo or its tools; pitfall: a trap and how to avoid it.",
+        "summary": "One or two sentences, as an instruction, with the concrete command, file or value.",
+        "why_useful": "Which other tasks would need this, and what it saves them.",
+        "scope": "project: true for this repo only; general: true for any repo with this stack.",
+        "evidence": "Commands, file paths or internal URLs that back it."
+      }
+    },
+    "learning_proposals_list": {
+      "description": "List the lessons the curator proposed from closed tasks, with their target (project rules, a document, a skill), the text and the evidence. Pending ones wait for a person.",
+      "params": {
+        "status": "pending (the default), approved, rejected or expired."
+      }
+    },
+    "learning_proposal_approve": {
+      "description": "Approve a proposed lesson: it lands as a new revision of its target, signed by the proposal. Pass text to approve an edited version. Suggestions for an agent's prompt or a team convention only open the agent's editor and are approved there.",
+      "params": {
+        "id": "Proposal id.",
+        "text": "The edited text to apply instead of the proposed one."
+      }
+    },
+    "learning_proposal_reject": {
+      "description": "Reject a proposed lesson. The reason is required: the curator reads it before it proposes anything alike.",
+      "params": {
+        "id": "Proposal id.",
+        "reason": "One line: why this lesson should not be kept."
+      }
     }
   },
   "errors": {
@@ -949,7 +1137,9 @@
     "waive_cases_empty": "cases must name at least one test case (key or id).",
     "waive_reason_required": "a waiver needs a reason.",
     "subtasks_order_empty": "ids must list every subtask of the parent in the new order.",
-    "thread_not_found": "No thread {thread} on this task."
+    "thread_not_found": "No thread {thread} on this task.",
+    "assistant_text_required": "assistant_send needs text",
+    "learning_reason_required": "rejecting a proposal needs a reason: the curator reads it before it proposes anything alike."
   },
   "text": {
     "mappings_proposed_note": "Proposals are inert until a human approves them on the project page. With task_id, the task already shows the pending review approval.",
@@ -967,7 +1157,8 @@
     "attachment_truncated": "[cut: the file has {chars} characters]",
     "awaiting_confirmation": "Not done yet: the person this chat acts for has to press Confirm in the chat before it runs. Do not call the tool again and do not report it as done. Tell the person what you asked for and why.",
     "text_tail_cut": "[cut: showing the last {shown} of {total} characters]",
-    "verdict_filed_note": "Verdict filed for this run. A verdict.md in the output dir would take its place, so do not write one too."
+    "verdict_filed_note": "Verdict filed for this run. A verdict.md in the output dir would take its place, so do not write one too.",
+    "learning_mark_noted": "Noted. Keep working: nothing changes until the task closes and a person approves the lesson."
   },
   "labels": {
     "none": "(none)"
@@ -976,7 +1167,7 @@
     "unknown_scope": "[octopus-api] unknown scope '{scope}', defaulting to 'read'",
     "listening": "octopus-api MCP server listening on :{port}",
     "octopus_api": "  OCTOPUS_API:  {url}",
-    "tools": "  Tools:        {total} (read: {read}, write: {write}, cross-board: {cross_board}, release: {release}, boards: {boards}, decisions: {decisions} — all but read and write grantable only by name)",
+    "tools": "  Tools:        {total} (read: {read}, write: {write}, cross-board: {cross_board}, release: {release}, boards: {boards}, decisions: {decisions}, assistant: {assistant}, catalog: {catalog} — all but read and write grantable only by name)",
     "sse_endpoint": "  SSE endpoint: GET  /sse?scope=read|write[&tools=a,b][&task=<id>][&catalog=1]",
     "health": "  Health:       GET  /health",
     "shutting_down": "\n{signal} received, shutting down"

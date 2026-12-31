@@ -135,11 +135,10 @@ func (s *Store) PendingFlags(ctx context.Context, taskID string) ([]Flag, error)
 }
 
 type FlagPatch struct {
-	Status *FlagStatus `json:"status,omitempty"`
-	Label  *string     `json:"label,omitempty"`
-	// Never decoded from a request: the handler stamps it from the resolving credential.
-	ResolvedBy   *string `json:"-"`
-	ResolvedNote *string `json:"resolved_note,omitempty"`
+	Status       *FlagStatus `json:"status,omitempty"`
+	Label        *string     `json:"label,omitempty"`
+	ResolvedBy   *string     `json:"-"`
+	ResolvedNote *string     `json:"resolved_note,omitempty"`
 }
 
 func (s *Store) UpdateFlag(ctx context.Context, id string, p FlagPatch) (*Flag, error) {

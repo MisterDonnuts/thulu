@@ -21,7 +21,6 @@
   "log": {
     "drop_priority_failed": "stage-delete: drop priority {stage}: {err}",
     "move_task_failed": "stage-delete: move task {task}: {err}",
-    "read_priorities_failed": "stage-delete: read priorities: {err}",
     "add_priority_failed": "stage-create: add sandbox priorities: {err}"
   },
   "timeline": {

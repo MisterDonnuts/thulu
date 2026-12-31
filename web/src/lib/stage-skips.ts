@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { historyActor } from "./history";
 import type { Stage } from "./stages";
-import { calloutHTML, checkHTML, esc, fieldHTML } from "./ui";
+import { calloutHTML, checkHTML, esc, fieldHTML, inputHTML } from "./ui";
 
 export interface StageSkip {
   stage: string;
@@ -28,7 +28,6 @@ type SkipFlags = Pick<
   | "release_resources"
 >;
 
-// Mirrors the daemon's SkippableReason (internal/stage/skippable.go), in the same order.
 export function skippableReason(s: Partial<SkipFlags>): SkipWhy {
   if (s.initial) return "initial";
   if (s.terminal) return "terminal";
@@ -123,7 +122,6 @@ export function skipsEditable(rows: readonly SkipRow[]): boolean {
   return rows.some((r) => r.kind === "ahead" || r.kind === "passed");
 }
 
-// Must match the daemon's MaxSkipReason (runes, after trimming).
 export const MAX_SKIP_REASON = 500;
 
 const toggleName = (r: SkipRow) => (r.kind === "passed" ? `run:${r.stage}` : `skip:${r.stage}`);
@@ -165,20 +163,26 @@ function rowHTML(r: SkipRow): string {
     label: reasonLabel,
     for: reasonID(r),
     errorId: `${reasonID(r)}-error`,
-    control: `<input id="${esc(reasonID(r))}" name="${esc(reasonName(r))}" maxlength="${MAX_SKIP_REASON}" autocomplete="off" required>`,
-    cls: "skip-reason",
-    attrs: { "data-skip-reason": r.stage, hidden: true },
+    control: inputHTML({
+      attrs: {
+        id: reasonID(r),
+        name: reasonName(r),
+        maxlength: MAX_SKIP_REASON,
+        autocomplete: "off",
+        required: true,
+      },
+    }),
+    attrs: { "data-skip-reason": r.stage },
   });
   const warn = passed
     ? calloutHTML({
         tone: "warn",
         icon: "warn",
         body: t("lib.stage_skips.editor.back_warning", { stage: r.label }),
-        cls: "skip-back",
-        attrs: { "data-skip-back": r.stage, hidden: true },
+        attrs: { "data-skip-back": r.stage },
       })
     : "";
-  return `<div class="skip-row" data-skip-row="${esc(r.stage)}">${check}${field}${warn}</div>`;
+  return `<div class="skip-row" data-skip-row="${esc(r.stage)}">${check}<div class="check-nested form-stack" data-skip-more hidden>${field}${warn}</div></div>`;
 }
 
 export function skipEditorHTML(rows: readonly SkipRow[]): string {
@@ -193,11 +197,9 @@ export function bindSkipEditor(root: HTMLElement): void {
     const row = input.closest<HTMLElement>("[data-skip-row]");
     if (!row) return;
     const changed = input.checked !== input.defaultChecked;
-    const field = row.querySelector<HTMLElement>("[data-skip-reason]");
-    if (field) field.hidden = !changed;
-    const back = row.querySelector<HTMLElement>("[data-skip-back]");
-    if (back) back.hidden = !changed;
-    if (changed) field?.querySelector<HTMLInputElement>("input")?.focus();
+    const more = row.querySelector<HTMLElement>("[data-skip-more]");
+    if (more) more.hidden = !changed;
+    if (changed) more?.querySelector<HTMLInputElement>("input")?.focus();
   });
 }
 

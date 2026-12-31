@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { cardClasses, cardHTML, cardTags } from "./card";
 
 describe("cardClasses", () => {
+  it("rings a card that waits for somebody", () => {
+    expect(cardClasses({ waiting: true })).toBe("card card-waiting");
+  });
+
   it("writes card, then link, reveal, dashed, off and the extras", () => {
     expect(cardClasses()).toBe("card");
     expect(cardClasses({ reveal: "always" })).toBe("card");

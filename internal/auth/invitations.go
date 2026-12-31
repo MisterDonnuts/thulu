@@ -15,8 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// An invitation never bypasses the signup allowlist; it only decides where the person lands.
-
 func invitationMigrations() []migrate.Migration {
 	return []migrate.Migration{
 		{ID: 29, SQL: `CREATE TABLE IF NOT EXISTS workspace_invitations (
@@ -123,8 +121,6 @@ type AcceptedInvitation struct {
 	Role        Role
 }
 
-// email must be provider-verified and belong to userID, or anyone could claim another person's
-// invitations.
 func (s *UserStore) AcceptInvitations(ctx context.Context, userID, email string) ([]AcceptedInvitation, error) {
 	accepted, _, err := s.AcceptInvitationsWithin(ctx, userID, email, nil)
 	return accepted, err
@@ -197,8 +193,6 @@ func (s *UserStore) takeInvitation(ctx context.Context, tx *sql.Tx, userID strin
 	return AcceptedInvitation{WorkspaceID: p.WorkspaceID, Role: role}, true, s.dropInvitation(ctx, tx, p.id)
 }
 
-// Locks the workspace row so two people accepting the last place at once cannot both get in.
-// Someone who is already a member never counts as one more.
 func (s *UserStore) workspaceFull(ctx context.Context, tx *sql.Tx, workspaceID, userID string, limit int) (bool, error) {
 	var locked string
 	if err := tx.QueryRowContext(ctx, s.rb(`SELECT id FROM workspaces WHERE id = ? FOR UPDATE`),
@@ -454,8 +448,6 @@ func (s *UserStore) GetInvitationPreview(ctx context.Context, id string) (*Invit
 	return &p, nil
 }
 
-// Public: relies on the rate limit in RegisterRoutes and 64-bit random ids. Unknown and used ids
-// get the same 404.
 func (h *Handler) handleInvitationPreview(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.URL.Query().Get("id"))
 	if id == "" {

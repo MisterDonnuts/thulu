@@ -16,8 +16,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Stores are unscoped; workspace enforcement lives here. Claims bind the caller to their workspace
-// even in dev mode; only credential-less dev mode is unrestricted.
 func (s *Server) callerWorkspace(r *http.Request) (wid string, unrestricted bool) {
 	ctx := r.Context()
 	if auth.IsAPIKeyAuthed(ctx) {
@@ -44,8 +42,6 @@ func workspaceVisible(resourceWID, wid string, unrestricted bool) bool {
 	return unrestricted || (resourceWID != "" && resourceWID == wid)
 }
 
-// A run's key is never admin here, a delegated chat's included. Workspace routes read the role
-// through auth.RequireRole, which lets a delegated chat act as admin.
 func callerIsAdmin(r *http.Request) bool {
 	ctx := r.Context()
 	if auth.IsAPIKeyAuthed(ctx) {
@@ -72,7 +68,6 @@ func (s *Server) callerIsOperator(r *http.Request) bool {
 	return op != "" && op == wid && callerIsAdmin(r)
 }
 
-// Role admin is not a boundary on install-wide surfaces: every workspace has an admin.
 func (s *Server) requireOperator(w http.ResponseWriter, r *http.Request, what, verb string) bool {
 	if s.callerIsOperator(r) {
 		return true
@@ -83,8 +78,6 @@ func (s *Server) requireOperator(w http.ResponseWriter, r *http.Request, what, v
 	return false
 }
 
-// Fetch errors and scope misses both answer 404 so restricted callers can't probe other tenants'
-// resources.
 func forCaller[T any](s *Server, w http.ResponseWriter, r *http.Request,
 	fetch func() (T, error),
 	resourceWID func(T) string,
@@ -117,7 +110,6 @@ func (s *Server) projectForCaller(w http.ResponseWriter, r *http.Request, id str
 		})
 }
 
-// A personal chat someone else opened answers 404 like a missing one, admins included.
 func (s *Server) chatForCaller(w http.ResponseWriter, r *http.Request, id string) (*chat.Chat, bool) {
 	notFound := func(error) error { return apperr.NotFound("api.scope.errors.chat_not_found", "id", id) }
 	c, ok := forCaller(s, w, r,
@@ -172,8 +164,6 @@ func (s *Server) fetchTaskForCaller(
 
 const defaultWorkspaceID = stagepkg.FallbackWorkspaceID
 
-// Only unrestricted callers get the floor; flooring a restricted caller would hand it the sole
-// workspace's credentials and keys.
 func (s *Server) requestWorkspace(r *http.Request) (string, bool) {
 	wid, unrestricted := s.callerWorkspace(r)
 	if wid != "" {
@@ -193,9 +183,6 @@ func (s *Server) workspaceIDFromRequest(w http.ResponseWriter, r *http.Request) 
 	return wid, ok
 }
 
-// Go half of stage.ownerlessWorkspace; change both together.
-// Uncached on purpose: a stale "only one" keeps writing into the first workspace after a second
-// appears.
 func (s *Server) soleWorkspaceID(ctx context.Context) string {
 	if s.authStore == nil {
 		return ""
@@ -241,9 +228,6 @@ func (s *Server) targetWorkspace(w http.ResponseWriter, r *http.Request) (string
 	return s.unrestrictedWorkspace(r.Context()), true
 }
 
-// "" hides the task and makes the K8s launcher request namespace "tenant-"; never fall back to
-// defaultWorkspaceID either.
-// Only a named board counts: resolveTaskBoard's fallback can be the install's "default" board.
 func (s *Server) newTaskWorkspace(w http.ResponseWriter, r *http.Request, projectIDs []string, namedBoard string) (string, bool) {
 	wid, decided, ok := s.callerOwnedWorkspace(w, r)
 	if !ok {

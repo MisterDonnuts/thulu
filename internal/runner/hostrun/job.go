@@ -28,36 +28,29 @@ import (
 )
 
 type job struct {
-	r         *Runner
-	spec      *runner.JobSpec
-	every     time.Duration
-	root      string
-	wts       map[string]string
-	readOnly  []string
-	checkouts []checkoutState
-	gitEnv    []string
-	unlock    func()
-	// A clone holds work found nowhere else, so the job's folder stays for the next start to save.
-	keep    bool
-	tools   runTools
-	starts  map[string]string
-	tracker *runTracker
-	// What was still running after killRun gave up. The run's folder and record stay while it is not
-	// empty, for the next sweep.
+	r            *Runner
+	spec         *runner.JobSpec
+	every        time.Duration
+	root         string
+	wts          map[string]string
+	readOnly     []string
+	checkouts    []checkoutState
+	gitEnv       []string
+	unlock       func()
+	keep         bool
+	tools        runTools
+	starts       map[string]string
+	tracker      *runTracker
 	survivors    []procInfo
 	leftWarnings []string
 	lease        time.Duration
-	// When the run must be over by the wall clock (runLimit). The heartbeat checks it too: a timer
-	// does not count the time the machine slept.
-	deadline   time.Time
-	trackerRef atomic.Pointer[runTracker]
-	memLimit   int64
-	memRef     atomic.Pointer[memWatch]
-	memStop    *memStop
+	deadline     time.Time
+	trackerRef   atomic.Pointer[runTracker]
+	memLimit     int64
+	memRef       atomic.Pointer[memWatch]
+	memStop      *memStop
 }
 
-// The runner stops a run this long after the daemon's limit: the daemon's own stop, which says why on
-// the task, normally comes first.
 var deadlineMargin = 2 * time.Minute
 
 var (
@@ -79,11 +72,8 @@ func (j *job) execute(ctx context.Context) {
 	spec := j.spec
 	log.Printf("[runner] %s", i18n.Log("hostrun.log.job_started", "job", spec.ID, "task", spec.TaskID,
 		"stage", spec.Stage, "agent", spec.AgentName))
-	// The report must outlive a Ctrl-C: the daemon has to hear how the run ended.
 	reportCtx := context.WithoutCancel(ctx)
 	runnerCtx := ctx
-	// The lease covers the whole job, from the claim to after Finish: fetching, pushing and uploading
-	// can outlast it too. A cancel from the daemon stops whatever the job is doing.
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 	ctx, endTimer := j.withDeadline(ctx)
@@ -102,7 +92,6 @@ func (j *job) execute(ctx context.Context) {
 		<-beating
 		j.cleanup(reportCtx)
 	}()
-	// Started before prepare: a message sent while the code is fetched waits in the queue.
 	steerCtx, endSteer := context.WithCancel(ctx)
 	defer endSteer()
 	if spec.Env[runner.SteerEnabledEnv] == "1" {
@@ -139,7 +128,6 @@ func (j *job) execute(ctx context.Context) {
 		res.Error = joinErr(res.Error, apperr.Text(perr))
 		_, _ = fmt.Fprintf(ship, "[runner] %s\n", apperr.Text(perr))
 	}
-	// After the commit: the daemon compares what the run left on the branch.
 	res.TestFiles = j.testFiles(reportCtx)
 	res.Heads = j.heads(reportCtx)
 	changed := j.checkoutChanges(reportCtx)
@@ -147,15 +135,12 @@ func (j *job) execute(ctx context.Context) {
 	for _, w := range changed {
 		_, _ = fmt.Fprintf(ship, "[runner] %s\n", w)
 	}
-	// While the job is still held: the daemon takes a snapshot only from the runner running the job.
 	for _, w := range j.diffSnapshots(reportCtx) {
 		res.Warnings = append(res.Warnings, w)
 		_, _ = fmt.Fprintf(ship, "[runner] %s\n", w)
 	}
 }
 
-// Used when the job carries no limit. The run's key lives 24 hours (settings.MaxRunMinutesCeiling),
-// so nothing a run does can succeed after it.
 var fallbackDeadline = 24 * time.Hour
 
 func (j *job) runLimit() time.Duration {
@@ -167,7 +152,6 @@ func (j *job) runLimit() time.Duration {
 
 func (j *job) withDeadline(ctx context.Context) (context.Context, context.CancelFunc) {
 	limit := j.runLimit()
-	// Round(0): the wall clock, which keeps counting while the machine sleeps.
 	j.deadline = time.Now().Round(0).Add(limit)
 	return context.WithTimeoutCause(ctx, limit, errDeadline)
 }
@@ -187,8 +171,6 @@ func (j *job) finish(ctx context.Context, stopping bool, ship *logShipper, res *
 			"count", len(j.survivors), "pids", survivorList(j.survivors)))
 	}
 	res.Warnings = append(res.Warnings, j.leftWarnings...)
-	// A runner on its way out (launchd and systemd give it 60 s) or a daemon that stopped answering
-	// get one short try; what does not reach the daemon waits in the mirror.
 	quick := stopping || res.StopReason == runner.StopDaemonLost
 	ship.close(quick)
 	j.report(context.WithoutCancel(ctx), *res, quick)
@@ -302,8 +284,6 @@ func checkProject(ctx context.Context, p runner.JobProject, checkout, repo, orig
 
 func (j *job) projectWorktree(ctx context.Context, p runner.JobProject, repo, checkout, name string) (string, error) {
 	if j.spec.ReadOnly {
-		// Per job: a chat's folder outlives its turns, and a worktree a crash left registered at a
-		// path blocks that path.
 		wt := filepath.Join(j.root, "ro", j.spec.ID, name)
 		if err := readOnlyWorktree(ctx, repo, wt, p.Branch, p.DefaultBranch); err != nil {
 			return "", err
@@ -340,7 +320,6 @@ func (j *job) checkoutChanges(ctx context.Context) []string {
 	return out
 }
 
-// Lays the runtime out the way the agent images bake it; keep the renames in step with the images.
 func writeRuntime(root string) error {
 	err := fs.WalkDir(images.Runtime, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || strings.HasSuffix(p, ".test.js") {
@@ -369,8 +348,6 @@ func writeRuntime(root string) error {
 	return apperr.Wrap(err, "hostrun.errors.runtime_copy", "path", root)
 }
 
-// The job's env names the daemon by the URL containers use; rewrite it to the address this runner
-// reaches it by.
 func (j *job) env() []string {
 	m := loginEnv(j.spec.Env["ENGINE"])
 	delete(m, engine.LLMSourceEnv)
@@ -384,12 +361,8 @@ func (j *job) env() []string {
 	}
 	tmp := filepath.Join(j.root, "tmp")
 	m["OCTOPUS_ROOT"] = j.root
-	// A chat turn's own job id, not the chat's: each turn's processes end with the turn.
 	m[runner.RunIDEnv] = j.spec.ID
 	m["OCTOPUS_TMP"] = tmp
-	// TMPDIR for most tools, TMP and TEMP for those that read only them, java.io.tmpdir for the JVM
-	// (Gradle, Android builds), which reads none of them. Claude Code keeps its own folder in /tmp
-	// whatever these say; removeSession clears it.
 	m["TMPDIR"], m["TMP"], m["TEMP"] = tmp, tmp, tmp
 	m["JAVA_TOOL_OPTIONS"] = withJavaTmp(m["JAVA_TOOL_OPTIONS"], tmp)
 	m[runner.HostRunEnv] = "1"
@@ -412,8 +385,6 @@ func (j *job) env() []string {
 	return envList(m)
 }
 
-// withJavaTmp adds the run's temp folder to JAVA_TOOL_OPTIONS after what it already holds: the JVM
-// takes the last -D of a name, so the run's folder wins over one the machine sets.
 func withJavaTmp(opts, tmp string) string {
 	flag := "-Djava.io.tmpdir=" + tmp
 	if strings.ContainsAny(tmp, " \t") {
@@ -446,21 +417,17 @@ func (j *job) run(ctx context.Context, stdout, stderr io.Writer) (int, error) {
 		scope = newRunScope(j.spec.ID)
 		name, args = scope.command(bash, entry, j.memLimit)
 	}
-	// G204: the runner's own runtime, or the script its operator named.
 	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // see above
 	cmd.Dir = j.root
 	cmd.Env = j.env()
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	setProcessGroup(cmd)
 	var canceled atomic.Bool
-	// The default Cancel kills bash alone; the engine and the tools it started are in bash's
-	// process group. TERM lets them stop; killRun below kills whatever did not.
 	cmd.Cancel = func() error {
 		canceled.Store(true)
 		terminate(cmd)
 		return nil
 	}
-	// A child that keeps the output pipe would otherwise hold Wait, and the job, forever.
 	cmd.WaitDelay = killGrace
 	outside := watchOutside(ctx, j.spec.ID, j.root, slices.Collect(maps.Values(j.wts)))
 	if err := cmd.Start(); err != nil {
@@ -474,13 +441,9 @@ func (j *job) run(ctx context.Context, stdout, stderr io.Writer) (int, error) {
 	}
 	mem := j.watchMemory(ctx, scope, stderr)
 	err := cmd.Wait()
-	// A kill the watcher started finishes before the runner looks for what is left.
 	mem.stop()
-	// Before scope.kill, which drops the failed unit that says the kernel stopped it.
 	mem.noteKernelKill(context.WithoutCancel(ctx))
 	j.memRef.Store(nil)
-	// Every way out passes here, before the report: what the run started ends with it, whether it
-	// stayed in bash's group or not.
 	j.tracker.halt()
 	cwds, commands := j.memberCwds(context.WithoutCancel(ctx))
 	j.survivors = killRun(context.WithoutCancel(ctx), j.tracker, stderr)
@@ -499,7 +462,6 @@ func (j *job) run(ctx context.Context, stdout, stderr io.Writer) (int, error) {
 	if canceled.Load() {
 		return runner.ExitCanceled, nil
 	}
-	// bash exited 0 but a child kept the pipe past WaitDelay.
 	if errors.Is(err, exec.ErrWaitDelay) {
 		return 0, nil
 	}
@@ -567,9 +529,6 @@ func (j *job) heartbeat(ctx context.Context, stop context.CancelCauseFunc) {
 	}
 }
 
-// A starting daemon gives every running job a fresh lease (runner.Store.AdoptRunning), so a restart
-// slower than the lease must not cost the run. A daemon that stayed up answers job_not_held, which
-// stops the run at once.
 var daemonRestartGrace = 5 * time.Minute
 
 type leaseState struct {
@@ -607,9 +566,6 @@ func (j *job) beat(ctx context.Context, l *leaseState) (bool, error) {
 	return true, errDaemonLost
 }
 
-// Commit even after a failed run so the work stays on the branch; push a folder's branch only after a
-// clean run. A project from the daemon goes back after every run, or the machine keeps its work until
-// it can (sendResult).
 func (j *job) afterRun(ctx context.Context, code int) ([]runner.PushedBranch, error) {
 	if j.spec.ReadOnly {
 		return nil, nil
@@ -639,7 +595,6 @@ func (j *job) afterRun(ctx context.Context, code int) ([]runner.PushedBranch, er
 }
 
 func (j *job) saveProject(ctx context.Context, p runner.JobProject, wt, msg string, push bool) (*runner.PushedBranch, error) {
-	// A Thulu project's clone goes with the job, so its HEAD is saved wherever the agent left it.
 	if ok, head := onTaskBranch(ctx, wt, p.Branch); !ok && !p.FromDaemon() {
 		return nil, apperr.Precondition("hostrun.errors.left_branch", "project", p.Name, "branch", p.Branch, "head", head)
 	}
@@ -712,8 +667,6 @@ func (j *job) report(ctx context.Context, res runner.FinishRequest, quick bool) 
 			return oerr
 		}), "outputs", j.spec.ID)
 		logx.Warn(err, "hostrun.log.report_gave_up", "what", "outputs", "job", j.spec.ID)
-		// The daemon reads the run's verdict from its outputs: it must know when they did not all
-		// arrive, or it blames the agent for a verdict the upload lost.
 		res.OutputsSkipped = skipped
 		if err != nil {
 			res.OutputsError = apperr.Text(err)
@@ -721,8 +674,6 @@ func (j *job) report(ctx context.Context, res runner.FinishRequest, quick bool) 
 		for _, s := range skipped {
 			log.Printf("[runner] %s", i18n.Log("hostrun.log.output_skipped", "job", j.spec.ID, "path", s.Path, "size", s.Size))
 		}
-		// A turn's answer travels in its outputs: without them the turn has none, whatever the engine
-		// exited with.
 		if err != nil && j.spec.ChatTurn() {
 			res.ExitCode = runner.ExitLost
 			res.Error = joinErr(res.Error, apperr.Text(apperr.Wrap(err, "hostrun.errors.turn_outputs")))
@@ -765,7 +716,6 @@ func (j *job) cleanup(ctx context.Context) {
 		j.dropRecord()
 		return
 	}
-	// Something of the run still runs: its folder, pid file and record stay for the next sweep.
 	if len(j.survivors) > 0 {
 		log.Printf("[runner] %s", i18n.Log("hostrun.log.run_kept_alive", "job", j.spec.ID, "path", j.root, "count", len(j.survivors)))
 		return
@@ -782,8 +732,6 @@ func (j *job) cleanup(ctx context.Context) {
 	j.dropRecord()
 }
 
-// After a removal, wait this long and look again: a process of the run that outlived the kill (or one
-// it missed) writes in its TMPDIR and brings the folder back.
 var recheckAfter = time.Second
 
 func (j *job) removedAgain(ctx context.Context) {
@@ -812,10 +760,8 @@ func (j *job) dropRecord() {
 	}
 }
 
-// Claude Code replaces these characters with "-" in its project directory names.
 var nonAlnum = regexp.MustCompile(`[^A-Za-z0-9]`)
 
-// Must match claude_projects_dir in images/snippets/engines/claude-code.sh.
 func claudeProjectsDir(dir string) string {
 	conf := os.Getenv("CLAUDE_CONFIG_DIR")
 	if conf == "" {

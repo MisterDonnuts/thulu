@@ -1,5 +1,3 @@
-// menuHTML() and menuItemHTML() must emit the same markup as Menu.astro and MenuItem.astro.
-
 import { dotHTML } from "./badge";
 import { attrsHTML, esc, type Attrs } from "./dom";
 import { icoSvg } from "./icon";
@@ -270,8 +268,6 @@ export function menuPosition(
   return { left, top };
 }
 
-// A transformed ancestor (the task drawer slides in with one) moves where fixed (0, 0) lands,
-// so the box is measured at 0,0 first and that offset subtracted.
 export function floatAt(el: HTMLElement, anchor: Rect, align: MenuAlign = "end"): void {
   el.style.setProperty("--float-x", "0px");
   el.style.setProperty("--float-y", "0px");
@@ -285,8 +281,6 @@ export function floatAt(el: HTMLElement, anchor: Rect, align: MenuAlign = "end")
 
 let openLayer: { el: HTMLElement; dismiss: (restore: boolean) => void } | null = null;
 
-// Escape is caught in the capture phase and stopped, so a drawer or modal under the popover stays
-// open.
 export function dismissLayer(
   el: HTMLElement,
   anchor: HTMLElement | null,
@@ -387,8 +381,6 @@ export function menuKeyOf(e: Pick<KeyboardEvent, "key">): string {
 }
 
 export interface BindMenuOptions {
-  // The menu closes (focus back on the trigger) before onSelect runs, so a dialog the item opens
-  // can take the focus.
   onSelect?: (item: HTMLElement, e: Event) => void;
   onOpen?: () => void;
   onClose?: () => void;

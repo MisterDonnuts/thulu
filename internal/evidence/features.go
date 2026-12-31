@@ -88,7 +88,6 @@ func (s *Store) GetFeature(ctx context.Context, ws, id string) (*Feature, error)
 	return &f, nil
 }
 
-// An API key only proposes a feature; a person's is active at once.
 func (s *Store) CreateFeature(ctx context.Context, ws, author string, in Feature, byPerson bool) (*Feature, error) {
 	id, err := s.insertFeature(ctx, s.db, ws, author, in, byPerson)
 	if err != nil {

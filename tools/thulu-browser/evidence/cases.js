@@ -2,8 +2,6 @@ import { t } from "../i18n.js";
 import { listTestCases, recordTestCaseRun } from "../lib/octopus.js";
 import { judgedRun } from "./report.js";
 
-// The daemon refuses an observed longer than this (task.MaxObservedRunes): it is
-// one line, and the detail goes in note.
 export const OBSERVED_MAX = 280;
 
 function observedAndNote(text) {
@@ -17,9 +15,6 @@ function verdictOf({ failed, unreached }) {
   return unreached ? "blocked" : "pass";
 }
 
-/**
- * @returns {"pass"|"fail"|"blocked"}
- */
 export function runVerdict(runs) {
   const run = judgedRun(runs);
   const checked = new Set(run.verdicts.map((v) => v.step));
@@ -31,9 +26,6 @@ export function runVerdict(runs) {
   });
 }
 
-/**
- * @returns {{ key: string, verdict: "pass"|"fail"|"blocked", observed: string, note?: string }[]}
- */
 export function caseVerdicts(runs) {
   const run = judgedRun(runs);
   const byCase = new Map();
@@ -60,10 +52,6 @@ export function caseVerdicts(runs) {
   });
 }
 
-/**
- * @param {{ video?: string, take?: string, report?: string, captures: string[] }} ids  attachment and report ids
- * @returns {Promise<{ recorded: { key: string, verdict: string }[], unknown: string[], error?: string }>}
- */
 export async function recordCaseRuns(taskId, runs, ids) {
   const out = { recorded: [], unknown: [] };
   const cases = caseVerdicts(runs);

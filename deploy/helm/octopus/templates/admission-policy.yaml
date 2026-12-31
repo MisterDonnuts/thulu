@@ -6,10 +6,6 @@
 {{- $tenantSecretsRole := include "octopus.tenantSecretsRole" . -}}
 {{- $build := include "octopus.imageBuild.enabled" . -}}
 {{- $builderNS := include "octopus.imageBuild.namespace" . -}}
-# Fences the daemon's cluster-wide ClusterRole (rbac.yaml); matches only the daemon's
-# ServiceAccount. Needs Kubernetes >= 1.30.
-# tenant- is the prefix ee/kuberuntime hardcodes; namespace deletes need both
-# thulu.dev/plane=data and thulu.dev/tenant.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -44,8 +40,6 @@ spec:
           : request.namespace
     - name: nsAllowed
       expression: {{ printf "variables.targetNS.startsWith('tenant-') || variables.targetNS == '%s'" $sandboxNS | quote }}
-    # The build context of an agent image Job (image-build.yaml); the Job itself is checked by the
-    # daemon-builds policy below.
     - name: buildContext
       expression: {{ if $build }}{{ printf "variables.targetNS == '%s' && request.resource.resource == 'configmaps' && request.operation != 'UPDATE'" $builderNS | quote }}{{ else }}"false"{{ end }}
   validations:
@@ -88,8 +82,6 @@ spec:
   policyName: {{ include "octopus.fullname" . }}-daemon-scope
   validationActions: [Deny, Audit]
 ---
-# RBAC bind limits the role; this pins the subject so a compromised daemon cannot grant
-# tenant-secrets to another identity.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -130,9 +122,6 @@ spec:
   policyName: {{ include "octopus.fullname" . }}-daemon-rolebindings
   validationActions: [Deny, Audit]
 ---
-# A daemon pod may read only its own Secret <pod name>-env (ee/kuberuntime EnvSecretName), via
-# env secretKeyRef.
-# Relies on the daemon never using generateName, so metadata.name is known at admission.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -209,10 +198,6 @@ spec:
   validationActions: [Deny, Audit]
 {{- if $build }}
 ---
-# Agent image builds run in a PSA-privileged namespace, so a Job the daemon writes there could
-# otherwise mount the node. This holds every such Job to the shape ee/kuberuntime/imagebuild_job.go
-# writes: one container running the pinned BuildKit image, no host namespaces or host paths, no
-# privileged container, no Secret but the registry credentials, no ServiceAccount token.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:

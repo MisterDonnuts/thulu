@@ -5,17 +5,13 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A type only removes stages, never changes their flags, so terminality stays per board: the SQL
-// predicate in internal/task/deps.go must never need to know about types.
-
 const (
 	MaxBoardTypes = 16
 )
 
 type TaskTypeInfo struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-	// Injected into markup as <use href="#i-tt-<icon>">; must stay validated against TaskTypeIcons.
+	ID          string                 `json:"id"`
+	Label       string                 `json:"label"`
 	Icon        string                 `json:"icon,omitempty"`
 	Color       string                 `json:"color,omitempty"`
 	WorkspaceID string                 `json:"workspace_id,omitempty"`

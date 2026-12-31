@@ -5,9 +5,6 @@ RUN echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
 ARG NPM_CONFIG_FETCH_RETRIES=5
 ARG NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=120000
 
-# No USER: `apt-get install` via exec needs root; the daemon drops to 1000:1000 in
-# rootless mode (internal/sandbox/docker.go). npm is upgraded: Node 22's bundled
-# npm vendors a `tar` with a CRITICAL advisory.
 ARG NPM_VERSION=11.20.0
 ARG TINI_VERSION=0.19.0
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -29,7 +26,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && npm cache clean --force \
  && rm -rf /root/.npm /tmp/*
 
-# Same mise install and cache hook as images/sandbox; keep the two blocks in sync.
 ARG MISE_VERSION=2026.10.3
 ARG MISE_SHA256_AMD64=8d48bc510b7d844fad0bc7156c0855c2a1e7230c51e498a7f6b63b021f8b57c5
 ARG MISE_SHA256_ARM64=357260e28904569a6e7124d33b65cef6d043846c07bb8f4906ddf22cc353d61d
@@ -65,7 +61,6 @@ RUN printf '%s\n' \
  && mkdir -p /cache/npm /cache/go/mod /cache/go/build /cache/pip /cache/mise /cache/snapshots \
  && chown -R 1000:1000 /cache
 
-# thulu-gates uses Node built-ins only; images/sandbox copies the same files.
 COPY thulu-gates/package.json /opt/thulu-gates/package.json
 COPY thulu-gates/bin /opt/thulu-gates/bin
 COPY thulu-gates/lib /opt/thulu-gates/lib
@@ -77,8 +72,5 @@ RUN chmod 0755 /opt/thulu-gates/bin/thulu-gates.js \
 RUN mkdir -p /workspace
 WORKDIR /workspace
 
-# The daemon sets `sleep infinity` as the command and never an entrypoint
-# (internal/sandbox/docker.go), so tini stays PID 1 and reaps.
-# No -s: internal/dockerx/init.go adds no Docker init for images starting with tini.
 ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
 CMD ["sleep", "infinity"]

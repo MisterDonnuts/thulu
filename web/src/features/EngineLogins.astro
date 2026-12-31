@@ -1,0 +1,31 @@
+---
+import Field from "../components/Field.astro";
+import FormError from "../components/FormError.astro";
+import Input from "../components/Input.astro";
+import Modal from "../components/Modal.astro";
+import { t } from "../i18n";
+---
+
+<Modal
+  id="el-modal"
+  title={t("settings.engine_login.modal.title", { engine: "" })}
+  icon="lock"
+  size="sm"
+  cancel
+  primary={{
+    label: t("settings.engine_login.modal.submit"),
+    id: "el-submit",
+    type: "submit",
+    form: "el-form",
+  }}
+>
+  <form id="el-form" class="form-stack" novalidate>
+    <div id="el-steps" aria-live="polite"></div>
+    <div id="el-code-field" hidden>
+      <Field label={t("settings.engine_login.modal.code")} for="el-code">
+        <Input id="el-code" autocomplete="off" spellcheck="false" autocapitalize="off" disabled />
+      </Field>
+    </div>
+    <FormError id="el-error" />
+  </form>
+</Modal>

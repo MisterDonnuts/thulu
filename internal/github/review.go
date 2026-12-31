@@ -22,8 +22,7 @@ type MergeReq struct {
 	Method        string
 	CommitTitle   string
 	CommitMessage string
-	// SHA makes GitHub refuse the merge if the head moved since the person confirmed.
-	SHA string
+	SHA           string
 }
 
 type MergeResp struct {
@@ -155,7 +154,6 @@ func callLimit(ctx context.Context, token, method, endpoint string, payload, out
 	return nil
 }
 
-// GitHub answers 405 for not mergeable and 409 for a moved head; both are conflicts.
 func apiError(status int, body []byte) error {
 	var apiErr struct {
 		Message string `json:"message"`

@@ -71,3 +71,49 @@ describe("ChatComposer sendMode steer", () => {
     expect(c.form.querySelector('[data-cx="send-menu"]')).not.toBeNull();
   });
 });
+
+describe("ChatComposer text", () => {
+  it("keeps what was typed while the message was on its way", async () => {
+    let done = (_ok: boolean): void => undefined;
+    const onInput = vi.fn();
+    const { c } = make({ onInput, onSubmit: () => new Promise((r) => (done = r)) });
+    await enter(c, "first");
+    const input = c.form.querySelector("textarea") as HTMLTextAreaElement;
+    input.value = "first and second";
+    done(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(c.value).toBe("and second");
+    expect(onInput).toHaveBeenLastCalledWith("and second");
+  });
+
+  it("leaves only what was added in the draft when it goes with a message on its way", async () => {
+    const onInput = vi.fn();
+    const { c } = make({ onInput, onSubmit: () => new Promise(() => undefined) });
+    await enter(c, "first");
+    expect(onInput).not.toHaveBeenCalledWith("");
+    c.value = "first and second";
+    c.destroy();
+    expect(onInput).toHaveBeenLastCalledWith("and second");
+  });
+
+  it("says nothing of the draft once gone", async () => {
+    for (const ok of [true, false]) {
+      let done = (_ok: boolean): void => undefined;
+      const onInput = vi.fn();
+      const { c } = make({ onInput, onSubmit: () => new Promise((r) => (done = r)) });
+      await enter(c, "first");
+      c.destroy();
+      onInput.mockClear();
+      done(ok);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(onInput).not.toHaveBeenCalled();
+    }
+  });
+
+  it("tells about a text put in by a suggestion as if it was typed", () => {
+    const onInput = vi.fn();
+    const { c } = make({ onInput });
+    c.value = "What needs me?";
+    expect(onInput).toHaveBeenCalledWith("What needs me?");
+  });
+});

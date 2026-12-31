@@ -77,10 +77,8 @@ func (e *Engine) Execute(ctx context.Context, a *Automation, f Firing) (*Run, er
 		depth:      ChainDepthOf(f.Payload),
 		ctx: map[string]any{
 			"trigger": map[string]any{
-				"kind":     kind,
-				"fired_at": firedAt.Format(time.RFC3339),
-				// Firing time, not now: a run starting at 23:59:59 must not reach the next day's
-				// fingerprint card.
+				"kind":       kind,
+				"fired_at":   firedAt.Format(time.RFC3339),
 				"fired_date": firedAt.Format(time.DateOnly),
 				"payload":    f.Payload,
 			},

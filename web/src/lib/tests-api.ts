@@ -9,12 +9,11 @@ export type CaseStatus =
 export type RunStatus = "queued" | "running" | "pass" | "fail" | "blocked" | "error" | "canceled";
 export type BatchStatus = "queued" | "running" | "done" | "canceled" | "error";
 export type BatchTrigger =
-  "manual" | "schedule" | "deploy" | "api" | "recording" | "agent" | "candidate";
+  "manual" | "schedule" | "deploy" | "api" | "recording" | "agent" | "candidate" | "library";
 export type Priority = "low" | "medium" | "high" | "critical";
 export type TaskVerdict = "pass" | "fail" | "blocked" | "waived";
 
 export type CollectionMode = "pick" | "all";
-/** The API refuses `task`: it is reserved. */
 export type CollectionTrigger = "deploy" | "schedule" | "manual";
 export type OnFail = "task" | "warn";
 export type PresetDays = "daily" | "weekdays" | "mondays";
@@ -31,6 +30,7 @@ export type CandidateReasonCode =
   | "main_not_run"
   | "main_pending"
   | "same_as_library"
+  | "extends_library"
   | "same_as_candidate"
   | "pair_same_steps"
   | "no_recording";
@@ -48,8 +48,6 @@ export type AttentionKind = "case_failing" | "candidates" | "flaky" | "closed_un
 export type TodoKind =
   "critical_feature_without_cases" | "task_closed_untested" | "candidates_pending";
 
-// Server catalog keys (internal/i18n), not web ones: built from parts so the web i18n guard does not
-// look for them in the dashboard catalog.
 const storeErr = <N extends string>(name: N) => `evidence.errors.${name}` as const;
 
 export const ERR = {
@@ -317,6 +315,7 @@ export interface Environment {
   is_production: boolean;
   allowed_hosts: string[] | null;
   secret_names: string[] | null;
+  accounts?: Array<{ id: string; name: string; secret_names: string[] }>;
   schedule: string;
   schedule_tz: string;
   on_deploy: boolean;
@@ -497,6 +496,7 @@ export interface StepCheck {
   measured: boolean;
   metric: string;
   value: number | null;
+  take_step?: number;
 }
 
 export interface StepView {
@@ -510,6 +510,7 @@ export interface StepView {
   ran: boolean;
   error: string;
   checks: StepCheck[];
+  take_steps?: number[];
 }
 
 export interface Finding {
@@ -648,7 +649,6 @@ export interface Collection {
   id: string;
   project_id: string;
   name: string;
-  /** Send it back on save: optimistic lock. */
   version: number;
   position: number;
   mode: CollectionMode;
@@ -859,6 +859,7 @@ export interface TaskLibraryLink {
   candidate_state: CandidateState | "";
   suggestion: CandidateSuggestion | "";
   library_case: KeyRef | null;
+  reuse?: "library" | "extend";
 }
 
 export interface TaskLibraryLinks {
@@ -900,7 +901,6 @@ export function getLibrary(
 
 const CASE_PAGE_STATES = "library,candidate,draft,archived";
 
-/** The case list searches by substring: EV-1 also finds EV-10, which is not EV-1. */
 export function caseKeyListed(cases: ReadonlyArray<{ key: string }> | null, key: string): boolean {
   return (cases ?? []).some((c) => c.key === key);
 }

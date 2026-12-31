@@ -7,8 +7,9 @@ import {
   agentGaps,
   agentOptionLabel,
   canActOnBoards,
-  ChatDrafts,
   chatTimeline,
+  isAssistantChat,
+  isListedChat,
   isMentionBrief,
   previewText,
   replyTools,
@@ -108,6 +109,12 @@ describe("actionStateText", () => {
     );
   });
 
+  it("says when the person's automatic confirmation ran it", () => {
+    expect(actionStateText(action({ decided_by: "auto" }), false)).toBe(
+      t("chat.actions.confirmed_auto"),
+    );
+  });
+
   it("says you when decided_by signs the viewer, the dev-mode operator included", () => {
     const ana = { name: "Ana", email: "ana@x.test" };
     expect(actionStateText(action(), false, ana)).toBe(t("chat.actions.confirmed_by_you"));
@@ -170,32 +177,6 @@ describe("message metadata", () => {
   });
 });
 
-describe("ChatDrafts", () => {
-  it("gives each chat back only its own text", () => {
-    const d = new ChatDrafts();
-    d.stash("a", "half a question");
-    expect(d.take("b")).toBe("");
-    expect(d.take("a")).toBe("half a question");
-    expect(d.take("a")).toBe("");
-  });
-
-  it("forgets a blank composer", () => {
-    const d = new ChatDrafts();
-    d.stash("a", "something");
-    d.stash("a", "   ");
-    expect(d.take("a")).toBe("");
-  });
-
-  it("restores a failed message unless the chat holds newer text", () => {
-    const d = new ChatDrafts();
-    d.restore("a", "failed send");
-    expect(d.take("a")).toBe("failed send");
-    d.stash("b", "typed after");
-    d.restore("b", "failed send");
-    expect(d.take("b")).toBe("typed after");
-  });
-});
-
 describe("chatTimeline", () => {
   it("puts each held action where the agent asked for it", () => {
     const msgs = [
@@ -214,5 +195,24 @@ describe("chatTimeline", () => {
   it("keeps a chat with no actions as its messages", () => {
     const msgs = [{ created_at: "2026-10-17T10:00:00Z" }];
     expect(chatTimeline(msgs, [])).toEqual([{ msg: msgs[0] }]);
+  });
+});
+
+describe("isListedChat", () => {
+  it("leaves the assistant's log out unless something in it waits for the person", () => {
+    expect(isListedChat({ topic: "log", status: "idle" })).toBe(false);
+    expect(isListedChat({ topic: "log", status: "running" })).toBe(false);
+    expect(isListedChat({ topic: "log", status: "needs_you" })).toBe(true);
+    expect(isListedChat({ topic: "inbox", status: "idle" })).toBe(true);
+    expect(isListedChat({ status: "idle" })).toBe(true);
+  });
+});
+
+describe("isAssistantChat", () => {
+  it("knows the assistant's chats by topic or by agent", () => {
+    expect(isAssistantChat({ agent_type: "helper", topic: "release" }, "")).toBe(true);
+    expect(isAssistantChat({ agent_type: "helper" }, "helper")).toBe(true);
+    expect(isAssistantChat({ agent_type: "coder" }, "helper")).toBe(false);
+    expect(isAssistantChat({ agent_type: "coder" }, "")).toBe(false);
   });
 });

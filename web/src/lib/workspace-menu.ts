@@ -7,13 +7,20 @@ import {
   roleLabel,
   switchTarget,
   switchWorkspace,
-  workspaceColor,
-  workspaceInitial,
   type Membership,
 } from "./account";
 import { hasLoginSession, sessionInfo } from "./auth";
 import { bindModal } from "./modal";
-import { bindMenu, esc, makeToast, menuItemHTML } from "./ui";
+import {
+  avatarClasses,
+  avatarHTML,
+  avatarHue,
+  bindMenu,
+  initialsOf,
+  makeToast,
+  menuItemHTML,
+  type AvatarLook,
+} from "./ui";
 import { t } from "../i18n";
 
 const NAME_KEY = "octopus.workspace.name";
@@ -36,31 +43,30 @@ function writeCached(m: Membership): void {
   try {
     localStorage.setItem(NAME_KEY, JSON.stringify({ name: m.name, id: m.id }));
   } catch {
-    // Private window or blocked storage.
+    return;
   }
 }
 
+function markLook(id: string): AvatarLook {
+  return { size: "xs", shape: "square", hue: avatarHue(id) };
+}
+
 function paintMark(el: HTMLElement, name: string, id: string): void {
-  el.textContent = workspaceInitial(name);
-  el.style.setProperty("--ws-color", workspaceColor(id));
+  el.textContent = initialsOf(name);
+  el.className = avatarClasses(markLook(id));
 }
 
 export function workspaceItemHTML(m: Membership): string {
-  const mark =
-    `<span class="sb-ws-mark" aria-hidden="true" style="--ws-color:${esc(workspaceColor(m.id))}">` +
-    `${esc(workspaceInitial(m.name))}</span>`;
   return menuItemHTML({
     title: m.name,
     sub: roleLabel(m.role),
-    leadHTML: mark,
+    leadHTML: avatarHTML({ name: m.name, ...markLook(m.id) }),
     checked: m.current,
     attrs: { "data-ws": m.id, title: m.name },
   });
 }
 
 export function initWorkspaceMenu(): void {
-  // A leftover CSRF cookie does not mean logins are on; /auth/workspaces answers 401 on a
-  // no-login install.
   void hasLoginSession().then((has) => {
     if (has) startWorkspaceMenu();
   });

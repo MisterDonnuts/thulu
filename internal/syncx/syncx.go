@@ -19,7 +19,6 @@ func TickUntil(ctx context.Context, interval time.Duration, fn func(context.Cont
 	}
 }
 
-// Mutexes are never removed: keys must stay low-cardinality (task ids, chat ids).
 type KeyedMutex struct {
 	mus sync.Map
 }

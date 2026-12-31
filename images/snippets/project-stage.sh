@@ -14,7 +14,6 @@ fi
 HOOK_LOG_DIR="$OUTPUT_DIR/.project-hooks"
 mkdir -p "$HOOK_LOG_DIR" 2>/dev/null || true
 
-# Indexed arrays, not associative: tests run this on bash 3.2 (macOS).
 _HK_NAME=()
 _HK_PID=()
 _HK_LOG=()

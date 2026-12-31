@@ -59,8 +59,6 @@ func (s *Server) catalogTenant(ctx context.Context, ws string) string {
 	return s.unrestrictedWorkspace(ctx)
 }
 
-// Resolves at call time for components wired before SetAgentStore; a source captured by value would
-// stay on the directory catalog.
 type serverAgents struct{ s *Server }
 
 func (a serverAgents) For(ws string) types.AgentSource { return a.s.agents(ws) }
@@ -192,7 +190,6 @@ func statusForStoreErr(err error) int {
 	case errors.Is(err, agentstore.ErrExists):
 		return http.StatusConflict
 	case errors.Is(err, agentstore.ErrSecretInBody):
-		// 422, not 400: the UI uses it to show the error next to the body editor.
 		return http.StatusUnprocessableEntity
 	case errors.Is(err, agentstore.ErrInvalidMode),
 		errors.Is(err, agentstore.ErrInvalidName),
@@ -209,6 +206,7 @@ func statusForStoreErr(err error) int {
 }
 
 type newAgentShape struct {
+	Kind        string   `json:"kind"`
 	Description string   `json:"description"`
 	ValidStages []string `json:"valid_stages"`
 	Skills      []string `json:"skills"`
@@ -217,6 +215,16 @@ type newAgentShape struct {
 func (n newAgentShape) apply(at *types.AgentType) {
 	if d := strings.TrimSpace(n.Description); d != "" {
 		at.Description = d
+	}
+	if strings.TrimSpace(n.Kind) == types.AgentKindTester {
+		at.Kind = types.AgentKindTester
+		at.Tester.On = true
+	}
+	if kind := strings.TrimSpace(n.Kind); types.ChatOnlyKind(kind) {
+		at.Kind = kind
+		at.ValidStages = []types.Stage{types.StageChat}
+		at.Auditor = nil
+		n.ValidStages = nil
 	}
 	if n.ValidStages != nil {
 		at.ValidStages = at.ValidStages[:0]
@@ -265,8 +273,6 @@ func actorID(r *http.Request) string {
 	return "api"
 }
 
-// Invalidate only reaches the process that served the write; agentCacheTTL bounds how stale another
-// replica can be.
 type dbAgentSource struct {
 	store  *agentstore.Store
 	tenant string
@@ -317,8 +323,6 @@ func (d *dbAgentSource) Invalidate() {
 	d.mu.Unlock()
 }
 
-// Callers mutate their copy, so every slice, map or pointer field added to AgentType must be cloned
-// here too.
 func cloneTypes(in []types.AgentType) []types.AgentType {
 	out := make([]types.AgentType, 0, len(in))
 	for i := range in {

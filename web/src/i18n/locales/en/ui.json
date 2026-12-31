@@ -62,6 +62,8 @@
   "steps": {
     "done": "Done",
     "now": "In progress",
+    "paused": "Waiting",
+    "skipped": "Skipped",
     "pending": "To do",
     "blocked": "Blocked",
     "unknown": "Not checked"
@@ -80,5 +82,54 @@
   },
   "dropzone": {
     "pick_json": "Choose a .json file"
+  },
+  "log": {
+    "more": {
+      "one": "Show {count} more",
+      "other": "Show {count} more"
+    },
+    "more_server": "Show older",
+    "less": "Show less",
+    "failed": "Could not load more. Try again.",
+    "repeats": {
+      "one": "{count} time in a row",
+      "other": "{count} times in a row"
+    },
+    "cut": {
+      "one": "Only the last one is shown",
+      "other": "Only the last {count} are shown"
+    }
+  },
+  "conflict": {
+    "by": "{who} changed this text after you started editing it",
+    "by_you": "You changed this text in another window",
+    "by_unknown": "This text changed after you started editing it",
+    "kept": "Your version is kept here and is not saved.",
+    "kept_at": "It changed {when} ago. Your version is kept here and is not saved.",
+    "see": "See the other version",
+    "go": "See what changed",
+    "empty": "(empty)",
+    "mine": "Keep mine",
+    "theirs": "Use the other version",
+    "elsewhere": "“{title}” changed before your edit was saved. Your version is kept in the task.",
+    "open": "Open the task",
+    "replaced": "The other version stays",
+    "undo": "Get mine back"
+  },
+  "leave": {
+    "title": "Leave without saving?",
+    "message": "What you changed here is not saved.",
+    "discard": "Leave without saving",
+    "stay": "Keep editing"
+  },
+  "run_steps": {
+    "ok": "Passed:",
+    "bad": "Failed:",
+    "show_all": "Show all",
+    "show_less": "Show less"
+  },
+  "player": {
+    "play": "Play",
+    "pause": "Pause"
   }
 }

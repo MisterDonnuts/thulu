@@ -75,8 +75,6 @@ func MkdirAll(dir, name string, perm os.FileMode) error {
 	return root.MkdirAll(clean(name), perm)
 }
 
-// A name resolving to dir itself ("", ".", "a/..") is refused: an empty id must not remove every
-// task's files.
 func RemoveAll(dir, name string) error {
 	name = filepath.Clean(clean(name))
 	if name == "." || name == string(os.PathSeparator) {

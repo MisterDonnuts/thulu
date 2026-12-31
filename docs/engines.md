@@ -32,6 +32,7 @@ an LLM profile can change it at launch (`applyLLMCredential`,
 | `engine_session_save <dir>` | required | writes `<dir>/id` (the session id, one line) and `<dir>/state/` (the files needed to resume). If there was no session, it does not write `id`. Never credentials, settings or skills. |
 | `engine_skills_dir` | required | prints the folder where the engine discovers skills (`<name>/SKILL.md`); empty if it does not discover them. |
 | `engine_auth_check` | optional | validates the credentials; message to stderr and a non-zero code if they are missing. The entrypoint calls it before doing anything. |
+| `engine_answer` | optional | answers one question with no tools and no session, so the engine can click in a recording. See [As a recording's executor](#as-a-recordings-executor) |
 | `ENGINE_BIN` | optional | the CLI binary. `engine-run.sh` checks that it is in the image before calling `engine_run`. |
 
 ### Input
@@ -247,6 +248,8 @@ turns" from `Outcome`, never from a CLI subtype. Claude Code maps
 | `Skills` | discovers skills on disk; decides `SKILLS_MODE=auto` |
 | `Models` | suggestions for the UI, not a closed list |
 | `DefaultModel` | the model the adapter runs with an empty `MODEL`. It must match the `.sh` fallback |
+| `ExecutorModel` | the model offered first to make the clicks of a recording; it needs a price |
+| `Answers` | the adapter has `engine_answer`. The conformance test fails if this and the `.sh` disagree |
 | `TurnBudget` | honors `MAX_TURNS`; if `false`, the UI offers no turn setting |
 | `Pricing` | price per model (USD per million tokens) to estimate cost when the stream does not carry it. `Family: true` covers ids that contain the short name |
 | `Label`, `Provider`, `KeyKinds` | BYOK: name in the UI, provider and credential formats with their variables |
@@ -259,9 +262,126 @@ turns" from `Outcome`, never from a CLI subtype. Claude Code maps
 | `PersonalLogin` | the CLI's own login that a person connects in Docker mode: configuration folder, login, status and logout commands, and which variables to clear. See [personal-login.md](personal-login.md) |
 | `MachineLogin` | the engine runs on a registered machine, paid by that machine's own CLI login: `Binary` and `Version` to find the CLI, `Status` and `ParseStatus` to read the login, `ClearEnv` for variables to strip from the person's shell, and `Login`, the command the UI proposes when nobody is signed in. Declaring it offers "Login on a machine" in the profile modal (`machine_login` and `machine_login_command` in `GET /engines`); the runner probes the CLI every minute and reports what it finds |
 
+## As a recording's executor
+
+A recording in Tests has two actors. The **tester** is an agent of the
+workspace: it reads the request, plans the checks and settles doubts. The
+**executor** is a model that answers each click: "these are the controls of the
+page, which one comes next?". `types.Executor` (`internal/types/tester.go`)
+says who it is:
+
+| `kind` | Who clicks | Fields |
+|---|---|---|
+| `same` (or empty) | the tester itself, with the browser tools | none |
+| `model` | any model of any connected engine | `engine`, `profile`, `model` |
+| `decision` | a decision model, outside the engines (today Jev) | `provider` |
+
+`engine` does not have to be the tester's. An empty `profile` means the
+tester's own credential when the engine is the tester's, and that engine's
+default credential otherwise.
+
+The same executor answers outside a recording too: an agent of the tester kind
+(or with the tester setting on) gets the browser and its own executor in every
+stage and chat it runs in (`internal/tester`). The routes take the run, not the
+recording: `POST /executor/decide` and `GET /executor/context`, with the queue
+lane of the run (the chat, or `task:<id>:<stage>:<agent>:<instance>`). Which
+executor answers: the open recording's, then the agent's own, else the tester
+clicks.
+
+### The two routes
+
+`resolveExecutor` (`internal/api/executor.go`) picks the route from the
+credential, on every question:
+
+| Route | When | Who calls the model |
+|---|---|---|
+| `api` | the daemon may present the key: an API key of a provider in `tokenopt.SupportedProvider` (`anthropic`, `openai`, `openai-compatible`), custom `base_url` included | the daemon, with `tokenopt.Worker` |
+| `cli` | anything else: a Claude subscription, a login on a machine, Bedrock, Vertex, identity federation | the engine's CLI, in a helper process beside the tester |
+
+The `api` route wins even for the tester's own credential, because a CLI starts
+one process per question. What cannot work is refused with a reason the picker
+shows:
+
+| Reason (`executor.errors.*`) | Case |
+|---|---|
+| `engine_cannot_answer` | the engine needs the CLI route and has no `engine_answer` |
+| `only_as_own` | a credential only its own CLI can use (cloud, federation), picked for a tester that runs on another one |
+| `machine_of_another` | a login on a machine, picked for a tester that does not use that login |
+| `not_on_machine` | another Claude subscription, for a tester on a person's machine: a workspace credential never travels there |
+| `no_default_profile`, `profile_gone` | the engine has no default credential, or the one picked was deleted |
+| `only_from_start` | another Claude subscription, chosen halfway: its token goes in the container's env when the chat opens |
+
+### The helper
+
+`applyExecutor` sets `OCTOPUS_EXECUTOR=cli` in a recording chat whenever the
+tester's own credential answers through its CLI, also when another executor
+clicks at first. The person can switch to it halfway, and a chat container
+cannot be made again without losing its browser. In any other run of a tester
+(a column, a mention, a chat) it sets it when the agent's own executor answers
+through a CLI; the task dispatcher calls it through `WithExecutorEnv`.
+
+`engine-run.sh` starts `snippets/executor-host.js` for the turn. The helper
+asks the daemon for questions (`GET /internal/executor/next`, 25 s poll) and
+posts the answers (`POST /internal/executor/answer`), so nothing has to reach
+into a pod or a person's machine. Each job names its engine, its model and
+`own` (the tester's login or the token given apart), so switching model halfway
+restarts nothing. After each answer it starts the next process, which waits for
+its question: a CLI takes seconds to start.
+
+`OCTOPUS_EXECUTOR_OAUTH_TOKEN` carries another Claude subscription of the
+workspace. `engine-run.sh` removes it before the engine starts, and the helper
+passes it only to that executor's questions.
+
+### `engine_answer`
+
+`snippets/engine-answer.sh` sources the adapter and calls `engine_answer` once
+per question:
+
+| | Contract |
+|---|---|
+| `ENGINE`, `MODEL` | the engine and the model of this question |
+| `ANSWER_SYSTEM` | file with the system prompt (`internal/executor/prompt.md`) |
+| `ANSWER_DIR` | empty directory for this question, also the cwd |
+| `ANSWER_HOME` | directory kept between questions, for the CLI's config and data. Never the engine's own home: the tester's session is the newest one there |
+| stdin | one JSON line, `{"message","image":{"media_type","data_base64"}}`, which can arrive minutes after the process starts |
+| stdout | one JSON line, `{"text","input_tokens","output_tokens","cost_usd"}` or `{"error"}` |
+
+The function has to run the model with no tools, no MCP servers, no skills, no
+saved session and no config from the user, the organization or the repo. The
+message carries the text of a page that anybody may have written, so the model
+must have nothing to act with.
+
+`snippets/engine-answer.js` (called as `answer_js`) turns the question into what
+each CLI reads and its events into the answer line. What each engine needed:
+
+| Engine | Finding |
+|---|---|
+| Claude Code | with plain text input `claude -p` gives up after 3 s without stdin; with `--input-format stream-json` it waits. `MAX_THINKING_TOKENS=0` turns thinking off |
+| codex | its own `CODEX_HOME`. The prompt is read to the end before starting, so the process is warm but the CLI is not. `shell_tool` and `unified_exec` are disabled and the shell env is empty. `input_tokens` already includes the cached ones. With a custom `base_url` whose proxy has no websocket it tries 7 times (about 7 s) before plain HTTP |
+| OpenCode | its own `XDG_CONFIG_HOME` and `XDG_DATA_HOME`. It drops the picture unless the config declares that the model reads images. A `step_finish` whose reason is not `tool-calls` ends the answer |
+
+### Answers, retries and pictures
+
+`internal/executor` writes the questions as a message that ends with the JSON to
+fill in, and reads the reply leniently (a JSON block inside prose counts). A
+reply that leaves questions out is asked for once more; what is still missing
+counts as "not sure", which sends the doubt to the tester. A model that refuses
+a picture is remembered (`blindKey`) and gets the next questions without one.
+
+Every call is a row in the delegations table with `kind = execute`, its
+credential, model, tokens and cost. A route that reports no cost is priced from
+`Capabilities.Pricing`.
+
+Claude Code offers `sonnet` first: in our recordings Haiku reported steps as done
+that were not. Codex, OpenCode and the `api` route were tested against fake
+providers, never with a real model: `gpt-5.4-mini` and `deepseek-chat` are each
+engine's cheap model, not a measured choice.
+
 ## Adding an engine
 
-1. **CLI in the image.** `images/docker/Dockerfile`, with a pinned version. The
+1. **CLI in the image.** `images/kube-agent/Dockerfile`, with a pinned version and
+   `engine-shim.sh` in front, so an admin can choose a newer one in Settings →
+   AI engines. Declare the same package and version in `Capabilities.CLI`. The
    parser is tied to that version through its fixtures.
 2. **Adapter.** `images/snippets/engines/<name>.sh` with `ENGINE_BIN`,
    `engine_auth_check`, `engine_run` (on top of `engine_session_run`),
@@ -290,7 +410,39 @@ turns" from `Outcome`, never from a CLI subtype. Claude Code maps
    CLI that answers like the real one: new run, resume from snapshot, failed
    resume that falls back to the transcript, and `engine_session_save` without
    credentials.
-9. `make check-ci`.
+9. **As a recording's executor.** It works in two independent ways, and an
+    engine should have both:
+    - `api`: the profile's provider is in `tokenopt.SupportedProvider`. A
+      provider with another request format needs its case in `buildBody`,
+      `setHeaders` and `parseAnswer` (`internal/tokenopt/worker.go`), with
+      pictures, and its model list in `profileModels`
+      (`internal/api/executor.go`). Mark a token that only the CLI may present
+      with `KeyKind.NoGateway`; without it the daemon would send it.
+    - `cli`: `engine_answer` in the adapter, a reader and an `<engine>-answer`
+      command in `images/snippets/engine-answer.js`, and
+      `Capabilities.Answers: true`. Check by hand that the CLI waits for a late
+      stdin, that it has no tools left, and where it counts cached tokens.
+    - `Capabilities.ExecutorModel`, with a row in `Pricing`. Measure it before
+      calling it recommended.
+    - A second subscription, apart from the tester's, works only for Claude
+      Code (`claudeSubscriptionKey` and `claude_answer_env`). An engine with a
+      subscription token of its own needs the same two pieces.
+    - Tests: `images/snippets/executor-host.test.js` with the CLI's real
+      events, and the engine's route in `internal/api/executor_test.go`.
+10. **Lists that name engines by hand.** Nothing fails if one of these is
+    forgotten, except where noted:
+
+    | Where | What |
+    |---|---|
+    | `internal/agentimage/agentimage.go` (`Engines`) | the per-engine image and its variable `OCTOPUS_AGENT_<ENGINE>_IMAGE` |
+    | `images/kube-agent/Dockerfile`, `Makefile` (image list and the CLI check), `.github/workflows/octopus-release.yml` (two lists) | building and publishing that image |
+    | `deploy/docker-compose.standalone.yml`, `deploy/docker-compose.caddy.yml`, `deploy/helm/octopus/values.yaml` | the image in each kind of install |
+    | `internal/usage/pricing.go` | blank import; without it the engine's prices never load |
+    | `internal/initwizard/engines.go` | the engine in `thulu init`, with its default endpoint |
+    | `internal/chatruntime/turn_result.go`, `web/src/lib/ui/chat.ts` | how the engine spells an MCP tool's name |
+    | `web/src/lib/liveview.ts`, `web/src/lib/chat/live-turn.ts` | its events in the live view of a run and of a chat turn |
+    | `web/src/lib/token-optimizer.ts` (`ENFORCE_ENGINES`) | only if it can deny a tool call before it runs |
+11. `make check-ci`.
 
 ## Conformance test
 
@@ -303,6 +455,8 @@ turns" from `Outcome`, never from a CLI subtype. Claude Code maps
   `SessionMode`, exactly one `EventResult`, and the `Outcome` named by the
   file, consistent with `IsError`;
 - `DefaultModel` is not empty and has a price in `Pricing`;
+- `ExecutorModel` is not empty and has a price, and `Answers` says whether the
+  adapter defines `engine_answer`;
 - isolated config: the adapter has the switches that leave the run with the
   config Thulu writes, with no MCP servers, plugins, keys or instructions
   from the user's global config, an org's defaults or the project's repo.

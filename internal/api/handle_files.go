@@ -34,7 +34,6 @@ func (s *Server) resolveOutputDir(ctx context.Context, a *agent.Agent) (string, 
 }
 
 func listFiles(dir string) ([]fileEntry, error) {
-	// os.Root: the agent controls the output dir's contents, so symlinks must not lead out of it.
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err

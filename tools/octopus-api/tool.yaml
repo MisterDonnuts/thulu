@@ -8,18 +8,16 @@ description: |
   catalog of skills, tools and stages. Scoped tool exposure: read | write
   (write ⊃ read). Wire it to an agent with `octopus-api@read` or
   `octopus-api@write` in MCP_TOOLS. Board administration and a person's
-  decisions are the `boards` and `decisions` groups, granted by name:
+  decisions are the `boards` and `decisions` groups, granted by name
+  (the workspace assistant adds `assistant`):
   `octopus-api@write+boards+decisions`.
 type: mcp
-# A bare `octopus-api` grants default_scope; the picker reads it and each tool's `scope`. `board`,
-# `release`, `boards` and `decisions` tools sit outside the ladder and are granted only by name or
-# group.
 default_scope: read
-# Groups a grant can name inside a tool list: `octopus-api@write+boards` = write + every tool whose
-# scope is `boards`. No scope implies them.
 groups:
   boards: Administer boards, their columns, task types and automations.
-  decisions: Decide for a person on a task (approvals, questions, flags, threads, merge, criteria, waivers). The daemon refuses them to agent runs and holds a delegated chat's call until the person confirms it.
+  decisions: Decide for a person on a task (approvals, questions, flags, threads, merge, criteria, waivers) and on proposed lessons. The daemon refuses them to agent runs and holds a delegated chat's call until the person confirms it.
+  assistant: The workspace assistant's own tools (write to its person, their conversation, its goals, notes and next wake-up). The daemon answers them only to the assistant's chat key.
+  catalog: Write the workspace's skills and install agents, skills and flows from the Workshop.
 tools:
   - name: task_list
     description: List every task on the board (id, title, stage, status, project_ids, branch_name, tags, timestamps).
@@ -102,8 +100,26 @@ tools:
   - name: task_test_cases
     description: List a task's test cases in order (key TC-n, title, preconditions, steps, expected, covers, priority, status, covered) with their runs newest first.
     scope: read
+  - name: library_search
+    description: Search the test library of this task's projects (words, feature, page path) before writing a case; ranked hits with key, steps and the paths their recording visits.
+    scope: read
+  - name: library_case_get
+    description: One library case by key (EV-12) or id, with its text, recorded steps and last runs, to decide whether a task case reuses it, extends it or is new.
+    scope: read
+  - name: map_overview
+    description: The project map replays built, one row per page with its variants, the cases that reach it, where it was seen and, given an environment, whether it was verified there.
+    scope: read
+  - name: map_screen
+    description: One page of the project map, with its variants, where and when it was seen (environment, test account, version, date), the moves in and out, the cases that reach it and the shared flows that start on it.
+    scope: read
+  - name: map_route
+    description: The shortest chain of recorded steps from one page of the project map to another.
+    scope: read
+  - name: map_coverage
+    description: Pages of the project map not verified in an environment, not seen in 30 days, or reached by one case only.
+    scope: read
   - name: task_test_case_add
-    description: Add one or several test cases to a task as a cases array, with the criteria each covers and its preconditions as fields. The key is assigned as TC-<max+1> when omitted.
+    description: Add one or several test cases to a task as a cases array, with the criteria each covers and its preconditions as fields. The key is assigned as TC-<max+1> when omitted. A case says where it comes from (library_case_id, reuse library|extend|new); one written without reuse comes back with the library cases that look like it.
     scope: write
   - name: task_test_case_update
     description: Patch one test case (by key TC-3 or id) — title, description, preconditions, steps, expected, covers, priority, status, covered or position.
@@ -276,8 +292,6 @@ tools:
   - name: task_section_delete
     description: Remove one structured section from the task body; a delegated chat's call waits for the person's confirmation.
     scope: write
-  # No scope grants these: they reach tasks and boards outside this run's, so they must be named
-  # (octopus-api@write+task_create_on_board).
   - name: boards_list
     description: Lists every board in the instance. A deliberate cross-board read.
     scope: board
@@ -290,8 +304,6 @@ tools:
   - name: task_move_to_board
     description: Moves an existing task to another board; the target stage has to be a column of that board.
     scope: board
-  # Granted only by name: the daemon refuses these routes to a run whose grant does not name the
-  # tool (internal/api/run_scope.go), so no scope may list them.
   - name: tasks_move_batch
     description: Moves up to 50 tasks of this run's board forward in one request with a note, through each stage's gate and never jumping an approval; optionally only the tasks a deployed commit carries.
     scope: release
@@ -373,6 +385,21 @@ tools:
   - name: automation_run_cancel
     description: Stop an automation run that is still going.
     scope: boards
+  - name: project_rules_get
+    description: Read the rules of a project, or of every project of the run's task when none is named.
+    scope: read
+  - name: project_docs_list
+    description: List a project's documents (name, skill name, description), or those of the run's task's projects.
+    scope: read
+  - name: project_doc_get
+    description: Read one document of a project.
+    scope: read
+  - name: learning_proposals_list
+    description: List the lessons the curator proposed for the workspace's knowledge and skills, by status.
+    scope: read
+  - name: learning_mark
+    description: Mark something the run learned that would help another task; the curator reads it when the task closes.
+    scope: write
   - name: task_approval_decide
     description: Approve, request changes on or waive a pending approval of a task.
     scope: decisions
@@ -400,3 +427,54 @@ tools:
   - name: task_test_cases_waive
     description: Waive test cases of the task with a reason.
     scope: decisions
+  - name: learning_proposal_approve
+    description: Approve a proposed lesson, with its text edited or as written; it lands as a new revision.
+    scope: decisions
+  - name: learning_proposal_reject
+    description: Reject a proposed lesson with a one-line reason the curator reads next time.
+    scope: decisions
+  - name: assistant_send
+    description: Write to the person the assistant reports to, always in the same chat.
+    scope: assistant
+  - name: assistant_chats
+    description: Show the assistant's chat with its person and whether it waits for their reply.
+    scope: assistant
+  - name: assistant_history
+    description: Read the conversation with the assistant's person and the actions waiting for their Confirm.
+    scope: assistant
+  - name: assistant_goals
+    description: List the goals the assistant drives, with their tasks and progress.
+    scope: assistant
+  - name: assistant_goal_create
+    description: Open a goal and link it to the board where its work runs.
+    scope: assistant
+  - name: assistant_goal_update
+    description: Change a goal's plan, board, tasks or status, or close it with a summary.
+    scope: assistant
+  - name: assistant_notes_get
+    description: Read the assistant's notes kept between wake-ups.
+    scope: assistant
+  - name: assistant_notes_set
+    description: Replace the assistant's notes.
+    scope: assistant
+  - name: assistant_wake_at
+    description: Ask for the assistant's next wake-up, 5 to 1440 minutes from now.
+    scope: assistant
+  - name: skill_get
+    description: Read a workspace skill's text or another of its files.
+    scope: catalog
+  - name: skill_create
+    description: Create a workspace skill with its text.
+    scope: catalog
+  - name: skill_write
+    description: Replace a file of a workspace skill; the previous version is kept.
+    scope: catalog
+  - name: workshop_list
+    description: List what the Workshop offers and what this workspace already has.
+    scope: catalog
+  - name: workshop_plan
+    description: Preview installing Workshop items without changing anything.
+    scope: catalog
+  - name: workshop_install
+    description: Install Workshop agents, skills and flows in this workspace.
+    scope: catalog

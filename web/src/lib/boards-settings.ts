@@ -12,7 +12,6 @@ import {
   walkStage,
   withTypeAgent,
 } from "./board-types";
-import { columnHeadHTML } from "./board";
 import {
   agentChoices,
   columnAgentText,
@@ -20,9 +19,15 @@ import {
   waitsForPerson,
   type TemplateProject,
 } from "./column-agent";
-import { mountColumnEditor, stageColorSwatches, type ColumnEditor } from "./column-editor";
+import {
+  isRenaming,
+  mountColumnEditor,
+  stageColorSwatches,
+  type ColumnEditor,
+} from "./column-editor";
+import { loadState } from "./load-state";
 import { bindModal } from "./modal";
-import { destinationOptions, pendingTaskCount, type MoveDestination } from "./move-picker";
+import { pendingTaskCount } from "./move-picker";
 import { reconcile, setText } from "./reactive";
 import {
   stagePillHTML,
@@ -38,6 +43,7 @@ import {
   cardClasses,
   cardHTML,
   checkHTML,
+  columnEl,
   confirmDialog,
   disclosureHTML,
   dotHTML,
@@ -45,11 +51,15 @@ import {
   emptyStateHTML,
   esc,
   fieldHTML,
-  icoSvg,
+  formSectionHTML,
+  glyphHTML,
+  inputHTML,
   makeToast,
   menuItemsHTML,
   moveSwatchFocus,
   moveTasksBodyHTML,
+  noteHTML,
+  selectHTML,
   setCount,
   setFieldError,
   setFormError,
@@ -63,7 +73,6 @@ import { entryTitle, flowRevisionBadgeHTML, listWorkshop, type WorkshopEntry } f
 
 const byId = (id: string) => document.getElementById(id);
 
-// Keys must match the glyph names in internal/stage/icons.go.
 const TYPE_ICON_TEXT: Record<string, string> = {
   bug: t("settings.boards.types.icons.bug"),
   feature: t("settings.boards.types.icons.feature"),
@@ -177,8 +186,6 @@ export function mountBoardsSettings(signal: AbortSignal): void {
   let loading: Promise<void> | null = null;
 
   const showsBoards = () => window.location.hash === "#boards";
-  // The detail loads only once: reloading would mount the column editor and its listeners a second
-  // time.
   let detailLoaded = false;
   const load = () => {
     if (detailID && detailLoaded) return Promise.resolve();
@@ -204,11 +211,20 @@ export function mountBoardsSettings(signal: AbortSignal): void {
     ]);
     boards = resp.boards;
     canEdit = may;
-    root?.toggleAttribute("data-can-edit", canEdit);
+    for (const id of ["bs-install-flow", "bs-new", "bs-type-add"]) {
+      const el = byId(id);
+      if (el) el.hidden = !canEdit;
+    }
   }
 
   const cards = byId("bs-cards");
-  const listErr = byId("bs-list-error");
+  const listState =
+    cards &&
+    loadState(cards, {
+      title: t("settings.boards.errors.list"),
+      cls: "bs-empty",
+      retry: () => void loadList(),
+    });
   const stagesOf = new Map<string, Stage[]>();
   let flowEntries: WorkshopEntry[] = [];
 
@@ -218,14 +234,14 @@ export function mountBoardsSettings(signal: AbortSignal): void {
       flowEntries = (await listWorkshop()).filter((e) => e.kind === "flow");
       renderCards();
     } catch {
-      // The badge is optional.
+      return;
     }
   }
 
   async function loadList() {
     try {
       await fetchBoards();
-      if (listErr) listErr.hidden = true;
+      listState?.ok();
       renderCards();
       void loadFlows();
       await Promise.all(
@@ -242,11 +258,8 @@ export function mountBoardsSettings(signal: AbortSignal): void {
       );
       renderCards();
     } catch (e) {
-      if (listErr) {
-        listErr.textContent = t("settings.boards.errors.list", { error: errText(e) });
-        listErr.hidden = false;
-      }
-      if (cards && boards.length === 0) cards.innerHTML = "";
+      if (cards && boards.length === 0) cards.replaceChildren();
+      listState?.failed(e);
     } finally {
       cards?.removeAttribute("aria-busy");
     }
@@ -254,8 +267,10 @@ export function mountBoardsSettings(signal: AbortSignal): void {
 
   function chipsHTML(id: string): string {
     const stages = stagesOf.get(id);
-    if (!stages) return skeletonHTML({ shape: "chip", tag: "li", cls: "bs-chip-wait" });
-    return stages.map((s) => `<li>${stagePillHTML(s.id, s, { size: "sm" })}</li>`).join("");
+    if (!stages) return skeletonHTML({ shape: "chip", cls: "bs-chip-wait" });
+    return stages
+      .map((s) => `<div role="listitem">${stagePillHTML(s.id, s, { size: "sm" })}</div>`)
+      .join("");
   }
 
   function flowBadgeHTML(b: Board): string {
@@ -288,9 +303,9 @@ export function mountBoardsSettings(signal: AbortSignal): void {
           attrs: { "data-board-menu": true, "aria-haspopup": "menu", "aria-expanded": "false" },
         }),
       bodyHTML:
-        (b.description ? `<p class="bs-card-desc">${esc(b.description)}</p>` : "") +
-        `<ol class="bs-chips" aria-label="${esc(t("settings.boards.card.columns_label", { board: b.label }))}">${chipsHTML(b.id)}</ol>` +
-        `<p class="bs-card-meta">${esc(boardMeta(b))}</p>`,
+        (b.description ? noteHTML({ text: b.description, clamp: true }) : "") +
+        `<div class="bs-chips" role="list" aria-label="${esc(t("settings.boards.card.columns_label", { board: b.label }))}">${chipsHTML(b.id)}</div>` +
+        noteHTML({ text: boardMeta(b), cls: "bs-card-meta" }),
       attrs: { "data-board": b.id },
     });
   }
@@ -386,8 +401,6 @@ export function mountBoardsSettings(signal: AbortSignal): void {
 
   const menuTriggerOf = (e: Event) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-board-menu]");
-    // The bound trigger toggles the menu through its own bindMenu listener; handling it here too
-    // would reopen it.
     if (!btn || bound?.trigger === btn) return null;
     const id = btn.closest<HTMLElement>("[data-board]")?.dataset.board ?? detailID;
     return id ? { btn, id } : null;
@@ -441,14 +454,12 @@ export function mountBoardsSettings(signal: AbortSignal): void {
     idTouched = false;
     if (newErr) setFormError(newErr, "");
     setFieldError(newName, "");
-    newFrom.innerHTML =
-      `<option value="">${esc(t("settings.boards.new.from_standard"))}</option>` +
-      boards
-        .map(
-          (b) =>
-            `<option value="${esc(b.id)}">${esc(t("settings.boards.new.from_copy", { board: b.label }))}</option>`,
-        )
-        .join("");
+    newFrom.replaceChildren(
+      new Option(t("settings.boards.new.from_standard"), ""),
+      ...boards.map(
+        (b) => new Option(t("settings.boards.new.from_copy", { board: b.label }), b.id),
+      ),
+    );
     newFrom.value = cloneFrom;
     if (cloneFrom) {
       const src = boards.find((b) => b.id === cloneFrom);
@@ -738,27 +749,25 @@ export function mountBoardsSettings(signal: AbortSignal): void {
     const text = columnAgentText(st, state);
     if (!text) return "";
     const warn = waitsForPerson(state, st);
-    return `<p class="bs-col-agent${warn ? " is-warn" : ""}">${icoSvg(warn ? "i-alert" : "i-bot")}<span>${esc(text)}</span></p>`;
+    return `<div class="bs-col-agent">${glyphHTML({ icon: warn ? "alert" : "bot", size: "sm", tone: warn ? "warn" : "quiet" })}${noteHTML({ size: "xs", tone: "neutral", text })}</div>`;
   }
 
   function columnBodyHTML(st: Stage): string {
     const chips = behaviorChips(st);
     const count = taskCounts.get(st.id) ?? 0;
     const waits = waitsForPerson(agentPicker.state(st.id), st);
-    return `<div class="bs-col-body">
-        ${agentLineHTML(st)}
+    return `${agentLineHTML(st)}
         ${
           chips.length
-            ? `<ul class="bs-col-chips">${chips.map((c) => `<li>${tagHTML(c, { size: "sm" })}</li>`).join("")}</ul>`
+            ? `<div class="bs-chips" role="list">${chips.map((c) => `<div role="listitem">${tagHTML(c, { size: "sm" })}</div>`).join("")}</div>`
             : waits
               ? emptyStateHTML({ size: "inline", title: t("settings.boards.chips.none") })
               : ""
         }
         <div class="bs-col-foot">
-          <span class="bs-col-count">${esc(t("settings.boards.card.tasks", { count }))}</span>
-          ${buttonHTML({ label: t("settings.boards.detail.edit_behavior"), variant: "ghost", size: "sm", cls: "bs-col-edit", attrs: { "data-bs-behavior": true } })}
-        </div>
-      </div>`;
+          ${noteHTML({ size: "xs", tag: "span", text: t("settings.boards.card.tasks", { count }) })}
+          ${canEdit ? buttonHTML({ label: t("settings.boards.detail.edit_behavior"), variant: "ghost", size: "sm", attrs: { "data-bs-behavior": true } }) : ""}
+        </div>`;
   }
 
   const colSig = (s: Stage) =>
@@ -771,10 +780,14 @@ export function mountBoardsSettings(signal: AbortSignal): void {
       items: stages,
       key: (s) => s.id,
       create: (s) => {
-        const col = document.createElement("div");
-        col.className = cardClasses({ cls: "col bs-col" });
-        col.dataset.stage = s.id;
-        col.innerHTML = columnHeadHTML(s) + columnBodyHTML(s);
+        const col = columnEl({
+          label: s.label,
+          color: s.color,
+          canEdit,
+          editing: true,
+          attrs: { "data-stage": s.id },
+          bodyHTML: columnBodyHTML(s),
+        });
         col.dataset.sig = colSig(s);
         return col;
       },
@@ -783,10 +796,10 @@ export function mountBoardsSettings(signal: AbortSignal): void {
         if (col.dataset.sig === sig) return;
         col.dataset.sig = sig;
         setText(col.querySelector(".col-title"), s.label);
-        const body = col.querySelector(".bs-col-body");
-        if (body) body.outerHTML = columnBodyHTML(s);
+        const body = col.querySelector(".col-body");
+        if (body) body.innerHTML = columnBodyHTML(s);
       },
-      skip: (el) => el.classList.contains("ce-renaming"),
+      skip: isRenaming,
     });
     const count = byId("bs-cols-count");
     if (count) setCount(count, stages.length, { pill: true });
@@ -802,7 +815,6 @@ export function mountBoardsSettings(signal: AbortSignal): void {
       signal,
       canEdit,
       editing: true,
-      columnClass: cardClasses(),
       render: renderColumns,
       taskCount: (id) => taskCounts.get(id) ?? 0,
       agentPicker,
@@ -836,7 +848,7 @@ export function mountBoardsSettings(signal: AbortSignal): void {
       if (colEd) renderColumns(colEd.editor.stages);
       colEd?.sync();
     } catch {
-      // Counts are optional.
+      return;
     }
   }
 
@@ -855,10 +867,6 @@ export function mountBoardsSettings(signal: AbortSignal): void {
     return TYPE_ICON_TEXT[icon] ?? icon;
   }
 
-  function ttIcon(icon: string | undefined): string {
-    return icon ? icoSvg(`tt-${icon}`) : `<span class="tt-dot" aria-hidden="true"></span>`;
-  }
-
   function typeRowHTML(tt: TaskType): string {
     const count = Number(tt.task_count) || 0;
     const walk = stageList()
@@ -874,7 +882,6 @@ export function mountBoardsSettings(signal: AbortSignal): void {
           attrs: st.color ? { style: `--dot-color:${st.color}` } : undefined,
         });
         return checkHTML({
-          cls: "bs-walk",
           labelHTML: `${dot} ${esc(st.label)}`,
           checked: on,
           disabled: locked,
@@ -905,30 +912,49 @@ export function mountBoardsSettings(signal: AbortSignal): void {
               selected: normalizeHex(tt.color ?? ""),
             })
         : "";
-    return `<div class="bs-type" data-type="${esc(tt.id)}">
+    const expanded = (kind: "icon" | "color") =>
+      String(openPop?.type === tt.id && openPop.kind === kind);
+    return `<div class="${cardClasses()}" data-type="${esc(tt.id)}">
         <div class="bs-type-main">
-          <button type="button" class="bs-type-icon" data-act="icon" aria-expanded="${openPop?.type === tt.id && openPop.kind === "icon"}"
-            aria-label="${esc(t("settings.boards.types.icon_label", { type: tt.label }))}" style="--tt-color:${esc(tt.color ?? "")}">${ttIcon(tt.icon)}</button>
-          <input class="bs-type-name" data-field="label" value="${esc(tt.label)}" maxlength="64"
-            aria-label="${esc(t("settings.boards.types.name_label", { type: tt.label }))}" />
-          <button type="button" class="bs-type-color" data-act="color" aria-expanded="${openPop?.type === tt.id && openPop.kind === "color"}"
-            aria-label="${esc(t("settings.boards.types.color_label", { type: tt.label }))}" style="--sw:${esc(tt.color ?? "")}"></button>
+          ${buttonHTML({
+            iconOnly: true,
+            size: "lg",
+            label: t("settings.boards.types.icon_label", { type: tt.label }),
+            glyph: { icon: tt.icon ? `tt-${tt.icon}` : undefined, color: tt.color },
+            attrs: { "data-act": "icon", "aria-expanded": expanded("icon") },
+          })}
+          ${inputHTML({
+            cls: "bs-type-name",
+            attrs: {
+              "data-field": "label",
+              value: tt.label,
+              maxlength: 64,
+              "aria-label": t("settings.boards.types.name_label", { type: tt.label }),
+            },
+          })}
+          ${buttonHTML({
+            iconOnly: true,
+            size: "lg",
+            label: t("settings.boards.types.color_label", { type: tt.label }),
+            glyph: { color: tt.color },
+            attrs: { "data-act": "color", "aria-expanded": expanded("color") },
+          })}
           ${checkHTML({
             type: "radio",
             name: "bs-tt-default",
             label: t("settings.boards.types.default"),
             checked: !!tt.default,
-            cls: "bs-type-default",
             inputAttrs: { "data-field": "default" },
           })}
-          ${count ? `<span class="bs-type-count">${esc(t("settings.boards.card.tasks", { count }))}</span>` : ""}
+          ${count ? noteHTML({ tag: "span", text: t("settings.boards.card.tasks", { count }) }) : ""}
           ${buttonHTML({ label: t("settings.boards.types.remove_label", { type: tt.label }), icon: "trash", iconOnly: true, size: "lg", variant: "danger", attrs: { "data-act": "remove" } })}
         </div>
         ${pop}
-        <fieldset class="bs-walks">
-          <legend>${esc(t("settings.boards.types.walks"))}</legend>
-          ${walk}
-        </fieldset>
+        ${formSectionHTML({
+          group: true,
+          legend: t("settings.boards.types.walks"),
+          bodyHTML: `<div class="bs-walks">${walk}</div>`,
+        })}
         ${typeAgentsHTML(tt)}
       </div>`;
   }
@@ -946,18 +972,20 @@ export function mountBoardsSettings(signal: AbortSignal): void {
         const column = st.default_agent
           ? t("settings.boards.types.agent_column_named", { agent: st.default_agent })
           : t("settings.boards.types.agent_column");
-        const opt = (v: string, label: string) =>
-          `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(label)}</option>`;
         const id = `bs-tt-${tt.id}-agent-${st.id}`;
         return fieldHTML({
           label: st.label,
           for: id,
           layout: "inline",
-          control: `<select id="${esc(id)}" data-type-agent="${esc(st.id)}"${canEdit ? "" : " disabled"}>${[
-            opt(TYPE_AGENT_COLUMN, column),
-            opt("", t("settings.boards.types.agent_none")),
-            ...names.map((n) => opt(n, n)),
-          ].join("")}</select>`,
+          control: selectHTML({
+            value,
+            options: [
+              { value: TYPE_AGENT_COLUMN, label: column },
+              { value: "", label: t("settings.boards.types.agent_none") },
+              ...names.map((n) => ({ value: n, label: n })),
+            ],
+            attrs: { id, "data-type-agent": st.id, disabled: !canEdit },
+          }),
         });
       })
       .join("");
@@ -1173,7 +1201,7 @@ export function mountBoardsSettings(signal: AbortSignal): void {
     const count = Number(body?.task_count) || 0;
     if (!count) return false;
     let message: string;
-    let dests: MoveDestination[];
+    let dests: Array<{ id: string; label: string }>;
     let param: string;
     if (body?.stage) {
       const stage = stageList().find((s) => s.id === body.stage)?.label ?? body.stage;
@@ -1187,11 +1215,14 @@ export function mountBoardsSettings(signal: AbortSignal): void {
       param = "move_to";
     }
     const fixBody = byId("bs-types-fix-body") ?? typesFix;
-    fixBody.innerHTML = `<p>${esc(message)}</p>${fieldHTML({
+    fixBody.innerHTML = `${esc(message)}${fieldHTML({
       label: t("settings.boards.types.fix_to"),
       for: "bs-types-fix-to",
       control: `<div class="bs-fix-row">
-        <select id="bs-types-fix-to">${destinationOptions(dests)}</select>
+        ${selectHTML({
+          options: dests.map((d) => ({ value: d.id, label: d.label })),
+          attrs: { id: "bs-types-fix-to" },
+        })}
         ${buttonHTML({ label: t("settings.boards.types.fix_go"), variant: "primary", size: "sm", attrs: { "data-fix": "go" } })}
         ${buttonHTML({ label: t("settings.boards.types.fix_undo"), variant: "ghost", size: "sm", attrs: { "data-fix": "undo" } })}
       </div>`,
@@ -1298,7 +1329,6 @@ export function mountBoardsSettings(signal: AbortSignal): void {
   );
 }
 
-// The daemon sends `skips: null` for a type that skips nothing.
 function withSkips(tt: TaskType): TaskType {
   return { ...tt, skips: Array.isArray(tt.skips) ? tt.skips : [] };
 }
@@ -1311,7 +1341,6 @@ function errText(e: unknown): string {
   return e instanceof Error && e.message ? e.message : t("settings.boards.errors.network");
 }
 
-// Must match stage.MaxKickBacksLimit.
 export const MAX_KICK_BACKS = 20;
 
 export function parseKickBacks(raw: string): number | null {

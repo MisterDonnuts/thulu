@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { historyActor } from "./history";
-import { esc, icoSvg } from "./ui";
+import { stepListHTML, type StepItem } from "./ui";
 
 export interface TitleParts {
   key: string;
@@ -32,7 +32,6 @@ export interface PathOptions {
   agents?: Record<string, string>;
   running?: boolean;
   locks?: ReadonlyArray<{ stage?: string; label?: string; key?: string }>;
-  compact?: boolean;
 }
 
 export interface PathStep {
@@ -70,30 +69,36 @@ export function pathSteps(o: PathOptions): PathStep[] {
 }
 
 export function stagePathHTML(o: PathOptions): string {
-  const steps = pathSteps(o);
-  const html = steps.map((s, i) => {
+  const steps = pathSteps(o).map((s): StepItem => {
     const agent = o.agents?.[s.id] ?? "";
-    const title =
-      s.skipped ||
-      (agent ? t("tasks.drawer.header.path_step", { stage: s.label, agent }) : s.label);
-    const lock = s.lock
-      ? `<span class="tv-step-lock" title="${esc(t("tasks.drawer.header.path_lock", { label: s.lock }))}">${icoSvg("lock", { label: t("tasks.drawer.header.path_lock", { label: s.lock }) })}</span>`
-      : "";
-    const skipped = s.skipped
-      ? `<span class="visually-hidden">${esc(t("tasks.drawer.header.path_skipped_label"))}</span>`
-      : "";
-    const inner = `<span class="tv-dot" aria-hidden="true"></span><span class="tv-step-label">${esc(s.label)}</span>${skipped}<span class="tv-step-n" aria-hidden="true">${i + 1}</span>${lock}`;
-    const cls = [
-      "tv-step",
-      s.state === "todo" ? "" : s.state,
-      s.state === "now" && o.running ? "tone-run" : "",
-      s.skipped ? "skipped" : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
+    const lock = s.lock ? t("tasks.drawer.header.path_lock", { label: s.lock }) : undefined;
     if (s.state === "now")
-      return `<button type="button" class="${cls}" id="dr-stage" aria-haspopup="true" aria-current="step" aria-label="${esc(t("tasks.drawer.header.stage_label", { stage: s.label }))}" title="${esc(t("tasks.drawer.header.stage_key"))}">${inner}</button>`;
-    return `<span class="${cls}" title="${esc(title)}">${inner}</span>`;
+      return {
+        title: s.label,
+        state: o.running ? "now" : "paused",
+        lock,
+        pick: {
+          label: t("tasks.drawer.header.stage_label", { stage: s.label }),
+          attrs: {
+            id: "dr-stage",
+            "aria-haspopup": "true",
+            title: t("tasks.drawer.header.stage_key"),
+          },
+        },
+      };
+    return {
+      title: s.label,
+      state: s.skipped ? "skipped" : s.state === "done" ? "done" : "pending",
+      lock,
+      attrs: {
+        title:
+          s.skipped ||
+          (agent ? t("tasks.drawer.header.path_step", { stage: s.label, agent }) : s.label),
+      },
+    };
   });
-  return `<div class="tv-path${o.compact ? " compact" : ""}" role="group" aria-label="${esc(t("tasks.drawer.header.path_label"))}">${html.join("")}</div>`;
+  return stepListHTML(steps, {
+    track: true,
+    attrs: { "aria-label": t("tasks.drawer.header.path_label") },
+  });
 }

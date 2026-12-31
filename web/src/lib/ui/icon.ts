@@ -1,5 +1,3 @@
-// Keep in sync with Icon.astro; the sprite comes from IconSprite.astro.
-
 import { esc } from "./dom";
 
 export type IconSize = "sm" | "md" | "lg" | "xl";

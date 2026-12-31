@@ -50,7 +50,8 @@
     "help": "With \"Act for me\" on, a chat's agent can create, edit and move tasks on every board for 8 hours. Deletions wait for that person to confirm them in the chat. Turning this off ends every delegation in force and revokes their keys. Owners only.",
     "allowed": "Delegated chats allowed",
     "turned_off": "Delegated chats turned off",
-    "change_failed": "Couldn't change it"
+    "change_failed": "Couldn't change it",
+    "load_failed": "Could not read whether it is allowed."
   },
   "beta": {
     "title": "Access list",
@@ -96,7 +97,8 @@
     "cancel_title": "Cancel the invitation for {email}?",
     "cancel_message": "{email} won't join this workspace when they sign in.",
     "canceled": "Invitation canceled",
-    "cancel_failed": "Could not cancel the invitation"
+    "cancel_failed": "Could not cancel the invitation",
+    "load_failed": "Could not load the invitations."
   },
   "login": {
     "title": "Sign-in",

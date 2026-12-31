@@ -1,4 +1,6 @@
 import { api, ApiError } from "./api";
+import { withSaved } from "./keep-unseen";
+import { loadState } from "./load-state";
 import { activeRunners, loadRunnerRepos, loadRunners, runnerLabel, type Runner } from "./runners";
 import { calloutHTML, clearFormErrors, esc, makeToast, setFieldError } from "./ui";
 import { t } from "../i18n";
@@ -40,9 +42,34 @@ export interface RunnerPlace {
   runners: () => Runner[];
 }
 
-export function runnerPlace(els: RunnerPlaceEls, onSaved: (p: PlacedProject) => void): RunnerPlace {
+export function runnerPlace(
+  els: RunnerPlaceEls,
+  onSaved: (p: PlacedProject) => void,
+  onRead: () => void = () => undefined,
+): RunnerPlace {
   let project: PlacedProject | null = null;
   let runners: Runner[] = [];
+  let unread = false;
+  const state = loadState(els.where.closest<HTMLElement>(".field") ?? els.panel, {
+    title: () => t("lib.runner_place.errors.machines"),
+    retry: () =>
+      void read().then(() => {
+        paintMachines(els.where.value);
+        onRead();
+      }),
+  });
+
+  async function read() {
+    try {
+      runners = await loadRunners();
+      unread = false;
+    } catch (e) {
+      unread = !(e instanceof ApiError && e.status === 503);
+      if (unread) return state.failed(e);
+      runners = [];
+    }
+    state.ok();
+  }
 
   function noteHTML(): string {
     const id = els.where.value;
@@ -75,28 +102,35 @@ export function runnerPlace(els: RunnerPlaceEls, onSaved: (p: PlacedProject) => 
         )
         .join("");
     } catch {
-      // Typing the path still works; the daemon checks it on save.
+      return;
     }
+  }
+
+  function paintMachines(selected: string) {
+    if (!project) return;
+    const current = project.runner_id ?? "";
+    const machines = runners
+      .filter((r) => !r.revoked_at || r.id === current)
+      .map((r) => ({
+        value: r.id,
+        label: t("lib.runner_place.on_machine", { label: runnerLabel(r) }),
+      }));
+    const thulu = `<option value="${THULU}"${codeOnlyOnRunner(project) ? " disabled" : ""}>${esc(t("lib.runner_place.in_thulu"))}</option>`;
+    els.where.innerHTML =
+      thulu +
+      withSaved(machines, current)
+        .map((m) => `<option value="${esc(m.value)}">${esc(m.label)}</option>`)
+        .join("");
+    els.where.value = selected;
+    els.panel.hidden = !unread && !activeRunners(runners).length && !current;
+    syncFields();
+    void fillFolders(els.where.value);
   }
 
   function paint() {
     if (!project) return;
-    const active = activeRunners(runners);
-    const current = project.runner_id ?? "";
-    const shown = runners.filter((r) => !r.revoked_at || r.id === current);
-    const thulu = `<option value="${THULU}"${current ? "" : " selected"}${codeOnlyOnRunner(project) ? " disabled" : ""}>${esc(t("lib.runner_place.in_thulu"))}</option>`;
-    els.where.innerHTML =
-      thulu +
-      shown
-        .map(
-          (r) =>
-            `<option value="${esc(r.id)}"${r.id === current ? " selected" : ""}>${esc(t("lib.runner_place.on_machine", { label: runnerLabel(r) }))}</option>`,
-        )
-        .join("");
+    paintMachines(project.runner_id ?? "");
     els.path.value = project.runner_path ?? "";
-    els.panel.hidden = !active.length && !current;
-    syncFields();
-    void fillFolders(els.where.value);
   }
 
   els.where.addEventListener("change", () => {
@@ -139,12 +173,9 @@ export function runnerPlace(els: RunnerPlaceEls, onSaved: (p: PlacedProject) => 
   return {
     async render(p: PlacedProject): Promise<void> {
       project = p;
-      try {
-        runners = await loadRunners();
-      } catch {
-        runners = [];
-      }
+      await read();
       paint();
+      onRead();
     },
     runners: (): Runner[] => runners,
   };

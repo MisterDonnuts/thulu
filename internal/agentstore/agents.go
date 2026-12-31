@@ -23,8 +23,6 @@ type Agent struct {
 	DisabledAt *time.Time `json:"disabled_at,omitempty"`
 }
 
-// Agents are disabled, never deleted: tasks store the agent name per stage and in-flight run
-// bundles reference it.
 func (a Agent) Disabled() bool { return a.DisabledAt != nil }
 
 func (s *Store) PutAgent(ctx context.Context, tenant string, a Agent, actor string) (Agent, error) {
@@ -53,8 +51,8 @@ func (s *Store) putAgent(ctx context.Context, ex execer, tenant string, a Agent,
 		`INSERT INTO agents (tenant_id, name, description, type, engine, supported_engines,
 		                     model, effort, skills_mode, works_without_repo, valid_stages,
 		                     turns_by_stage, skills_by_stage, mcp_by_stage, auditor, params,
-		                     token_optimizer, image, is_template, created_by, created_at, updated_at, disabled_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		                     token_optimizer, image, is_template, created_by, created_at, updated_at, disabled_at, kind, tester)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (tenant_id, name) DO UPDATE SET
 		     description = EXCLUDED.description, type = EXCLUDED.type,
 		     engine = EXCLUDED.engine, supported_engines = EXCLUDED.supported_engines,
@@ -68,11 +66,15 @@ func (s *Store) putAgent(ctx context.Context, ex execer, tenant string, a Agent,
 		     auditor = EXCLUDED.auditor, params = EXCLUDED.params,
 		     token_optimizer = EXCLUDED.token_optimizer,
 		     image = EXCLUDED.image, is_template = EXCLUDED.is_template,
-		     updated_at = EXCLUDED.updated_at, disabled_at = EXCLUDED.disabled_at`),
+		     updated_at = EXCLUDED.updated_at, disabled_at = EXCLUDED.disabled_at,
+		     kind = EXCLUDED.kind, tester = EXCLUDED.tester`),
 		tenant, a.Name, a.Description, a.Type, a.Engine, cols.supportedEngines,
 		a.Model, a.Effort, a.SkillsMode, a.WorksWithoutRepo, cols.validStages,
 		cols.turns, cols.skills, cols.mcp, cols.auditor, cols.params,
-		cols.tokenOptimizer, a.Image, a.IsTemplate, actor, a.CreatedAt, a.UpdatedAt, a.DisabledAt)
+		cols.tokenOptimizer, a.Image, a.IsTemplate, actor, a.CreatedAt, a.UpdatedAt, a.DisabledAt, a.Kind, cols.tester)
+	if isUniqueViolation(err) && a.IsAssistant() {
+		return Agent{}, ErrAssistantExists
+	}
 	if err != nil {
 		return Agent{}, apperr.Wrap(err, "agentstore.errors.put_agent", "name", a.Name)
 	}
@@ -193,8 +195,7 @@ func (s *Store) GetAgent(ctx context.Context, tenant, name string) (Agent, error
 	return a, nil
 }
 
-// Includes every tenant and disabled agents: the janitor must keep a local-only image an agent may
-// run again, since it cannot be pulled back.
+// Keep every tenant and disabled agents: the janitor deletes images not listed, and local ones can't be re-pulled.
 func (s *Store) Images(ctx context.Context) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT image FROM agents WHERE image <> ''`)
 	if err != nil {
@@ -270,11 +271,11 @@ func (s *Store) Fingerprint(ctx context.Context, tenant string) (string, error) 
 const agentSelect = `SELECT name, description, type, engine, supported_engines, model, effort,
 	skills_mode, works_without_repo, valid_stages, turns_by_stage, skills_by_stage,
 	mcp_by_stage, auditor, params, token_optimizer, image, is_template, created_by,
-	created_at, updated_at, disabled_at FROM agents`
+	created_at, updated_at, disabled_at, kind, tester FROM agents`
 
 type agentCols struct {
 	supportedEngines, validStages, turns, skills, mcp, params []byte
-	tokenOptimizer                                            []byte
+	tokenOptimizer, tester                                    []byte
 	auditor                                                   any
 }
 
@@ -298,6 +299,11 @@ func marshalAgent(a Agent) (agentCols, error) {
 	c.mcp = enc(nonNilSliceMap(a.MCPByStage))
 	c.params = enc(nonNilParams(a.Params))
 	c.tokenOptimizer = enc(a.TokenOptimizer)
+	tester := a.Tester
+	if a.Kind == types.AgentKindTester {
+		tester.On = true
+	}
+	c.tester = enc(tester.Normalize())
 	if a.Auditor != nil {
 		c.auditor = enc(a.Auditor)
 	}
@@ -313,14 +319,14 @@ func scanAgent(sc rowScanner) (Agent, error) {
 	var (
 		a                                     Agent
 		supported, stages, turns, skills, mcp []byte
-		params, tokenOpt                      []byte
+		params, tokenOpt, tester              []byte
 		auditor                               []byte
 		disabled                              sql.NullTime
 	)
 	if err := sc.Scan(&a.Name, &a.Description, &a.Type, &a.Engine, &supported, &a.Model,
 		&a.Effort, &a.SkillsMode, &a.WorksWithoutRepo, &stages, &turns, &skills, &mcp,
 		&auditor, &params, &tokenOpt, &a.Image, &a.IsTemplate, &a.CreatedBy, &a.CreatedAt,
-		&a.UpdatedAt, &disabled); err != nil {
+		&a.UpdatedAt, &disabled, &a.Kind, &tester); err != nil {
 		return Agent{}, err
 	}
 	if disabled.Valid {
@@ -334,6 +340,7 @@ func scanAgent(sc rowScanner) (Agent, error) {
 		{supported, &a.SupportedEngines}, {stages, &a.ValidStages},
 		{turns, &a.TurnsByStage}, {skills, &a.SkillsByStage},
 		{mcp, &a.MCPByStage}, {params, &a.Params}, {tokenOpt, &a.TokenOptimizer},
+		{tester, &a.Tester},
 	} {
 		if len(d.raw) == 0 {
 			continue
@@ -394,8 +401,6 @@ func nonNilSliceMap(v map[string][]string) map[string][]string {
 	return v
 }
 
-// SystemSkillsOff lives in skills_by_stage under this prefix. Stage ids are [a-z0-9_]
-// (types.ValidStageID), so no stage can start with "!".
 const systemOffKeyPrefix = "!system_off:"
 
 func skillsColumn(granted, off map[string][]string) map[string][]string {
@@ -424,4 +429,12 @@ func splitSkillsColumn(col map[string][]string) (granted, off map[string][]strin
 		granted[key] = names
 	}
 	return granted, off
+}
+
+func isUniqueViolation(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "23505") || strings.Contains(msg, "duplicate key") //i18n:ignore Postgres error text
 }

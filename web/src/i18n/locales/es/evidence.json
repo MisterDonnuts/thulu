@@ -1,41 +1,4 @@
 {
-  "actions": {
-    "more_aria": "Más acciones para {key}",
-    "record": "Grabar con el agente",
-    "run_on": "Correr en…"
-  },
-  "status": {
-    "draft": "Falta grabar",
-    "ready": "Sin correr",
-    "queued": "En espera",
-    "running": "Corriendo",
-    "pass": "Pasó",
-    "fail": "Falló",
-    "blocked": "Bloqueado",
-    "error": "No se pudo correr",
-    "canceled": "Cancelado"
-  },
-  "status_hint": {
-    "draft": "Ningún agente lo grabó todavía, así que no puede correr.",
-    "ready": "Está grabado y espera su primera corrida.",
-    "queued": "Espera que se libere un runner.",
-    "running": "Está corriendo ahora.",
-    "pass": "Pasaron todos los chequeos en la última corrida.",
-    "fail": "Falló un chequeo en la última corrida.",
-    "blocked": "Falló un paso antes de que pudiera correr un chequeo.",
-    "error": "La corrida no llegó a probar nada. Abrila para ver por qué.",
-    "canceled": "Alguien canceló la corrida."
-  },
-  "batch_status": {
-    "queued": "En espera",
-    "running": "Corriendo",
-    "done": "Terminó",
-    "canceled": "Cancelada",
-    "error": "No se pudo correr",
-    "all_passed": "Pasaron todos",
-    "blocked": "Algunos bloqueados",
-    "problems": "Algo falló"
-  },
   "case_form": {
     "title": "Título",
     "title_placeholder": "El checkout aplica un código de descuento",
@@ -53,54 +16,8 @@
     "safe_for_prod_hint": "Sólo lee: no crea pedidos, pagos, emails ni cambios de datos. Lo marca una persona; un agente no puede, y una toma que graba un agente lo desmarca.",
     "edit_title_short": "Editar pasos"
   },
-  "cases": {
-    "env_result_aria": "{env}: {status}, {when}",
-    "more_envs": {
-      "one": "+{count} entorno más",
-      "other": "+{count} entornos más"
-    },
-    "no_video_yet": "Todavía sin video",
-    "not_recorded": "Todavía sin grabar",
-    "not_run_here": "No corrió acá",
-    "status_on": "{status} en {env}"
-  },
   "columns": {
-    "actions": "Acciones",
-    "case": "Caso",
-    "key": "Clave",
-    "priority": "Prioridad",
-    "project": "Proyecto",
-    "result": "Último resultado"
-  },
-  "counts": {
-    "passed": {
-      "one": "{count} pasó",
-      "other": "{count} pasaron"
-    },
-    "failed": {
-      "one": "{count} falló",
-      "other": "{count} fallaron"
-    },
-    "blocked": {
-      "one": "{count} bloqueado",
-      "other": "{count} bloqueados"
-    },
-    "errored": {
-      "one": "{count} no se pudo correr",
-      "other": "{count} no se pudieron correr"
-    },
-    "canceled": {
-      "one": "{count} cancelada",
-      "other": "{count} canceladas"
-    },
-    "pending": {
-      "one": "falta {count}",
-      "other": "faltan {count}"
-    },
-    "none": "Sin corridas"
-  },
-  "deploy": {
-    "label": "Después de cada deploy de {repo} a {environment}"
+    "project": "Proyecto"
   },
   "detail": {
     "capture_aria": "Captura {n} de {total}",
@@ -108,25 +25,7 @@
     "capture_next": "Captura siguiente",
     "capture_open": "Abrir en tamaño completo",
     "capture_prev": "Captura anterior",
-    "captures": "Capturas",
-    "col_actions": "Acciones",
-    "col_check": "Chequeo",
-    "col_duration": "Duró",
-    "col_env": "Entorno",
-    "col_expected": "Esperado",
-    "col_how": "Cómo",
-    "col_observed": "Qué pasó",
-    "col_result": "Resultado",
-    "col_trigger": "La arrancó",
-    "col_when": "Cuándo",
-    "measured": "Medido",
-    "no_checks": "Esta corrida no tiene chequeos.",
-    "no_history": "Todavía no hay corridas.",
-    "observed_by_agent": "Lo vio el agente",
-    "show": "Ver",
-    "showing": "Viendo",
-    "step": "Paso {step}",
-    "measured_metric": "Medido · {metric} {value}"
+    "captures": "Capturas"
   },
   "env_form": {
     "new_title": "Nuevo entorno",
@@ -143,6 +42,7 @@
     "logins": "Logins de prueba",
     "logins_hint": "Cuentas que el agente y las corridas escriben cuando la app las pide. Usá solo cuentas de prueba: una vez guardado, nadie puede volver a leer el valor.",
     "login_add": "Agregar login de prueba",
+    "linked_accounts": "Cuentas vinculadas: {accounts}. Se editan en Cuentas de prueba.",
     "login_drop": "Quitar",
     "login_name": "Nombre",
     "login_name_placeholder": "ADMIN_PASSWORD",
@@ -184,24 +84,10 @@
     "schedules_link": "Ir a Colecciones"
   },
   "envs": {
-    "delete_aria": "Borrar {name}",
-    "logins_count": {
-      "one": "{count} login de prueba",
-      "other": "{count} logins de prueba"
-    },
-    "no_logins": "Sin logins de prueba",
-    "manual_only": "Corre solo cuando alguien lo arranca",
-    "never_ran": "Todavía no corrió nada acá.",
     "new": "Nuevo entorno",
-    "run_here": "Correr todo acá",
-    "view": "Ver",
     "label_with_project": "{env} · {project}",
     "no_url": "Todavía sin dirección",
     "open_project": "Abrir proyecto",
-    "other": "Otros sitios",
-    "other_hint": "Sitios fuera de tus proyectos. Acá puede correr cualquier caso.",
-    "production": "Producción",
-    "project_empty": "Este proyecto todavía no tiene entornos.",
     "schedule_scope": {
       "all": {
         "one": "Corre el caso grabado de todos los proyectos.",
@@ -260,14 +146,6 @@
     "moved": "Esta página ahora se llama Pruebas.",
     "link": "Ir a Pruebas"
   },
-  "runs": {
-    "cancel": "Cancelar",
-    "checks_short": "{passed}/{total} chequeos",
-    "no_runs": "Esta tanda no tiene corridas.",
-    "open": "Abrir",
-    "watch": "Ver video",
-    "unknown_env": "Entorno borrado"
-  },
   "saving": "Guardando…",
   "schedule": {
     "label_off": "Apagado",
@@ -276,18 +154,6 @@
     "label_daily": "Todos los días a las {time} ({tz})",
     "label_weekdays": "De lunes a viernes a las {time} ({tz})",
     "label_custom": "{cron} ({tz})"
-  },
-  "trigger": {
-    "manual": "A mano",
-    "manual_by": "La corrió {who}",
-    "schedule": "Por horario",
-    "deploy": "Después de un deploy",
-    "deploy_ref": "Después del deploy {ref}",
-    "api": "Desde el CI",
-    "agent": "La lanzó un agente",
-    "agent_task": "La lanzó un agente para la tarea {task}",
-    "recording": "Primera corrida después de grabar",
-    "recording_by": "Primera corrida después de que {who} lo grabó"
   },
   "can": {
     "viewer": "Con tu rol podés mirar pero no cambiar nada acá.",
@@ -303,51 +169,12 @@
     "repo_not_github": "Correr después de un deploy funciona solo con repositorios de GitHub.",
     "unknown": "No podés hacer esto acá."
   },
-  "picker": {
-    "no_project": "Sin proyecto",
-    "cases_count": {
-      "one": "{count} caso",
-      "other": "{count} casos"
-    }
-  },
-  "link": {
-    "action": "Pasar a un proyecto",
-    "action_aria": "Pasar {name} a un proyecto"
-  },
   "sandbox": {
     "name": "Sandbox",
-    "badge": "A pedido",
-    "about": "Una copia nueva de {project} para cada tanda, desde la rama que elijas. Se borra cuando termina la tanda.",
-    "default_branch": "Arranca desde {branch} salvo que elijas otra rama",
-    "port": "App en el puerto {port}",
-    "run": "Correr en una rama",
     "write_script": "Escribir el script de inicio",
     "edit_script": "Arreglar el script de inicio",
     "ask_admin_write": "Pedile a quien administra el espacio de trabajo que lo escriba.",
-    "ask_admin_fix": "Pedile a quien administra el espacio de trabajo que lo arregle.",
-    "starting": "Levantando el Sandbox",
-    "steps_aria": "Levantando el Sandbox",
-    "phase_room": "Consiguiendo una máquina",
-    "phase_source": "Bajando el código",
-    "phase_setup": "Corriendo el script de inicio",
-    "phase_start": "Arrancando la app",
-    "failed_short": "No levantó",
-    "failed_title": "El Sandbox no levantó, así que no corrió ningún caso.",
-    "failed_unknown": "El Sandbox se cortó antes de que la app respondiera.",
-    "failed_note": "Revisá el script de inicio y probá de nuevo.",
-    "failed_note_ask": "Pedile a quien administra el espacio de trabajo que revise el script de inicio, y probá de nuevo.",
-    "failed_note_branch": "Revisá que la rama exista y probá de nuevo.",
-    "failed_note_busy": "Todos los sandboxes estaban ocupados. Probá de nuevo en unos minutos.",
-    "failed_note_octopus": "El problema está del lado de Thulu. Probá de nuevo, y si vuelve a fallar, avisale a quien administra Thulu.",
-    "show_log": "Ver lo que imprimió el script de inicio",
-    "show_details": "Ver detalles",
-    "retry": "Probar de nuevo",
-    "source_title": "Código de la rama {branch}",
-    "not_run": "Sin correr",
-    "not_run_count": {
-      "one": "1 caso sin correr",
-      "other": "{count} casos sin correr"
-    }
+    "ask_admin_fix": "Pedile a quien administra el espacio de trabajo que lo arregle."
   },
   "cause": {
     "browser_image": "Thulu no pudo bajar la imagen del navegador; avisale a quien administra la instalación.",
@@ -356,25 +183,5 @@
     "deadline": "La tanda pasó su tiempo límite y se cortó.",
     "daemon_restarted": "Thulu se reinició mientras corría esta tanda. Correlo de nuevo.",
     "runner_lost": "El runner se detuvo antes de terminar esta corrida. Correlo de nuevo."
-  },
-  "findings": {
-    "http": "{status} {method} {url}",
-    "failed": "Request fallido: {method} {url} ({error})",
-    "pageerror": "Error no capturado: {text}",
-    "console": "Error de consola: {text}"
-  },
-  "timing": {
-    "lab": "Números de laboratorio de una corrida, no de campo",
-    "profile": "perfil {profile}",
-    "cpu": "CPU {factor}x",
-    "waits_cut": {
-      "one": "{wait} de espera cortada del video ({count} espera)",
-      "other": "{wait} de espera cortada del video ({count} esperas)"
-    },
-    "waits_filmed": "esperas filmadas en tiempo real",
-    "steps_dropped": "la lista por paso era demasiado grande para guardarla acá; está en el archivo de métricas",
-    "col_step": "Paso",
-    "response": "Respuesta",
-    "dead": "ninguna (muerto)"
   }
 }

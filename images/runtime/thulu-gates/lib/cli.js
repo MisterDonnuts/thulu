@@ -1,4 +1,3 @@
-// Exit codes of run: 0 pass, 1 blocking findings, 2 the tool failed or a check did not finish.
 
 import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -195,14 +194,12 @@ async function runDoctor({ run, which, cwd, flags, stdout }) {
   try {
     root = await repoRoot(run, cwd);
   } catch {
-    // Outside a repo: list every stack's tools.
   }
   const names = ["go.mod", "package.json", "pyproject.toml", "requirements.txt", "setup.py", "Cargo.toml", "pom.xml", "build.gradle", "build.gradle.kts"];
   const dirs = [""];
   try {
     for (const d of readdirSync(root, { withFileTypes: true })) if (d.isDirectory() && !d.name.startsWith(".") && d.name !== "node_modules") dirs.push(d.name);
   } catch {
-    // Unreadable root: only the root markers.
   }
   const markers = dirs.flatMap((d) => names.map((n) => (d ? `${d}/${n}` : n))).filter((m) => existsSync(join(root, m)));
   const projects = detectProjects(root, markers).map((p) => ({ ...p, absDir: join(root, p.dir) }));
@@ -228,7 +225,9 @@ async function runGates({ run, which, cwd, env, flags, stdout, stderr, fetchFn, 
   const startedAt = now();
   const log = flags.quiet ? () => {} : (s) => stderr(s + "\n");
   const root = await repoRoot(run, cwd);
-  const branch = await defaultBranch(run, root);
+  const prof = loadProfile({ flag: flags.profile, env, root, resolvePath: (p) => resolve(cwd, p) });
+  for (const w of prof.warnings) log(`thulu-gates: ${t(`cli.${w.key}`, w.vars)}`);
+  const branch = prof.baseBranch || (await defaultBranch(run, root));
   let base;
   if (flags.base) {
     base = await revParse(run, root, flags.base);
@@ -243,7 +242,6 @@ async function runGates({ run, which, cwd, env, flags, stdout, stderr, fetchFn, 
   const head = await headSha(run, root);
   const dirty = await isDirty(run, root);
   const out = resolve(cwd, flags.out || defaultOut(startedAt));
-  // git answers the resolved root (/private/var on macOS) while --out keeps the caller's symlinks.
   const outReal = realish(out);
   if (outReal === root || !relative(outReal, root).startsWith("..")) throw new Error(t("cli.out_contains_repo", { out }));
   mkdirSync(join(out, "sarif"), { recursive: true });
@@ -256,9 +254,6 @@ async function runGates({ run, which, cwd, env, flags, stdout, stderr, fetchFn, 
   }
   for (const f of await dirtyFiles(run, root)) if (diff.has(f)) diff.get(f).dirty = true;
 
-  // The profile comes from Thulu (THULU_GATES_PROFILE), never from the client repo.
-  const prof = loadProfile({ flag: flags.profile, env, root, resolvePath: (p) => resolve(cwd, p) });
-  for (const w of prof.warnings) log(`thulu-gates: ${t(`cli.${w.key}`, w.vars)}`);
   const { cfg, warnings } = loadConfig({
     baseText: await showFile(run, root, base, CONFIG_PATH),
     headText: readText(join(root, CONFIG_PATH)),
@@ -329,7 +324,6 @@ async function runGates({ run, which, cwd, env, flags, stdout, stderr, fetchFn, 
 
   log(t("cli.start", { base: base.slice(0, 12), head: head.slice(0, 12), files: diff.size, stacks: stacks.join(", ") || "-" }));
   const sel = selection(ctx.flags);
-  // Reuse needs a clean tree: uncommitted files are not in the key.
   const clean = !dirty && ![...diff.values()].some((d) => d.untracked);
   const reports = createReportStore({ dir: join(cacheDir, key, "reports"), log });
   const keyOf = () => reuseKey({ head, base, version: VERSION, cfg, quarantinePath });

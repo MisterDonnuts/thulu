@@ -53,7 +53,6 @@ kbd {
   }
 }
 
-/* Explicit classes, not odd/even: .kbd-sep spans both columns and would shift the counting. */
 .kbd-grid {
   display: grid;
   grid-template-columns: minmax(88px, max-content) minmax(0, 1fr);

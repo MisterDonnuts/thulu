@@ -81,6 +81,12 @@
     "record_def_revision": "keep the previous definition of agent {name}",
     "list_def_revisions": "list the earlier definitions of agent {name}",
     "get_def_revision": "read definition revision {id}",
-    "import_pack_names": "rewrite the pre-1.0 names in the imported agents"
+    "import_pack_names": "rewrite the pre-1.0 names in the imported agents",
+    "assistant_exists": "this workspace already has an assistant; disable it before enabling another",
+    "categories": "agent categories",
+    "category_name": "a category name has 1 to 60 characters",
+    "category_exists": "there is already a category with that name",
+    "category_not_found": "category not found",
+    "category_order": "the order must name every category once"
   }
 }

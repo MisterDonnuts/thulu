@@ -32,11 +32,8 @@ type LLMProfileTouch func(ctx context.Context, workspaceID, profileID string)
 
 type LLMProfileRefusal func(ctx context.Context, workspaceID, profileID string, status int)
 
-// Implementations must record only metadata (profile id, source, engine), never the credential.
 type LLMResolveAudit func(t *Task, agentName string, resolved secrets.ResolvedLLM)
 
-// Call last in env construction so gated keys (EFFORT, MCP_TOOLS) are present when the gate
-// inspects them.
 func applyEngineEnv(env map[string]string, agentType *types.AgentType, agentName string) {
 	applyEngineEnvForName(env, resolveEngineName(agentType), agentName)
 }
@@ -107,9 +104,7 @@ func resolveSkillsMode(declared string, engineHasSkills bool) string {
 	}
 }
 
-// Never copy the operator's OCTOPUS_API_KEY into containers: agents run untrusted code and a prompt
-// injection would get daemon admin. Run keys cap at developer role, are pinned to their task, and
-// their scope tells the daemon which agent and stage the run is.
+// Never pass the operator's key to a run: agents run untrusted code and would get daemon admin.
 func (d *Dispatcher) applyRunAPIKey(ctx context.Context, env map[string]string, t *Task, agentName string, stage Stage) (keyID string) {
 	return d.mintRunKey(ctx, env, t, auth.RunScope{TaskID: t.ID, Agent: agentName, Stage: string(stage)})
 }
@@ -169,8 +164,6 @@ func (d *Dispatcher) applyBYOKKey(ctx context.Context, env map[string]string, wo
 	return true
 }
 
-// Call after the run's OCTOPUS_API_KEY is in env: with the LLM gateway on, that key is what the CLI
-// presents.
 func (d *Dispatcher) ApplyLLMAuth(
 	ctx context.Context, env map[string]string, workspaceID string, agentType *types.AgentType, agentName string,
 ) error {
@@ -192,8 +185,6 @@ func (d *Dispatcher) chatTask(ctx context.Context, taskID string) (*Task, error)
 	return t, err
 }
 
-// A non-nil error means the run must not start: falling back to the operator's key would bill one
-// tenant's work to another.
 func (d *Dispatcher) applyLLMAuth(
 	ctx context.Context, env map[string]string, workspaceID string,
 	agentType *types.AgentType, agentName string, t *Task,
@@ -262,8 +253,6 @@ func (d *Dispatcher) resolveProfile(ctx context.Context, run llmRun) (secrets.Re
 	}
 	resolved, err := d.llmResolver(ctx, run.workspaceID, llmBindingAgent(run.agentType, run.agentName), fallback)
 	if err != nil {
-		// Fail instead of falling back to host env: that would hand the operator's key to a
-		// workspace whose own key merely failed to load.
 		log.Printf("[dispatcher] %s", i18n.Log("task.log.resolve_llm_failed", "workspace", run.workspaceID, "agent", run.agentName, "err", err))
 		return resolved, apperr.Wrap(err, "task.errors.resolve_llm_profile", "agent", run.agentName)
 	}
@@ -313,8 +302,6 @@ func (d *Dispatcher) resolveLLMCredentialFrom(
 		engineName = fallback
 	}
 	if engineName != env["ENGINE"] {
-		// Clear the previous engine's key vars first, or a stale ANTHROPIC_API_KEY leaks into a run
-		// routed to another engine.
 		clearEngineKeyEnv(env, env["ENGINE"])
 		applyEngineEnvForName(env, engineName, agentName)
 	}

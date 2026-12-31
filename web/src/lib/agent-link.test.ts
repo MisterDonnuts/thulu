@@ -21,6 +21,10 @@ describe("parseAgentLink", () => {
     });
   });
 
+  it("reads the assistant's tab", () => {
+    expect(parseAgentLink("?agent=helper", "#assistant").tab).toBe("assistant");
+  });
+
   it("ignores a tab the editor does not have", () => {
     expect(parseAgentLink("", "#history")).toEqual({ agent: undefined, tab: undefined });
   });

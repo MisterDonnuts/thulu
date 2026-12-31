@@ -24,8 +24,6 @@ const HooksEngine = engine.DefaultName
 
 const (
 	ViaAPI = "api"
-	// The pod runs "claude -p" with the profile's subscription token: that token may only go to the
-	// Claude Code client.
 	ViaCLI = "cli"
 )
 
@@ -114,9 +112,7 @@ const (
 	EnvThresholdBytes = "OCTOPUS_TOKEN_OPTIMIZER_THRESHOLD_BYTES"
 	EnvReadVia        = "OCTOPUS_TOKEN_OPTIMIZER_READ_VIA"
 	EnvReadModel      = "OCTOPUS_TOKEN_OPTIMIZER_READ_MODEL"
-	// A credential: the pod must get it in its env Secret, like the engine's own.
-	EnvWorkerOAuth = "OCTOPUS_TOKEN_OPTIMIZER_WORKER_OAUTH_TOKEN"
+	EnvWorkerOAuth    = "OCTOPUS_TOKEN_OPTIMIZER_WORKER_OAUTH_TOKEN"
 )
 
-// Must list every variable Env sets: callers clear these before applying a new resolution.
 var EnvKeys = []string{EnvLevel, EnvThresholdBytes, EnvReadVia, EnvReadModel, EnvWorkerOAuth}

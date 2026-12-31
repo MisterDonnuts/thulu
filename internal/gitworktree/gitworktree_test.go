@@ -10,7 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testgit"
 )
 
-// On macOS /var is a symlink to /private/var; git records the resolved path.
 func realRoot(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())

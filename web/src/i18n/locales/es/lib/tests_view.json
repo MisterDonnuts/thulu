@@ -161,6 +161,8 @@
   },
   "origin": {
     "library": "En la biblioteca",
+    "reused": "De la biblioteca",
+    "extends": "Cambia",
     "proposed": "Propuesto para la biblioteca",
     "expired": "Propuesta vencida",
     "discarded": "No entró a la biblioteca"

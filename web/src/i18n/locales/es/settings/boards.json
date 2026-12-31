@@ -197,7 +197,7 @@
   },
   "errors": {
     "network": "El daemon no respondió. Revisá la conexión y probá de nuevo.",
-    "list": "No se pudieron cargar los tableros: {error}",
+    "list": "No se pudieron cargar los tableros",
     "detail": "No se pudo cargar este tablero: {error}",
     "missing": "No hay ningún tablero con el id {board}. Puede que lo hayan borrado.",
     "default": "No se pudo cambiar el tablero predeterminado: {error}",

@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  cellCodeHTML,
+  cellLinkHTML,
+  cellTreeHTML,
   setTableSort,
   tableCellHTML,
   tableClasses,
   tableColumnClasses,
+  tableHeadAttrs,
   tableHeadHTML,
   tableHTML,
+  tableRowClasses,
   tableRowHTML,
   tableSpan,
   type TableColumn,
@@ -90,9 +95,16 @@ describe("tableCellHTML", () => {
 describe("tableRowHTML", () => {
   it("marks tone, dim and id, and fills missing cells", () => {
     expect(
-      tableRowHTML(cols, { cells: ["a"], tone: "danger", dim: true, id: "r1", cls: "dec-row" }),
+      tableRowHTML(cols, {
+        cells: ["a"],
+        tone: "danger",
+        dim: true,
+        opens: true,
+        id: "r1",
+        cls: "dec-row",
+      }),
     ).toBe(
-      '<tr class="list-table-dim dec-row" data-row="r1" data-tone="danger"><td>a</td><td class="num"></td><td class="cell-shrink"></td></tr>',
+      '<tr class="list-table-dim list-table-opens dec-row" data-row="r1" data-tone="danger"><td>a</td><td class="num"></td><td class="cell-shrink"></td></tr>',
     );
   });
 
@@ -173,5 +185,54 @@ describe("setTableSort", () => {
     const table = { querySelectorAll: () => [th("cpu"), th("mem")] } as unknown as HTMLElement;
     setTableSort(table, "mem", "ascending");
     expect(sorts).toEqual({ cpu: "none", mem: "ascending" });
+  });
+});
+
+describe("cell pieces", () => {
+  it("writes a link with an address and a button without one", () => {
+    expect(cellLinkHTML({ text: "a & b", href: "/x?a=1&b=2", strong: true })).toBe(
+      '<a href="/x?a=1&amp;b=2" class="cell-link cell-link-strong">a &amp; b</a>',
+    );
+    expect(cellLinkHTML({ text: "Key", mono: true, attrs: { "data-id": "1" } })).toBe(
+      '<button type="button" class="cell-link cell-code" data-id="1">Key</button>',
+    );
+  });
+
+  it("writes an identifier", () => {
+    expect(cellCodeHTML("<id>")).toBe('<span class="cell-code">&lt;id&gt;</span>');
+  });
+
+  it("greys the cells of a quiet column, not its head", () => {
+    const col = { label: "When", quiet: true };
+    expect(tableCellHTML(col, "1 h")).toBe('<td class="cell-quiet">1 h</td>');
+    expect(tableHeadAttrs(col).class).toBeUndefined();
+    expect(tableCellHTML({ label: "Name", strong: true }, "a")).toContain('class="cell-strong"');
+  });
+});
+
+describe("tableRowClasses", () => {
+  it("marks a match and shows that the row opens", () => {
+    expect(tableRowClasses({})).toBe("");
+    expect(tableRowClasses({ dim: true, marked: true, opens: true, cls: "x" })).toBe(
+      "list-table-dim list-table-marked list-table-opens x",
+    );
+  });
+});
+
+describe("cellTreeHTML", () => {
+  it("names the caret of a parent and says whether it is open", () => {
+    const html = cellTreeHTML({
+      toggle: { label: "Show 2 subtasks", expanded: true, attrs: { "data-x": "t1" } },
+      html: "Fix",
+    });
+    expect(html).toMatch(/<button[^>]*aria-label="Show 2 subtasks"[^>]*aria-expanded="true"/);
+    expect(html).toContain('data-x="t1"');
+    expect(html).not.toContain("cell-tree-gap");
+  });
+
+  it("keeps the caret's room on a row with no children, and indents a child", () => {
+    expect(cellTreeHTML({ child: true, leadHTML: "<i></i>", html: "Fix" })).toBe(
+      '<div class="cell-tree cell-tree-child"><span class="cell-tree-gap" aria-hidden="true"></span><i></i><div class="cell-tree-text">Fix</div></div>',
+    );
   });
 });

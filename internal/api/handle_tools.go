@@ -23,25 +23,18 @@ import (
 )
 
 type ToolDef struct {
-	Name        string        `json:"name"`
-	Description string        `json:"description,omitempty"`
-	Type        string        `json:"type,omitempty"`
-	Tools       []ExposedTool `json:"tools,omitempty"`
-	// web/src/lib/mcp-entry.ts reads Source: store/disk/builtin carry scopes and default_scope;
-	// runtime/registered carry at most a probed tool list with no scopes.
-	Source string `json:"source,omitempty"`
-	// Without DefaultScope the picker renders every tool of a bare entry as granted, including ones
-	// the server refuses.
-	DefaultScope string `json:"default_scope,omitempty"`
+	Name         string        `json:"name"`
+	Description  string        `json:"description,omitempty"`
+	Type         string        `json:"type,omitempty"`
+	Tools        []ExposedTool `json:"tools,omitempty"`
+	Source       string        `json:"source,omitempty"`
+	DefaultScope string        `json:"default_scope,omitempty"`
 }
 
 type ExposedTool struct {
-	Name        string `json:"name" yaml:"name"`
-	Description string `json:"description,omitempty" yaml:"description"`
-	// A scope outside read/write (thulu-github "deploy", octopus-api "board") is never implied and
-	// must be named. Empty: the picker treats the server as one grant.
-	Scope string `json:"scope,omitempty" yaml:"scope"`
-	// The daemon enforces its own copy (githubToolApprovals).
+	Name             string `json:"name" yaml:"name"`
+	Description      string `json:"description,omitempty" yaml:"description"`
+	Scope            string `json:"scope,omitempty" yaml:"scope"`
 	RequiresApproval string `json:"requires_approval,omitempty" yaml:"requires_approval"`
 }
 
@@ -69,8 +62,6 @@ func (s *Server) handleListTools(w http.ResponseWriter, r *http.Request) {
 	for _, def := range byName {
 		out = append(out, def)
 	}
-	// Only admins trigger the probe: it dials every forwarding URL over SSE, and viewers must not
-	// fan that out on every page load.
 	if callerIsAdmin(r) {
 		s.enrichExposedTools(r.Context(), out)
 	}
@@ -129,9 +120,6 @@ func mergeToolDefs(dst map[string]ToolDef, defs []ToolDef) {
 	}
 }
 
-// Store vs agents dir is all-or-nothing: a catalog half from rows, half from the replaced dir, is
-// worse than either. Builtin descriptors fill in per name, else a bare octopus-api reads as every
-// tool granted.
 func (s *Server) catalogTools(r *http.Request) ([]ToolDef, error) {
 	declared, err := s.declaredTools(r)
 	if err != nil {
@@ -151,7 +139,6 @@ func (s *Server) catalogTools(r *http.Request) ([]ToolDef, error) {
 
 func (s *Server) declaredTools(r *http.Request) ([]ToolDef, error) {
 	if store := s.agentStore; store != nil {
-		// MCP manuals are install-wide (GlobalTenant): the registry they describe is operator-only.
 		defs, err := s.scanStoredTools(r, store)
 		if err != nil {
 			return nil, err

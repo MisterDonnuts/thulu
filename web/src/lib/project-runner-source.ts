@@ -21,6 +21,9 @@ import {
   codeBlockHTML,
   disclosureHTML,
   esc,
+  fieldHTML,
+  inputHTML,
+  selectHTML,
 } from "./ui";
 import { t } from "../i18n";
 
@@ -86,7 +89,6 @@ export function runnerSource(o: RunnerSourceOptions): RunnerSource {
   let created: RunnerRepo | null = null;
 
   const ws = () => o.workspace();
-  // Read through a function: after an await the flag may have changed under a narrowed copy.
   const isLive = () => live;
 
   function machineHTML(): string {
@@ -103,13 +105,15 @@ export function runnerSource(o: RunnerSourceOptions): RunnerSource {
           : `<div class="form-actions">${buttonHTML({ label: t("lib.runners.add"), icon: "plus", variant: "primary", attrs: { "data-rs-add": "" } })}</div>`)
       );
     }
-    const options = active
-      .map(
-        (r) =>
-          `<option value="${esc(r.id)}"${r.id === runnerID ? " selected" : ""}>${esc(runnerLabel(r))}</option>`,
-      )
-      .join("");
-    return `<label class="field"><span class="field-label">${esc(t("lib.runner_source.machine"))}</span><select id="m-runner" data-rs-runner>${options}</select></label>`;
+    return fieldHTML({
+      label: t("lib.runner_source.machine"),
+      for: "m-runner",
+      control: selectHTML({
+        value: runnerID,
+        options: active.map((r) => ({ value: r.id, label: runnerLabel(r) })),
+        attrs: { id: "m-runner", "data-rs-runner": "" },
+      }),
+    });
   }
 
   function addCommandHTML(lead: boolean): string {
@@ -203,7 +207,16 @@ export function runnerSource(o: RunnerSourceOptions): RunnerSource {
       createdHTML() +
       `<div class="field"><span class="field-label" id="m-runner-repo-label">${esc(t("lib.runner_source.folder"))}</span>` +
       (free.length >= FILTER_FROM
-        ? `<input type="search" id="m-runner-filter" data-rs-filter value="${esc(filter)}" placeholder="${esc(t("lib.runner_source.filter"))}" aria-label="${esc(t("lib.runner_source.filter"))}" />`
+        ? inputHTML({
+            type: "search",
+            attrs: {
+              id: "m-runner-filter",
+              "data-rs-filter": "",
+              value: filter,
+              placeholder: t("lib.runner_source.filter"),
+              "aria-label": t("lib.runner_source.filter"),
+            },
+          })
         : "") +
       (items.length
         ? checkGroupHTML({
@@ -293,7 +306,6 @@ export function runnerSource(o: RunnerSourceOptions): RunnerSource {
     if (!live) return;
     await refreshRunners();
     await refreshRepos();
-    // Repainting while the person types in the filter would steal their caret and selection.
     if (isLive() && (document.activeElement as HTMLElement | null)?.id !== "m-runner-filter")
       paint();
   }

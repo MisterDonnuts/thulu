@@ -66,7 +66,9 @@ describe("Drawer.astro and drawerHTML()", () => {
         id: "drawer",
         title: "",
         titleId: "dr-title",
-        titleAttrs: { contenteditable: "plaintext-only", "aria-describedby": "dr-hint" },
+        titlePlaceholder: "Untitled task",
+        titleAttrs: { "aria-describedby": "dr-hint" },
+        compact: true,
         modal: false,
         resizable: true,
         size: "lg",
@@ -144,6 +146,15 @@ describe("DrawerHead.astro and drawerHeadHTML()", () => {
           '<span class="badge badge-warn badge-pill" id="d" hidden>On</span><span id="s"></span>',
         leadHTML: buttonHTML({ ...drawerBackButton("Back to chats"), cls: "chat-back" }),
         actionsHTML: '<button id="m" aria-haspopup="menu">More</button>',
+      },
+    },
+    {
+      name: "a title that is a button",
+      ts: {
+        title: "Chat <one>",
+        titleId: "chat-title",
+        titleAction: true,
+        titleAttrs: { title: "Click to rename" },
       },
     },
     {

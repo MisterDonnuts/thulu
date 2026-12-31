@@ -14,7 +14,6 @@ updates:
       - dependencies
       - go
     groups:
-      # k8s.io modules only resolve at matching versions.
       k8s:
         patterns:
           - k8s.io/*
@@ -108,7 +107,6 @@ updates:
     labels:
       - dependencies
       - docker
-    # The project targets Node's LTS line; a major bump is a decision, not a chore.
     ignore:
       - dependency-name: node
         update-types:

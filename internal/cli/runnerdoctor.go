@@ -204,7 +204,6 @@ func printServiceEnv(ctx context.Context, out io.Writer) {
 	}
 	sort.Strings(names)
 	if len(names) > 0 {
-		// Names only: a value can be a token.
 		say("cli.runner_doctor.service_env", "names", strings.Join(names, ", "))
 	}
 	if found := lookIn(path, "claude"); found != "" {

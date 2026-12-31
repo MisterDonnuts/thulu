@@ -13,7 +13,6 @@ import { chromiumMissing } from "./chromium.js";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const skip = await chromiumMissing();
 
-// The empty icon keeps Chromium from asking for /favicon.ico in the middle of a measured step.
 const page = `<!doctype html><html lang="en"><title>Cart</title><link rel="icon" href="data:,">
 <body style="font:16px sans-serif;padding:32px">
   <h1>Cart</h1>

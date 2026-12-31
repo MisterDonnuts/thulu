@@ -16,12 +16,17 @@ import { actionBarHTML } from "../../ui/action-bar";
 import { badgeHTML } from "../../ui/badge";
 import { buttonHTML } from "../../ui/button";
 import { confirmDialog } from "../../ui/confirm";
-import { attrsHTML, esc } from "../../ui/dom";
+import { checkHTML } from "../../ui/check";
+import { inputHTML } from "../../ui/control";
+import { esc } from "../../ui/dom";
 import { emptyStateHTML } from "../../ui/empty";
 import { fieldHTML } from "../../ui/form";
+import { listRowHTML, rowGroupBoxedHTML, rowCheckHTML } from "../../ui/list-row";
 import { bindMenu, menuHTML, type MenuEntry } from "../../ui/menu";
+import { noteHTML } from "../../ui/note";
+import { pageHeadHTML } from "../../ui/page-head";
 import { meterHTML } from "../../ui/progress";
-import { tagHTML } from "../../ui/tag";
+import { tagHTML, type TagBucket } from "../../ui/tag";
 import { filterChipsHTML, searchHTML, setChipsPressed } from "../../ui/toolbar";
 import { openCollectionsMenu } from "../collections-menu";
 import type { Mounted, TabDef, TestsCtx } from "../context";
@@ -50,12 +55,11 @@ const ENV_STATE: Record<Outcome | "none" | "off", () => string> = {
   off: () => t("tests.library.env_state.off"),
 };
 
-const EM_CLASS: Record<Outcome, string> = {
-  pass: "tp-em-ok",
-  fail: "tp-em-bad",
-  blocked: "tp-em-warn",
-  flaky: "tp-em-warn",
-  not_run: "tp-em-none",
+const ENV_DOT: Partial<Record<Outcome, TagBucket>> = {
+  pass: "green",
+  fail: "red",
+  blocked: "orange",
+  flaky: "orange",
 };
 
 export interface LibraryView {
@@ -84,15 +88,13 @@ export function envMarkHTML(m: LibraryCaseRow["envs"][number], envs: EnvRef[]): 
     return tagHTML(label, {
       size: "sm",
       dashed: true,
-      cls: "tp-em tp-em-off",
       title: t("tests.library.env_mark", { env: env.label, state: ENV_STATE.off() }),
     });
   }
   const state = m.outcome ? ENV_STATE[m.outcome]() : ENV_STATE.none();
   return tagHTML(label, {
     size: "sm",
-    dot: true,
-    cls: `tp-em ${m.outcome ? EM_CLASS[m.outcome] : "tp-em-none"}`,
+    dot: m.outcome ? ENV_DOT[m.outcome] : undefined,
     title: t("tests.library.env_mark", { env: env.label, state }),
   });
 }
@@ -114,38 +116,43 @@ export function caseRowHTML(c: LibraryCaseRow, v: LibraryView): string {
           label: t("tests.library.history_label", { env: primary?.label ?? "" }),
         },
       )
-    : `<span class="tp-sqs tp-sqs-mini"></span>`;
+    : "<span></span>";
   const noTake = c.has_take
     ? ""
     : tagHTML(t("tests.library.no_take"), { size: "sm", tone: "muted", inline: true });
-  const box = `<input${attrsHTML({
-    type: "checkbox",
-    class: "check-input tp-lcb",
-    "data-tp-pick": c.id,
-    "aria-label": t("tests.library.pick", { key: c.key }),
+  const box = checkHTML({
+    label: t("tests.library.pick", { key: c.key }),
+    hideLabel: true,
     checked: on,
-  })}>`;
-  const href = routeURL({ project: v.projectId, view: "case", caseRef: c.key });
-  return (
-    `<div class="tp-lr${on ? " tp-lr-on" : ""}" data-tp-row="${esc(c.id)}">${box}` +
-    `<a class="tp-lra" href="${esc(href)}">${outcomeIconHTML(c.has_take ? c.outcome : null)}` +
-    `<span class="tp-key">${esc(c.key)}</span>` +
-    `<span class="tp-lt"><span class="tp-lt-text">${esc(c.title)}</span>${noTake}</span>` +
-    `${strip}<span class="tp-ems">${c.envs.map((m) => envMarkHTML(m, v.data.environments)).join("")}</span></a></div>`
-  );
+    inputAttrs: { "data-tp-pick": c.id },
+  });
+  const row = listRowHTML({
+    href: routeURL({ project: v.projectId, view: "case", caseRef: c.key }),
+    cls: "tp-lra",
+    cells: true,
+    leadHTML:
+      outcomeIconHTML(c.has_take ? c.outcome : null) +
+      noteHTML({ text: c.key, tag: "span", mono: true }),
+    title: c.title,
+    badgesHTML: noTake,
+    wrap: true,
+    asideHTML: `${strip}<span class="tp-ems">${c.envs.map((m) => envMarkHTML(m, v.data.environments)).join("")}</span>`,
+  });
+  return rowCheckHTML(box, row, { cls: "tp-lr", attrs: { "data-tp-row": c.id } });
 }
 
 function groupBoxHTML(ids: string[], name: string, v: LibraryView): string {
   if (!ids.length) return "";
   const st = v.sel.groupState(ids);
-  return `<input${attrsHTML({
-    type: "checkbox",
-    class: "check-input tp-lcb",
-    "data-tp-group": ids.join(","),
-    "aria-label": t("tests.library.pick_group", { name }),
+  return checkHTML({
+    label: t("tests.library.pick_group", { name }),
+    hideLabel: true,
     checked: st === "all",
-    "data-tp-ind": st === "some" ? "" : undefined,
-  })}>`;
+    inputAttrs: {
+      "data-tp-group": ids.join(","),
+      "data-tp-ind": st === "some" ? "" : undefined,
+    },
+  });
 }
 
 function featureMoreHTML(f: LibraryFeature, v: LibraryView): string {
@@ -156,7 +163,6 @@ function featureMoreHTML(f: LibraryFeature, v: LibraryView): string {
     iconOnly: true,
     variant: "ghost",
     size: "sm",
-    cls: "tp-lgh-more",
     attrs: { "data-tp-feat-more": f.id },
   });
 }
@@ -190,16 +196,6 @@ export function featureMenuEntries(f: LibraryFeature, v: LibraryView): MenuEntry
 }
 
 function featureHeadHTML(f: LibraryFeature, ids: string[], v: LibraryView): string {
-  const renaming = v.renaming === f.id;
-  const name = renaming
-    ? `<input${attrsHTML({
-        class: "tp-lgh-input",
-        "data-tp-rename": f.id,
-        value: f.name,
-        "aria-label": t("tests.library.feature.rename_label"),
-        maxlength: 80,
-      })}>`
-    : `<h2 class="tp-lgh-name">${esc(f.name)}</h2>`;
   const crit = f.critical
     ? tagHTML(t("tests.library.critical"), { tone: "danger", inline: true, size: "sm" })
     : "";
@@ -214,20 +210,47 @@ function featureHeadHTML(f: LibraryFeature, ids: string[], v: LibraryView): stri
             })
           : "")
       : "";
-  const pass = f.total
-    ? meterHTML((f.passing / f.total) * 100, {
-        size: "sm",
-        inline: true,
-        tone: "ok",
-        label: t("tests.library.passing", { passed: f.passing, total: f.total }),
-        cls: "tp-lg-meter",
-      }) +
-      `<span class="tp-muted tp-small">${esc(t("tests.library.passing", { passed: f.passing, total: f.total }))}</span>`
-    : `<span class="tp-muted tp-small">${esc(t("tests.library.no_cases"))}</span>`;
+  const status = crit + passingHTML(f.passing, f.total) + proposed;
+  const head =
+    v.renaming === f.id
+      ? `<div class="tp-lgh-edit">${inputHTML({
+          look: "title",
+          attrs: {
+            value: f.name,
+            "data-tp-rename": f.id,
+            "aria-label": t("tests.library.feature.rename_label"),
+            maxlength: 80,
+          },
+        })}${status}</div>`
+      : pageHeadHTML({
+          level: "section",
+          flush: true,
+          line: true,
+          title: f.name,
+          statusHTML: status,
+          actionsHTML: featureMoreHTML(f, v),
+        });
+  return `<div class="tp-lgh">${groupBoxHTML(ids, f.name, v)}${head}</div>`;
+}
+
+function passingHTML(passed: number, total: number): string {
+  if (!total) return noteHTML({ text: t("tests.library.no_cases"), tag: "span" });
+  const label = t("tests.library.passing", { passed, total });
   return (
-    `<div class="tp-lgh">${groupBoxHTML(ids, f.name, v)}${name}${crit}${pass}${proposed}` +
-    `${featureMoreHTML(f, v)}</div>`
+    meterHTML((passed / total) * 100, {
+      size: "sm",
+      inline: true,
+      tone: "ok",
+      label,
+      cls: "tp-lg-meter",
+    }) + noteHTML({ text: label, tag: "span" })
   );
+}
+
+function rowsHTML(rows: LibraryCaseRow[], v: LibraryView): string {
+  return rowGroupBoxedHTML(rows.map((c) => caseRowHTML(c, v)).join(""), {
+    cls: "row-list tp-lrs",
+  });
 }
 
 export function deleteMessage(count: number): string {
@@ -237,26 +260,25 @@ export function deleteMessage(count: number): string {
 }
 
 function newCaseForFeatureHTML(f: LibraryFeature, v: LibraryView): string {
-  return (
-    `<div class="tp-lempty"><span>${esc(t("tests.library.feature_empty", { name: f.name }))}</span>` +
-    buttonHTML({
+  return emptyStateHTML({
+    size: "inline",
+    dashed: true,
+    body: t("tests.library.feature_empty", { name: f.name }),
+    action: {
       label: t("tests.library.new_case"),
       size: "sm",
       href: routeURL({ project: v.projectId, view: "new", params: { feature: f.id } }),
       disabled: !v.canWrite,
       title: v.canWrite ? undefined : t("tests.common.viewer"),
-    }) +
-    `</div>`
-  );
+    },
+  });
 }
 
 export function groupHTML(f: LibraryFeature, v: LibraryView): string {
   const ids = f.cases.map((c) => c.id);
   const filtered = v.filter !== "all" || v.q.trim() !== "";
   if (!f.cases.length && filtered) return "";
-  const body = f.cases.length
-    ? `<div class="tp-lrs">${f.cases.map((c) => caseRowHTML(c, v)).join("")}</div>`
-    : newCaseForFeatureHTML(f, v);
+  const body = f.cases.length ? rowsHTML(f.cases, v) : newCaseForFeatureHTML(f, v);
   return `<section class="tp-lg" data-tp-feature="${esc(f.id)}">${featureHeadHTML(f, ids, v)}${body}</section>`;
 }
 
@@ -266,19 +288,16 @@ function noFeatureHTML(v: LibraryView): string {
   const name = t("tests.library.no_feature");
   const passing = rows.filter((c) => c.outcome === "pass").length;
   const ids = rows.map((c) => c.id);
-  const pass =
-    meterHTML((passing / rows.length) * 100, {
-      size: "sm",
-      inline: true,
-      tone: "ok",
-      label: t("tests.library.passing", { passed: passing, total: rows.length }),
-      cls: "tp-lg-meter",
-    }) +
-    `<span class="tp-muted tp-small">${esc(t("tests.library.passing", { passed: passing, total: rows.length }))}</span>`;
+  const head = pageHeadHTML({
+    level: "section",
+    flush: true,
+    line: true,
+    title: name,
+    statusHTML: passingHTML(passing, rows.length),
+  });
   return (
-    `<section class="tp-lg" data-tp-feature="${NO_FEATURE}"><div class="tp-lgh">${groupBoxHTML(ids, name, v)}` +
-    `<h2 class="tp-lgh-name">${esc(name)}</h2>${pass}</div>` +
-    `<div class="tp-lrs">${rows.map((c) => caseRowHTML(c, v)).join("")}</div></section>`
+    `<section class="tp-lg" data-tp-feature="${NO_FEATURE}">` +
+    `<div class="tp-lgh">${groupBoxHTML(ids, name, v)}${head}</div>${rowsHTML(rows, v)}</section>`
   );
 }
 
@@ -473,10 +492,8 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
 
   function paintSelection(): void {
     for (const row of list.querySelectorAll<HTMLElement>("[data-tp-row]")) {
-      const on = sel.has(row.dataset.tpRow ?? "");
-      row.classList.toggle("tp-lr-on", on);
       const box = row.querySelector<HTMLInputElement>("[data-tp-pick]");
-      if (box) box.checked = on;
+      if (box) box.checked = sel.has(row.dataset.tpRow ?? "");
     }
     for (const box of list.querySelectorAll<HTMLInputElement>("[data-tp-group]")) {
       const st = sel.groupState((box.dataset.tpGroup ?? "").split(",").filter(Boolean));
@@ -568,7 +585,16 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       bodyHTML: fieldHTML({
         label: t("tests.library.feature.name"),
         for: "tp-feat-name",
-        control: `<input id="tp-feat-name" name="name" maxlength="80" required autocomplete="off" placeholder="${esc(t("tests.library.feature.name_placeholder"))}">`,
+        control: inputHTML({
+          attrs: {
+            id: "tp-feat-name",
+            name: "name",
+            required: true,
+            placeholder: t("tests.library.feature.name_placeholder"),
+            maxlength: 80,
+            autocomplete: "off",
+          },
+        }),
       }),
       action: async (values) => {
         const name = String(values.name).trim();

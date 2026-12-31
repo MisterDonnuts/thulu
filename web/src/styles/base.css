@@ -16,10 +16,13 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
-/* The UA [hidden] rule loses to any class that sets display; !important in this early layer
-   beats later layers and unlayered page rules. */
 [hidden] {
   display: none !important;
+}
+input,
+textarea,
+select {
+  font-family: inherit;
 }
 code,
 kbd,
@@ -47,6 +50,10 @@ textarea:focus-visible,
 select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
+}
+
+:where(a) {
+  color: var(--accent);
 }
 
 ::selection {

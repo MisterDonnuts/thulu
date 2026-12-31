@@ -24,7 +24,6 @@ type Change struct {
 	First      bool
 }
 
-// Not safe for concurrent Sweep calls; the daemon runs exactly one.
 type Monitor struct {
 	store    *Store
 	registry *Registry
@@ -35,16 +34,11 @@ type Monitor struct {
 	batch    int
 	outbound bool
 
-	// No injectable clock on purpose: the store derives State from the system clock, so a monitor
-	// clock would disagree with the rows. Tests move stored timestamps.
-
 	seen map[string]State
 
 	onChange func(context.Context, Change)
 }
 
-// perms must be the same catalog set the interactive validate uses, so both discover the same
-// capabilities.
 func NewMonitor(store *Store, registry *Registry, perms []string) *Monitor {
 	outbound := monitorOutbound(os.Getenv)
 	if !outbound {
@@ -165,8 +159,6 @@ func (m *Monitor) revalidate(ctx context.Context, c *Credential) *Credential {
 	}
 	res, err := m.registry.Introspect(ctx, c.Provider, c.Kind, payload, m.perms)
 	if err != nil {
-		// Unreachable is not a verdict: never overwrite state or capabilities, since empty
-		// capabilities read as unrestricted (HasCapability).
 		logx.Warn(err, "credentials.log.monitor_unreachable", "provider", c.Provider, "id", c.ID)
 		if setErr := m.store.SetIntrospectionError(ctx, c.WorkspaceID, c.ID, IntrospectUnreachable); setErr != nil {
 			log.Printf("[credentials] %s", i18n.Log("credentials.log.monitor_record_failure_failed", "id", c.ID, "err", setErr))

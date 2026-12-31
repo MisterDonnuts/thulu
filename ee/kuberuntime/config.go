@@ -146,8 +146,6 @@ func quotaFromEnv(env func(string) string) (TenantQuota, error) {
 	return q, nil
 }
 
-// A NetworkPolicy cannot name a host, so only IP proxies are allowed here; hostname proxies go in
-// OCTOPUS_TENANT_EGRESS_ALLOW_CIDRS.
 func proxyAllow(forward map[string]string) []EgressAllow {
 	seen := map[EgressAllow]bool{}
 	var out []EgressAllow

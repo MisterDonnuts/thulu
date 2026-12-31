@@ -47,8 +47,6 @@ func (d *Dispatcher) groupAlreadyReleased(ctx context.Context, t *Task) bool {
 	return d.store.hasEventForInstance(ctx, EventResourcesReleased, t.SandboxRootID())
 }
 
-// deferFreeForLiveRun keeps a group's sandbox and worktrees while one of its runs still uses them:
-// freeing them would leave the agent on a deleted mount. The run's exit frees them (freeAfterRun).
 func (d *Dispatcher) deferFreeForLiveRun(ctx context.Context, t *Task) bool {
 	root := t.SandboxRootID()
 	if !d.groupHasLiveRun(ctx, root, "") {

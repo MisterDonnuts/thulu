@@ -7,8 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// user_id is the actor id, which for the no-login dev session has no users row: hence no foreign
-// key, and DeleteUser removes these rows itself.
 func preferenceMigrations() []migrate.Migration {
 	return []migrate.Migration{
 		{ID: 32, SQL: `CREATE TABLE IF NOT EXISTS user_preferences (

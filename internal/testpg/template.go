@@ -12,12 +12,8 @@ import (
 )
 
 type Template struct {
-	Name string
-	// Key must change whenever what Build applies changes: the template database is named after it,
-	// so a stale key reuses a stale schema.
-	Key string
-	// Build must close its connections (CREATE DATABASE ... TEMPLATE refuses a connected source)
-	// and write nothing test-specific: every test gets the same copy.
+	Name  string
+	Key   string
 	Build func(ctx context.Context, db *sql.DB) error
 }
 
@@ -29,8 +25,6 @@ const (
 
 	buildTimeout = 15 * time.Minute
 
-	// Serializes template builds and pruning across the parallel test binaries of `go test ./...`.
-	// Advisory locks are per database, so every process must take it on the admin DSN's database.
 	templateLockKey int64 = 0x6f63746f70757331
 
 	templateMaxOpenConns = 10
@@ -39,9 +33,7 @@ const (
 var (
 	templateNameRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,20}$`)
 	templateKeyRe  = regexp.MustCompile(`^[0-9a-f]{16,}$`)
-	// These names are interpolated into DDL; nothing that fails this regexp may reach
-	// pruneTemplates' DROP.
-	ownedDBRe = regexp.MustCompile(`^octopus_tpl[a-z0-9_]+$`)
+	ownedDBRe      = regexp.MustCompile(`^octopus_tpl[a-z0-9_]+$`)
 )
 
 var (
@@ -80,8 +72,6 @@ func ensureTemplateOnServer(t *testing.T, base string, admin *sql.DB, tpl *Templ
 	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
 	defer cancel()
 
-	// A session-level advisory lock belongs to one connection, so take it on a dedicated one, not
-	// the pool.
 	conn, err := admin.Conn(ctx)
 	if err != nil {
 		//i18n:ignore test helper output
@@ -130,7 +120,6 @@ func ensureTemplateOnServer(t *testing.T, base string, admin *sql.DB, tpl *Templ
 func buildTemplate(ctx context.Context, t *testing.T, base string, conn *sql.Conn, tpl *Template, name string) error {
 	t.Helper()
 	scratch := buildPrefix + randHex(t)
-	// Identifiers cannot be bound; scratch and name are built from validated [a-z0-9_] parts.
 	if _, err := conn.ExecContext(ctx, fmt.Sprintf("CREATE DATABASE %s", scratch)); err != nil {
 		//i18n:ignore test helper output
 		return fmt.Errorf("testpg: create %s: %w", scratch, err)
@@ -139,9 +128,6 @@ func buildTemplate(ctx context.Context, t *testing.T, base string, conn *sql.Con
 		dropOwned(ctx, t, conn, scratch, false)
 		return err
 	}
-	// CREATE DATABASE ... TEMPLATE and RENAME refuse a database with connections, and closed pool
-	// backends exit asynchronously, so terminate them. ALLOW_CONNECTIONS false keeps a stray client
-	// from blocking every copy; IS_TEMPLATE lets a CREATEDB-only role copy it.
 	finish := func(target, stmt string, args ...any) error {
 		if _, err := conn.ExecContext(ctx, stmt, args...); err != nil {
 			dropOwned(ctx, t, conn, target, false)
@@ -203,8 +189,6 @@ func pruneTemplates(ctx context.Context, t *testing.T, conn *sql.Conn, current s
 
 type ownedDB struct{ name, stamp string }
 
-// Read every row before returning: the caller drops databases on the same connection, which cannot
-// run a statement while rows are open.
 func listOwned(ctx context.Context, conn *sql.Conn, current string) ([]ownedDB, error) {
 	rows, err := conn.QueryContext(ctx, `SELECT datname, COALESCE(shobj_description(oid, 'pg_database'), '')
 		FROM pg_database WHERE datname LIKE 'octopus\_tpl%' AND datname <> $1`, current)
@@ -223,7 +207,6 @@ func listOwned(ctx context.Context, conn *sql.Conn, current string) ([]ownedDB, 
 	return all, rows.Err()
 }
 
-// Postgres refuses to drop a database still marked IS_TEMPLATE.
 func dropOwned(ctx context.Context, t *testing.T, conn *sql.Conn, name string, isTemplate bool) {
 	t.Helper()
 	if isTemplate {

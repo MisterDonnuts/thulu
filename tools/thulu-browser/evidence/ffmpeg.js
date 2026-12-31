@@ -25,7 +25,6 @@ function frameFilter({ width, height }) {
     `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=0x0B1220,setsar=1`;
 }
 
-// The fps filter stretches the last frame by a guess, so set the length from the reel.
 function length(entries) {
   return ["-t", (entries.reduce((s, e) => s + e.duration, 0) / 1000).toFixed(3)];
 }

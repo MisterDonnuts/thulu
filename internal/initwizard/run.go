@@ -101,8 +101,6 @@ func (w *run) execute(ctx context.Context) error {
 	w.p.Total = 0
 	w.p.Section(0, i18n.Text("initwizard.sections.install.title"), i18n.Text("initwizard.sections.install.blurb"))
 
-	// Write the config before anything starts: the stacks refuse to interpolate without the Postgres
-	// password and socket group, even for the bootstrap's lone `compose up pg`.
 	if err := w.writeConfig(); err != nil {
 		return err
 	}
@@ -112,13 +110,10 @@ func (w *run) execute(ctx context.Context) error {
 	if err := w.bootstrapDatabase(ctx); err != nil {
 		return err
 	}
-	// Revoke even when the stack fails to start: nobody else holds this key.
 	defer w.revokeSessionKey(ctx)
 	if err := w.writeConfig(); err != nil {
 		return err
 	}
-	// Save before the stack starts: `thulu update` reads this file to identify the stack,
-	// and a failed `compose up` is exactly the install someone has to repair.
 	if err := SaveAnswers(w.opts.Root, w.cfg); err != nil {
 		return err
 	}
@@ -149,8 +144,6 @@ func (w *run) loadPrevious(iv *Interviewer) {
 	if previous.Mode != ModeKubernetes {
 		return
 	}
-	// Kubernetes answers live in the values file, not deploy/.env: without them a rerun offers no
-	// DSN, drops the license and loses the OIDC secret.
 	iv.PreviousCluster.Namespace, iv.PreviousCluster.Release = previous.Namespace, previous.Release
 	iv.PreviousCluster.RuntimeClass, iv.PreviousCluster.AgentImage = previous.RuntimeClass, previous.AgentImage
 	if values := loadHelmEnv(w.opts.Root, previous.Release); values != nil {
@@ -212,8 +205,6 @@ func (w *run) loadDefaults() error {
 	if err != nil {
 		return err
 	}
-	// With no deploy/.env, edit .env.example (it keeps every variable's explanation),
-	// but its values are placeholders and must never become this run's defaults.
 	if env.Render() == "" {
 		if seed, seedErr := LoadEnvFile(filepath.Join(w.opts.Root, "deploy", ".env.example")); seedErr == nil {
 			env = seed
@@ -232,8 +223,6 @@ func (w *run) defaults() *EnvFile {
 	return w.env
 }
 
-// Never regenerate existing secrets: a new JWT secret signs out every session,
-// a new credential key makes every stored Git token and LLM key unreadable.
 func (w *run) ensureSecret() error {
 	jwt, box := w.previousSecrets()
 	if jwt == "" {
@@ -284,8 +273,6 @@ func (w *run) confirm() (bool, error) {
 		w.details()
 		w.printf("")
 		ok, err := w.p.YesNo(i18n.Text("initwizard.prompts.proceed"), true)
-		// Input that ended early took every default unread; end of input is not consent to install.
-		// -non-interactive is how a script opts in.
 		if err == nil && ok && w.p.inputClosed && !w.p.NonInteractive && !w.opts.DryRun {
 			return false, apperr.Precondition("initwizard.errors.input_ended")
 		}
@@ -458,8 +445,6 @@ func (w *run) previewEnv() string {
 	return clone.Render()
 }
 
-// The loopback override names services `api` and `web`, which exist only in the dev stack;
-// layering it on any other stack fails with "no such service".
 func (w *run) overrides() []string {
 	if w.cfg.DevMode() && w.cfg.ComposeFile == devComposeFile {
 		return []string{devOverrideFile}
@@ -467,8 +452,6 @@ func (w *run) overrides() []string {
 	return nil
 }
 
-// No release writes this file, so operator edits survive `thulu apply`; init and apply must both
-// layer it when it exists.
 const OperatorOverrideFile = deployfiles.OverrideFile
 
 func (w *run) composeFiles() []string {
@@ -562,8 +545,6 @@ func (w *run) mintKey(ctx context.Context, boot *Bootstrap, wsID string) error {
 		w.sessionKey, w.sessionKeyID = raw, id
 		return nil
 	}
-	// The daemon reads the key TTL cap from deploy/.env, so the minted key must use that value, not
-	// the wizard's shell env.
 	if adoptErr := AdoptEnv(w.env, auth.MaxKeyTTLEnv); adoptErr != nil {
 		return adoptErr
 	}
@@ -573,8 +554,6 @@ func (w *run) mintKey(ctx context.Context, boot *Bootstrap, wsID string) error {
 	}
 	w.cfg.MintedKey = key
 	w.cfg.MintedKeyExpires = expires
-	// Print the key now: only its hash is stored, and if a later step fails a rerun sees a live key and
-	// refuses to mint another, locking the operator out.
 	w.printf("")
 	w.say("   ", "initwizard.cli.operator_key_once")
 	w.printf("")
@@ -617,8 +596,6 @@ func (w *run) ensureDatabaseUp(ctx context.Context) error {
 func (w *run) deferBootstrap(why string) {
 	w.warn(i18n.Text("initwizard.cli.skipping_bootstrap", "reason", why))
 	create := fmt.Sprintf("-name '%s' -slug %s -owner-email %s", w.cfg.WorkspaceName, w.cfg.WorkspaceSlug, w.cfg.OperatorEmail)
-	// /app/octopus is off the PATH: compose exec runs in WORKDIR /app so ./octopus works; kubectl
-	// exec needs the full path.
 	//i18n:ignore shell command, not a message
 	finish := fmt.Sprintf("docker compose -f %s exec octopus ./octopus workspace create %s", w.cfg.ComposeFile, create)
 	if w.cfg.Mode == ModeKubernetes {
@@ -742,8 +719,6 @@ func (w *run) alignDockerGroup(ctx context.Context) error {
 	return nil
 }
 
-// Compose stacks use the published port, not the domain: the domain may point at a proxy that is
-// not up yet, or resolve to nothing locally.
 func (w *run) daemonURL() string {
 	if w.cfg.Mode == ModeKubernetes {
 		scheme := "https"

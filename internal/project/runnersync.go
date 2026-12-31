@@ -16,8 +16,6 @@ func fetchRemoteBranch(proj *Project, branch, ghToken string) (bool, error) {
 	if err := ValidateBranchName(branch); err != nil {
 		return false, err
 	}
-	// ls-remote first: telling a missing branch from a failed fetch would mean parsing git's
-	// localized output.
 	args := append(authRewriteArgs(ghToken), "ls-remote", "--heads", "origin", "refs/heads/"+branch)
 	out, err := gitOutput(proj.Path, args...)
 	if err != nil {
@@ -27,7 +25,7 @@ func fetchRemoteBranch(proj *Project, branch, ghToken string) (bool, error) {
 		return false, nil
 	}
 	args = append(authRewriteArgs(ghToken), "fetch", "--no-recurse-submodules", "--", "origin",
-		"+refs/heads/"+branch+":"+remoteBranchRef(branch))
+		branchRefspec(branch))
 	if err := gitRun(proj.Path, args...); err != nil {
 		return false, apperr.Wrap(errors.New(redactToken(err.Error(), ghToken)), "project.errors.git_fetch")
 	}
@@ -38,7 +36,7 @@ func (s *Store) SyncRunnerBranch(ctx context.Context, projectID, taskID, ghToken
 	if err := validateTaskID(taskID); err != nil {
 		return false, err
 	}
-	proj, err := s.Get(ctx, projectID)
+	proj, err := s.ForTask(ctx, projectID, taskID)
 	if err != nil {
 		return false, err
 	}

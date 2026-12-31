@@ -49,8 +49,6 @@ func LocalAddrs() []netip.Prefix {
 	return dedupePrefixes(all)
 }
 
-// On failure keep the previous listing: forgetting an address would let requests reach the host
-// again.
 func listInterfaces(prev []netip.Prefix) []netip.Prefix {
 	addrs, err := interfaceAddrs()
 	if err != nil {

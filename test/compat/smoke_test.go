@@ -14,9 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/semver"
 )
 
-// Test order matters: with -run 'TestVerify|TestWrite', TestVerify must read earlier versions' rows
-// before TestWrite adds new ones.
-
 func TestSeed(t *testing.T) {
 	s := loadState(t)
 	if len(s.Steps) > 0 {
@@ -191,8 +188,6 @@ func writeStep(t *testing.T, s *state, name string) {
 	dev.must(http.MethodPut, "/settings/"+setting.Key, setting.Value, nil)
 	s.Setting = &setting
 
-	// Placeholder key: the suite must never hold a real credential. The oldest supported release
-	// requires the sk-ant prefix; .invalid never resolves (RFC 2606).
 	var engines struct {
 		Engines []map[string]any `json:"engines"`
 	}

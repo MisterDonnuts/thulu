@@ -52,7 +52,6 @@ func (e evidenceSandbox) Start(ctx context.Context, req evidence.SandboxRequest)
 	}
 
 	progress(evidence.PhaseSource)
-	// The project's read-only token is used here only and never handed to the sandbox.
 	token := s.projectGithubTokenWith(ctx, proj.ID, githubapp.PermsClone)
 	logx.Warn(s.projectStore.FetchBranch(ctx, proj.ID, branch, token), "api.evidence.log.sandbox_fetch_failed",
 		"branch", branch, "project", proj.ID)

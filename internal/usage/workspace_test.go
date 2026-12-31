@@ -24,7 +24,6 @@ func seedAttributionTables(t *testing.T, db *sql.DB) {
 	}
 }
 
-// Migration ids 24, 25, 29 are usage's workspace backfill; keep in step with the usage migrations.
 func rewindWorkspaceBackfill(t *testing.T, db *sql.DB) {
 	t.Helper()
 	for _, stmt := range []string{

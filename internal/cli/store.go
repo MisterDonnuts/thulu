@@ -76,8 +76,6 @@ func listWorkspaces(ctx context.Context, handle *sql.DB) ([]workspaceRow, error)
 	return out, nil
 }
 
-// fallback must be false for keys: a key minted into the fallback workspace answers to no workspace
-// anyone can sign into.
 func resolveWorkspace(ctx context.Context, handle *sql.DB, named string, fallback bool) (string, error) {
 	all, err := listWorkspaces(ctx, handle)
 	if err != nil {
@@ -101,8 +99,6 @@ func withFallback(all []workspaceRow, holds bool) []workspaceRow {
 	return append(slices.Clone(all), workspaceRow{id: stage.FallbackWorkspaceID, slug: stage.FallbackWorkspaceID})
 }
 
-// Boards do not count: the daemon seeds one under the fallback on first boot, before any workspace
-// exists.
 func fallbackHoldsData(ctx context.Context, handle *sql.DB) (bool, error) {
 	var holds bool
 	err := handle.QueryRowContext(ctx, `SELECT

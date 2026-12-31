@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { followTarget, leadIn } from "./pin";
 
-// jsdom has no ResizeObserver.
 class FakeRO {
   static last: FakeRO | null = null;
   observed: Element[] = [];

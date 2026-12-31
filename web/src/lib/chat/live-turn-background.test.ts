@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
-import { chatCost, chatDuration, chatTokens } from "../ui";
+import { chatCost, chatDuration, chatTokens } from "../chat-ui";
 import { LiveTurn } from "./live-turn";
 
 const md = (s: string) => `<p>${s}</p>`;
@@ -159,16 +159,15 @@ const turn4 = [
 const allLines = [...turn1, ...turn2, ...turn3, ...turn4];
 
 const foots = (turn: LiveTurn) => turn.el.querySelectorAll(".cx-foot");
-const working = (turn: LiveTurn) => turn.el.querySelector(".cx-working-what")?.textContent ?? null;
+const working = (turn: LiveTurn) =>
+  turn.el.querySelector("[data-part=working-what]")?.textContent ?? null;
 const workingNow = (turn: LiveTurn) =>
-  turn.el.querySelector(".cx-working-now")?.textContent ?? null;
+  turn.el.querySelector("[data-part=working-now]")?.textContent ?? null;
 const mainNotes = (turn: LiveTurn) =>
-  [...turn.el.querySelectorAll('.cx-steps-body > .cx-step[data-state="say"]')].map(
-    (e) => e.textContent,
-  );
+  [...turn.el.querySelectorAll(".cx-steps-body > [data-part=say]")].map((e) => e.textContent);
 const sub = (turn: LiveTurn, desc: string) =>
   [...turn.el.querySelectorAll<HTMLDetailsElement>(".cx-sub")].find((d) =>
-    d.querySelector(".cx-sub-sum")?.textContent.includes(desc),
+    d.querySelector("summary")?.textContent.includes(desc),
   );
 const answer = (turn: LiveTurn) => turn.el.querySelector(":scope > .cx-answer")?.innerHTML;
 const agents = (n: number) => t("chat.live.wait.agents", { count: n });
@@ -192,7 +191,7 @@ describe("LiveTurn with background work", () => {
     expect(working(turn)).toBe(t("chat.live.wait.both", { a: agents(2), b: bgTasks(1) }));
     expect(workingNow(turn)).toBe([AGENT_A, AGENT_B, BUILD].join(" · "));
     expect(answer(turn)).toBe("<p>The verifiers and the build are still going.</p>");
-    const steps = [...turn.el.querySelectorAll(".cx-steps-body > .cx-step")];
+    const steps = [...turn.el.querySelectorAll(".cx-steps-body > [data-part=step]")];
     const build = steps.find((s) => s.textContent.includes("npm run build"));
     expect(build?.getAttribute("data-state")).toBe("run");
 
@@ -215,18 +214,18 @@ describe("LiveTurn with background work", () => {
     const a = sub(turn, AGENT_A);
     const b = sub(turn, AGENT_B);
     expect(a?.dataset.state).toBe("run");
-    expect(a?.querySelectorAll(".cx-sub-steps > .cx-step")).toHaveLength(1);
-    expect(b?.querySelectorAll(".cx-sub-steps > .cx-step")).toHaveLength(1);
-    expect(a?.querySelector(".cx-sub-sum")?.textContent).toContain(
+    expect(a?.querySelectorAll(".cx-sub-steps > [data-part=step]")).toHaveLength(1);
+    expect(b?.querySelectorAll(".cx-sub-steps > [data-part=step]")).toHaveLength(1);
+    expect(a?.querySelector("summary")?.textContent).toContain(
       t("chat.steps.kinds.cmd", { count: 1 }),
     );
-    expect(a?.querySelector(".cx-sub-answer")?.innerHTML).toContain("CONFIRMED");
+    expect(a?.querySelector(".cx-answer")?.innerHTML).toContain("CONFIRMED");
     expect(mainNotes(turn).some((n) => n.includes("CONFIRMED"))).toBe(false);
     expect(answer(turn)).not.toContain("CONFIRMED");
 
     turn.lines(turn2);
     expect(a?.dataset.state).toBe("ok");
-    expect(a?.querySelector(".cx-sub-verdict")?.textContent).toBe("CONFIRMED.");
+    expect(a?.querySelector("[data-part=verdict]")?.textContent).toBe("CONFIRMED.");
     expect(b?.dataset.state).toBe("run");
     turn.destroy();
   });
@@ -243,7 +242,9 @@ describe("LiveTurn with background work", () => {
     expect(foot).toContain(chatDuration(WHOLE_MS));
     expect(foot).toContain(t("chat.run.output", { tokens: chatTokens(27_000 + 100 + 150 + 900) }));
     expect(turn.el.querySelector(".cx-working")).toBeNull();
-    expect(turn.el.querySelector(".cx-steps-sum")?.textContent).toContain(chatDuration(WHOLE_MS));
+    expect(turn.el.querySelector("[data-part=steps-sum]")?.textContent).toContain(
+      chatDuration(WHOLE_MS),
+    );
     expect(turn.result?.ms).toBe(WHOLE_MS);
     expect(answer(turn)).toBe("<p>Verdict: two findings, build green.</p>");
     expect(mainNotes(turn)).toEqual([
@@ -252,10 +253,10 @@ describe("LiveTurn with background work", () => {
       "Finding A is confirmed.",
       "Finding B is plausible. Waiting on the build.",
     ]);
-    expect(sub(turn, AGENT_B)?.querySelector(".cx-sub-verdict")?.textContent).toBe(
+    expect(sub(turn, AGENT_B)?.querySelector("[data-part=verdict]")?.textContent).toBe(
       "Verdict: PLAUSIBLE.",
     );
-    expect(turn.el.querySelector('.cx-step[data-state="run"]')).toBeNull();
+    expect(turn.el.querySelector('[data-part=step][data-state="run"]')).toBeNull();
     turn.finishReplay();
     expect(foots(turn)).toHaveLength(1);
   });
@@ -281,7 +282,7 @@ describe("LiveTurn with background work", () => {
       notified("bk", "bb", "exit 2", "failed"),
     ]);
     expect(sub(turn, AGENT_A)?.dataset.state).toBe("err");
-    const build = [...turn.el.querySelectorAll(".cx-steps-body > .cx-step")].find((s) =>
+    const build = [...turn.el.querySelectorAll(".cx-steps-body > [data-part=step]")].find((s) =>
       s.textContent.includes("npm run build"),
     );
     expect(build?.getAttribute("data-state")).toBe("err");
@@ -301,7 +302,7 @@ describe("LiveTurn with background work", () => {
       result({ cost: 0.2, ms: 9000 }),
     ]);
     expect(sub(turn, "Look around")?.dataset.state).toBe("ok");
-    expect(sub(turn, "Look around")?.querySelector(".cx-sub-verdict")?.textContent).toBe(
+    expect(sub(turn, "Look around")?.querySelector("[data-part=verdict]")?.textContent).toBe(
       "Nothing odd.",
     );
     expect(turn.stepCount()).toBe(1);

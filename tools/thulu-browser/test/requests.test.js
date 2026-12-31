@@ -62,3 +62,34 @@ test("since filters older writes and the log stops at 500 entries", () => {
   assert.deepEqual(log.writes({ origins: ["https://app.test"] }), [{ method: "POST", path: "/n/:id", count: 500 }]);
   assert.deepEqual(log.writes({ origins: ["https://app.test"], since: Date.now() + 1000 }), []);
 });
+
+test("openedUrl: the URL the page was loaded from when the app moved itself, the current one once it was used", async (t) => {
+  const { chromiumMissing } = await import("./chromium.js");
+  if (await chromiumMissing()) return t.skip("no chromium");
+  const http = await import("node:http");
+  const { chromium } = await import("playwright");
+  const { openedUrl, watchTouches } = await import("../lib/requests.js");
+  const server = http.createServer((_, res) => {
+    res.setHeader("content-type", "text/html");
+    res.end(`<script>if (location.pathname.startsWith("/store/")) history.replaceState(null, "", "/catalog");</script>
+      <a href="#" onclick="history.pushState(null, '', '/catalog/tools'); return false">Tools</a>`);
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    requestsFor(page);
+    await watchTouches(page);
+    await page.goto(`${origin}/store/7`);
+    assert.equal(page.url(), `${origin}/catalog`);
+    assert.equal(await openedUrl(page), `${origin}/store/7`, "the app's own redirect is not where to start");
+    await page.click("text=Tools");
+    assert.equal(await openedUrl(page), `${origin}/catalog/tools`, "after a click the page is where it was taken");
+    await page.goto(`${origin}/plain`);
+    assert.equal(await openedUrl(page), `${origin}/plain`);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

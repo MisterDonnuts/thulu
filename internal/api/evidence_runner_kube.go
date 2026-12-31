@@ -20,8 +20,7 @@ func (l kubeEvidenceLauncher) Launch(ctx context.Context, spec evidence.RunnerSp
 		return "", err
 	}
 	name, err := kube.LaunchPod(ctx, kuberuntime.LaunchSpec{
-		WorkspaceID: ws,
-		// Opaque task id so the task reconcile never matches a runner pod.
+		WorkspaceID:           ws,
 		TaskID:                "ev-" + spec.Batch.ID,
 		Stage:                 evidence.RunnerStage,
 		InstanceID:            "evidence-" + spec.Batch.ID,
@@ -31,8 +30,7 @@ func (l kubeEvidenceLauncher) Launch(ctx context.Context, spec evidence.RunnerSp
 		Labels:                map[string]string{LabelEvidenceBatch: spec.Batch.ID},
 		ActiveDeadlineSeconds: int64(spec.Deadline / time.Second),
 		BrowserJob:            true,
-		// The sandbox's preview policies admit the runner by this label.
-		SandboxRoot: spec.SandboxOwner,
+		SandboxRoot:           spec.SandboxOwner,
 	})
 	if err != nil {
 		return "", err

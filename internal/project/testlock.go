@@ -7,9 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// What the locked-tests check reads from a task's worktree on the daemon host. Commits are full or
-// abbreviated SHAs the daemon recorded itself, never agent input.
-
 func (s *Store) WorktreeHead(ctx context.Context, projectID, taskID string) (string, error) {
 	w, err := s.hostWorktreeGit(ctx, projectID, taskID)
 	if err != nil {
@@ -113,9 +110,6 @@ func (s *Store) treeBlobs(ctx context.Context, projectID, taskID, commit string,
 	if err != nil {
 		return nil, err
 	}
-	// --full-tree: paths are relative to the repository root whatever the cwd; -r so a nested path
-	// matches its blob, not the tree that holds it, and a directory lists the files under it.
-	// "--literal-pathspecs" keeps glob characters in a file name from matching other files.
 	args := append([]string{"--literal-pathspecs", "ls-tree", "-r", "-z", "--full-tree", commit, "--"}, paths...)
 	raw, err := w.Exec.Output(w.Dir, args...)
 	if err != nil {

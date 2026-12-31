@@ -13,6 +13,7 @@ import (
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	dbpkg "github.com/MisterDonnuts/thulu/internal/db"
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 	"github.com/MisterDonnuts/thulu/internal/secretbox"
 	"github.com/MisterDonnuts/thulu/internal/strx"
@@ -23,8 +24,7 @@ var (
 	ErrExists   error = apperr.Conflict("credentials.errors.name_taken")
 )
 
-// Per-provider HKDF label so one provider's ciphertext cannot decrypt as another's. Changing it
-// makes every stored payload undecryptable.
+// Never change: this is the HKDF label, and stored credentials cannot be decrypted under another one.
 func secretLabel(provider string) string {
 	return "octopus-credential-" + provider + "-v1"
 }
@@ -37,8 +37,6 @@ func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
 func (s *Store) DB() *sql.DB { return s.db }
 
-// Never change: databases that already ran these migrations under this name would rerun all of
-// them.
 const MigrationComponent = "credentials"
 
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
@@ -99,6 +97,8 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 			CREATE INDEX IF NOT EXISTS idx_credential_decisions_ws
 				ON credential_decisions(workspace_id, created_at);
 		`},
+		{ID: 2, SQL: `CREATE INDEX IF NOT EXISTS idx_credential_decisions_refused
+			ON credential_decisions(workspace_id, created_at DESC, id DESC) WHERE allowed = 0`},
 	}, nil
 }
 
@@ -189,8 +189,6 @@ func (s *Store) Update(ctx context.Context, workspaceID, id string, in Input) (*
 	return s.Get(ctx, workspaceID, id)
 }
 
-// Unlike Update, keeps the verdict: for daemon-renewed secrets (OAuth tokens), clearing it would
-// show a working connection as unchecked.
 func (s *Store) SetPayload(ctx context.Context, workspaceID, id string, payload map[string]string, in Introspection) error {
 	cur, err := s.Get(ctx, workspaceID, id)
 	if err != nil {
@@ -237,8 +235,6 @@ func (s *Store) SetDisabled(ctx context.Context, workspaceID, id string, disable
 	return errIfNoRows(res)
 }
 
-// Must not select payload_encrypted: Payload() is the only path to the ciphertext.
-//
 //nolint:gosec // G101: a SELECT naming a credentials table is not a credential.
 const selectCredential = `SELECT id, workspace_id, name, provider, kind, hint, identity,
 	        state, capabilities, introspect_error, disabled, validated_at, expires_at,
@@ -326,8 +322,6 @@ func (s *Store) idsForWorkspace(ctx context.Context, workspaceID string) ([]stri
 		`SELECT id FROM credentials WHERE workspace_id = ?`, workspaceID)
 }
 
-// The only path from ciphertext to plaintext: callers must have authorized the request already.
-// Never log the result.
 func (s *Store) Payload(ctx context.Context, workspaceID, id string) (map[string]string, error) {
 	var provider, enc string
 	row := s.db.QueryRowContext(ctx, s.rb(
@@ -359,7 +353,6 @@ type Introspection struct {
 	Err          string
 }
 
-// Only when the provider answered; use SetIntrospectionError when it could not be reached.
 func (s *Store) SetIntrospection(ctx context.Context, workspaceID, id string, in Introspection) error {
 	var expires any
 	if !in.ExpiresAt.IsZero() {
@@ -382,8 +375,6 @@ func (s *Store) SetIntrospection(ctx context.Context, workspaceID, id string, in
 	return errIfNoRows(res)
 }
 
-// Must not touch capabilities: blank capabilities make HasCapability allow everything, so a network
-// blip would widen the grant.
 func (s *Store) SetIntrospectionError(ctx context.Context, workspaceID, id, msg string) error {
 	res, err := s.db.ExecContext(ctx, s.rb(
 		`UPDATE credentials SET introspect_error = ?, updated_at = ?
@@ -395,8 +386,6 @@ func (s *Store) SetIntrospectionError(ctx context.Context, workspaceID, id, msg 
 	return errIfNoRows(res)
 }
 
-// Crosses the tenancy boundary: only for daemon-internal callers (the monitor), never on behalf of
-// a request.
 func (s *Store) AllCredentials(ctx context.Context) ([]*Credential, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(
 		selectCredential+` ORDER BY workspace_id, name`))
@@ -455,7 +444,6 @@ func (s *Store) GrantedSubjects(ctx context.Context, workspaceID string, t Subje
 	return out, rows.Err()
 }
 
-// Call when a subject is deleted, so a later resource reusing its id cannot inherit the grant.
 func (s *Store) RevokeGrantsTo(ctx context.Context, workspaceID string, t SubjectType, subjectID string) error {
 	if workspaceID == "" || subjectID == "" {
 		return nil
@@ -578,7 +566,6 @@ type DecisionRecord struct {
 	CreatedAt    time.Time `json:"created_at"`
 }
 
-// Callers must log and continue on error: an audit write must never fail a tool call.
 func (s *Store) RecordDecision(ctx context.Context, d DecisionRecord) error {
 	allowed := 0
 	if d.Allowed {
@@ -593,17 +580,33 @@ func (s *Store) RecordDecision(ctx context.Context, d DecisionRecord) error {
 	return err
 }
 
-func (s *Store) ListDecisions(ctx context.Context, workspaceID string, limit int) ([]DecisionRecord, error) {
-	if limit <= 0 || limit > 500 {
-		limit = 100
+type DecisionQuery struct {
+	WorkspaceID string
+	RefusedOnly bool
+	Page        listpage.Request
+}
+
+func (s *Store) ListDecisions(ctx context.Context, q DecisionQuery) ([]DecisionRecord, string, error) {
+	limit := q.Page.Size(100, 500)
+	where, args := "workspace_id = ?", []any{q.WorkspaceID}
+	if q.RefusedOnly {
+		where += " AND allowed = 0"
+	}
+	if q.Page.Cursor != "" {
+		key, err := listpage.Decode(q.Page.Cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		where += " AND (created_at, id) < (?, ?)"
+		args = append(args, key.At, key.ID)
 	}
 	rows, err := s.db.QueryContext(ctx, s.rb(
 		`SELECT id, workspace_id, credential_id, task_id, agent, stage, server, tool,
 		        allowed, reason, created_at
-		   FROM credential_decisions WHERE workspace_id = ?
-		  ORDER BY created_at DESC LIMIT ?`), workspaceID, limit)
+		   FROM credential_decisions WHERE `+where+`
+		  ORDER BY created_at DESC, id DESC LIMIT ?`), append(args, limit+1)...)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer rows.Close()
 	out := []DecisionRecord{}
@@ -612,12 +615,18 @@ func (s *Store) ListDecisions(ctx context.Context, workspaceID string, limit int
 		var allowed int
 		if err := rows.Scan(&d.ID, &d.WorkspaceID, &d.CredentialID, &d.TaskID, &d.Agent,
 			&d.Stage, &d.Server, &d.Tool, &allowed, &d.Reason, &d.CreatedAt); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		d.Allowed = allowed == 1
 		out = append(out, d)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
+	out, next := listpage.Cut(out, limit, func(d *DecisionRecord) listpage.Key {
+		return listpage.Key{At: d.CreatedAt, ID: d.ID}
+	})
+	return out, next, nil
 }
 
 func encryptPayload(provider string, payload map[string]string) (string, error) {
@@ -671,7 +680,7 @@ func sortedCSV(s string) []string {
 func errIfNoRows(res sql.Result) error {
 	n, err := res.RowsAffected()
 	if err != nil {
-		return nil // driver doesn't report it; assume the update landed
+		return nil
 	}
 	if n == 0 {
 		return ErrNotFound
@@ -751,8 +760,6 @@ func (s *Store) GithubTokenForProject(ctx context.Context, workspaceID, projectI
 	}, nil
 }
 
-// StateUnknown must count: every fine-grained PAT lands there because GitHub reports no scopes for
-// them.
 func usableForGit(st State) bool {
 	return st == StateValid || st == StateExpiring || st == StateUnknown
 }

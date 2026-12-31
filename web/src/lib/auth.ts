@@ -1,5 +1,5 @@
-// server.port in astro.config.mjs, which is strict. On any other port the daemon serves the
-// dashboard itself.
+import { confirmedOwner, forgetDrafts, setDraftOwner } from "./draft-owner";
+
 export const DEV_SERVER_PORT = "4321";
 
 export function apiBase(): string {
@@ -9,7 +9,6 @@ export function apiBase(): string {
   return `${protocol}//${hostname}:8585`;
 }
 
-// Compare origins, not a ":8585" substring: behind a proxy the daemon answers on the default port.
 export function isDaemonURL(url: string): boolean {
   try {
     return new URL(url, window.location.href).origin === apiBase();
@@ -41,8 +40,6 @@ export function csrfHeaders(): Record<string, string> {
 
 let refreshPromise: Promise<boolean> | null = null;
 
-// The daemon rotates the refresh token on each use and tabs share the cookie, so refreshes are
-// serialized across tabs and a tab that waited reuses the refresh another tab just finished.
 const REFRESH_LOCK = "octopus-refresh";
 const REFRESHED_KEY = "octopus_refreshed";
 const LEASE_KEY = "octopus_refresh_lease";
@@ -73,7 +70,7 @@ function writeJSON(key: string, value: unknown): void {
   try {
     storage()?.setItem(key, JSON.stringify(value));
   } catch {
-    // Private mode or a full quota: the daemon's refresh grace window still covers us.
+    return;
   }
 }
 
@@ -84,8 +81,6 @@ function refreshedByAnotherTab(): boolean {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// A 429 means "not now", not "signed out": session requests wait it out instead of sending the
-// browser to /login/.
 const RATE_RETRIES = 2;
 const RATE_WAIT_MAX_MS = 5_000;
 
@@ -103,8 +98,6 @@ export async function fetchPastRateLimit(url: string, init?: RequestInit): Promi
   return r;
 }
 
-// localStorage has no compare-and-set, so two tabs can take the lease at once;
-// the daemon's refresh grace window makes that harmless.
 async function withLease<T>(fn: () => Promise<T>): Promise<T> {
   if (!storage()) return fn();
   const deadline = Date.now() + LEASE_MS;
@@ -117,13 +110,16 @@ async function withLease<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } finally {
-    if (readJSON<{ tab: string }>(LEASE_KEY)?.tab === tabId) {
-      try {
-        storage()?.removeItem(LEASE_KEY);
-      } catch {
-        // Expires on its own.
-      }
-    }
+    releaseLease();
+  }
+}
+
+function releaseLease(): void {
+  if (readJSON<{ tab: string }>(LEASE_KEY)?.tab !== tabId) return;
+  try {
+    storage()?.removeItem(LEASE_KEY);
+  } catch {
+    return;
   }
 }
 
@@ -133,14 +129,19 @@ function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
   return withLease(fn);
 }
 
+let daemonAway = false;
+
 async function postRefresh(): Promise<boolean> {
+  daemonAway = false;
   try {
     const r = await fetchPastRateLimit(`${apiBase()}/auth/refresh`, {
       method: "POST",
       credentials: "include",
     });
+    daemonAway = r.status >= 500;
     return r.ok;
   } catch {
+    daemonAway = true;
     return false;
   }
 }
@@ -148,7 +149,9 @@ async function postRefresh(): Promise<boolean> {
 async function doRefresh(): Promise<boolean> {
   return withRefreshLock(async () => {
     if (refreshedByAnotherTab()) return true;
+    const owner = draftOwner();
     const ok = await postRefresh();
+    if (ok && owner) setDraftOwner(csrfToken(), owner);
     if (ok) writeJSON(REFRESHED_KEY, { tab: tabId, at: Date.now() });
     return ok;
   });
@@ -161,7 +164,6 @@ export function isAuthenticated(): boolean {
 export interface AuthConfig {
   dev_mode?: boolean;
   dev_session?: boolean;
-  // 0 means no cap.
   api_key_max_ttl_seconds?: number;
 }
 
@@ -169,30 +171,34 @@ let configPromise: Promise<AuthConfig> | null = null;
 
 export function authConfig(): Promise<AuthConfig> {
   configPromise ??= fetch(`${apiBase()}/auth/config`, { credentials: "include" })
-    .then((r) => (r.ok ? (r.json() as Promise<AuthConfig>) : {}))
-    .catch(() => ({}));
+    .then((r) => {
+      if (r.status >= 500 || r.status === 429) throw new Error(String(r.status));
+      return r.ok ? (r.json() as Promise<AuthConfig>) : {};
+    })
+    .catch(() => {
+      configPromise = null;
+      return {};
+    });
   return configPromise;
 }
 
-// The dev session cookie is HttpOnly, so only the daemon can tell a browser that opened
-// `thulu open`'s link from one that did not.
 export function authDisabled(): Promise<boolean> {
   return authConfig().then((cfg) => cfg.dev_mode === true && cfg.dev_session === true);
 }
 
-// The redirect waits for the dev-mode check: on a no-login install an immediate redirect bounces
-// every page to a /login/ with no provider.
+export function loginURL(from: Location = window.location): string {
+  return "/login/?next=" + encodeURIComponent(from.pathname + from.search + from.hash);
+}
+
 export function requireAuth(): boolean {
   if (isAuthenticated()) return true;
   void authDisabled().then((open) => {
     if (open) return;
-    window.location.href = "/login/?next=" + encodeURIComponent(window.location.pathname);
+    window.location.href = loginURL();
   });
   return false;
 }
 
-// A no-login install's dev session also sets the CSRF cookie, but /auth/me and /auth/workspaces
-// answer it 401.
 export async function hasLoginSession(): Promise<boolean> {
   if (!isAuthenticated()) return false;
   return !(await authDisabled());
@@ -203,7 +209,6 @@ export interface SessionInfo {
   workspace_id?: string;
   role?: string;
   operator?: boolean;
-  // 0 means no cap.
   api_key_max_ttl_seconds?: number;
   identity_providers?: string[];
   can_create_workspace?: boolean;
@@ -214,24 +219,55 @@ export interface SessionInfo {
 
 let sessionPromise: Promise<SessionInfo | null> | null = null;
 
-// Raw fetch, not `api`: a 401 here is an answer, not a reason to navigate. The Layout.astro fetch
-// wrapper skips it too (isSessionEndpoint).
 export function sessionInfo(): Promise<SessionInfo | null> {
-  sessionPromise ??= (async () => {
-    if (!(await hasLoginSession())) return null;
-    const get = () => fetch(`${apiBase()}/auth/me`, { credentials: "include" });
-    try {
-      let r = await get();
-      if (r.status === 401 && isAuthenticated() && (await refreshOnUnauthorized())) r = await get();
-      return r.ok ? ((await r.json()) as SessionInfo) : null;
-    } catch {
-      return null;
-    }
-  })();
+  sessionPromise ??= readSession().catch(() => {
+    sessionPromise = null;
+    return null;
+  });
   return sessionPromise;
 }
 
+async function readSession(): Promise<SessionInfo | null> {
+  if (!(await hasLoginSession())) {
+    if (isAuthenticated() && (await authDisabled())) setDraftOwner(csrfToken(), "local/");
+    return null;
+  }
+  let asked: string | null = null;
+  const get = () => {
+    asked = csrfToken();
+    return fetch(`${apiBase()}/auth/me`, { credentials: "include" });
+  };
+  let r = await get();
+  if (r.status === 401 && isAuthenticated() && (await refreshOnUnauthorized())) r = await get();
+  if (r.status >= 500 || r.status === 429) throw new Error(String(r.status));
+  if (!r.ok) return null;
+  const me = (await r.json()) as SessionInfo;
+  if (me.user?.id && asked === csrfToken())
+    setDraftOwner(asked, `${me.user.id}/${me.workspace_id ?? ""}`);
+  return me;
+}
+
+export function draftOwner(): string {
+  return confirmedOwner(csrfToken());
+}
+
+const OWNER_RETRY_MS = 10_000;
+let ownerAsked: { session: string | null; at: number; answer: Promise<void> } | null = null;
+
+export function confirmDraftOwner(): Promise<void> {
+  const session = csrfToken();
+  if (!session || draftOwner()) return Promise.resolve();
+  if (ownerAsked?.session === session && Date.now() - ownerAsked.at < OWNER_RETRY_MS)
+    return ownerAsked.answer;
+  const answer = sessionInfo().then(async () => {
+    if (!draftOwner()) await readSession().catch(() => null);
+  });
+  ownerAsked = { session, at: Date.now(), answer };
+  return answer;
+}
+
 export async function logout(): Promise<string> {
+  forgetDrafts();
   try {
     const r = await fetch(`${apiBase()}/auth/logout`, {
       method: "POST",
@@ -243,13 +279,11 @@ export async function logout(): Promise<string> {
       if (u.protocol === "https:" || u.protocol === "http:") return u.href;
     }
   } catch {
-    // Fire-and-forget: cookies are cleared server-side.
+    return "/login/";
   }
   return "/login/";
 }
 
-// The CSRF cookie only says a session existed once, so the login page asks the daemon before
-// sending the browser on. "unknown" is a daemon that is unreachable or still rate limiting.
 export type SessionCheck = "ok" | "none" | "unknown";
 
 export async function verifySession(): Promise<SessionCheck> {
@@ -265,13 +299,10 @@ export async function verifySession(): Promise<SessionCheck> {
   }
 }
 
-// Same name and path the daemon writes it with; the HttpOnly session cookies are the daemon's to clear.
 export function dropStaleCSRF(): void {
   document.cookie = `${CSRF_COOKIE}=; Max-Age=0; Path=/`;
 }
 
-// The last guard against a login and dashboard loop: a tab sent on BOUNCE_MAX times within the
-// window stays on the login page.
 const BOUNCE_KEY = "octopus_login_bounces";
 const BOUNCE_WINDOW_MS = 30_000;
 const BOUNCE_MAX = 3;
@@ -287,13 +318,13 @@ export function takeLoginBounce(now = Date.now()): boolean {
       );
     }
   } catch {
-    // Without storage there is no count; the session check still holds.
+    recent = [];
   }
   if (recent.length >= BOUNCE_MAX) return false;
   try {
     sessionStorage.setItem(BOUNCE_KEY, JSON.stringify([...recent, now]));
   } catch {
-    // Without storage there is no count.
+    return true;
   }
   return true;
 }
@@ -305,8 +336,6 @@ export async function refreshOnUnauthorized(): Promise<boolean> {
   return refreshPromise;
 }
 
-// The fetch wrappers return these 401s untouched: recovering from /auth/refresh or /auth/logout is
-// circular, and /auth/me and /auth/config 401s are answers sessionInfo() and authDisabled() read.
 const SESSION_ENDPOINTS = new Set(["/auth/refresh", "/auth/logout", "/auth/me", "/auth/config"]);
 
 export function isSessionEndpoint(url: string): boolean {
@@ -317,13 +346,12 @@ export function isSessionEndpoint(url: string): boolean {
   }
 }
 
-// On a no-login install /login/ sends the browser straight back home, so the 401 stays with the
-// request that got it.
 export async function recoverFromUnauthorized(): Promise<boolean> {
   if (await authDisabled()) return false;
   if (await refreshOnUnauthorized()) return true;
+  if (daemonAway) return false;
   if (!window.location.pathname.startsWith("/login")) {
-    window.location.href = "/login/";
+    window.location.href = loginURL();
   }
   return false;
 }

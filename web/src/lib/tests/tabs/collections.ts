@@ -4,14 +4,30 @@ import { listOf } from "../../format";
 import { badgeHTML, type BadgeTone } from "../../ui/badge";
 import { buttonHTML } from "../../ui/button";
 import { calloutHTML } from "../../ui/callout";
-import { attrsHTML, esc } from "../../ui/dom";
+import { checkGroupHTML, checkHTML } from "../../ui/check";
+import { inputHTML } from "../../ui/control";
+import { dateInputError, dateInputHTML, readDateInput } from "../../ui/datetime";
+import { esc } from "../../ui/dom";
 import { emptyStateHTML } from "../../ui/empty";
-import { icoSvg } from "../../ui/icon";
+import { factsHTML, type Fact } from "../../ui/facts";
+import {
+  FOLD_EVENT,
+  foldListHTML,
+  foldSectionHTML,
+  setFoldOpen,
+  type FoldOptions,
+  type FoldToggleDetail,
+} from "../../ui/fold";
+import { fieldControlAttrs, fieldHTML, inlineStatusHTML } from "../../ui/form";
+import { groupHeadHTML, listRowHTML, rowGroupBoxedHTML } from "../../ui/list-row";
 import { bindMenu, menuHTML, type MenuEntry, type MenuHandle, type MenuItem } from "../../ui/menu";
+import { metaLineHTML } from "../../ui/meta";
+import { noteHTML } from "../../ui/note";
+import { panelHTML } from "../../ui/panel";
 import { tagHTML } from "../../ui/tag";
 import { makeToast } from "../../ui/toast";
 import { searchHTML } from "../../ui/toolbar";
-import { tokenHTML } from "../../ui/token";
+import { tokenHTML, tokenLineHTML } from "../../ui/token";
 import {
   createCollection,
   deleteCollection,
@@ -81,7 +97,6 @@ const NO_FEATURE = "";
 
 type Tok = "when" | "days" | "time" | "cron" | "where" | "fail" | "mode";
 
-// The daemon refuses a longer name (internal/evidence/collections.go maxCollectionName).
 export const NAME_MAX = 80;
 
 interface CardState {
@@ -116,6 +131,10 @@ interface PickerState {
   id: string;
   q: string;
   sel: Selection;
+}
+
+function foldKey(id: string): string {
+  return `collection-${id}`;
 }
 
 export const tab: TabDef = { id: "collections", mount };
@@ -242,7 +261,6 @@ export function copyName(name: string, taken: readonly string[]): string {
     n === 1
       ? t("tests.collections.copy_name", { name: base })
       : t("tests.collections.copy_name_n", { name: base, n });
-  // Both catalogs write "{name} (copia)" / "{name} (copia {n})": the suffix is what follows the name.
   const one = escRe(make("", 1));
   const many = escRe(make("", 2)).replace("2", "\\d+");
   const base = new RegExp(`^(.+?)(?:${one}|${many})$`).exec(name)?.[1] ?? name;
@@ -308,9 +326,6 @@ export function runningNow(
   );
 }
 
-// How many of the listed cases run on production. The daemon counts them only for a collection
-// that already targets production (safe_count is 0 otherwise), so a draft that adds production
-// to a whole-library collection needs the library rows: null until they are loaded.
 export function prodSafeCount(
   mode: Collection["mode"],
   base: Pick<Collection, "environment_ids" | "safe_count">,
@@ -922,7 +937,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   }
 
   function revealCard(el: HTMLElement): void {
-    const head = el.querySelector<HTMLElement>(".tcol-head") ?? el;
+    const head = el.querySelector<HTMLElement>("[data-tcol-toggle]") ?? el;
     head.focus({ preventScroll: true });
     if (typeof el.scrollIntoView !== "function") return;
     const margin = Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
@@ -936,7 +951,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     if (phase === "loading") return loadingHTML("cards");
     if (phase === "error") return loadErrorHTML(loadErr, "data-tcol-retry");
     const intro =
-      `<div class="tcol-intro"><p class="tcol-intro-text">${esc(introText(ctx.projectId))}</p>` +
+      `<div class="tcol-intro">${noteHTML({ text: introText(ctx.projectId) })}` +
       (canCreate(ctx.projectId)
         ? buttonHTML({
             label: t("tests.collections.new"),
@@ -949,11 +964,11 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         : "") +
       `</div>`;
     const list = [
-      ...news.map((id) => cardHTML(id, null)),
-      ...orderedCols(cols, createdTop).map((c) => cardHTML(c.id, c)),
-    ];
+      ...news.map((id) => cardFold(id, null)),
+      ...orderedCols(cols, createdTop).map((c) => cardFold(c.id, c)),
+    ].filter((f) => f !== null);
     const body = list.length
-      ? `<div class="tcol-list">${list.join("")}</div>`
+      ? foldListHTML(list, { cls: "tcol-list" })
       : emptyStateHTML({ size: "block", ...emptyText(ctx.projectId) });
     return `${stale ? staleHTML() : ""}${intro}${body}`;
   }
@@ -969,15 +984,14 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     return reasonLabel(p.reason);
   }
 
-  function cardHTML(id: string, c: Collection | null): string {
+  function cardFold(id: string, c: Collection | null): FoldOptions | null {
     const st = card(id);
     const d = st.draft;
     const isNew = isNewId(id);
     const dirty = isDirty(d);
     const isOpen = open.has(id);
-    const bodyId = `tcol-body-${id}`;
     const base = c ?? d?.base;
-    if (!base) return "";
+    if (!base) return null;
     const newF = isNew && d ? d.cur : null;
     const name = d ? d.cur.name || base.name : base.name;
     const badge = dirty
@@ -989,28 +1003,19 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       : "";
     const newCount = newF ? countOf(st, newF.mode, newF.caseIds) : 0;
     const summary = newF ? summaryParts(newF, newCount) : closedSummary(base);
-    const right = newF ? newRightHTML(newCount) : closedRightHTML(base);
-    const head =
-      `<button${attrsHTML({
-        type: "button",
-        class: "tcol-head",
-        "data-tcol-toggle": id,
-        "data-tcol-focus": `head:${id}`,
-        "aria-expanded": isOpen ? "true" : "false",
-        "aria-controls": isOpen ? bodyId : undefined,
-      })}>` +
-      `<span class="tcol-chev" aria-hidden="true">${icoSvg("chevron-right")}</span>` +
-      `<span class="tcol-name"><span class="tcol-title"><b>${esc(name)}</b>${badge}</span>` +
-      `<span class="tcol-sum tp-meta">${summary.map((p) => `<span>${esc(p)}</span>`).join("")}</span></span>` +
-      right +
-      `</button>`;
-    const cls = ["tcol-card", isOpen && "tcol-open", dirty && "tcol-dirty"]
-      .filter(Boolean)
-      .join(" ");
-    const body = isOpen
-      ? `<div class="tcol-body" id="${esc(bodyId)}">${bodyHTML(id, c)}</div>`
-      : "";
-    return `<section class="${cls}" data-tcol-card="${esc(id)}">${head}${body}</section>`;
+    const key = foldKey(id);
+    setFoldOpen(key, isOpen);
+    return {
+      key,
+      title: name,
+      titleHTML: `<span class="tcol-title"><span>${esc(name)}</span>${badge}</span>`,
+      metaHTML: metaLineHTML(summary, { tag: "span", cls: "tcol-sum" }),
+      stateHTML: newF ? newRightHTML(newCount) : closedRightHTML(base),
+      bodyHTML: isOpen ? bodyHTML(id, c) : "",
+      toggleAttrs: { "data-tcol-toggle": id, "data-tcol-focus": `head:${id}` },
+      cls: "tcol-card",
+      attrs: { "data-tcol-card": id, "data-dirty": dirty },
+    };
   }
 
   function closedSummary(c: Collection): string[] {
@@ -1028,7 +1033,11 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
 
   function closedRightHTML(c: Collection): string {
     if (runBusy(c, live, card(c.id).started)) {
-      return `<span class="tcol-right">${badgeHTML(t("tests.collections.card.running"), "info", { shape: "pill", size: "sm", pulse: true })}</span>`;
+      return badgeHTML(t("tests.collections.card.running"), "info", {
+        shape: "pill",
+        size: "sm",
+        pulse: true,
+      });
     }
     const badges = lastBadges(c);
     if (!badges.length) {
@@ -1036,7 +1045,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         c.case_count === 0
           ? t("tests.collections.card.empty")
           : t("tests.collections.card.no_runs");
-      return `<span class="tcol-right">${badgeHTML(label, "neutral", { shape: "pill", size: "sm" })}</span>`;
+      return badgeHTML(label, "neutral", { shape: "pill", size: "sm" });
     }
     const strip = c.squares.length
       ? squareStripHTML(
@@ -1047,12 +1056,12 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     const chips = badges
       .map((b) => badgeHTML(b.label, b.tone, { shape: "pill", size: "sm", title: b.title }))
       .join("");
-    return `<span class="tcol-right"><span class="tcol-strip">${strip}</span><span class="tcol-last">${chips}</span></span>`;
+    return `<span class="tcol-strip">${strip}</span><span class="tcol-last">${chips}</span>`;
   }
 
   function newRightHTML(count: number): string {
     const label = count ? t("tests.collections.card.no_runs") : t("tests.collections.card.empty");
-    return `<span class="tcol-right">${badgeHTML(label, "neutral", { shape: "pill", size: "sm" })}</span>`;
+    return badgeHTML(label, "neutral", { shape: "pill", size: "sm" });
   }
 
   function bodyHTML(id: string, c: Collection | null): string {
@@ -1061,8 +1070,8 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     const base = d?.base ?? st.detail;
     if (!base) {
       if (st.loadError)
-        return `<div class="tcol-sec">${calloutHTML({ tone: "danger", body: st.loadError })}</div>`;
-      return `<div class="tcol-sec">${loadingHTML("rows")}</div>`;
+        return foldSectionHTML({ bodyHTML: calloutHTML({ tone: "danger", body: st.loadError }) });
+      return foldSectionHTML({ bodyHTML: loadingHTML("rows") });
     }
     const f = d?.cur ?? fieldsOf(base);
     const changed = new Set(d ? changedFields(d) : []);
@@ -1077,29 +1086,31 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
 
   function nameSectionHTML(id: string, f: Fields, st: CardState): string {
     const inputId = `tcol-name-${id}`;
-    const errId = `${inputId}-err`;
     const msg =
       st.nameError === "taken"
         ? nameTakenText(f.name, cols, isNewId(id) ? "" : id)
         : st.nameError === "required"
           ? t("tests.collections.name_required")
           : "";
-    const err = msg ? `<p class="field-error" id="${esc(errId)}">${esc(msg)}</p>` : "";
-    return (
-      `<section class="tcol-sec"><h4 class="tcol-h"><label for="${esc(inputId)}">${esc(t("tests.collections.name_label"))}</label></h4>` +
-      `<input${attrsHTML({
-        id: inputId,
-        class: "tcol-name-input",
-        type: "text",
-        value: f.name,
-        maxlength: NAME_MAX,
-        autocomplete: "off",
-        "data-tcol-name": id,
-        "data-tcol-focus": `name:${id}`,
-        "aria-invalid": st.nameError ? "true" : undefined,
-        "aria-describedby": st.nameError ? errId : undefined,
-      })}>${err}</section>`
-    );
+    return foldSectionHTML({
+      bodyHTML: fieldHTML({
+        label: t("tests.collections.name_label"),
+        for: inputId,
+        error: msg,
+        cls: "tcol-name-field",
+        control: inputHTML({
+          attrs: {
+            id: inputId,
+            value: f.name,
+            maxlength: NAME_MAX,
+            autocomplete: "off",
+            "data-tcol-name": id,
+            "data-tcol-focus": `name:${id}`,
+            ...fieldControlAttrs({ for: inputId, error: !!msg, errorText: msg }),
+          },
+        }),
+      }),
+    });
   }
 
   function tokHTML(
@@ -1211,11 +1222,13 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     const parts = tidyAfterQuestion(sentenceParts(f), "where", whereLabel(f.envIds, envs));
     const sentence = joinParts(parts, slots);
     const next = nextLine(base, f, changed, isNew);
-    return (
-      `<section class="tcol-sec"><h4 class="tcol-h"><span>${esc(t("tests.collections.when_heading"))}</span>` +
-      `<span class="tcol-hint">${esc(t("tests.collections.when_hint"))}</span></h4>` +
-      `<div class="tcol-sent">${sentence}</div>${next ? `<p class="tcol-next">${esc(next)}</p>` : ""}</section>`
-    );
+    return foldSectionHTML({
+      title: t("tests.collections.when_heading"),
+      bodyHTML:
+        tokenLineHTML(sentence, { cls: "tcol-sent" }) +
+        (next ? noteHTML({ text: next, cls: "tcol-next" }) : "") +
+        noteHTML({ text: t("tests.collections.when_hint"), size: "xs" }),
+    });
   }
 
   function whereEntries(f: Fields): MenuEntry[] {
@@ -1255,8 +1268,14 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       {
         slot: "other",
         html:
-          `<div class="tcol-other" hidden><label class="visually-hidden" for="tcol-time-${esc(id)}">${esc(t("tests.collections.time.other_label"))}</label>` +
-          `<input type="time" id="tcol-time-${esc(id)}" class="tcol-time" value="${esc(cur)}" data-tcol-time="${esc(id)}"></div>`,
+          `<div class="tcol-other" data-tcol-other-slot hidden>` +
+          dateInputHTML({
+            id: `tcol-time-${id}`,
+            mode: "time",
+            value: cur,
+            attrs: { "aria-label": t("tests.collections.time.other_label"), "data-tcol-time": id },
+          }) +
+          `</div>`,
       },
     ];
   }
@@ -1376,9 +1395,14 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       const safe = prodSafeCount(f.mode, base, envs, listed);
       if (safe === null) void loadLibrary();
       else
-        prodNote = `<p class="tcol-note">${esc(
-          t("tests.collections.cases.prod_note", { prod: envList(prods), safe, total: count }),
-        )}</p>`;
+        prodNote = noteHTML({
+          text: t("tests.collections.cases.prod_note", {
+            prod: envList(prods),
+            safe,
+            total: count,
+          }),
+          cls: "tcol-note",
+        });
     }
     const staging = envList(envs.filter((e) => !e.is_production && f.envIds.includes(e.id)));
     const rows = shown.map((s) =>
@@ -1389,7 +1413,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       const empty = libraryEmpty()
         ? t("tests.collections.cases.empty_library")
         : t("tests.collections.cases.empty");
-      list = `<div class="tcol-empty">${esc(empty)}</div>`;
+      list = emptyStateHTML({ size: "sm", body: empty });
     } else if (shown.length > GROUP_OVER) {
       const groups = new Map<string, string[]>();
       shown.forEach((s, i) => {
@@ -1399,18 +1423,17 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         groups.set(g, arr);
       });
       list = [...groups]
-        .map(
-          ([g, rs]) => `<div class="tcol-group" role="presentation">${esc(g)}</div>${rs.join("")}`,
-        )
+        .map(([g, rs]) => groupHeadHTML({ title: g, band: true }) + rs.join(""))
         .join("");
     } else list = rows.join("");
-    return (
-      `<section class="tcol-sec"><h4 class="tcol-h"><span>${esc(t("tests.collections.cases.heading"))}</span>` +
-      `<span class="tcol-count">${count}</span></h4>` +
-      `<div class="tcol-tools"><div class="tcol-sent">${sentence}</div>${addBtn}</div>${prodNote}` +
-      (pickerOpen ? pickerHTML(id, f, prodCol, staging) : "") +
-      `<div class="tcol-cases">${list}</div></section>`
-    );
+    return foldSectionHTML({
+      title: t("tests.collections.cases.heading"),
+      count,
+      bodyHTML:
+        `<div class="tcol-tools">${tokenLineHTML(sentence)}${addBtn}</div>${prodNote}` +
+        (pickerOpen ? pickerHTML(id, f, prodCol, staging) : "") +
+        rowGroupBoxedHTML(list, { cls: "tcol-cases" }),
+    });
   }
 
   function libraryEmpty(): boolean {
@@ -1453,7 +1476,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
               size: "sm",
               attrs: { "data-tcol-back": `${id}:${ci.id}`, "data-tcol-focus": `b:${id}:${ci.id}` },
             })
-          : `<span class="tcol-x">${buttonHTML({
+          : buttonHTML({
               label: t("tests.collections.cases.remove"),
               variant: "ghost",
               size: "sm",
@@ -1465,16 +1488,23 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
                   name: colName,
                 }),
               },
-            })}</span>`;
+            });
     }
-    const cls = ["tcol-row", state && `tcol-row-${state}`, archived && "tcol-row-archived"]
-      .filter(Boolean)
-      .join(" ");
-    return (
-      `<div class="${cls}">${outcomeIconHTML(archived ? null : ci.outcome)}<span class="tcol-key mono">${esc(ci.key)}</span>` +
-      `<a class="tcol-link" href="${esc(href)}">${esc(ci.title || ci.key)}</a>` +
-      `<span class="tcol-mark">${mark}</span><span class="tcol-act">${act}</span></div>`
-    );
+    return listRowHTML({
+      leadHTML:
+        outcomeIconHTML(archived ? null : ci.outcome) +
+        noteHTML({ text: ci.key, tag: "span", mono: true, cls: "tcol-key" }),
+      title: ci.title || ci.key,
+      titleHref: href,
+      size: "sm",
+      wrap: "all",
+      dim: archived,
+      change: state === "add" ? "added" : state === "rm" ? "removed" : undefined,
+      reveal: state !== "rm" && act !== "",
+      badgesHTML: mark,
+      actionsHTML: act,
+      cls: "tcol-row",
+    });
   }
 
   function prodMarkHTML(safe: boolean, staging: string): string {
@@ -1540,11 +1570,13 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     });
     const n = P.sel.size;
     const foot =
-      `<div class="tcol-pick-foot"><span class="tcol-pick-count">${esc(
-        n
+      noteHTML({
+        text: n
           ? t("tests.collections.picker.chosen", { count: n })
           : t("tests.collections.picker.choose"),
-      )}</span>` +
+        tag: "span",
+        cls: "tcol-pick-count",
+      }) +
       buttonHTML({
         label: t("tests.common.cancel"),
         attrs: { "data-tcol-pick-cancel": id },
@@ -1556,13 +1588,24 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         variant: "primary",
         disabled: n === 0,
         attrs: { "data-tcol-pick-add": id, "data-tcol-focus": `pick-add:${id}` },
-      }) +
-      `</div>`;
-    return (
-      `<div class="tcol-pick" role="group" aria-label="${esc(t("tests.collections.picker.label"))}">` +
-      `<div class="tcol-pick-head">${search}</div>` +
-      `<div class="tcol-pick-list" data-tcol-pick-list="${esc(id)}">${pickListHTML(id, f, prodCol, staging)}</div>${foot}</div>`
-    );
+      });
+    return panelHTML({
+      tag: "div",
+      size: "sm",
+      cls: "tcol-pick",
+      attrs: { role: "group", "aria-label": t("tests.collections.picker.label") },
+      bodyHTML:
+        search +
+        checkGroupHTML({
+          layout: "list",
+          label: t("tests.collections.cases.heading"),
+          itemsHTML: pickListHTML(id, f, prodCol, staging),
+          cls: "tcol-pick-list",
+          attrs: { "data-tcol-pick-list": id },
+        }),
+      bodyCls: "tcol-pick-body",
+      footHTML: foot,
+    });
   }
 
   function pickListHTML(id: string, f: Fields, prodCol: boolean, staging: string): string {
@@ -1574,7 +1617,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       const msg = libraryIds().length
         ? t("tests.collections.picker.no_match")
         : t("tests.collections.picker.library_empty");
-      return `<div class="tcol-empty">${esc(msg)}</div>`;
+      return emptyStateHTML({ size: "sm", body: msg });
     }
     const members = new Set(f.caseIds);
     return groups
@@ -1582,25 +1625,28 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         const free = g.cases.filter((c) => !members.has(c.id)).map((c) => c.id);
         const nIn = g.cases.length - free.length;
         const state = P.sel.groupState(free);
-        const box = `<input${attrsHTML({
-          type: "checkbox",
-          class: "check-input",
-          "data-tcol-pg": `${id}:${g.key}`,
-          "data-tcol-focus": `g:${id}:${g.key}`,
-          "aria-label": t("tests.collections.picker.group_all", { name: g.name }),
+        const head = checkHTML({
+          head: true,
+          label: g.name,
           checked: state === "all" && free.length > 0,
           disabled: free.length === 0,
-          "data-tp-ind": state === "some" ? "" : undefined,
-        })}>`;
-        const note = nIn
-          ? t("tests.collections.picker.some_in", { count: nIn, total: g.cases.length })
-          : t("tests.collections.picker.cases", { count: g.cases.length });
-        const head = `<div class="tcol-pg">${box}<span class="tcol-pg-name">${esc(g.name)}</span><span class="tcol-pg-note">${esc(note)}</span></div>`;
+          trailingHTML: esc(
+            nIn
+              ? t("tests.collections.picker.some_in", { count: nIn, total: g.cases.length })
+              : t("tests.collections.picker.cases", { count: g.cases.length }),
+          ),
+          inputAttrs: {
+            "data-tcol-pg": `${id}:${g.key}`,
+            "data-tcol-focus": `g:${id}:${g.key}`,
+            "aria-label": t("tests.collections.picker.group_all", { name: g.name }),
+            "data-tp-ind": state === "some" ? "" : undefined,
+          },
+        });
         const rows = g.cases
           .map((c) => {
             const isIn = members.has(c.id);
             const mark = isIn
-              ? `<span class="tcol-pr-in">${esc(t("tests.collections.picker.already"))}</span>`
+              ? esc(t("tests.collections.picker.already"))
               : prodCol && !c.safe
                 ? tagHTML(
                     staging
@@ -1609,18 +1655,20 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
                     { dashed: true, size: "sm", title: t("tests.collections.picker.unsafe_title") },
                   )
                 : "";
-            return (
-              `<label class="tcol-pr${isIn ? " tcol-pr-is-in" : ""}"><input${attrsHTML({
-                type: "checkbox",
-                class: "check-input",
+            return checkHTML({
+              labelHTML: metaLineHTML([{ text: c.key, mono: true }, c.title], {
+                tag: "span",
+                inline: true,
+                inherit: true,
+              }),
+              checked: isIn || P.sel.has(c.id),
+              disabled: isIn,
+              trailingHTML: mark,
+              inputAttrs: {
                 "data-tcol-pk": `${id}:${c.id}`,
                 "data-tcol-focus": `k:${id}:${c.id}`,
-                checked: isIn || P.sel.has(c.id),
-                disabled: isIn,
-              })}>` +
-              `<span class="tcol-key mono">${esc(c.key)}</span><span class="tcol-pr-title">${esc(c.title)}</span>` +
-              `<span class="tcol-mark">${mark}</span></label>`
-            );
+              },
+            });
           })
           .join("");
         return head + rows;
@@ -1638,7 +1686,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     applyIndeterminate(box);
   }
 
-  function changeLineHTML(ch: Change): string {
+  function changeFact(ch: Change): Fact {
     const LABEL: Record<Change["field"], () => string> = {
       name: () => t("tests.collections.draft.label.name"),
       trigger: () => t("tests.collections.draft.label.when"),
@@ -1650,7 +1698,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       mode: () => t("tests.collections.draft.label.cases"),
       members: () => t("tests.collections.draft.label.cases"),
     };
-    const label = `<span class="tcol-chg-label">${esc(LABEL[ch.field]())}</span>`;
+    const label = LABEL[ch.field]();
     if (ch.field === "members") {
       const parts: string[] = [];
       if (ch.added?.length)
@@ -1664,84 +1712,85 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
             keys: keyList(ch.removed),
           }),
         );
-      return `<li>${label} <span class="tcol-chg-parts">${parts.map((p) => `<span>${esc(p)}</span>`).join("")}</span></li>`;
+      return { label, valueHTML: metaLineHTML(parts, { tag: "span", inherit: true }) };
     }
     const counts = ch.field === "mode" ? ` ${esc(modeCountsText(ch.from ?? 0, ch.to ?? 0))}` : "";
-    return (
-      `<li>${label} <s><span class="visually-hidden">${esc(t("tests.collections.draft.before_sr"))}</span>${esc(ch.before)}</s>` +
-      ` <span class="tcol-arrow" aria-hidden="true">${icoSvg("arrow-right")}</span>` +
-      `<span class="visually-hidden">${esc(t("tests.collections.draft.after_sr"))}</span> ${esc(ch.after)}${counts}</li>`
-    );
+    return {
+      label,
+      valueHTML:
+        `<s><span class="visually-hidden">${esc(t("tests.collections.draft.before_sr"))}</span>${esc(ch.before)}</s>` +
+        ` <span aria-hidden="true">→</span>` +
+        `<span class="visually-hidden">${esc(t("tests.collections.draft.after_sr"))}</span> ${esc(ch.after)}${counts}`,
+    };
   }
 
   function draftFootHTML(id: string, d: Draft, st: CardState): string {
+    let title: string;
     let text: string;
     if (d.isNew) {
       const f = d.cur;
-      text =
-        `<b>${esc(t("tests.collections.draft.new_title"))}</b>` +
-        `<span>${esc(newBodyText(f, envs, countOf(st, f.mode, f.caseIds)))}</span>`;
+      title = t("tests.collections.draft.new_title");
+      text = esc(newBodyText(f, envs, countOf(st, f.mode, f.caseIds)));
     } else {
       const cs = changes(d, lexicon(st));
-      text =
-        `<b>${esc(draftChangedText(d.base, cs.length))}</b>` +
-        `<ul class="tcol-chgs">${cs.map(changeLineHTML).join("")}</ul>`;
+      title = draftChangedText(d.base, cs.length);
+      text = factsHTML(cs.map(changeFact), { cls: "tcol-chgs" });
     }
     const conflict = st.conflict
-      ? calloutHTML({
-          tone: "warn",
-          body: t("tests.collections.draft.conflict"),
-          cls: "tcol-callout",
-        })
+      ? calloutHTML({ bare: true, tone: "warn", body: t("tests.collections.draft.conflict") })
       : "";
     const error = st.saveError
-      ? calloutHTML({ tone: "danger", body: st.saveError, cls: "tcol-callout" })
+      ? calloutHTML({ bare: true, tone: "danger", body: st.saveError })
       : "";
     const saveLabel = st.saving
       ? t("tests.collections.draft.saving")
       : d.isNew
         ? t("tests.collections.draft.create")
         : t("tests.collections.draft.save");
-    return (
-      `<div class="tcol-save" role="status"><div class="tcol-save-text">${text}${conflict}${error}</div>` +
-      `<div class="tcol-save-acts">` +
-      buttonHTML({
-        label: t("tests.collections.draft.discard"),
-        disabled: st.saving,
-        attrs: { "data-tcol-discard": id, "data-tcol-focus": `discard:${id}` },
-      }) +
-      buttonHTML({
-        label: saveLabel,
-        variant: "primary",
-        disabled: st.saving,
-        attrs: { "data-tcol-save": id, "data-tcol-focus": `save:${id}` },
-      }) +
-      `</div></div>`
-    );
+    return calloutHTML({
+      tone: "warn",
+      title,
+      bodyHTML: text + conflict + error,
+      cls: "tcol-save",
+      attrs: { role: "status" },
+      actionsHTML:
+        buttonHTML({
+          label: t("tests.collections.draft.discard"),
+          disabled: st.saving,
+          attrs: { "data-tcol-discard": id, "data-tcol-focus": `discard:${id}` },
+        }) +
+        buttonHTML({
+          label: saveLabel,
+          variant: "primary",
+          disabled: st.saving,
+          attrs: { "data-tcol-save": id, "data-tcol-focus": `save:${id}` },
+        }),
+    });
   }
 
   function deleteFootHTML(id: string, c: Collection, st: CardState): string {
-    const titleId = `tcol-del-${id}`;
-    return (
-      `<div class="tcol-save tcol-del" role="group" aria-labelledby="${esc(titleId)}">` +
-      `<div class="tcol-save-text"><b id="${esc(titleId)}">${esc(t("tests.collections.delete.title", { name: c.name }))}</b>` +
-      `<span>${esc(t("tests.collections.delete.message"))}</span></div>` +
-      `<div class="tcol-save-acts">` +
-      buttonHTML({
-        label: t("tests.common.cancel"),
-        disabled: st.deleting,
-        attrs: { "data-tcol-del-cancel": id, "data-tcol-focus": `del-cancel:${id}` },
-      }) +
-      buttonHTML({
-        label: st.deleting
-          ? t("tests.collections.delete.deleting")
-          : t("tests.collections.delete.confirm"),
-        variant: "danger",
-        disabled: st.deleting,
-        attrs: { "data-tcol-del-ok": id, "data-tcol-focus": `del-ok:${id}` },
-      }) +
-      `</div></div>`
-    );
+    const title = t("tests.collections.delete.title", { name: c.name });
+    return calloutHTML({
+      tone: "danger",
+      title,
+      body: t("tests.collections.delete.message"),
+      cls: "tcol-save",
+      attrs: { role: "group", "aria-label": title, "data-tcol-del": id },
+      actionsHTML:
+        buttonHTML({
+          label: t("tests.common.cancel"),
+          disabled: st.deleting,
+          attrs: { "data-tcol-del-cancel": id, "data-tcol-focus": `del-cancel:${id}` },
+        }) +
+        buttonHTML({
+          label: st.deleting
+            ? t("tests.collections.delete.deleting")
+            : t("tests.collections.delete.confirm"),
+          variant: "danger",
+          disabled: st.deleting,
+          attrs: { "data-tcol-del-ok": id, "data-tcol-focus": `del-ok:${id}` },
+        }),
+    });
   }
 
   function cleanFootHTML(id: string, c: Collection | null, st: CardState): string {
@@ -1802,7 +1851,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       },
     ];
     const more =
-      `<span class="tcol-more">` +
       buttonHTML({
         label: t("tests.collections.more.label"),
         icon: "more",
@@ -1819,12 +1867,17 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         floating: true,
         align: "start",
         attrs: { "data-tcol-menu": `${id}:more` },
-      }) +
-      `</span>`;
+      });
     const saved = st.saved
-      ? `<span class="tcol-saved" role="status">${icoSvg("check")}${esc(t("tests.collections.draft.saved"))}</span>`
+      ? inlineStatusHTML({
+          tone: "ok",
+          text: t("tests.collections.draft.saved"),
+          cls: "tcol-saved",
+        })
       : "";
-    return `<div class="tcol-foot">${runBtn}${runs}${more}${saved}</div>`;
+    return foldSectionHTML({
+      bodyHTML: `<div class="tcol-foot">${runBtn}${runs}${more}${saved}</div>`,
+    });
   }
 
   function bindTokens(signal: AbortSignal): void {
@@ -1843,19 +1896,12 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         time.addEventListener(
           "keydown",
           (e) => {
-            if (
-              e.key === "ArrowUp" ||
-              e.key === "ArrowDown" ||
-              e.key === "ArrowLeft" ||
-              e.key === "ArrowRight"
-            ) {
-              e.stopPropagation();
-              return;
-            }
+            if (e.key === "Escape" || e.key === "Tab") return;
+            e.stopPropagation();
             if (e.key !== "Enter") return;
             e.preventDefault();
-            e.stopPropagation();
-            const v = time.value;
+            if (dateInputError(time)) return;
+            const v = readDateInput(time);
             if (!validTime(v)) return;
             const id = key.slice(0, key.lastIndexOf(":"));
             handle.close(true);
@@ -1898,10 +1944,10 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         break;
       case "time":
         if (item.hasAttribute("data-tcol-other")) {
-          const slot = item.parentElement?.querySelector<HTMLElement>(".tcol-other");
+          const slot = item.parentElement?.querySelector<HTMLElement>("[data-tcol-other-slot]");
           if (slot) {
             slot.hidden = false;
-            slot.querySelector<HTMLInputElement>("input")?.focus();
+            slot.querySelector<HTMLInputElement>("[data-tcol-time]")?.focus();
           }
           return;
         }
@@ -1950,15 +1996,22 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   }
 
   host.addEventListener(
+    FOLD_EVENT,
+    (e) => {
+      const id = (e.target as HTMLElement).getAttribute("data-tcol-card");
+      if (id && (e as CustomEvent<FoldToggleDetail>).detail.open !== open.has(id)) toggle(id);
+    },
+    { signal: ctx.signal },
+  );
+
+  host.addEventListener(
     "click",
     (e) => {
       const el = (e.target as HTMLElement).closest<HTMLElement>(
-        "[data-tcol-toggle],[data-tcol-new],[data-tcol-retry],[data-tcol-rm],[data-tcol-back],[data-tcol-pick-open],[data-tcol-pick-cancel],[data-tcol-pick-add],[data-tcol-discard],[data-tcol-save],[data-tcol-run],[data-tcol-runs],[data-tcol-del-cancel],[data-tcol-del-ok]",
+        "[data-tcol-new],[data-tcol-retry],[data-tcol-rm],[data-tcol-back],[data-tcol-pick-open],[data-tcol-pick-cancel],[data-tcol-pick-add],[data-tcol-discard],[data-tcol-save],[data-tcol-run],[data-tcol-runs],[data-tcol-del-cancel],[data-tcol-del-ok]",
       );
       if (!el || !host.contains(el)) return;
       if ((el as HTMLButtonElement).disabled) return;
-      if (el.hasAttribute("data-tcol-toggle"))
-        return toggle(el.getAttribute("data-tcol-toggle") ?? "");
       if (el.hasAttribute("data-tcol-new")) {
         const fresh = addNew([]);
         render();

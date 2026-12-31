@@ -1,6 +1,3 @@
-// Strings, not an .astro component: the list is redrawn from JavaScript, so scoped component styles
-// would not reach it.
-
 import { t } from "../i18n";
 import { scheduleLabel } from "./evidence-view";
 import { safeUrl } from "./safe-url";
@@ -9,12 +6,14 @@ import {
   badgeHTML,
   buttonHTML,
   calloutHTML,
+  cellCodeHTML,
   chartPanelsHTML,
   emptyStateHTML,
   esc,
   groupHeadHTML,
   listRowHTML,
   listRowsHTML,
+  noteHTML,
   sectionHeadHTML,
   statGroupHTML,
   statTileHTML,
@@ -218,7 +217,7 @@ export function envSignalsHTML(e: Environment, d: EnvCardDeps): string {
       label: `${service} · ${signalLabel(signal)}`,
       value: d.fmtSignal(signal, last.value, PUSHED_UNITS[signal]),
       sparkHTML: d.sparkline(pts.map((p) => p.value)),
-      subHTML: `<span class="sig-pushed">${esc(t("lib.env_cards.signals.pushed_age", { age: d.sigAge(last.bucket) }))}</span>`,
+      sub: t("lib.env_cards.signals.pushed_age", { age: d.sigAge(last.bucket) }),
     });
   });
 
@@ -228,13 +227,17 @@ export function envSignalsHTML(e: Environment, d: EnvCardDeps): string {
   });
 }
 
+function blockLedeHTML(text: string): string {
+  return noteHTML({ size: "xs", cls: "env-block-lede", text });
+}
+
 export function customMetricsHTML(e: Environment, d: EnvCardDeps): string {
   const reg = d.detail(e.id)?.custom;
   if (!reg?.metrics.length) return "";
   const row = (m: CustomMetric): ListRowOptions => {
     const labels = m.labels.length
-      ? `<span class="cm-labels">${m.labels.map((l) => esc(l)).join(" · ")}</span>`
-      : `<span class="cm-labels">${esc(t("lib.env_cards.custom.no_labels"))}</span>`;
+      ? cellCodeHTML(m.labels.join(" · "))
+      : esc(t("lib.env_cards.custom.no_labels"));
     const id = { "data-cm-id": m.id };
     const kind = badgeHTML(METRIC_KIND[m.kind] ?? m.kind, "neutral", { mono: true });
     const name = {
@@ -294,9 +297,9 @@ export function customMetricsHTML(e: Environment, d: EnvCardDeps): string {
           "warn",
         )
       : "";
-  return `<div class="cm-block">
+  return `<div class="cm-block form-section-ruled">
         ${sectionHeadHTML({ title: t("lib.env_cards.custom.title"), level: 4, asideHTML: waiting + capacity })}
-        <p class="env-block-lede">${esc(t("lib.env_cards.custom.hint"))}</p>
+        ${blockLedeHTML(t("lib.env_cards.custom.hint"))}
         ${listRowsHTML(reg.metrics.map(row))}
       </div>`;
 }
@@ -308,9 +311,9 @@ export function dashboardsHTML(e: Environment, d: EnvCardDeps): string {
   const unlockText = metrics.length
     ? t("lib.env_cards.dashboards.approve_first")
     : t("lib.env_cards.dashboards.no_metrics");
-  const unlock = approved.length ? "" : `<p class="env-block-lede">${esc(unlockText)}</p>`;
+  const unlock = approved.length ? "" : blockLedeHTML(unlockText);
   if (!dashboards.length && !approved.length) {
-    return `<div class="dash-block">
+    return `<div class="dash-block form-section-ruled">
         ${sectionHeadHTML({ title: t("lib.env_cards.dashboards.title"), level: 4 })}
         ${emptyStateHTML({ size: "inline", dashed: true, body: unlockText })}
       </div>`;
@@ -399,16 +402,13 @@ export function dashboardsHTML(e: Environment, d: EnvCardDeps): string {
     const tab = { id: open.id, label: open.name, panelId };
     body = `<div${attrsHTML(tabPanelAttrs(tab, true, { idPrefix: prefix }))} class="dash-panel">${review}${grid}</div>`;
   }
-  const none =
-    canBuild && !tabs
-      ? `<p class="env-block-lede">${esc(t("lib.env_cards.dashboards.none_yet"))}</p>`
-      : "";
+  const none = canBuild && !tabs ? blockLedeHTML(t("lib.env_cards.dashboards.none_yet")) : "";
   const actions = newBtn + editBtn + removeBtn;
   const bar =
     tabs || actions
       ? `<div class="dash-bar">${tabs}${actions ? `<div class="dash-actions">${actions}</div>` : ""}</div>`
       : "";
-  return `<div class="dash-block">${bar}${unlock}${none}${body}</div>`;
+  return `<div class="dash-block form-section-ruled">${bar}${unlock}${none}${body}</div>`;
 }
 
 function envURL(url: string | undefined): string {
@@ -434,7 +434,7 @@ export function envTestingHTML(e: Environment, d: EnvCardDeps): string {
     icon: "i-tt-checklist",
     title: t("lib.env_cards.testing.title"),
     bodyHTML: `<span class="env-meta">${facts.join("")}</span>`,
-    actionsHTML: `<a class="env-testing-link" href="${esc(href)}">${esc(t("lib.env_cards.testing.edit"))}</a>`,
+    actionsHTML: buttonHTML({ label: t("lib.env_cards.testing.edit"), size: "sm", href }),
     cls: "env-testing",
   });
 }
@@ -465,8 +465,8 @@ export function envCardHTML(e: Environment, d: EnvCardDeps): string {
       : "";
   const shown = e.display_name?.trim();
   const name = shown
-    ? `<span class="env-name">${esc(shown)}</span><span class="env-slug">${esc(e.name)}</span>`
-    : `<span class="env-name">${esc(e.name)}</span>`;
+    ? `${esc(shown)} ${noteHTML({ tag: "span", mono: true, text: e.name })}`
+    : esc(e.name);
   const meta = [
     e.account
       ? `<span>${esc(t("lib.env_cards.labels.account", { account: e.account }))}</span>`
@@ -517,7 +517,7 @@ export function envCardHTML(e: Environment, d: EnvCardDeps): string {
     envSignalsHTML(e, d) +
     customMetricsHTML(e, d) +
     dashboardsHTML(e, d);
-  return `<div class="env-item">${head}${blocks ? `<div class="env-detail">${blocks}</div>` : ""}</div>`;
+  return `<div class="env-item">${head}${blocks ? `<div class="env-detail row-detail row-detail-plain">${blocks}</div>` : ""}</div>`;
 }
 
 export function envListHTML(environments: Environment[], d: EnvCardDeps): string {

@@ -1,0 +1,25 @@
+{
+  "errors": {
+    "already_installing": "se está instalando la versión {version}; esperá a que termine",
+    "bad_answer": "el registro de npm no dio una versión utilizable de {package}",
+    "bad_version": "{version} no es una versión: escribila con tres números, como 2.1.355",
+    "container": "no se pudo correr el contenedor que instala el motor",
+    "image_ignores_choice": "la imagen de agente {image} siempre corre su propia copia del motor ({reported}); construila de nuevo desde esta versión de Thulu",
+    "install_failed": "no se pudo instalar y arrancar la versión {version}, así que sigue en uso la actual: {detail}",
+    "lookups_off": "esta instalación no busca versiones en internet; elegí una por número",
+    "no_agent_image": "no hay imagen de agente donde instalar el motor: definí {env}",
+    "not_newer": "{version} no es más nueva que {pinned}, la versión que trae este Thulu",
+    "registry": "no se pudo consultar el registro de npm por {package}",
+    "registry_status": "el registro de npm respondió HTTP {status} por {package}",
+    "save": "no se pudo guardar la versión elegida",
+    "unknown_engine": "no hay un motor {engine} para actualizar",
+    "no_agent_containers": "esta instalación corre los agentes sólo en runners, así que acá no hay motor para actualizar: actualizalo en la máquina"
+  },
+  "log": {
+    "check_failed": "buscar versiones de los motores",
+    "load_failed": "leer las versiones elegidas de los motores; corren las que trae esta versión",
+    "remove_container_failed": "borrar el contenedor de instalación {id}",
+    "update_failed": "actualizar {engine} a {version}",
+    "updated": "{engine} corre la versión {version} desde ahora"
+  }
+}

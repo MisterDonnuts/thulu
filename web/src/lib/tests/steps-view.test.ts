@@ -5,10 +5,7 @@ import type { StepView } from "../tests-api";
 import {
   bandHTML,
   bindPlayer,
-  CHECK_TEXT_CLAMP,
-  checkTextHTML,
   clock,
-  metaHTML,
   playerChapters,
   playerHTML,
   stepAt,
@@ -18,43 +15,52 @@ import {
 } from "./steps-view";
 import { closeVideoViewer, isVideoViewerOpen } from "../video-viewer";
 
+function dom(html: string): HTMLElement {
+  const d = document.createElement("div");
+  d.innerHTML = html;
+  return d;
+}
+
 describe("bandHTML", () => {
   it("writes the tone, the icon, the title and the meta", () => {
-    expect(
+    const d = dom(
       bandHTML({ tone: "ok", icon: "check", title: "Passed today 03:00", meta: "Staging" }),
-    ).toBe(
-      '<section class="tp-band tp-band-ok"><span class="tp-band-ic" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>' +
-        '<div class="tp-band-main"><div class="tp-band-head"><h2 class="tp-band-title">Passed today 03:00</h2><p class="tp-meta">Staging</p></div></div></section>',
     );
+    const band = d.querySelector(".callout.callout-lg.callout-ok");
+    expect(band?.querySelector(".outcome-mark-ok use")?.getAttribute("href")).toBe("#i-check");
+    expect(band?.querySelector("h2")?.textContent).toBe("Passed today 03:00");
+    expect(band?.querySelector(".meta-line")?.textContent).toBe("Staging");
   });
 
   it("draws a glyph, meta parts as spans, a body, extra markup and actions", () => {
-    const html = bandHTML({
-      tone: "accent",
-      icon: "≈",
-      title: "Looks like EV-4",
-      meta: "",
-      metaParts: ["Staging", "Nightly", "", "48 s"],
-      titleTag: "h3",
-      bodyHTML: "<p>b</p>",
-      extraHTML: "<div>x</div>",
-      actionsHTML: "<button>a</button>",
-    });
-    expect(html).toContain('<span class="tp-band-glyph">≈</span>');
-    expect(html).toContain('<h3 class="tp-band-title">');
-    expect(html).toContain(
-      '<p class="tp-meta"><span>Staging</span><span>Nightly</span><span>48 s</span></p>',
+    const d = dom(
+      bandHTML({
+        tone: "accent",
+        icon: "≈",
+        title: "Looks like EV-4",
+        meta: "",
+        metaParts: ["Staging", "Nightly", "", "48 s"],
+        titleTag: "h3",
+        bodyHTML: "<p>b</p>",
+        extraHTML: "<div>x</div>",
+        actionsHTML: "<button>a</button>",
+      }),
     );
-    expect(html).toContain(
-      '<div class="tp-band-body"><p>b</p></div><div>x</div><div class="tp-band-actions"><button>a</button></div>',
-    );
+    expect(d.querySelector(".outcome-glyph")?.textContent).toBe("≈");
+    expect(d.querySelector("h3")?.textContent).toBe("Looks like EV-4");
+    expect([...d.querySelectorAll(".meta-part")].map((e) => e.textContent)).toEqual([
+      "Staging",
+      "Nightly",
+      "48 s",
+    ]);
+    expect(d.innerHTML).toContain("<p>b</p><div>x</div>");
+    expect(d.querySelector(".callout-actions button")?.textContent).toBe("a");
   });
 
   it("escapes the title and the meta", () => {
     expect(bandHTML({ tone: "danger", icon: "x", title: "<b>", meta: "<i>" })).not.toMatch(
       /<b>|<i>/,
     );
-    expect(metaHTML(["<a>"])).toBe('<p class="tp-meta"><span>&lt;a&gt;</span></p>');
   });
 });
 
@@ -84,7 +90,6 @@ describe("steps, player and technical details", () => {
 
   it("finds a step its own seek lands a float hair before", () => {
     const steps = [step(0, { start_ms: 0 }), step(1, { start_ms: 4068 })];
-    // video.currentTime = 4.068 reads back 4.067999.
     expect(stepAt(steps, 4.067999 * 1000)).toBe(1);
     expect(stepAt(steps, 4060)).toBe(0);
   });
@@ -99,7 +104,7 @@ describe("steps, player and technical details", () => {
     host.innerHTML = playerHTML({ videoURL: "/v", steps, current: 0, failedSteps: [], label: "V" });
     host.insertAdjacentHTML("beforeend", stepsHTML(steps, { current: 0, showTimes: true }));
     document.body.append(host);
-    const video = host.querySelector<HTMLVideoElement>(".tp-video");
+    const video = host.querySelector<HTMLVideoElement>("[data-tp-video]");
     if (!video) throw new Error("no video");
     let now = 0;
     Object.defineProperty(video, "currentTime", {
@@ -109,13 +114,13 @@ describe("steps, player and technical details", () => {
       },
     });
     bindPlayer(host, steps, new AbortController().signal, () => undefined);
-    const cap = () => host.querySelector(".tp-cap")?.textContent;
+    const cap = () => host.querySelector("[data-tp-cap]")?.textContent;
     for (const i of [1, 2]) {
       host.querySelector<HTMLElement>(`[data-tp-step="${i}"]`)?.click();
       expect(cap()).toBe(`Step ${i + 1}`);
       video.dispatchEvent(new Event("timeupdate"));
       expect(cap()).toBe(`Step ${i + 1}`);
-      expect(host.querySelector(".tp-st-on")?.getAttribute("data-tp-step")).toBe(String(i));
+      expect(host.querySelector("[aria-current]")?.getAttribute("data-tp-step")).toBe(String(i));
     }
     host.remove();
   });
@@ -125,10 +130,10 @@ describe("steps, player and technical details", () => {
       [step(0), step(1, { error: "Button not found" }), step(2, { ran: false })],
       { current: 0, showTimes: true },
     );
-    expect(html).toContain('class="tp-st tp-st-on"');
-    expect(html).toContain("tp-st-bad");
+    const rows = [...dom(html).querySelectorAll("[data-tp-step]")];
+    expect(rows.map((e) => e.getAttribute("aria-current"))).toEqual(["step", null, null]);
+    expect(rows.map((e) => e.getAttribute("data-state"))).toEqual([null, "bad", "pending"]);
     expect(html).toContain("Button not found");
-    expect(html).toContain("tp-st-off");
     expect(html).toContain("0:09");
     expect(stepsHTML([step(0)], { current: 0, showTimes: false })).not.toContain("0:00");
   });
@@ -147,22 +152,39 @@ describe("steps, player and technical details", () => {
     expect(stepsHTML(steps, { current: 0, showTimes: false })).toContain("not reached");
     const quiet = stepsHTML(steps, { current: 0, showTimes: false, noVerdicts: true });
     expect(quiet).not.toContain("not reached");
-    expect(quiet).toContain("tp-ck-none");
+    expect(dom(quiet).querySelector('.check-result[data-state="none"]')).not.toBeNull();
   });
 
   it("folds a long Vio behind Show all and leaves a short one as it is", () => {
-    expect(checkTextHTML("Saw", "The toolbar shows the avatar")).toBe(
+    const saw = (observed: string) =>
+      dom(
+        stepsHTML(
+          [
+            step(0, {
+              checks: [
+                {
+                  label: "See the avatar",
+                  expected: "",
+                  observed,
+                  pass: false,
+                  measured: false,
+                  metric: "",
+                  value: null,
+                },
+              ],
+            }),
+          ],
+          { current: 0, showTimes: false },
+        ),
+      );
+    const short = saw("The toolbar shows the avatar");
+    expect(short.querySelector(".check-result-box")?.innerHTML).toBe(
       "<p><b>Saw</b> The toolbar shows the avatar</p>",
     );
-    const d = document.createElement("div");
     const page = "Example Domain. ".repeat(40);
-    d.innerHTML = checkTextHTML("Saw", page);
-    expect(page.length).toBeGreaterThan(CHECK_TEXT_CLAMP);
-    expect(d.querySelector(".tp-ck-long > p")?.textContent).toBe(`Saw ${page}`);
-    const more = d.querySelector<HTMLDetailsElement>(".tp-ck-long > details.tp-ck-more");
-    expect(more?.open).toBe(false);
-    expect(more?.querySelector(".tp-ck-more-open")?.textContent).toBe("Show all");
-    expect(more?.querySelector(".tp-ck-more-close")?.textContent).toBe("Show less");
+    const long = saw(page);
+    expect(long.querySelector(".check-result-long > p")?.textContent).toBe(`Saw ${page}`);
+    expect(long.querySelector<HTMLDetailsElement>(".check-result-more")?.open).toBe(false);
   });
 
   it("keeps the caption out of the video frame", () => {
@@ -174,8 +196,8 @@ describe("steps, player and technical details", () => {
       failedSteps: [],
       label: "Video",
     });
-    expect(d.querySelector(".tp-phone .tp-cap")).toBeNull();
-    expect(d.querySelector(".tp-player > .tp-cap")?.textContent).toBe("Step 1");
+    expect(d.querySelector(".player-screen [data-tp-cap]")).toBeNull();
+    expect(d.querySelector("[data-tp-player] > [data-tp-cap]")?.textContent).toBe("Step 1");
   });
 
   it("draws a one-letter icon from the sprite", () => {
@@ -193,7 +215,7 @@ describe("steps, player and technical details", () => {
       label: "Video",
     });
     expect(html.match(/data-tp-tick=/g)).toHaveLength(2);
-    expect(html).toContain("tp-tk tp-tk-bad");
+    expect(html).toContain("player-tick player-tick-bad");
     expect(html).not.toContain(" controls");
     expect(html).toContain("Video of this run");
   });
@@ -218,11 +240,13 @@ describe("steps, player and technical details", () => {
       title: "EV-2 · Tip",
     });
     document.body.append(host);
-    const frame = host.querySelector<HTMLElement>(".tp-phone > button.vv-frame[data-tp-expand]");
+    const frame = host.querySelector<HTMLElement>(
+      ".player-screen > button.vv-frame[data-tp-expand]",
+    );
     if (!frame) throw new Error("no frame");
     expect(frame.hasAttribute("data-vv")).toBe(false);
     expect(frame.querySelector(".vv-play")).toBeNull();
-    const inline = frame.querySelector<HTMLVideoElement>("video.tp-video");
+    const inline = frame.querySelector<HTMLVideoElement>("video[data-tp-video]");
     if (!inline) throw new Error("no video");
     const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
     const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
@@ -232,10 +256,9 @@ describe("steps, player and technical details", () => {
     expect(isVideoViewerOpen()).toBe(true);
     const overlay = document.getElementById("video-viewer");
     expect(overlay?.querySelector("#video-viewer-title")?.textContent).toBe("EV-2 · Tip");
-    expect([...(overlay?.querySelectorAll(".vv-step-l") ?? [])].map((e) => e.textContent)).toEqual([
-      "Step 1",
-      "Step 2",
-    ]);
+    expect(
+      [...(overlay?.querySelectorAll(".run-step-label") ?? [])].map((e) => e.textContent),
+    ).toEqual(["Step 1", "Step 2"]);
     expect(pause).toHaveBeenCalled();
     closeVideoViewer();
     expect(isVideoViewerOpen()).toBe(false);

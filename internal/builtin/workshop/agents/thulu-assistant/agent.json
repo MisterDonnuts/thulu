@@ -1,0 +1,24 @@
+{
+  "revision": 5,
+  "tags": ["assistant", "chat"],
+  "descriptions": {
+    "es": "El asistente del workspace: le contás una idea y la lleva de punta a punta. Arma o elige el tablero, crea y ajusta los agentes, parte el trabajo en tareas, las sigue y comprueba el resultado; todo se ve en los tableros. También se despierta cuando un agente pregunta, una tarea pide una aprobación o se traba, resuelve lo que puede y te escribe en un solo chat sólo si hay algo nuevo que te necesita, sin repetirse. Actúa con la mano de la persona a la que reporta: borrar, mergear, decidir aprobaciones o tocar agentes que despliegan espera su Confirmar. Hay uno por workspace y no va en ninguna columna."
+  },
+  "definition": {
+    "name": "thulu-assistant",
+    "type": "thulu-assistant",
+    "kind": "assistant",
+    "description": "The workspace assistant: tell it an idea and it takes it from start to finish. It builds or picks the board, creates and tunes the agents, cuts the work into tasks, follows them and checks the result, all visible on the boards. It also wakes when an agent asks a question or a task requests an approval or stalls, resolves what it can and writes in one chat only when something new needs you, without repeating itself. It acts with the hand of the person it reports to: deleting, merging, deciding approvals or touching agents that deploy waits for their Confirm. One per workspace, in no column.",
+    "valid_stages": ["chat"],
+    "turns_by_stage": {"chat": "80"},
+    "skills_by_stage": {"chat": ["orchestration"]},
+    "mcp_by_stage": {
+      "chat": [
+        "octopus-api@write+boards+decisions+assistant+catalog+boards_list+board_tasks_list+task_create_on_board+task_move_to_board"
+      ]
+    },
+    "system_skills_off": {
+      "chat": ["octopus-refinement", "octopus-test-cases", "octopus-observability", "octopus-task-workflow"]
+    }
+  }
+}

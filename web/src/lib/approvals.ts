@@ -1,5 +1,3 @@
-// Older daemons send `flags` instead of `approvals`; read both.
-
 import { t } from "../i18n";
 import { historyActor, historyActorKind } from "./history";
 import { personName } from "./person";
@@ -11,7 +9,12 @@ import {
   emptyStateHTML,
   esc,
   fieldHTML,
+  inputHTML,
+  mdHTML,
   menuHTML,
+  noteHTML,
+  panelHTML,
+  textareaHTML,
   type Attrs,
   type AuthorLine,
   type BadgeTone,
@@ -147,7 +150,6 @@ export interface ChangesStage {
   changes_kick_back_to?: string;
 }
 
-// Mirrors the daemon's task.changesKickBackTarget and stage.KickbackDefault.
 export function kickBackTarget(stages: ChangesStage[], from: ChangesStage): ChangesStage | null {
   const board = stages.filter((s) => !s.virtual).sort((a, b) => a.position - b.position);
   const behind = (id: string | undefined) => {
@@ -159,7 +161,6 @@ export function kickBackTarget(stages: ChangesStage[], from: ChangesStage): Chan
   return behind(from.changes_kick_back_to) ?? behind(fallback?.id) ?? null;
 }
 
-// Mirrors the daemon's Dispatcher.stageAhead.
 export function stageAhead(
   a: Pick<Approval, "stage">,
   taskStage: string,
@@ -186,8 +187,6 @@ export function testChangeFiles(a: Pick<Approval, "key" | "source" | "payload">)
     .filter((p): p is string => typeof p === "string" && p !== "");
 }
 
-// Mirrors the daemon's task.changesRequested, including deferring resume/kick_back while a run is
-// active.
 export function changesEffect(
   a: Pick<Approval, "stage">,
   taskStage: string,
@@ -301,23 +300,33 @@ export function approvalsPaneHTML(
         id: "ap-ask-open",
         attrs: { "aria-expanded": String(open), "aria-controls": "ap-form", hidden: open },
       })}
-      <div class="ap-form" id="ap-form"${open ? "" : " hidden"}>
-        <h3 class="ap-form-title">${esc(t("lib.approvals.add_title"))}</h3>
-        ${fieldHTML({
-          label: t("lib.approvals.label_label"),
-          for: "ap-label",
-          control: `<input id="ap-label" placeholder="${esc(t("lib.approvals.label_placeholder"))}" />`,
-        })}
-        ${fieldHTML({
-          label: t("lib.approvals.reason_label"),
-          for: "ap-reason",
-          control: `<input id="ap-reason" placeholder="${esc(t("lib.approvals.reason_placeholder"))}" />`,
-        })}
-        <div class="ap-form-foot">
-          ${apButton({ label: t("common.buttons.cancel"), variant: "ghost", id: "ap-ask-cancel" })}
-          ${apButton({ label: t("lib.approvals.add"), id: "ap-add" })}
-        </div>
-      </div>
+      ${panelHTML({
+        id: "ap-form",
+        tag: "div",
+        as: "h3",
+        pad: "md",
+        title: t("lib.approvals.add_title"),
+        bodyCls: "form-stack",
+        bodyHTML:
+          fieldHTML({
+            label: t("lib.approvals.label_label"),
+            for: "ap-label",
+            control: inputHTML({
+              attrs: { id: "ap-label", placeholder: t("lib.approvals.label_placeholder") },
+            }),
+          }) +
+          fieldHTML({
+            label: t("lib.approvals.reason_label"),
+            for: "ap-reason",
+            control: inputHTML({
+              attrs: { id: "ap-reason", placeholder: t("lib.approvals.reason_placeholder") },
+            }),
+          }),
+        footHTML:
+          apButton({ label: t("lib.approvals.add"), id: "ap-add" }) +
+          apButton({ label: t("common.buttons.cancel"), variant: "ghost", id: "ap-ask-cancel" }),
+        attrs: { hidden: !open },
+      })}
     </div>`;
 }
 
@@ -341,15 +350,15 @@ function testChangeFilesHTML(a: Approval): string {
   const files = testChangeFiles(a);
   if (!files.length) return "";
   const items = files.map((f) => `<li><code>${esc(f)}</code></li>`).join("");
-  return `<div class="approval-files"><p>${esc(t("lib.approvals.test_change_files", { count: files.length }))}</p><ul>${items}</ul></div>`;
+  return mdHTML(
+    `<p>${esc(t("lib.approvals.test_change_files", { count: files.length }))}</p><ul>${items}</ul>`,
+    { compact: true, cls: "approval-files" },
+  );
 }
 
 function approvalHTML(a: Approval, noting: NoteForm | null, view: PaneView): string {
-  const id = esc(a.id);
   const pending = a.status === "pending";
   const menuOpen = view.menuFor === a.id;
-  // A stage's required approval is recreated whenever a task enters the stage, so deleting it would
-  // not stick.
   const deletable = a.source !== "stage";
   const decide = (d: Decision) =>
     d === "approved"
@@ -400,49 +409,67 @@ function approvalHTML(a: Approval, noting: NoteForm | null, view: PaneView): str
           },
         });
   const effect = view.effectOf?.(a) ?? "";
-  const effectID = `ap-effect-${id}`;
-  const effectLine = effect ? `<p class="ap-effect" id="${effectID}">${esc(effect)}</p>` : "";
+  const effectID = `ap-effect-${a.id}`;
+  const effectLine = effect ? noteHTML({ id: effectID, size: "xs", text: effect }) : "";
   const changesAttrs: Attrs = { "data-ap": "changes_requested", "data-id": a.id };
   if (ahead && effect) changesAttrs["aria-describedby"] = effectID;
   const decided = decidedLine(a);
   let body = "";
-  if (view.readOnly) {
-    // A reader sees the decision, not the controls that make one.
-  } else if (pending) {
+  if (pending && !view.readOnly) {
     const note = fieldHTML({
       label: t("lib.approvals.note_label"),
       for: `ap-note-${a.id}`,
       help: t("lib.approvals.note_hint"),
       errorId: `ap-note-${a.id}-error`,
-      cls: "ap-note",
-      control: `<textarea id="ap-note-${id}" data-ap-note-for="${id}" rows="2" aria-describedby="ap-note-${id}-help" placeholder="${esc(t("lib.approvals.note_placeholder"))}"></textarea>`,
+      control: textareaHTML({
+        attrs: {
+          id: `ap-note-${a.id}`,
+          "data-ap-note-for": a.id,
+          rows: 2,
+          "aria-describedby": `ap-note-${a.id}-help`,
+          placeholder: t("lib.approvals.note_placeholder"),
+        },
+      }),
     });
     const hold = view.checksHoldOf?.(a) ?? "";
     const wait = hold ? "" : (view.checksWaitOf?.(a) ?? "");
-    let holdLine = "";
-    if (hold) {
-      holdLine = `<p class="ap-checks" role="status" id="ap-checks-${id}">${esc(t("lib.approvals.checks_hold", { reason: hold }))}</p>`;
-    } else if (wait) {
-      holdLine = `<p class="ap-checks" role="status" id="ap-checks-${id}">${esc(t("lib.approvals.checks_wait", { reason: wait }))}</p>`;
-    }
+    const holdText = hold
+      ? t("lib.approvals.checks_hold", { reason: hold })
+      : wait
+        ? t("lib.approvals.checks_wait", { reason: wait })
+        : "";
+    const holdLine = holdText
+      ? noteHTML({
+          id: `ap-checks-${a.id}`,
+          size: "xs",
+          tone: "warn",
+          text: holdText,
+          attrs: { role: "status", "data-ap-checks": true },
+        })
+      : "";
     const approveAttrs: Attrs = { "data-ap": "approved", "data-id": a.id };
-    if (hold || wait) approveAttrs["aria-describedby"] = `ap-checks-${id}`;
+    if (hold || wait) approveAttrs["aria-describedby"] = `ap-checks-${a.id}`;
     body = `${note}
       ${holdLine}
-      <div class="approval-actions">
+      <div class="form-actions">
         ${apButton({ label: t("lib.approvals.approve"), variant: "primary", attrs: approveAttrs, disabled: !!hold })}
         ${apButton({ label: t("lib.approvals.request_changes"), disabled: !!ahead, attrs: changesAttrs })}
         ${apButton({ label: t("lib.approvals.waive"), variant: "ghost", attrs: { "data-ap": "waived", "data-id": a.id } })}
       </div>
       ${effectLine}`;
-  } else if (noting) {
-    body = `<div class="approval-note-form">
-        <textarea data-ap-note rows="2" aria-label="${esc(t("lib.approvals.note_label"))}" placeholder="${esc(
+  } else if (noting && !view.readOnly) {
+    body = `${textareaHTML({
+      attrs: {
+        "data-ap-note": true,
+        rows: 2,
+        "aria-label": t("lib.approvals.note_label"),
+        placeholder:
           noting.decision === "waived"
             ? t("lib.approvals.waive_placeholder")
             : t("lib.approvals.changes_placeholder"),
-        )}"></textarea>
-        <div class="approval-actions">
+      },
+    })}
+        <div class="form-actions">
           ${apButton({
             label:
               noting.decision === "waived"
@@ -452,21 +479,30 @@ function approvalHTML(a: Approval, noting: NoteForm | null, view: PaneView): str
           })}
           ${apButton({ label: t("common.buttons.cancel"), variant: "ghost", attrs: { "data-ap": "dismiss", "data-id": a.id } })}
         </div>
-        ${noting.decision === "changes_requested" ? effectLine : ""}
-      </div>`;
+        ${noting.decision === "changes_requested" ? effectLine : ""}`;
   }
-  const keyTitle = a.key ? ` title="${esc(t("lib.approvals.key_title", { key: a.key }))}"` : "";
-  return `<div class="approval${pending ? " approval-pending" : ""}" data-approval="${id}">
-      <div class="approval-head">
-        <strong class="approval-label"${keyTitle}>${esc(approvalLabel(a))}</strong>
-        ${approvalStatusBadgeHTML(a.status)}
-        ${authorLineHTML(approvalAuthor(a, view.stageLabel))}
-        ${menuBtn ? `<span class="ap-menu-wrap">${menuBtn}${menu}</span>` : ""}
-      </div>
-      ${a.reason ? `<div class="approval-reason">${esc(a.reason)}</div>` : ""}
-      ${testChangeFilesHTML(a)}
-      ${decided ? `<div class="approval-decided">${esc(decided)}</div>` : ""}
-      ${a.decided_note ? `<div class="approval-note">${esc(a.decided_note)}</div>` : ""}
-      ${body}
-    </div>`;
+  const text = (value: string | undefined) =>
+    value ? noteHTML({ tag: "div", tone: "neutral", cls: "ap-text", text: value }) : "";
+  const inside = [
+    text(a.reason),
+    testChangeFilesHTML(a),
+    decided ? noteHTML({ size: "xs", text: decided }) : "",
+    text(a.decided_note),
+    body,
+  ].join("");
+  return panelHTML({
+    tag: "article",
+    as: "h3",
+    pad: "md",
+    cls: "approval",
+    titleHTML: a.key
+      ? `<span title="${esc(t("lib.approvals.key_title", { key: a.key }))}">${esc(approvalLabel(a))}</span>`
+      : esc(approvalLabel(a)),
+    statusHTML:
+      approvalStatusBadgeHTML(a.status) + authorLineHTML(approvalAuthor(a, view.stageLabel)),
+    actionsHTML: menuBtn ? `<span class="ap-menu-wrap">${menuBtn}${menu}</span>` : "",
+    bodyCls: "form-stack",
+    bodyHTML: inside,
+    attrs: { "data-approval": a.id, "data-pending": pending },
+  });
 }

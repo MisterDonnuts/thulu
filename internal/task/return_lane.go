@@ -281,7 +281,7 @@ func (d *Dispatcher) recheckMove(ctx context.Context, t *Task, from, control, ne
 		logx.Warn(err, "task.log.return_lane_write", "task", t.ID)
 		return false
 	}
-	d.setStatus(ctx, t.ID, StatusIdle)
+	d.writeStatus(ctx, t.ID, StatusIdle)
 	updated, err := d.store.UpdateIfStage(ctx, t.ID, from, Patch{Stage: &control})
 	if err != nil {
 		d.store.ClearReturnLane(ctx, t.ID)

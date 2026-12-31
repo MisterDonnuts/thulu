@@ -8,7 +8,6 @@ import {
   priorityLabel,
   runAgoLabel,
   statusLook,
-  statusPillClasses,
   type TestCase,
   type TestCasePriority,
   type TestCaseRun,
@@ -17,7 +16,6 @@ import {
 import { missingLine, type RunAgent, type RunCasesBlock } from "./test-case-run";
 import { caseStatusWord } from "./tests-view";
 import {
-  attrsHTML,
   badgeHTML,
   buttonHTML,
   calloutHTML,
@@ -25,12 +23,21 @@ import {
   checkHTML,
   disclosureHTML,
   esc,
+  factsHTML,
   fieldControlAttrs,
   fieldErrorHTML,
   fieldHTML,
   formErrorHTML,
-  icoSvg,
+  inputHTML,
   mdHTML,
+  metaLineHTML,
+  noteHTML,
+  panelHTML,
+  selectHTML,
+  tagHTML,
+  textareaHTML,
+  thumbHTML,
+  NEW_TAB,
   type Attrs,
 } from "./ui";
 
@@ -122,16 +129,6 @@ export function plainReportTitle(title: string): string {
   return title.replace(/^(?:\p{Extended_Pictographic}️?\s*)+/u, "").trim();
 }
 
-const STATUS_ICON: Record<TestCaseStatus, string> = {
-  pass: "i-check-circle",
-  waived: "i-circle-half",
-  fail: "i-x-circle",
-  blocked: "i-alert",
-  queued: "i-refresh",
-  skipped: "i-minus",
-  pending: "i-circle",
-};
-
 export function testCasesToolsHTML(
   input: TestCasesInput,
   deps: Pick<TestCasesDeps, "runCases" | "readOnly">,
@@ -198,8 +195,14 @@ export function testCasesToolsHTML(
 }
 
 export function manualFieldsHTML(c: TestCase): string {
+  const id = `tc-status-${c.key}`;
   return `<div class="tc-bar">
-            <label class="tc-bar-field"><span>${esc(t("lib.test_cases_drawer.labels.status"))}</span>${statusSelectHTML(c)}</label>
+            ${fieldHTML({
+              label: t("lib.test_cases_drawer.labels.status"),
+              for: id,
+              layout: "inline",
+              control: statusSelectHTML(c, id),
+            })}
             ${checkHTML({
               label: t("lib.test_cases_drawer.labels.covered"),
               checked: c.covered,
@@ -212,17 +215,20 @@ export function manualFieldsHTML(c: TestCase): string {
           </div>`;
 }
 
-function statusSelectHTML(c: TestCase): string {
+function statusSelectHTML(c: TestCase, id: string): string {
   const choices = SETTABLE_STATUS.includes(c.status)
     ? SETTABLE_STATUS
     : [c.status, ...SETTABLE_STATUS];
-  const opts = choices
-    .map(
-      (s) =>
-        `<option value="${s}"${s === c.status ? " selected" : ""}>${esc(caseStatusWord(s))}</option>`,
-    )
-    .join("");
-  return `<select class="${statusPillClasses(c.status, "tc-status-select")}" data-tc-act="status" aria-label="${esc(t("lib.test_cases_drawer.labels.status_of", { key: c.key }))}">${opts}</select>`;
+  return selectHTML({
+    size: "sm",
+    value: c.status,
+    options: choices.map((s) => ({ value: s, label: caseStatusWord(s) })),
+    attrs: {
+      id,
+      "data-tc-act": "status",
+      "aria-label": t("lib.test_cases_drawer.labels.status_of", { key: c.key }),
+    },
+  });
 }
 
 function verdictPillHTML(v: TestCaseStatus): string {
@@ -233,44 +239,66 @@ function verdictPillHTML(v: TestCaseStatus): string {
 export function runHTML(r: TestCaseRun, input: TestCasesInput, deps: TestCasesDeps): string {
   const att = (id: string) => (id ? input.attachments.find((a) => a.id === id) : undefined);
   const links: string[] = [];
+  const link = (label: string, icon: string, attrs: Attrs, href?: string) =>
+    buttonHTML({ label, icon, href, variant: "link", attrs });
 
   if (r.take_attachment_id) {
     const a = att(r.take_attachment_id);
     links.push(
       a
-        ? `<a class="tc-link" href="${esc(deps.attachmentURL(a.id))}" target="_blank" rel="noopener noreferrer" title="${esc(a.filename)}">${icoSvg("i-file")}${esc(t("lib.test_cases_drawer.links.take"))}</a>`
-        : `<span class="tc-gone">${esc(t("lib.test_cases_drawer.gone.take"))}</span>`,
+        ? link(
+            t("lib.test_cases_drawer.links.take"),
+            "file",
+            { ...NEW_TAB, title: a.filename },
+            deps.attachmentURL(a.id),
+          )
+        : goneHTML(t("lib.test_cases_drawer.gone.take")),
     );
   }
   const report = r.report_id ? input.reports?.find((rep) => rep.id === r.report_id) : undefined;
   if (r.report_id) {
     links.push(
       input.reports && !report
-        ? `<span class="tc-gone">${esc(t("lib.test_cases_drawer.gone.report"))}</span>`
-        : `<button class="tc-link" type="button" data-tc-open-report="${esc(r.report_id)}">${icoSvg("i-arrow-up-right")}${esc(t("lib.test_cases_drawer.links.open_report"))}</button>`,
+        ? goneHTML(t("lib.test_cases_drawer.gone.report"))
+        : link(t("lib.test_cases_drawer.links.open_report"), "arrow-up-right", {
+            "data-tc-open-report": r.report_id,
+          }),
     );
   } else if (r.comment_id) {
     links.push(
       input.comments.some((c) => c.id === r.comment_id)
-        ? `<button class="tc-link" type="button" data-tc-report="${esc(r.comment_id)}">${icoSvg("i-message")}${esc(t("lib.test_cases_drawer.links.report"))}</button>`
-        : `<span class="tc-gone">${esc(t("lib.test_cases_drawer.gone.report"))}</span>`,
+        ? link(t("lib.test_cases_drawer.links.report"), "message", {
+            "data-tc-report": r.comment_id,
+          })
+        : goneHTML(t("lib.test_cases_drawer.gone.report")),
     );
   }
 
-  const ago = runAgoLabel(r.ran_at);
-  const verdict = (r.verdict in STATUS_ICON ? r.verdict : "pending") as TestCaseStatus;
-  return `<article class="tc-run tc-run-${esc(verdict)}">
-          <header class="tc-run-head">
-            ${verdictPillHTML(r.verdict)}
-            <time class="tc-run-time" datetime="${esc(r.ran_at)}" title="${esc(fmtDate(r.ran_at))}">${esc(ago)}</time>
-            ${r.author ? `<span class="tc-run-author">${esc(authorLabel({ author: r.author, source: "user" }, deps.viewer))}</span>` : ""}
-            ${links.length ? `<span class="tc-run-links">${links.join("")}</span>` : ""}
-          </header>
-          ${r.observed ? `<div class="tc-observed"><span class="tc-observed-label">${esc(t("lib.test_cases_drawer.labels.observed"))}</span><span class="tc-observed-text">${esc(r.observed)}</span></div>` : ""}
-          ${r.note ? mdHTML(deps.md(r.note), { compact: true, cls: "tc-md tc-note" }) : ""}
+  const by = metaLineHTML(
+    [
+      {
+        html: `<time datetime="${esc(r.ran_at)}">${esc(runAgoLabel(r.ran_at))}</time>`,
+        attrs: { title: fmtDate(r.ran_at) },
+      },
+      ...(r.author ? [authorLabel({ author: r.author, source: "user" }, deps.viewer)] : []),
+      ...links.map((html) => ({ html })),
+    ],
+    { tag: "span" },
+  );
+  const observed = r.observed
+    ? factsHTML([{ label: t("lib.test_cases_drawer.labels.observed"), value: r.observed }])
+    : "";
+  return `<article class="tv-stack">
+          <header class="tc-run-head">${verdictPillHTML(r.verdict)}${by}</header>
+          ${observed}
+          ${r.note ? mdHTML(deps.md(r.note), { compact: true }) : ""}
           ${evidenceHTML(r, input, deps)}
           ${report ? reportHTML(r, report, deps) : ""}
         </article>`;
+}
+
+function goneHTML(text: string): string {
+  return noteHTML({ tag: "span", text });
 }
 
 export function evidenceHTML(
@@ -280,18 +308,22 @@ export function evidenceHTML(
 ): string {
   const att = (id: string) => (id ? input.attachments.find((a) => a.id === id) : undefined);
   const ids = [r.video_attachment_id, ...r.capture_attachment_ids].filter((id) => id && att(id));
-  const set = esc(ids.join(","));
+  const thumb = (a: TcAttachment, label: string, video = false) =>
+    thumbHTML({
+      src: deps.attachmentURL(a.id),
+      video,
+      label,
+      title: a.filename,
+      attrs: { "data-lightbox": a.id, "data-lightbox-set": ids.join(",") },
+    });
   const thumbs: string[] = [];
   if (r.video_attachment_id) {
     const v = att(r.video_attachment_id);
     if (!v) {
-      thumbs.push(`<span class="tc-gone">${esc(t("lib.test_cases_drawer.gone.video"))}</span>`);
+      thumbs.push(goneHTML(t("lib.test_cases_drawer.gone.video")));
     } else if (mediaKind(v.mime_type, v.filename) === "video") {
-      // t=0.1 makes the browser paint the first frame instead of a black box.
-      thumbs.push(`<button class="tc-thumb tc-thumb-video" type="button" data-lightbox="${esc(v.id)}" data-lightbox-set="${set}" title="${esc(v.filename)}" aria-label="${esc(t("lib.test_cases_drawer.links.video", { name: v.filename }))}">
-            <video muted preload="metadata" playsinline src="${esc(deps.attachmentURL(v.id))}#t=0.1"></video>
-            <span class="tc-play">${icoSvg("i-play")}</span>
-          </button>`);
+      const label = t("lib.test_cases_drawer.links.video", { name: v.filename });
+      thumbs.push(thumb(v, label, true));
     } else {
       thumbs.push(fileChipHTML(v, deps));
     }
@@ -300,19 +332,22 @@ export function evidenceHTML(
   const shown = caps.map(att).filter((a): a is TcAttachment => !!a);
   for (const a of shown) {
     thumbs.push(
-      mediaKind(a.mime_type, a.filename) === "image"
-        ? `<button class="tc-thumb" type="button" data-lightbox="${esc(a.id)}" data-lightbox-set="${set}" title="${esc(a.filename)}" aria-label="${esc(a.filename)}"><img alt="" src="${esc(deps.attachmentURL(a.id))}"></button>`
-        : fileChipHTML(a, deps),
+      mediaKind(a.mime_type, a.filename) === "image" ? thumb(a, a.filename) : fileChipHTML(a, deps),
     );
   }
   if (caps.length && shown.length < caps.length) {
-    thumbs.push(`<span class="tc-gone">${esc(t("lib.test_cases_drawer.gone.captures"))}</span>`);
+    thumbs.push(goneHTML(t("lib.test_cases_drawer.gone.captures")));
   }
-  return thumbs.length ? `<div class="tc-evidence">${thumbs.join("")}</div>` : "";
+  return thumbs.length ? `<div class="thumb-list">${thumbs.join("")}</div>` : "";
 }
 
 function fileChipHTML(a: TcAttachment, deps: Pick<TestCasesDeps, "attachmentURL">): string {
-  return `<a class="tc-file" href="${esc(deps.attachmentURL(a.id))}" target="_blank" rel="noopener noreferrer" title="${esc(a.filename)}">${icoSvg("i-file")}<span>${esc(a.filename)}</span></a>`;
+  return tagHTML(a.filename, {
+    icon: "file",
+    href: deps.attachmentURL(a.id),
+    title: a.filename,
+    attrs: NEW_TAB,
+  });
 }
 
 export function withoutEmbeds(body: string, attachmentIds: readonly string[]): string {
@@ -330,15 +365,16 @@ export function withoutEmbeds(body: string, attachmentIds: readonly string[]): s
 function reportHTML(r: TestCaseRun, rep: TcReport, deps: TestCasesDeps): string {
   const title = plainReportTitle(rep.title);
   return disclosureHTML({
-    variant: "code",
-    ruled: true,
+    variant: "row",
+    inset: true,
     cls: "tc-report",
     open: deps.openReports.has(r.id),
     attrs: { "data-run": r.id },
-    summaryHTML: `<span class="tc-report-label">${esc(t("lib.test_cases_drawer.links.report"))}</span>${title ? ` <span class="tc-report-title">${esc(title)}</span>` : ""}`,
+    summary: t("lib.test_cases_drawer.links.report"),
+    meta: title || undefined,
     bodyHTML: mdHTML(
       deps.md(withoutEmbeds(rep.body, [r.video_attachment_id, ...r.capture_attachment_ids])),
-      { compact: true, cls: "tc-md" },
+      { compact: true, cls: "tc-report-body" },
     ),
   });
 }
@@ -419,8 +455,14 @@ function formFootHTML(errorId: string, submit: string, submitOff = false): strin
         </div>`;
 }
 
-function inputHTML(id: string, attrs: Attrs): string {
-  return `<input${attrsHTML({ id, ...attrs })} />`;
+function caseBoxHTML(cls: string, bodyHTML: string): string {
+  return panelHTML({
+    tag: "form",
+    cls,
+    bodyCls: "form-stack",
+    bodyHTML,
+    attrs: { novalidate: true },
+  });
 }
 
 export function runCasesFormHTML(
@@ -430,12 +472,6 @@ export function runCasesFormHTML(
   base = "tc-run",
 ): string {
   const ids = tcFormIds(base);
-  const opts = agents
-    .map(
-      (a) =>
-        `<option value="${esc(a.type)}"${a.type === picked ? " selected" : ""}>${esc(a.missing.length ? t("lib.test_cases_drawer.run.agent_missing", { name: a.name }) : a.name)}</option>`,
-    )
-    .join("");
   const missing = missingLine(agents.find((a) => a.type === picked));
   const agentA11y = fieldControlAttrs({ for: ids.agent, error: true, errorText: missing });
   const casesErr = `${ids.cases}-error`;
@@ -447,29 +483,42 @@ export function runCasesFormHTML(
       name: "case",
       value: c.key,
       checked: true,
-      labelHTML: `<span class="tc-key">${esc(c.key)}</span> ${esc(c.title)}`,
+      labelHTML: `${noteHTML({ tag: "span", mono: true, text: c.key })} ${esc(c.title)}`,
     })),
   });
-  return `<form class="tc-form tc-run-form form-stack" novalidate>
-        ${fieldHTML({
-          label: t("lib.test_cases_drawer.run.agent"),
-          for: ids.agent,
-          errorId: `${ids.agent}-error`,
-          error: missing || undefined,
-          control: `<select${attrsHTML({ id: ids.agent, name: "agent", ...agentA11y })}>${opts}</select>`,
-        })}
+  return caseBoxHTML(
+    "tc-form tc-run-form",
+    `${fieldHTML({
+      label: t("lib.test_cases_drawer.run.agent"),
+      for: ids.agent,
+      errorId: `${ids.agent}-error`,
+      error: missing || undefined,
+      control: selectHTML({
+        value: picked,
+        options: agents.map((a) => ({
+          value: a.type,
+          label: a.missing.length
+            ? t("lib.test_cases_drawer.run.agent_missing", { name: a.name })
+            : a.name,
+        })),
+        attrs: { id: ids.agent, name: "agent", ...agentA11y },
+      }),
+    })}
         <div class="form-row">
           ${fieldHTML({
             label: t("lib.test_cases_drawer.run.url"),
             for: ids.url,
             grow: true,
             errorId: `${ids.url}-error`,
-            control: inputHTML(ids.url, {
-              name: "url",
+            control: inputHTML({
               type: "url",
-              required: true,
-              autocomplete: "url",
-              placeholder: t("lib.test_cases_drawer.run.url_hint"),
+              attrs: {
+                id: ids.url,
+                name: "url",
+                required: true,
+                autocomplete: "url",
+                placeholder: t("lib.test_cases_drawer.run.url_hint"),
+              },
             }),
           })}
           ${fieldHTML({
@@ -478,11 +527,14 @@ export function runCasesFormHTML(
             optional: true,
             grow: true,
             errorId: `${ids.compare}-error`,
-            control: inputHTML(ids.compare, {
-              name: "compare",
+            control: inputHTML({
               type: "url",
-              autocomplete: "url",
-              placeholder: t("lib.test_cases_drawer.run.compare_hint"),
+              attrs: {
+                id: ids.compare,
+                name: "compare",
+                autocomplete: "url",
+                placeholder: t("lib.test_cases_drawer.run.compare_hint"),
+              },
             }),
           })}
         </div>
@@ -491,8 +543,8 @@ export function runCasesFormHTML(
           ${boxes}
           ${fieldErrorHTML({ id: casesErr })}
         </div>
-        ${formFootHTML(ids.error, t("lib.test_cases_drawer.run.start"), !!missing)}
-      </form>`;
+        ${formFootHTML(ids.error, t("lib.test_cases_drawer.run.start"), !!missing)}`,
+  );
 }
 
 export type CaseFields = Pick<
@@ -503,45 +555,53 @@ export type CaseFields = Pick<
 export function testCaseFormHTML(c?: Partial<CaseFields>, base = "tc-add"): string {
   const ids = tcFormIds(base);
   const prio = c?.priority ?? "medium";
-  const opts = PRIORITIES.map(
-    (p) => `<option value="${p}"${p === prio ? " selected" : ""}>${priorityLabel(p)}</option>`,
-  ).join("");
   const area = (name: keyof CaseFields, label: string, hint: string) => {
     const id = `${base}-${name}`;
     return fieldHTML({
       label,
       for: id,
       optional: true,
-      control: `<textarea${attrsHTML({ id, name, rows: "3", placeholder: hint })}>${esc(c?.[name] ?? "")}</textarea>`,
+      control: textareaHTML({
+        value: c?.[name] ?? "",
+        attrs: { id, name, rows: "3", placeholder: hint },
+      }),
     });
   };
-  return `<form class="tc-form form-stack" novalidate>
-        <div class="form-row">
+  return caseBoxHTML(
+    "tc-form",
+    `<div class="form-row">
           ${fieldHTML({
             label: t("lib.test_cases_drawer.fields.title"),
             for: ids.title,
             grow: true,
             errorId: `${ids.title}-error`,
-            control: inputHTML(ids.title, {
-              name: "title",
+            control: inputHTML({
               type: "text",
-              required: true,
-              maxlength: "200",
-              autocomplete: "off",
-              value: c?.title ?? "",
+              attrs: {
+                id: ids.title,
+                name: "title",
+                required: true,
+                maxlength: "200",
+                autocomplete: "off",
+                value: c?.title ?? "",
+              },
             }),
           })}
           ${fieldHTML({
             label: t("lib.test_cases_drawer.labels.priority"),
             for: ids.priority,
-            control: `<select id="${esc(ids.priority)}" name="priority">${opts}</select>`,
+            control: selectHTML({
+              value: prio,
+              options: PRIORITIES.map((p) => ({ value: p, label: priorityLabel(p) })),
+              attrs: { id: ids.priority, name: "priority" },
+            }),
           })}
         </div>
         ${area("description", t("lib.test_cases_drawer.fields.description"), t("lib.test_cases_drawer.hints.description"))}
         ${area("steps", t("lib.test_cases_drawer.fields.steps"), t("lib.test_cases_drawer.hints.steps"))}
         ${area("expected", t("lib.test_cases_drawer.fields.expected"), t("lib.test_cases_drawer.hints.expected"))}
-        ${formFootHTML(ids.error, t("common.buttons.save"))}
-      </form>`;
+        ${formFootHTML(ids.error, t("common.buttons.save"))}`,
+  );
 }
 
 export function movedPosition(

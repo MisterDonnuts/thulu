@@ -17,8 +17,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/semver"
 )
 
-// Migrations only run forward: only the release's rollback_to, which the compat gate proved reads
-// the new schema, may go back with images alone. Anything older needs -restore of a snapshot.
 func (u *updateRun) to(ctx context.Context) error {
 	u.say("updater.cli.plan_install", "install", u.in.String())
 	u.say("updater.cli.plan_running", "running", describeRunning(u.in))
@@ -274,8 +272,6 @@ func (u *updateRun) restoreArchive(ctx context.Context, path string) error {
 	cmd := exec.CommandContext(ctx, u.in.BackupScript(), path) //nolint:gosec // the bundled script, at a path derived from the install root
 	cmd.Dir = u.in.Root
 	cmd.Env = append(os.Environ(), "RESTORE=1", "OCTOPUS_DATABASE_URL="+dsn)
-	// backup.sh prompts for confirmation; the operator already confirmed, and an unseen prompt
-	// would hang the restore.
 	cmd.Stdin = strings.NewReader("y\n")
 	cmd.Stdout = u.out
 	cmd.Stderr = u.out

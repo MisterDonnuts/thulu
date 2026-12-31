@@ -38,7 +38,7 @@
   "subtask_creating": "Creating…",
   "subtask_created": "Subtask created: {title}",
   "subtask_failed": "Could not create the subtask: {error}",
-  "run_log_missing": "This run's log is not on the Timeline yet",
+  "run_log_missing": "This run's log is not in Activity yet",
   "stop_title": "Stop run {number}?",
   "stop_message": "The agent stops where it is. Its work so far stays in the branch and the task stays in its stage.",
   "stop_button": "Stop run",

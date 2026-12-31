@@ -1,5 +1,5 @@
 {
-  "revision": 6,
+  "revision": 7,
   "tags": ["quality", "release", "review", "flow"],
   "descriptions": {
     "es": "Último control antes de la revisión humana, estricto y de sólo lectura: chequea que el cambio cumpla la spec aprobada y cada respuesta que dio la persona, que cada caso de prueba de Thulu haya corrido y pasado sobre el head actual con evidencia, que los reportes de Desarrollo (con sus gates), Revisión IA y Agentic Testing coincidan entre sí y con el código, que no queden hallazgos menores, que la rama esté al día con la rama destino y sin conflictos, que los commits sigan las reglas del proyecto y que el diff no traiga archivos de debug, evidencia ni secretos. Devuelve la tarea a la columna que tiene que arreglarlo o la frena para una persona. Nunca edita código. Va en la etapa Production Readiness del flujo thulu."
@@ -19,7 +19,7 @@
     },
     "mcp_by_stage": {
       "readiness": [
-        "octopus-api@read+task_add_report+task_add_comment+task_skip_remove+task_updates+verdict_submit",
+        "octopus-api@read+task_add_report+task_add_comment+task_skip_remove+task_updates+verdict_submit+learning_mark",
         "thulu-github@read"
       ]
     },

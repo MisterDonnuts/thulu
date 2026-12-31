@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -35,6 +36,10 @@ func (s *Server) handleChatDelegation(w http.ResponseWriter, r *http.Request) {
 	}
 	person, ok := requirePerson(w, r, "api.chats.labels.person_delegating")
 	if !ok {
+		return
+	}
+	if s.chatSvc.IsAssistantChat(c) {
+		writeErrKey(w, r, http.StatusConflict, "api.assistant.errors.delegation_fixed")
 		return
 	}
 	if body.Enabled {
@@ -106,9 +111,6 @@ func orNobody(s string) string {
 	return s
 }
 
-// Must wrap outside RequireRole: a held task DELETE later runs with the delegating person's role,
-// not the key's. Requests the key may never make are not held, so they are refused instead of
-// approved by habit.
 func (s *Server) holdForConfirmation(minRole auth.Role, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		scope := auth.APIKeyRunScope(r.Context())
@@ -132,6 +134,10 @@ func (s *Server) heldForConfirmation(w http.ResponseWriter, r *http.Request, min
 	if heldGithubTool(route) != "" {
 		return true, true
 	}
+	assistant := auth.APIKeyRunScope(r.Context()).IsAssistant()
+	if assistant && route == "/tasks/{id}/dependencies/{depId}" {
+		return false, true
+	}
 	if r.Method == http.MethodDelete && personOnlyWrite(route) == "" &&
 		auth.PermissionForRequest(r.Method, r.URL.Path) == auth.PermTasksWrite {
 		return true, true
@@ -139,8 +145,15 @@ func (s *Server) heldForConfirmation(w http.ResponseWriter, r *http.Request, min
 	if !auth.KeyClears(r, minRole) {
 		return false, true
 	}
+	if assistantMayDecide(auth.APIKeyRunScope(r.Context()), route) {
+		return false, true
+	}
 	switch {
-	case heldDecisionRoutes[route], heldFlowsWrite(r.Method, route):
+	case heldDecisionRoutes[route], heldLearningDecision(route):
+		return true, true
+	case assistant && !strings.HasPrefix(route, "/tasks/"):
+		return s.assistantHolds(w, r, route)
+	case heldFlowsWrite(r.Method, route):
 		return true, true
 	case route == boardTypesRoute:
 		return s.boardTypesHeld(w, r)
@@ -160,6 +173,11 @@ func (s *Server) holdAction(w http.ResponseWriter, r *http.Request, scope auth.R
 		writeErrKey(w, r, http.StatusForbidden, "api.chats.errors.delegation_over")
 		return
 	}
+	c, err = s.chatForHeldAction(r.Context(), c)
+	if err != nil {
+		writeError(w, r, apperr.Status(err), err)
+		return
+	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxHeldBody))
 	if err != nil {
 		writeErrKey(w, r, http.StatusRequestEntityTooLarge, "api.chats.errors.held_body_too_large")
@@ -175,6 +193,10 @@ func (s *Server) holdAction(w http.ResponseWriter, r *http.Request, scope auth.R
 	}
 	if err := s.chatSvc.Store().CreateAction(r.Context(), a); err != nil {
 		writeError(w, r, http.StatusInternalServerError, err)
+		return
+	}
+	if as := s.autoConfirmContext(r.Context(), c); as != nil {
+		s.autoConfirm(as, w, r, c, a)
 		return
 	}
 	s.publishAction(chat.EventActionPending, c, a)
@@ -200,8 +222,14 @@ func (s *Server) describeHeld(w http.ResponseWriter, r *http.Request, body []byt
 	if heldFlowsWrite(r.Method, route) || route == boardTypesRoute {
 		return s.describeHeldFlows(w, r, route, body)
 	}
+	if route == "/stages/{id}" {
+		return s.describeHeldStagePatch(w, r)
+	}
+	if heldLearningDecision(route) {
+		return s.describeHeldProposal(w, r, route)
+	}
 	if !strings.HasPrefix(route, "/tasks/{id}") {
-		return r.Method + " " + r.URL.Path, true
+		return s.describeHeldCatalog(w, r, route, body)
 	}
 	t, ok := s.taskRowForCaller(w, r, r.PathValue("id"))
 	if !ok {
@@ -237,8 +265,6 @@ func (s *Server) handleListChatActions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, acts)
 }
 
-// Replays with the confirming person's credentials, so confirming grants nothing they lacked.
-// DecideAction claims the action first so a double click runs it once.
 func (s *Server) handleConfirmChatAction(w http.ResponseWriter, r *http.Request) {
 	c, a, person, ok := s.decidableAction(w, r)
 	if !ok {
@@ -255,6 +281,7 @@ func (s *Server) handleConfirmChatAction(w http.ResponseWriter, r *http.Request)
 	code, errText := s.replayAsCaller(r, a)
 	logx.Warn(s.chatSvc.Store().RecordActionResult(r.Context(), a, code, errText), "api.chats.log.record_action_result_failed", "action", a.ID)
 	s.publishAction(chat.EventActionDecided, c, a)
+	s.noteActionDecided(r.Context(), c, a)
 	s.emit(r, audit.KindChatActionConfirmed, "", a.ID, "chat_action",
 		i18n.Text("api.chats.audit.action_confirmed", "person", person.Name, "agent", a.Agent, "summary", a.Summary, "code", code), nil)
 	writeJSON(w, http.StatusOK, a)
@@ -270,6 +297,7 @@ func (s *Server) handleCancelChatAction(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	s.publishAction(chat.EventActionDecided, c, a)
+	s.noteActionDecided(r.Context(), c, a)
 	s.emit(r, audit.KindChatActionCanceled, "", a.ID, "chat_action",
 		i18n.Text("api.chats.audit.action_canceled", "person", person.Name, "agent", a.Agent, "summary", a.Summary), nil)
 	writeJSON(w, http.StatusOK, a)
@@ -317,19 +345,26 @@ func (s *Server) decided(w http.ResponseWriter, r *http.Request, err error) bool
 	return false
 }
 
-// Middleware outside the mux (auth, CSRF, rate limits) already ran for r and is not re-run. The
-// confirmed action in the context lets the github_held.go routes through.
 func (s *Server) replayAsCaller(r *http.Request, a *chat.Action) (int, string) {
-	req, err := http.NewRequestWithContext(withConfirmedAction(r.Context(), a), a.Method, a.Path, bytes.NewReader(a.Body))
+	return replayOutcome(s.replayIn(r.Context(), r, a))
+}
+
+func (s *Server) replayIn(ctx context.Context, r *http.Request, a *chat.Action) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	req, err := http.NewRequestWithContext(withConfirmedAction(ctx, a), a.Method, a.Path, bytes.NewReader(a.Body))
 	if err != nil {
-		return http.StatusInternalServerError, apperr.Text(err)
+		writeError(rec, r, http.StatusInternalServerError, err)
+		return rec
 	}
 	req.Header = r.Header.Clone()
 	req.Header.Del("Content-Length")
 	req.Header.Set("Content-Type", "application/json")
 	req.RemoteAddr = r.RemoteAddr
-	rec := httptest.NewRecorder()
 	s.mux.ServeHTTP(rec, req)
+	return rec
+}
+
+func replayOutcome(rec *httptest.ResponseRecorder) (int, string) {
 	if rec.Code < 400 {
 		return rec.Code, ""
 	}

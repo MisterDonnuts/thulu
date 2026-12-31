@@ -15,31 +15,26 @@ type sealedColumn struct {
 	table, column string
 	label         func(labelValue string) string
 	selectSQL     string
-	// Matching on the old value makes this a compare-and-swap: a row the running daemon changed in
-	// between is left for the next start.
-	updateSQL string
+	updateSQL     string
 }
 
 func fixedLabel(l string) func(string) string { return func(string) string { return l } }
 
-// Labels copied from the owning packages; must change with them. A mismatch leaves the row
-// undecryptable and counted as failed.
+// Must equal the labels in the owning packages; changing one makes stored secrets undecryptable.
 const (
-	labelBYOK          = "octopus-byok-v1"    // internal/secrets llmKeyInfo
-	labelGitHubApp     = "octopus-ghapp-v1"   // internal/githubapp ghAppInfo
-	LabelWebhookSecret = "octopus-webhook-v1" // internal/webhook
-	// internal/evidence.
-	LabelEvidenceSecrets = "octopus-evidence-env-v1" // gitleaks:allow
-	// internal/secrets, internal/workloadid.
+	labelBYOK                = "octopus-byok-v1"
+	labelGitHubApp           = "octopus-ghapp-v1"
+	LabelWebhookSecret       = "octopus-webhook-v1"
+	LabelEvidenceSecrets     = "octopus-evidence-env-v1" // gitleaks:allow
+	LabelTestAccounts        = "octopus-test-account-v1" // gitleaks:allow
+	LabelJevKey              = "octopus-jev-key-v1"      // gitleaks:allow
 	LabelWorkloadIdentityKey = "octopus-workload-identity-v1"
-	labelMCPOAuthFlow        = "octopus-mcp-oauth-flow-v1" // internal/mcpoauth FlowLabel
+	labelMCPOAuthFlow        = "octopus-mcp-oauth-flow-v1"
 )
 
-// Mirrors internal/credentials secretLabel.
 func credentialLabel(provider string) string { return "octopus-credential-" + provider + "-v1" }
 
-// Every column holding secretbox values must be listed here, or its rows stay on whatever key sealed
-// them.
+// Every column holding secretbox values must be listed here, or key rotation leaves its rows on the old key.
 var sealedColumns = []sealedColumn{
 	{
 		table: "llm_keys", column: "key_encrypted", label: fixedLabel(labelBYOK),
@@ -87,6 +82,16 @@ var sealedColumns = []sealedColumn{
 		updateSQL: `UPDATE evidence_environments SET secrets_sealed = $1 WHERE secrets_sealed = $2`,
 	},
 	{
+		table: "test_accounts", column: "fields_sealed", label: fixedLabel(LabelTestAccounts),
+		selectSQL: `SELECT fields_sealed, '' FROM test_accounts WHERE fields_sealed <> ''`,
+		updateSQL: `UPDATE test_accounts SET fields_sealed = $1 WHERE fields_sealed = $2`,
+	},
+	{
+		table: "jev_settings", column: "key_sealed", label: fixedLabel(LabelJevKey),
+		selectSQL: `SELECT key_sealed, '' FROM jev_settings WHERE key_sealed <> ''`,
+		updateSQL: `UPDATE jev_settings SET key_sealed = $1 WHERE key_sealed = $2`,
+	},
+	{
 		table: "workload_identity_keys", column: "private_key_encrypted", label: fixedLabel(LabelWorkloadIdentityKey),
 		selectSQL: `SELECT private_key_encrypted, '' FROM workload_identity_keys WHERE private_key_encrypted <> ''`,
 		updateSQL: `UPDATE workload_identity_keys SET private_key_encrypted = $1 WHERE private_key_encrypted = $2`,
@@ -98,7 +103,6 @@ type RewrapReport struct {
 	Failed    int
 }
 
-// Run after every store has migrated its schema.
 func MigrateAtStartup(ctx context.Context, db *sql.DB) (RewrapReport, error) {
 	var rep RewrapReport
 	if err := ValidateConfig(); err != nil {

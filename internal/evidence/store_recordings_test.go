@@ -2,6 +2,7 @@ package evidence_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
@@ -84,5 +85,42 @@ func TestNewCaseRecordings(t *testing.T) {
 	}
 	if s.IsRecordingChat(ctx, "chat-1") {
 		t.Error("a closed recording's chat still counts as recording")
+	}
+}
+
+func TestDecisionLogKeepsTheWholeRequestOnlyForTheNewestCalls(t *testing.T) {
+	s := newStore(t)
+	ctx := context.Background()
+	e := mustEnv(t, s, "ws", "Staging")
+	draft, err := s.CreateCase(ctx, "ws", "ana", evidence.Case{Title: "Buy", ProjectID: "p1", State: evidence.StateDraft})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := s.CreateNewCaseRecording(ctx, "ws", draft.ID, e.ID, "chat-1", "ana", evidence.RecordingMeta{What: "buy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const calls = 205
+	for i := range calls {
+		req := []byte(fmt.Sprintf(`{"state":{"n":%d},"questions":{}}`, i))
+		if err := s.LogDecisionCall(ctx, evidence.DecisionRef{RecordingID: rec.ID}, 200, 0, []byte(`{}`), req, []byte(`{"answers":{}}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.LogDecisionCall(ctx, evidence.DecisionRef{RecordingID: rec.ID}, 502, 0, []byte(`{}`), []byte(`{"state":{}}`), []byte(`<html>bad gateway`)); err != nil {
+		t.Fatal(err)
+	}
+	log, err := s.DecisionLog(ctx, evidence.DecisionRef{RecordingID: rec.ID}, true)
+	if err != nil || len(log) != calls+1 {
+		t.Fatalf("log: %d %v", len(log), err)
+	}
+	kept := 0
+	for _, c := range log {
+		if c.Request != nil {
+			kept++
+		}
+	}
+	if kept != 200 || log[0].Request != nil || log[calls-1].Request == nil || log[calls].Answer != nil {
+		t.Fatalf("kept %d whole; first %s, last %s %s", kept, log[0].Request, log[calls-1].Request, log[calls].Answer)
 	}
 }

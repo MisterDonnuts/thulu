@@ -85,8 +85,6 @@ func (a projectGitAuth) valid() error {
 	return nil
 }
 
-// The App installation is resolved separately (cloneTokenForInstallation): it authorizes through
-// its own workspace claim. An empty token with ok=true means clone anonymously.
 func (s *Server) cloneTokenFromCredential(w http.ResponseWriter, r *http.Request, workspaceID string, auth projectGitAuth) (string, bool) {
 	switch {
 	case auth.CredentialID != "":
@@ -128,8 +126,6 @@ func (s *Server) cloneTokenFromCredential(w http.ResponseWriter, r *http.Request
 	return "", true
 }
 
-// Failures are logged, not fatal: the project is already cloned, and failing the request would make
-// the caller think it was never created.
 func (s *Server) persistProjectCredential(r *http.Request, workspaceID, projectID, projectName string, auth projectGitAuth) {
 	if s.credStore == nil {
 		return
@@ -177,7 +173,6 @@ func (s *Server) mintProjectCredential(r *http.Request, workspaceID, projectName
 	return c, nil
 }
 
-// SetGrants replaces the whole list, so adding one grant needs this read-modify-write.
 func (s *Server) addProjectGrant(ctx context.Context, workspaceID, credentialID, projectID string) error {
 	grants, err := s.credStore.Grants(ctx, credentialID)
 	if err != nil {
@@ -192,8 +187,6 @@ func (s *Server) addProjectGrant(ctx context.Context, workspaceID, credentialID,
 	return s.credStore.SetGrants(ctx, workspaceID, credentialID, append(grants, want))
 }
 
-// Old project grants must be dropped, or the previous credential silently answers for the project
-// whenever the new one is unusable.
 func (s *Server) setProjectCredential(ctx context.Context, workspaceID, projectID, credentialID string) error {
 	all, err := s.credStore.List(ctx, workspaceID)
 	if err != nil {

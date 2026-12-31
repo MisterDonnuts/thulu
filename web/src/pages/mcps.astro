@@ -5,11 +5,13 @@ import Check from "../components/Check.astro";
 import Count from "../components/Count.astro";
 import Field from "../components/Field.astro";
 import InlineStatus from "../components/InlineStatus.astro";
+import Input from "../components/Input.astro";
 import Modal from "../components/Modal.astro";
 import PageHead from "../components/PageHead.astro";
 import Panel from "../components/Panel.astro";
 import Segmented from "../components/Segmented.astro";
 import Table from "../components/Table.astro";
+import Textarea from "../components/Textarea.astro";
 import { t } from "../i18n";
 import { mcpColumns } from "../lib/mcp-actions";
 
@@ -59,7 +61,7 @@ const templateSample = "Authorization: Basic {base64:username:token}";
         <Field label={t("mcps.modal.name")} for="add-name" errorId="add-name-error">
           <span slot="hint" id="add-name-hint"></span>
           <!-- i18n-ignore a sample server name, not a message -->
-          <input id="add-name" placeholder="my-mcp" autocomplete="off" />
+          <Input id="add-name" placeholder="my-mcp" autocomplete="off" />
         </Field>
         <div class="form-row">
           <Field
@@ -70,7 +72,7 @@ const templateSample = "Authorization: Basic {base64:username:token}";
             grow
           >
             <!-- i18n-ignore a sample URL, not a message -->
-            <input id="add-url" placeholder="https://mcp.example.com/mcp" autocomplete="off" />
+            <Input id="add-url" placeholder="https://mcp.example.com/mcp" autocomplete="off" />
           </Field>
           <Button id="add-probe" icon="search">{t("mcps.modal.probe")}</Button>
           <InlineStatus id="add-probe-result" />
@@ -107,7 +109,7 @@ const templateSample = "Authorization: Basic {base64:username:token}";
             errorId="add-cred-ref-error"
           >
             <!-- i18n-ignore a sample credential name, not a message -->
-            <input id="add-cred-ref" placeholder="jira-token" autocomplete="off" />
+            <Input id="add-cred-ref" placeholder="jira-token" autocomplete="off" />
           </Field>
           <Field
             label={t("mcps.modal.header_template")}
@@ -116,7 +118,7 @@ const templateSample = "Authorization: Basic {base64:username:token}";
             help={t("mcps.modal.header_template_help", templateSyntax)}
             errorId="add-header-template-error"
           >
-            <textarea id="add-header-template" rows="2" placeholder={templateSample}></textarea>
+            <Textarea id="add-header-template" rows="2" placeholder={templateSample} />
           </Field>
         </div>
         <Field
@@ -124,7 +126,7 @@ const templateSample = "Authorization: Basic {base64:username:token}";
           hint={t("mcps.modal.description_hint")}
           for="add-desc"
         >
-          <input
+          <Input
             id="add-desc"
             placeholder={t("mcps.modal.description_placeholder")}
             autocomplete="off"
@@ -140,38 +142,8 @@ const templateSample = "Authorization: Basic {base64:username:token}";
   </main>
 
   <style is:global>
-    .mcp-name {
-      font-weight: 500;
-      color: var(--fg);
-    }
-    td.mcp-uptime {
-      font-size: var(--t-xs);
-      color: var(--fg-3);
-    }
-
     .mcp-endpoint {
-      font-family: var(--font-mono);
-      font-size: var(--t-xs);
-      color: var(--fg-3);
-      overflow-wrap: anywhere;
-    }
-    .mcp-endpoint a {
-      color: var(--accent);
-      text-decoration: none;
-    }
-    .mcp-endpoint a:hover {
-      text-decoration: underline;
-    }
-    .mcp-endpoint .cell-sub {
-      font-family: var(--font-sans);
-    }
-
-    .linkish {
-      color: var(--accent);
-      text-decoration: none;
-    }
-    .linkish:hover {
-      text-decoration: underline;
+      word-break: break-word;
     }
   </style>
 
@@ -182,6 +154,8 @@ const templateSample = "Authorization: Basic {base64:username:token}";
     import {
       $,
       buttonHTML,
+      cellCodeHTML,
+      cellLinkHTML,
       clearFormErrors,
       confirmDialog,
       emptyRowHTML,
@@ -278,12 +252,10 @@ const templateSample = "Authorization: Basic {base64:username:token}";
       $("add-modal-lede").innerHTML =
         t("mcps.modal.intro_html") +
         (registerDoc
-          ? ` <a href="${esc(registerDoc)}" class="linkish" target="_blank" rel="noopener noreferrer">${esc(t("mcps.modal.docs_link"))}</a>`
+          ? ` <a href="${esc(registerDoc)}" target="_blank" rel="noopener noreferrer">${esc(t("mcps.modal.docs_link"))}</a>`
           : "");
       $("add-name-hint").innerHTML = t("mcps.modal.name_hint_html");
 
-      // The registry is install-wide, so every write is operator-only (lib/operator.ts); others get
-      // a read-only list.
       let readOnly = false;
       function lockRegistry(): void {
         readOnly = true;
@@ -343,6 +315,14 @@ const templateSample = "Authorization: Basic {base64:username:token}";
         await api.del(`/mcps/${encodeURIComponent(name)}`);
       }
 
+      const linkCell = (text: string, href: string) =>
+        cellLinkHTML({
+          text,
+          href,
+          mono: true,
+          attrs: { target: "_blank", rel: "noopener noreferrer" }, // i18n-ignore HTML attribute values
+        });
+
       function createRow(sv: MCPView): HTMLElement {
         const body = document.createElement("tbody");
         body.innerHTML = mcpRowHTML();
@@ -367,16 +347,12 @@ const templateSample = "Authorization: Basic {base64:username:token}";
         if (src === "env") {
           const u = sv.url || "";
           const envKey = `MCP_${sv.name.toUpperCase().replace(/-/g, "_")}_URL`;
-          endpointHTML = `${u ? esc(u) : "—"}<span class="cell-sub">${t("mcps.endpoint.from_env", { key: esc(envKey) })}</span>`;
+          endpointHTML = `${u ? cellCodeHTML(u) : "—"}<span class="cell-sub">${t("mcps.endpoint.from_env", { key: esc(envKey) })}</span>`;
           endpointSig = `env|${u}`;
         } else if (src === "registered") {
           const u = sv.url || "";
           const href = safeUrl(u);
-          endpointHTML = !u
-            ? "—"
-            : href
-              ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>`
-              : esc(u);
+          endpointHTML = !u ? "—" : href ? linkCell(u, href) : cellCodeHTML(u);
           const oauth = oauthByName.get(sv.name);
           const oauthText = oauth ? oauthStatusText(oauth.credential) : "";
           endpointSig = `reg|${u}|${sv.description || ""}|${oauthText}`;
@@ -385,15 +361,15 @@ const templateSample = "Authorization: Basic {base64:username:token}";
           if (oauthText)
             endpointHTML += `<span class="cell-sub">${esc(t("mcps.endpoint.oauth", { status: oauthText }))}</span>`;
         } else if (!sv.host_port && sv.url) {
-          endpointHTML = esc(sv.url);
+          endpointHTML = cellCodeHTML(sv.url);
           endpointSig = `rt-url|${sv.url}`;
         } else {
           const portText = sv.host_port ? `${sv.host_port}:${sv.container_port ?? "?"}` : "—";
           const isLive = sv.status === "running" && !!sv.host_port;
           endpointSig = `rt|${portText}|${isLive ? "live" : "dead"}`;
           endpointHTML = isLive
-            ? `<a href="http://localhost:${Number(sv.host_port)}" target="_blank" rel="noopener">${esc(portText)}</a>`
-            : esc(portText);
+            ? linkCell(portText, `http://localhost:${Number(sv.host_port)}`)
+            : cellCodeHTML(portText);
         }
         if (endpoint.dataset.sig !== endpointSig) {
           endpoint.innerHTML = endpointHTML;
@@ -697,7 +673,6 @@ const templateSample = "Authorization: Basic {base64:username:token}";
       function renderList(list: MCPView[]): void {
         const tbody = $("mcp-list") as HTMLTableSectionElement;
         if (list.length === 0) {
-          // Compare by text, not by class: the markup ships a .row-empty reading "Loading…".
           const shown = tbody.querySelector("tr.row-empty")?.textContent?.trim();
           const none = t("mcps.empty.none");
           if (shown !== none) {
@@ -720,7 +695,6 @@ const templateSample = "Authorization: Basic {base64:username:token}";
         const label = unchecked
           ? `${t("mcps.header.up")} · ${t("mcps.header.unchecked", { count: unchecked })}`
           : t("mcps.header.up");
-        // Repaint only on change: a new node restarts the dot's pulse.
         const el = $("stat-up");
         const sig = `${up}|${total}|${label}`;
         if (el.dataset.sig === sig) return;

@@ -38,7 +38,6 @@ func finished(t *testing.T, store *Store, tk *Task, stage Stage, instance, tree 
 	if err := store.RecordEvent(t.Context(), tk.ID, EventAgentRunFinished, instance, "agent:a", "", payload); err != nil {
 		t.Fatal(err)
 	}
-	// LatestHeads and LastStagePass order by created_at.
 	time.Sleep(15 * time.Millisecond)
 }
 

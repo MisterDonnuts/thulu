@@ -15,10 +15,8 @@ import (
 )
 
 type Migration struct {
-	ID  int
-	SQL string
-	// Required for destructive migrations: the release running one must follow the release whose
-	// code stopped using what it removes. The cmd/migrations lint enforces it.
+	ID       int
+	SQL      string
 	Contract *Contract
 }
 
@@ -91,8 +89,6 @@ func Run(ctx context.Context, db *sql.DB, component string, migrations []Migrati
 
 const lockKey int64 = 0x6f63746f6d696772
 
-// Polled with try-lock, not waited on in Postgres: the pool's lock_timeout (internal/db) ends lock
-// waits after 10 s, and migrations can take longer.
 var (
 	lockPoll = 250 * time.Millisecond
 	lockWait = 10 * time.Minute
@@ -119,14 +115,11 @@ func acquireLock(ctx context.Context, conn *sql.Conn) error {
 	}
 }
 
-// On unlock failure drop the connection: a pooled connection still holding the lock would block
-// every other migrator.
+// Drop the connection: back in the pool still holding the lock, it would block every other migrator.
 func releaseLock(conn *sql.Conn) {
 	if _, err := conn.ExecContext(context.Background(), `SELECT pg_advisory_unlock($1)`, lockKey); err == nil {
 		return
 	}
-	// Raw returns the callback's error; ErrBadConn is what tells database/sql to discard the
-	// connection.
 	if err := conn.Raw(func(any) error { return driver.ErrBadConn }); !errors.Is(err, driver.ErrBadConn) {
 		logx.Warn(err, "migrate.log.drop_conn")
 	}
@@ -138,8 +131,6 @@ type queryer interface {
 	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
 }
 
-// Merged branches can duplicate an ID; Run would then silently skip the second migration wherever
-// the first is recorded.
 func checkOrder(migrations []Migration) error {
 	for i := 1; i < len(migrations); i++ {
 		if prev, cur := migrations[i-1].ID, migrations[i].ID; cur <= prev {
@@ -167,8 +158,6 @@ func appliedIDs(ctx context.Context, db queryer, component string) (map[int]bool
 	return applied, rows.Err()
 }
 
-// The migration and its history row share one transaction so recorded and applied cannot drift.
-// The baseline path records in a fresh transaction: the first is unusable after the error.
 func apply(ctx context.Context, db queryer, component string, m Migration) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -204,8 +193,6 @@ type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
-// Scoped to current_schema(): another schema's table of the same name would otherwise answer and
-// run a backfill against missing columns.
 func ColumnExists(ctx context.Context, db *sql.DB, table, column string) (bool, error) {
 	q := `SELECT column_name FROM information_schema.columns
 	       WHERE table_schema = current_schema() AND table_name = ?`
@@ -227,9 +214,6 @@ func ColumnExists(ctx context.Context, db *sql.DB, table, column string) (bool, 
 	return false, rows.Err()
 }
 
-// Matches exactly one ADD COLUMN statement: Postgres runs a multi-statement migration in one
-// implicit transaction,
-// so a duplicate rolls back its siblings and baselining it would record statements that never ran.
 var addColumnRe = regexp.MustCompile(`(?is)^\s*alter\s+table\s+\S+\s+add\s+column\s[^;]*;?\s*$`)
 
 func isBaselineable(m Migration, err error) bool {

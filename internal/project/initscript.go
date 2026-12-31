@@ -8,10 +8,12 @@ import (
 	"errors"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
@@ -77,7 +79,6 @@ func (m InitManifest) HasSetupSnapshot() bool {
 	return strings.TrimSpace(m.Setup) != "" && len(m.Cache.Paths) > 0
 }
 
-// Taken from the caller's credential, never from a request body.
 type InitAuthor struct {
 	Kind  string `json:"kind"`
 	ID    string `json:"id,omitempty"`
@@ -150,8 +151,6 @@ func DefaultInitManifest() InitManifest {
 	}
 }
 
-// Stored revisions may lack newer fields; normalize so every manifest marshals the same
-// (sameInitContent compares JSON).
 func (m *InitManifest) normalize() {
 	if m.Params == nil {
 		m.Params = []InitParam{}
@@ -270,7 +269,6 @@ func validateInitInstall(m InitManifest) (InitManifest, error) {
 	return m, nil
 }
 
-// Names and versions become mise arguments in the sandbox, hence the tight alphabet.
 func validateInitTools(in map[string]string) (map[string]string, error) {
 	if len(in) > initMaxTools {
 		return nil, apperr.Invalid("project.errors.init_too_many_tools", "max", initMaxTools)
@@ -292,8 +290,6 @@ func validateInitTools(in map[string]string) (map[string]string, error) {
 	return out, nil
 }
 
-// A path becomes a file under $OCTOPUS_INIT_FILES and a line of the setup key, so it must already
-// be clean: what the editor shows is what lands in the sandbox.
 func validateInitFiles(in map[string]string) (map[string]string, error) {
 	if len(in) > initMaxFiles {
 		return nil, apperr.Invalid("project.errors.init_too_many_files", "max", initMaxFiles)
@@ -326,8 +322,6 @@ func validateInitFiles(in map[string]string) (map[string]string, error) {
 	return out, nil
 }
 
-// No control characters: each path is one line of the setup key's text. dirs also refuses the
-// workdir and .git, which a snapshot must never hold.
 func cleanCachePaths(in []string, dirs bool) ([]string, error) {
 	if len(in) > initMaxCacheEntries {
 		return nil, apperr.Invalid("project.errors.init_too_many_cache_paths", "max", initMaxCacheEntries)
@@ -378,7 +372,6 @@ func validateInitParams(in []InitParam) ([]InitParam, error) {
 		if len(p.Name) > initMaxParamName || !initParamNameRe.MatchString(p.Name) {
 			return nil, apperr.Invalid("project.errors.init_param_name", "name", p.Name)
 		}
-		// The runner exports OCTOPUS_* itself and would silently overwrite such a param.
 		if strings.HasPrefix(p.Name, "OCTOPUS_") {
 			return nil, apperr.Invalid("project.errors.init_param_reserved", "name", p.Name)
 		}
@@ -531,15 +524,31 @@ func initScriptOrNotFound(sc *InitScript, err error) (*InitScript, error) {
 }
 
 func (s *Store) ListInitScriptRevisions(ctx context.Context, projectID string, limit int) ([]InitScriptSummary, error) {
-	if limit <= 0 || limit > 500 {
-		limit = 100
+	revs, _, err := s.InitScriptRevisionsPage(ctx, projectID, listpage.Request{Limit: limit})
+	return revs, err
+}
+
+func (s *Store) InitScriptRevisionsPage(ctx context.Context, projectID string, page listpage.Request) ([]InitScriptSummary, string, error) {
+	limit := page.Size(100, 500)
+	where, args := "project_id = ?", []any{projectID}
+	if page.Cursor != "" {
+		key, err := listpage.Decode(page.Cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		before, err := strconv.Atoi(key.ID)
+		if err != nil {
+			return nil, "", listpage.ErrBadCursor
+		}
+		where += " AND revision < ?"
+		args = append(args, before)
 	}
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT revision, author_kind, author_id, author_label,
 		       note, restored_from, LENGTH(script), created_at
-		  FROM project_init_script_revisions WHERE project_id = ?
-		 ORDER BY revision DESC LIMIT ?`), projectID, limit)
+		  FROM project_init_script_revisions WHERE `+where+`
+		 ORDER BY revision DESC LIMIT ?`), append(args, limit+1)...)
 	if err != nil {
-		return nil, apperr.Wrap(err, "project.errors.init_load_failed")
+		return nil, "", apperr.Wrap(err, "project.errors.init_load_failed")
 	}
 	defer rows.Close()
 	out := []InitScriptSummary{}
@@ -547,11 +556,17 @@ func (s *Store) ListInitScriptRevisions(ctx context.Context, projectID string, l
 		var r InitScriptSummary
 		if err := rows.Scan(&r.Revision, &r.AuthorKind, &r.AuthorID, &r.AuthorLabel,
 			&r.Note, &r.RestoredFrom, &r.Size, &r.CreatedAt); err != nil {
-			return nil, apperr.Wrap(err, "project.errors.init_load_failed")
+			return nil, "", apperr.Wrap(err, "project.errors.init_load_failed")
 		}
 		out = append(out, r)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, "", apperr.Wrap(err, "project.errors.init_load_failed")
+	}
+	out, next := listpage.Cut(out, limit, func(r *InitScriptSummary) listpage.Key {
+		return listpage.Key{At: r.CreatedAt, ID: strconv.Itoa(r.Revision)}
+	})
+	return out, next, nil
 }
 
 func (s *Store) RestoreInitScript(ctx context.Context, projectID string, revision int, author InitAuthor, note string) (*InitScript, error) {

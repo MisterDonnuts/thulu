@@ -1,5 +1,3 @@
-# Only Chromium's headless shell is installed because lib/browser.js launches headless only; headed
-# or other browsers need this changed.
 FROM node:22-trixie-slim@sha256:68c76cfad89921b927eae28ba21407475e29d0ce450afcdbe70c1532db042b64
 
 RUN echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
@@ -31,14 +29,11 @@ COPY server.js i18n.js ./
 COPY locales ./locales
 COPY lib ./lib
 COPY evidence ./evidence
+COPY drive ./drive
 
-# Numeric uid so runAsNonRoot can verify it; must match runAsUser 1000 in
-# mcp.podSecurityContext of deploy/helm/octopus/values.yaml.
 USER 1000:1000
 
 EXPOSE 3000
 
-# tini as PID 1 reaps Chromium's reparented children; node as PID 1 does not. No -g: server.js
-# handles SIGTERM to close browsers and let ffmpeg finish.
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "server.js"]

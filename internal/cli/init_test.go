@@ -77,7 +77,6 @@ func TestPrepareRootLeavesACheckoutAlone(t *testing.T) {
 	if err != nil {
 		t.Fatalf("prepareRoot: %v", err)
 	}
-	// t.TempDir can be a symlink on macOS (/var -> /private/var); compare files, not path strings.
 	if !sameDir(t, root, dir) {
 		t.Fatalf("root = %q, want the checkout at %q", root, dir)
 	}

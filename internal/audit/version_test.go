@@ -1,6 +1,7 @@
 package audit_test
 
 import (
+	"fmt"
 	"sync"
 	"testing"
 
@@ -114,5 +115,23 @@ func TestRecordVersionRejectsEmpty(t *testing.T) {
 	}
 	if _, err := store.RecordVersion(t.Context(), " ", "", ""); err == nil {
 		t.Error("an empty version was recorded")
+	}
+}
+
+func TestUpdateHistoryOverTheCapSendsTheCap(t *testing.T) {
+	store, err := audit.NewStore(tempDB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 105 {
+		if _, err := store.RecordVersion(t.Context(), fmt.Sprintf("0.0.%d", i), "", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for asked, want := range map[int]int{0: 100, 1000: 105, 5000: 105} {
+		hist, err := store.UpdateHistory(t.Context(), asked)
+		if err != nil || len(hist) != want {
+			t.Errorf("limit %d = %d entries, %v; want %d", asked, len(hist), err, want)
+		}
 	}
 }

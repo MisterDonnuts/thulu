@@ -20,7 +20,6 @@ import (
 
 type awsProvider struct{}
 
-// Vars only so tests can point them at httptest; nothing a credential carries may set them (SSRF).
 var (
 	awsSTSEndpoint = "https://sts.amazonaws.com/"
 	awsIAMEndpoint = "https://iam.amazonaws.com/"
@@ -82,8 +81,6 @@ func (p *awsProvider) Introspect(ctx context.Context, _ string, payload map[stri
 	if actions := wantForProvider("aws", want); len(actions) > 0 {
 		allowed, simErr := awsSimulate(ctx, creds, arn, actions)
 		if simErr != nil {
-			// Lacking iam:SimulatePrincipalPolicy is normal for least-privilege keys; leave
-			// capabilities undiscovered rather than recording none.
 			notes = append(notes, i18n.Text("credentials.notes.capabilities_not_discovered", "reason", apperr.Text(simErr)))
 		} else {
 			out.Capabilities = namespaced("aws", allowed)
@@ -115,8 +112,6 @@ func awsCallerIdentity(ctx context.Context, creds awsCreds) (string, error) {
 	return parsed.Result.Arn, nil
 }
 
-// STS reports assumed roles in this shape, which SimulatePrincipalPolicy rejects as
-// PolicySourceArn; it needs the role ARN.
 var assumedRoleARN = regexp.MustCompile(`^arn:([^:]+):sts::(\d+):assumed-role/([^/]+)/.*$`)
 
 func policySourceARN(arn string) string {
@@ -163,8 +158,6 @@ func awsSimulate(ctx context.Context, creds awsCreds, arn string, actions []stri
 	return allowed, nil
 }
 
-// AWS-reported errors become StateInvalid; transport failures stay errors. Keep the two types
-// apart.
 type awsAPIError struct {
 	Code    string
 	Message string

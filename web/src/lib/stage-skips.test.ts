@@ -170,19 +170,18 @@ describe("skipEditorHTML", () => {
 
   it("asks for a reason only once a toggle changes, and warns before a move back", () => {
     const el = root();
-    const reason = must(el.querySelector<HTMLElement>('[data-skip-reason="test_design"]'));
     const back = must(el.querySelector<HTMLElement>('[data-skip-back="test_design"]'));
-    expect(reason.hidden).toBe(true);
-    expect(back.hidden).toBe(true);
+    const more = must(back.closest<HTMLElement>("[data-skip-more]"));
+    expect(more.querySelector('[data-skip-reason="test_design"]')).not.toBeNull();
+    expect(more.hidden).toBe(true);
     expect(back.textContent).toContain("The task goes back to TEST_DESIGN");
     const run = must(el.querySelector<HTMLInputElement>('input[name="run:test_design"]'));
     run.checked = true;
     run.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(reason.hidden).toBe(false);
-    expect(back.hidden).toBe(false);
+    expect(more.hidden).toBe(false);
     run.checked = false;
     run.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(reason.hidden).toBe(true);
+    expect(more.hidden).toBe(true);
   });
 
   it("escapes column labels", () => {

@@ -10,10 +10,12 @@ import {
   progressBarHTML,
   sectionHeadHTML,
   tableHTML,
+  tablePartHTML,
   type Fact,
   type ProgressTone,
   type TableColumn,
   type TableRow,
+  noteHTML,
 } from "./ui";
 
 export type CostCategory =
@@ -233,8 +235,6 @@ export function topCallRows(calls: TopCall[] | null | undefined): TableRow[] {
     }));
 }
 
-// sessions counts only runs that reported tokens; run_ids lists every run, so "no runs yet"
-// goes by run_ids and a run without usage shows no usage block.
 export type TaskUsageView = "no_runs" | "no_usage" | "usage";
 
 export function taskUsageView(u: {
@@ -250,21 +250,23 @@ export function taskBreakdownHTML(b: TaskBreakdown | null | undefined): string {
   const dl = b.delegations;
   const delegations =
     dl && dl.count > 0
-      ? `<p class="ub-note">${esc(
-          t("lib.usage_breakdown.delegations", {
+      ? noteHTML({
+          size: "xs",
+          text: t("lib.usage_breakdown.delegations", {
             count: dl.count,
             cost: fmtUsdCompact(dl.cost_usd),
           }),
-        )}</p>`
+        })
       : "";
   const unattributed =
     b.unattributed_usd > 0
-      ? `<p class="ub-note">${esc(
-          t("lib.usage_breakdown.unattributed_note", {
+      ? noteHTML({
+          size: "xs",
+          text: t("lib.usage_breakdown.unattributed_note", {
             cost: fmtUsdCompact(b.unattributed_usd),
             total: fmtUsdCompact(b.cost_usd),
           }),
-        )}</p>`
+        })
       : "";
   const rows = topCallRows(b.top_calls);
   const top = rows.length
@@ -306,9 +308,11 @@ export function apiCallColumns(): TableColumn[] {
   ];
 }
 
+const CALLS_STEP = 25;
+
 export function sessionBreakdownHTML(b: SessionBreakdown): string {
   if (!b.attribution_version) {
-    return `<p class="muted">${esc(t("lib.usage_breakdown.not_attributed"))}</p>`;
+    return noteHTML({ text: t("lib.usage_breakdown.not_attributed") });
   }
   const level = runOptimizerLevel(b.token_optimizer);
   const facts: Fact[] = [
@@ -364,7 +368,8 @@ export function sessionBreakdownHTML(b: SessionBreakdown): string {
     factsHTML(facts, { layout: "inline", boxed: true }) +
     categoryBarHTML(b.categories) +
     sectionHeadHTML({ title: t("lib.usage_breakdown.tool_calls"), level: 4, count: tools.length }) +
-    tableHTML(toolCallColumns(), toolRows, {
+    tablePartHTML(toolCallColumns(), toolRows, {
+      step: CALLS_STEP,
       compact: true,
       stack: true,
       empty: t("lib.usage_breakdown.no_tools"),
@@ -374,7 +379,8 @@ export function sessionBreakdownHTML(b: SessionBreakdown): string {
       level: 4,
       count: callRows.length,
     }) +
-    tableHTML(apiCallColumns(), callRows, {
+    tablePartHTML(apiCallColumns(), callRows, {
+      step: CALLS_STEP,
       compact: true,
       stack: true,
       empty: t("lib.usage_breakdown.no_calls"),

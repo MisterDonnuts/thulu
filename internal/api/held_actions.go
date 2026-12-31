@@ -1,9 +1,7 @@
 package api
 
 import (
-	"bytes"
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 
@@ -14,14 +12,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// A delegated chat administers boards and decides for its person, but the writes below wait for
-// that person's confirmation in the chat (holdForConfirmation). Confirming replays the request with
-// the person's session.
-
 const boardTypesRoute = "/boards/{id}/types"
 
-// What personOnlyWrite refuses every other run, plus the two Testing decisions kept to a signed-in
-// person. A task's conversation and project uploads stay refused.
 var heldDecisionRoutes = map[string]bool{
 	"/tasks/{id}/approvals/{aid}/decide":     true,
 	"/tasks/{id}/approvals/{aid}":            true,
@@ -45,15 +37,9 @@ func heldFlowsWrite(method, route string) bool {
 	return false
 }
 
-// Reads the body and puts it back for the handler or holdAction.
 func (s *Server) boardTypesHeld(w http.ResponseWriter, r *http.Request) (held, ok bool) {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxHeldBody))
-	if err != nil {
-		writeErrKey(w, r, http.StatusRequestEntityTooLarge, "api.chats.errors.held_body_too_large")
-		return false, false
-	}
-	r.Body = io.NopCloser(bytes.NewReader(body))
-	return s.boardTypesMoves(r, body) > 0, true
+	body, ok := peekJSON(w, r)
+	return ok && s.boardTypesMoves(r, body) > 0, ok
 }
 
 func (s *Server) boardTypesMoves(r *http.Request, body []byte) int {
@@ -106,23 +92,33 @@ func (s *Server) describeHeldFlows(w http.ResponseWriter, r *http.Request, route
 }
 
 func (s *Server) describeHeldStageDelete(w http.ResponseWriter, r *http.Request) (string, bool) {
+	stage, board, ok := s.heldStageLabels(w, r)
+	return i18n.Text("api.chats.labels.held_delete_stage", "stage", stage, "board", board), ok
+}
+
+func (s *Server) describeHeldStagePatch(w http.ResponseWriter, r *http.Request) (string, bool) {
+	stage, board, ok := s.heldStageLabels(w, r)
+	return i18n.Text("api.chats.labels.held_stage_approvals", "stage", stage, "board", board), ok
+}
+
+func (s *Server) heldStageLabels(w http.ResponseWriter, r *http.Request) (stage, board string, ok bool) {
 	if !s.stageAdminOK(w, r) {
-		return "", false
+		return "", "", false
 	}
 	boardID, ok := s.boardParam(w, r)
 	if !ok {
-		return "", false
+		return "", "", false
 	}
 	id := types.Stage(r.PathValue("id"))
-	board := s.boards.Board(boardID).List()
-	idx, found := lookupStage(board, id)
+	stages := s.boards.Board(boardID).List()
+	idx, found := lookupStage(stages, id)
 	if !found {
 		writeErrKey(w, r, http.StatusNotFound, "api.stages.errors.stage_not_on_board", "stage", id, "board", boardID)
-		return "", false
+		return "", "", false
 	}
-	label := stagepkg.LocalizeSeeded([]types.StageInfo{board[idx]}, i18n.FromContext(r.Context()))[0].Label
+	label := stagepkg.LocalizeSeeded([]types.StageInfo{stages[idx]}, i18n.FromContext(r.Context()))[0].Label
 	b, _ := s.boardInfo(boardID)
-	return i18n.Text("api.chats.labels.held_delete_stage", "stage", label, "board", b.Label), true
+	return label, b.Label, true
 }
 
 func describeHeldAgent(w http.ResponseWriter, r *http.Request, route string, body []byte) (string, bool) {
@@ -251,7 +247,6 @@ func (s *Server) describeHeldApprovalDecision(w http.ResponseWriter, r *http.Req
 	case task.ApprovalWaived:
 		return i18n.Text("api.chats.labels.held_approval_waive", "approval", a.Label, "title", t.Title), true
 	case task.ApprovalApproved, task.ApprovalPending:
-		// IsDecision refused pending above.
 	}
 	return i18n.Text("api.chats.labels.held_approval_approve", "approval", a.Label, "title", t.Title), true
 }

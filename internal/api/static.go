@@ -1,10 +1,19 @@
 package api
 
 import (
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"io/fs"
+	"mime"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 
@@ -12,7 +21,14 @@ import (
 )
 
 type spaHandler struct {
-	root fs.FS
+	root  fs.FS
+	files map[string]*staticFile
+	mu    sync.Mutex
+}
+
+type staticFile struct {
+	raw, gz []byte
+	etag    string
 }
 
 func newSPAHandler(root fs.FS) *spaHandler {
@@ -20,12 +36,9 @@ func newSPAHandler(root fs.FS) *spaHandler {
 	if err != nil {
 		panic("spaHandler: " + err.Error())
 	}
-	return &spaHandler{root: sub}
+	return &spaHandler{root: sub, files: map[string]*staticFile{}}
 }
 
-// Overlap with API paths (e.g. /agents) is safe: API routes are gated by RequireRole independently.
-// Every path under the hashed-asset dir counts, present or not, so a stale chunk gets the handler's
-// 404 instead of the auth gate's answer.
 func (h *spaHandler) IsAsset(reqPath string) bool {
 	if isHashedAssetPath(reqPath) {
 		return true
@@ -49,8 +62,6 @@ func (h *spaHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// A chunk from an older build requested by a tab opened before a deploy: the HTML shell with
-	// 200 would make the dynamic import fail with a MIME error instead of a 404.
 	if isHashedAssetPath(r.URL.Path) && !h.exists(r.URL.Path) {
 		//i18n:ignore HTTP header value, not a message
 		w.Header().Set("Cache-Control", "no-store")
@@ -60,14 +71,111 @@ func (h *spaHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Security-Policy", middleware.CSPWebApp)
 
-	r2 := r.Clone(r.Context())
-	r2.URL.Path = h.localized(h.servePath(r.URL.Path), i18n.RequestLocale(r))
-	if !strings.HasPrefix(r2.URL.Path, "/"+hashedAssetDir+"/") {
+	served, found := h.servePath(r.URL.Path)
+	served = h.localized(served, i18n.RequestLocale(r))
+	if !strings.HasPrefix(served, "/"+hashedAssetDir+"/") {
 		//i18n:ignore HTTP header value, not a message
 		w.Header().Add("Vary", "Accept-Language, Cookie")
 	}
-	setCacheControl(w, r2.URL.Path)
-	http.FileServerFS(h.root).ServeHTTP(w, r2)
+	setCacheControl(w, served)
+	h.serveFile(w, r, fileName(served), found)
+}
+
+func fileName(servePath string) string {
+	name := strings.Trim(servePath, "/")
+	if name == "" {
+		return "index.html"
+	}
+	if strings.HasSuffix(servePath, "/") {
+		return name + "/index.html"
+	}
+	return name
+}
+
+func (h *spaHandler) serveFile(w http.ResponseWriter, r *http.Request, name string, found bool) {
+	f := h.file(name)
+	if f == nil {
+		http.NotFound(w, r)
+		return
+	}
+	hd := w.Header()
+	ctype := mime.TypeByExtension(path.Ext(name))
+	if ctype == "" {
+		ctype = http.DetectContentType(f.raw)
+	}
+	hd.Set("Content-Type", ctype)
+
+	body, etag := f.raw, f.etag
+	if f.gz != nil {
+		hd.Add("Vary", "Accept-Encoding")
+		if acceptsGzip(r) {
+			body, etag = f.gz, f.etag+"-gz"
+			hd.Set("Content-Encoding", "gzip")
+		}
+	}
+	if !found {
+		http.ServeContent(notFoundWriter{w}, r, name, time.Time{}, bytes.NewReader(body))
+		return
+	}
+	hd.Set("ETag", `"`+etag+`"`)
+	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(body))
+}
+
+type notFoundWriter struct{ http.ResponseWriter }
+
+func (w notFoundWriter) WriteHeader(int) { w.ResponseWriter.WriteHeader(http.StatusNotFound) }
+
+func (h *spaHandler) file(name string) *staticFile {
+	h.mu.Lock()
+	f := h.files[name]
+	h.mu.Unlock()
+	if f != nil {
+		return f
+	}
+	raw, err := fs.ReadFile(h.root, name)
+	if err != nil {
+		return nil
+	}
+	sum := sha256.Sum256(raw)
+	f = &staticFile{raw: raw, etag: hex.EncodeToString(sum[:12])}
+	if gz := compress(name, raw); len(gz) > 0 && len(gz) < len(raw) {
+		f.gz = gz
+	}
+	h.mu.Lock()
+	h.files[name] = f
+	h.mu.Unlock()
+	return f
+}
+
+func compress(name string, raw []byte) []byte {
+	switch path.Ext(name) {
+	case ".html", ".js", ".css", ".svg", ".json", ".txt", ".webmanifest":
+	default:
+		return nil
+	}
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	_, err := zw.Write(raw)
+	if err = errors.Join(err, zw.Close()); err != nil {
+		return nil
+	}
+	return buf.Bytes()
+}
+
+func acceptsGzip(r *http.Request) bool {
+	for part := range strings.SplitSeq(strings.Join(r.Header.Values("Accept-Encoding"), ","), ",") {
+		name, params, _ := strings.Cut(part, ";")
+		if !strings.EqualFold(strings.TrimSpace(name), "gzip") {
+			continue
+		}
+		q, ok := strings.CutPrefix(strings.ReplaceAll(params, " ", ""), "q=")
+		if !ok {
+			return true
+		}
+		n, err := strconv.ParseFloat(q, 64)
+		return err == nil && n > 0
+	}
+	return false
 }
 
 func setCacheControl(w http.ResponseWriter, servePath string) {
@@ -91,7 +199,6 @@ func (h *spaHandler) exists(reqPath string) bool {
 	return err == nil && !info.IsDir()
 }
 
-// Must match the locale output dir of web/scripts/build-locales.mjs.
 const localeDir = "_locales"
 
 func (h *spaHandler) localized(servePath, locale string) string {
@@ -109,18 +216,18 @@ func (h *spaHandler) localized(servePath, locale string) string {
 	return candidate
 }
 
-func (h *spaHandler) servePath(reqPath string) string {
+const notFoundPage = "404.html"
+
+func (h *spaHandler) servePath(reqPath string) (string, bool) {
 	name := strings.Trim(path.Clean("/"+reqPath), "/")
 	if name == "" {
-		return "/"
+		return "/", true
 	}
-
-	info, err := fs.Stat(h.root, name)
-	if err != nil {
-		return "/"
+	if h.exists(name) {
+		return "/" + name, name != notFoundPage
 	}
-	if info.IsDir() {
-		return "/" + name + "/"
+	if h.exists(name + "/index.html") {
+		return "/" + name + "/", true
 	}
-	return "/" + name
+	return "/" + notFoundPage, false
 }

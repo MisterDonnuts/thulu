@@ -117,7 +117,6 @@ process.stdin.on("data", (c) => {
   }, 50);
 });
 process.stdin.on("end", () => {});
-// Stays up past every test limit, then leaves on its own so no test leaves it behind.
 setTimeout(() => process.exit(0), 2500);
 `;
 

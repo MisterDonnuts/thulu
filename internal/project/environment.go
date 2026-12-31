@@ -12,15 +12,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// Holds no secret: the cloud credential lives in the secrets store keyed by this ID and is resolved
-// only server-side.
 type Environment struct {
-	ID          string `json:"id"`
-	ProjectID   string `json:"project_id"`
-	Name        string `json:"name"`
-	DisplayName string `json:"display_name,omitempty"`
-	// Environments sharing (workspace, system, name) are one deployment seen from different repos;
-	// empty means standalone.
+	ID           string            `json:"id"`
+	ProjectID    string            `json:"project_id"`
+	Name         string            `json:"name"`
+	DisplayName  string            `json:"display_name,omitempty"`
 	System       string            `json:"system,omitempty"`
 	Provider     string            `json:"provider"`
 	Region       string            `json:"region,omitempty"`
@@ -120,7 +116,6 @@ var envMigrations = []migrate.Migration{
 		ON project_environments(system) WHERE system != ''`},
 }
 
-// Migrations appends this last: ID 25 comes after the prewarm set.
 var envDisplayNameMigration = migrate.Migration{ID: 25, SQL: `ALTER TABLE project_environments
 		ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT ''`}
 
@@ -158,8 +153,6 @@ func (s *Store) GetEnvironment(ctx context.Context, projectID, envID string) (*E
 	return e, nil
 }
 
-// Unscoped lookup, only for internal credential resolution; caller-facing routes must use
-// GetEnvironment.
 func (s *Store) FindEnvironment(ctx context.Context, envID string) (*Environment, error) {
 	row := s.db.QueryRowContext(ctx, s.rb(
 		`SELECT `+envCols+` FROM project_environments WHERE id = ?`), envID)

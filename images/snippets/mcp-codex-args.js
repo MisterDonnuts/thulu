@@ -1,5 +1,3 @@
-// The key goes through env_http_headers so it never lands in a flag. codex has no SSE client, so SSE
-// servers go through mcp-remote --transport sse-only. One token per line for mapfile -t.
 'use strict';
 const path = require('path');
 const { readServers, runKey } = require(path.join(__dirname, 'mcp-servers.js'));
@@ -10,7 +8,7 @@ const haveRemote = process.argv[2] !== '--no-mcp-remote';
 const key = runKey();
 const tokens = [];
 for (const s of readServers()) {
-  const k = `mcp_servers.${s.name}`; // mcp-servers.js NAME_RE guarantees a valid TOML bare key
+  const k = `mcp_servers.${s.name}`;
   if (s.transport === 'http') {
     tokens.push('-c', `${k}.url=${toml(s.url)}`);
     if (s.runKey && key) tokens.push('-c', `${k}.env_http_headers={ "X-API-Key" = "OCTOPUS_API_KEY" }`);

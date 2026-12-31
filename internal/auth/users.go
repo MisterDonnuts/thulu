@@ -61,7 +61,7 @@ type UserStore struct {
 
 func (s *UserStore) rb(q string) string { return dbpkg.Rebind(q) }
 
-// Never change: the name keys the migration history, so another one would rerun every migration.
+// Never change: existing databases key their migration history by this name and would rerun them all.
 const MigrationComponent = "auth"
 
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
@@ -81,8 +81,6 @@ func NewUserStore(db *sql.DB) (*UserStore, error) {
 	return s, nil
 }
 
-// Timestamp columns must be TIMESTAMPTZ: a bare TIMESTAMP drops the offset and breaks expiry
-// comparisons.
 func authMigrations() []migrate.Migration {
 	return append([]migrate.Migration{
 		{ID: 1, SQL: `
@@ -193,8 +191,6 @@ func authMigrations() []migrate.Migration {
 				data       TEXT NOT NULL,
 				expires_at TIMESTAMPTZ NOT NULL
 			)`},
-		// Migrations 1–16 must stay as written for anyone mid-upgrade; this is the forward step
-		// that drops what they created.
 		{ID: 17, SQL: `DROP TABLE IF EXISTS webauthn_sessions;
 			DROP TABLE IF EXISTS webauthn_credentials;
 			DROP TABLE IF EXISTS mfa_challenges;
@@ -211,7 +207,7 @@ func laterAuthMigrations() []migrate.Migration {
 		apiKeyScopeMigrations(), runScopeMigrations(), signupMigrations(),
 		accountMigrations(), invitationMigrations(), accessRequestMigrations(),
 		rotationMigrations(), preferenceMigrations(), runKeyLLMMigrations(),
-		runKeyInstanceMigrations(),
+		runKeyInstanceMigrations(), runKeyAssistantMigrations(),
 	} {
 		out = append(out, part...)
 	}
@@ -305,8 +301,6 @@ func (s *UserStore) readTokenVersion(ctx context.Context, userID string) (int, e
 func (s *UserStore) BumpTokenVersion(ctx context.Context, userID string) error {
 	_, err := s.db.ExecContext(ctx, s.rb(
 		`UPDATE users SET token_version = token_version + 1 WHERE id = ?`), userID)
-	// Invalidate even on error: a statement that timed out after writing the row would leave the
-	// old version cached.
 	s.tokenVersions.invalidate(userID)
 	return err
 }
@@ -348,7 +342,6 @@ func (s *UserStore) insertWorkspace(ctx context.Context, tx *sql.Tx, ws *Workspa
 	return err
 }
 
-// Not cached: a cached "only one" keeps answering after a second workspace appears.
 func (s *UserStore) SoleWorkspaceID(ctx context.Context) (string, error) {
 	var id string
 	err := s.db.QueryRowContext(ctx,
@@ -438,14 +431,12 @@ func (s *UserStore) GetMemberRole(ctx context.Context, workspaceID, userID strin
 	return Role(role), err
 }
 
-// The workspace's projects, tasks and secrets are not touched here; the caller cascades those.
 func (s *UserStore) DeleteWorkspace(ctx context.Context, workspaceID string) (removedMembers []string, err error) {
 	removedMembers, err = s.memberIDs(ctx, workspaceID)
 	if err != nil {
 		return nil, err
 	}
 	if workspaceID != "" {
-		// Skip '': it would delete every unstamped key across all workspaces.
 		if _, err := s.db.ExecContext(ctx, s.rb(
 			`DELETE FROM api_keys WHERE workspace_id = ?`), workspaceID); err != nil {
 			return nil, err
@@ -476,8 +467,6 @@ func (s *UserStore) memberIDs(ctx context.Context, workspaceID string) ([]string
 		`SELECT user_id FROM workspace_members WHERE workspace_id = ?`, workspaceID)
 }
 
-// The owner's row is never rewritten (the WHERE stops an admin demoting the owner by re-adding
-// them). invited_at is kept on re-add: it orders GetDefaultWorkspace.
 func (s *UserStore) AddMember(ctx context.Context, workspaceID, userID string, role Role) error {
 	if !isKnownRole(role) {
 		return apperr.Invalid("auth.errors.member_role_invalid", "role", role)
@@ -513,8 +502,6 @@ func (s *UserStore) RemoveMember(ctx context.Context, workspaceID, userID string
 
 var ErrNotAMember error = apperr.NotFound("auth.errors.member_not_found")
 
-// Handlers revoke the target's sessions after this; without the row check an admin could sign out
-// any user of the install.
 func memberRowTouched(res sql.Result, err error) error {
 	if err != nil {
 		return err
@@ -655,8 +642,6 @@ func (s *UserStore) RotateRefreshToken(ctx context.Context, oldHash, newHash, us
 	defer tx.Rollback()
 
 	newID := genID()
-	// The revoked_at guard stops two concurrent rotations both succeeding and leaving two live
-	// successors undetected as reuse.
 	res, err := tx.ExecContext(ctx, s.rb(
 		`UPDATE refresh_tokens SET revoked_at = ?, replaced_by = ? WHERE token_hash = ? AND revoked_at IS NULL`),
 		now, newID, oldHash,
@@ -831,8 +816,6 @@ func (s *UserStore) GetDefaultWorkspace(ctx context.Context, userID string) (wsI
 
 var ErrPendingAccess error = apperr.Forbidden("auth.errors.pending_access")
 
-// New sign-ins must never auto-join an existing tenant's workspace. With no workspace in the
-// install, the first user gets one anyway, or nobody could administer it.
 func (s *UserStore) ProvisionSSOWorkspace(ctx context.Context, u *User) (wsID string, role Role, err error) {
 	if slug := strings.ToLower(strings.TrimSpace(os.Getenv("OCTOPUS_SSO_DEFAULT_WORKSPACE"))); slug != "" {
 		defaultRole, roleErr := SSODefaultRole()
@@ -916,8 +899,6 @@ var ErrKeyTTLTooLong error = apperr.Invalid("auth.errors.key_ttl_too_long")
 
 const defaultAPIKeyMaxTTL = 90 * 24 * time.Hour
 
-// `thulu keys mint` and `thulu init` read this same variable from deploy/.env when their
-// environment lacks it.
 const MaxKeyTTLEnv = "OCTOPUS_API_KEY_MAX_TTL"
 
 func APIKeyMaxTTL() time.Duration {
@@ -1005,12 +986,12 @@ func (s *UserStore) createAPIKey(ctx context.Context,
 	_, err = s.db.ExecContext(ctx, s.rb(
 		`INSERT INTO api_keys (id, name, key_hash, key_prefix, created_by, created_at,
 		                       scope_task_id, scope_chat_id, scope_agent, scope_stage, scope_delegated_by,
-		                       scope_llm_agent, scope_llm_engine, scope_instance,
+		                       scope_llm_agent, scope_llm_engine, scope_instance, scope_assistant,
 		                       expires_at, workspace_id, role, permissions)
-		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`),
+		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`),
 		id, name, h, prefix, createdBy, now,
 		scope.TaskID, scope.ChatID, scope.Agent, scope.Stage, scope.DelegatedBy,
-		scope.LLMAgent, scope.LLMEngine, scope.Instance, expiresAt,
+		scope.LLMAgent, scope.LLMEngine, scope.Instance, scope.Assistant, expiresAt,
 		grant.WorkspaceID, string(grant.Role), EncodePermissions(grant.Permissions),
 	)
 	if err != nil {
@@ -1042,11 +1023,12 @@ func (s *UserStore) LookupAPIKeyInfo(ctx context.Context, rawKey string) *APIKey
 	var role, perms string
 	err := s.db.QueryRowContext(ctx, s.rb(
 		`SELECT id, name, scope_task_id, scope_chat_id, scope_agent, scope_stage, scope_delegated_by,
-		        scope_llm_agent, scope_llm_engine, scope_instance,
+		        scope_llm_agent, scope_llm_engine, scope_instance, scope_assistant,
 		        expires_at, workspace_id, role, permissions
 		   FROM api_keys WHERE key_hash = ? AND revoked_at IS NULL`), h,
 	).Scan(&info.ID, &info.Name, &info.Scope.TaskID, &info.Scope.ChatID, &info.Scope.Agent, &info.Scope.Stage,
 		&info.Scope.DelegatedBy, &info.Scope.LLMAgent, &info.Scope.LLMEngine, &info.Scope.Instance,
+		&info.Scope.Assistant,
 		&expires, &info.WorkspaceID, &role, &perms)
 	if err != nil {
 		return nil
@@ -1084,7 +1066,6 @@ func (s *UserStore) GetWorkspaceAPIKey(ctx context.Context, id, workspaceID stri
 	return &keys[0], nil
 }
 
-// where must be a fixed clause from this file, never caller input.
 func (s *UserStore) listKeys(ctx context.Context, where string, args ...any) ([]APIKey, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(
 		`SELECT k.id, k.name, k.key_prefix, k.created_by, COALESCE(u.email, ''), k.created_at,
@@ -1148,8 +1129,6 @@ func (s *UserStore) RevokeAPIKey(ctx context.Context, id string) error {
 	return err
 }
 
-// Requests from people must use RevokeWorkspaceAPIKey so one tenant cannot revoke another's key by
-// id.
 func (s *UserStore) RevokeWorkspaceAPIKey(ctx context.Context, id, workspaceID string) (bool, error) {
 	res, err := s.db.ExecContext(ctx, s.rb(
 		`UPDATE api_keys SET revoked_at = ? WHERE id = ? AND workspace_id = ?`),

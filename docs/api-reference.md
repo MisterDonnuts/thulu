@@ -17,7 +17,7 @@ Auth roles in ascending order: `viewer` < `developer` < `admin` < `owner`.
 | `GET` | `/health` | Full health check: daemon + all registered DBs |
 | `GET` | `/health/live` | Liveness probe (always 200 if process is up) |
 | `GET` | `/health/ready` | Readiness probe (200 only if all DBs healthy) |
-| `GET` | `/openapi.json` | OpenAPI 3.0 spec (machine-readable) |
+| `GET` | `/openapi.json` | OpenAPI 3.1 spec (machine-readable) |
 | `GET` | `/info` | Instance edition (`ce`/`ee`) and source URL; with a credential, also version and licensee |
 
 `GET /metrics` serves Prometheus metrics and needs `OCTOPUS_METRICS_TOKEN` or an
@@ -77,6 +77,12 @@ workspace. With two or more and none named it gets `400`.
 | `GET` | `/types/{name}/settings` | viewer | Read agent-level settings (env overrides). `unknown_stages` lists per-stage config pointing at stages the board no longer has. `system_skills` lists the install's system skills (`name`, `description`, `mcp`, `enforcement`); `system_skills_by_stage` gives, for each valid stage, every system skill with `wired` (the stage has its MCP, or it needs none) and `enabled` (not turned off for this agent). A stage receives a system skill when both are true; a skill with a `when` (`token_optimizer`) also waits for that condition. `token_optimizer` is the agent's policy: `{level, engine, model}`, `level` `off` when it has none (see [Token optimizer](#token-optimizer)) |
 | `PUT` | `/types/{name}/settings` | admin | Write agent-level settings. The body is merged over what is stored: a field left out keeps its stored value, and a field sent (even `{}`, `[]`, `""` or `null`) replaces it whole, so a body with only `mcp_by_stage` changes nothing else. `system_skills_off` (`{stage: [skill, …]}`) turns system skills off for this agent on those stages, `octopus-run` included. Leaving it out or sending `null` keeps the stored value; `{}` clears it. Unknown names are kept and ignored. `token_optimizer` follows the same rule: left out or `null` keeps the stored policy. `level` must be `off`, `suggest` or `enforce`; `off` (or `""`) stores nothing, whatever `engine` and `model` say. On, it needs a registered `engine` and a `model`; otherwise 400 (`tokenopt.errors.invalid_level`, `engine_required`, `unknown_engine`, `model_required`). `auditor_mode` is `always` (the auditor runs after every run of its stages) or `signals` (it runs only when the finished run shows a signal: non-zero exit, out of turns, a verdict other than continue, locked tests changed or unchecked, gate config or suppressions in the branch diff, more production lines added than `auditor_max_diff_lines`, or more files with added lines than `auditor_max_diff_files` (0 = 400 lines, 20 files; deleted lines and tests do not count), column skips the run's own agent set, flags raised, no report, the first run after a person relaunched the stage with a reason, or risk high; otherwise the stage goes on and the timeline gets an `auditor_skipped` event listing every check). An agent without an auditor reads `signals`, the mode a newly enabled auditor gets; one stored before modes existed reads `always`. Another value is 400 (`api.agents.errors.invalid_auditor_mode`), a budget below 0 or over 1000000 too (`invalid_auditor_budget`). `system_skills` and `system_skills_by_stage` are read-only. The response is the settings as stored |
 | `POST` | `/types/{name}/settings/prune-stages` | admin | Drop every reference to a deleted stage: labels + `prompts/<stage>.md` + `auditor/<stage>.md`. Returns `{stages, files}` removed |
+| `GET` | `/agent-categories` | viewer | The workspace's agent categories in order and the category of each filed agent: `{categories: [{id, name, position}], agents: {<agent>: <category id>}}`. An agent not in `agents` has none. Categories live outside agent definitions, so filing an agent is not a Workshop edit and does not travel in an export |
+| `POST` | `/agent-categories` | admin | `{name}` (1 to 60 characters, spaces collapsed) adds a category at the end. A name already taken, in any case, is 409 (`agentstore.errors.category_exists`) |
+| `PATCH` | `/agent-categories/{id}` | admin | `{name}` renames it, with the same rules. 204 |
+| `PUT` | `/agent-categories/order` | admin | `{ids}` must name every category once (400 `category_order` otherwise). 204 |
+| `DELETE` | `/agent-categories/{id}` | admin | Removes the category; its agents are left without one. 204 |
+| `PUT` | `/agent-categories/agents/{name}` | admin | `{category_id}` files an enabled agent under a category; `""` leaves it without one. 404 for an unknown agent or category. 204 |
 | `GET` | `/types/{name}/prompts` | viewer | List stage prompt files for the agent |
 | `GET` | `/types/{name}/usage` | viewer | Where the agent is assigned in the caller's workspace: `tasks` (how many tasks name it for some stage) and `projects` (`id`, `name`, `stages` of each project whose stage template names it) |
 | `GET` | `/types/{name}/revisions` | viewer | History of one agent's text (newest first); `?path=` narrows to one file. `?path=.settings` is the history of its settings: each save records the settings as JSON, and a save that changed nothing records nothing. Those revisions are read and loaded into the form, not restored here |
@@ -210,6 +216,15 @@ because the workspace and subtask filters run after the rows are read. The
 cursor is opaque and names a row, not a position, so rows reordered between
 pages are neither skipped nor repeated.
 
+`GET /automations/{id}/runs`, `GET /credentials/decisions` and
+`GET /webhooks/{id}/deliveries` page the same way, newest first, and always
+answer a page: 50, 100 and 50 rows unless `?limit=` says otherwise (at most
+200, 500 and 200; asking for more sends that many). So do the histories of
+files, 100 rows and at most 500: `GET /types/{name}/revisions`,
+`GET /skills/{name}/revisions`, `GET /projects/{id}/knowledge/revisions` and
+`GET /projects/{id}/init-script/revisions`. A cursor that does not parse
+answers `400`.
+
 ### Orphaned per-stage config
 
 Removing a stage leaves its per-stage configuration alone — agent labels, agent
@@ -268,6 +283,7 @@ an absolute path on the daemon host and is likewise operator-only.
 |--------|------|------|-------------|
 | `GET` | `/usage` | viewer | Aggregated token/cost stats |
 | `GET` | `/usage/sessions` | viewer | List the caller's usage sessions (one per agent run) |
+| `GET` | `/usage/filtered-sessions` | viewer | Runs matching the usage filters, newest first (`?limit=`, 200 by default; asking for more than 1000 sends 1000) |
 | `GET` | `/usage/sessions/{id}/logs` | viewer | Full JSONL log for a session |
 | `GET` | `/usage/sessions/{id}/logs/stream` | viewer | Stream JSONL log (SSE) |
 | `GET` | `/usage/sessions/{id}/files` | viewer | List files produced in a session |
@@ -385,7 +401,7 @@ Kubernetes alike.
 | `POST` | `/projects` | admin | Create project (clone remote repo) |
 | `POST` | `/projects/upload` | admin | Create project from an uploaded folder (multipart `meta` then `archive`). See [projects.md](projects.md#upload-a-folder) |
 | `POST` | `/projects/{id}/upload` | developer | New version of an uploaded project's folder, committed on the default branch |
-| `GET` | `/projects/{id}/branches` | viewer | Branches of an uploaded project |
+| `GET` | `/projects/{id}/branches` | viewer | `{default_branch, branches, task_branches}` as the daemon's clone knows them; `?remote=1` asks the remote for the current list. A project whose code lives on a runner answers `on_runner: true` and no branches |
 | `GET` | `/projects/{id}/archive` | viewer | Zip of a branch of an uploaded project (`?branch=`) |
 | `GET` | `/projects/{id}` | viewer | Get project details |
 | `PATCH` | `/projects/{id}` | admin | Update project metadata. `release_mode` (`auto`, `batch` or `""`) tells the release agent how merged work reaches production; `release_environment` names the GitHub or Evidence environment that is production (an agent's Evidence batch there runs only cases marked `safe_for_prod`); `gates_profile` is the project's thulu-gates profile, a JSON object (`{}` clears it; unknown keys, unknown check ids and `accept_unverified` entries without a reason get 400) that every run receives in `$THULU_GATES_PROFILE`. `show_changes` (boolean) says whether a project whose code lives on a runner sends its task diffs to the Changes tab; turning it off deletes the stored ones. An agent run's key gets 403 on `gates_profile` and `show_changes` |
@@ -398,6 +414,40 @@ Kubernetes alike.
 | `GET` | `/projects/{id}/stage-files/{kind}/{stage}` | viewer | Read a stage file |
 | `PUT` | `/projects/{id}/stage-files/{kind}/{stage}` | admin | Write a stage file |
 | `DELETE` | `/projects/{id}/stage-files/{kind}/{stage}` | admin | Delete a stage file |
+
+### Project knowledge
+
+Rules every agent of the project gets in its brief, and documents an agent loads
+when its work touches them. See [projects.md](projects.md#project-knowledge).
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/projects/{id}/knowledge` | viewer | `{rules, rules_max, rules_updated, docs, slug, limits}` |
+| `PUT` | `/projects/{id}/knowledge/rules` | admin | `{text}`, 4,000 characters at most |
+| `GET` | `/projects/{id}/knowledge/docs/{name}` | viewer | One document |
+| `PUT` | `/projects/{id}/knowledge/docs/{name}` | admin | `{description, body}`: creates or replaces it |
+| `DELETE` | `/projects/{id}/knowledge/docs/{name}` | admin | Deletes it |
+| `GET` | `/projects/{id}/knowledge/revisions` | viewer | The history of the rules and documents, paginated |
+| `GET` | `/projects/{id}/knowledge/revisions/{rid}/body` | viewer | The text of one revision |
+| `POST` | `/projects/{id}/knowledge/revisions/{rid}/restore` | admin | Puts that revision back |
+| `GET` | `/projects/{id}/knowledge/agents-md` | viewer | The rules and documents as one `AGENTS.md` |
+
+### Learning
+
+Off by default. A review of a closed task writes proposals; a person decides them.
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/learning/settings` | viewer | `{settings, defaults, month_cost_usd, auto_apply_ready, curator}` |
+| `PUT` | `/learning/settings` | admin | Replaces the settings: `enabled`, `marks_enabled`, `trigger_score`, `curator_profile`, `curator_model`, `monthly_budget_usd`, `max_marks_per_run`, `auto_apply` |
+| `GET` | `/learning/proposals` | developer | `{proposals, pending}`; `?status=&target_type=&target=&limit=` (100 by default, 500 at most) |
+| `GET` | `/learning/proposals/count` | developer | `{pending}` |
+| `GET` | `/learning/proposals/{id}` | developer | One proposal with its evidence |
+| `POST` | `/learning/proposals/{id}/approve` | admin | Applies it; `{text}` replaces the proposed text first |
+| `POST` | `/learning/proposals/{id}/reject` | admin | `{reason}`, required, 500 characters at most |
+| `GET` | `/learning/signals` | developer | `?task_id=` (required): what the task's runs and people left as signals |
+| `GET` | `/learning/stats` | developer | Acceptance by target and by signal, reviews and cost per month |
+| `POST` | `/tasks/{id}/learning/marks` | the task's run | A lesson an agent marks (`learning_mark` in octopus-api). Answers `status: off` when learning is off |
 
 ### Environments
 
@@ -567,9 +617,9 @@ Notes on the numbers themselves:
 |--------|------|------|-------------|
 | `GET` | `/tasks` | viewer | List all tasks. `?board=`, `?stage=` and `?project=` (tasks that touch that project) narrow it and combine. Top-level tasks only unless `?include_subtasks=true`; `?parent_id=` lists one parent's subtasks. A subtask row carries `sort_order`, its place in the parent's reading order (0 until someone reorders) |
 | `POST` | `/tasks/batch-move` | developer | Move up to 50 tasks of one board forward in one request: `{board_id, task_ids, from_stage, to_stage, note, deployed_sha?, project_id?, require_included?}`. `note` is required and lands on each moved task as a comment and in its stage event (`via: release_batch`). Each task goes through the stage's exit gate: a pending approval leaves it in `gated` with the labels. A task is `skipped` with a reason when it is elsewhere (`wrong_stage`, `other_board`, `not_found`), archived, running, is the caller's own run task (`own_task`), its type skips the stage, or the move would jump a stage that asks for an approval (`jumps_approvals`). With `require_included` (needs `deployed_sha` and `project_id`) only tasks whose merge commit the deployed commit carries move (`not_in_deploy`, `no_merge_sha`, `reverted`, `inclusion_unknown`, `other_projects`). A backward or same-stage target is 400 `not_forward`. An agent run reaches it only when its octopus-api grant names `tasks_move_batch` (403 `run_tool_not_named`) and only on its own task's board (403 `run_own_board_only`), from the board's `merge_target` stage or a later one (403 `run_before_merge_target`; a board without `merge_target` takes no batch from a run). Answers `{moved, gated, skipped}` |
-| `POST` | `/tasks` | developer | Create task. Body: `title` (required), `body`, `project_ids`, `stage`, `board_id`, `type_id`, `stage_assignments`, `tags`, `priority`. Unknown fields are ignored: a misspelled `project_ids` creates a task with no project |
+| `POST` | `/tasks` | developer | Create task. Body: `title` (required), `body`, `project_ids`, `base_branches` (project id → [branch to start from](projects.md#a-base-branch-per-task)), `stage`, `board_id`, `type_id`, `stage_assignments`, `tags`, `priority`. Unknown fields are ignored: a misspelled `project_ids` creates a task with no project |
 | `GET` | `/tasks/{id}` | viewer | Get task with comments, attachments, approvals (also as `flags`), test cases, questions and subtasks. `stage_skips` lists the columns the task skips: `{stage, reason, by, at}` |
-| `PATCH` | `/tasks/{id}` | developer | Update task (move stage, edit title/body, reassign agents). `flow_flags` (list of short ids such as `ui`, `api`, at most 8; `[]` skips every `skip_unless` stage) only from a person: an agent key gets 403 and sets them through `flags.yaml`. `stage_skips` is refused (400 `stage_skips_patch`): use the two `stage-skips` routes. Moving a task into a column it skips drops that skip; changing its board drops them all. An agent run never changes the `stage`, `type_id` or `board_id` of the task it works on or of its parent (403 `run_moves_own_task`): Thulu moves it when the run ends; a delegated chat acts for its person |
+| `PATCH` | `/tasks/{id}` | developer | Update task (move stage, edit title/body, reassign agents). `base_branches` changes only the projects it names, and `""` goes back to the project's default; 409 `base_branch_locked` once that project has code of the task, 400 on a subtask. `flow_flags` (list of short ids such as `ui`, `api`, at most 8; `[]` skips every `skip_unless` stage) only from a person: an agent key gets 403 and sets them through `flags.yaml`. `stage_skips` is refused (400 `stage_skips_patch`): use the two `stage-skips` routes. Moving a task into a column it skips drops that skip; changing its board drops them all. An agent run never changes the `stage`, `type_id` or `board_id` of the task it works on or of its parent (403 `run_moves_own_task`): Thulu moves it when the run ends; a delegated chat acts for its person. `base_versions` guards the text: see [Editing text without losing someone else's](#editing-text-without-losing-someone-elses) |
 | `DELETE` | `/tasks/{id}` | admin | Delete task and all its data |
 | `POST` | `/tasks/{id}/clone` | developer | Clone task (same stage, fresh worktrees) |
 | `POST` | `/tasks/{id}/fork` | developer | Fork task (copies all sub-collections + files) |
@@ -629,6 +679,35 @@ run: it comes from the credential (`agent:<name>` for a run's key, `key:<name>`
 for an operator key, the email for a session). A run's key may write the test
 cases of the tasks it answers for, like any other change to a task.
 
+### Editing text without losing someone else's
+
+`GET /tasks/{id}` carries `versions`, one entry for the title and one for the
+body: `{"title": {"version", "by", "at"}, "body": {...}}`. `by` and `at` are
+missing when nobody edited the text since the task was created. Lists carry no
+`versions`.
+
+Send back the version your edit started from:
+
+```json
+{"body": "…", "base_versions": {"body": "5f2c…"}}
+```
+
+If the text changed since, nothing of that `PATCH` is written and the answer is
+409 `task.errors.text_changed` with the stored text, one entry per field:
+
+```json
+{"error": "…", "code": "task.errors.text_changed",
+ "conflicts": [{"field": "body", "current": "…", "version": "9ab0…",
+                "changed_by": "agent:planner", "changed_at": "2026-01-02T15:04:05Z"}]}
+```
+
+To save over it, send the same request with the `version` of the conflict. The
+title and the body have separate versions, and a version counts only when its
+field is in the request. A `PATCH` without `base_versions` writes over whatever
+is stored. The section, checklist and acceptance criteria routes edit the
+stored body in place, so they need no version; each gives the body a new one.
+A name other than `title` or `body` in `base_versions` is 400.
+
 ### Who signs what
 
 No request names its own author. Comments, attachments, approvals, section edits,
@@ -675,10 +754,10 @@ and `automation` are reserved for the daemon's own signatures.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| `GET` | `/settings` | admin | List all host settings (key → JSON value) |
+| `GET` | `/settings` | admin | List all host settings (key → JSON value). With `?versions=1`, `{values: {key: value}, versions: {key: version}}` |
 | `GET` | `/settings/{key}` | admin | Get a single setting |
-| `PUT` | `/settings/{key}` | admin | Set a setting value. Unknown keys are rejected with `400` |
-| `PATCH` | `/settings` | admin (operator) | Set several settings at once, `{key: value, …}`. Every value is validated first and all are written in one transaction, or none. A new `sandbox.priorities` reorders the tasks already waiting for a sandbox |
+| `PUT` | `/settings/{key}` | admin | Set a setting value over whatever is stored. Unknown keys are rejected with `400` |
+| `PATCH` | `/settings` | admin (operator) | Set several settings at once, `{key: value, …}`. Every value is validated first and all are written in one transaction, or none. A new `sandbox.priorities` reorders the tasks already waiting for a sandbox. `base_versions: {key: version}` in the body says which values the save started from: if one of them changed since, nothing is written and the answer is 409 `settings.errors.changed` with `conflicts: [{setting, current, version}]`. A key left out of `base_versions` is written over whatever is stored. Answers 204, or 200 `{versions: {key: version}}` when the body carried `base_versions` |
 
 These are host-level knobs (container caps, eviction windows, poll intervals),
 not per-workspace preferences — one table shared by the whole install.
@@ -718,6 +797,11 @@ status endpoints only expose a masked hint.
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `GET` | `/engines` | admin | List available engines + per-engine key status. `claude-code` (the main engine), `codex` and `opencode` |
+| `GET` | `/engines/versions` | admin | The version of each engine: `engines[]` with `pinned` (what this Thulu release ships), `chosen`, `current`, `latest` (npm), `update_available`, `installing`, `failed_version` + `error`, and `machines[]` with the version each connected machine has and its `update` (`requested`, `running`, `done`, `failed`). `can_change` says whether the caller may change the version agents run |
+| `POST` | `/engines/versions/check` | operator admin | Look up the newest versions now. 429 with `Retry-After` when asked again too soon |
+| `PUT` | `/engines/{engine}/version` | operator admin | Body `{version}` (`x.y.z`, newer than the one this release ships). Answers 202 and installs in the background; the version is used only once it starts. Poll `GET /engines/versions` |
+| `DELETE` | `/engines/{engine}/version` | operator admin | Go back to the version this release ships |
+| `POST` | `/runners/{id}/engines/{engine}/update` | admin | Ask a connected machine to update its own CLI (`claude update`). Answers 202; the machine picks it up within a minute. 409 when it is offline, lacks the engine or its runner is too old |
 | `GET` | `/llm-key` | admin | Key status for the workspace (`?engine=`, `?workspace=`) |
 | `PUT` | `/llm-key` | admin | Store/replace the workspace BYOK key (`?workspace=`) |
 | `DELETE` | `/llm-key` | admin | Remove the workspace BYOK key (`?workspace=`) |
@@ -751,7 +835,7 @@ synchronously and record what it can actually do.
 | `GET` | `/credential-providers` | admin | Provider specs (kinds + form fields) and the credential-backed tool catalog |
 | `GET` | `/credentials` | admin | List the workspace's credentials (state, identity, grants) |
 | `POST` | `/credentials` | admin | Store a credential; validates and introspects it before returning |
-| `GET` | `/credentials/decisions` | admin | Recent authorization outcomes — allows *and* denials |
+| `GET` | `/credentials/decisions` | admin | Authorization outcomes, newest first — allows *and* denials (`?limit=`, `?cursor=`; `?refused=true` leaves only the denials) |
 | `GET` | `/credentials/{id}` | admin | One credential plus its per-tool matrix |
 | `PATCH` | `/credentials/{id}` | admin | Rename and/or rotate the secret (rotating re-validates) |
 | `DELETE` | `/credentials/{id}` | admin | Delete the credential, its grants and its tool policy |
@@ -759,6 +843,11 @@ synchronously and record what it can actually do.
 | `PUT` | `/credentials/{id}/disabled` | admin | Kill switch for the whole credential (keeps grants + policy) |
 | `PUT` | `/credentials/{id}/grants` | admin | Replace which projects/environments can reach it |
 | `PUT` | `/credentials/{id}/tools` | admin | Replace the per-tool policy (which tools it may drive) |
+| `GET` | `/credentials/oauth/servers` | admin | MCP servers that use a credential, with the one each has, plus the `redirect_uri` a hand-registered client must allow |
+| `POST` | `/credentials/oauth/start` | admin | Start an OAuth connection: `{server}` or `{credential_id}`, with `client_id`, `client_secret`, `scope`, `grants` and `return` (`credentials` or `mcps`) optional → `authorize_url`, to open in the same browser within 15 minutes |
+| `POST` | `/credentials/{id}/oauth/disconnect` | admin | Revoke and delete the tokens of an OAuth connection (keeps the credential) |
+| `GET` | `/credentials/oauth/callback` | public | Where the authorization server sends the browser back; answers a redirect to `/credentials/` or `/mcps/` |
+| `GET` | `/credentials/oauth/client` | public | This server's OAuth client document; `404` when it is not reached over https |
 
 ---
 
@@ -779,6 +868,7 @@ synchronously and record what it can actually do.
 |--------|------|------|-------------|
 | `GET` | `/webhooks` | admin | List outbound webhooks |
 | `POST` | `/webhooks` | admin | Create webhook. `400` when the URL is not http(s) or its host resolves to a loopback, private (unless in `OCTOPUS_EGRESS_ALLOW_PRIVATE_CIDRS`), link-local or cloud-metadata address |
+| `GET` | `/webhooks/{id}/deliveries` | admin | Delivery attempts, newest first (`?limit=`, default 50; `?cursor=`) |
 | `POST` | `/webhooks/{id}/test` | admin | Send a test event to the webhook URL |
 | `POST` | `/webhooks/{id}/rotate-secret` | admin | Replace the signing secret; the response carries the new one, shown once |
 | `DELETE` | `/webhooks/{id}` | admin | Delete webhook |
@@ -820,7 +910,7 @@ threshold. The YAML in `spec` is the source of truth — the columns on the row
 | `DELETE` | `/automations/{id}` | admin | Delete the recipe and its history |
 | `PUT` | `/automations/{id}/enabled` | admin | Suspend / resume (`{"enabled": false}`) |
 | `POST` | `/automations/{id}/run` | admin | Fire it by hand, optionally with `{"payload": {...}}` as `trigger.payload` (test data for an event or metric recipe); the concurrency gate still applies |
-| `GET` | `/automations/{id}/runs` | developer | Run history (`?limit=`, default 50) |
+| `GET` | `/automations/{id}/runs` | developer | Run history (`?limit=`, default 50; `?cursor=`) |
 | `GET` | `/automations/{id}/runs/{runId}` | developer | One run with its step-by-step timeline |
 | `POST` | `/automations/{id}/runs/{runId}/cancel` | admin | Stop an in-flight run |
 
@@ -839,7 +929,7 @@ Every id-addressed route answers `404` for an automation in another workspace.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| `GET` | `/audit` | admin | Query audit log (supports `?limit=`, `?before=`, `?kind=`) |
+| `GET` | `/audit` | admin | Query audit log (supports `?limit=`, `?cursor=`, `?kind=`) |
 | `GET` | `/audit/export` | admin | Export the audit log |
 | `GET` | `/audit/verify` | admin of `OCTOPUS_OPERATOR_WORKSPACE` | Recompute the hash chain; answers `ok`, `checked`, `legacy`, `broken_at`, `head` |
 
@@ -869,6 +959,27 @@ via the SSE stream (or by re-fetching messages).
 | `POST` | `/chats/{id}/actions/{actionId}/cancel` | developer | Turn a held request down |
 | `GET` | `/chat-delegation` | viewer | Whether the workspace allows delegated chats (`{"enabled", "ttl_hours"}`) |
 | `PUT` | `/chat-delegation` | owner | `{"enabled": false}` turns them off and ends every delegation in force |
+
+### The workspace assistant
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/assistant` | viewer | The assistant's agent, `status` (`no_agent`, `no_recipient` or `ready`), settings, recipient and its latest 20 `wakes`, newest first. `wakes_more` says whether there are older ones |
+| `GET` | `/assistant/wakes` | viewer | Wake-ups, newest first: `{"wakes": […], "more": true}`. `?before=<wake_id>` sends the ones older than that wake-up; `?limit=` is 20 by default and 100 at most. An id the workspace does not have answers an empty last page |
+| `PUT` | `/assistant` | admin, a person | Replace the settings: recipient, `max_role`, limits, quiet hours, `auto_confirm`. A missing limit goes back to its default |
+| `POST` | `/assistant/wake` | admin, a person | Wake it now, past the daily limit → the wake-up. `409` when it is already in a turn |
+| `GET` | `/assistant/goals` | viewer | Its goals with their tasks and progress, open ones first (`?status=open`, `done` or `dropped`) |
+| `PATCH` | `/assistant/goals/{goal}` | the assistant or an admin | Change the fields sent; `add_task_ids` adds tasks |
+| `PUT` | `/assistant/notes` | the assistant or an admin | Replace its notes: `{"notes": "…"}`, 8000 bytes at most |
+| `GET` | `/assistant/notes` | the assistant | Its notes |
+| `POST` | `/assistant/goals` | the assistant | Create a goal. `409` past 20 open ones |
+| `POST` | `/assistant/wake-at` | the assistant | Schedule its next wake-up: `{in_minutes, reason}`, from 5 minutes to 24 hours ahead |
+| `POST` | `/assistant/messages` | the assistant | Write to its recipient: `{text}`. `409` in the quiet hours, `429` past `msgs_per_hour` |
+| `GET` | `/assistant/messages` | the assistant | Its conversation with its recipient (`?limit=`, 20 by default, 50 at most) |
+| `GET` | `/assistant/chats` | the assistant | The chats where it writes to its recipient |
+
+"The assistant" is the key of a chat between the assistant and its recipient; any
+other caller gets `403`. "A person" is a signed-in session: an API key gets `403`.
 
 ### Personal preferences
 

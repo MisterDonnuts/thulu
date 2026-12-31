@@ -1,5 +1,3 @@
-# Apply instead of allow-dns-and-public-https (tenant-namespace.template.yaml), and only once the
-# LLM gateway is deployed.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

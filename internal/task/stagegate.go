@@ -51,7 +51,6 @@ func (v GateVerdict) Labels() string {
 	return strings.Join(labels, ", ")
 }
 
-// A target off this board counts as forward, or moving to another board would skip the gate.
 func isForward(from, to types.StageInfo, toKnown bool) bool {
 	if !toKnown || to.Virtual {
 		return true
@@ -96,8 +95,6 @@ func (s *Store) StageExitCheck(ctx context.Context, t *Task, from, to Stage, cau
 	return pass, nil
 }
 
-// Already-opened approvals of jumped stages hold the move, or stepping back then jumping forward
-// skips their gate. Requirements a jumped stage never opened do not hold.
 func jumpedOver(reg stagepkg.Registry, from, to types.StageInfo, toKnown bool) map[Stage]bool {
 	out := map[Stage]bool{}
 	stages := reg.List()
@@ -170,8 +167,6 @@ func (s *Store) stageEntered(ctx context.Context, t *Task) {
 	logx.Warn(err, "task.approvals.log.ensure", "task", t.ID)
 }
 
-// Two decisions landing together both see the gate open; only the caller that wins this UPDATE may
-// move the task.
 func (s *Store) claimAwaitingApproval(ctx context.Context, taskID string) bool {
 	res, err := s.db.ExecContext(ctx, s.rb(`UPDATE tasks SET status = ? WHERE id = ? AND status = ?`),
 		string(StatusIdle), taskID, string(StatusAwaitingApproval))
@@ -189,7 +184,6 @@ func (d *Dispatcher) holdForApprovals(ctx context.Context, t *Task, taskID strin
 	}
 	v, err := d.store.StageExitGate(ctx, t, from, to, GateAutoAdvance)
 	if err != nil {
-		// Fail closed: unreadable approvals park the task instead of opening the gate.
 		logx.Warn(err, "task.approvals.log.gate", "task", taskID)
 		d.setStatus(ctx, taskID, StatusAwaitingApproval)
 		return true
@@ -390,7 +384,6 @@ func (d *Dispatcher) deliverLateChanges(ctx context.Context, taskID, instance st
 	return d.applyChangesRequested(ctx, t, late, settle)
 }
 
-// Must match the instance id format "<agent>-task-<task>-<stage>-<unixms>" built at launch.
 func instanceStartedAt(instance string) time.Time {
 	i := strings.LastIndex(instance, "-")
 	if i < 0 {

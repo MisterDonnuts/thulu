@@ -1,6 +1,3 @@
-// codeBlockHTML() must match CodeBlock.astro. The Copy button must not carry the value: a secret
-// cleared from the page must not survive in an attribute.
-
 import { t } from "../../i18n";
 import { chordText, MOD_KEY } from "../shortcuts";
 import { attrsHTML, esc, type Attrs } from "./dom";
@@ -81,17 +78,19 @@ export function codeBlockHTML(o: CodeBlockOptions = {}): string {
 
 export const COPY_FEEDBACK_MS = 2000;
 
-// The Clipboard API exists only on a secure origin; a daemon reached over plain http on a LAN needs
-// the execCommand fallback.
 export async function copyText(text: string): Promise<boolean> {
   if (window.isSecureContext) {
     try {
       await navigator.clipboard.writeText(text);
       return true;
     } catch {
-      // Denied or out of focus: try execCommand below.
+      return copyBySelection(text);
     }
   }
+  return copyBySelection(text);
+}
+
+function copyBySelection(text: string): boolean {
   const area = document.createElement("textarea");
   area.value = text;
   area.setAttribute("readonly", "");
@@ -142,7 +141,6 @@ export async function copyCodeBlock(btn: HTMLButtonElement): Promise<boolean> {
 
 const bound = new WeakSet<Document | HTMLElement>();
 
-// Layout.astro binds the document once; pages without Layout (login) must call this themselves.
 export function bindCodeCopy(root: Document | HTMLElement = document): void {
   if (bound.has(root)) return;
   bound.add(root);

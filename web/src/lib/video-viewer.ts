@@ -1,9 +1,9 @@
 import { t } from "../i18n";
 import { clockLabel } from "./evidence-view";
 import { buttonHTML } from "./ui/button";
-import { attrsHTML, esc } from "./ui/dom";
-import { icoSvg } from "./ui/icon";
 import { bindModal, modalEl } from "./ui/modal";
+import { markRunStep, runStepsHTML } from "./ui/run-steps";
+import { videoFrameMarkup } from "./ui/video";
 
 export interface VideoChapter {
   start: number;
@@ -15,7 +15,6 @@ export interface VideoFrameOptions {
   title: string;
   cls?: string;
   video?: Record<string, string | boolean | undefined>;
-  // <track> elements, inserted as raw HTML: callers escape them.
   tracksHTML?: string;
   play?: boolean;
   attrs?: Record<string, string | boolean | undefined>;
@@ -26,31 +25,22 @@ export function videoFrameHTML(o: VideoFrameOptions): string {
   installVideoViewer();
   const title = o.title.trim() || t("lib.video_viewer.untitled");
   const label = t("lib.video_viewer.expand_named", { name: title });
-  const btn = {
-    type: "button",
-    class: ["vv-frame", o.cls].filter(Boolean).join(" "),
-    "data-vv": o.delegated === false ? undefined : "",
-    "data-vv-title": title,
-    "aria-label": label,
-    title: label,
-    ...o.attrs,
-  };
-  const video = {
-    preload: "metadata",
-    playsinline: true,
-    tabindex: "-1",
-    ...o.video,
+  return videoFrameMarkup({
     src: o.src,
-  };
-  const play =
-    o.play === false
-      ? ""
-      : `<span class="vv-play" aria-hidden="true">${icoSvg("play", { size: "lg" })}</span>`;
-  const expand = `<span class="vv-expand" aria-hidden="true">${icoSvg("maximize", { size: "sm" })}<span>${esc(t("lib.video_viewer.expand"))}</span></span>`;
-  return `<button${attrsHTML(btn)}><video${attrsHTML(video)}>${o.tracksHTML ?? ""}</video>${play}${expand}</button>`;
+    label,
+    hint: t("lib.video_viewer.expand"),
+    cls: o.cls,
+    play: o.play,
+    video: o.video,
+    tracksHTML: o.tracksHTML,
+    attrs: {
+      "data-vv": o.delegated === false ? undefined : "",
+      "data-vv-title": title,
+      ...o.attrs,
+    },
+  });
 }
 
-// The 0.001 s slack covers currentTime reading a seek back a fraction early.
 export function chapterAt(chapters: readonly VideoChapter[], sec: number): number {
   let at = -1;
   chapters.forEach((c, i) => {
@@ -98,7 +88,7 @@ interface ViewerDom {
   count: HTMLElement;
   prev: HTMLButtonElement;
   next: HTMLButtonElement;
-  steps: HTMLOListElement;
+  steps: HTMLElement;
   modal: ReturnType<typeof bindModal>;
 }
 
@@ -138,7 +128,7 @@ function viewerDom(): ViewerDom {
     headHTML: `<span class="vv-count" data-vv-count></span>${nav("prev")}${nav("next")}`,
     bodyHTML:
       `<div class="vv-stage"><video class="vv-video" controls playsinline preload="auto" tabindex="0"></video></div>` +
-      `<ol class="vv-steps" data-vv-steps aria-label="${esc(t("lib.video_viewer.steps"))}" hidden></ol>`,
+      `<div class="vv-steps" data-vv-steps hidden></div>`,
   });
   overlay.classList.add("vv-overlay");
   const q = <T extends HTMLElement>(sel: string): T => {
@@ -156,7 +146,7 @@ function viewerDom(): ViewerDom {
     count: q("[data-vv-count]"),
     prev: q<HTMLButtonElement>('[data-vv-nav="prev"]'),
     next: q<HTMLButtonElement>('[data-vv-nav="next"]'),
-    steps: q<HTMLOListElement>("[data-vv-steps]"),
+    steps: q("[data-vv-steps]"),
     modal,
   };
   overlay.addEventListener("click", (e) => {
@@ -215,7 +205,7 @@ function handBack(d: ViewerDom, s: ViewerState) {
     try {
       src.currentTime = time;
     } catch {
-      // Without metadata the video takes the time when it loads.
+      return;
     }
   }
 }
@@ -247,23 +237,25 @@ function renderChapters(d: ViewerDom, chapters: VideoChapter[]) {
   if (state) state.chapters = chapters;
   d.steps.hidden = chapters.length === 0;
   d.body.classList.toggle("vv-has-steps", chapters.length > 0);
-  d.steps.innerHTML = chapters
-    .map((c, i) => {
+  d.steps.innerHTML = runStepsHTML(
+    chapters.map((c, i) => {
       const clock = clockLabel(c.start);
-      return `<li><button${attrsHTML({
-        type: "button",
-        class: "vv-step",
-        "data-vv-at": String(c.start),
-        "data-vv-i": String(i),
-        "aria-label": t("lib.video_viewer.seek_to", { at: clock, step: c.title }),
-      })}><span class="vv-step-t">${esc(clock)}</span><span class="vv-step-l">${esc(c.title)}</span></button></li>`;
-    })
-    .join("");
+      return {
+        lead: clock,
+        label: c.title,
+        attrs: {
+          "data-vv-at": String(c.start),
+          "data-vv-i": String(i),
+          "aria-label": t("lib.video_viewer.seek_to", { at: clock, step: c.title }),
+        },
+      };
+    }),
+    { timed: true, size: "sm", label: t("lib.video_viewer.steps") },
+  );
   if (state) state.current = -1;
   paintCurrent();
 }
 
-// Scrolls the list by hand: scrollIntoView would also scroll the page behind the modal.
 function paintCurrent() {
   const d = dom;
   const s = state;
@@ -273,14 +265,13 @@ function paintCurrent() {
   s.current = i;
   for (const b of d.steps.querySelectorAll<HTMLElement>("[data-vv-i]")) {
     const on = Number(b.dataset.vvI) === i;
-    b.classList.toggle("vv-step-on", on);
+    markRunStep(b, on);
     if (on) {
-      b.setAttribute("aria-current", "step");
       const list = d.steps;
       const top = b.offsetTop - list.offsetTop;
       if (top < list.scrollTop || top + b.offsetHeight > list.scrollTop + list.clientHeight)
         list.scrollTop = Math.max(0, top - list.clientHeight / 3);
-    } else b.removeAttribute("aria-current");
+    }
   }
 }
 
@@ -296,18 +287,16 @@ function loadTracks(d: ViewerDom, source: HTMLVideoElement | null, wantChapters:
       if (state?.src !== src) return;
       renderChapters(d, chaptersFromCues(track?.cues));
     });
-    // A track that is not showing never loads its cues.
     if (track?.mode === "disabled") track.mode = "hidden";
   });
 }
 
-// play() rejects without a user gesture on some browsers and is missing in test DOMs.
 function playQuietly(v: HTMLVideoElement) {
   try {
     const p = v.play() as Promise<void> | undefined;
     p?.catch(() => undefined);
   } catch {
-    // Not playing is fine: the controls are there.
+    return;
   }
 }
 
@@ -352,7 +341,6 @@ export function openVideoViewer(o: OpenVideoOptions): void {
   if (!wasOpen) {
     lockScroll(true);
     d.modal.open();
-    // After openModal's own focus, so Space and the arrows drive playback.
     requestAnimationFrame(() => {
       if (state) d.video.focus({ preventScroll: true });
     });
@@ -423,8 +411,6 @@ export function installVideoViewer(): void {
     e.preventDefault();
     openVideoFrame(frame);
   });
-  // Capture phase: Escape must close the viewer before the page cascade closes the task drawer
-  // behind it.
   document.addEventListener(
     "keydown",
     (e) => {

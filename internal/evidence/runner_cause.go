@@ -17,7 +17,6 @@ const (
 	causeArgPlaceholder = "\x00"
 )
 
-// Matched against stored errors, which CloseBatch writes in i18n.SourceLocale.
 var causePrefixes = []struct {
 	cause, key, arg string
 }{

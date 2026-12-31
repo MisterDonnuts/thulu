@@ -68,7 +68,6 @@ var (
 		Help:      i18n.Log("metrics.help.cost_usd_total"),
 	}, []string{"model"})
 
-	// Labeled by result only: an environment_id label would be unbounded cardinality.
 	EnvMetricsPollsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Namespace: "octopus",
 		Name:      "env_metrics_polls_total",
@@ -81,8 +80,6 @@ var (
 		Help:      i18n.Log("metrics.help.auth_events_total"),
 	}, []string{"kind", "result"})
 
-	// Deliberately unlabeled: streams and topics are per-user and per-run, so any label would be
-	// unbounded cardinality.
 	EventHubStreams = prometheus.NewGauge(prometheus.GaugeOpts{
 		Namespace: "octopus",
 		Name:      "event_hub_streams",
@@ -100,8 +97,6 @@ var (
 	})
 )
 
-// Every api.New calls Init and api tests build servers in parallel; swapping the registry under a
-// recording request is a data race.
 var initOnce sync.Once
 
 func Init() {
@@ -200,8 +195,6 @@ func (sw *statusWriter) Write(b []byte) (int, error) {
 	return sw.ResponseWriter.Write(b)
 }
 
-// SSE handlers downstream assert w.(http.Flusher); without this method they fail on the wrapper and
-// 500.
 func (sw *statusWriter) Flush() {
 	if f, ok := sw.ResponseWriter.(http.Flusher); ok {
 		f.Flush()

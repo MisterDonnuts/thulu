@@ -1,8 +1,15 @@
-// Every /tests/ URL is built and read here. No DOM and no imports: the tasks page imports
-// routeURL() for its links into Tests.
-
-export type TabId = "summary" | "library" | "collections" | "review" | "runs" | "envs";
-export const TAB_ORDER: TabId[] = ["summary", "library", "collections", "review", "runs", "envs"];
+export type TabId =
+  "summary" | "library" | "collections" | "review" | "flows" | "map" | "runs" | "envs";
+export const TAB_ORDER: TabId[] = [
+  "summary",
+  "library",
+  "collections",
+  "review",
+  "flows",
+  "map",
+  "runs",
+  "envs",
+];
 
 export type ViewId = "" | "case" | "new";
 
@@ -26,6 +33,8 @@ export const TAB_PARAMS: Record<TabId, readonly string[]> = {
   library: ["filter", "q"],
   collections: ["open"],
   review: ["candidate"],
+  flows: [],
+  map: ["environment", "account", "screen"],
   runs: ["where", "collection_id", "environment_id"],
   envs: ["env"],
 };
@@ -69,7 +78,6 @@ export function parseCaseHash(hash: string): { key: string; runId: string } | nu
   return { key, runId: slash < 0 ? "" : decode(rest.slice(slash + 1)) };
 }
 
-// Older investigation tasks link with #caso-KEY; read it as #case-KEY.
 function caseFromHash(hash: string): { key: string; runId: string } | null {
   const h = hash.startsWith(CASO) ? `#case-${hash.slice(CASO.length)}` : hash;
   return parseCaseHash(h);

@@ -47,7 +47,6 @@ export function backupStale(b: BackupStatus, now: Date = new Date()): boolean {
 
 export function backupHTML(b: BackupStatus, now: Date = new Date()): string {
   if (!b.found) {
-    // Catalog text is trusted HTML (it carries <code>); never interpolate untrusted values into it.
     return emptyRowHTML(undefined, { as: "div", html: t("lib.backups.none_html") });
   }
   const off = offsiteLine(b);

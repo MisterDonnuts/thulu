@@ -172,6 +172,16 @@
 .chart-panel-full {
   grid-column: 1 / -1;
 }
+.panel .chart-panels {
+  gap: var(--s-5) var(--s-6);
+}
+.panel .chart-panels > .panel-sm {
+  border: 0;
+  border-radius: 0;
+}
+.panel .chart-panels > .panel-sm > :is(.panel-head, .panel-body) {
+  padding-inline: 0;
+}
 
 .chart-key {
   flex: none;
@@ -179,6 +189,7 @@
   width: var(--chart-key-w);
   height: var(--chart-key-line);
   border-radius: calc(var(--chart-key-line) / 2);
+  background: var(--key-color);
 }
 .chart-key-square {
   width: var(--chart-key-square);

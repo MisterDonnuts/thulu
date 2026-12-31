@@ -10,13 +10,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Introspect must never mutate anything at the provider and must never return the secret it was
-// given.
 type Provider interface {
 	Spec() ProviderSpec
 
-	// An error means the call could not be made; a credential the provider rejected returns
-	// StateInvalid with a nil error.
 	Introspect(ctx context.Context, kind string, payload map[string]string, want []string) (Introspection, error)
 }
 
@@ -122,8 +118,6 @@ func (r *Registry) ValidatePayload(provider, kind string, payload map[string]str
 
 const introspectTimeout = 15 * time.Second
 
-// Every URL is a compile-time default or an operator env override; no part may come from user input
-// (SSRF).
 var httpClient = &http.Client{Timeout: introspectTimeout}
 
 func wantForProvider(provider string, want []string) []string {

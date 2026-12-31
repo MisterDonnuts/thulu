@@ -64,8 +64,6 @@ func (h *Handler) handleRotateAPIKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	grant, rerr := rotationGrant(old, ws, callerRole, callerPermissions(r))
-	// A key-initiated rotation never outlives the calling key (same rule as mint), shortened
-	// instead of refused.
 	if parent := apiKeyExpiry(ctx); rerr == nil && parent != nil &&
 		(grant.ExpiresIn == 0 || grant.ExpiresIn > time.Until(*parent)) {
 		rerr = capToParentExpiry(&grant, false, parent)
@@ -118,8 +116,6 @@ func (h *Handler) handleRotateAPIKey(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Always UTC; internal/api's audit values re-render this layout in the reader's language, so change
-// both together.
 const AuditTimeLayout = "2006-01-02 15:04 UTC" //i18n:ignore a time layout
 
 func rotationMigrations() []migrate.Migration {
@@ -146,8 +142,6 @@ func (h *Handler) rotatableKey(ctx context.Context, id, ws string, now time.Time
 		return nil, http.StatusInternalServerError, apperr.Internal("auth.errors.internal")
 	}
 	if old == nil || old.ScopeTaskID != "" || old.ScopeChatID != "" || old.ScopeAgent != "" {
-		// A run's key is minted and revoked by its run; rotating it would hand out a credential
-		// nobody asked for.
 		return nil, http.StatusNotFound, apperr.NotFound("auth.errors.api_key_not_found")
 	}
 	if old.RevokedAt != nil || (old.ExpiresAt != nil && !old.ExpiresAt.After(now)) {

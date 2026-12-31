@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Holds the worker OAuth token so the agent never does; engine-run.sh drops it before the engine.
-// Never write to stdout: it is the engine's stream. The socket relies on engine-run.sh's 0700 dir.
 
 "use strict";
 
@@ -33,8 +31,6 @@ function tail(s, n) {
 
 function serve(socket, env = process.env) {
   let active = 0;
-  // The client half-closes after its request; without allowHalfOpen the server closes its side
-  // before the answer is ready.
   const server = net.createServer({ allowHalfOpen: true }, (conn) => {
     let size = 0;
     const chunks = [];
@@ -81,7 +77,6 @@ function serve(socket, env = process.env) {
   });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
-    // umask so the socket is 0600 from creation, with no window where it is wider.
     const mask = process.umask(0o177);
     server.listen(socket, () => {
       process.umask(mask);
@@ -101,7 +96,6 @@ function main() {
     try {
       fs.rmSync(socket, { force: true });
     } catch {
-      // Gone already.
     }
   };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) {

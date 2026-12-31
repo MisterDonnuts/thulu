@@ -1,6 +1,3 @@
-// No browser imports: KbdHelp.astro renders globalRows() at build time.
-// lib/keyboard.ts acts on GO_TARGETS; keep globalRows() in sync with it.
-
 import { t } from "../i18n";
 
 export type KbdRow = { keys: string[]; label: string } | { sep: string };
@@ -56,8 +53,6 @@ const ARIA_NAMES: Readonly<Record<string, string>> = {
   "↓": "ArrowDown",
 };
 
-// A space separates alternatives in aria-keyshortcuts, so a sequence ("G T") gets undefined.
-// ⌘ maps to both Meta and Control because the handlers accept both.
 export function ariaKeyShortcuts(keys: string | string[] | undefined): string | undefined {
   const list = typeof keys === "string" ? hintKeys(keys) : (keys ?? []);
   if (!list.length || list.some((k) => !k || /\s/.test(k))) return undefined;

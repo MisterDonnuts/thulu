@@ -20,12 +20,15 @@ interface Props {
   size?: PanelSize;
   tone?: PanelTone;
   pick?: boolean;
+  footSticky?: boolean;
+  raised?: boolean;
   flush?: boolean;
   pad?: PanelPad;
   tag?: PanelTag;
   class?: string;
   bodyClass?: string;
   bodyAttrs?: Record<string, unknown>;
+  footAttrs?: Record<string, unknown>;
   [key: string]: unknown;
 }
 const {
@@ -36,24 +39,27 @@ const {
   size = "md",
   tone = "neutral",
   pick = false,
+  footSticky = false,
+  raised = false,
   flush = false,
   pad = "sm",
   tag = "section",
   class: extra,
   bodyClass,
   bodyAttrs = {},
+  footAttrs,
   ...rest
 }: Props = Astro.props;
 const Tag = panelTag(tag);
 const Heading = panelHeading(as);
-const cls = panelClasses({ size, tone, pick, cls: extra });
+const cls = panelClasses({ size, tone, pick, footSticky, raised, cls: extra });
 const bodyCls = panelBodyClasses({ flush, pad, size, cls: bodyClass });
 const hasTitle = Boolean(title) || Astro.slots.has("title");
 const hasStatus = Astro.slots.has("status");
 const hasAside = Astro.slots.has("aside");
 const hasActions = Astro.slots.has("actions");
 const hasHead = hasTitle || hasStatus || hasAside || hasActions || Astro.slots.has("head");
-const hasFoot = Astro.slots.has("foot");
+const hasFoot = Boolean(footAttrs) || Astro.slots.has("foot");
 ---
 
 <Tag class={cls} {...rest}>
@@ -90,7 +96,7 @@ const hasFoot = Astro.slots.has("foot");
   </div>
   {
     hasFoot && (
-      <div class="panel-foot">
+      <div class="panel-foot" {...footAttrs}>
         <slot name="foot" />
       </div>
     )

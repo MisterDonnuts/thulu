@@ -1,4 +1,3 @@
-// Imports only the standard library: both the daemon and the CLI import it.
 package kept
 
 import (
@@ -25,11 +24,8 @@ var (
 	snapshotRe = regexp.MustCompile(`^octopus_[0-9_]+\.(sql|tar\.gz)$`)
 )
 
-// Snapshot names end up in a command operators copy and run; accept nothing but what the pre-update
-// backup writes.
 func ValidSnapshot(name string) bool { return snapshotRe.MatchString(name) }
 
-// Minimum 2: the running version plus the previous one is what makes going back possible.
 func Keep(getenv func(string) string) int {
 	n, err := strconv.Atoi(strings.TrimSpace(getenv(EnvKeep)))
 	if err != nil {

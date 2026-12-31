@@ -28,7 +28,6 @@ func SessionsRootBeside(runsDir string) string {
 	return filepath.Join(filepath.Dir(filepath.Clean(runsDir)), sessionsDirName)
 }
 
-// Path-element charset; a leading dot is refused so no element is ".", ".." or hidden.
 var sessionNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
 func ValidSessionName(s string) bool {

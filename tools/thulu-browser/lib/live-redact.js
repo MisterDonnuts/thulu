@@ -20,10 +20,6 @@ function applyRedaction(selectors) {
   if (!put()) document.addEventListener("DOMContentLoaded", put, { once: true });
 }
 
-/**
- * @param {import('playwright').Page} page
- * @param {string[]} css  extra selectors (a take's redact_css)
- */
 export async function installLiveRedaction(page, css = []) {
   const prev = installed.get(page);
   const selectors = [...new Set([...LIVE_REDACT_BASE, ...(prev ?? []), ...css.filter(Boolean)])];
@@ -35,4 +31,8 @@ export async function installLiveRedaction(page, css = []) {
 
 export async function markSecretField(locatorOrHandle) {
   await locatorOrHandle.evaluate((el) => el.setAttribute("data-thulu-secret", "1")).catch(() => {});
+}
+
+export async function isPasswordField(locatorOrHandle) {
+  return locatorOrHandle.evaluate((el) => el instanceof HTMLInputElement && el.type === "password").catch(() => false);
 }

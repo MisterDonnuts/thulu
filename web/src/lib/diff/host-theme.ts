@@ -1,8 +1,3 @@
-// Stands in for @pierre/diffs' utils/hostTheme.js (astro.config.mjs points the library's import
-// here): the original appends a <style> to each shadow root, which the daemon's CSP refuses. This
-// hands the library a detached node backed by an adopted constructable sheet. FileDiff only uses
-// textContent, parentNode and remove(), so that is all the node implements.
-
 export class AdoptedThemeStyle {
   readonly sheet = new CSSStyleSheet();
   private text = "";

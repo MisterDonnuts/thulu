@@ -68,8 +68,6 @@ export function inflightMentions(events: MentionEvent[]): InflightMention[] {
   return [...started].filter(([inst]) => !finished.has(inst)).map(([, m]) => m);
 }
 
-// The daemon's note that a thread went to the agent. Keep in step with threadAppliedKey in
-// internal/api/handle_threads.go.
 export const THREAD_SENT_KEY = "api.threads.comments.applied";
 
 export function sentToAgent(th: { replies: ReadonlyArray<{ key?: string }> }): boolean {

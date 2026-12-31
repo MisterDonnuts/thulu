@@ -25,8 +25,6 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
     steps:
-      # `thulu update` trusts only this file on main (release.PreviewIdentity); from another ref
-      # the signature would be untrusted.
       - name: Refuse to run from anywhere but main
         env:
           REF: ${{ github.ref }}
@@ -36,8 +34,6 @@ jobs:
             exit 1
           fi
 
-      # Only a branch of this repository: refs/pull/*, tags and other refs would put code nobody
-      # pushed here under the preview signature.
       - name: Check that the branch exists here
         env:
           BRANCH: ${{ inputs.branch }}
@@ -113,7 +109,6 @@ jobs:
     outputs:
       ref: ${{ steps.image.outputs.image }}@${{ steps.image.outputs.digest }}
 
-  # Same list as octopus-release.yml and RELEASE_IMAGES in the Makefile.
   images:
     name: Image ${{ matrix.name }}
     needs: [meta, image-base]
@@ -220,7 +215,7 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
-          cache: false   # a branch must not write the cache main and tags restore
+          cache: false
 
       - name: Build
         env:
@@ -236,8 +231,6 @@ jobs:
             -o "dist/${BINARY}" \
             .
 
-      # The bundle embeds the branch's deploy files, so it is built from the branch, here, in a
-      # job that can write nothing.
       - name: Deploy bundle
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
         env:
@@ -261,8 +254,7 @@ jobs:
       ref: ${{ steps.push.outputs.ref }}
       digest: ${{ steps.push.outputs.digest }}
     steps:
-      # The workflow's own code (actions, Makefile) comes from main at dispatch; the branch only
-      # goes into src/, where nothing but docker build and helm package read it.
+      # Never run anything from src/ here: it is branch code. Actions and the Makefile come from main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -306,14 +298,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write      # keyless signature over the manifest
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      # Read as data only: the migrations lock and releases/<version>.json.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.meta.outputs.sha }}
@@ -381,13 +372,12 @@ jobs:
             dist/octopus-release.json
             dist/octopus-release.json.sigstore.json
 
-  # Runs no code from the repository: only this job can write releases.
   publish:
     name: Publish preview
     needs: [meta, manifest]
     runs-on: ubuntu-latest
     permissions:
-      contents: write      # the preview's GitHub prerelease
+      contents: write
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:

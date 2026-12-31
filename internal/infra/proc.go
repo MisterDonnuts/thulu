@@ -13,8 +13,6 @@ type procFS struct {
 	root string
 }
 
-// os.Root keeps reads inside OCTOPUS_INFRA_PROC_ROOT, symlinks included; /proc/net -> self/net
-// stays inside and still resolves.
 func (p procFS) read(name string) ([]byte, error) {
 	r, err := os.OpenRoot(p.root)
 	if err != nil {
@@ -49,8 +47,6 @@ func parseStat(b []byte) (cpuTimes, bool) {
 			}
 			v[i] = n
 		}
-		// user nice system idle iowait irq softirq steal; guest columns are skipped because user
-		// and nice already count them.
 		var t cpuTimes
 		for _, x := range v {
 			t.total += x
@@ -73,7 +69,6 @@ func cpuPercent(prev, cur cpuTimes) float64 {
 	return clampPct((dt - di) / dt * 100)
 }
 
-// Kernels before 3.14 have no MemAvailable.
 func parseMeminfo(b []byte) (Memory, bool) {
 	kv := map[string]uint64{}
 	sc := bufio.NewScanner(bytes.NewReader(b))
@@ -152,8 +147,6 @@ type cpuInfo struct {
 	threads int
 }
 
-// Some VMs and ARM kernels list no physical id/core id: fall back to "cpu cores" per package, then
-// to threads.
 func parseCPUInfo(b []byte) cpuInfo {
 	var (
 		ci       cpuInfo
@@ -225,8 +218,6 @@ func parseNetDev(b []byte) map[string]netCounters {
 	return out
 }
 
-// These interfaces relay bytes the uplink already counted; summing them would double every byte a
-// container sends.
 var virtualIfacePrefixes = []string{
 	"lo", "veth", "docker", "br-", "cni", "flannel", "cali", "vxlan", "kube-",
 	"tunl", "virbr", "tap", "kata", "cilium", "weave", "dummy",

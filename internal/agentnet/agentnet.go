@@ -18,12 +18,9 @@ import (
 const (
 	EnvNetwork      = "OCTOPUS_AGENT_NETWORK"
 	EnvNetworkAlias = "OCTOPUS_DOCKER_NETWORK"
-	// Only applied at creation: an existing network keeps its interface.
-	EnvBridge = "OCTOPUS_DOCKER_NETWORK_BRIDGE"
-	EnvPeers  = "OCTOPUS_DOCKER_NETWORK_PEERS"
-	// Native Linux engines need this to reach the daemon; Docker Desktop and Colima already resolve the
-	// name to the real host, which this would override.
-	EnvHostGateway = "OCTOPUS_AGENT_HOST_GATEWAY"
+	EnvBridge       = "OCTOPUS_DOCKER_NETWORK_BRIDGE"
+	EnvPeers        = "OCTOPUS_DOCKER_NETWORK_PEERS"
+	EnvHostGateway  = "OCTOPUS_AGENT_HOST_GATEWAY"
 )
 
 const (
@@ -128,7 +125,6 @@ func ensure(ctx context.Context, api API, name, bridge string) error {
 		opts.Options = map[string]string{"com.docker.network.bridge.name": bridge}
 	}
 	if _, err := api.NetworkCreate(ctx, name, opts); err != nil {
-		// A concurrent launch may have won the race.
 		if _, ierr := api.NetworkInspect(ctx, name, network.InspectOptions{}); ierr == nil {
 			return nil
 		}
@@ -168,7 +164,6 @@ func ConnectPeers(ctx context.Context, api API, networkName string) error {
 	return firstErr
 }
 
-// Docker reports an existing endpoint as a plain 403/500 with this text, not a typed error.
 func isAlreadyConnected(err error) bool {
 	msg := strings.ToLower(err.Error())
 	//i18n:ignore matches the Docker engine's error text, not a message

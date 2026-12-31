@@ -136,8 +136,6 @@ const customMetricCols = `id, environment_id, service, name, kind, unit, display
 	description, labels, label_limit, status, approved_by, first_seen, last_seen,
 	created_at, updated_at`
 
-// Sorted, so one label set always yields one row key. The ingest cardinality budget compares
-// against these keys and must use this function.
 func CanonicalLabels(labels map[string]string) string {
 	if len(labels) == 0 {
 		return "{}"
@@ -546,7 +544,6 @@ func scanCustomMetric(r customMetricScanner) (*Metric, error) {
 	}
 	m.Labels = []string{}
 	if lbl != "" && lbl != "[]" {
-		// Some rows store labels as "null"; the API promises a list.
 		if err := json.Unmarshal([]byte(lbl), &m.Labels); err != nil || m.Labels == nil {
 			m.Labels = []string{}
 		}

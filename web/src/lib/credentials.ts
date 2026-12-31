@@ -1,10 +1,11 @@
 import { t } from "../i18n";
 import { api } from "./api";
 import {
-  attrsHTML,
   esc,
   fieldControlAttrs,
   fieldHTML,
+  inputHTML,
+  textareaHTML,
   type TableColumn,
   type TableLook,
 } from "./ui";
@@ -89,17 +90,6 @@ export function credentialColumns(): TableColumn[] {
   ];
 }
 
-export function decisionColumns(): TableColumn[] {
-  return [
-    { label: t("credentials.columns.when"), width: "shrink", cls: "d-when" },
-    { label: t("credentials.columns.verdict"), width: "shrink" },
-    { label: t("credentials.columns.tool"), mono: true },
-    { label: t("credentials.columns.credential") },
-    { label: t("credentials.columns.task") },
-    { label: t("credentials.columns.reason"), cls: "dec-reason" },
-  ];
-}
-
 export function installColumns(): TableColumn[] {
   return [
     { label: t("credentials.columns.organization"), width: "fill" },
@@ -148,15 +138,18 @@ export function fieldInputs(kind: KindSpec | undefined, idPrefix: string): strin
   return (kind?.fields ?? [])
     .map((f) => {
       const id = `${idPrefix}${f.name}`;
-      const attrs = attrsHTML({
+      const attrs = {
         id,
         placeholder: f.placeholder ?? "",
         spellcheck: "false",
         ...fieldControlAttrs({ for: id, help: Boolean(f.help) }),
-      });
+      };
       const control = f.multiline
-        ? `<textarea class="mono" rows="4"${attrs}></textarea>`
-        : `<input type="${f.secret ? "password" : "text"}" autocomplete="off"${attrs}>`;
+        ? textareaHTML({ mono: true, attrs: { ...attrs, rows: 4 } })
+        : inputHTML({
+            type: f.secret ? "password" : "text",
+            attrs: { autocomplete: "off", ...attrs },
+          });
       return fieldHTML({
         label: f.label,
         for: id,
@@ -179,8 +172,6 @@ export function readPayload(kind: KindSpec | undefined, idPrefix: string): Recor
   return out;
 }
 
-// Call when closing a form: a password left in a hidden modal stays in the DOM for the rest of the
-// session.
 export function clearFields(host: HTMLElement): void {
   host.innerHTML = "";
 }
@@ -197,15 +188,11 @@ export function createCredential(input: CreateInput): Promise<Credential> {
   return api.post<Credential>("/credentials", input);
 }
 
-// Code the daemon stores in introspect_error when the provider was unreachable; must match the
-// daemon's value.
 export const PROVIDER_UNREACHABLE = "provider_unreachable";
 
 export function checkUnanswered(c: Credential): boolean {
   if (!c.introspect_error) return false;
   if (c.introspect_error === PROVIDER_UNREACHABLE) return true;
-  // Older daemons stored their own sentence instead of the code; with no valid/invalid verdict it
-  // means the check did not run.
   return c.state !== "valid" && c.state !== "invalid";
 }
 
@@ -240,8 +227,6 @@ export function checkSummary(c: Credential, providerLabel = c.provider): string 
       : t("lib.credentials.check.rejected", { name: c.name, provider: providerLabel });
   }
   const caps = c.capabilities?.length ?? 0;
-  // Zero discovered capabilities means the key is treated as unrestricted, so never say "0
-  // permissions".
   if (c.identity) {
     return caps
       ? t("lib.credentials.check.validated_as_caps", {
@@ -317,7 +302,6 @@ export function reachableByGitHub(origin: string): boolean {
 }
 
 export const OAUTH_PROVIDER = "oauth-connection";
-// Must match the introspect_error codes the daemon stores for OAuth connections.
 export const OAUTH_RECONNECT_REQUIRED = "oauth_reconnect_required";
 export const OAUTH_DISCONNECTED = "oauth_disconnected";
 
@@ -357,8 +341,6 @@ export interface StartOAuthInput {
   return?: "credentials" | "mcps";
 }
 
-// The daemon sets a cookie the callback checks, so the flow must finish in the browser that started
-// it.
 export async function startOAuth(input: StartOAuthInput): Promise<void> {
   const r = await api.post<{ authorize_url: string }>("/credentials/oauth/start", input);
   window.location.assign(r.authorize_url);

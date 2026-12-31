@@ -52,8 +52,6 @@ func (s *Server) handleAddTaskDependency(w http.ResponseWriter, r *http.Request)
 		writeErrKey(w, r, http.StatusBadRequest, "api.tasks.errors.depends_on_required")
 		return
 	}
-	// The upstream task must be visible too, or a dependency edge becomes an existence probe into
-	// another workspace.
 	if _, ok := s.taskForCaller(w, r, body.DependsOnTaskID); !ok {
 		return
 	}
@@ -65,8 +63,6 @@ func (s *Server) handleAddTaskDependency(w http.ResponseWriter, r *http.Request)
 		writeErrKey(w, r, http.StatusBadRequest, "api.tasks.errors.dep_kind_invalid")
 		return
 	}
-	// The worktree already exists, created from a main without the blocker's work; soft deps gate
-	// nothing.
 	if info, _ := s.stagesFor(t).Get(t.Stage); kind == task.DepHard && !info.Initial {
 		initial, _ := s.stagesFor(t).Get(s.stagesFor(t).Initial())
 		writeJSON(w, http.StatusConflict, keyedRefusal(r.Context(), map[string]any{
@@ -102,8 +98,6 @@ func (s *Server) handleRemoveTaskDependency(w http.ResponseWriter, r *http.Reque
 	}
 	s.recordEvent(r.Context(), id, task.EventDepRemoved, depID, "user",
 		i18n.Text("api.tasks.timeline.dependency_removed", "task", depID), nil)
-	// depID is unchecked: skip the mirror event for a task the caller cannot see, so the answer
-	// matches a nonexistent id.
 	if s.depVisible(r, depID) {
 		s.recordEvent(r.Context(), depID, task.EventDepRemoved, id, "user",
 			i18n.Text("api.tasks.timeline.dependent_removed", "task", id), nil)

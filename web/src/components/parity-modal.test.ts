@@ -77,6 +77,16 @@ describe("Modal.astro and modalHTML()", () => {
       },
     },
     {
+      name: "a search, named without a heading",
+      ts: {
+        id: "s",
+        title: "Search",
+        variant: "search",
+        headHTML: '<input id="s-field">',
+        footHTML: "<p>Enter to open</p>",
+      },
+    },
+    {
       name: "a viewer with head controls",
       ts: {
         id: "lightbox",

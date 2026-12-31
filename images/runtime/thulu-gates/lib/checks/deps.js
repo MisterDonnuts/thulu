@@ -87,8 +87,6 @@ export function parseGovulncheck(text) {
     if (!ev.finding) continue;
     const f = ev.finding;
     const trace = f.trace || [];
-    // Only symbol-level findings are reachable; module- and package-level ones only say the dependency
-    // is present.
     if (!trace[0]?.function) continue;
     const frames = trace.filter((fr) => fr.position?.filename);
     out.push({

@@ -116,7 +116,6 @@ func ModeFor(name string) fs.FileMode {
 
 var pathChars = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
 
-// Operator config and CLI state files that a release bundle must never write.
 var reserved = map[string]bool{
 	".env":                          true,
 	path.Base(OverrideFile):         true,
@@ -285,7 +284,6 @@ func (j *journal) write(dir *os.Root, p string, f File) error {
 	if err := dir.MkdirAll(filepath.Dir(local), 0o750); err != nil {
 		return apperr.Wrap(err, "deployfiles.errors.create_deploy_dir", "path", path.Dir(p))
 	}
-	// Recorded before the write: a write that fails halfway still has to be undone.
 	j.done = append(j.done, s)
 	if err := fsx.WriteFile(filepath.Join(j.root, local), f.Body, f.Mode); err != nil {
 		return apperr.Wrap(err, "deployfiles.errors.write_deploy_file", "path", p)

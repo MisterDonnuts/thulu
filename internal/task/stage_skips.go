@@ -157,8 +157,6 @@ func refinementStage(reg stagepkg.Registry) Stage {
 	return ""
 }
 
-// A person, an operator key, a dev-mode user and a delegated chat may add skips; any other agent
-// only while it runs the refinement stage (ingest_flags) of this very task.
 func MayAddSkips(reg stagepkg.Registry, t *Task, a SkipActor) error {
 	if !a.Agent || a.Delegated {
 		return nil
@@ -173,8 +171,6 @@ func MayAddSkips(reg stagepkg.Registry, t *Task, a SkipActor) error {
 	return nil
 }
 
-// A person may remove skips on any task; an agent only on the task its run works on, since a
-// removal can send that task back. A delegated chat acts for its person.
 func MayRemoveSkips(t *Task, a SkipActor) error {
 	if !a.Agent || a.Delegated || (t != nil && a.RunTask == t.ID) {
 		return nil

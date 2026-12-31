@@ -1,12 +1,33 @@
 import { t } from "../../i18n";
 import type { Finding, StepView } from "../tests-api";
 import { badgeHTML, type BadgeTone } from "../ui/badge";
+import { buttonHTML } from "../ui/button";
+import { calloutHTML, type CalloutTone } from "../ui/callout";
 import { disclosureHTML } from "../ui/disclosure";
-import { attrsHTML, esc } from "../ui/dom";
-import { icoSvg } from "../ui/icon";
+import { esc } from "../ui/dom";
+import { listRowsHTML } from "../ui/list-row";
+import { metaLineHTML } from "../ui/meta";
+import { noteHTML } from "../ui/note";
+import { outcomeMarkHTML, type ResultTone } from "../ui/outcome";
+import { panelHTML, sectionHeadHTML } from "../ui/panel";
+import {
+  playerFrameHTML,
+  setPlayerAt,
+  setPlayerPlaying,
+  setPlayerWide,
+  type PlayerTick,
+} from "../ui/player";
+import {
+  checkResultsHTML,
+  markRunStep,
+  runStepsHTML,
+  type CheckResult,
+  type RunStepState,
+} from "../ui/run-steps";
+import { thumbHTML } from "../ui/thumb";
 import { openVideoFrame, videoFrameHTML, type VideoChapter } from "../video-viewer";
 
-export type BandTone = "ok" | "danger" | "warn" | "muted" | "accent";
+export type BandTone = ResultTone;
 
 export interface BandInput {
   tone: BandTone;
@@ -22,40 +43,30 @@ export interface BandInput {
 
 const SPRITE_NAME = /^[a-z][a-z0-9-]*$/;
 
-export function metaHTML(parts: string[]): string {
-  const spans = parts
-    .filter(Boolean)
-    .map((p) => `<span>${esc(p)}</span>`)
-    .join("");
-  return `<p class="tp-meta">${spans}</p>`;
-}
-
-export function metaInlineHTML(parts: string[], cls = ""): string {
-  const spans = parts
-    .filter(Boolean)
-    .map((p) => `<span>${esc(p)}</span>`)
-    .join("");
-  return `<span class="tp-meta tp-meta-in${cls ? ` ${cls}` : ""}">${spans}</span>`;
-}
+const CALLOUT_TONE: Record<BandTone, CalloutTone> = {
+  ok: "ok",
+  danger: "danger",
+  warn: "warn",
+  accent: "accent",
+  muted: "info",
+};
 
 export function bandHTML(b: BandInput): string {
-  const tag = b.titleTag ?? "h2";
-  const glyph = SPRITE_NAME.test(b.icon)
-    ? icoSvg(b.icon)
-    : `<span class="tp-band-glyph">${esc(b.icon)}</span>`;
-  const meta = b.metaParts?.length
-    ? metaHTML(b.metaParts)
-    : b.meta
-      ? `<p class="tp-meta">${esc(b.meta)}</p>`
-      : "";
-  const body = b.bodyHTML ? `<div class="tp-band-body">${b.bodyHTML}</div>` : "";
-  const actions = b.actionsHTML ? `<div class="tp-band-actions">${b.actionsHTML}</div>` : "";
-  return (
-    `<section${attrsHTML({ class: `tp-band tp-band-${b.tone}` })}>` +
-    `<span class="tp-band-ic" aria-hidden="true">${glyph}</span>` +
-    `<div class="tp-band-main"><div class="tp-band-head"><${tag} class="tp-band-title">${esc(b.title)}</${tag}>${meta}</div>` +
-    `${body}${b.extraHTML ?? ""}${actions}</div></section>`
-  );
+  const sprite = SPRITE_NAME.test(b.icon);
+  return calloutHTML({
+    size: "lg",
+    tone: CALLOUT_TONE[b.tone],
+    level: b.titleTag === "h3" ? 3 : 2,
+    title: b.title,
+    markHTML: outcomeMarkHTML({
+      tone: b.tone,
+      icon: sprite ? b.icon : undefined,
+      glyph: sprite ? undefined : b.icon,
+    }),
+    metaHTML: metaLineHTML(b.metaParts?.length ? b.metaParts : [b.meta]),
+    bodyHTML: (b.bodyHTML ?? "") + (b.extraHTML ?? ""),
+    actionsHTML: b.actionsHTML,
+  });
 }
 
 export interface StepsOptions {
@@ -86,109 +97,71 @@ function stepRan(s: StepView, i: number, o: StepsOptions): boolean {
   return s.ran || s.checks.some((c) => c.pass !== null);
 }
 
-export const CHECK_TEXT_CLAMP = 240;
-
-export function checkTextHTML(label: string, text: string): string {
-  const p = `<p><b>${esc(label)}</b> ${esc(text)}</p>`;
-  if (text.length <= CHECK_TEXT_CLAMP) return p;
-  return (
-    `<div class="tp-ck-long">${p}<details class="tp-ck-more"><summary>` +
-    `<span class="tp-ck-more-open">${esc(t("tests.common.steps.show_all"))}</span>` +
-    `<span class="tp-ck-more-close">${esc(t("tests.common.steps.show_less"))}</span>` +
-    `</summary></details></div>`
-  );
+function checkResult(c: StepView["checks"][number], ran: boolean, noVerdicts = false): CheckResult {
+  if (noVerdicts || !ran || c.pass === null) {
+    return {
+      label: c.label,
+      state: "none",
+      note: ran || noVerdicts ? undefined : t("tests.common.steps.not_reached"),
+    };
+  }
+  if (c.pass) return { label: c.label, state: "ok" };
+  return {
+    label: c.label,
+    state: "bad",
+    compare: [
+      { label: t("tests.common.steps.expected"), text: c.expected },
+      { label: t("tests.common.steps.observed"), text: c.observed },
+    ].filter((x) => x.text),
+  };
 }
 
-function checkHTML(
-  c: StepView["checks"][number],
-  ran: boolean,
-  failedHere: boolean,
-  noVerdicts = false,
-): string {
-  if (noVerdicts || !ran || c.pass === null) {
-    const glyph = "–";
-    const note =
-      ran || noVerdicts
-        ? ""
-        : ` <span class="tp-ck-note">${esc(t("tests.common.steps.not_reached"))}</span>`;
-    return `<li class="tp-ck tp-ck-none"><span class="tp-ck-ic" aria-hidden="true">${glyph}</span><span>${esc(c.label)}${note}</span></li>`;
-  }
-  if (c.pass) {
-    return (
-      `<li class="tp-ck tp-ck-ok"><span class="tp-ck-ic">${icoSvg("check", { size: "sm" })}</span>` +
-      `<span><span class="visually-hidden">${esc(t("tests.common.steps.check_ok"))} </span>${esc(c.label)}</span></li>`
+function belowStepHTML(s: StepView, ran: boolean, error: string, o: StepsOptions): string {
+  const under: string[] = [];
+  if (error) under.push(noteHTML({ text: error, tone: "danger" }));
+  if (s.wait_cut_ms > 0)
+    under.push(
+      noteHTML({ text: t("tests.common.steps.wait_cut", { time: seconds(s.wait_cut_ms) }) }),
     );
-  }
-  const box =
-    c.expected || c.observed
-      ? `<div class="tp-ck-box">` +
-        (c.expected ? checkTextHTML(t("tests.common.steps.expected"), c.expected) : "") +
-        (c.observed ? checkTextHTML(t("tests.common.steps.observed"), c.observed) : "") +
-        `</div>`
-      : "";
-  return (
-    `<li class="tp-ck tp-ck-bad${failedHere ? " tp-ck-first" : ""}"><span class="tp-ck-ic">${icoSvg("x", { size: "sm" })}</span>` +
-    `<span><span class="visually-hidden">${esc(t("tests.common.steps.check_bad"))} </span>${esc(c.label)}${box}</span></li>`
-  );
+  if (o.shotURL)
+    under.push(
+      ...s.shot_artifact_ids.map((id) =>
+        buttonHTML({
+          label: t("tests.common.steps.shot"),
+          variant: "link",
+          size: "sm",
+          attrs: { "data-tp-shot": id },
+        }),
+      ),
+    );
+  if (s.checks.length)
+    under.push(checkResultsHTML(s.checks.map((c) => checkResult(c, ran, o.noVerdicts))));
+  return under.join("");
+}
+
+function stepState(ran: boolean, failed: boolean, noVerdicts?: boolean): RunStepState {
+  if (failed) return "bad";
+  return ran || noVerdicts ? "done" : "pending";
 }
 
 export function stepsHTML(steps: StepView[], o: StepsOptions): string {
-  const items = steps.map((s, i) => {
-    const ran = stepRan(s, i, o);
-    const failedStep = o.failed?.step === i || (ran && Boolean(s.error));
-    const error = failedStep ? (o.failed?.step === i && o.stepError ? o.stepError : s.error) : "";
-    const time = o.showTimes && s.start_ms !== null ? clock(s.start_ms) : "";
-    const cls = [
-      "tp-st",
-      i === o.current && "tp-st-on",
-      !ran && !o.noVerdicts && "tp-st-off",
-      failedStep && "tp-st-bad",
-    ]
-      .filter(Boolean)
-      .join(" ");
-    const button =
-      `<button${attrsHTML({
-        type: "button",
-        class: cls,
-        "data-tp-step": i,
-        "aria-current": i === o.current ? "step" : undefined,
-      })}>` +
-      `<span class="tp-st-n">${i + 1}</span><span class="tp-st-l">${esc(s.label)}</span>` +
-      `<span class="tp-st-t">${esc(time)}</span></button>`;
-    const under: string[] = [];
-    if (error) under.push(`<p class="tp-st-err">${esc(error)}</p>`);
-    if (s.wait_cut_ms > 0)
-      under.push(
-        `<p class="tp-st-note">${esc(t("tests.common.steps.wait_cut", { time: seconds(s.wait_cut_ms) }))}</p>`,
-      );
-    if (o.shotURL && s.shot_artifact_ids.length)
-      under.push(
-        `<p class="tp-st-note">${s.shot_artifact_ids
-          .map(
-            (id) =>
-              `<button${attrsHTML({ type: "button", class: "tp-linkbtn", "data-tp-shot": id })}>${esc(t("tests.common.steps.shot"))}</button>`,
-          )
-          .join(" ")}</p>`,
-      );
-    if (s.checks.length) {
-      const firstBad = s.checks.findIndex((c) => c.pass === false);
-      under.push(
-        `<ul class="tp-cks">${s.checks
-          .map((c, j) =>
-            checkHTML(
-              c,
-              ran,
-              (o.failed?.step === i && o.failed.check === j) || j === firstBad,
-              o.noVerdicts,
-            ),
-          )
-          .join("")}</ul>`,
-      );
-    }
-    const below = under.length ? `<div class="tp-st-under">${under.join("")}</div>` : "";
-    return `<li class="tp-st-item">${button}${below}</li>`;
-  });
-  return `<ol class="tp-steps">${items.join("")}</ol>`;
+  return runStepsHTML(
+    steps.map((s, i) => {
+      const ran = stepRan(s, i, o);
+      const failed = o.failed?.step === i || (ran && Boolean(s.error));
+      const error = failed ? (o.failed?.step === i && o.stepError ? o.stepError : s.error) : "";
+      return {
+        label: s.label,
+        lead: String(i + 1),
+        time: o.showTimes && s.start_ms !== null ? clock(s.start_ms) : "",
+        state: stepState(ran, failed, o.noVerdicts),
+        current: i === o.current,
+        belowHTML: belowStepHTML(s, ran, error, o),
+        attrs: { "data-tp-step": i },
+      };
+    }),
+    { ruled: true },
+  );
 }
 
 export interface PlayerOptions {
@@ -199,6 +172,7 @@ export interface PlayerOptions {
   failedSteps: number[];
   stopAt?: number;
   label: string;
+  note?: string;
   title?: string;
 }
 
@@ -206,70 +180,54 @@ function stepsLength(steps: StepView[]): number {
   return steps.reduce((m, s) => Math.max(m, s.end_ms ?? s.start_ms ?? 0), 0);
 }
 
-function tickAt(ms: number, total: number): string {
-  const pct = total > 0 ? Math.min(100, Math.max(0, (ms / total) * 100)) : 0;
-  return `--at: ${pct.toFixed(2)}%`;
+function percent(ms: number, total: number): number {
+  return total > 0 ? (ms / total) * 100 : 0;
 }
 
-export function ticksHTML(
+export function playerTicks(
   o: Pick<PlayerOptions, "steps" | "failedSteps" | "stopAt">,
   total: number,
-): string {
-  return o.steps
-    .map((s, i) => {
-      if (s.start_ms === null) return "";
-      const cls = [
-        "tp-tk",
-        o.failedSteps.includes(i) && "tp-tk-bad",
-        o.stopAt !== undefined && i > o.stopAt && "tp-tk-off",
-      ]
-        .filter(Boolean)
-        .join(" ");
-      return `<button${attrsHTML({
-        type: "button",
-        class: cls,
-        style: tickAt(s.start_ms, total),
-        "data-tp-tick": i,
-        "data-tp-ms": s.start_ms,
-        "aria-label": t("tests.common.player.step", { n: i + 1 }),
+): PlayerTick[] {
+  return o.steps.flatMap((s, i) => {
+    if (s.start_ms === null) return [];
+    const off = o.stopAt !== undefined && i > o.stopAt;
+    return [
+      {
+        at: percent(s.start_ms, total),
+        label: t("tests.common.player.step", { n: i + 1 }),
         title: s.label,
-      })}></button>`;
-    })
-    .join("");
+        tone: off ? ("off" as const) : o.failedSteps.includes(i) ? ("bad" as const) : undefined,
+        attrs: { "data-tp-tick": i, "data-tp-ms": s.start_ms },
+      },
+    ];
+  });
 }
 
 export function playerHTML(o: PlayerOptions): string {
   const total = stepsLength(o.steps);
-  const cap = o.steps[o.current]?.label ?? "";
-  const video = videoFrameHTML({
-    src: o.videoURL,
-    title: o.title ?? o.label,
-    video: { class: "tp-video", poster: o.posterURL, "aria-label": o.label },
-    play: false,
-    delegated: false,
-    attrs: { "data-tp-expand": "" },
-  });
   return (
-    `<div class="tp-player">` +
-    `<div class="tp-phone">${video}</div>` +
-    `<div class="tp-ctl">` +
-    `<button${attrsHTML({
-      type: "button",
-      class: "tp-play",
-      "data-tp-play": "",
-      "aria-label": t("tests.common.player.play"),
-    })}>${icoSvg("play", { size: "sm" })}</button>` +
-    `<span class="tp-time" data-tp-time>${esc(`0:00 / ${clock(total)}`)}</span>` +
-    `<div class="tp-bar2"><span class="tp-bar2-fill" data-tp-fill style="--at: 0%"></span>${ticksHTML(o, total)}</div>` +
-    `</div>` +
-    `<p class="tp-cap" aria-live="polite">${esc(cap)}</p>` +
-    `<p class="tp-player-note">${esc(t("tests.common.player.note"))}</p>` +
-    `</div>`
+    playerFrameHTML({
+      videoHTML: videoFrameHTML({
+        src: o.videoURL,
+        title: o.title ?? o.label,
+        video: { "data-tp-video": "", poster: o.posterURL, "aria-label": o.label },
+        play: false,
+        delegated: false,
+        attrs: { "data-tp-expand": "" },
+      }),
+      time: `0:00 / ${clock(total)}`,
+      ticks: playerTicks(o, total),
+      caption: o.steps[o.current]?.label ?? "",
+      playAttrs: { "data-tp-play": "" },
+      timeAttrs: { "data-tp-time": "" },
+      fillAttrs: { "data-tp-fill": "" },
+      captionAttrs: { "data-tp-cap": "" },
+      attrs: { "data-tp-player": "" },
+    }) +
+    noteHTML({ text: o.note ?? t("tests.common.player.note"), size: "xs", cls: "tp-player-note" })
   );
 }
 
-// Seeking to a step's start_ms reads back a hair early: currentTime is a float in seconds, so
-// 4068 ms comes back as 4.067999 s and the lookup would land on the step before.
 const SEEK_SLACK_MS = 1;
 
 export function stepAt(steps: StepView[], ms: number): number {
@@ -292,20 +250,17 @@ export function bindPlayer(
   signal: AbortSignal,
   onStep: (i: number) => void,
 ): void {
-  const video = host.querySelector<HTMLVideoElement>(".tp-video");
-  const player = host.querySelector<HTMLElement>(".tp-player");
+  const video = host.querySelector<HTMLVideoElement>("[data-tp-video]");
+  const player = host.querySelector<HTMLElement>("[data-tp-player]");
   let current = -1;
 
   const mark = (i: number) => {
     if (i === current) return;
     current = i;
     for (const b of host.querySelectorAll<HTMLElement>("[data-tp-step]")) {
-      const on = Number(b.dataset.tpStep) === i;
-      b.classList.toggle("tp-st-on", on);
-      if (on) b.setAttribute("aria-current", "step");
-      else b.removeAttribute("aria-current");
+      markRunStep(b, Number(b.dataset.tpStep) === i);
     }
-    const cap = host.querySelector<HTMLElement>(".tp-cap");
+    const cap = host.querySelector<HTMLElement>("[data-tp-cap]");
     if (cap) cap.textContent = steps[i]?.label ?? "";
     onStep(i);
   };
@@ -320,11 +275,7 @@ export function bindPlayer(
     const time = host.querySelector<HTMLElement>("[data-tp-time]");
     if (time) time.textContent = `${clock(now)} / ${clock(dur)}`;
     const fill = host.querySelector<HTMLElement>("[data-tp-fill]");
-    if (fill)
-      fill.style.setProperty(
-        "--at",
-        `${dur > 0 ? Math.min(100, (now / dur) * 100).toFixed(2) : 0}%`,
-      );
+    if (fill) setPlayerAt(fill, percent(now, dur));
   };
 
   const seek = (i: number) => {
@@ -363,14 +314,7 @@ export function bindPlayer(
   const playBtn = host.querySelector<HTMLElement>("[data-tp-play]");
   const paintPlay = () => {
     if (!playBtn) return;
-    const playing = !video.paused;
-    playBtn.innerHTML = playing
-      ? `<span class="tp-pause" aria-hidden="true"></span>`
-      : icoSvg("play", { size: "sm" });
-    playBtn.setAttribute(
-      "aria-label",
-      playing ? t("tests.common.player.pause") : t("tests.common.player.play"),
-    );
+    setPlayerPlaying(playBtn, !video.paused);
   };
   video.addEventListener("play", paintPlay, { signal });
   video.addEventListener("pause", paintPlay, { signal });
@@ -389,12 +333,12 @@ export function bindPlayer(
     "loadedmetadata",
     () => {
       const wide = video.videoWidth >= video.videoHeight;
-      player?.classList.toggle("tp-player-wide", wide);
+      if (player) setPlayerWide(player, wide);
       host.closest(".tp-cbody")?.classList.toggle("tp-cbody-wide", wide);
       const total = video.duration * 1000;
       if (Number.isFinite(total) && total > 0) {
         for (const tk of host.querySelectorAll<HTMLElement>("[data-tp-tick]"))
-          tk.style.setProperty("--at", tickAt(Number(tk.dataset.tpMs), total).slice(6));
+          setPlayerAt(tk, percent(Number(tk.dataset.tpMs), total));
       }
       paintTime();
     },
@@ -447,69 +391,86 @@ export function techSummary(o: Pick<TechOptions, "findings" | "shots" | "reportM
   return parts;
 }
 
+function techSectionHTML(title: string, bodyHTML: string): string {
+  return `<section>${sectionHeadHTML({ title, level: 4 })}${bodyHTML}</section>`;
+}
+
 export function techHTML(o: TechOptions): string {
   const sections: string[] = [];
-  if (o.findings.length) {
-    const rows = o.findings
-      .map(
-        (f) =>
-          `<li class="tp-err">${badgeHTML(findingKind(f.kind), FINDING_TONE[f.kind] ?? "neutral", { size: "sm" })}` +
-          `<span class="tp-err-text">${esc(findingText(f))}</span>` +
-          (f.count > 1
-            ? `<span class="tp-err-n">${esc(t("tests.common.tech.times", { count: f.count }))}</span>`
-            : "") +
-          `</li>`,
-      )
-      .join("");
+  if (o.findings.length)
     sections.push(
-      `<section class="tp-tech-sec"><h4>${esc(t("tests.common.tech.errors_title"))}</h4><ul class="tp-errs">${rows}</ul></section>`,
+      techSectionHTML(
+        t("tests.common.tech.errors_title"),
+        listRowsHTML(
+          o.findings.map((f) => ({
+            size: "sm",
+            wrap: "all",
+            flush: true,
+            leadHTML: badgeHTML(findingKind(f.kind), FINDING_TONE[f.kind] ?? "neutral", {
+              size: "sm",
+            }),
+            title: findingText(f),
+            aside: f.count > 1 ? t("tests.common.tech.times", { count: f.count }) : undefined,
+          })),
+          { as: "ul" },
+        ),
+      ),
     );
-  }
   const cut = o.steps.filter((s) => s.wait_cut_ms > 0);
   if (cut.length) {
     const lines = cut
       .map((s) => t("tests.common.tech.cut_at", { time: seconds(s.wait_cut_ms), n: s.index + 1 }))
       .join("; ");
     sections.push(
-      `<section class="tp-tech-sec"><h4>${esc(t("tests.common.tech.times_title"))}</h4>` +
-        `<p>${esc(t("tests.common.tech.cut_waits", { lines }))}</p></section>`,
+      techSectionHTML(
+        t("tests.common.tech.times_title"),
+        noteHTML({ text: t("tests.common.tech.cut_waits", { lines }), tone: "neutral" }),
+      ),
     );
   }
   if (o.shots.length && o.shotURL) {
     const shotURL = o.shotURL;
     const thumbs = o.shots
-      .map(
-        (id, i) =>
-          `<button${attrsHTML({
-            type: "button",
-            class: "tp-thumb",
-            "data-tp-shot": id,
-            "aria-label": t("tests.common.tech.shot_n", { n: i + 1 }),
-          })}><img src="${esc(shotURL(id))}" alt="" loading="lazy" decoding="async"></button>`,
+      .map((id, i) =>
+        thumbHTML({
+          src: shotURL(id),
+          label: t("tests.common.tech.shot_n", { n: i + 1 }),
+          attrs: { "data-tp-shot": id },
+        }),
       )
       .join("");
     sections.push(
-      `<section class="tp-tech-sec"><h4>${esc(t("tests.common.tech.shots_title"))}</h4><div class="tp-thumbs">${thumbs}</div></section>`,
+      techSectionHTML(
+        t("tests.common.tech.shots_title"),
+        `<div class="thumb-list">${thumbs}</div>`,
+      ),
     );
   }
-  if (o.reportMD.trim()) {
+  if (o.reportMD.trim())
     sections.push(
-      `<section class="tp-tech-sec"><h4>${esc(t("tests.common.tech.report_title"))}</h4><div class="tp-report md">${o.md(o.reportMD)}</div></section>`,
+      techSectionHTML(
+        t("tests.common.tech.report_title"),
+        `<div class="md">${o.md(o.reportMD)}</div>`,
+      ),
     );
-  }
-  if (o.takeURL) {
+  if (o.takeURL)
     sections.push(
-      `<p class="tp-tech-sec"><a${attrsHTML({
+      `<div>${buttonHTML({
+        label: t("tests.common.tech.take"),
+        icon: "download",
+        variant: "link",
         href: o.takeURL,
-        download: "",
-        "data-astro-prefetch": "false",
-      })}>${icoSvg("download", { size: "sm" })} ${esc(t("tests.common.tech.take"))}</a></p>`,
+        attrs: { download: "", "data-astro-prefetch": "false" },
+      })}</div>`,
     );
-  }
-  return disclosureHTML({
-    variant: "row",
-    cls: "tp-tech",
-    summaryHTML: `${esc(t("tests.common.tech.title"))} ${metaInlineHTML(techSummary(o), "tp-tech-sum")}`,
-    bodyHTML: `<div class="tp-tech-body">${sections.join("")}</div>`,
+  return panelHTML({
+    tag: "div",
+    cls: "tp-panel",
+    bodyHTML: disclosureHTML({
+      variant: "row",
+      summaryHTML: `${esc(t("tests.common.tech.title"))} ${metaLineHTML(techSummary(o), { tag: "span", inline: true, cls: "tp-tech-sum" })}`,
+      bodyHTML: `<div class="panel-stack tp-tech-body">${sections.join("")}</div>`,
+    }),
+    flush: true,
   });
 }

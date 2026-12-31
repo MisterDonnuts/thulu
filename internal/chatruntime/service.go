@@ -23,20 +23,15 @@ var ErrNotChatCapable error = apperr.Unprocessable("chatruntime.errors.not_chat_
 
 var ErrArchived error = apperr.Conflict("chatruntime.errors.archived")
 
-// Task and thread chats take turns from comments by other people; a delegated agent must take
-// instructions from one person only.
 var ErrNotDelegable error = apperr.Invalid("chatruntime.errors.not_delegable")
 
 var ErrNotDelegator error = apperr.Forbidden("chatruntime.errors.not_delegator")
 
 type CodeResolver func(taskID string) map[string]types.CodeView
 
-// Implemented by the API server's content-store lookup; it must fail open.
 type PromptCheck func(ctx context.Context, workspaceID, agent, stage string) bool
 
 type Service struct {
-	// queueMu orders a post against a turn ending: a message queued while a turn runs is taken by
-	// that turn's driver, never left behind (see Post and drive).
 	queueMu sync.Mutex
 	queues  map[string][]queued
 
@@ -56,8 +51,6 @@ func NewService(store *chat.Store, rt *Manager, bus *chat.Bus, agentsDir string,
 	return &Service{store: store, rt: rt, bus: bus, agentsDir: agentsDir, code: code}
 }
 
-// src is late-bound: its database half exists only after SetAgentStore, which runs after this
-// service is built.
 func (s *Service) WithAgentSource(src types.WorkspaceAgents) *Service {
 	s.agents = src
 	return s
@@ -81,7 +74,6 @@ func (s *Service) PromptReady(ctx context.Context, c *chat.Chat) error {
 	}
 	at, err := s.AgentType(c.WorkspaceID, c.AgentType)
 	if err != nil {
-		// Deliberately nil: the turn reports an unresolvable agent with its own error.
 		return nil
 	}
 	stage := string(types.StageChat)
@@ -137,6 +129,11 @@ func (s *Service) CreateChat(ctx context.Context, workspaceID, agentType, taskID
 	}
 	if err := s.store.CreateChat(ctx, c); err != nil {
 		return nil, err
+	}
+	if at.IsAssistant() {
+		if err := s.ensureAssistantDelegation(ctx, c); err != nil {
+			return nil, err
+		}
 	}
 	s.bus.Publish(chat.Event{Type: chat.EventChatCreated, Chat: c}.For(c))
 	return c, nil
@@ -231,6 +228,7 @@ type Post struct {
 	TurnText string
 	Meta     map[string]string
 	Mode     PostMode
+	Done     func(error)
 }
 
 type queued struct {
@@ -246,6 +244,9 @@ func (s *Service) Post(ctx context.Context, chatID string, p Post) (*chat.Messag
 	if c.Archived() {
 		return nil, nil, ErrArchived
 	}
+	if err := s.ensureAssistantDelegation(ctx, c); err != nil {
+		return nil, nil, err
+	}
 	for {
 		if p.Mode != PostRefuse {
 			if q, ok, err := s.enqueueIfBusy(ctx, c, p); ok || err != nil {
@@ -254,13 +255,11 @@ func (s *Service) Post(ctx context.Context, chatID string, p Post) (*chat.Messag
 		}
 		userMsg, err := s.startTurn(ctx, c, p.Author, p.Text, p.Meta)
 		if errors.Is(err, ErrTurnInFlight) && p.Mode != PostRefuse {
-			continue // a turn began between the check and the slot: queue behind it
+			continue
 		}
 		if err != nil {
 			return nil, nil, err
 		}
-		// The turn outlives the HTTP request; a browser navigating away must not cancel it.
-		// ExecTurn caps wall-clock via chat.turn_timeout_seconds.
 		go s.drive(context.WithoutCancel(ctx), c, userMsg.ID, p)
 		return userMsg, nil, nil
 	}
@@ -295,8 +294,12 @@ func (s *Service) enqueueIfBusy(ctx context.Context, c *chat.Chat, p Post) (*cha
 
 func (s *Service) drive(ctx context.Context, c *chat.Chat, turnID string, p Post) {
 	for {
-		if _, err := s.runTurnLocked(ctx, c, turnText(p), turnID, nil); !errors.Is(err, ErrTurnCanceled) {
+		_, err := s.runTurnLocked(ctx, c, turnText(p), turnID, nil)
+		if !errors.Is(err, ErrTurnCanceled) {
 			logx.Warn(err, "chatruntime.log.async_turn", "chat", c.ID)
+		}
+		if p.Done != nil {
+			p.Done(err)
 		}
 		next, ok := s.popQueue(c.ID)
 		if !ok {
@@ -319,7 +322,6 @@ func turnText(p Post) string {
 	return p.Text
 }
 
-// Both under queueMu so a post never queues behind a driver that already left.
 func (s *Service) popQueue(chatID string) (queued, bool) {
 	s.queueMu.Lock()
 	defer s.queueMu.Unlock()
@@ -397,8 +399,6 @@ func (s *Service) RunTurnQueued(ctx context.Context, c *chat.Chat, text string, 
 	}
 }
 
-// On error the turn slot is already released; the caller owns EndTurn only when a message is
-// returned.
 func (s *Service) startTurn(ctx context.Context, c *chat.Chat, author, text string, meta map[string]string) (*chat.Message, error) {
 	if err := s.rt.BeginTurn(c.ID); err != nil {
 		return nil, err
@@ -411,14 +411,13 @@ func (s *Service) startTurn(ctx context.Context, c *chat.Chat, author, text stri
 	return msg, nil
 }
 
-// Reads the chat fresh: Delegate writes under the turn slot, so a check made under it sees any
-// delegation that could reach the turn.
 func (s *Service) mayPost(ctx context.Context, c *chat.Chat, author string) error {
 	fresh, err := s.store.GetChat(ctx, c.ID)
 	if err != nil {
 		return err
 	}
-	if fresh.Delegated(time.Now()) && author != fresh.DelegatedBy {
+	daemonInAssistantChat := author == chat.SystemCreator && fresh.Topic != ""
+	if fresh.Delegated(time.Now()) && author != fresh.DelegatedBy && !daemonInAssistantChat {
 		return ErrNotDelegator
 	}
 	return s.PromptReady(ctx, fresh)
@@ -497,7 +496,6 @@ func titleFrom(text string) string {
 	return strings.TrimSpace(string(r[:cut])) + "…"
 }
 
-// Caller holds the chat's single-flight turn slot.
 func (s *Service) runTurnLocked(ctx context.Context, c *chat.Chat, text, turnID string, extraMeta map[string]string) (*chat.Message, error) {
 	at, err := s.AgentType(c.WorkspaceID, c.AgentType)
 	if err != nil {
@@ -511,7 +509,6 @@ func (s *Service) runTurnLocked(ctx context.Context, c *chat.Chat, text, turnID 
 
 	res, err := s.rt.ExecTurn(ctx, c, at, opts, s.turnInput(ctx, c, text, turnID))
 	if res != nil {
-		// Also for a stopped turn: a pause or a steer must not cost the agent what it already read.
 		s.keepSession(ctx, c, res.SessionID)
 	}
 	if err != nil {
@@ -545,7 +542,7 @@ func (s *Service) runTurnLocked(ctx context.Context, c *chat.Chat, text, turnID 
 const recapBudget = 24000
 
 func (s *Service) turnInput(ctx context.Context, c *chat.Chat, text, turnID string) string {
-	if c.SessionID != "" || turnID == "" || s.store == nil {
+	if c.SessionID != "" || turnID == "" || s.store == nil || freshTurn(ctx) {
 		return text
 	}
 	earlier, err := s.store.ListMessages(ctx, c.ID, 0, turnID)
@@ -709,14 +706,11 @@ func (s *Service) DeleteChat(ctx context.Context, chatID string) error {
 	if err := s.store.DeleteChat(ctx, chatID); err != nil {
 		return err
 	}
-	// Also revokes keys minted before a daemon restart, which the manager does not track.
 	logx.Warn(s.rt.EndDelegation(ctx, chatID), "chatruntime.log.revoke_deleted_chat_keys", "chat", chatID)
 	s.bus.Publish(chat.Event{Type: chat.EventChatDeleted}.For(c))
 	return nil
 }
 
-// Writes under the same turn slot startTurn reads the delegation under, so another person's turn is
-// either refused or finished before the delegation exists.
 func (s *Service) Delegate(ctx context.Context, chatID, by string) (*chat.Chat, error) {
 	c, err := s.store.GetChat(ctx, chatID)
 	if err != nil {

@@ -58,16 +58,14 @@ func loginClears(caps Capabilities, extra []string) []string {
 
 const LLMSourceRunnerLogin = "runner_login"
 
-// MachineLogin finds an engine's CLI on a person's machine. The machine's own login pays for the
-// run, so the daemon never sends a credential.
 type MachineLogin struct {
-	Binary  string
-	Version []string
-	// Prints the login state; ParseStatus reads it whatever the exit code.
+	Binary      string
+	Version     []string
 	Status      []string
 	ParseStatus func(out []byte) (LoginStatus, error)
 	ClearEnv    []string
 	Login       []string
+	Update      []string
 }
 
 func MachineLoginOf(name string) *MachineLogin {
@@ -81,8 +79,6 @@ func MachineLoginOf(name string) *MachineLogin {
 	return eng.Capabilities().MachineLogin
 }
 
-// MachineLoginClears lists what a runner removes from the person's shell: an exported key would
-// outrank the machine's login and bill someone else.
 func MachineLoginClears(caps Capabilities) []string {
 	var extra []string
 	if caps.MachineLogin != nil {

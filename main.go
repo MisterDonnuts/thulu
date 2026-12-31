@@ -246,7 +246,6 @@ func (f *changeFlags) options() (updater.Options, error) {
 		ReuseValues:     *f.reuseValues,
 	}
 	if *f.apiKeyFile != "" {
-		// A file, never a flag value: argv is readable by every user on the host through ps.
 		b, err := os.ReadFile(*f.apiKeyFile)
 		if err != nil {
 			return opts, apperr.Wrap(err, "main.errors.read_api_key_file")
@@ -390,7 +389,6 @@ func runKeys(args []string) error {
 	}
 	switch args[0] {
 	case "workspaces":
-		// Alias of `workspace list`; scripts still call it here.
 		return cli.ListWorkspaces()
 	case "mint":
 		//i18n:ignore flag set name: the subcommand as typed, not a message
@@ -545,7 +543,6 @@ func runHostRunner(config, logPath string) (err error) {
 			return lerr
 		}
 		log.SetOutput(l)
-		// launchd discards stderr, where main prints the error the runner stops with.
 		defer func() {
 			if err != nil {
 				log.Print(i18n.Log("main.cli.error", "err", err))

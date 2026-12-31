@@ -15,10 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Sources are tried in the AWS SDKs' order. Shared config files and SSO profiles are deliberately
-// not read.
-
-// The credential check reads the same variable.
 const EnvAWSSTSEndpoint = "OCTOPUS_AWS_STS_ENDPOINT"
 
 var (
@@ -69,7 +65,6 @@ func ambientAWS(ctx context.Context, getenv func(string) string) (AWSCreds, erro
 	return c, nil
 }
 
-// AssumeRoleWithWebIdentity is unsigned by design.
 func webIdentityCreds(ctx context.Context, getenv func(string) string, tokenFile, roleARN string) (AWSCreds, error) {
 	token, err := os.ReadFile(tokenFile) //nolint:gosec // G304: the path EKS injects into the daemon's own pod
 	if err != nil {
@@ -223,7 +218,6 @@ func doLimited(client *http.Client, req *http.Request) ([]byte, error) {
 	return body, nil
 }
 
-// A region ends up in a hostname, so anything else is refused rather than escaped.
 func ValidRegion(r string) bool {
 	if r == "" || len(r) > 32 {
 		return false

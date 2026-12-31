@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { isNoteLine, type StreamComment } from "./activity";
 import { refsText } from "./needs-you";
-import { avatarHTML, esc, icoSvg, tagHTML, type TagTone } from "./ui";
+import { avatarHTML, commentNoteHTML, esc, isHexColor, tagHTML, type TagTone } from "./ui";
 import { groupThreads, type Thread } from "./threads";
 
 export type CommentKind = "comment" | "question" | "block" | "decision" | "approval" | "pause";
@@ -78,8 +78,6 @@ export function parseCommentSort(v: unknown): CommentSort {
   return v === "old" ? "old" : "new";
 }
 
-// Kept with the account (PUT /me/preferences/task.comments) and mirrored in this browser. Must match
-// taskCommentsPref in internal/api/handle_preferences.go.
 export const COMMENTS_PREF = "task.comments";
 export const COMMENTS_CACHE = "octopus.task.comments";
 
@@ -105,7 +103,7 @@ export function cacheCommentsPref(storage: Pick<Storage, "setItem"> | null, v: C
   try {
     storage?.setItem(COMMENTS_CACHE, JSON.stringify(v));
   } catch {
-    // The account still has it; this browser opens on the daemon's answer.
+    return;
   }
 }
 
@@ -280,10 +278,10 @@ export function cmTagHTML(
   const paint: Record<typeof tone, TagTone> = {
     dec: "special",
     blk: "warn",
-    ok: "neutral",
-    muted: "neutral",
+    ok: "ok",
+    muted: "muted",
   };
-  return tagHTML(label, { size: "sm", tone: paint[tone], icon, cls: `cm-tag cm-tag-${tone}` });
+  return tagHTML(label, { size: "sm", tone: paint[tone], icon });
 }
 
 export function kindTagHTML(c: KindTagInput, stageLabel: (id: string) => string): string {
@@ -317,7 +315,11 @@ export function pauseText(turns: number | undefined): string {
 }
 
 export function pauseHTML(c: KindedComment): string {
-  return `<div class="cm-pause" id="comment-${esc(c.id)}" role="note">${icoSvg("i-clock")}<span>${esc(pauseText(c.meta?.turns))}</span></div>`;
+  return commentNoteHTML({
+    icon: "clock",
+    id: `comment-${c.id}`,
+    html: esc(pauseText(c.meta?.turns)),
+  });
 }
 
 export const LONG_BODY_CHARS = 420;
@@ -385,10 +387,8 @@ export interface ColoredStage {
   color?: string;
 }
 
-const HEX_COLOR = /^#[0-9a-f]{3,8}$/i;
 export const AGENT_GREY = "#9aa0aa";
 
-// Only #hex values come back, so the result can go into a style attribute.
 export function agentColor(
   handle: string,
   stages: readonly ColoredStage[],
@@ -397,7 +397,7 @@ export function agentColor(
 ): string {
   const hex = (id: string | undefined) => {
     const c = stages.find((s) => s.id === id)?.color ?? "";
-    return HEX_COLOR.test(c) ? c : "";
+    return isHexColor(c) ? c : "";
   };
   const worked = Object.entries(assignments ?? {}).find(([, a]) => a === handle)?.[0];
   return hex(worked) || hex(stage) || AGENT_GREY;
@@ -449,14 +449,12 @@ export function cmAvatarHTML(
   name: string,
   color: string = AGENT_GREY,
 ): string {
-  if (kind === "person") return avatarHTML({ kind: "person", name, cls: "cm-av" });
-  const bg = HEX_COLOR.test(color) ? color : AGENT_GREY;
+  if (kind === "person") return avatarHTML({ kind: "person", name });
   return avatarHTML({
     kind,
     name: kind === "agent" ? agentMark(name) : name,
     letters: true,
     shape: "square",
-    cls: "cm-av",
-    attrs: { style: `--av-bg:${bg}` },
+    color: isHexColor(color) ? color : AGENT_GREY,
   });
 }

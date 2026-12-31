@@ -251,7 +251,7 @@
     },
     "board_thulu": {
       "label": "Thulu flow (recommended)",
-      "detail": "A board from backlog to release: refinement, test design, development, verification, AI review, agentic testing, production readiness, human review and release, with the agent and skills of each column."
+      "detail": "A board from backlog to release: refinement, spec review, test design, development, AI review, agentic testing, production readiness, human review and release, with the agent and skills of each column."
     },
     "board_minimal": {
       "label": "Minimal start",

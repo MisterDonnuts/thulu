@@ -1,6 +1,5 @@
-// buttonHTML() must write the same markup as Button.astro.
-
 import { attrsHTML, esc, type Attrs } from "./dom";
+import { glyphHTML, type GlyphOptions } from "./glyph";
 import { icoSvg } from "./icon";
 import { kbdHTML, keyShortcuts } from "./kbd";
 
@@ -14,16 +13,20 @@ export interface ButtonLook {
   variant?: ButtonVariant;
   size?: ButtonSize | IconButtonSize;
   iconOnly?: boolean;
+  drop?: boolean;
   cls?: string;
 }
+
+export const BUTTON_CARET = "chevron-down";
 
 const TEXT_SIZES = new Set<string>(["sm", "default", "md"]);
 const ICON_SIZES = new Set<string>(["xs", "sm", "default", "lg"]);
 
 export function buttonClasses(look: ButtonLook = {}): string {
-  const { variant = "default", size = "default", iconOnly = false, cls } = look;
+  const { variant = "default", size = "default", iconOnly = false, drop = false, cls } = look;
   if (variant === "link" && (iconOnly || size !== "default"))
     throw new Error("button: a link is a text button at the default size"); // i18n-ignore a programming error
+  if (drop && (iconOnly || variant === "link")) throw new Error("button: only a text button drops"); // i18n-ignore a programming error
   const sizes = iconOnly ? ICON_SIZES : TEXT_SIZES;
   if (!sizes.has(size)) {
     const kind = iconOnly ? "icon-only" : "text"; // i18n-ignore a programming error
@@ -35,7 +38,12 @@ export function buttonClasses(look: ButtonLook = {}): string {
         size !== "default" && `icon-btn-${size}`,
         variant === "primary" ? "btn-primary" : variant !== "default" && `icon-btn-${variant}`,
       ]
-    : ["btn", variant !== "default" && `btn-${variant}`, size !== "default" && `btn-${size}`];
+    : [
+        "btn",
+        variant !== "default" && `btn-${variant}`,
+        size !== "default" && `btn-${size}`,
+        drop && "btn-drop",
+      ];
   return [...parts, cls].filter(Boolean).join(" ");
 }
 
@@ -43,6 +51,7 @@ export interface ButtonA11yInput {
   iconOnly?: boolean;
   label?: string;
   icon?: string;
+  glyph?: unknown;
   title?: string;
   kbd?: string;
   href?: string;
@@ -50,9 +59,9 @@ export interface ButtonA11yInput {
 }
 
 export function buttonA11y(input: ButtonA11yInput): Attrs {
-  const { iconOnly, label, icon, title, kbd, href, disabled } = input;
+  const { iconOnly, label, icon, glyph, title, kbd, href, disabled } = input;
   if (iconOnly && !label) throw new Error("button: an icon-only button needs a label"); // i18n-ignore a programming error
-  if (iconOnly && !icon) throw new Error("button: an icon-only button needs an icon"); // i18n-ignore a programming error
+  if (iconOnly && !icon && !glyph) throw new Error("button: an icon-only button needs an icon"); // i18n-ignore a programming error
   return {
     href: href && !disabled ? href : undefined,
     disabled: !href && disabled ? true : undefined,
@@ -80,40 +89,50 @@ export interface TextButtonOptions extends ButtonCommon {
   iconOnly?: false;
   size?: ButtonSize;
   kbd?: string;
+  drop?: boolean;
   trailingHTML?: string;
 }
 
-export interface IconButtonOptions extends ButtonCommon {
+export type IconButtonOptions = Omit<ButtonCommon, "icon"> & {
   label: string;
   iconOnly: true;
-  icon: string;
   size?: IconButtonSize;
-}
+} & ({ icon: string; glyph?: undefined } | { icon?: undefined; glyph: GlyphOptions });
 
 export type ButtonOptions = TextButtonOptions | IconButtonOptions;
 
 export function buttonHTML(o: ButtonOptions): string {
   const kbd = o.iconOnly ? undefined : o.kbd;
+  const tinted = o.iconOnly ? o.glyph : undefined;
+  const drop = !o.iconOnly && o.drop;
   const trailing = o.iconOnly ? "" : (o.trailingHTML ?? "");
   const tag = o.href ? "a" : "button";
   const own: Attrs = {
     id: o.id,
-    class: buttonClasses({ variant: o.variant, size: o.size, iconOnly: o.iconOnly, cls: o.cls }),
+    class: buttonClasses({
+      variant: o.variant,
+      size: o.size,
+      iconOnly: o.iconOnly,
+      drop,
+      cls: o.cls,
+    }),
     type: o.href ? undefined : (o.type ?? "button"),
     ...buttonA11y({
       iconOnly: o.iconOnly,
       label: o.label,
       icon: o.icon,
+      glyph: tinted,
       title: o.title,
       kbd,
       href: o.href,
       disabled: o.disabled,
     }),
   };
-  const glyph = o.icon ? icoSvg(o.icon) : "";
+  const glyph = tinted ? glyphHTML(tinted) : o.icon ? icoSvg(o.icon) : "";
   const text = o.iconOnly ? "" : esc(o.label);
   const hint = kbd ? kbdHTML(kbd, { decorative: true }) : "";
-  return `<${tag}${attrsHTML(own)}${attrsHTML(o.attrs)}>${glyph}${text}${trailing}${hint}</${tag}>`;
+  const caret = drop ? icoSvg(BUTTON_CARET, { size: "sm", cls: "btn-caret" }) : "";
+  return `<${tag}${attrsHTML(own)}${attrsHTML(o.attrs)}>${glyph}${text}${trailing}${hint}${caret}</${tag}>`;
 }
 
 export function buttonEl(o: ButtonOptions & { href?: undefined }): HTMLButtonElement;

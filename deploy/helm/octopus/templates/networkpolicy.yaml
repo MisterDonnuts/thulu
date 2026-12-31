@@ -85,7 +85,6 @@ spec:
         - protocol: TCP
           port: 8587
     {{- if and (include "octopus.imageBuild.enabled" .) (include "octopus.imageBuild.bundled" .) }}
-    # The daemon checks the bundled registry for the agent image (image-build.yaml).
     - to:
         - namespaceSelector:
             matchLabels:

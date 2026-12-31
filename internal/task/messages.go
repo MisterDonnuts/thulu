@@ -78,8 +78,6 @@ func (s *Store) ListMessages(ctx context.Context, taskID string) ([]Message, err
 	return out, nil
 }
 
-// task_id is part of the lookup so a caller authorized for one task cannot read another task's
-// message by id.
 func (s *Store) GetMessage(ctx context.Context, taskID, id string) (*Message, error) {
 	row := s.db.QueryRowContext(ctx, s.rb(
 		`SELECT `+messageCols+` FROM task_messages WHERE id = ? AND task_id = ?`), id, taskID)

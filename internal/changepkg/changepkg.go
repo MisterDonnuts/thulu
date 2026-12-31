@@ -25,10 +25,9 @@ const (
 const RestoreExternal = kept.RestoreExternal
 
 type Facts struct {
-	From   string
-	Mode   string
-	Source string
-	// Not covered by the manifest signature: render as quoted, untrusted text.
+	From             string
+	Mode             string
+	Source           string
 	Notes            string
 	ExternalDatabase bool
 	MissingEnv       []string
@@ -145,7 +144,6 @@ func blockers(m *release.Manifest, f Facts) []string {
 	case f.From == "":
 		out = append(out, text(f.Locale, "changepkg.blockers.from_unknown"))
 	case f.From == m.Version:
-		// Re-applying the same version is allowed: it repairs drift.
 	case !isVersion(f.From):
 		out = append(out, text(f.Locale, "changepkg.blockers.unstamped_build", "from", f.From))
 	case semver.Newer(f.From, m.Version):

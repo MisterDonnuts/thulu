@@ -133,8 +133,6 @@ func (s *Server) orphanStagePath(p string) bool {
 	return false
 }
 
-// "main" and "default" are valid stage slugs; without the reserved fallback they would read as
-// orphan stages.
 var agentPromptDirs = []struct{ sub, fallback string }{
 	{"prompts", "main"},
 	{"auditor", "default"},

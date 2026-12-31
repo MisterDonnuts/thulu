@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   ago,
-  fmtDateMinute,
+  fmtDate,
+  fmtDateClock,
   fmtClock,
   fmtDay,
   fmtDayClock,
@@ -82,11 +83,24 @@ describe("isoLocal", () => {
   });
 });
 
-describe("fmtDateMinute", () => {
-  it("stops at the minute: a schedule's next run has no seconds to show", () => {
-    const out = fmtDateMinute("2026-10-19T09:00:00Z");
-    expect(out).toMatch(/\d{2}:\d{2}/);
-    expect(out).not.toMatch(/\d{2}:\d{2}:\d{2}/);
+describe("fmtDate", () => {
+  it("writes the day and a 24-hour clock with seconds", () => {
+    const out = fmtDate(new Date(2026, 9, 19, 15, 4, 5).toISOString());
+    expect(out).toMatch(/19/);
+    expect(out.endsWith(", 15:04:05")).toBe(true);
+  });
+
+  it("hands back what it cannot read", () => {
+    expect(fmtDate("soon")).toBe("soon");
+  });
+});
+
+describe("fmtDateClock", () => {
+  it("writes the date in the asked length and the same 24-hour clock", () => {
+    const at = new Date(2026, 9, 19, 7, 4, 5).toISOString();
+    expect(fmtDateClock(at)).toMatch(/2026, 07:04$/);
+    expect(fmtDateClock(at, "short", true)).toMatch(/26, 07:04:05$/);
+    expect(fmtDateClock("soon")).toBe("soon");
   });
 });
 

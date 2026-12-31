@@ -1,4 +1,3 @@
-# Images are binary: no text diffs or merges, and check-source skips them.
 *.webp binary
 *.png binary
 *.jpg binary

@@ -99,7 +99,7 @@ func TestReadPolicyReadsUserSettingsOnlyWhenRunsGetThem(t *testing.T) {
 	_, user := withPolicyFixture(t, nil, nil)
 	writeJSON(t, user, map[string]any{"permissions": map[string]any{"disableBypassPermissionsMode": "disable"}})
 	if p := ReadPolicy(t.Context(), false); p.BypassDisabled {
-		t.Fatalf("without user_settings the run never reads ~/.claude/settings.json: %+v", p)
+		t.Fatalf("without user_settings the run never reads the person's own Claude settings: %+v", p)
 	}
 	if p := ReadPolicy(t.Context(), true); !p.BypassDisabled || p.BypassSource != user {
 		t.Fatalf("with user_settings it does: %+v", p)

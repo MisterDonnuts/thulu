@@ -22,8 +22,6 @@ const (
 	EnvEmptyDirSizeLimit     = "OCTOPUS_KUBE_EMPTYDIR_SIZE_LIMIT"
 )
 
-// Without an ephemeral-storage limit one pod can fill the node disk and DiskPressure evicts every
-// tenant's pods; with it only that pod is evicted.
 const (
 	defaultEphemeralRequest  = "1Gi"
 	defaultEphemeralLimit    = "20Gi"

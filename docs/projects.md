@@ -129,11 +129,25 @@ In the task panel the Branch row shows "Merge into…" for a task linked to an u
 
 When a task leaves its board's initial stage, the dispatcher calls `project.Store.CreateTaskWorktree(projectID, taskID)`:
 
-1. Fetches `origin/<default_branch>`
+1. Fetches the task's base branch: `origin/<default_branch>`, or the branch the task chose for that project
 2. Creates a worktree at `<data-dir>/projects/.worktrees/<project-name>--task-<task-id>/`
-3. Checks out branch `task-<task-id>` (created from `default_branch` if it doesn't exist yet; a branch the janitor parked is checked out again with its work)
+3. Checks out branch `task-<task-id>` (created from the base branch if it doesn't exist yet; a branch the janitor parked is checked out again with its work)
 
 A task in the initial stage has no worktree. In Docker mode the worktree's `.git` file points at the clone's `.git` directory on the host; the launcher mounts that directory read-only at the same path, so `git log`, `git diff` and `git status` work inside the container but the agent cannot commit. The daemon commits the worktree at the end of every stage run and pushes when the stage has `push_branch` and the run exited 0; thulu-github's `commit` and `branch_push` run the same logic on demand. In Kubernetes mode the agent works on a clone in the sandbox pod (`/workspace/projects/<name>`) whose `origin` is the daemon's `/git/` mirror, and the daemon integrates the result after each run.
+
+### A base branch per task
+
+`base_branches` on a task maps a project id to the branch the task starts from there, for a hotfix on `release/1.3` or work on top of another branch. Each project of the task has its own; one left out follows its `default_branch`. The daemon stores only what differs from the default.
+
+Everything that works on the task's branch reads the project through `project.Store.ForTask`, where `DefaultBranch` is the task's base: the worktree, the diff, rebases before a push, the pull request's base, the merge of an uploaded project, the runner's job and `thulu-gates` (`base_branch` in the profile Thulu writes). The task advances when its PR merges into that base. Thulu does not carry the change to the project's default branch: it leaves a comment saying so.
+
+- The branch must exist on the remote when it is set (`git ls-remote`, 15 s). With the remote down, a branch the clone already knows passes. For a project whose code lives on a runner only the name is checked, and the run fails naming the branch if the machine cannot find it.
+- It changes only while the project has no code of the task (409 afterwards): clone the task to start from another branch.
+- Subtasks share the parent's branch and its base.
+- If the branch cannot be fetched when the worktree is created, the run does not start: neither the default branch nor an old copy in the clone stands in for it. A runner is the exception: its machine may be offline, so it uses the copy it has and fails only if there is none.
+- Once the base is merged and deleted, the task goes back to the project's default branch, with a comment: when its PR, which GitHub retargets, merges there, or when a push finds the base gone and its commits already in the default branch.
+- A clone or a fork keeps the bases; one of a subtask takes them from the parent.
+- Project-wide work keeps the project's own default: prewarm, the init script, the test library's replays.
 
 ### Worktree path format
 
@@ -152,6 +166,32 @@ inside the agent container.
 ### Cleanup
 
 Worktrees are removed when the task reaches a terminal stage, is deleted, or its project is deleted. The daemon never runs git inside the worktree to do it (`git worktree remove` would read the agent-writable `.git` file): it deletes the directory and runs `git worktree prune`.
+
+---
+
+## Project knowledge
+
+The project page's **Knowledge** tab holds two things:
+
+- **Rules**, up to 4,000 characters, which every agent of the project gets in its
+  brief.
+- **Documents**, up to 100 of 64 KiB each, with a description. They reach a run as
+  skills named `project-<project>-<document>`, so an agent reads one only when its
+  work needs it.
+
+Both keep their history, which an admin can restore, and `GET
+/projects/{id}/knowledge/agents-md` exports them as one `AGENTS.md`. A viewer
+reads them and an admin edits them.
+
+With learning on (**Settings → Learning**, off by default), Thulu weighs what
+happened in each task when it closes: lessons agents marked with `learning_mark`,
+errors and their fixes, people's answers and corrections, and send-backs. Past the
+threshold a curator model writes up to five proposals for the rules, a document, a
+skill or, as a suggestion, an agent's prompt. They wait on `/learning/`, where an
+admin approves or rejects each one. A pending proposal expires after 30 days, and a
+monthly budget (10 USD by default) caps what the curator spends.
+
+The routes are in the [API reference](api-reference.md#project-knowledge).
 
 ---
 

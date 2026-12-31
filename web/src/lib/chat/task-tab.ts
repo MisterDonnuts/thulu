@@ -1,7 +1,9 @@
-import { locale, t } from "../../i18n";
+import { t } from "../../i18n";
 import { ApiError, api } from "../api";
+import { isViewer, type Viewer } from "../activity";
 import { apiBase } from "../auth";
 import { chatMd } from "../chat-markdown";
+import { draftsReady, readDraft, saveDraft } from "../drafts";
 import {
   CHAT_TOPIC,
   FRAME_END,
@@ -12,31 +14,35 @@ import {
   logsTopic,
 } from "../events";
 import {
-  chatAvatarHTML,
-  chatStepsHTML,
-  chatUserHTML,
+  bindTabs,
+  buttonHTML,
   confirmDialog,
   emptyStateHTML,
   esc,
-  icoSvg,
   makeToast,
+  messageHTML,
+  paneBarClasses,
+  tabsHTML,
+  type TabItem,
 } from "../ui";
+import { chatAvatar, chatAvatarHTML, chatEl, chatStepsHTML, chatUserHTML } from "../chat-ui";
+import { fmtDateClock } from "../time";
 import { ChatComposer, type SendMode } from "./composer";
-import { ChatConversation, type ChatInfo } from "./conversation";
+import { ChatConversation, readViewer, type ChatInfo } from "./conversation";
 import { agentReady, lastAgent, loadChatAgents, rememberAgent } from "./data";
 import { LiveTurn } from "./live-turn";
+import { Outbox, refusalText, unsentOf, type Kept } from "./unsent";
 
 export interface TaskChatHost {
   task: { id: string; title: string; board_id?: string; workspace_id?: string };
   stageLabel: (stage: string) => string;
   refresh: () => Promise<void> | void;
-  draft: string;
-  onDraft: (text: string) => void;
 }
 
 interface ConvMessage {
   id: string;
   role: string;
+  author?: string;
   body: string;
   agent?: string;
   chat_id?: string;
@@ -64,6 +70,7 @@ interface AgentRow {
 type View = { kind: "current" } | { kind: "past" } | { kind: "chat"; id: string } | { kind: "new" };
 
 const toast = makeToast(4000);
+const PANEL = "task-chat-panel";
 const API = apiBase();
 const md = (text: string) => chatMd(text, { mediaBase: API });
 
@@ -77,6 +84,9 @@ export class TaskChatTab {
   private view: View = { kind: "current" };
   private conv: ChatConversation | null = null;
   private composer: ChatComposer | null = null;
+  private outbox: Outbox | null = null;
+  private viewer: Viewer | null = null;
+  private opened = false;
   private feed: HTMLElement | null = null;
   private offs: Array<() => void> = [];
   private readonly offChat: () => void;
@@ -85,10 +95,12 @@ export class TaskChatTab {
   constructor(pane: HTMLElement, host: TaskChatHost) {
     this.pane = pane;
     this.host = host;
-    pane.innerHTML = `<div class="cx-pane"><div class="cx-inner"><div class="cx-convbar" role="toolbar" aria-label="${esc(t("tasks.chat.convbar.aria"))}"></div><div class="cx-inner cx-tab-body"></div></div></div>`;
+    pane.innerHTML = `<div class="cx-pane"><div class="cx-inner"><div class="${paneBarClasses("top", "cx-convbar")}"></div><div class="cx-inner cx-tab-body" id="${PANEL}" role="tabpanel" aria-label="${esc(t("tasks.chat.convbar.aria"))}"></div></div></div>`;
     this.bar = pane.querySelector(".cx-convbar") as HTMLElement;
     this.body = pane.querySelector(".cx-tab-body") as HTMLElement;
-    this.bar.addEventListener("click", (e) => this.barClick(e));
+    this.bar.addEventListener("click", (e) => {
+      if ((e.target as HTMLElement).closest('[data-view="new"]')) this.go({ kind: "new" });
+    });
     this.body.addEventListener("click", (e) => this.bodyClick(e));
     this.offChat = events.subscribe(
       CHAT_TOPIC,
@@ -108,18 +120,64 @@ export class TaskChatTab {
     this.pane.innerHTML = "";
   }
 
+  private get draft(): string {
+    return readDraft(`task-chat.${this.host.task.id}`);
+  }
+
+  private saveDraft(text: string): void {
+    saveDraft(`task-chat.${this.host.task.id}`, text);
+  }
+
+  private unsentKey(conversation: string): string {
+    return `task-chat.${this.host.task.id}.${conversation || "new"}`;
+  }
+
+  private unsentView(): View | null {
+    const waits = (conversation: string) => unsentOf(this.unsentKey(conversation)).length > 0;
+    if (waits("run")) return { kind: "current" };
+    const chat = this.chats.find((c) => waits(c.id));
+    if (chat) return { kind: "chat", id: chat.id };
+    return waits("new") ? { kind: "new" } : null;
+  }
+
+  private kept(): Kept[] {
+    return this.items.flatMap(({ message: m }) =>
+      m
+        ? {
+            id: m.id,
+            text: m.body,
+            mine:
+              m.role === "user" && (!m.author || !this.viewer || isViewer(m.author, this.viewer)),
+          }
+        : [],
+    );
+  }
+
+  private readItems(): Promise<ConvItem[]> {
+    return api
+      .get<{ items?: ConvItem[] }>(`/tasks/${this.host.task.id}/conversation`)
+      .then((data) => data.items ?? []);
+  }
+
   async reload(): Promise<void> {
     await this.load();
   }
 
   private async load(): Promise<void> {
-    let data: { items?: ConvItem[] };
+    let items: ConvItem[];
     try {
-      [data] = await Promise.all([
-        api.get<{ items?: ConvItem[] }>(`/tasks/${this.host.task.id}/conversation`),
+      [items, this.viewer] = await Promise.all([
+        this.readItems(),
+        readViewer(),
         this.loadChats(false),
+        draftsReady(),
       ]);
     } catch {
+      if (this.destroyed) return;
+      if (this.composer || this.conv) {
+        toast(t("tasks.chat.load_failed"), "err");
+        return;
+      }
       this.body.innerHTML = emptyStateHTML({
         size: "sm",
         tone: "danger",
@@ -128,7 +186,11 @@ export class TaskChatTab {
       return;
     }
     if (this.destroyed) return;
-    this.items = data.items ?? [];
+    this.items = items;
+    if (!this.opened) {
+      this.opened = true;
+      if (this.view.kind === "current") this.view = this.unsentView() ?? this.view;
+    }
     if (
       this.view.kind === "chat" &&
       !this.chats.some((c) => this.view.kind === "chat" && c.id === this.view.id)
@@ -137,16 +199,12 @@ export class TaskChatTab {
     if (this.view.kind === "current" && !this.runs().length && this.chats.length)
       this.view = { kind: "chat", id: this.chats[0].id };
     this.renderBar();
-    this.show();
+    this.repaint();
   }
 
   private async loadChats(render = true): Promise<void> {
-    try {
-      const all = await api.get<ChatInfo[]>("/chats");
-      this.chats = all.filter((c) => c.task_id === this.host.task.id && !c.archived);
-    } catch {
-      this.chats = [];
-    }
+    const all = await api.get<ChatInfo[]>("/chats").catch(() => null);
+    if (all) this.chats = all.filter((c) => c.task_id === this.host.task.id && !c.archived);
     if (render && !this.destroyed) this.renderBar();
   }
 
@@ -158,41 +216,53 @@ export class TaskChatTab {
     const runs = this.runs();
     const last = runs.at(-1);
     const v = this.view;
-    const parts: string[] = [];
+    const items: TabItem[] = [];
+    const add = (item: TabItem) => items.push({ ...item, panelId: PANEL });
     if (last) {
-      const icon = last.live
-        ? `<span class="cx-spin cx-spin-sm"></span>`
-        : chatAvatarHTML(last.agent ?? "", { size: "xs" });
       const label = [last.stage ? this.host.stageLabel(last.stage) : "", last.agent ?? ""]
         .filter(Boolean)
         .join(" · ");
-      parts.push(
-        `<button type="button" class="cx-cv" data-view="current" aria-pressed="${v.kind === "current"}">${icon}${esc(label)}</button>`,
-      );
+      add({ id: "current", label, avatar: chatAvatar(last.agent ?? "", last.live) });
     }
-    for (const c of this.chats) {
-      parts.push(
-        `<button type="button" class="cx-cv" data-view="chat" data-id="${esc(c.id)}" aria-pressed="${v.kind === "chat" && v.id === c.id}">${chatAvatarHTML(c.agent_type, { size: "xs" })}${esc(t("tasks.chat.convbar.chat", { agent: c.agent_type }))}</button>`,
-      );
-    }
+    for (const c of this.chats)
+      add({
+        id: `chat:${c.id}`,
+        label: t("tasks.chat.convbar.chat", { agent: c.agent_type }),
+        avatar: chatAvatar(c.agent_type),
+      });
     if (runs.length > 1)
-      parts.push(
-        `<button type="button" class="cx-cv" data-plain data-view="past" aria-pressed="${v.kind === "past"}">${esc(t("tasks.chat.convbar.past", { count: runs.length - 1 }))}</button>`,
-      );
-    parts.push(
-      `<button type="button" class="cx-cv" data-plain data-view="new" aria-pressed="${v.kind === "new"}">${icoSvg("plus")}${esc(t("tasks.chat.convbar.new"))}</button>`,
-    );
-    this.bar.innerHTML = parts.join("");
+      add({ id: "past", label: t("tasks.chat.convbar.past", { count: runs.length - 1 }) });
+    const active = v.kind === "chat" ? `chat:${v.id}` : v.kind === "new" ? null : v.kind;
+    const had = this.bar.contains(document.activeElement)
+      ? (document.activeElement as HTMLElement).dataset
+      : null;
+    const list = items.length
+      ? tabsHTML({
+          variant: "pill",
+          items,
+          active,
+          label: t("tasks.chat.convbar.aria"),
+          idPrefix: "task-chat-",
+        })
+      : "";
+    this.bar.innerHTML =
+      list +
+      buttonHTML({
+        variant: "ghost",
+        icon: "plus",
+        label: t("tasks.chat.convbar.new"),
+        attrs: { "data-view": "new", "aria-pressed": String(v.kind === "new") },
+      });
+    const tablist = this.bar.querySelector<HTMLElement>("[role=tablist]");
+    if (tablist) bindTabs(tablist, { onChange: (id) => this.go(this.viewOf(id)) });
+    if (had?.tab)
+      this.bar.querySelector<HTMLElement>(`[data-tab="${CSS.escape(had.tab)}"]`)?.focus();
+    else if (had?.view) this.bar.querySelector<HTMLElement>("[data-view]")?.focus();
   }
 
-  private barClick(e: Event): void {
-    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-view]");
-    if (!b) return;
-    const kind = b.dataset.view;
-    if (kind === "chat" && b.dataset.id) this.go({ kind: "chat", id: b.dataset.id });
-    else if (kind === "past") this.go({ kind: "past" });
-    else if (kind === "new") this.go({ kind: "new" });
-    else this.go({ kind: "current" });
+  private viewOf(tab: string): View {
+    if (tab.startsWith("chat:")) return { kind: "chat", id: tab.slice(5) };
+    return { kind: tab === "past" ? "past" : "current" };
   }
 
   private go(v: View): void {
@@ -201,19 +271,39 @@ export class TaskChatTab {
     this.show();
   }
 
-  private unmount(): void {
+  private dropFeed(): void {
     for (const off of this.offs) off();
     this.offs = [];
+    this.feed?.remove();
+    this.feed = null;
+  }
+
+  private unmount(): void {
+    this.dropFeed();
     this.conv?.destroy();
     this.conv = null;
     this.composer?.destroy();
     this.composer = null;
-    this.feed = null;
+    this.outbox?.destroy();
+    this.outbox = null;
     this.body.innerHTML = "";
   }
 
   private show(): void {
     this.unmount();
+    this.paint();
+  }
+
+  private repaint(): void {
+    const v = this.view;
+    if (this.conv && (v.kind === "new" || (v.kind === "chat" && this.conv.chat?.id === v.id)))
+      return;
+    if (this.conv || v.kind === "chat" || v.kind === "new") this.unmount();
+    else this.dropFeed();
+    this.paint();
+  }
+
+  private paint(): void {
     const v = this.view;
     if (v.kind === "chat") {
       const chat = this.chats.find((c) => c.id === v.id);
@@ -235,7 +325,7 @@ export class TaskChatTab {
     const feed = document.createElement("div");
     feed.className = "cx-feed";
     feed.setAttribute("role", "log");
-    this.body.appendChild(feed);
+    this.body.prepend(feed);
     this.feed = feed;
     return feed;
   }
@@ -245,23 +335,24 @@ export class TaskChatTab {
   }
 
   private sepHTML(run: ConvItem): string {
-    const when = run.at
-      ? new Date(run.at).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })
-      : "";
+    const when = run.at ? fmtDateClock(run.at, "short") : "";
     const parts = [run.stage ? this.host.stageLabel(run.stage) : "", run.agent ?? "", when];
-    return `<div class="cx-sep">${esc(parts.filter(Boolean).join(" · "))}</div>`;
+    return messageHTML({ role: "system", text: parts.filter(Boolean).join(" · ") });
   }
 
   private messageHTML(m: ConvMessage): string {
-    // A steered message is echoed inside its run's transcript; drawing it here would repeat it.
     if (m.delivery === "steered") return "";
-    if (m.role === "system") return `<div class="cx-sep">${esc(m.body)}</div>`;
+    if (m.role === "system") return messageHTML({ role: "system", text: m.body });
     const agent = m.agent ?? t("tasks.chat.agent_fallback");
     let note = "";
     if (m.delivery === "chat" && m.chat_id)
-      note = `<button type="button" data-tt="open-chat" data-id="${esc(m.chat_id)}">${esc(t("tasks.chat.answers_in_chat", { agent }))}</button>`;
+      note = buttonHTML({
+        variant: "link",
+        label: t("tasks.chat.answers_in_chat", { agent }),
+        attrs: { "data-tt": "open-chat", "data-id": m.chat_id },
+      });
     else if (m.delivery === "unreachable")
-      note = `${esc(t("tasks.chat.unread_note"))} <button type="button" data-tt="to-comment" data-id="${esc(m.id)}">${esc(t("tasks.chat.to_comments"))}</button>`;
+      note = `${esc(t("tasks.chat.unread_note"))} ${buttonHTML({ variant: "link", label: t("tasks.chat.to_comments"), attrs: { "data-tt": "to-comment", "data-id": m.id } })}`;
     else if (m.delivery === "mention") note = esc(t("tasks.chat.answers_in_comments", { agent }));
     return chatUserHTML({ text: m.body, at: m.created_at, id: m.id, noteHTML: note });
   }
@@ -285,30 +376,24 @@ export class TaskChatTab {
     const feed = this.mountFeed();
     for (const run of [...runs].reverse()) {
       const turns = run.turns ? t("tasks.chat.run_turns", { count: run.turns }) : "";
-      const when = new Date(run.at).toLocaleString(locale, {
-        dateStyle: "short",
-        timeStyle: "short",
-      });
+      const when = fmtDateClock(run.at, "short");
       const label = [run.stage ? this.host.stageLabel(run.stage) : "", run.agent ?? "", when, turns]
         .filter(Boolean)
         .join(" · ");
-      const wrap = document.createElement("div");
-      wrap.innerHTML = chatStepsHTML({
-        summaryHTML: `${chatAvatarHTML(run.agent ?? "", { size: "xs" })}<span>${esc(label)}</span>`,
-        bodyHTML: "",
-      });
-      const details = wrap.firstElementChild as HTMLDetailsElement;
-      details.addEventListener(
-        "toggle",
-        () => {
-          if (!details.open || details.dataset.loaded) return;
-          details.dataset.loaded = "1";
-          const body = details.querySelector(".cx-steps-body") as HTMLElement;
-          this.followRun(run, body, false);
-        },
-        { once: false },
+      const box = chatEl(
+        chatStepsHTML({
+          leadHTML: chatAvatarHTML(run.agent ?? "", { size: "xs" }),
+          summaryHTML: esc(label),
+          bodyHTML: "",
+        }),
       );
-      feed.appendChild(details);
+      const details = box.querySelector("details") as HTMLDetailsElement;
+      details.addEventListener("toggle", () => {
+        if (!details.open || details.dataset.loaded) return;
+        details.dataset.loaded = "1";
+        this.followRun(run, details.querySelector(".cx-steps-body") as HTMLElement, false);
+      });
+      feed.appendChild(box);
     }
     this.mountRunComposer(runs.at(-1) ?? null, true);
   }
@@ -354,23 +439,46 @@ export class TaskChatTab {
       : live
         ? t("tasks.chat.placeholder_live", { agent })
         : t("tasks.chat.placeholder_resume", { agent });
-    const composer = new ChatComposer({
-      agent,
-      agentLabel: live ? t("tasks.chat.agent_running", { agent }) : agent,
+    const composer = (this.composer ??= this.newRunComposer());
+    composer.setAgent(agent, live ? t("tasks.chat.agent_running", { agent }) : agent);
+    composer.setPickable(!!agent);
+    composer.setPlaceholder(placeholder);
+    composer.setLive(live);
+    this.outbox?.settle(this.kept());
+  }
+
+  private newRunComposer(): ChatComposer {
+    const composer: ChatComposer = new ChatComposer({
+      agent: "",
       workspace: this.host.task.workspace_id,
-      pickAgent: !!agent,
+      pickAgent: true,
       started: true,
       commands: [],
-      placeholder,
-      livePlaceholder: placeholder,
-      value: this.host.draft,
-      onSubmit: (text, _refs, mode) => this.converse(text, mode),
+      placeholder: "",
+      value: this.draft,
+      onSubmit: (text, _refs, mode) =>
+        outbox.submit(text, (left, key) => this.converse(left, mode, key)),
       onAgent: (type) => void this.openChatWith(type),
-      onInput: (text) => this.host.onDraft(text),
+      onInput: (text) => {
+        this.saveDraft(text);
+        outbox.typed(text);
+      },
+      onSettled: () => outbox.returned(),
+      onDiscard: () => outbox.discard(),
     });
+    const outbox: Outbox = new Outbox({
+      key: this.unsentKey("run"),
+      box: composer,
+      known: () => this.kept(),
+      read: async () => {
+        this.items = await this.readItems();
+        return this.kept();
+      },
+      onArrived: () => void this.load(),
+    });
+    this.outbox = outbox;
     composer.mount(this.body);
-    composer.setLive(live);
-    this.composer = composer;
+    return composer;
   }
 
   private mountChat(chat: ChatInfo): void {
@@ -379,8 +487,9 @@ export class TaskChatTab {
       agent: chat.agent_type,
       workspace: chat.workspace_id,
       commands: [],
-      draft: this.host.draft,
-      onDraft: (text) => this.host.onDraft(text),
+      draft: this.draft,
+      onDraft: (text) => this.saveDraft(text),
+      unsentKey: (id) => this.unsentKey(id),
       onAgent: (type) => void this.openChatWith(type),
     });
     void this.conv.load();
@@ -388,17 +497,20 @@ export class TaskChatTab {
 
   private async mountNew(): Promise<void> {
     const agents = await loadChatAgents(this.host.task.workspace_id);
-    if (this.destroyed || this.view.kind !== "new") return;
+    if (this.destroyed || this.view.kind !== "new" || this.conv) return;
     const pick =
       agents.find((a) => a.type === lastAgent() && agentReady(a))?.type ??
       agents.find(agentReady)?.type ??
       (agents.length ? agents[0].type : "");
     let agent = pick;
-    this.conv = new ChatConversation(this.body, {
+    const conv: ChatConversation = new ChatConversation(this.body, {
       chat: null,
       agent: pick,
       workspace: this.host.task.workspace_id,
       commands: [],
+      draft: this.draft,
+      onDraft: (text) => this.saveDraft(text),
+      unsentKey: (id) => this.unsentKey(id),
       onAgent: (type) => {
         agent = type;
         rememberAgent(type);
@@ -406,12 +518,14 @@ export class TaskChatTab {
       createChat: () => this.createChat(agent),
       onCreated: (c) => {
         if (!this.chats.some((x) => x.id === c.id)) this.chats.push(c);
-        this.view = { kind: "chat", id: c.id };
-        this.renderBar();
+        if (this.conv === conv) this.view = { kind: "chat", id: c.id };
+        if (!this.destroyed) this.renderBar();
       },
     });
-    void this.conv.load();
-    this.conv.insertToken("@");
+    this.conv = conv;
+    void conv.load();
+    if (conv.text) conv.focus();
+    else conv.insertToken("@");
   }
 
   private async createChat(agent: string): Promise<ChatInfo | null> {
@@ -438,20 +552,22 @@ export class TaskChatTab {
     this.go({ kind: "chat", id: c.id });
   }
 
-  private async converse(text: string, mode: SendMode): Promise<boolean> {
+  private async converse(text: string, mode: SendMode, key: string): Promise<string | null> {
+    let res: { delivery: string; detail?: string };
     try {
-      const res = await api.post<{ delivery: string; detail?: string }>(
+      res = await api.post(
         `/tasks/${this.host.task.id}/converse`,
         { text, interrupt: mode === "steer" },
+        { sendKey: key },
       );
-      if (res.detail) toast(res.detail, "info");
-      await this.load();
-      await this.host.refresh();
-      return true;
-    } catch {
-      toast(t("tasks.chat.send_failed"), "err");
-      return false;
+    } catch (e) {
+      if (this.destroyed || !this.composer) toast(t("tasks.chat.send_failed"), "err");
+      return refusalText(e);
     }
+    if (res.detail) toast(res.detail, "info");
+    await this.load();
+    await this.host.refresh();
+    return null;
   }
 
   private async stopRun(): Promise<void> {

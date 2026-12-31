@@ -28,22 +28,21 @@ const (
 )
 
 type Chat struct {
-	ID          string     `json:"id"`
-	WorkspaceID string     `json:"workspace_id"`
-	AgentType   string     `json:"agent_type"`
-	TaskID      string     `json:"task_id,omitempty"`
-	ThreadID    string     `json:"thread_id,omitempty"`
-	Title       string     `json:"title"`
-	CreatedBy   string     `json:"created_by"`
-	Owner       string     `json:"-"`
-	SessionID   string     `json:"-"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
-	ArchivedAt  *time.Time `json:"archived_at,omitempty"`
-	// Delegation counts only while DelegatedUntil is in the future (use Delegated); lapsed values
-	// are left in place, not swept.
+	ID             string     `json:"id"`
+	WorkspaceID    string     `json:"workspace_id"`
+	AgentType      string     `json:"agent_type"`
+	TaskID         string     `json:"task_id,omitempty"`
+	ThreadID       string     `json:"thread_id,omitempty"`
+	Title          string     `json:"title"`
+	CreatedBy      string     `json:"created_by"`
+	Owner          string     `json:"-"`
+	SessionID      string     `json:"-"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	ArchivedAt     *time.Time `json:"archived_at,omitempty"`
 	DelegatedBy    string     `json:"delegated_by,omitempty"`
 	DelegatedUntil *time.Time `json:"delegated_until,omitempty"`
+	Topic          string     `json:"topic,omitempty"`
 }
 
 func (c *Chat) Archived() bool { return c.ArchivedAt != nil }
@@ -95,7 +94,6 @@ func (m *Message) InLocale(locale string) *Message {
 	return &out
 }
 
-// JSON array of ToolCall; the web drawer decodes it.
 const MetaTools = "tools"
 
 const MetaToolsOmitted = "tools_omitted"
@@ -181,7 +179,6 @@ type Store struct {
 
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
-// Never change: databases that already ran these migrations under this name would rerun them all.
 const MigrationComponent = "chats"
 
 func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
@@ -215,8 +212,6 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 				created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 			);
 			CREATE INDEX IF NOT EXISTS idx_chatmsg_chat ON chat_messages_v2(chat_id, created_at);`},
-		// The CREATE shim keeps this idempotent where component "chat" never ran. session_id is
-		// deliberately not migrated: it names a container that is gone and cannot be resumed.
 		{ID: 2, SQL: `
 			CREATE TABLE IF NOT EXISTS chat_messages (
 				id            TEXT PRIMARY KEY,
@@ -264,8 +259,6 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 				delegation_disabled BOOLEAN NOT NULL DEFAULT FALSE
 			);`},
 	}
-	// Unstamped chats are hidden from every tenant; adopt task-linked ones into their task's
-	// workspace. Guarded on tasks: on a fresh database the chat store can migrate before it exists.
 	adoptable, err := in.ColumnExists("tasks", "workspace_id")
 	if err != nil {
 		return nil, err
@@ -277,8 +270,22 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 			 WHERE chats.workspace_id = '' AND chats.task_id <> ''
 			   AND t.id = chats.task_id AND t.workspace_id <> ''`})
 	}
-	migrations = append(migrations, migrate.Migration{ID: 6, SQL: `
-		ALTER TABLE chats ADD COLUMN IF NOT EXISTS owner TEXT NOT NULL DEFAULT ''`})
+	migrations = append(migrations,
+		migrate.Migration{ID: 6, SQL: `
+		ALTER TABLE chats ADD COLUMN IF NOT EXISTS owner TEXT NOT NULL DEFAULT ''`},
+		migrate.Migration{ID: 7, SQL: `
+		ALTER TABLE chats ADD COLUMN IF NOT EXISTS topic TEXT NOT NULL DEFAULT ''`},
+		migrate.Migration{ID: 8, SQL: `
+		UPDATE chat_actions SET chat_id = inbox.id
+		  FROM chats log
+		  JOIN chats inbox ON inbox.workspace_id = log.workspace_id AND inbox.agent_type = log.agent_type
+		   AND inbox.owner = log.owner AND inbox.delegated_by = log.delegated_by
+		   AND inbox.topic = 'inbox' AND inbox.archived_at IS NULL
+		 WHERE chat_actions.chat_id = log.id AND log.topic = 'log' AND log.owner <> ''
+		   AND chat_actions.status = 'pending'`, Contract: &migrate.Contract{
+			StoppedUsingIn: "1.3.1",
+			Reason:         "topic is new after 1.3.1, so no released binary writes a log chat", //i18n:ignore migration contract note
+		}})
 	return migrations, nil
 }
 
@@ -302,11 +309,9 @@ func newID(prefix string) string {
 }
 
 const chatCols = `id, workspace_id, agent_type, task_id, thread_id, title, created_by, owner, session_id,
-	created_at, updated_at, archived_at, delegated_by, delegated_until`
+	created_at, updated_at, archived_at, delegated_by, delegated_until, topic`
 
 func (s *Store) CreateChat(ctx context.Context, c *Chat) error {
-	// "" is the unstamped row no workspace reads; a chat carries an agent transcript, so it must be
-	// stamped.
 	if strings.TrimSpace(c.WorkspaceID) == "" {
 		return apperr.Invalid("chat.errors.workspace_required")
 	}
@@ -319,9 +324,9 @@ func (s *Store) CreateChat(ctx context.Context, c *Chat) error {
 	}
 	c.UpdatedAt = c.CreatedAt
 	_, err := s.db.ExecContext(ctx, s.rb(
-		`INSERT INTO chats (`+chatCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, '', NULL)`),
+		`INSERT INTO chats (`+chatCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, '', NULL, ?)`),
 		c.ID, c.WorkspaceID, c.AgentType, c.TaskID, c.ThreadID, c.Title, c.CreatedBy, c.Owner, c.SessionID,
-		c.CreatedAt, c.UpdatedAt,
+		c.CreatedAt, c.UpdatedAt, c.Topic,
 	)
 	return err
 }
@@ -330,7 +335,7 @@ func scanChat(row interface{ Scan(...any) error }) (*Chat, error) {
 	var c Chat
 	var archived, delegatedUntil sql.NullTime
 	err := row.Scan(&c.ID, &c.WorkspaceID, &c.AgentType, &c.TaskID, &c.ThreadID, &c.Title, &c.CreatedBy,
-		&c.Owner, &c.SessionID, &c.CreatedAt, &c.UpdatedAt, &archived, &c.DelegatedBy, &delegatedUntil)
+		&c.Owner, &c.SessionID, &c.CreatedAt, &c.UpdatedAt, &archived, &c.DelegatedBy, &delegatedUntil, &c.Topic)
 	if err != nil {
 		return nil, err
 	}
@@ -418,7 +423,7 @@ func (s *Store) FindOrCreate(ctx context.Context, want *Chat) (*Chat, error) {
 	}
 	c = &Chat{
 		WorkspaceID: want.WorkspaceID, AgentType: want.AgentType, TaskID: want.TaskID, ThreadID: want.ThreadID,
-		Title: want.Title, CreatedBy: want.CreatedBy, Owner: want.Owner,
+		Title: want.Title, CreatedBy: want.CreatedBy, Owner: want.Owner, Topic: want.Topic,
 	}
 	if err := s.CreateChat(ctx, c); err != nil {
 		return nil, err
@@ -426,8 +431,6 @@ func (s *Store) FindOrCreate(ctx context.Context, want *Chat) (*Chat, error) {
 	return c, nil
 }
 
-// Matches only chats of want's kind: a person finds their own, the daemon its own. Crossing would
-// hand one person's transcript to another, or put a private chat behind a task's mentions.
 func (s *Store) FindLive(ctx context.Context, want *Chat) (*Chat, error) {
 	who, arg := `owner = ? AND created_by <> ?`, []any{want.Owner, SystemCreator}
 	if want.Personal() && want.Owner == "" {
@@ -436,11 +439,11 @@ func (s *Store) FindLive(ctx context.Context, want *Chat) (*Chat, error) {
 	if !want.Personal() {
 		who, arg = `created_by = ?`, []any{SystemCreator}
 	}
-	args := append([]any{want.WorkspaceID, want.AgentType, want.TaskID, want.ThreadID}, arg...)
+	args := append([]any{want.WorkspaceID, want.AgentType, want.TaskID, want.ThreadID, want.Topic}, arg...)
 	row := s.db.QueryRowContext(ctx, s.rb(
 		`SELECT `+chatCols+` FROM chats
-		 WHERE workspace_id = ? AND agent_type = ? AND task_id = ? AND thread_id = ? AND archived_at IS NULL
-		   AND `+who+`
+		 WHERE workspace_id = ? AND agent_type = ? AND task_id = ? AND thread_id = ? AND topic = ?
+		   AND archived_at IS NULL AND `+who+`
 		 ORDER BY updated_at DESC LIMIT 1`), args...)
 	c, err := scanChat(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -448,6 +451,44 @@ func (s *Store) FindLive(ctx context.Context, want *Chat) (*Chat, error) {
 	}
 	return c, err
 }
+
+func (s *Store) ListTopicChats(ctx context.Context, workspaceID, agentType, owner string) ([]Chat, error) {
+	if owner == "" {
+		return []Chat{}, nil
+	}
+	return s.listChats(ctx, workspaceID, "", agentType, false, "topic <> '' AND owner = ?", owner)
+}
+
+func (s *Store) LastMessageTimes(ctx context.Context, chatID string) (agent, person time.Time, err error) {
+	var a, p sql.NullTime
+	err = s.db.QueryRowContext(ctx, s.rb(
+		`SELECT max(created_at) FILTER (WHERE role = ?), max(created_at) FILTER (WHERE role = ? AND author <> ?)
+		   FROM chat_messages_v2 WHERE chat_id = ?`),
+		string(RoleAssistant), string(RoleUser), SystemCreator, chatID).Scan(&a, &p)
+	if a.Valid {
+		agent = a.Time
+	}
+	if p.Valid {
+		person = p.Time
+	}
+	return agent, person, err
+}
+
+func (s *Store) CountAgentMessagesSince(ctx context.Context, workspaceID, agentType string, since time.Time) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, s.rb(
+		`SELECT count(*) FROM chat_messages_v2 m JOIN chats c ON c.id = m.chat_id
+		  WHERE c.workspace_id = ? AND c.agent_type = ? AND c.topic <> '' AND c.topic <> ?
+		    AND m.role = ? AND m.created_at >= ? AND m.metadata LIKE ?`),
+		workspaceID, agentType, TopicLog, string(RoleAssistant), since, `%"source":"assistant_send"%`).Scan(&n)
+	return n, err
+}
+
+const TopicLog = "log"
+
+const TopicInbox = "inbox"
+
+const TopicCuration = "curation"
 
 func (s *Store) RenameChat(ctx context.Context, id, title string) error {
 	return s.execOne(ctx, `UPDATE chats SET title = ?, updated_at = ? WHERE id = ?`, title, time.Now(), id)
@@ -531,8 +572,8 @@ func (s *Store) ListMessages(ctx context.Context, chatID string, limit int, befo
 	q := `SELECT ` + msgCols + ` FROM chat_messages_v2 WHERE chat_id = ?`
 	args := []any{chatID}
 	if cutoff != nil {
-		q += ` AND created_at < ?`
-		args = append(args, *cutoff)
+		q += ` AND (created_at, id) < (?, ?)`
+		args = append(args, *cutoff, beforeID)
 	}
 	q += ` ORDER BY created_at DESC, id DESC`
 	if limit > 0 {
@@ -579,7 +620,6 @@ func (s *Store) LastMessage(ctx context.Context, chatID string) (*Message, error
 	return &msgs[0], nil
 }
 
-// Does not touch the engine session; chatruntime's ResetChat drops it.
 func (s *Store) ClearMessages(ctx context.Context, chatID string) error {
 	_, err := s.db.ExecContext(ctx, s.rb(
 		`DELETE FROM chat_messages_v2 WHERE chat_id = ?`), chatID)

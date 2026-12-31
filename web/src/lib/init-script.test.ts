@@ -307,7 +307,7 @@ describe("support files", () => {
     expect(html).toContain("data-file-del");
     expect(html).toContain("data-file-add");
     expect(html).not.toContain("data-files-empty");
-    expect(html).toContain('aria-label="Content">\n1</textarea>');
+    expect(html).toMatch(/aria-label="Content"[^>]*>1<\/textarea>/);
   });
 
   it("read-only shows the files without the controls", () => {
@@ -324,10 +324,8 @@ describe("support files", () => {
   it("round-trips the editor's files through the form", () => {
     const files = { "create-table.mjs": "CREATE TABLE t();\n", "sandbox/static.mjs": "x" };
     const html = editorHTML(withFiles(files), false);
-    const paths = [...html.matchAll(/data-f="path" class="mono" value="([^"]*)"/g)].map(
-      (m) => m[1],
-    );
-    const contents = [...html.matchAll(/<textarea data-f="content"[^>]*>\n([^<]*)</g)].map(
+    const paths = [...html.matchAll(/data-f="path" value="([^"]*)"/g)].map((m) => m[1]);
+    const contents = [...html.matchAll(/<textarea[^>]* data-f="content"[^>]*>([^<]*)</g)].map(
       (m) => m[1],
     );
     const rows = paths.map((path, i) => ({ path, content: contents[i] }));

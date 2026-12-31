@@ -124,7 +124,7 @@ describe("ChatConversation, plain variant", () => {
     ];
     const host = await mount("plain");
     expect(host.querySelector('[data-id="m2"]')).toBeNull();
-    expect(host.querySelector('[data-id="m3"] .cx-fail')).not.toBeNull();
+    expect(host.querySelector('[data-id="m3"] [data-part=fail]')).not.toBeNull();
     expect(host.querySelector('[data-id="m4"]')?.textContent).toContain("iana.org");
   });
 
@@ -138,7 +138,7 @@ describe("ChatConversation, plain variant", () => {
       }),
     ];
     const host = await mount();
-    expect(host.querySelector('[data-id="m2"] .cx-fail')).not.toBeNull();
+    expect(host.querySelector('[data-id="m2"] [data-part=fail]')).not.toBeNull();
   });
 
   it("shows the agent's narration while it works and keeps it above its last message", async () => {
@@ -159,7 +159,7 @@ describe("ChatConversation, plain variant", () => {
     });
     line("Listo: pasó sin mí.");
     await new Promise((r) => setTimeout(r, 300));
-    expect(host.querySelector(".cx-note")?.textContent).toContain("Abro la portada.");
+    expect(host.querySelector("[data-note]")?.textContent).toContain("Abro la portada.");
     subs.get("chat")?.({
       type: "message_added",
       data: {
@@ -177,7 +177,7 @@ describe("ChatConversation, plain variant", () => {
   it("keeps the narration when the turn's lines and its message come back to back", async () => {
     msgs.list = [msg("m1", "user", "Probá la portada")];
     const host = await mount("plain", { ...chat, status: "running" });
-    await new Promise((r) => setTimeout(r, 3100)); // the live turn stops waiting for a backlog
+    await new Promise((r) => setTimeout(r, 3100));
     turnLine(textLine("Hay una toma en curso. La sigo."));
     turnLine(toolLine("t1"));
     turnLine(textLine("La página no tiene ese texto. Miro la captura."));
@@ -187,7 +187,9 @@ describe("ChatConversation, plain variant", () => {
       chat_id: "c1",
       message: msg("m2", "assistant", "Filmé la toma.", { turn_id: "m1" }),
     });
-    const notes = [...host.querySelectorAll(".cx-notes .cx-note")].map((e) => e.textContent);
+    const notes = [...host.querySelectorAll("[data-notes-of] [data-note]")].map(
+      (e) => e.textContent,
+    );
     expect(notes).toEqual([
       "Hay una toma en curso. La sigo.",
       "La página no tiene ese texto. Miro la captura.",
@@ -209,9 +211,11 @@ describe("ChatConversation, plain variant", () => {
         turn_id: "m1",
       }),
     });
-    const notes = [...host.querySelectorAll(".cx-notes .cx-note")].map((e) => e.textContent);
+    const notes = [...host.querySelectorAll("[data-notes-of] [data-note]")].map(
+      (e) => e.textContent,
+    );
     expect(notes).toEqual(["Abro la portada.", "Miro la captura antes de concluir nada."]);
-    expect(host.querySelector(".cx-fail")).toBeNull();
+    expect(host.querySelector("[data-part=fail]")).toBeNull();
   });
 
   it("reads each turn's narration back from its transcript after a reload", async () => {
@@ -233,8 +237,8 @@ describe("ChatConversation, plain variant", () => {
     await flush();
     const feed = [...host.querySelectorAll<HTMLElement>(".cx-feed > *:not([hidden])")];
     const notes = feed.map((e) =>
-      e.classList.contains("cx-notes")
-        ? [...e.querySelectorAll(".cx-note")].map((n) => n.textContent).join(" | ")
+      e.hasAttribute("data-notes-of")
+        ? [...e.querySelectorAll("[data-note]")].map((n) => n.textContent).join(" | ")
         : (e.dataset.id ?? ""),
     );
     expect(notes).toEqual([
@@ -255,14 +259,16 @@ describe("ChatConversation, plain variant", () => {
       queue: [{ id: "q-1", text: "Ojo: dice Learn more.", author: "ana" }],
     });
     expect(await conv?.sendText("Ojo: dice Learn more.")).toBe(true);
-    expect(host.querySelector(".cx-chip[data-queued]")).toBeNull();
-    expect(host.querySelector(".cx-user[data-pending]")?.textContent).toContain("Learn more");
+    expect(host.querySelector("[data-queued]")).toBeNull();
+    expect(host.querySelector("[data-part=user][data-pending]")?.textContent).toContain(
+      "Learn more",
+    );
     chatEvent("message_added", {
       chat_id: "c1",
       message: msg("m3", "user", "Ojo: dice Learn more."),
     });
-    expect(host.querySelectorAll(".cx-user").length).toBe(2);
-    expect(host.querySelector(".cx-user[data-pending]")).toBeNull();
+    expect(host.querySelectorAll("[data-part=user]").length).toBe(2);
+    expect(host.querySelector("[data-part=user][data-pending]")).toBeNull();
   });
 
   it("a queued answer older than the queue's own events leaves no stale chip", async () => {
@@ -275,7 +281,7 @@ describe("ChatConversation, plain variant", () => {
       return Promise.resolve(msgs.post);
     });
     expect(await conv?.sendText("después")).toBe(true);
-    expect(host.querySelector(".cx-chip[data-queued]")).toBeNull();
+    expect(host.querySelector("[data-queued]")).toBeNull();
   });
 
   it("uses the host's placeholder instead of naming the agent", async () => {

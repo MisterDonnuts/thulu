@@ -13,8 +13,6 @@ type CollectTarget struct {
 	Credential  CollectCredential  `json:"credential"`
 }
 
-// Shape must match what thulu-cloud's provider code reads (same fields as
-// /internal/environments/{id}).
 type CollectEnvironment struct {
 	ID           string            `json:"environment_id"`
 	ProjectID    string            `json:"project_id"`
@@ -26,7 +24,6 @@ type CollectEnvironment struct {
 	IsProduction bool              `json:"is_production"`
 }
 
-// Shape must match /internal/credentials/resolve.
 type CollectCredential struct {
 	Name     string            `json:"name"`
 	Provider string            `json:"provider"`
@@ -57,8 +54,6 @@ func (t *Targets) ResolveDeployTarget(ctx context.Context, envID string) (*Colle
 	return t.resolve(ctx, envID, "deploys")
 }
 
-// Only a credential granted to the environment serves; a workspace-wide grant does not, as for an
-// agent's call to the same tool.
 func (t *Targets) resolve(ctx context.Context, envID, tool string) (*CollectTarget, error) {
 	env, err := t.Projects.FindEnvironment(ctx, envID)
 	if err != nil {

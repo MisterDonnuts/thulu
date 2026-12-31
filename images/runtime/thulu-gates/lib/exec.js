@@ -5,8 +5,6 @@ import { delimiter, dirname, join } from "node:path";
 
 const MAX_OUTPUT = 64 * 1024 * 1024;
 
-// Each tool runs in its own process group so a `timeout` around gates kills only gates; gates
-// kills these groups on exit so leftover children do not outlive it.
 const liveGroups = new Set();
 let exitHooks = false;
 
@@ -35,11 +33,9 @@ function killGroup(pgid) {
   try {
     process.kill(-pgid, "SIGKILL");
   } catch {
-    // The group is empty.
   }
 }
 
-// A child left holding the tool's stdout keeps it from closing; past this grace its group is killed.
 const EXIT_SWEEP_GRACE_MS = 2000;
 
 export function run(cmd, args = [], opts = {}) {
@@ -157,7 +153,6 @@ function killTree(child) {
     try {
       child.kill("SIGKILL");
     } catch {
-      // Already gone.
     }
   }
 }

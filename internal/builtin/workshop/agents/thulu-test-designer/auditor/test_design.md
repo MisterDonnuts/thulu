@@ -57,7 +57,8 @@ criteria with the most risk.
     after the new ones were added, or names each red one as preexisting with
     its output.
 12. **TC-n cases.** Each new case names the AC-n it proves in `covers` and
-    its literal data in `preconditions` (`task_test_cases` shows both), has
+    its literal data in `preconditions` (`task_test_cases` shows both) with
+    no password or other secret written out, has
     numbered steps with one action each, and an observable expected result
     with real values. Gate when the surface has UI or public API at
     yes; advisory otherwise.

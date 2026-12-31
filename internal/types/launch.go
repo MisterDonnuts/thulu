@@ -117,8 +117,6 @@ func Launch(ctx context.Context, docker *client.Client, agentType AgentType, par
 		return "", apperr.Wrap(err, "types.errors.container_create")
 	}
 
-	// Copied in before start in both modes: the CA is a daemon-side file a bind mount cannot reach
-	// when the daemon is containerized.
 	if len(caBundle) > 0 {
 		if caErr := copyCABundle(ctx, docker, resp.ID, caBundle); caErr != nil {
 			logx.Warn(
@@ -130,8 +128,6 @@ func Launch(ctx context.Context, docker *client.Client, agentType AgentType, par
 	}
 
 	if params.UseCopyMode {
-		// The entrypoint writes to the runs dir before its own mkdir, so it must exist before
-		// start.
 		if mkErr := mkdirInContainer(ctx, docker, resp.ID, runsTarget); mkErr != nil {
 			logx.Warn(
 				docker.ContainerRemove(ctx, resp.ID, container.RemoveOptions{Force: true}),
@@ -187,8 +183,6 @@ func buildLaunchLabels(spec *ComposeServiceSpec, params LaunchParams) map[string
 	for name, path := range params.WorkspacePaths {
 		labels["thulu.workspace-worktree."+name] = path
 	}
-	// Names must match the agent.Label* constants (literals here avoid an import cycle). Reconcile and
-	// copy-mode output retrieval find the run by thulu.instance; without it the task stays running.
 	for envKey, labelKey := range map[string]string{
 		"TASK_ID":      "thulu.task",
 		"PROJECT_ID":   "thulu.project_id",
@@ -204,7 +198,6 @@ func buildLaunchLabels(spec *ComposeServiceSpec, params LaunchParams) map[string
 	for k, v := range params.LabelOverrides {
 		labels[k] = v
 	}
-	// Last, so no override can claim another install's container.
 	dockerx.StampInstall(labels)
 	return labels
 }
@@ -269,7 +262,6 @@ func buildLaunchMounts(spec *ComposeServiceSpec, agentType AgentType, params Lau
 
 func buildHostConfig(spec *ComposeServiceSpec, mounts []mount.Mount, caps ResourceCaps) (*container.HostConfig, error) {
 	hostConfig := &container.HostConfig{
-		// NetworkMode is set only by applyAgentNetwork, which enforces the host-network opt-in.
 		Mounts:      mounts,
 		SecurityOpt: []string{"no-new-privileges:true"}, //i18n:ignore Docker security option
 	}
@@ -306,8 +298,6 @@ func buildContainerConfig(imageName string, env []string, labels map[string]stri
 	if len(spec.Command) > 0 {
 		cfg.Cmd = []string(spec.Command)
 	}
-	// Root by default: the entrypoint hands the worktrees to node (uid 1000) and then drops to it.
-	// Started as USER 1000 in Docker, the agent cannot write the daemon's checkout.
 	if rootlessAgents() {
 		cfg.User = "1000:1000"
 	} else {
@@ -327,14 +317,10 @@ type ImageAPI interface {
 
 const EnvBuildMissingImages = "OCTOPUS_BUILD_MISSING_IMAGES"
 
-// Never builds by default: a build runs an arbitrary Dockerfile with the daemon's Docker access.
-// OCTOPUS_BUILD_MISSING_IMAGES=1 opts back in.
 func EnsureImage(ctx context.Context, docker ImageAPI, spec *ComposeServiceSpec, agentType AgentType, noBuild bool) (string, error) {
 	if spec.Build.Context == "" && spec.Image == "" {
 		return "", apperr.Invalid("types.errors.no_image_or_build", "agent", agentType.Name)
 	}
-	// Docker image names must be lowercase [a-z0-9._-]; an agent dir like "Opus" otherwise fails
-	// with "invalid reference format".
 	imageName := spec.Image
 	if imageName == "" {
 		imageName = fmt.Sprintf("octopus-built-%s:latest", SanitizeImageName(agentType.Name))
@@ -386,7 +372,6 @@ func buildImage(ctx context.Context, docker ImageAPI, spec *ComposeServiceSpec, 
 	}
 	defer resp.Body.Close()
 
-	// The build does not finish until its output stream is read to completion.
 	if err := consumeBuildOutput(resp.Body); err != nil {
 		return "", apperr.Wrap(err, "types.errors.image_build_failed")
 	}
@@ -454,7 +439,7 @@ func consumeBuildOutput(reader io.Reader) error {
 			if err == io.EOF {
 				return nil
 			}
-			return nil // deliberate: non-JSON output does not mean the build failed
+			return nil
 		}
 		if msg.Error != "" {
 			return fmt.Errorf("%s", msg.Error)

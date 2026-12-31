@@ -255,6 +255,8 @@ query:
 query reads every task that matches, closed ones included, which is what a
 report wants and what a "how many are still pending" guard does not.
 
+`limit` is 50 when left out and 200 at most; asking for more returns 200.
+
 `tasks` returns `count` and the rows under `json.tasks`; `metric` returns
 `value` and `has_data`. An environment that does not exist, or belongs to
 another workspace, is an error rather than `has_data: false`. A metric with no points in the window reports

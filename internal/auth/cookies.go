@@ -16,17 +16,10 @@ const (
 	CookieCSRF    = "octopus_csrf"
 )
 
-// Must match refreshTokenTTL in handlers.go so a session can refresh after the access token lapses.
 const refreshCookieTTL = 7 * 24 * time.Hour
 
-// Strict covers embedded and same-site localhost frontends. A cross-site frontend needs a code
-// change here, not an env override that silently weakens the default.
 const cookieSameSite = http.SameSiteStrictMode
 
-// X-Forwarded-Proto counts only from OCTOPUS_TRUSTED_PROXIES peers (it decides the OIDC callback
-// and redirect scheme); the last entry is our proxy's.
-// Not-Secure over plain HTTP is deliberate: browsers drop Secure cookies over HTTP, which breaks
-// LAN login.
 func requestIsSecure(r *http.Request) bool {
 	if r == nil {
 		return true
@@ -73,8 +66,6 @@ func SetAuthCookies(w http.ResponseWriter, accessToken, refreshToken, csrf strin
 		SameSite: cookieSameSite,
 		MaxAge:   refreshMaxAge,
 	})
-	// HttpOnly:false on purpose: the SPA echoes this value in X-CSRF-Token (double-submit,
-	// CSRFMiddleware). cookies.go is excluded from gosec G124 in .golangci.yml for this reason.
 	http.SetCookie(w, &http.Cookie{
 		Name:     CookieCSRF,
 		Value:    csrf,
@@ -114,7 +105,6 @@ func writeDevSessionCookies(w http.ResponseWriter, tok, csrf string, secure bool
 		Name: CookieDevSession, Value: tok, Path: "/",
 		HttpOnly: true, Secure: secure, SameSite: cookieSameSite, MaxAge: maxAge,
 	})
-	// HttpOnly:false on purpose, as in SetAuthCookies: the SPA echoes it back.
 	http.SetCookie(w, &http.Cookie{
 		Name: CookieCSRF, Value: csrf, Path: "/",
 		HttpOnly: false, Secure: secure, SameSite: cookieSameSite, MaxAge: maxAge,
@@ -133,8 +123,6 @@ func AttachDevSession(req *http.Request, tok string) {
 	}
 }
 
-// Lax, not Strict: the flow ends with a cross-site top-level redirect back, and Strict would strip
-// the cookie.
 func SetFlowBindCookie(w http.ResponseWriter, r *http.Request, name, path, value string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
 		Name: name, Value: value, Path: path, MaxAge: maxAge,

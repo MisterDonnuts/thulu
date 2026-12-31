@@ -1,0 +1,248 @@
+---
+import Badge from "../../components/Badge.astro";
+import Button from "../../components/Button.astro";
+import Callout from "../../components/Callout.astro";
+import Count from "../../components/Count.astro";
+import Disclosure from "../../components/Disclosure.astro";
+import Field from "../../components/Field.astro";
+import FormError from "../../components/FormError.astro";
+import Input from "../../components/Input.astro";
+import Menu from "../../components/Menu.astro";
+import Modal from "../../components/Modal.astro";
+import Note from "../../components/Note.astro";
+import PageHead from "../../components/PageHead.astro";
+import Panel from "../../components/Panel.astro";
+import Select from "../../components/Select.astro";
+import Skeleton from "../../components/Skeleton.astro";
+import Textarea from "../../components/Textarea.astro";
+import ColumnEditor from "./ColumnEditor.astro";
+import { t } from "../../i18n";
+import { columnsClasses } from "../../lib/ui/column";
+import "../../styles/boards-settings.css";
+---
+
+<div id="bs">
+  <section id="bs-list-view" class="bs-view" aria-labelledby="bs-list-title">
+    <div class="bs-list-bar">
+      <h2 id="bs-list-title" class="visually-hidden">{t("settings.boards.list.title")}</h2>
+      <Note class="bs-list-lede">{t("settings.boards.list.intro")}</Note>
+      <span class="bs-list-actions">
+        <Button id="bs-install-flow" href="/agents/?workshop=flow" icon="board"
+          >{t("settings.boards.list.install_flow")}</Button
+        >
+        <Button id="bs-new" variant="primary" icon="plus">{t("settings.boards.list.new")}</Button>
+      </span>
+    </div>
+    <div id="bs-cards" class="bs-cards" aria-busy="true">
+      <Skeleton shape="block" tag="div" class="bs-card-skeleton" />
+      <Skeleton shape="block" tag="div" class="bs-card-skeleton" />
+    </div>
+  </section>
+
+  <section id="bs-detail-view" class="bs-view" aria-labelledby="bs-detail-title" hidden>
+    <PageHead
+      level="section"
+      flush
+      title={t("settings.boards.detail.loading")}
+      titleId="bs-detail-title"
+      back={{ href: "/settings/#boards", label: t("settings.boards.detail.back") }}
+    >
+      <Badge id="bs-default-badge" slot="status" tone="accent" hidden
+        >{t("settings.boards.card.default")}</Badge
+      >
+      <span slot="sub" id="bs-detail-meta"></span>
+      <Fragment slot="actions">
+        <Button id="bs-open-board" href="/tasks/" icon="board"
+          >{t("settings.boards.detail.open_board")}</Button
+        >
+        <Button id="bs-make-default" hidden>{t("settings.boards.menu.make_default")}</Button>
+        <span id="bs-detail-more" class="bs-more" hidden>
+          <Button
+            iconOnly
+            icon="more"
+            size="lg"
+            label={t("settings.boards.detail.more")}
+            data-board-menu
+            aria-haspopup="menu"
+            aria-expanded="false"
+          />
+        </span>
+      </Fragment>
+    </PageHead>
+    <FormError id="bs-detail-error" />
+
+    <Panel
+      as="h3"
+      title={t("settings.boards.detail.about")}
+      titleId="bs-about-title"
+      aria-labelledby="bs-about-title"
+      pad="md"
+      bodyClass="bs-about"
+    >
+      <span id="bs-head-status" slot="aside" role="status"></span>
+      <Field label={t("settings.boards.detail.name")} for="bs-name" errorId="bs-name-error">
+        <Input id="bs-name" maxlength="64" autocomplete="off" />
+      </Field>
+      <Field
+        label={t("settings.boards.detail.description")}
+        for="bs-desc"
+        help={t("settings.boards.detail.description_hint")}
+        helpId="bs-desc-hint"
+        errorId="bs-desc-error"
+      >
+        <Textarea
+          id="bs-desc"
+          rows="2"
+          maxlength="280"
+          placeholder={t("settings.boards.detail.description_placeholder")}
+          aria-describedby="bs-desc-hint"
+        />
+      </Field>
+      <Field
+        label={t("settings.boards.detail.kick_backs")}
+        for="bs-kick-backs"
+        help={t("settings.boards.detail.kick_backs_hint")}
+        helpId="bs-kick-backs-hint"
+        errorId="bs-kick-backs-error"
+      >
+        <Input
+          id="bs-kick-backs"
+          type="number"
+          min="0"
+          max="20"
+          step="1"
+          inputmode="numeric"
+          aria-describedby="bs-kick-backs-hint"
+        />
+      </Field>
+    </Panel>
+
+    <Panel
+      as="h3"
+      title={t("settings.boards.columns.title")}
+      titleId="bs-cols-title"
+      aria-labelledby="bs-cols-title"
+      pad="md"
+    >
+      <Count n="" pill id="bs-cols-count" slot="status" hidden />
+      <p class="panel-lede">{t("settings.boards.columns.intro")}</p>
+      <div id="bs-warnings" class="bs-warnings" role="status" hidden></div>
+      <div id="bs-columns" class={columnsClasses("grid")}></div>
+    </Panel>
+
+    <Panel
+      as="h3"
+      title={t("settings.boards.types.title")}
+      titleId="bs-types-title"
+      aria-labelledby="bs-types-title"
+      pad="md"
+    >
+      <span id="bs-types-status" slot="aside" role="status"></span>
+      <p class="panel-lede">{t("settings.boards.types.intro")}</p>
+      <div id="bs-types" class="bs-types"></div>
+      <Callout id="bs-types-fix" tone="warn" icon="warn" role="alert" hidden
+        ><div id="bs-types-fix-body" class="bs-fix-body"></div></Callout
+      >
+      <FormError id="bs-types-error" />
+      <form id="bs-type-add" class="bs-type-add" novalidate>
+        <Field
+          label={t("settings.boards.types.add_label")}
+          for="bs-type-name"
+          help={t("settings.boards.types.slug_empty")}
+          helpId="bs-type-slug"
+          errorId="bs-type-error"
+        >
+          <div class="bs-type-add-row">
+            <Input
+              id="bs-type-name"
+              maxlength="64"
+              autocomplete="off"
+              placeholder={t("settings.boards.types.add_placeholder")}
+              aria-describedby="bs-type-slug"
+            />
+            <Button type="submit">{t("settings.boards.types.add")}</Button>
+          </div>
+        </Field>
+      </form>
+      <div id="bs-type-templates" class="bs-templates" hidden>
+        <Note tag="span">{t("settings.boards.types.templates")}</Note>
+        <div class="bs-templates-list"></div>
+      </div>
+    </Panel>
+  </section>
+
+  <Menu id="bs-menu" floating label={t("settings.boards.detail.more")} />
+
+  <Modal
+    id="bs-new-modal"
+    title={t("settings.boards.new.title")}
+    icon="columns"
+    cancel
+    primary={{
+      label: t("settings.boards.new.submit"),
+      id: "bs-new-submit",
+      type: "submit",
+      form: "bs-new-form",
+    }}
+  >
+    <form id="bs-new-form" class="form-stack" novalidate>
+      <Field label={t("settings.boards.new.name")} for="bs-new-name" errorId="bs-new-name-error">
+        <Input
+          id="bs-new-name"
+          maxlength="64"
+          autocomplete="off"
+          required
+          placeholder={t("settings.boards.new.name_placeholder")}
+          aria-describedby="bs-new-slug"
+        />
+        <p id="bs-new-slug" class="field-help" aria-live="polite">
+          {t("settings.boards.new.slug_empty")}
+        </p>
+      </Field>
+      <Field
+        label={t("settings.boards.new.from")}
+        for="bs-new-from"
+        help={t("settings.boards.new.from_hint")}
+      >
+        <Select id="bs-new-from" aria-describedby="bs-new-from-help" />
+      </Field>
+      <Field label={t("settings.boards.detail.description")} for="bs-new-desc">
+        <Textarea
+          id="bs-new-desc"
+          rows="2"
+          maxlength="280"
+          placeholder={t("settings.boards.detail.description_placeholder")}
+        />
+      </Field>
+      <Disclosure variant="fields" summary={t("settings.boards.new.advanced")}>
+        <Field
+          label={t("settings.boards.new.id")}
+          for="bs-new-id"
+          help={t("settings.boards.new.id_hint")}
+          helpId="bs-new-id-hint"
+        >
+          <Input
+            id="bs-new-id"
+            mono
+            maxlength="32"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="bs-new-id-hint"
+          />
+        </Field>
+      </Disclosure>
+      <FormError id="bs-new-error" />
+    </form>
+  </Modal>
+
+  <ColumnEditor />
+</div>
+
+<script>
+  import { mountBoardsSettings } from "../../lib/boards-settings";
+  import { onPage } from "../../lib/page";
+
+  onPage("/settings", (signal) => {
+    mountBoardsSettings(signal);
+  });
+</script>

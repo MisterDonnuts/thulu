@@ -1,11 +1,7 @@
-// Backstop for regex mistakes in markdown.ts: bodies and comments are agent-written and agents can
-// be prompt-injected.
-
 import DOMPurify, { type Config, type DOMPurify as Purifier } from "dompurify";
 import { safeUrl } from "./safe-url";
 import { esc } from "./ui";
 
-// Exactly the tags md() emits; update together with markdown.ts.
 const allowedTags = [
   "a",
   "audio",
@@ -60,10 +56,6 @@ const config: Config = {
   ALLOWED_TAGS: allowedTags,
   ALLOWED_ATTR: allowedAttrs,
   ALLOW_DATA_ATTR: false,
-  // DOMPurify tests every non-URI-safe attribute value against this, so it must accept plain words
-  // like "_blank".
-  // Schemes cut to safeUrl()'s; the hook applies safeUrl() to href/src, which also refuses
-  // "//host".
   ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
 };
 

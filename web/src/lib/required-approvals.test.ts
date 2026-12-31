@@ -189,3 +189,11 @@ describe("approvalRowEl", () => {
     );
   });
 });
+
+describe("approvalRowEl", () => {
+  it("names the label and the key, which have only a placeholder to show", () => {
+    const row = approvalRowEl({ key: "qa", label: "QA" }, types);
+    expect(find(row, '[data-ra="label"]').getAttribute("aria-label")).toBe("Name of the approval");
+    expect(find(row, '[data-ra="key"]').getAttribute("aria-label")).toBe("Key of the approval");
+  });
+});

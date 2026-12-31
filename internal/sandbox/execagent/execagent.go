@@ -1,6 +1,3 @@
-// Deliberately not pods/exec: the daemon's ClusterRole withholds that verb (deploy/helm rbac.yaml).
-// Commands are untrusted tenant code; isolation is the Kata microVM, the bearer token only gates who
-// drives the pod.
 package execagent
 
 import (
@@ -63,9 +60,16 @@ func NewServer(token string) *Server {
 	return s
 }
 
-const BrowserLivePath = "/browser/live"
+const (
+	BrowserLivePath   = "/browser/live"
+	BrowserAnswerPath = BrowserLivePath + "/answer"
+	BrowserPointPath  = BrowserLivePath + "/point"
+)
 
-// Must equal browserrun.URLEnv.
+var browserActs = map[string]string{BrowserAnswerPath: "/live/answer", BrowserPointPath: "/live/point"}
+
+const browserActMax = 8 << 10
+
 const browserURLEnv = "MCP_THULU_BROWSER_URL"
 
 var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -73,6 +77,10 @@ var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == BrowserLivePath && r.Method == http.MethodGet {
 		s.serveBrowserLive(w, r)
+		return
+	}
+	if path, ok := browserActs[r.URL.Path]; ok && r.Method == http.MethodPost {
+		s.serveBrowserAct(w, r, path)
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -133,19 +141,16 @@ func (f *frameWriter) frame(fr StreamFrame) {
 	}
 }
 
-// The sidecar listens on the pod's loopback only. Only X-API-Key (checked by thulu-browser against
-// the sessions it owns) and a UUID session go upstream.
 func (s *Server) serveBrowserLive(w http.ResponseWriter, r *http.Request) {
 	if !s.authorized(r) {
 		apperr.WriteJSON(w, r, 0, apperr.Unauthenticated("execagent.errors.unauthorized"))
 		return
 	}
-	u, err := url.Parse(s.getenv(browserURLEnv))
-	if err != nil || u.Hostname() != "127.0.0.1" || u.Port() == "" {
+	target, ok := s.browserURL("/live")
+	if !ok {
 		apperr.WriteJSON(w, r, 0, apperr.NotFound("execagent.errors.no_browser"))
 		return
 	}
-	target := url.URL{Scheme: "http", Host: net.JoinHostPort("127.0.0.1", u.Port()), Path: "/live"}
 	if sess := r.URL.Query().Get("session"); uuidRE.MatchString(sess) {
 		target.RawQuery = url.Values{"session": {sess}}.Encode()
 	}
@@ -183,6 +188,46 @@ func (s *Server) serveBrowserLive(w http.ResponseWriter, r *http.Request) {
 		if rerr != nil {
 			return
 		}
+	}
+}
+
+func (s *Server) browserURL(path string) (url.URL, bool) {
+	u, err := url.Parse(s.getenv(browserURLEnv))
+	if err != nil || u.Hostname() != "127.0.0.1" || u.Port() == "" {
+		return url.URL{}, false
+	}
+	return url.URL{Scheme: "http", Host: net.JoinHostPort("127.0.0.1", u.Port()), Path: path}, true
+}
+
+func (s *Server) serveBrowserAct(w http.ResponseWriter, r *http.Request, path string) {
+	if !s.authorized(r) {
+		apperr.WriteJSON(w, r, 0, apperr.Unauthenticated("execagent.errors.unauthorized"))
+		return
+	}
+	target, ok := s.browserURL(path)
+	if !ok {
+		apperr.WriteJSON(w, r, 0, apperr.NotFound("execagent.errors.no_browser"))
+		return
+	}
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, target.String(), io.LimitReader(r.Body, browserActMax))
+	if err != nil {
+		apperr.WriteJSON(w, r, 0, apperr.WrapKind(apperr.KindInternal, err, "execagent.errors.build_request"))
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if key := r.Header.Get("X-API-Key"); key != "" {
+		req.Header.Set("X-API-Key", key)
+	}
+	resp, err := s.livec.Do(req)
+	if err != nil {
+		apperr.WriteJSON(w, r, 0, apperr.WrapKind(apperr.KindUnavailable, err, "execagent.errors.browser_unreachable"))
+		return
+	}
+	defer resp.Body.Close()
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(resp.StatusCode)
+	if _, err := io.Copy(w, io.LimitReader(resp.Body, browserActMax)); err != nil {
+		return
 	}
 }
 
@@ -329,7 +374,7 @@ type limitedWriter struct {
 
 func (l *limitedWriter) Write(p []byte) (int, error) {
 	if l.n <= 0 {
-		return len(p), nil // Report success past the cap so the command does not fail on a short write.
+		return len(p), nil
 	}
 	if len(p) > l.n {
 		p = p[:l.n]

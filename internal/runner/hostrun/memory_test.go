@@ -286,3 +286,23 @@ func TestMemoryParsers(t *testing.T) {
 		}
 	}
 }
+
+func TestByProgramAddsUpEachProgramsProcesses(t *testing.T) {
+	var members []procInfo
+	held := map[procKey]int64{}
+	add := func(comm string, mb int64) {
+		p := procInfo{PID: 100 + len(members), Comm: comm}
+		members = append(members, p)
+		held[p.key()] = mb * 1024
+	}
+	add("node", 473)
+	for range 3 {
+		add("/Applications/chrome", 300)
+	}
+	add("claude", 84)
+	add("bash", 2)
+	add("sleep", 1)
+	if got, want := byProgram(members, held), "chrome ×3 900 MB, node ×1 473 MB, claude ×1 84 MB, bash ×1 2 MB"; got != want {
+		t.Errorf("byProgram = %q, want %q", got, want)
+	}
+}

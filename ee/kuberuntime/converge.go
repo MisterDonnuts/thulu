@@ -18,8 +18,7 @@ import (
 // SandboxPodPrefix is the name prefix of the sandbox pods internal/sandbox creates.
 const SandboxPodPrefix = "sandbox-"
 
-// ReconcileTenantNamespaces brings existing tenant namespaces to the current labels, policies and
-// claim labels so the sweeps and the admission policy see them.
+// ReconcileTenantNamespaces brings existing tenant namespaces up to date.
 func (r *Runtime) ReconcileTenantNamespaces(ctx context.Context, workspaceIDs []string) int {
 	done := 0
 	for _, ws := range workspaceIDs {
@@ -80,8 +79,7 @@ func (r *Runtime) labelClaims(ctx context.Context, ns, workspaceID string) {
 	}
 }
 
-// SweepUnlabeledPods removes daemon-made pods that carry neither current label key once they cannot be
-// doing work.
+// SweepUnlabeledPods deletes idle daemon-made pods without a current label.
 func (r *Runtime) SweepUnlabeledPods(ctx context.Context) (int, error) {
 	namespaces, err := r.ListManagedNamespaces(ctx)
 	if err != nil {
@@ -117,9 +115,6 @@ func (r *Runtime) SweepUnlabeledPods(ctx context.Context) (int, error) {
 	return deleted, nil
 }
 
-// Runs and chats read their env from a Secret named after the pod (EnvSecretName); sandboxes are
-// named SandboxPodPrefix+task and mount the task's worktree claim. Anything else in the namespace,
-// such as a pod an operator started by hand, is not the daemon's to delete.
 func madeByDaemon(pod *corev1.Pod) bool {
 	if strings.HasPrefix(pod.Name, SandboxPodPrefix) {
 		for i := range pod.Spec.Volumes {

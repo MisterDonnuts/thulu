@@ -35,8 +35,6 @@ func PersonalWorkspacesAllowed() bool {
 	case "0", "false", "no", "off":
 		return false
 	}
-	// An enterprise IdP means one organization: strangers who can sign in must not found tenants.
-	// SaaS mode is exempt; there the signup allowlist decides who gets in.
 	return SaaSMode() || strings.TrimSpace(os.Getenv("OCTOPUS_OIDC_ISSUER")) == ""
 }
 
@@ -80,8 +78,6 @@ func emailDomain(email string) string {
 	return strings.ToLower(email[at+1:])
 }
 
-// Exact match only: subdomains are not implied, and suffix matching would admit
-// "acme.com.attacker.io".
 func emailInDomains(email string, domains []string) bool {
 	d := emailDomain(email)
 	if d == "" {

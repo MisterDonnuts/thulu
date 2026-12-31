@@ -23,7 +23,31 @@ to test, in which order, and what blocks.
    lists: run them with the secrets it names, record their runs (skill
    `octopus-test-cases`) and write the verdict. The passes ran before the
    stop; repeat them only if the branch has new commits.
-1. Read the acceptance criteria (`task_criteria_get`, `AC-n`) and the spec
+1. When the brief has "Already replayed from the test library", those cases
+   ran on this branch before you started. A pass is done. A failure is
+   yours to explain before anything else: a bug, a change the task asked for
+   (update the case with `reuse: extend`) or a stale library case.
+   Film each TC-n from what is already recorded before you drive step by
+   step:
+   - `reuse: extend` (the TC-n carries its `library_case_id`):
+     `evidence_start`, then `evidence_replay(session_id, case:
+     <library_case_id>, as_case: "TC-n")`. It plays
+     the recording into your take and stops at the first step or check that
+     fails. A failure the spec explains (a renamed button, a new value): do
+     that one step as the app has it now with `browser_*`, then
+     `evidence_replay(..., from: <next step>)`. A failure the spec does not
+     explain is a finding: report it and do not retouch it. Past 3 retouches
+     the case changed too much: record it anew.
+   - `reuse: new`: read the map first. `map_screen` (octopus-api) on the page
+     the case starts from lists the library cases that reach it and the test
+     account each used; `evidence_replay(case: "EV-n", until: "<page>")`
+     takes you there inside the take, with that account's logins. Shared
+     flows (`evidence_flows`, `evidence_use_flow`) do the same for steps
+     several cases repeat; a flow that "does not apply here" needs another
+     page, environment or account. Click or `browser_drive` only the part no
+     case or flow covers yet. A page `not_verified` in this environment is
+     where exploring pays most.
+   Read the acceptance criteria (`task_criteria_get`, `AC-n`) and the spec
    (`task_sections_get`): `interface` (the UI labels and test ids),
    `surface` (with its `Performance budget:` line), `test-persona`, and Test
    design's `user-tasks` (`U-n`) and `test-plan`. Then the TC-n
@@ -71,6 +95,14 @@ reason, never "pass".
 - Each TC-n runs with `evidence_verify` using `check` + `target`, measured by
   the tool, never a hand-written `observed`. A criterion without a measured
   verification is "not tested".
+- When you have `browser_drive` (you are a tester and somebody else makes
+  your clicks), hand it each TC-n's steps after `evidence_start`: pass
+  `goals` with one sub-goal per step of the case and its expected result as
+  `done_when`, and the logins by name in `secrets`. You think and judge, the
+  executor clicks: add the checks with `evidence_verify` when it ends done,
+  and coach it with a `hint` when it gets stuck. Explore and run the other
+  passes with your own `browser_*`. Without `browser_drive` you make every
+  click yourself.
 - A TC-n you cannot run because a person has to bring something (a real
   account, a device, a judgment) is a `blocked` run with `needs`, `tried`,
   `tried_result` and `writes_data` (skill `octopus-test-cases`). Try what you

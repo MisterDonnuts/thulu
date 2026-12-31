@@ -1,5 +1,3 @@
-// Must match the server's launch-time decision in types.StageSkills.
-
 import { parseMCPEntry } from "./mcp-entry";
 
 export interface SystemSkillInfo {
@@ -40,8 +38,6 @@ export interface ShownToggle {
   on: boolean;
 }
 
-// Opt-outs the form did not render are kept: dropping them would silently re-enable the skill.
-// Lists are sorted and deduped, as the server stores them.
 export function harvestSystemSkillsOff(
   previous: Record<string, string[]>,
   shown: ShownToggle[],
@@ -64,7 +60,6 @@ export function harvestSystemSkillsOff(
   for (const s of shown) {
     if (!s.on && active.has(s.stage)) add(s.stage, s.name);
   }
-  // Sorted keys: the server returns them sorted and the dirty check compares JSON.
   const out: Record<string, string[]> = {};
   for (const stage of [...byStage.keys()].sort()) {
     out[stage] = [...(byStage.get(stage) ?? [])].sort();

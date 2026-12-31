@@ -1,7 +1,6 @@
 import { t } from "../i18n";
 import type { Grant, Credential as ManagedCredential } from "./credentials";
 
-// Only providers whose credentials the daemon reads; the others are stored but never used.
 export const CLOUD_PROVIDERS = new Set(["aws", "gcp"]);
 
 export const NEW_CRED = "__new__";
@@ -50,9 +49,6 @@ export function grantsWith(c: ManagedCredential | undefined, envID: string): Gra
   return [...(c?.grants ?? []), { subject_type: "environment", subject_id: envID }];
 }
 
-// Keys are the daemon's catalog codes from internal/project/environment.go, minus
-// "project.errors.";
-// rename them together.
 const DAEMON_ERRORS = "project.errors.";
 const ERROR_FIELDS: Record<string, string> = {
   env_name_invalid: "env-name",

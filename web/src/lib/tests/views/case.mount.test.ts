@@ -7,6 +7,7 @@ vi.mock("../../tests-api", async (orig) => ({
   ...(await orig<typeof TestsApi>()),
   getCasePage: vi.fn(),
   caseListed: vi.fn(() => Promise.resolve(true)),
+  runCases: vi.fn(() => Promise.resolve({ id: "b7", status: "queued" })),
 }));
 
 const api = await import("../../tests-api");
@@ -79,6 +80,49 @@ describe("case page run squares", () => {
     expect(vi.mocked(api.getCasePage).mock.calls[1][2]).toBe("r6");
     expect(host.querySelector('[data-tp-run="r6"]')?.getAttribute("aria-pressed")).toBe("true");
     ctl.abort();
+  });
+
+  it("shows the browser of the run it just started, in place of the last video", async () => {
+    const opened: Array<{ url: string; on: Map<string, (e: { data: string }) => void> }> = [];
+    class ES {
+      readyState = 0;
+      on = new Map<string, (e: { data: string }) => void>();
+      constructor(public url: string) {
+        opened.push(this);
+      }
+      addEventListener(name: string, fn: (e: { data: string }) => void) {
+        this.on.set(name, fn);
+      }
+      close() {
+        this.readyState = 2;
+      }
+    }
+    vi.stubGlobal("EventSource", ES);
+    vi.mocked(api.getCasePage).mockImplementation(() => Promise.resolve(casePage()));
+    const { host, ctl } = mountCase();
+    await flush();
+    host.querySelector<HTMLElement>("[data-tp-case-run]")?.click();
+    await flush();
+    const es = opened.at(-1);
+    expect(es?.url).toMatch(/\/evidence\/batches\/b7\/live$/);
+    es?.on.get("film_step")?.({ data: '{"index":2,"total":5,"label":"I sign in"}' });
+    es?.on.get("frame")?.({ data: "LIVE" });
+    expect(host.querySelector("[data-tp-live-step]")?.textContent).toBe(
+      "Running the case without the agent · step 2 of 5: I sign in",
+    );
+    const shot = host.querySelector<HTMLImageElement>(".tp-cplayer img");
+    expect(shot?.src).toContain("LIVE");
+    expect(host.querySelector("video")).toBeNull();
+    const arrive = (w: number, h: number) => {
+      Object.defineProperty(shot, "naturalWidth", { value: w, configurable: true });
+      Object.defineProperty(shot, "naturalHeight", { value: h, configurable: true });
+      shot?.dispatchEvent(new Event("load"));
+      return host.querySelector(".tp-cbody-wide") !== null;
+    };
+    expect(arrive(1440, 900)).toBe(true);
+    expect(arrive(390, 844)).toBe(false);
+    ctl.abort();
+    vi.unstubAllGlobals();
   });
 
   it("says a key that exists nowhere is missing without asking for its page", async () => {

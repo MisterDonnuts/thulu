@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	KindAgent = "agent"
-	KindSkill = "skill"
-	KindTool  = "tool"
+	KindAgent   = "agent"
+	KindSkill   = "skill"
+	KindTool    = "tool"
+	KindProject = "project"
 )
 
 const ToolManualFile = "skill.md"
@@ -35,6 +36,7 @@ const (
 var (
 	ErrNotFound        error = apperr.NotFound("agentstore.errors.not_found")
 	ErrExists          error = apperr.Conflict("agentstore.errors.exists")
+	ErrAssistantExists error = apperr.Conflict("agentstore.errors.assistant_exists")
 	ErrInvalidName     error = apperr.Invalid("agentstore.errors.invalid_name")
 	ErrInvalidPath     error = apperr.Invalid("agentstore.errors.invalid_path")
 	ErrInvalidKind     error = apperr.Invalid("agentstore.errors.invalid_kind")
@@ -47,8 +49,6 @@ var (
 
 const maxBodyBytes = 1 << 20
 
-// Names must be safe as a path component, an env-var fragment and a compose label value at once.
-// The leading underscore exists for the `_base` skill.
 var nameRe = regexp.MustCompile(`^[a-z0-9_][a-z0-9_-]{0,63}$`)
 
 var reservedOwners = map[string]struct{}{
@@ -136,7 +136,33 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 		out = append(out, migrate.Migration{ID: 8 + i, SQL: q})
 	}
 	out = append(out, renameMigration(8+len(catalog)))
+	out = append(out, kindMigrations(9+len(catalog))...)
+	out = append(out, testerMigration(11+len(catalog)), categoryMigration(12+len(catalog)))
 	return out, nil
+}
+
+func kindMigrations(first int) []migrate.Migration {
+	return []migrate.Migration{
+		{ID: first, SQL: `ALTER TABLE agents ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT ''`},
+		{ID: first + 1, SQL: `CREATE UNIQUE INDEX IF NOT EXISTS agents_one_assistant
+			ON agents (tenant_id) WHERE kind = 'assistant' AND disabled_at IS NULL`, Contract: &migrate.Contract{
+			StoppedUsingIn: "1.2.0",
+			Reason:         "kind is new after 1.2.0: no released binary writes 'assistant'", //i18n:ignore migration contract note
+		}},
+	}
+}
+
+func testerMigration(id int) migrate.Migration {
+	return migrate.Migration{ID: id, SQL: `ALTER TABLE agents ADD COLUMN IF NOT EXISTS tester JSONB NOT NULL DEFAULT '{}';
+		UPDATE agents SET tester = '{"on": true}'
+		 WHERE kind = '' AND jsonb_typeof(mcp_by_stage->'chat') = 'array' AND EXISTS (
+			SELECT 1 FROM jsonb_array_elements_text(mcp_by_stage->'chat') AS e(entry)
+			 WHERE split_part(e.entry, '@', 1) = 'thulu-browser')
+		   AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(valid_stages) AS v(stage) WHERE v.stage = 'chat')`,
+		Contract: &migrate.Contract{
+			StoppedUsingIn: "1.3.1",
+			Reason:         "tester is new after 1.3.1, and the UPDATE only fills that column", //i18n:ignore migration contract note
+		}}
 }
 
 func New(db *sql.DB) (*Store, error) {
@@ -160,8 +186,6 @@ func ValidateName(s string) error {
 	return nil
 }
 
-// Names the daemon signs its own task writes with; an agent named "user" would post comments that
-// read as the operator's.
 var reservedAgentNames = map[string]struct{}{
 	"user":            {},
 	"system":          {},
@@ -181,13 +205,12 @@ func ValidateAgentName(s string) error {
 
 func ValidateKind(k string) error {
 	switch k {
-	case KindAgent, KindSkill, KindTool:
+	case KindAgent, KindSkill, KindTool, KindProject:
 		return nil
 	}
 	return ErrInvalidKind
 }
 
-// The store is the only thing between an API caller and the layout of a run bundle.
 func ValidatePath(p string) error {
 	if p == "" || len(p) > 256 {
 		return ErrInvalidPath
@@ -203,7 +226,6 @@ func ValidatePath(p string) error {
 	return nil
 }
 
-// Agent text travels in the clear to every run granted it, so a pasted key would reach every agent.
 var secretPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`sk-ant-(api|oat)[A-Za-z0-9_\-]{10,}`),
 	regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9]{20,}\b`),

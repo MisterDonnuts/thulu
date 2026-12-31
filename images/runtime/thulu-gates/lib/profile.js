@@ -1,5 +1,3 @@
-// The gate profile is owned by the Thulu operator, outside the branch: it may relax the repo's gates
-// and is the only source of accept_unverified.
 
 import { existsSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -10,7 +8,7 @@ const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
 
 export function loadProfile({ flag, env = process.env, root, resolvePath = (p) => p }) {
   const raw = flag || env.THULU_GATES_PROFILE || "";
-  const out = { profile: null, path: null, entry: null, warnings: [] };
+  const out = { profile: null, path: null, entry: null, baseBranch: null, warnings: [] };
   if (!raw) return out;
   const path = resolvePath(raw);
   out.path = path;
@@ -41,7 +39,9 @@ export function loadProfile({ flag, env = process.env, root, resolvePath = (p) =
       return out;
     }
     out.entry = pick;
-    out.profile = { ...doc.projects[pick] };
+    const { base_branch: base, ...profile } = doc.projects[pick];
+    if (pick === name && typeof base === "string" && base) out.baseBranch = base;
+    if (base === undefined || Object.keys(profile).length) out.profile = profile;
   } else {
     out.profile = { ...doc };
     delete out.profile.schema;

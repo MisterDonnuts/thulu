@@ -15,8 +15,6 @@ import { t, tLog } from "./i18n.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const OCTOPUS_API = process.env.OCTOPUS_API || "http://host.docker.internal:8585";
-// Daemon calls use the caller's run key from the SSE handshake (set by
-// images/snippets/mcp-json.js), never a server-wide key.
 const callerKey = new AsyncLocalStorage();
 const sessionKeys = new Map();
 
@@ -30,8 +28,6 @@ function keyFromRequest(req) {
   return "";
 }
 
-// A session id travels in a URL and is not a credential: every POST must carry the handshake's key.
-// Only the keyless ?catalog=1 probe is accepted, and it can list tools but never call one.
 function sameKey(a, b) {
   if (!a || !b) return false;
   const x = Buffer.from(String(a));
@@ -47,13 +43,9 @@ function octopusAuthHeaders() {
   return { "X-API-Key": key };
 }
 
-// Never fall back to a server-wide GH_TOKEN/GITHUB_TOKEN: every workspace calling a shared server
-// would act on GitHub with it.
+// Never fall back to a server-wide GH_TOKEN/GITHUB_TOKEN: every workspace would act on GitHub with it.
 const GITHUB_API_URL = process.env.GITHUB_API_URL || "";
 
-// Every REST route and GraphQL document this server sends, with the tools that send it. The
-// daemon's GitHub proxy (internal/api/github_proxy.go) reads the same file and forwards nothing
-// else, so a call added here without its entry works with an App token and fails on a PAT project.
 const PROXY_TABLE = JSON.parse(readFileSync(new URL("./github-proxy.json", import.meta.url), "utf8"));
 const GQL = Object.fromEntries(Object.entries(PROXY_TABLE.graphql).map(([name, doc]) => [name, doc.query]));
 const GITHUB_PROXY_PATH = "/internal/github-proxy";
@@ -128,8 +120,6 @@ async function callOctopusCommit(taskId, message) {
   }
 }
 
-// Best-effort: the PR already exists, so a failure here must not fail pr_create (the agent would
-// retry it).
 async function callOctopusRecordPR(taskId, repo, url, number) {
   if (!taskId) return { recorded: false, reason: t("errors.no_task_context") };
   try {
@@ -146,8 +136,6 @@ async function callOctopusRecordPR(taskId, repo, url, number) {
   }
 }
 
-// In a chat the daemon mints repo tokens without contents:write or deployments:write, so pr_merge
-// and deployment_approve go through callOctopusHeld to wait for the person's confirmation.
 function chatSession(ctx) {
   return !ctx.taskId && !ctx.projectId;
 }
@@ -180,13 +168,10 @@ const SCOPE_IMPLIES = {
   admin: new Set(["read", "write", "admin"]),
 };
 
-// No scope grants DEPLOY_SCOPE, not even write: these tools must be named one by one
-// (thulu-github@run_view+run_dispatch).
 const DEPLOY_SCOPE = "deploy";
 
 const DISPATCH_LOOKUP_MS = Number(process.env.DISPATCH_LOOKUP_MS || 20_000);
 const DISPATCH_POLL_MS = Number(process.env.DISPATCH_POLL_MS || 2_000);
-// Keep under the MCP client's tool timeout; long waits die there, not here.
 const WATCH_MAX_SECONDS = Number(process.env.WATCH_MAX_SECONDS || 600);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -899,7 +884,6 @@ const TOOLS = [
     },
   },
   {
-    // Granting this to the agent that runs run_dispatch defeats the environment's review gate.
     scope: DEPLOY_SCOPE,
     name: "deployment_approve",
     description: t("tools.deployment_approve.description"),
@@ -927,8 +911,6 @@ const TOOLS = [
     },
   },
   {
-    // A merge onto a branch that deploys on push is a deployment, so pr_merge is named tool by tool
-    // too.
     scope: DEPLOY_SCOPE,
     name: "pr_merge",
     description: t("tools.pr_merge.description"),
@@ -956,8 +938,6 @@ function toolsForScope(scope) {
   return TOOLS.filter((t) => allowed.has(t.scope));
 }
 
-// Reviewing pending deployments needs Deployments: write, not an Actions permission. GitHub files
-// merging under Contents: write, so only pr_merge asks for it.
 const TOOL_PERMISSIONS = {
   run_dispatch: "actions:write",
   run_rerun: "actions:write",
@@ -967,8 +947,6 @@ const TOOL_PERMISSIONS = {
   pr_merge: "contents:write",
 };
 
-// An installation has checks:read only after an owner accepts it; when the mint is refused,
-// pr_checks falls back to Actions runs, as githubapp.Resolver.GetPRStatusToken does.
 const OPTIONAL_PERMISSIONS = new Set(["pr_checks"]);
 
 async function resolveToolToken(req, ctx) {
@@ -1057,9 +1035,6 @@ async function resolveRepoToken(repo, permission) {
   throw new Error(t("errors.no_github_token"));
 }
 
-// On a PAT project every call goes to the daemon's proxy with the caller's key, and the daemon adds
-// the PAT after its checks. A node-id GraphQL document names no repository, so X-Thulu-Repo says
-// which.
 function githubClient(token, repo) {
   if (token !== PROXY) {
     return new Octokit(GITHUB_API_URL ? { auth: token, baseUrl: GITHUB_API_URL } : { auth: token });
@@ -1084,8 +1059,6 @@ function parseRepo(repo) {
   return { owner, repo: name };
 }
 
-// Octokit returns binary bodies as ArrayBuffer or a typed array, never a Node Buffer; normalize
-// before sniffing magic numbers.
 function toBuffer(data) {
   if (Buffer.isBuffer(data)) return data;
   if (data instanceof ArrayBuffer) return Buffer.from(data);
@@ -1185,8 +1158,6 @@ async function listCapped(octokit, method, params, cap = LIST_CAP) {
   return { items, capped: false };
 }
 
-// Must match internal/github/prstatus.go (CIStatus.add) so pr_checks and the task view agree on a
-// PR.
 const CI_FAILED = new Set(["failure", "timed_out", "cancelled", "action_required", "stale", "startup_failure"]);
 
 function ciOutcome(status, conclusion) {
@@ -1205,8 +1176,6 @@ function ciVerdict(outcomes) {
   return outcomes.length ? "passing" : "none";
 }
 
-// A COMMENTED review after an approval leaves the approval standing, as GitHub counts it on the PR
-// page.
 const DECISIVE_REVIEW = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 
 function latestReviewStates(reviews) {
@@ -1523,7 +1492,6 @@ const HANDLERS = {
         target_url: s.target_url,
       }));
       outcomes.push(...statuses.map((s) => s.outcome));
-      // GitHub answers state "pending" even when a commit has no statuses.
       out.statuses = {
         state: statuses.length ? data.state : null,
         statuses: statuses.filter((s) => keep(s.outcome)),
@@ -1584,8 +1552,6 @@ const HANDLERS = {
 
   pr_review_comment_reply: async (octokit, args) => {
     const { owner, repo } = parseRepo(args.repo);
-    // GitHub threads replies only under the thread's first comment; reading the comment also
-    // rejects an id from another PR before posting.
     const { data: comment } = await octokit.pulls.getReviewComment({
       owner,
       repo,
@@ -1653,8 +1619,6 @@ const HANDLERS = {
     const { owner, repo } = parseRepo(args.repo);
     const wanted = nameList(args.labels);
     if (wanted.length === 0) throw new Error(t("errors.list_required", { param: "labels" }));
-    // GitHub removes one label per call and answers 404 for a label the PR lacks; report it and
-    // keep removing the others.
     const notOnPR = [];
     let current = null;
     for (const name of wanted) {
@@ -1710,8 +1674,6 @@ const HANDLERS = {
       issue_number: args.number,
       assignees: wanted,
     });
-    // GitHub can answer 201 while leaving out a login it could not assign; comparing is the only
-    // way to tell.
     const now = (data.assignees ?? []).map((u) => u.login);
     const missing = wanted.filter((l) => !now.some((a) => a.toLowerCase() === l.toLowerCase()));
     return ok({
@@ -1736,7 +1698,6 @@ const HANDLERS = {
 
   pr_update: async (octokit, args) => {
     const { owner, repo } = parseRepo(args.repo);
-    // `state` is left out on purpose: closing a PR is a decision for a person.
     const changes = {};
     for (const field of ["title", "body", "base"]) {
       if (args[field] !== undefined && args[field] !== null) changes[field] = args[field];
@@ -1760,7 +1721,6 @@ const HANDLERS = {
   pr_ready_for_review: async (octokit, args) => {
     const { owner, repo } = parseRepo(args.repo);
     const draft = args.draft === true;
-    // REST cannot change a PR's draft state; GraphQL can, by node id.
     const { data: pr } = await octokit.pulls.get({ owner, repo, pull_number: args.number });
     if (pr.draft === draft) {
       return ok({ number: pr.number, draft, unchanged: true, html_url: pr.html_url });
@@ -1815,8 +1775,6 @@ const HANDLERS = {
       per_page: args.per_page ?? 30,
       page: args.page ?? 1,
     };
-    // GitHub's `status` param takes lifecycle and conclusion values and ignores a `conclusion`
-    // param, so pass it through untranslated.
     if (args.status) params.status = args.status;
     const list =
       args.workflow_id != null
@@ -1892,8 +1850,6 @@ const HANDLERS = {
       repo,
       run_id: args.run_id,
     });
-    // A full run's logs come back as a zip and the image has no zip library; refuse it and point
-    // the agent to job_id.
     zipBuffer = toBuffer(r.data);
     const sample = zipBuffer ? zipBuffer.subarray(0, 4).toString("hex") : "";
     if (sample.startsWith("504b")) {
@@ -1910,8 +1866,6 @@ const HANDLERS = {
 
   run_dispatch: async (octokit, args) => {
     const { owner, repo } = parseRepo(args.repo);
-    // Baseline before dispatching: run ids grow monotonically per repo, while created_at has second
-    // resolution and uses GitHub's clock.
     const baseline = await newestDispatchRunID(octokit, owner, repo, args.workflow_id);
 
     await octokit.actions.createWorkflowDispatch({
@@ -2176,8 +2130,6 @@ const HANDLERS = {
   },
 };
 
-// A thread id names no repository and an installation token reaches every repo the App is installed
-// on: check the thread belongs to args.repo before acting.
 async function setThreadResolved(octokit, args, resolved) {
   const { owner, repo } = parseRepo(args.repo);
   const threadId = String(args.thread_id ?? "").trim();
@@ -2229,8 +2181,6 @@ function labelNames(labels) {
   return (Array.isArray(labels) ? labels : []).map((l) => l.name);
 }
 
-// GitHub silently creates any label addLabels/setLabels names that the repo lacks, so validate
-// names first (case-insensitive, as GitHub matches).
 async function knownLabels(octokit, owner, repo, repoRef, wanted) {
   const all = await octokit.paginate(octokit.issues.listLabelsForRepo, { owner, repo, per_page: 100 });
   const byLower = new Map(all.map((l) => [String(l.name).toLowerCase(), l.name]));
@@ -2296,8 +2246,6 @@ function toolsForExplicit(names) {
 function buildServer({ taskId, projectId, scope, allowedTools, catalog = false, listOnly = false }) {
   const exposed = allowedTools ? toolsForExplicit(allowedTools) : toolsForScope(scope);
   const exposedNames = new Set(exposed.map((t) => t.name));
-  // catalog=1 (internal/mcp/probe.go) lists every tool so deploy tools can be ticked; CallTool
-  // still answers from exposedNames. Listing is not granting.
   const listed = catalog ? TOOLS : exposed;
 
   const server = new Server(
@@ -2363,12 +2311,9 @@ function buildServer({ taskId, projectId, scope, allowedTools, catalog = false, 
   return server;
 }
 
-// Accept "+" and commas as separators: stale agent images still send "+", which query parsing
-// decodes as a space.
 const TOOL_LIST_SEP = /[\s,+]+/;
 
 const app = express();
-// Do not use express.json(): SSEServerTransport.handlePostMessage reads the raw request stream.
 const transports = new Map();
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
@@ -2415,7 +2360,6 @@ app.post("/messages", async (req, res) => {
     res.status(404).send(t("errors.session_not_found"));
     return;
   }
-  // The POST must carry the handshake's key again: knowing a session id is not owning it.
   const key = sessionKeys.get(sessionId) || "";
   if (key && !sameKey(key, keyFromRequest(req))) {
     res.status(401).json({ error: t("errors.message_key_mismatch") });

@@ -1,8 +1,5 @@
 package task
 
-// Approvals with stage "" belong to no stage and only gate stages flagged blocked_by_flags;
-// stagegate.go relies on this.
-
 import (
 	"context"
 	"database/sql"
@@ -163,7 +160,6 @@ func (s *Store) GetApproval(ctx context.Context, id string) (*Approval, error) {
 	return scanApproval(s.db.QueryRowContext(ctx, s.rb(`SELECT `+approvalCols+` FROM task_approvals WHERE id = ?`), id))
 }
 
-// Set at boot, before the store is used concurrently; there is no lock.
 func (s *Store) WithApprovalHook(fn func(ctx context.Context, a Approval)) *Store {
 	s.onApproval = fn
 	return s
@@ -289,8 +285,6 @@ func (s *Store) EnsureStageApprovals(ctx context.Context, t *Task, info types.St
 	return opened, nil
 }
 
-// Reopening to pending keeps the caller's by/note: the flags alias depends on a reopened flag keeping
-// its note.
 func (s *Store) SetApprovalStatus(ctx context.Context, id string, status ApprovalStatus, by, note, ref string) (*Approval, error) {
 	if status != ApprovalPending && !status.IsDecision() {
 		return nil, apperr.Invalid("task.approvals.errors.bad_decision", "decision", status)
@@ -520,8 +514,6 @@ func (s *Store) decorateApprovalCounts(ctx context.Context, out []Task) {
 	}
 }
 
-// Creating the fork already opened its stage approvals; delete them first or the source's copies
-// collide on the stage unique key.
 func (s *Store) insertForkApprovals(ctx context.Context, tx *sql.Tx, dstID string, list []Approval) error {
 	if _, err := tx.ExecContext(ctx, s.rb(`DELETE FROM task_approvals WHERE task_id = ?`), dstID); err != nil {
 		return apperr.Wrap(err, "task.approvals.errors.fork_insert")
@@ -562,8 +554,6 @@ func (s *Store) ImportApproval(ctx context.Context, a Approval) error {
 		a.Status = ApprovalPending
 	}
 	if a.Source == ApprovalFromStage {
-		// Importing the task already opened its stage approvals; the bundle's row replaces that one, with its
-		// thread, or it collides on the stage unique key.
 		if err := s.dropImportedStageApproval(ctx, a); err != nil {
 			return err
 		}

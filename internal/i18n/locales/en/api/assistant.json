@@ -1,0 +1,100 @@
+{
+  "errors": {
+    "unavailable": "the assistant is not available on this installation",
+    "admin_only": "only a workspace admin can do this",
+    "assistant_only": "only the workspace assistant's chat key can use this",
+    "answer_cap": "the assistant already answered {max} questions of this task in this stage; this one waits for a person",
+    "bad_limits": "runs_per_day goes from 0 to 500, msgs_per_hour from 0 to 60 and answers_per_task from 0 to 20 (0 means the default)",
+    "bad_max_role": "max_role \"{role}\" is not allowed: use \"\" (the person's role) or \"developer\"",
+    "bad_text": "the message needs text, at most {max} characters",
+    "delegation_fixed": "the assistant always acts for the person it talks to; change its reach in its settings",
+    "message_cap": "the assistant already sent {max} messages in the last hour; put the rest in the next one",
+    "no_members": "this installation has no members to pick from",
+    "not_a_member": "that person is not a member of this workspace",
+    "recipient_role": "the assistant reports to a developer, admin or owner: a viewer cannot answer in a chat",
+    "busy": "the assistant is in the middle of a turn; it reads what is new when it ends",
+    "recipient_only": "only the assistant's chats with {person} write to them, keep its notes or set its wake-ups",
+    "quiet_hours": "your person is in quiet hours until {until}: nothing was sent. You will be woken then; write what you have to say in your notes and send it at that time",
+    "wake_promised": "a wake-up you promised your person is already set; it will not be replaced",
+    "goal_task": "task {task} is not in this workspace",
+    "auto_confirm_recipient": "only the person the assistant reports to can turn on automatic confirmation"
+  },
+  "labels": {
+    "log_title": "Assistant log",
+    "inbox_title": "Assistant",
+    "person_configuring": "who sets up the assistant",
+    "person_waking": "who wakes the assistant",
+    "auto_confirm_on": "on",
+    "auto_confirm_off": "off"
+  },
+  "audit": {
+    "settings": "assistant settings changed: reports to {recipient}, role cap {max_role}, automatic confirmation {auto_confirm}",
+    "goal_created": "The assistant opened the goal \"{title}\"",
+    "goal_status": "Goal \"{title}\" is now {status}"
+  },
+  "log": {
+    "add_event": "queue an assistant event for task {task}",
+    "end_keys": "end the assistant's keys on chat {chat}",
+    "ensure_config": "create the assistant settings of workspace {workspace}",
+    "list_chats": "list the assistant's chats in workspace {workspace}",
+    "list_configs": "list the assistants",
+    "notice_failed": "tell the person the assistant cannot wake, chat {chat}",
+    "set_failing": "record the assistant's failing wake-ups in workspace {workspace}",
+    "failed_wakes": "read the failed wake-ups of workspace {workspace}",
+    "wake_failed": "wake the assistant of workspace {workspace}",
+    "wake_not_started": "the assistant of workspace {workspace} did not wake: {err}",
+    "restore": "put back the events of a failed wake-up in workspace {workspace}",
+    "set_seen": "record what the assistant saw in workspace {workspace}",
+    "goal_progress": "tell the assistant about progress on task {task}",
+    "link_goal": "link task {task} to the assistant's goal"
+  },
+  "wakes": {
+    "budget": "daily cap reached ({max} wake-ups in 24 h)",
+    "failing_notice": "The assistant has not been able to wake since {since}: {err}. Check that its runner is on and that it has a model credential. It tries again on its own.",
+    "unchanged": "nothing new since the last wake-up",
+    "quiet_over": "the quiet hours ended: send what was waiting for them, if it still matters"
+  },
+  "causes": {
+    "events": "new events",
+    "requested": "the wake-up you asked for",
+    "heartbeat": "the 4-hour check",
+    "manual": "an admin woke you"
+  },
+  "events": {
+    "question_asked": "question asked",
+    "approval_requested": "approval requested",
+    "task_stalled": "task stalled",
+    "other": "event",
+    "goal_task": "task of a goal changed stage",
+    "goal_done": "a task of a goal is done: whatever waited for it can go on",
+    "goal_run": "an agent finished a task of a goal and left it in the same stage",
+    "action_decided": "your person decided on an action you asked for"
+  },
+  "brief": {
+    "title": "Wake-up",
+    "never": "never",
+    "header": "Cause: {cause}. Now: {now}. Your last wake-up: {last}. You report to {person}.",
+    "failed": "Your last wake-up did not finish",
+    "failed_intro": "Failed wake-ups since the last one that finished: {count}. When each one started and why it failed:",
+    "since": "Since your last wake-up",
+    "no_events": "No new events.",
+    "dropped": "(and {count} older events left out)",
+    "awaiting": "Your last message to them, sent {since}, has no reply yet. They have it: do not repeat it, rephrase it or ask again.",
+    "reason": "You asked to come back because",
+    "notes": "Your notes",
+    "no_notes": "(empty)",
+    "instructions": "Work only on what is new and on your goals; what you already saw needs nothing from you while it stays the same. Use inbox_list and task_get for the details, and assistant_history if you need more of the conversation. First resolve everything you can by yourself, following your prompt. Send {person} at most one message with assistant_send, and only with something they do not already have above: something new that needs them, or a goal that finished. If there is nothing like that, send nothing and end. Keep your notes current with assistant_notes_set. You do not need to ask for a wake-up to follow tasks: you are woken when something new needs you.",
+    "fresh": "New: open and not seen by you before",
+    "known": "Already seen by you, unchanged",
+    "nothing": "(nothing)",
+    "more": "(and {count} more)",
+    "goals": "Your open goals",
+    "goal": "- \"{title}\" ({id}) · board {board} · {done}/{total} tasks done · {moving} moving on their own, {waiting} waiting for a person",
+    "goal_idle": "- goal \"{title}\" ({id}) is not moving: {done}/{total} tasks done and no run in progress",
+    "talk": "Your last messages with them",
+    "no_talk": "(none yet)",
+    "you": "you",
+    "pending_action": "- waiting for their Confirm since {since}: {summary}",
+    "quiet": "Quiet hours until {until}: work, but messages to them are refused until then."
+  }
+}

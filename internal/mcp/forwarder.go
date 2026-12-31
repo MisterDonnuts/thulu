@@ -6,14 +6,12 @@ import (
 )
 
 type Forwarder struct {
-	mu   sync.RWMutex
-	urls map[string]string
-	// Keyed by server name, not env key.
+	mu         sync.RWMutex
+	urls       map[string]string
 	credential map[string]bool
 	withheld   map[string]bool
-	// Keyed by server name, not env key.
-	transport map[string]string
-	grants    GrantRecorder
+	transport  map[string]string
+	grants     GrantRecorder
 }
 
 type GrantRecorder interface {
@@ -76,8 +74,6 @@ func (f *Forwarder) Lookup(name string) (Upstream, bool) {
 	return Upstream{Name: name, URL: u, Transport: t, ForwardsCredential: f.credential[name]}, true
 }
 
-// Used on MCP_THULU_BROWSER_URL in per-run browser mode: a shared thulu-browser runs every caller's
-// scripts in one process.
 func (f *Forwarder) Withhold(key string) {
 	if key == "" {
 		return

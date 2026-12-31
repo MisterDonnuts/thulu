@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -72,6 +73,11 @@ func (s *Server) handleEvidenceJobNext(w http.ResponseWriter, r *http.Request) {
 		writeEvidenceErr(w, r, err)
 		return
 	}
+	lib, err := s.caseRunnerLibrary(r.Context(), ws, run.CaseID)
+	if err != nil {
+		writeEvidenceErr(w, r, err)
+		return
+	}
 	baseURL := env.BaseURL
 	sandboxed := false
 	if b, err := s.evidenceStore.BatchHeader(r.Context(), ws, batch); err == nil {
@@ -83,7 +89,7 @@ func (s *Server) handleEvidenceJobNext(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, evidence.Job{
 		Run:  evidence.JobRun{ID: run.ID, CaseKey: run.CaseKey, Title: run.CaseTitle},
 		Take: run.Take, BaseURL: baseURL, AllowedHosts: env.AllowedHosts, Secrets: secrets,
-		Sandbox: sandboxed, Environment: evidence.JobEnvironment{Name: env.Label(), Kind: env.Kind},
+		Sandbox: sandboxed, Environment: evidence.JobEnvironment{Name: env.Label(), Kind: env.Kind}, Library: lib,
 	})
 }
 
@@ -191,6 +197,7 @@ func (s *Server) handleEvidenceJobResult(w http.ResponseWriter, r *http.Request)
 		writeEvidenceErr(w, r, err)
 		return
 	}
+	s.recordScreens(r, ws, run.ID, res.Pages)
 	writeJSON(w, http.StatusOK, map[string]string{"id": run.ID, "status": run.Status})
 }
 
@@ -233,8 +240,19 @@ func (s *Server) handleEvidenceRecording(w http.ResponseWriter, r *http.Request)
 		writeEvidenceErr(w, r, err)
 		return
 	}
+	jevSet, err := s.evidenceStore.GetJevSettings(r.Context(), rec.WorkspaceID)
+	if err != nil {
+		writeEvidenceErr(w, r, err)
+		return
+	}
+	lib, err := s.evidenceStore.RunnerLibrary(r.Context(), rec.WorkspaceID, c.ProjectID)
+	if err != nil {
+		writeEvidenceErr(w, r, err)
+		return
+	}
 	st := s.newCaseState(r.Context(), rec.WorkspaceID, rec, meta, c)
 	writeJSON(w, http.StatusOK, map[string]any{
+		"images":    executorImages(meta.Executor, jevSet),
 		"recording": rec,
 		"case": map[string]any{"key": c.Key, "title": c.Title, "description": c.Description, "steps": c.Steps,
 			"expected": c.Expected, "has_take": c.HasTake},
@@ -242,10 +260,13 @@ func (s *Server) handleEvidenceRecording(w http.ResponseWriter, r *http.Request)
 			"kind": env.Kind, "project_name": env.ProjectName, "is_production": env.IsProduction,
 			"base_url": env.BaseURL, "allowed_hosts": env.AllowedHosts, "secret_names": env.SecretNames},
 		"mode":     meta.Mode,
+		"executor": meta.Executor,
+		"clicks":   executorLabel(r.Context(), meta.Executor),
 		"what":     meta.What,
 		"account":  map[string]any{"label": meta.AccountLabel, "secrets": meta.AccountSecrets},
 		"replay":   st.Replay,
 		"proposal": st.Proposal,
+		"library":  lib,
 	})
 }
 
@@ -310,7 +331,6 @@ func (s *Server) handleEvidenceRecordingTake(w http.ResponseWriter, r *http.Requ
 		writeEvidenceErr(w, r, err)
 		return
 	}
-	// The agent wrote this take, so a case marked safe for production goes back to unmarked.
 	c, err := s.evidenceStore.SetTake(ctx, rec.WorkspaceID, rec.CaseID, author, take, evidence.SourceAgent, false)
 	if err != nil {
 		writeEvidenceErr(w, r, err)
@@ -391,8 +411,6 @@ func (s *Server) handleRecordEvidenceCase(w http.ResponseWriter, r *http.Request
 		writeErrKey(w, r, http.StatusPreconditionFailed, "api.evidence.errors.no_agent")
 		return
 	}
-	// Check credential and chat prompt before CreateChat, or each failed try leaves an empty chat
-	// behind.
 	if at := s.lookupAgentType(ws, agentType); at != nil {
 		if readyErr := s.taskDispatcher.LLMReady(ctx, ws, at, at.Name); readyErr != nil {
 			writeError(w, r, http.StatusPreconditionFailed, readyErr)
@@ -430,12 +448,18 @@ func (s *Server) handleRecordEvidenceCase(w http.ResponseWriter, r *http.Request
 }
 
 type recordingAgent struct {
-	Type        string `json:"type"`
-	Name        string `json:"name"`
-	Browser     bool   `json:"browser"`
-	Ready       bool   `json:"ready"`
-	Reason      string `json:"reason,omitempty"`
-	PromptReady bool   `json:"prompt_ready"`
+	Type        string         `json:"type"`
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Browser     bool           `json:"browser"`
+	Ready       bool           `json:"ready"`
+	Reason      string         `json:"reason,omitempty"`
+	PromptReady bool           `json:"prompt_ready"`
+	Tester      bool           `json:"tester"`
+	Executor    types.Executor `json:"executor"`
+	Engine      string         `json:"engine"`
+	EngineLabel string         `json:"engine_label"`
+	Model       string         `json:"model"`
 }
 
 func (a recordingAgent) usable() bool { return a.Ready && a.PromptReady }
@@ -452,12 +476,14 @@ func (s *Server) recordingAgents(ctx context.Context, ws string) (agents []recor
 	}
 	for i := range all {
 		at := &all[i]
-		if !at.SupportsChat() {
+		if !at.OpensChats() {
 			continue
 		}
-		a := recordingAgent{Type: at.Type, Name: at.Name, Ready: true,
+		a := recordingAgent{Type: at.Type, Name: at.Name, Description: at.Description, Ready: true,
 			Browser:     types.MCPWired(at.MCPByStage[string(types.StageChat)], "thulu-browser"),
-			PromptReady: s.agentHasPrompt(ctx, ws, at.Name, string(types.StageChat))}
+			PromptReady: s.agentHasPrompt(ctx, ws, at.Name, string(types.StageChat)),
+			Tester:      at.Tester.On, Executor: at.Tester.Executor.OrSame(engineKnown(ctx))}
+		a.Engine, a.EngineLabel, a.Model = s.agentRunsOn(ctx, ws, at)
 		if s.taskDispatcher != nil {
 			if err := s.taskDispatcher.LLMReady(ctx, ws, at, at.Name); err != nil {
 				a.Ready, a.Reason = false, apperr.LocalizeCtx(ctx, err)
@@ -465,7 +491,25 @@ func (s *Server) recordingAgents(ctx context.Context, ws string) (agents []recor
 		}
 		agents = append(agents, a)
 	}
+	if testers := slices.DeleteFunc(slices.Clone(agents), func(a recordingAgent) bool { return !a.Tester }); len(testers) > 0 {
+		agents = testers
+	}
 	return agents, pickRecordingAgent(agents)
+}
+
+func (s *Server) agentRunsOn(ctx context.Context, ws string, at *types.AgentType) (engineName, label, model string) {
+	engineName, model = engineOf(at), at.Model
+	if res, err := s.resolveLLMForAgent(ctx, ws, at.Name, engineName); err == nil {
+		if res = res.ForAgent(at.Model, at.Effort); res.Engine != "" {
+			engineName = res.Engine
+		}
+		model = res.Model
+	}
+	desc, _ := engineByName(ctx, engineName)
+	if model == "" {
+		model = desc.DefaultModel
+	}
+	return engineName, desc.Label, model
 }
 
 func pickRecordingAgent(agents []recordingAgent) string {
@@ -476,9 +520,9 @@ func pickRecordingAgent(agents []recordingAgent) string {
 		func(a recordingAgent) bool { return a.Ready },
 		func(recordingAgent) bool { return true },
 	} {
-		for _, a := range agents {
-			if want(a) {
-				return a.Type
+		for i := range agents {
+			if want(agents[i]) {
+				return agents[i].Type
 			}
 		}
 	}
@@ -543,4 +587,12 @@ func recordingInstructions(r *http.Request, c *evidence.Case, env *evidence.Envi
 	}
 	b.WriteString(i18n.TCtx(ctx, "api.evidence.recording.howto"))
 	return b.String()
+}
+
+func (s *Server) caseRunnerLibrary(ctx context.Context, ws, caseID string) (json.RawMessage, error) {
+	c, err := s.evidenceStore.GetCase(ctx, ws, caseID, false)
+	if err != nil {
+		return nil, err
+	}
+	return s.evidenceStore.RunnerLibrary(ctx, ws, c.ProjectID)
 }

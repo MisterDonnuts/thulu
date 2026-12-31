@@ -34,12 +34,10 @@ const (
 )
 
 type SetupPrewarm struct {
-	ID          string `json:"id"`
-	ProjectID   string `json:"project_id"`
-	WorkspaceID string `json:"workspace_id,omitempty"`
-	SetupKey    string `json:"setup_key"`
-	// Computed by the sandbox from the checkout and names the snapshot file; differs from SetupKey
-	// when git and the checkout disagree on a key file.
+	ID          string     `json:"id"`
+	ProjectID   string     `json:"project_id"`
+	WorkspaceID string     `json:"workspace_id,omitempty"`
+	SetupKey    string     `json:"setup_key"`
 	SnapshotKey string     `json:"snapshot_key,omitempty"`
 	Commit      string     `json:"commit,omitempty"`
 	Status      string     `json:"status"`
@@ -50,8 +48,6 @@ type SetupPrewarm struct {
 	Error       string     `json:"error,omitempty"`
 }
 
-// The partial unique index (23) is what keeps one running prewarm per project, even across daemon
-// replicas.
 var prewarmMigrations = []migrate.Migration{
 	{ID: 22, SQL: `CREATE TABLE IF NOT EXISTS project_setup_prewarms (
 		id            TEXT      PRIMARY KEY,

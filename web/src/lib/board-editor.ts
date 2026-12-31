@@ -6,8 +6,6 @@ import { sessionInfo } from "./auth";
 import { skippableReason, skipWhyText } from "./stage-skips";
 import type { Stage } from "./stages";
 
-// A session with no role (no-login install) reads as allowed; the daemon still authorizes every
-// write.
 export function mayEditBoards(role: string | undefined): boolean {
   return roleWithin("admin", role);
 }
@@ -104,7 +102,6 @@ export const PR_FLAGS: readonly FlagKey[] = [
   "release_resources",
 ];
 
-// Mirror the daemon's validateEdgeFlags: no agent runs in the start or the finishing column.
 const EDGE_FLAGS: readonly FlagKey[] = [
   "agent_verdict",
   "lock_tests",
@@ -199,14 +196,11 @@ export function kickBackChoices(stages: readonly Stage[], stage: Stage): Stage[]
     );
 }
 
-// auto_advance must be cleared in the same write, or the daemon refuses the board.
 export function flagPatch(stage: Stage, flag: FlagKey, value: boolean): Partial<Stage> {
   const patch: Partial<Stage> = { [flag]: value };
   if (flag === "terminal" && value) {
     if (stage.auto_advance) patch.auto_advance = false;
   }
-  // The daemon refuses a start or finishing column that keeps an agent's flags: clear them in the
-  // same write.
   if ((flag === "terminal" || flag === "initial") && value) {
     const cleared = flag === "initial" ? [...EDGE_FLAGS, ...START_FLAGS] : EDGE_FLAGS;
     for (const f of cleared) if (stage[f]) patch[f] = false;
@@ -215,10 +209,8 @@ export function flagPatch(stage: Stage, flag: FlagKey, value: boolean): Partial<
   return patch;
 }
 
-// Must match the daemon's maxSkipUnless and stage id rule, which skip_unless values follow.
 export const MAX_SKIP_UNLESS = 8;
 
-// Must match the daemon's maxReturnLines and its default when the column says 0.
 export const MAX_RETURN_LINES = 2000;
 export const DEFAULT_RETURN_LINES = 80;
 
@@ -257,7 +249,6 @@ export function skipUnlessText(stage: Pick<Stage, "skip_unless">): string {
   return (stage.skip_unless ?? []).join(", ");
 }
 
-// Mirrors the daemon: setting `initial` clears it on every other column in the same write.
 export function applyPatch(stages: readonly Stage[], id: string, patch: Partial<Stage>): Stage[] {
   return stages.map((s) => {
     if (s.id === id) return { ...s, ...patch, id: s.id };
@@ -266,7 +257,6 @@ export function applyPatch(stages: readonly Stage[], id: string, patch: Partial<
   });
 }
 
-// Must match the stage ids the daemon reserves.
 export const RESERVED_STAGE_IDS = ["mention", "chat", "archived", "queued"];
 
 const ID_MAX = 32;
@@ -295,7 +285,6 @@ export function slugify(
   }
 }
 
-// Must match the daemon's stage id rule.
 export function validId(id: string): boolean {
   return /^[a-z0-9_]{1,32}$/.test(id);
 }
@@ -409,14 +398,11 @@ export interface BoardEditorOpts {
   onError?: (result: EditResult) => void;
 }
 
-// Shown = last confirmed board with pending edits replayed. Edits go one at a time in order;
-// a failed one drops out of the replay, so a slow answer never paints over a newer edit.
 export class BoardEditor {
   private board: string;
   private confirmed: Stage[];
   private pending: Op[] = [];
   private chain: Promise<void> = Promise.resolve();
-  // Bumped on every board switch, so A → B → A still drops edits queued on the first A.
   private epoch = 0;
   private readonly api: BoardApi;
   private readonly onChange: (stages: Stage[]) => void;
@@ -442,7 +428,6 @@ export class BoardEditor {
     return this.pending.length > 0;
   }
 
-  // Ignored while edits for the same board are in flight: their answers carry a newer board.
   reset(board: string, stages: Stage[]): void {
     if (board === this.board && this.busy) return;
     if (board !== this.board) this.epoch++;
@@ -557,7 +542,6 @@ export class BoardEditor {
   private run(op: Op): Promise<EditResult> {
     this.pending.push(op);
     this.onChange(this.stages);
-    // A board switch while this waits drops it unsent: its ids and order belong to the old board.
     const board = this.board;
     const epoch = this.epoch;
     const result = this.chain.then(async (): Promise<EditResult> => {

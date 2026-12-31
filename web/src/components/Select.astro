@@ -1,0 +1,29 @@
+---
+import { optionAttrs, selectClasses, type SelectChoice, type SelectSize } from "../lib/ui/control";
+
+interface Props {
+  options?: SelectChoice[];
+  value?: string;
+  size?: SelectSize;
+  class?: string;
+  [key: string]: unknown;
+}
+const { options = [], value, size, class: cls, ...rest } = Astro.props;
+---
+
+<select {...rest} class={selectClasses(size, cls)}>
+  {
+    options.map((o) =>
+      "group" in o ? (
+        <optgroup label={o.group}>
+          {o.options.map((x) => (
+            <option {...optionAttrs(x, value)}>{x.label}</option>
+          ))}
+        </optgroup>
+      ) : (
+        <option {...optionAttrs(o, value)}>{o.label}</option>
+      ),
+    )
+  }
+  <slot />
+</select>

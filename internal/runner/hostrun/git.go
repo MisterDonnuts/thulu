@@ -18,15 +18,12 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 	return gitEnv(ctx, os.Environ(), dir, args...)
 }
 
-// gitEnv runs git with env instead of the runner's own: a job's carries the run key its credential
-// helper reads.
 func gitEnv(ctx context.Context, env []string, dir string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...) //nolint:gosec // G204: fixed git verbs; refs come from the daemon's job and are checked
 	cmd.Dir = dir
 	cmd.Env = append(slices.Clip(env), "GIT_TERMINAL_PROMPT=0")
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
-	// A helper git started (a signer, a credential helper) may hold the output open after git is killed.
 	cmd.WaitDelay = killGrace
 	if err := cmd.Run(); err != nil {
 		return "", apperr.Wrap(err, "hostrun.errors.git", "args", strings.Join(args, " "),
@@ -57,25 +54,26 @@ func validRef(ctx context.Context, repo, ref string) error {
 
 var fetchTimeout = 60 * time.Second
 
-func baseRef(ctx context.Context, repo, defaultBranch string) string {
-	fctx, cancel := context.WithTimeout(ctx, fetchTimeout)
-	_, err := git(fctx, repo, "fetch", "--quiet", "origin", defaultBranch)
-	cancel()
+func baseRef(ctx context.Context, repo, defaultBranch string) (string, error) {
+	err := fetchOrigin(ctx, repo, defaultBranch)
 	logx.Warn(err, "hostrun.log.fetch_failed", "branch", defaultBranch, "repo", repo)
-	if r := "origin/" + defaultBranch; refExists(ctx, repo, r) {
-		return r
+	for _, ref := range []string{"refs/remotes/origin/" + defaultBranch, "refs/heads/" + defaultBranch} {
+		if refExists(ctx, repo, ref) {
+			return ref, nil
+		}
 	}
-	return defaultBranch
+	return "", apperr.NotFound("hostrun.errors.base_branch_missing", "branch", defaultBranch, "repo", filepath.Base(repo))
+}
+
+func fetchOrigin(ctx context.Context, repo, branch string) error {
+	fctx, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
+	_, err := git(fctx, repo, "fetch", "--quiet", "origin", "+refs/heads/"+branch+":refs/remotes/origin/"+branch)
+	return err
 }
 
 func fetchBranch(ctx context.Context, repo, branch string) bool {
-	fctx, cancel := context.WithTimeout(ctx, fetchTimeout)
-	defer cancel()
-	if _, err := git(fctx, repo, "fetch", "--quiet", "origin",
-		"+refs/heads/"+branch+":refs/remotes/origin/"+branch); err != nil {
-		return false
-	}
-	return refExists(ctx, repo, "refs/remotes/origin/"+branch)
+	return fetchOrigin(ctx, repo, branch) == nil && refExists(ctx, repo, "refs/remotes/origin/"+branch)
 }
 
 func ensureTaskWorktree(ctx context.Context, repo, wt, branch, defaultBranch string) (bool, error) {
@@ -104,13 +102,15 @@ func ensureTaskWorktree(ctx context.Context, repo, wt, branch, defaultBranch str
 	case onOrigin:
 		_, err = git(ctx, repo, "worktree", "add", "-b", branch, wt, "origin/"+branch)
 	default:
-		_, err = git(ctx, repo, "worktree", "add", "-b", branch, wt, baseRef(ctx, repo, defaultBranch))
+		var base string
+		if base, err = baseRef(ctx, repo, defaultBranch); err != nil {
+			return false, err
+		}
+		_, err = git(ctx, repo, "worktree", "add", "--no-track", "-b", branch, wt, base)
 	}
 	if err != nil {
 		return false, err
 	}
-	// Track origin's branch so the agent's plain `git push` lands where the runner's own push
-	// would.
 	if _, err = git(ctx, repo, "config", "branch."+branch+".remote", "origin"); err != nil {
 		logx.Warn(err, "hostrun.log.upstream_failed", "branch", branch, "repo", repo)
 		return true, nil
@@ -120,8 +120,6 @@ func ensureTaskWorktree(ctx context.Context, repo, wt, branch, defaultBranch str
 	return true, nil
 }
 
-// info/exclude is shared by all the clone's worktrees and owned by the runner; it keeps the copied
-// project files out of every commit.
 func excludeProjectFiles(repo string, files []string) error {
 	var b strings.Builder
 	b.WriteString("# octopus runner: files copied from the checkout (project_files)\n") //i18n:ignore a comment in a git file
@@ -148,10 +146,12 @@ func readOnlyWorktree(ctx context.Context, repo, wt, branch, defaultBranch strin
 	case local:
 	case onOrigin:
 		ref = "origin/" + branch
-	case refExists(ctx, repo, "origin/"+defaultBranch):
-		ref = "origin/" + defaultBranch
 	default:
-		ref = defaultBranch
+		base, err := baseRef(ctx, repo, defaultBranch)
+		if err != nil {
+			return err
+		}
+		ref = base
 	}
 	if err := os.MkdirAll(filepath.Dir(wt), 0o750); err != nil {
 		return apperr.Wrap(err, "hostrun.errors.worktree", "path", wt)
@@ -165,8 +165,6 @@ func removeWorktree(ctx context.Context, repo, wt string) {
 	logx.Warn(err, "hostrun.log.worktree_remove_failed", "path", wt)
 }
 
-// A commit signer waiting on a touch or a dialog nobody answers would hold the run, and its lease,
-// forever.
 var commitTimeout = 2 * time.Minute
 
 func commitAll(ctx context.Context, wt, msg string) error {
@@ -188,8 +186,6 @@ const pushTimeout = 2 * time.Minute
 func pushBranch(ctx context.Context, wt, branch string) (commit, remote string, err error) {
 	ctx, cancel := context.WithTimeout(ctx, pushTimeout)
 	defer cancel()
-	// The agent may have rebased the branch; the lease lets that through and still fails if someone
-	// else pushed since the last fetch.
 	if _, err = git(ctx, wt, "push", "--quiet", "--force-with-lease", "--set-upstream", "origin", branch); err != nil {
 		return "", "", err
 	}

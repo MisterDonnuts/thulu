@@ -22,10 +22,10 @@ import {
   type PrewarmStatus,
 } from "./init-script";
 import { confirmDiscard } from "./mdeditor";
+import { fillPagedHistory, pagedList } from "./paged";
 import {
   confirmDialog,
   emptyStateHTML,
-  fillHistoryList,
   historyListError,
   openHistoryView,
   setFieldError,
@@ -43,6 +43,7 @@ export interface InitPanelOpts {
 
 export interface InitPanel {
   codeArrived(): void;
+  dirty(): boolean;
 }
 
 function field<T extends HTMLElement>(root: HTMLElement, sel: string): T | null {
@@ -94,7 +95,6 @@ export function mountInitScript(o: InitPanelOpts): InitPanel {
   let dirty = false;
   let nextRow = 0;
   let nextFile = 0;
-  // UI-only gate; the server enforces Admin on writes.
   let readOnly = false;
   let prewarmTimer: ReturnType<typeof setTimeout> | undefined;
   let rootFiles: string[] | null = null;
@@ -203,8 +203,6 @@ export function mountInitScript(o: InitPanelOpts): InitPanel {
     });
   };
 
-  // Registered once: the host survives editor redraws, so adding it in showEditor would stack
-  // listeners.
   o.host.addEventListener("input", () => {
     if (view === "editor" && !readOnly) showFieldChecks(o.host, rootFiles);
   });
@@ -291,17 +289,27 @@ export function mountInitScript(o: InitPanelOpts): InitPanel {
       bar: false,
       boxed: true,
     });
-    let revs: InitRevision[];
+    const pages = pagedList<InitRevision>({
+      id: (r) => String(r.revision),
+      size: 100,
+      max: 500,
+      load: async ({ limit, cursor }) => {
+        const page = await api.page<InitRevision[]>(
+          `${base}/revisions?limit=${limit}&cursor=${encodeURIComponent(cursor)}`,
+        );
+        return { items: page.data, cursor: page.cursor };
+      },
+    });
     try {
-      revs = await api.get<InitRevision[]>(`${base}/revisions?limit=100`);
+      await fillPagedHistory(list, {
+        pages,
+        row: (r) => historyRows([r])[0],
+        none: t("lib.init_script.history.none"),
+        onPick: (r) => void showRevision(r, preview),
+      });
     } catch (e) {
       historyListError(list, (e as Error).message);
-      return;
     }
-    fillHistoryList(list, historyRows(revs), {
-      none: t("lib.init_script.history.none"),
-      onPick: (i) => void showRevision(revs[i], preview),
-    });
   };
 
   o.saveBtn.addEventListener("click", () => void save());
@@ -310,5 +318,5 @@ export function mountInitScript(o: InitPanelOpts): InitPanel {
     else void showHistory();
   });
   void load();
-  return { codeArrived: readRootFiles };
+  return { codeArrived: readRootFiles, dirty: () => view === "editor" && dirty };
 }

@@ -1,5 +1,3 @@
-// The Figma token is resolved server-side with the caller's run key and must never reach the agent.
-// Every tool is a GET; define nothing that writes to Figma.
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { timingSafeEqual } from "node:crypto";
@@ -49,8 +47,6 @@ function keyFromRequest(req) {
   return "";
 }
 
-// A session id travels in a URL and is not a credential: every POST must carry the key the session
-// was opened with.
 function sameKey(a, b) {
   if (!a || !b) return false;
   const x = Buffer.from(String(a));
@@ -89,8 +85,6 @@ async function callOctopus(method, path, init = {}) {
   }
 }
 
-// Cached per (caller key, tool): the daemon decides per tool, and what it granted one run must not
-// serve another.
 const tokenCache = new Map();
 const TOKEN_TTL_MS = 45_000;
 
@@ -119,7 +113,6 @@ function explainCredentialFailure(err, tool) {
     const detail = JSON.parse(err?.body ?? "")?.decision?.detail;
     if (detail) return t("errors.credential_refused", { tool, detail });
   } catch {
-    // Not a decision payload: fall through to the transport error.
   }
   return String(err?.message ?? err);
 }
@@ -145,7 +138,6 @@ async function figmaGet(path, token, query = {}) {
       const body = JSON.parse(text);
       msg = body.err || body.message || msg;
     } catch {
-      // Keep the raw text.
     }
     if (r.status === 429) {
       throw new Error(t("errors.figma_rate_limited", { path, retry: r.headers.get("retry-after") || "?" }));
@@ -155,8 +147,6 @@ async function figmaGet(path, token, query = {}) {
   return JSON.parse(text);
 }
 
-// Image URLs come from Figma's answer, never from the agent; plain http is allowed only for the
-// configured API origin (tests).
 function fetchableImageURL(raw) {
   try {
     const u = new URL(raw);
@@ -328,8 +318,6 @@ const HANDLERS = {
     const ref = requireFile(args);
     const ids = nodeIdsFrom(args, ref, MAX_NODE_IDS);
     const depth = clampInt(args.depth, 0, 6, 3);
-    // Always send depth >= 1: an absent depth returns the whole subtree, and depth 0 still needs
-    // children to count them.
     const res = await figmaGet(`/v1/files/${ref.fileKey}/nodes`, token, { ids: ids.join(","), depth: Math.max(1, depth) });
     const budget = { left: MAX_NODE_SUMMARIES, omitted: 0 };
     const nodes = [];
@@ -463,8 +451,6 @@ function buildServer({ taskId, scope, allowedTools, catalog = false, listOnly = 
   const exposedNames = new Set(exposed.map((tool) => tool.name));
   const server = new Server({ name: SERVER_NAME, version: "0.1.0" }, { capabilities: { tools: {} } });
 
-  // catalog=1 (the daemon's picker probe) lists every tool; CallTool still answers from
-  // exposedNames. Listing is not granting.
   const listed = catalog ? TOOLS : exposed;
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: listed.map(({ scope: _s, ...rest }) => rest),
@@ -498,12 +484,9 @@ function buildServer({ taskId, scope, allowedTools, catalog = false, listOnly = 
   return server;
 }
 
-// Accept "+" and commas as separators: stale agent images still send "+", which query parsing
-// decodes as a space.
 const TOOL_LIST_SEP = /[\s,+]+/;
 
 const app = express();
-// Do not use express.json(): SSEServerTransport.handlePostMessage reads the raw request stream.
 const transports = new Map();
 
 app.get("/health", (_req, res) => res.json({ ok: true, tools: TOOLS.length }));

@@ -1,19 +1,24 @@
 ---
+import Glyph from "./Glyph.astro";
 import Icon from "./Icon.astro";
 import Kbd from "./Kbd.astro";
 import {
+  BUTTON_CARET,
   buttonA11y,
   buttonClasses,
   type ButtonSize,
   type ButtonVariant,
   type IconButtonSize,
 } from "../lib/ui/button";
+import type { GlyphOptions } from "../lib/ui/glyph";
 
 interface Props {
   variant?: ButtonVariant;
   size?: ButtonSize | IconButtonSize;
   icon?: string;
+  glyph?: Omit<GlyphOptions, "cls" | "attrs">;
   iconOnly?: boolean;
+  drop?: boolean;
   label?: string;
   kbd?: string;
   href?: string;
@@ -27,7 +32,9 @@ const {
   variant = "default",
   size = "default",
   icon,
+  glyph,
   iconOnly = false,
+  drop = false,
   label,
   kbd,
   href,
@@ -39,16 +46,17 @@ const {
 } = Astro.props;
 const Tag = href ? "a" : "button";
 const hint = iconOnly ? undefined : kbd;
-const a11y = buttonA11y({ iconOnly, label, icon, title, kbd: hint, href, disabled });
+const a11y = buttonA11y({ iconOnly, label, icon, glyph, title, kbd: hint, href, disabled });
 ---
 
 <Tag
-  class={buttonClasses({ variant, size, iconOnly, cls: extra })}
+  class={buttonClasses({ variant, size, iconOnly, drop, cls: extra })}
   type={href ? undefined : type}
   {...a11y}
   {...rest}
 >
-  {icon && <Icon name={icon} />}
+  {glyph ? <Glyph {...glyph} /> : icon && <Icon name={icon} />}
   {!iconOnly && <slot />}
   {hint && <Kbd keys={hint} decorative />}
+  {drop && <Icon name={BUTTON_CARET} size="sm" class="btn-caret" />}
 </Tag>

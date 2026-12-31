@@ -1,4 +1,5 @@
 ---
+import Avatar from "./Avatar.astro";
 import Badge from "./Badge.astro";
 import Count from "./Count.astro";
 import Dot from "./Dot.astro";
@@ -47,7 +48,9 @@ const stop = tabStop(items, on);
       const ids = tabIds(item, o);
       return (
         <button {...tabAttrs(item, item.id === on, o, item.id === stop)}>
-          {item.dot ? (
+          {item.avatar ? (
+            <Avatar {...item.avatar} size="xs" />
+          ) : item.dot ? (
             <Dot tone={tabDot(item).tone} style={tabDot(item).style} />
           ) : (
             item.icon && <Icon name={item.icon} size="sm" />

@@ -5,7 +5,7 @@ vi.mock("virtual:octopus-messages", async () => {
   return { locale: "es", sourceLocale: "en", locales: ["en", "es"], messages: loadMessages("es") };
 });
 
-const { keyBadge, keyNoteText, refusedText } = await import("./llm-profiles");
+const { keyNoteText, refusedText } = await import("./llm-profiles");
 
 describe("key check notes in a Spanish page", () => {
   const base = { id: "p1", name: "p1", engine: "claude" };
@@ -18,9 +18,8 @@ describe("key check notes in a Spanish page", () => {
       key_host: "api.anthropic.com",
     };
     expect(keyNoteText(p)).toBe(
-      "No se pudo contactar a api.anthropic.com. Probá Volver a verificar más tarde.",
+      "api.anthropic.com no respondió. Verificá la clave de nuevo más tarde.",
     );
-    expect(keyBadge(p)?.label).toBe("Sin respuesta");
   });
 
   it("words a rejected key and a refused run", () => {

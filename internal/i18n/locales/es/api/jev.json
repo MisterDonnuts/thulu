@@ -1,0 +1,10 @@
+{
+  "audit": {
+    "deleted": "borró la key de Jev",
+    "updated": "cambió la configuración de Jev"
+  },
+  "check": {
+    "failed": "Jev respondió con estado {status}",
+    "refused": "Jev rechazó la key"
+  }
+}

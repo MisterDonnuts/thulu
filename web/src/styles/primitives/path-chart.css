@@ -1,0 +1,162 @@
+.path-chart {
+  overflow-x: auto;
+  padding: var(--s-3) var(--s-4) 0;
+}
+.path-chart > svg {
+  display: block;
+  margin: 0 auto;
+}
+.path-label {
+  fill: var(--fg-3);
+  font-size: var(--t-xs);
+  text-anchor: middle;
+}
+.path-dot {
+  fill: var(--surface-2);
+  stroke: var(--path-color, var(--fg-3));
+  stroke-width: 2;
+}
+.path-value {
+  fill: var(--fg);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  text-anchor: middle;
+}
+.path-node[data-unseen] > .path-label {
+  fill: var(--fg-4);
+}
+.path-node[data-state="now"] > .path-label,
+.path-node[data-state="running"] > .path-label {
+  fill: var(--fg);
+  font-weight: 600;
+}
+.path-node[data-unseen] > .path-dot {
+  fill: none;
+  stroke: var(--fg-4);
+  stroke-dasharray: 3 3;
+}
+.path-halo {
+  fill: none;
+  stroke: var(--warn);
+  stroke-width: 2;
+  opacity: 0.8;
+  animation: path-halo 1.6s ease-in-out infinite;
+}
+.path-node[data-state="running"] > .path-halo {
+  stroke: var(--accent);
+}
+@keyframes path-halo {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.path-link,
+.path-end,
+.path-badge,
+.path-key-link {
+  --path-tone: var(--fg-4);
+  --path-tone-bg: var(--surface-3);
+}
+.path-link[data-tone="info"],
+.path-end[data-tone="info"],
+.path-badge[data-tone="info"],
+.path-key-link[data-tone="info"] {
+  --path-tone: var(--accent);
+  --path-tone-bg: var(--accent-soft);
+}
+.path-link[data-tone="special"],
+.path-end[data-tone="special"],
+.path-badge[data-tone="special"],
+.path-key-link[data-tone="special"] {
+  --path-tone: var(--color-special);
+  --path-tone-bg: var(--color-special-bg);
+}
+.path-link[data-tone="warn"],
+.path-end[data-tone="warn"],
+.path-badge[data-tone="warn"],
+.path-key-link[data-tone="warn"] {
+  --path-tone: var(--warn);
+  --path-tone-bg: var(--warn-soft);
+}
+.path-link[data-tone="danger"],
+.path-end[data-tone="danger"],
+.path-badge[data-tone="danger"],
+.path-key-link[data-tone="danger"] {
+  --path-tone: var(--danger);
+  --path-tone-bg: var(--danger-soft);
+}
+.path-line {
+  fill: none;
+  stroke: var(--path-tone);
+  stroke-width: 1.6;
+}
+.path-link[data-skip] > .path-line {
+  stroke-dasharray: 4 3;
+}
+.path-link:hover > .path-line {
+  stroke-width: 2.6;
+}
+.path-end {
+  fill: var(--path-tone);
+}
+.path-count {
+  fill: var(--fg-4);
+  font-size: var(--t-2xs);
+  text-anchor: middle;
+}
+.path-pill {
+  fill: var(--surface-1);
+  stroke: var(--path-tone);
+}
+.path-pill-text {
+  fill: var(--path-tone);
+  font-size: var(--t-2xs);
+  font-weight: 600;
+  text-anchor: middle;
+}
+.path-badge {
+  color: var(--path-tone);
+}
+.path-badge > rect {
+  fill: var(--path-tone-bg);
+}
+.path-badge > text {
+  fill: currentColor;
+  font-size: var(--t-2xs);
+  font-weight: 600;
+}
+.path-badge > use {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.path-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  color: var(--fg-3);
+  font-size: var(--t-xs);
+  line-height: var(--lh-snug);
+}
+.path-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.path-key-node {
+  display: inline-grid;
+  place-items: center;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  border: 1.5px solid var(--fg-3);
+  border-radius: 50%;
+  font-size: var(--t-2xs);
+}
+.path-key-link {
+  width: 18px;
+  border-top: 2px solid var(--path-tone);
+}

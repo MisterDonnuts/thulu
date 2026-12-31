@@ -26,7 +26,6 @@ func (u *updateRun) source() (release.Source, error) {
 	return s, nil
 }
 
-// Errors are swallowed: a Dir mirror may list nothing while its manifest still verifies.
 func (u *updateRun) listing(ctx context.Context, version string) release.Listing {
 	src, err := u.source()
 	if err != nil {
@@ -62,7 +61,6 @@ func (u *updateRun) latest(ctx context.Context) (string, error) {
 	return "", apperr.NotFound("updater.errors.no_release_on_channels", "source", src.Name(), "env", release.EnvChannels)
 }
 
-// Nothing about a release may be read before this verification succeeds.
 func (u *updateRun) manifest(ctx context.Context, version string) (*release.Manifest, error) {
 	if _, ok := semver.Parse(version); !ok {
 		return nil, apperr.Invalid("updater.errors.not_release_version", "version", version)

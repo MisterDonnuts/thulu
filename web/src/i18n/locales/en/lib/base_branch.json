@@ -1,0 +1,12 @@
+{
+  "label": "Base branch of {project}",
+  "change": "Base branch of {project}: {branch}, change it",
+  "default": "default",
+  "search": "Search or type a branch…",
+  "use": "Use the branch “{branch}”",
+  "loading": "Loading the branches…",
+  "hint": "Another task's branch can be typed too",
+  "on_runner": "The code is on a runner: type the branch's name",
+  "failed": "Could not list the branches: type the name",
+  "none": "No branch matches"
+}

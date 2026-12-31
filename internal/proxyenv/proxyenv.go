@@ -1,5 +1,3 @@
-// Both spellings are forwarded: curl and most Go/Python tooling read lowercase, Node and many CLIs
-// read uppercase.
 package proxyenv
 
 import "strings"
@@ -9,7 +7,6 @@ var Names = []string{
 	"http_proxy", "https_proxy", "no_proxy",
 }
 
-// Values may embed proxy credentials; treat them as secrets.
 func FromEnv(getenv func(string) string) map[string]string {
 	out := map[string]string{}
 	for _, upper := range Names[:3] {

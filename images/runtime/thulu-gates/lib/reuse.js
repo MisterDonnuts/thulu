@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { writeJSON } from "./cache.js";
 import { sha256, tryJSON } from "./util.js";
 
-// Bump when the stored shape changes, so old entries are not read.
 const REPORT_CACHE_SCHEMA = 1;
 
 export function stable(v) {
@@ -32,7 +31,6 @@ export function quarantineHash(path) {
     const doc = tryJSON(readFileSync(path, "utf8"));
     if (doc && Array.isArray(doc.tests)) tests = doc.tests.map((e) => `${e.project || ""}\0${e.id}`).sort();
   } catch {
-    // No file: no quarantine.
   }
   return sha256(JSON.stringify(tests)).slice(0, 16);
 }

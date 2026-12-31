@@ -1,0 +1,18 @@
+{
+  "errors": {
+    "doc_body": "the document needs a body",
+    "doc_description": "the document needs a description of {max} characters at most: agents read it to decide when to load it",
+    "doc_name": "a document name is lowercase letters, digits and dashes, 34 characters at most",
+    "doc_not_found": "no such document in this project",
+    "doc_too_large": "the document passes {max} bytes",
+    "revision_not_found": "no such revision of this project's knowledge",
+    "rules_too_long": "the rules pass {max} characters: move the details to a document",
+    "too_many_docs": "a project holds {max} documents at most"
+  },
+  "prompts": {
+    "docs_heading": "### Documents of {project}\n\nLoad a document when the work touches its subject. Engines with skills have each one under that name; otherwise read the file.\n\n",
+    "heading": "## Project knowledge\n\nThe people on these projects wrote this for every agent that works on them. Follow the rules; when one contradicts the task, follow the task and say so in your report.\n\n",
+    "rules_heading": "### Rules of {project}\n\n",
+    "rules_omitted": "### Rules of {project}\n\nThey do not fit in this brief. Read them with the `project_rules_get` tool before you change this project.\n\n"
+  }
+}

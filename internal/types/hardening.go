@@ -20,19 +20,14 @@ import (
 )
 
 const (
-	// The socket is root on the Docker host: an agent holding it escapes every other control here.
 	EnvAllowAgentDockerSocket = "OCTOPUS_ALLOW_AGENT_DOCKER_SOCKET"
 	EnvAgentDockerSocketGID   = "OCTOPUS_AGENT_DOCKER_SOCKET_GID"
 	EnvAllowAgentHostNetwork  = "OCTOPUS_ALLOW_AGENT_HOST_NETWORK"
 	EnvFallbackDNS            = "OCTOPUS_FALLBACK_DNS"
 )
 
-// Exactly what the entrypoint's root prologue needs: chown run dirs (CHOWN, FOWNER), write
-// /etc/group and resolv.conf (DAC_OVERRIDE), gosu to node (SETUID, SETGID).
 var agentRootCaps = []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID"}
 
-// Mounting any of these hands out root on the Docker host; matched on source and target so a
-// renamed mount is still caught.
 var containerSockets = map[string]bool{"docker.sock": true, "podman.sock": true, "containerd.sock": true}
 
 func isRuntimeSocket(m mount.Mount) bool {

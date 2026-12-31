@@ -1,4 +1,4 @@
-import { locale } from "../i18n";
+import { locale, t } from "../i18n";
 
 export type TimeUnit = "millisecond" | "second" | "minute" | "hour" | "day";
 
@@ -52,17 +52,8 @@ export function uptime(iso?: string): string {
 }
 
 export function fmtDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString(locale, {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-  } catch {
-    return iso;
-  }
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? iso : `${fmtDay(iso)}, ${clockText(d, true)}`;
 }
 
 export function fmtDay(iso: string): string {
@@ -72,25 +63,25 @@ export function fmtDay(iso: string): string {
     : d.toLocaleDateString(locale, { month: "short", day: "numeric" });
 }
 
-export function fmtDateMinute(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString(locale, {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return iso;
-  }
+export function clockText(d: Date, seconds = false): string {
+  const parts = [d.getHours(), d.getMinutes()];
+  if (seconds) parts.push(d.getSeconds());
+  return parts.map((n) => String(n).padStart(2, "0")).join(":");
 }
 
 export function fmtClock(iso: string): string {
   const d = new Date(iso);
+  return isNaN(d.getTime()) ? iso : clockText(d);
+}
+
+export function fmtDateClock(
+  iso: string,
+  dateStyle: "short" | "medium" | "full" = "medium",
+  seconds = false,
+): string {
+  const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `${hh}:${mm}`;
+  return `${d.toLocaleDateString(locale, { dateStyle })}, ${clockText(d, seconds)}`;
 }
 
 export function fmtDayClock(iso: string): string {
@@ -103,7 +94,6 @@ export function fmtMs(ms: number): string {
   if (!ms) return "—";
   if (ms < 1000) return unitShort(Math.round(ms), "millisecond");
   if (ms < 60_000) return unitShort(ms / 1000, "second", 1);
-  // Round to whole seconds before splitting, or 59.6 s prints as "60s".
   const total = Math.round(ms / 1000);
   const m = Math.floor(total / 60);
   const s = total % 60;
@@ -117,8 +107,25 @@ export function runDuration(startedAt: string, finishedAt?: string): string {
   return unitShort(ms / 1000, "second", 1);
 }
 
-// Not toISOString(): it converts to UTC, so "09:00" in Buenos Aires would come back as 12:00.
 export function isoLocal(d: Date): string {
   const pad = (n: number) => n.toString().padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function dayKey(iso: string): string {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+let shortDate: Intl.DateTimeFormat | undefined;
+
+export function dayLabel(iso: string, now = Date.now()): string {
+  const key = dayKey(iso);
+  if (key === dayKey(new Date(now).toISOString())) return t("lib.activity.today");
+  if (key === dayKey(new Date(now - 86400000).toISOString())) return t("lib.activity.yesterday");
+  shortDate ??= new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? "" : shortDate.format(d);
 }

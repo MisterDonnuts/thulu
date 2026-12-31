@@ -9,7 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/strx"
 )
 
-// Role and permissions are ANDed: a key must clear both.
 type Permission string
 
 const (
@@ -30,17 +29,12 @@ const (
 	PermKeysWrite        Permission = "keys:write"        //i18n:ignore permission identifier
 	PermInternalUse      Permission = "internal:use"      //i18n:ignore permission identifier
 
-	// The /auth/workspaces/{id}/members routes are outside resourceForPath; handlers check these by
-	// name via APIKeyGrants.
 	PermMembersRead  Permission = "members:read"  //i18n:ignore permission identifier
 	PermMembersWrite Permission = "members:write" //i18n:ignore permission identifier
 
-	// A real wildcard entry, so an empty list keeps meaning deny.
 	PermAll Permission = "*"
 )
 
-// The first matching prefix wins, so list longer prefixes first. An unlisted prefix denies;
-// TestPermissionCoverage fails until a new route group is added here.
 var resourceForPath = []struct {
 	prefix   string
 	resource string
@@ -53,6 +47,7 @@ var resourceForPath = []struct {
 	{"/test-cases", "tasks"},
 	{"/evidence/jobs", "runs"},
 	{"/evidence/recording", "runs"},
+	{"/executor", "runs"},
 	{"/evidence", "tasks"},
 	{"/task-types", "flows"},
 	{"/events", "tasks"},
@@ -70,8 +65,10 @@ var resourceForPath = []struct {
 	{"/chart-types", "projects"},
 
 	{"/agents", "agents"},
+	{"/agent-categories", "agents"},
 	{"/skills", "agents"},
 	{"/workshop", "agents"},
+	{"/learning", "flows"},
 	{"/system/skills", "agents"},
 	{"/engines", "agents"},
 	{"/tools", "agents"},
@@ -82,6 +79,7 @@ var resourceForPath = []struct {
 	{"/sandboxes", "runs"},
 	{"/sandbox", "runs"},
 	{"/chats", "runs"},
+	{"/assistant", "runs"},
 
 	{"/credentials", "credentials"},
 	{"/credential-providers", "credentials"},
@@ -102,12 +100,9 @@ var resourceForPath = []struct {
 	{"/github", "settings"},
 	{"/updates", "settings"},
 	{"/infra", "settings"},
-	// /runner/v1 is deliberately absent: runners authenticate with their own credential, not an API
-	// key.
 	{"/runners", "settings"},
 }
 
-// "" means the path is in no known group; callers must deny.
 func PermissionForRequest(method, path string) Permission {
 	for _, e := range resourceForPath {
 		if path == e.prefix || strings.HasPrefix(path, e.prefix+"/") || strings.HasPrefix(path, e.prefix+"?") {
@@ -143,8 +138,6 @@ func AllPermissions() []Permission {
 	}
 }
 
-// Presets are expanded at mint time and stored as explicit lists, so redefining a preset never
-// widens keys already issued.
 var presets = map[string][]Permission{
 	"read-only": {
 		PermTasksRead, PermFlowsRead, PermProjectsRead,

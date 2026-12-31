@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { t } from "../i18n";
-import { fileIcon, fileRowInnerHTML, fileSize, filesNewestFirst } from "./files-view";
+import { fileIcon, fileRowHTML, fileSize, filesNewestFirst } from "./files-view";
 import { fmtDayClock } from "./time";
 
 describe("the Files tab", () => {
@@ -28,10 +28,10 @@ describe("the Files tab", () => {
     expect(filesNewestFirst(files).map((f) => f.id)).toEqual(["b", "c", "a"]);
   });
 
-  it("draws a row: icon, the name that opens the file, size, who added it and when", () => {
+  it("draws a row: icon, the name that opens the file, size, who added it and when, and its delete button", () => {
     const at = "2026-11-20T23:22:00Z";
     const box = document.createElement("div");
-    box.innerHTML = fileRowInnerHTML(
+    box.innerHTML = fileRowHTML(
       {
         id: "f1",
         filename: "abc-123 <evidence>.md",
@@ -41,14 +41,15 @@ describe("the Files tab", () => {
       },
       "thulu-evidence",
     );
-    const name = box.querySelector<HTMLButtonElement>("button.tv-file-nm");
+    const name = box.querySelector<HTMLButtonElement>("button[data-file-open]");
     expect(name?.dataset.fileOpen).toBe("f1");
     expect(name?.textContent).toBe("abc-123 <evidence>.md");
     expect(name?.title).toBe("abc-123 <evidence>.md");
-    expect(box.querySelector(".tv-file-ic use")?.getAttribute("href")).toBe("#i-file");
-    expect(box.querySelector(".tv-file-sz")?.textContent).toBe(fileSize(3_000));
-    expect(box.querySelector(".tv-file-by")?.textContent).toBe(
-      `thulu-evidence · ${fmtDayClock(at)}`,
-    );
+    expect(box.querySelector(".row-lead use")?.getAttribute("href")).toBe("#i-file");
+    expect(box.querySelector(".row-aside")?.textContent).toBe(fileSize(3_000));
+    expect(box.querySelector(".row-meta")?.textContent).toBe(`thulu-evidence · ${fmtDayClock(at)}`);
+    const del = box.querySelector("[data-file-del]");
+    expect(del?.getAttribute("aria-label")).toBe(t("tasks.drawer.attachments.delete_label"));
+    expect(del?.classList.contains("write-only")).toBe(true);
   });
 });

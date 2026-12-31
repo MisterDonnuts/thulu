@@ -51,6 +51,10 @@
   background: var(--danger-soft);
   color: var(--danger);
 }
+.avatar-tint {
+  background: color-mix(in srgb, var(--avatar-color) 22%, transparent);
+  color: color-mix(in srgb, var(--avatar-color) var(--mix-data-ink), var(--fg));
+}
 .avatar-system {
   background: var(--surface-2);
   color: var(--fg-3);

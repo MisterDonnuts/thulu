@@ -1,18 +1,28 @@
 ---
 import { catalogLayoutClasses, type CatalogSide } from "../lib/ui/catalog";
+import type { Attrs } from "../lib/ui/dom";
 
 interface Props {
   side?: CatalogSide;
   label?: string;
   listId?: string;
   mainId?: string;
+  flush?: boolean;
+  footAttrs?: Attrs;
   class?: string;
   [key: string]: unknown;
 }
-const { side = "md", label, listId, mainId, class: extra, ...rest } = Astro.props;
+const { side = "md", label, listId, mainId, flush, footAttrs, class: extra, ...rest } = Astro.props;
 ---
 
-<div class={catalogLayoutClasses(side, extra)} {...rest}>
+<div class={catalogLayoutClasses(side, extra, flush)} {...rest}>
+  {
+    Astro.slots.has("nav") && (
+      <div class="catalog-nav">
+        <slot name="nav" />
+      </div>
+    )
+  }
   <aside class="catalog-side" aria-label={label}>
     {
       Astro.slots.has("toolbar") && (
@@ -23,8 +33,8 @@ const { side = "md", label, listId, mainId, class: extra, ...rest } = Astro.prop
     }
     <div id={listId} class="catalog-side-list"><slot name="list" /></div>
     {
-      Astro.slots.has("foot") && (
-        <div class="catalog-side-foot">
+      (Astro.slots.has("foot") || footAttrs) && (
+        <div class="catalog-side-foot" {...footAttrs}>
           <slot name="foot" />
         </div>
       )

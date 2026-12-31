@@ -6,9 +6,6 @@ services:
         environment:
             - CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN}
             - INSTANCE_ID={{.Name}}-1
-            # ENGINE mirrors thulu.engine so setup.sh can route to the right
-            # engines/<name>.sh runner. The daemon sets this on real task
-            # launches; we hardcode it here for standalone `docker compose up`.
             - ENGINE=claude-code
         image: octopus-docker:latest
         labels:
@@ -19,10 +16,7 @@ services:
             thulu.stages: in_progress
             thulu.turns: in_progress:50
             thulu.type: {{.Name}}
-            # works_without_repo lets this agent run on tasks with no linked repo.
-            # Flip to "false" once it does real code changes against a worktree.
             thulu.works_without_repo: "true"
         volumes:
             - ./setup.sh:/setup.sh:ro
-            # engines/ holds the per-engine runners setup.sh sources.
             - ./engines:/engines:ro

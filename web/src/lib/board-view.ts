@@ -72,12 +72,10 @@ export interface FilterTask extends RunWordInput {
   blocked_by_count?: number;
 }
 
-// The daemon enforces a hard dependency only on the move out of the initial stage.
 export function isBlockedCard(t: FilterTask, initialStage: string): boolean {
   return !!t.is_blocked && (Number(t.blocked_by_count) || 0) > 0 && t.stage === initialStage;
 }
 
-// Must match RunStatus.NeedsPerson in internal/task/task.go.
 const NEEDS_YOU = new Set([
   "awaiting_input",
   "awaiting_approval",

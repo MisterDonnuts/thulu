@@ -1,23 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  MACHINE_KIND,
-  credentialKinds,
-  engineStateText,
-  machineChoices,
-  machineRow,
-  validateMachineForm,
-  type CredentialKind,
-} from "./llm-machine";
+import { engineStateText, machineChoices, machineTrouble } from "./llm-machine";
 import type { LLMProfile } from "./llm-profiles";
 import type { EngineState, Runner } from "./runners";
 
 const NOW = Date.parse("2026-11-16T12:00:00Z");
-
-const keyKinds: CredentialKind[] = [
-  { id: "api", label: "API key", prefix: "sk-ant-api" },
-  { id: "federation", label: "Federation", prefix: "", federated: true },
-];
 
 function rn(over: Partial<Runner> = {}): Runner {
   return { id: "r1", name: "mac", created_at: "2026-11-01T00:00:00Z", online: true, ...over };
@@ -41,43 +28,11 @@ function machineProfile(over: Partial<LLMProfile> = {}): LLMProfile {
   };
 }
 
-describe("credentialKinds", () => {
-  it("offers the machine kind only with machine_login and machines on this daemon", () => {
-    const offered = (machineLogin: boolean | undefined, runners: Runner[] | null) =>
-      credentialKinds(keyKinds, machineLogin, null, runners).map((k) => k.id);
-    expect(offered(true, [rn()])).toEqual(["api", "federation", MACHINE_KIND]);
-    expect(offered(true, [])).toEqual(["api", "federation", MACHINE_KIND]);
-    expect(offered(false, [rn()])).toEqual(["api", "federation"]);
-    expect(offered(undefined, [rn()])).toEqual(["api", "federation"]);
-    expect(offered(true, null)).toEqual(["api", "federation"]);
-  });
-
-  it("asks for no key on the machine kind", () => {
-    const machine = credentialKinds(keyKinds, true, null, [rn()]).find((k) => k.machine);
-    expect(machine).toMatchObject({ id: MACHINE_KIND, prefix: "", machine: true });
-    expect(machine?.federated).toBeUndefined();
-  });
-
-  it("never lets an edit change the kind", () => {
-    expect(credentialKinds(keyKinds, true, machineProfile(), [rn()]).map((k) => k.id)).toEqual([
-      MACHINE_KIND,
-    ]);
-    expect(credentialKinds(keyKinds, true, machineProfile(), null).map((k) => k.id)).toEqual([
-      MACHINE_KIND,
-    ]);
-    const keyed = machineProfile({ runner_id: undefined, has_key: true });
-    expect(credentialKinds(keyKinds, true, keyed, [rn()]).map((k) => k.id)).toEqual([
-      "api",
-      "federation",
-    ]);
-  });
-});
-
 describe("engineStateText", () => {
   it.each([
     [state({ installed: false, logged_in: false }), "Claude Code not installed"],
     [state({ logged_in: false }), "Claude Code not signed in"],
-    [state({ email: "ana@example.com", org: "Acme" }), "signed in as ana@example.com · Acme"],
+    [state({ email: "ana@example.com", org: "Acme" }), "signed in"],
     [state(), "signed in"],
   ])("%o says %s", (st, want) => {
     expect(engineStateText(st, "Claude Code")).toBe(want);
@@ -102,7 +57,8 @@ describe("machineChoices", () => {
     );
     expect(got.map((c) => c.id)).toEqual(["r1", "r2"]);
     expect(got[0]?.label).toContain("mac");
-    expect(got[0]?.label).toContain("signed in as ana@example.com");
+    expect(got[0]?.label).toContain("signed in");
+    expect(got[0]?.label).not.toContain("@");
     expect(got[1]?.label).not.toContain("signed in");
   });
 
@@ -129,144 +85,74 @@ describe("machineChoices", () => {
   });
 });
 
-describe("validateMachineForm", () => {
-  it("asks for a name and a machine", () => {
-    expect(validateMachineForm("", "r1")).not.toBeNull();
-    expect(validateMachineForm("on-mac", "")).toBe("Pick the machine this profile runs on.");
-    expect(validateMachineForm("on-mac", "r1")).toBeNull();
-  });
-});
+describe("machineTrouble", () => {
+  const trouble = (over: Partial<LLMProfile>, runner?: Runner, ctx = {}) =>
+    machineTrouble(machineProfile(over), { ...CC, runner, ...ctx });
 
-describe("machineRow", () => {
-  it("shows the machine, its connection and the account", () => {
-    const row = machineRow(machineProfile(), { ...CC, runner: rn() }, NOW);
-    expect(row.badge).toMatchObject({ label: "Signed in", tone: "ok" });
-    expect(row.meta.join(" · ")).toContain("machine mac");
-    expect(row.meta.join(" · ")).toContain("signed in as ana@example.com");
-    expect(row.trouble).toBeNull();
+  it("has nothing to say about a machine that is ready, nor when its runner is not listed", () => {
+    expect(trouble({}, rn())).toBeNull();
+    expect(trouble({})).toBeNull();
   });
 
-  it("falls back to the profile's runner name when the runner list is unavailable", () => {
-    const row = machineRow(machineProfile(), CC, NOW);
-    expect(row.meta[0]).toBe("machine mac");
-    expect(row.meta).toHaveLength(2);
-  });
-
-  it("escapes the machine name", () => {
-    const row = machineRow(machineProfile(), { ...CC, runner: rn({ name: "<b>mac</b>" }) }, NOW);
-    expect(row.meta[0]).toBe("machine &lt;b&gt;mac&lt;/b&gt;");
-  });
-
-  it("proposes the login command when the engine is not signed in there", () => {
-    const p = machineProfile({ engine_state: state({ logged_in: false }) });
-    const row = machineRow(p, { ...CC, runner: rn() }, NOW);
-    expect(row.badge).toMatchObject({ label: "Not signed in", tone: "danger" });
-    expect(row.trouble?.tone).toBe("danger");
-    expect(row.trouble?.html).toContain('<code class="code-inline">claude auth login</code>');
-    expect(row.trouble?.html).toContain("mac");
-  });
-
-  it("names no command when the engine declares none", () => {
-    const p = machineProfile({
-      engine: "codex",
-      engine_state: state({ engine: "codex", logged_in: false }),
-    });
-    const row = machineRow(p, { engineLabel: "Codex", runner: rn() }, NOW);
-    expect(row.trouble?.html).not.toContain("<code");
-    expect(row.trouble?.html).toContain("Codex is not signed in on mac");
-  });
-
-  it("proposes whatever login command the engine declares", () => {
-    const p = machineProfile({
-      engine: "codex",
-      engine_state: state({ engine: "codex", logged_in: false }),
-    });
-    const row = machineRow(
-      p,
-      { engineLabel: "Codex", loginCommand: "codex login", runner: rn() },
-      NOW,
+  it("proposes the login command the engine declares, or none", () => {
+    const out = { engine_state: state({ logged_in: false }) };
+    expect(trouble(out, rn())).toMatchObject({ state: "Not signed in", tone: "danger" });
+    expect(trouble(out, rn())?.html).toContain(
+      '<code class="code-inline">claude auth login</code>',
     );
-    expect(row.trouble?.html).toContain('<code class="code-inline">codex login</code>');
+    const silent = trouble(out, rn(), { engineLabel: "Codex", loginCommand: undefined });
+    expect(silent?.html).not.toContain("<code");
+    expect(silent?.html).toContain("Codex is not signed in on mac");
   });
 
-  it("says when the CLI is missing", () => {
-    const missing = machineRow(
-      machineProfile({
-        engine_state: state({ installed: false, logged_in: false, error: "exit 127" }),
-      }),
-      { ...CC, runner: rn() },
-      NOW,
+  it("escapes the machine name and what the CLI printed", () => {
+    const missing = trouble(
+      { engine_state: state({ installed: false, logged_in: false, error: "<i>127</i>" }) },
+      rn({ name: "<b>mac</b>" }),
     );
-    expect(missing.badge).toMatchObject({
-      label: "CLI missing",
-      tone: "danger",
-      title: "exit 127",
-    });
-    expect(missing.trouble?.html).toContain("PATH");
+    expect(missing).toMatchObject({ state: "CLI missing", tone: "danger" });
+    expect(missing?.html).toContain("&lt;b&gt;mac&lt;/b&gt;");
+    expect(missing?.html).toContain("&lt;i&gt;127&lt;/i&gt;");
   });
 
   it("does not call an unreported CLI missing, and asks to start a current runner", () => {
-    const unreported = machineProfile({ engine_state: undefined });
     for (const runner of [
       rn({ protocol: 2, last_seen_at: "2026-11-16T11:59:00Z" }),
       rn(),
       undefined,
     ]) {
-      const row = machineRow(unreported, { ...CC, runner }, NOW);
-      expect(row.badge).toMatchObject({ label: "Not reported yet", tone: "warn" });
-      expect(row.trouble?.html).toContain("has not reported Claude Code yet");
-      expect(row.trouble?.html).toContain("thulu runner run");
-      expect(row.trouble?.html).not.toContain("Update the runner");
+      const got = trouble({ engine_state: undefined }, runner);
+      expect(got).toMatchObject({ state: "Not reported yet", tone: "warn" });
+      expect(got?.html).toContain("thulu runner run");
     }
   });
 
   it("asks to update a runner too old to report its engines", () => {
     const old = rn({ protocol: 1, last_seen_at: "2026-11-16T11:59:00Z" });
-    const row = machineRow(
-      machineProfile({ engine_state: undefined }),
-      { ...CC, runner: old },
-      NOW,
-    );
-    expect(row.badge.tone).toBe("warn");
-    expect(row.trouble?.html).toContain("Update the runner");
+    expect(trouble({ engine_state: undefined }, old)?.html).toContain("Update the runner");
   });
 
-  it("says runners are off instead of blaming the runner", () => {
-    const row = machineRow(
-      machineProfile({ engine_state: undefined }),
-      { ...CC, runnersOff: true },
-      NOW,
-    );
-    expect(row.badge).toMatchObject({ label: "Runners off", tone: "danger" });
-    expect(row.trouble).toMatchObject({ tone: "danger" });
-    expect(row.trouble?.html).toContain("Runners are off on this instance");
-    expect(row.trouble?.html).not.toContain("Update the runner");
-    expect(row.meta).toEqual(["machine mac"]);
+  it("says machines are off instead of blaming the runner", () => {
+    expect(trouble({ engine_state: undefined }, undefined, { runnersOff: true })).toMatchObject({
+      state: "Machines off",
+      tone: "danger",
+    });
   });
 
-  it("warns when the machine is offline and adds the login problem", () => {
-    const offline = machineRow(machineProfile(), { ...CC, runner: rn({ online: false }) }, NOW);
-    expect(offline.badge.tone).toBe("ok");
-    expect(offline.trouble).toMatchObject({ tone: "warn" });
-    expect(offline.trouble?.html).toContain("not connected");
-    const both = machineRow(
-      machineProfile({ engine_state: state({ logged_in: false }) }),
-      { ...CC, runner: rn({ online: false }) },
-      NOW,
-    );
-    expect(both.trouble?.tone).toBe("danger");
-    expect(both.trouble?.html).toContain("not connected");
-    expect(both.trouble?.html).toContain("claude auth login");
+  it("puts an offline machine first and adds the login problem", () => {
+    const offline = trouble({}, rn({ online: false }));
+    expect(offline).toMatchObject({ state: "Machine offline", tone: "danger" });
+    const both = trouble({ engine_state: state({ logged_in: false }) }, rn({ online: false }));
+    expect(both?.html).toContain("not connected");
+    expect(both?.html).toContain("claude auth login");
   });
 
   it("puts a revoked machine ahead of everything else", () => {
-    const row = machineRow(
-      machineProfile({ engine_state: state({ logged_in: false }) }),
-      { ...CC, runner: rn({ revoked_at: "2026-11-10T00:00:00Z", online: false }) },
-      NOW,
+    const got = trouble(
+      { engine_state: state({ logged_in: false }) },
+      rn({ revoked_at: "2026-11-10T00:00:00Z", online: false }),
     );
-    expect(row.badge).toMatchObject({ label: "Machine revoked", tone: "danger" });
-    expect(row.trouble?.html).toContain("was revoked");
-    expect(row.trouble?.html).not.toContain("claude auth login");
+    expect(got?.state).toBe("Machine revoked");
+    expect(got?.html).not.toContain("claude auth login");
   });
 });

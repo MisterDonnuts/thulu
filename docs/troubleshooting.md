@@ -74,6 +74,22 @@ again after fixing it.
 
 ---
 
+## Agents cannot use the newest model
+
+**Symptom:** a run fails with "The AI engine returned HTTP 404" or "too old for
+this request" after someone picks a model that came out recently, or an alias
+such as `opus` still runs the previous model.
+
+**Cause:** the engine's CLI is older than the model. Agents run the version the
+Thulu release pins, or a newer one chosen in Settings → AI engines. A machine
+connected with the runner uses the Claude Code installed on it.
+
+**Fix:** Settings → AI engines → **Update to X** for the agents, or **Update**
+next to the machine. See
+[enterprise-setup.md](enterprise-setup.md#updating-an-engine-without-waiting-for-a-release).
+
+---
+
 ## Postgres connectivity / pool exhaustion
 
 **Symptom:** `pq: too many connections for role` or `connection refused`

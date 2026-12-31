@@ -19,10 +19,8 @@ type Store struct {
 
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
-// Never change: the name keys the migration history, so another one would rerun every migration.
 const MigrationComponent = "registry"
 
-// A published migration never changes; internal/schema reads this for the migrations lock and lint.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: `CREATE TABLE IF NOT EXISTS agent_registry (
@@ -78,7 +76,6 @@ func (r *Registry) AttachStore(s *Store) {
 	r.mu.Unlock()
 }
 
-// Called with r.mu held so the mirror sees mutations in the same order as memory.
 func (r *Registry) mirror(fn func(*Store) error, op, id string) {
 	if r.store == nil {
 		return

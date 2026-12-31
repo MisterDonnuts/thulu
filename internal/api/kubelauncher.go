@@ -36,7 +36,10 @@ type kubeLauncher struct {
 
 	mu    sync.Mutex
 	byPod map[string]podRec
+	ended map[string]time.Time
 }
+
+const endedRunTTL = 6 * time.Hour
 
 type podRec struct {
 	namespace string
@@ -77,12 +80,10 @@ func newKubeLauncher(baseCtx context.Context, rt *kuberuntime.Runtime,
 		gitBaseURL: strings.TrimRight(gitBaseURL, "/"),
 		baseCtx:    baseCtx,
 		byPod:      map[string]podRec{},
+		ended:      map[string]time.Time{},
 	}
 }
 
-// The clone URL carries no key: it would land in the pod spec and in .git/config on the worktree
-// PVC. The git credential helper reads OCTOPUS_API_KEY instead, so a relaunch pushes with its own
-// live key.
 func (l *kubeLauncher) worktreeMounts(t *task.Task, worktreePaths map[string]string, readOnly bool, taskKey string) []kuberuntime.WorktreeMount {
 	if l.gitBaseURL == "" || len(worktreePaths) == 0 {
 		return nil
@@ -104,12 +105,8 @@ func (l *kubeLauncher) worktreeMounts(t *task.Task, worktreePaths map[string]str
 	return out
 }
 
-// Must match the env var the pod's git credential helper reads; the dispatcher injects the run's
-// task-scoped key there.
 const gitAuthEnvVar = "OCTOPUS_API_KEY"
 
-// Resolve through the agent source, never the agents dir: in Kubernetes that dir is an emptyDir and
-// every agent would be "not found".
 func (l *kubeLauncher) FindAgentType(workspaceID, name string) *types.AgentType {
 	if l.agents == nil {
 		return nil
@@ -131,8 +128,6 @@ func (l *kubeLauncher) LaunchForStage(
 		env = map[string]string{}
 	}
 	env["STAGE"] = string(stage)
-	// A personal engine login lives in a Docker volume that pods can't mount; launching anyway
-	// would silently run with no credential.
 	if env[task.EnvPersonalLoginVolume] != "" {
 		return "", "", "", apperr.Precondition("api.engine_logins.errors.unavailable")
 	}
@@ -141,8 +136,6 @@ func (l *kubeLauncher) LaunchForStage(
 		return "", "", "", apperr.Invalid("api.launcher.errors.missing_instance_id")
 	}
 
-	// Pods cannot build images, so this must be a registry-pullable ref; empty falls back to the
-	// runtime's image for the run's engine (internal/agentimage).
 	image := strings.TrimSpace(agentType.Image)
 	if image == "" && agentType.Dir != "" {
 		if spec, _, perr := types.ParseComposeSpec(agentType.Dir); perr == nil {
@@ -154,9 +147,6 @@ func (l *kubeLauncher) LaunchForStage(
 		return "", "", "", apperr.Wrap(err, "api.launcher.errors.ensure_namespace")
 	}
 
-	// The worktree PVC (the RWO claim shared with the sandbox pod) exists only for tasks with
-	// repos. Referencing it otherwise leaves the pod unschedulable and shadows the image's
-	// /workspace entrypoint.
 	var worktreePVC string
 	if len(worktreePaths) > 0 {
 		worktreePVC = sandbox.WorktreePVCName(t.SandboxRootID())
@@ -175,8 +165,7 @@ func (l *kubeLauncher) LaunchForStage(
 			kuberuntime.AnnotationAgentType:  agentType.Name,
 			kuberuntime.AnnotationLaunchKind: env[task.EnvLaunchKind],
 		},
-		WorktreePVC: worktreePVC,
-		// The claim belongs to the sandbox root; the release and the sweep key on this label.
+		WorktreePVC:           worktreePVC,
 		WorktreeOwnerID:       t.SandboxRootID(),
 		Worktrees:             l.worktreeMounts(t, worktreePaths, workspaceReadOnly, env["OCTOPUS_API_KEY"]),
 		ActiveDeadlineSeconds: l.podDeadline(t.WorkspaceID),
@@ -189,11 +178,7 @@ func (l *kubeLauncher) LaunchForStage(
 		return "", "", "", err
 	}
 
-	// Stays empty: a pod's /workspace/runs is not a volume. Outputs arrive through the API
-	// (entrypoint-base.sh posts them) and the session id through RunLogs.
 	outputDir = runOutputDir(l.runsDir, instanceID)
-	// Same rule as the Docker path's PROJECT_ID (t.ProjectIDs[0]), so /usage/by-project never mixes
-	// in workspace ids.
 	projectID := ""
 	if len(t.ProjectIDs) > 0 {
 		projectID = t.ProjectIDs[0]
@@ -219,8 +204,6 @@ func (l *kubeLauncher) WithLogSink(sink func(ctx context.Context, a *agent.Agent
 	return l
 }
 
-// The pod is deleted only after cb returns, so the run stays discoverable by ListExited until its
-// side effects are recorded.
 func (l *kubeLauncher) OnExit(ctx context.Context, containerID string, cb func(exitCode int, outputDir, worktreePath string)) {
 	rec, ok := l.recOf(ctx, containerID)
 	if !ok {
@@ -230,10 +213,7 @@ func (l *kubeLauncher) OnExit(ctx context.Context, containerID string, cb func(e
 	//nolint:contextcheck // the watch must outlive the launch that registered it
 	l.rt.WatchExit(l.baseCtx, containerID, rec.namespace, func(code int) {
 		cb(code, rec.outputDir, "")
-		// Capture logs before DeletePod: Kubernetes discards them with the pod.
 		l.captureLogs(l.baseCtx, containerID, rec)
-		// Background, not baseCtx: the pod must be reaped even while the daemon shuts down. A
-		// failed delete is swept later by kuberuntime.SweepExitedPods.
 		if err := l.rt.DeletePod(context.Background(), containerID, rec.namespace); err != nil {
 			log.Printf("[kubelauncher] %s", i18n.Log("api.launcher.log.delete_pod_failed",
 				"namespace", rec.namespace, "pod", containerID, "err", err))
@@ -271,15 +251,55 @@ func (l *kubeLauncher) captureLogs(ctx context.Context, containerID string, rec 
 }
 
 func (l *kubeLauncher) ContainerAlive(containerID string) bool {
-	rec, ok := l.recOf(context.Background(), containerID)
-	if !ok {
+	if l.knownEnded(containerID) {
 		return false
 	}
-	return l.rt.PodAlive(context.Background(), containerID, rec.namespace)
+	ctx := context.Background()
+	rec, ok := l.lookup(containerID)
+	if !ok {
+		if l.rt == nil {
+			return false
+		}
+		p, found, gone := l.rt.FindPodOrGone(ctx, containerID)
+		if found && p.Running {
+			l.adopt(&p)
+			return true
+		}
+		if gone || found {
+			l.markEnded(containerID)
+		}
+		return false
+	}
+	alive, ended := l.rt.PodEnded(ctx, containerID, rec.namespace)
+	if ended {
+		l.markEnded(containerID)
+	}
+	return alive
 }
 
-// Records each pod in byPod: after a restart that map is empty, and ContainerAlive, KillRun and
-// OnExit would know none of them.
+func (l *kubeLauncher) knownEnded(podName string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	at, ok := l.ended[podName]
+	if ok && time.Since(at) > endedRunTTL {
+		delete(l.ended, podName)
+		return false
+	}
+	return ok
+}
+
+func (l *kubeLauncher) markEnded(podName string) {
+	now := time.Now()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for name, at := range l.ended {
+		if now.Sub(at) > endedRunTTL {
+			delete(l.ended, name)
+		}
+	}
+	l.ended[podName] = now
+}
+
 func (l *kubeLauncher) ScanLiveTaskAgents(ctx context.Context) ([]task.LiveTaskAgent, error) {
 	pods, err := l.rt.ListPodsAll(ctx)
 	if err != nil {
@@ -311,7 +331,6 @@ func (l *kubeLauncher) ScanLiveTaskAgents(ctx context.Context) ([]task.LiveTaskA
 
 const kubeChatStage = "chat"
 
-// Only a pod still running is recorded: a finished one is Reconcile's.
 func (l *kubeLauncher) recOf(ctx context.Context, podName string) (podRec, bool) {
 	if rec, ok := l.lookup(podName); ok {
 		return rec, true
@@ -348,8 +367,6 @@ func (l *kubeLauncher) adopt(p *kuberuntime.RunningPod) podRec {
 	return rec
 }
 
-// Pods with an armed exit watch are skipped: their OnExit records the exit, and the janitor re-runs
-// Reconcile every sweep, which would replay post-run side effects twice.
 func (l *kubeLauncher) ScanExitedTaskAgents(ctx context.Context) ([]task.ExitedTaskAgent, error) {
 	exited, err := l.rt.ListExitedAll(ctx)
 	if err != nil {
@@ -395,8 +412,6 @@ func (l *kubeLauncher) forget(podName string) {
 	l.mu.Unlock()
 }
 
-// No SteerRun on purpose: it would need pods/exec, which the daemon's ClusterRole withholds (see
-// internal/sandbox/execagent).
 func (l *kubeLauncher) RunLogs(runID string) string {
 	rec, ok := l.recOf(context.Background(), runID)
 	if !ok {

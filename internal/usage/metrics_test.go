@@ -375,3 +375,19 @@ func itoa(n int) string {
 	}
 	return string(digits)
 }
+
+func TestFilterSessionsOverTheCapSendsTheCap(t *testing.T) {
+	store := newTestStore(t)
+	if _, err := store.db.ExecContext(t.Context(), `
+		INSERT INTO sessions (id, agent, agent_type, model, started_at, finished_at)
+		SELECT 's' || n, 'a', 'dev', 'sonnet', now(), now() - n * interval '1 second'
+		  FROM generate_series(1, 1005) n`); err != nil {
+		t.Fatal(err)
+	}
+	for asked, want := range map[int]int{0: 200, 1000: 1000, 5000: 1000} {
+		rows, err := store.FilterSessions(t.Context(), Filter{Scope: Everything()}, asked)
+		if err != nil || len(rows) != want {
+			t.Errorf("limit %d = %d sessions, %v; want %d", asked, len(rows), err, want)
+		}
+	}
+}

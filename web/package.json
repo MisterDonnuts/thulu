@@ -13,10 +13,16 @@
     "preview": "astro preview",
     "lint": "eslint src --max-warnings 0",
     "lint:fix": "eslint src --fix",
-    "format": "prettier --write src",
-    "format:check": "prettier --check src",
+    "format": "prettier --write src gallery",
+    "format:check": "prettier --check src gallery",
     "typecheck": "astro check",
     "test": "vitest run",
+    "ui:gallery": "node scripts/ui-gallery.mjs",
+    "ui:check": "node scripts/ui-guard-cli.mjs check",
+    "ui:shrink": "node scripts/ui-guard-cli.mjs shrink",
+    "ui:adopt": "node scripts/ui-guard-cli.mjs adopt",
+    "ui:release": "node scripts/ui-guard-cli.mjs release",
+    "ui:approve": "node scripts/ui-guard-cli.mjs approve",
     "build:one": "astro build"
   },
   "dependencies": {

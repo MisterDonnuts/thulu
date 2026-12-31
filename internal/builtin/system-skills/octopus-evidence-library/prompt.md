@@ -42,6 +42,22 @@ evidence_save_case(take_id=...)
   starts. Navigations to the same origin are stored as paths (`/login`), and
   that lets the take replay in another environment.
 
+## Shared flows
+
+Steps several cases repeat (log in, add to cart) are stored once per project
+as a flow. Inside the take, `evidence_flows(session_id)` lists the flows that
+apply on the current page with their parameters, and
+`evidence_use_flow(session_id, flow, params)` plays one and keeps it as a
+single step that calls it by name. Use one instead of filming those steps
+again: when the flow is fixed, every case that calls it replays the fix. A flow
+that starts on another page answers that it does not apply here; open its page
+first.
+
+A case that starts where another library case already gets (a product page,
+the admin's inventory) does not film the way there again:
+`evidence_replay(session_id, case: "EV-n", until: "/products/:id")` plays that
+case into the take and stops once the page is that one.
+
 ## One case, one flow
 
 - Record what the case's steps and expected result say. If the case mixes two
@@ -98,9 +114,15 @@ evidence_save_case(take_id=...)
 - Look at the contact sheet `evidence_finish` returns. Each frame makes sense
   with its label, no verification turned red without you expecting it and no
   step says STEP FAILED.
-- If something went wrong, film again (`evidence_start` again) or fix the take:
-  `evidence_get_take` gives it to you as JSON and `evidence_save_case(take=...)`
-  saves the fixed version.
+- If something went wrong, fix the take before filming again: before
+  `evidence_finish`, `evidence_drop_step` takes out a detour or a wrong
+  verification; after it, `evidence_get_take` gives you the take as JSON and
+  `evidence_save_case(take=...)` saves the fixed version.
+- Do not run a fixed take with `evidence_render` before saving it. Thulu runs
+  every take you save in a clean browser, so that would be the same run twice.
+- Leave what a click already carries: `shows` makes the replay wait for the
+  button to show that icon (a player that is still loading) and `alt` holds
+  other ways to reach the same button.
 - Save with `evidence_save_case(take_id=...)`. There is no task here, so do not
   use `evidence_publish`.
 - The take has to replay without a repo's library: no `use` steps and no
@@ -111,8 +133,8 @@ evidence_save_case(take_id=...)
 
 ## New case (the person watches)
 
-When `evidence_recording` says `mode: new`, the chat was opened from Pruebas →
-Nuevo caso. There is no EV-n case yet: the person wrote what they want to
+When `evidence_recording` says `mode: new`, the chat was opened from Tests →
+New case. There is no EV-n case yet: the person wrote what they want to
 check, watches your browser live next to the chat and saves the case
 themselves once your take has passed on its own.
 
@@ -144,13 +166,33 @@ themselves once your take has passed on its own.
 
    > I throw away what I filmed: it looked for a heading the page no longer
    > has. Filming again, checking the tab's title instead.
-4. A detour that did not lead anywhere (you opened the wrong page):
-   `evidence_drop_step(index)`. The case panel strikes it out and the replay
-   skips it.
-5. After a message that interrupted you, call `evidence_recording`: it lists
-   the steps already in the take. Do not repeat them.
+4. A detour that did not lead anywhere (you opened the wrong page) or a
+   verification you wrote wrong: `evidence_drop_step(index)`, before
+   `evidence_finish`. The case panel strikes it out and the replay skips it.
+5. The person can stop you at any moment and write. Their message changes the
+   plan from here on, and the page is as they left it. Call
+   `evidence_recording`, which lists the steps already in the take, and look at
+   the page before acting: do not repeat steps and do not start over.
+   - "About «X», in «Y»: …", in the person's language, means they pointed at that
+     control on the page you have open. Y is the card or row it is in, given
+     when several controls share the name.
+   - Something that has to be true ("it has to say 1.5x") is a check:
+     `evidence_verify` it at that point of the flow.
+   - Something to do is a new step, done now unless they say when.
+   - A change of direction replaces what was still missing. Steps that no
+     longer belong come out with `evidence_drop_step`, last one first.
+   - With an executor, it never sees the message: what you pass in `goals` is
+     all it knows. Call `browser_drive` with the whole updated list: the
+     sub-goals already done with the same words, so they stay done, then the
+     new ones in their place, without the ones the person dropped. Name the
+     control and where it is in `steps`. A `hint` is only for how to do
+     something already in the list.
+   - Say in one line what you changed, then go on until the case is saved.
 6. `evidence_finish`, then `evidence_save_case(take_id, feature="<existing or
-   new feature name>")`. It waits for the replay without you. The case is
+   new feature name>")`. It waits for the replay without you, which the person
+   watches live. If that replay fails because of the take, fix it as JSON and
+   save it with `evidence_save_case(take=..., feature=...)`, which runs it
+   again: no `evidence_render` in between. The case is
    still a draft: it reaches the library only when the person presses
    "Guardar en la biblioteca", so never write that you saved it. Report in
    two lines, in the person's language: the result ("Passed on its own in

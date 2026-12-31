@@ -13,7 +13,6 @@ const HOST = path.join(__dirname, "token-optimizer-worker-host.js");
 const CLI = path.join(__dirname, "octopus-delegate.js");
 const ID_LINE = /^octopus-delegate: id=(dlg_[0-9a-f]+) model=\S+ in=\d+ out=\d+ cost=\d+\.\d{6}$/m;
 
-// Short: a unix socket path has to fit in ~104 bytes on macOS.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "tkh-"));
 const F = (n) => path.join(root, n);
 const bin = F("bin");

@@ -1,14 +1,15 @@
+import { optionsHTML } from "./ui/control";
 import { describe, expect, it } from "vitest";
 
 import {
   canEnforce,
   effectiveLevel,
-  engineOptionsHTML,
+  engineOptions,
   engineWarning,
   firstAvailableEngine,
   levelLabel,
   modeNote,
-  modeOptionsHTML,
+  modeOptions,
   normalizeAgentOptimizer,
   optimizerPayload,
   optimizerProblem,
@@ -91,11 +92,11 @@ describe("enforce and the agent's engine", () => {
   });
 
   it("disables enforce for another engine unless it is the saved choice", () => {
-    expect(modeOptionsHTML("off", "claude-code")).not.toContain("disabled");
-    expect(modeOptionsHTML("suggest", "codex")).toContain(
+    expect(optionsHTML(modeOptions("off", "claude-code"), "off")).not.toContain("disabled");
+    expect(optionsHTML(modeOptions("suggest", "codex"), "suggest")).toContain(
       '<option value="enforce" disabled>Enforce</option>',
     );
-    expect(modeOptionsHTML("enforce", "codex")).toContain(
+    expect(optionsHTML(modeOptions("enforce", "codex"), "enforce")).toContain(
       '<option value="enforce" selected>Enforce</option>',
     );
   });
@@ -145,7 +146,7 @@ describe("parseWorkers", () => {
 
 describe("engine select", () => {
   it("lists every engine, the unavailable ones disabled with their reason", () => {
-    const html = engineOptionsHTML(workers, "", label);
+    const html = optionsHTML(engineOptions(workers, "", label), "");
     expect(html.startsWith('<option value="" selected>Pick an engine</option>')).toBe(true);
     expect(html).toContain('<option value="claude-code">Claude Code</option>');
     expect(html).toContain(
@@ -155,10 +156,10 @@ describe("engine select", () => {
   });
 
   it("keeps a saved engine selectable even when it lost its worker or left the list", () => {
-    expect(engineOptionsHTML(workers, "codex", label)).toContain(
+    expect(optionsHTML(engineOptions(workers, "codex", label), "codex")).toContain(
       '<option value="codex" selected title=',
     );
-    expect(engineOptionsHTML(workers, "gemini", label)).toContain(
+    expect(optionsHTML(engineOptions(workers, "gemini", label), "gemini")).toContain(
       '<option value="gemini" selected>gemini</option>',
     );
   });

@@ -1,0 +1,22 @@
+{
+  "audit": {
+    "approved": "Aprobó la lección propuesta «{title}»",
+    "rejected": "Rechazó la lección propuesta «{title}»",
+    "settings_updated": "Actualizó la configuración de aprendizaje"
+  },
+  "errors": {
+    "marks_from_runs": "sólo la corrida de un agente marca lecciones, en su propia tarea",
+    "no_curator": "ningún perfil de LLM con API key puede escribir las lecciones: agregá uno, o elegilo en Configuración › Aprendizaje",
+    "profile_not_found": "no existe ese perfil de LLM en este workspace",
+    "reason_required": "decí por qué la rechazás, en {max} caracteres como mucho: el curador lo lee la próxima vez",
+    "task_required": "nombrá la tarea con task_id",
+    "unavailable": "el aprendizaje no está disponible en este servidor"
+  },
+  "log": {
+    "close_failed": "juntar las señales de aprendizaje de la tarea cerrada {task}",
+    "library": "leer el conocimiento de la tarea {task}",
+    "recurrence": "contar las recurrencias de la propuesta {proposal}",
+    "skill_meta": "leer la descripción de la skill {skill}",
+    "tool_events": "leer los eventos de tools de la corrida {session}"
+  }
+}

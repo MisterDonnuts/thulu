@@ -18,10 +18,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// The archive is tenant input: links are never created (a later entry could write through one), and
-// only HEAD, refs and objects of the top-level .git are kept, never its config, hooks or
-// alternates.
-
 const MaxUploadArchiveBytes int64 = 200 << 20
 
 type UploadLimits struct {
@@ -35,7 +31,6 @@ func DefaultUploadLimits() UploadLimits {
 	return UploadLimits{MaxFiles: 20000, MaxEntries: 200000, MaxBytes: 1 << 30, MaxFileBytes: MaxUploadArchiveBytes}
 }
 
-// Keep in sync with web/src/lib/project-upload.ts.
 var UploadSkipDirs = []string{
 	"node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache",
 	".ruff_cache", ".tox", ".gradle", ".next", ".nuxt", ".turbo", ".parcel-cache",
@@ -214,14 +209,12 @@ func (w *uploadWriter) entry(raw string) (dest string, toGit bool, err error) {
 	return name, false, nil
 }
 
-// objects/info is dropped: alternates there would point git at another repository's objects.
 func historyPath(parts []string) (string, bool) {
 	if len(parts) == 0 {
 		return "", false
 	}
 	switch parts[0] {
 	case "HEAD", "packed-refs", "shallow", "config":
-		// config is read as text only (adoptUploadedGit); it never becomes the repository's config.
 		return parts[0], len(parts) == 1
 	case "refs":
 		return strings.Join(parts, "/"), len(parts) > 1
@@ -270,7 +263,6 @@ func (w *uploadWriter) file(raw string, size int64, exec bool, r io.Reader) erro
 	if err != nil {
 		return errUploadEntry(raw)
 	}
-	// Count bytes actually read, not the header's size: a header can lie.
 	budget := w.lim.MaxBytes - w.total
 	if w.lim.MaxBytes <= 0 {
 		budget = 1 << 62

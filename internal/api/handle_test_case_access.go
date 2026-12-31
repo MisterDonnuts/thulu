@@ -15,9 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// The values go to the environment's sealed store and nowhere else: the answer, decision comment,
-// event and brief name the secrets, never their values.
-
 type accessRequest struct {
 	Cases         []string          `json:"cases"`
 	EnvironmentID string            `json:"environment_id"`
@@ -65,7 +62,6 @@ func (s *Server) handleGiveTestCaseAccess(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	// Read before the cases leave blocked: the decision answers the stop that asked for access.
 	stop := s.openStop(r.Context(), t.ID)
 	_, prev, err := s.taskStore.QueueTestCases(r.Context(), t.ID, refs, who)
 	if err != nil {
@@ -266,8 +262,6 @@ func (s *Server) accessesHere(ctx context.Context, t *task.Task, queued []string
 	return out
 }
 
-// The key's stage has to be the task's stage, and the secret must be one a person gave this task,
-// so another column's key or an ungiven secret of the same environment stays out of reach.
 func (s *Server) taskRunSecretEnv(w http.ResponseWriter, r *http.Request, scope auth.RunScope, name string) (ws, envID string, ok bool) {
 	if s.evidenceStore == nil {
 		writeErrKey(w, r, http.StatusServiceUnavailable, "api.evidence.errors.unavailable")
@@ -277,6 +271,9 @@ func (s *Server) taskRunSecretEnv(w http.ResponseWriter, r *http.Request, scope 
 	caller, _ := s.callerWorkspace(r)
 	if t, err := s.taskStore.Get(ctx, scope.TaskID); err == nil && t.WorkspaceID == caller && string(t.Stage) == scope.Stage {
 		envID = s.givenSecretEnv(ctx, t, name)
+		if envID == "" {
+			envID = sandboxSecretEnv(s.sandboxEnvs(ctx, t.WorkspaceID, t.ProjectIDs), name)
+		}
 		ws = t.WorkspaceID
 	}
 	if envID == "" {

@@ -42,7 +42,6 @@ func (rig *runScopeRig) brief(t *testing.T) string {
 	return w.Body.String()
 }
 
-// Timestamps come from the daemon's clock; a pause keeps "before the pass" and "after" apart.
 func tick() { time.Sleep(5 * time.Millisecond) }
 
 func TestBrief_CoreViewKeepsTheContractAndWhatPeopleSaidSinceTheLastPass(t *testing.T) {

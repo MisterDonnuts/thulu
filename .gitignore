@@ -12,7 +12,6 @@ web/npm-audit.json
 .env
 *.env.local
 
-# The values file holds the JWT and OIDC secrets in clear text.
 deploy/values-*.yaml
 deploy/.octopus-init.json
 deploy/.octopus-update.json
@@ -26,9 +25,9 @@ backups/
 
 web/dist/
 web/.dist-*/
+web/.gallery/
 web/.astro/
 
-# tmp/ holds JWT-bearing cookie dumps; never track it.
 tmp/
 /octopus-linux
 .lintcache/

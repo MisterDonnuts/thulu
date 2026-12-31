@@ -131,7 +131,6 @@ function describe(root, dir, stack) {
     const flat = found(["eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts"]);
     const legacy = found([".eslintrc", ".eslintrc.js", ".eslintrc.cjs", ".eslintrc.json", ".eslintrc.yml", ".eslintrc.yaml"]) || Boolean(pkg.eslintConfig);
     p.eslintConfig = flat || legacy;
-    // eslint 9 refuses a legacy .eslintrc unless ESLINT_USE_FLAT_CONFIG=false.
     p.eslintLegacy = legacy && !flat;
     p.prettierConfig =
       [".prettierrc", ".prettierrc.json", ".prettierrc.js", ".prettierrc.cjs", ".prettierrc.mjs", ".prettierrc.yaml", ".prettierrc.yml", "prettier.config.js", "prettier.config.mjs", "prettier.config.cjs"].some(

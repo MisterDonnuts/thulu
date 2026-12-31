@@ -13,8 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testgit"
 )
 
-// helperEnv turns the test binary into a process a fake agent leaves behind: it is not a platform
-// binary, so macOS shows its environment the way it shows node's.
 const helperEnv = "THULU_TEST_HELPER"
 
 func TestMain(m *testing.M) {

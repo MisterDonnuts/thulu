@@ -118,8 +118,6 @@ func (r *initRegistry) get(owner, dir string) (InitRun, bool) {
 	return *run, true
 }
 
-// Later updates must present the returned generation, so a run replaced by a re-run can no longer
-// write.
 func (r *initRegistry) start(owner, dir string, run InitRun) uint64 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -183,7 +181,6 @@ func (m *Manager) lastInitRun(ctx context.Context, owner, dir string) (InitRun, 
 	return run, true
 }
 
-// Uses m.docker.Exec, never Manager.Exec: a status question must not acquire or start a sandbox.
 func (m *Manager) recoverInitRun(ctx context.Context, owner, dir string) (InitRun, bool) {
 	if m == nil {
 		return InitRun{}, false
@@ -222,9 +219,6 @@ func initWorkdir(dir, workdir string) string {
 	return path.Join(initProjectsRoot, dir, workdir)
 }
 
-// The sandbox's PID 1 reaps nothing, so a finished run stays a zombie and `kill -0` alone would call
-// it alive forever.
-//
 //i18n:ignore shell function run in the sandbox
 const initAliveFn = `alive() { s=$(sed -E 's/^.*\) (.).*$/\1/' "/proc/$1/stat" 2>/dev/null); [ -n "$s" ] && [ "$s" != Z ]; }`
 
@@ -292,9 +286,6 @@ func initProbeCmd(dir, workdir string) string {
 		initProbeBody
 }
 
-// The ready command runs only once the start phase began; during the install it would judge the
-// previous run's leftovers.
-//
 //i18n:ignore shell script run in the sandbox
 const initProbeBody = `pid=$(cat "$d/pid" 2>/dev/null)
 a=0; if [ -n "$pid" ] && alive "$pid"; then a=1; fi
@@ -310,7 +301,6 @@ if [ -f "$d/ready.sh" ] && { [ -z "$ph" ] || [ "$ph" = start ]; }; then
 fi
 echo "ready=$r"`
 
-// Read back by initRecoverCmd/parseInitMeta after a daemon restart; keep the keys in sync.
 func initMetaFile(run InitRun) string {
 	hasReady := 0
 	if run.hasReady {
@@ -697,7 +687,6 @@ func (m *Manager) launchInit(ctx context.Context, t *initTarget) (InitRun, error
 			projectID: t.proj.ID,
 			manifest:  sc.Manifest,
 		})},
-		// Exactly the manifest's text: the setup key hashes this file.
 		{"setup.sh", sc.Manifest.Setup},
 	}
 	if sc.Manifest.Ready.Command != "" {

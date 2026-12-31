@@ -75,10 +75,11 @@ type StalledTask struct {
 	BoardID   string    `json:"board_id"`
 	Status    RunStatus `json:"status"`
 	UpdatedAt time.Time `json:"updated_at"`
+	RunID     string    `json:"run_id,omitempty"`
 }
 
 func (s *Store) ListStalledTasks(ctx context.Context, workspaceID string, unrestricted bool) ([]StalledTask, error) {
-	q := `SELECT id, title, stage, board_id, status, updated_at FROM tasks
+	q := `SELECT id, title, stage, board_id, status, updated_at, current_run_id FROM tasks
 	       WHERE archived_at IS NULL AND status IN (` + placeholderList(len(stalledStatuses)) + `)`
 	args := make([]any, 0, len(stalledStatuses)+1)
 	for _, st := range stalledStatuses {
@@ -96,7 +97,7 @@ func (s *Store) ListStalledTasks(ctx context.Context, workspaceID string, unrest
 	out := []StalledTask{}
 	for rows.Next() {
 		var st StalledTask
-		if err := rows.Scan(&st.TaskID, &st.TaskTitle, &st.TaskStage, &st.BoardID, &st.Status, &st.UpdatedAt); err != nil {
+		if err := rows.Scan(&st.TaskID, &st.TaskTitle, &st.TaskStage, &st.BoardID, &st.Status, &st.UpdatedAt, &st.RunID); err != nil {
 			return nil, apperr.Wrap(err, "task.errors.list_stalled")
 		}
 		st.UpdatedAt = st.UpdatedAt.UTC()

@@ -27,8 +27,6 @@ func IsCloudProvider(p string) bool {
 	return p == ProviderBedrock || p == ProviderVertex
 }
 
-// Off by default: the ambient identity is the operator's, and any workspace admin could bill their
-// cloud account.
 const EnvAmbientCloudIdentity = "OCTOPUS_LLM_AMBIENT_CLOUD_IDENTITY"
 
 func AmbientCloudIdentityAllowed(getenv func(string) string) bool {
@@ -133,7 +131,6 @@ func (c Capabilities) CustomEndpointKind(authHeader string) (KeyKind, bool) {
 	return api, true
 }
 
-// The dispatcher and the gateway both call this so they cannot disagree.
 func (c Capabilities) GatewayCanPresent(provider, credential, baseURL string) bool {
 	if IsCloudProvider(provider) {
 		return c.CloudGatewayEnv != nil && c.SupportsProvider(provider)

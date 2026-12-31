@@ -25,11 +25,8 @@ import (
 
 const bundleMaxBytes = 32 << 20
 
-// Must match where deploy/Dockerfile copies the agent content.
 const defaultContentDir = "/app/content"
 
-// Kept apart from the agents dir: in Kubernetes that is an emptyDir reseeded from a ConfigMap on
-// every restart, while OCTOPUS_CONTENT_DIR may point at an operator-edited volume.
 func (s *Server) contentRoot() string {
 	if dir := strings.TrimSpace(os.Getenv("OCTOPUS_CONTENT_DIR")); dir != "" {
 		return dir
@@ -37,8 +34,6 @@ func (s *Server) contentRoot() string {
 	if isDir(defaultContentDir) {
 		return defaultContentDir
 	}
-	// Catalog.Dir() is already the root holding skills/, tools/ and agents/: types.Discover appends
-	// "agents" itself.
 	if s.agentCatalog != nil {
 		if d := s.agentCatalog.Dir(); d != "" {
 			return d
@@ -73,13 +68,9 @@ func (s *Server) handleRunBundle(w http.ResponseWriter, r *http.Request) {
 	if scope.Agent == auth.AuditorAgent {
 		at = auditorBundleView(at, string(stage))
 	}
-	// A recording chat gets thulu-browser whatever its stage grants, so its bundle must carry the
-	// skills that ride on it.
-	if scope.ChatID != "" {
-		at = *s.evidenceAugment(r.Context(), scope.ChatID, &at)
+	if scope.Agent != auth.AuditorAgent {
+		at = *s.testerViewAt(r.Context(), scope.ChatID, string(stage), &at)
 	}
-	// Must agree with the SKILLS the launch set: the optimizer's skill ships only when the launch
-	// turned the optimizer on.
 	if s.tokenOptimizerOn(r.Context(), ws, &at) {
 		at.ActiveWhen = append(slices.Clone(at.ActiveWhen), types.SkillWhenTokenOptimizer)
 	}
@@ -88,9 +79,10 @@ func (s *Server) handleRunBundle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Octopus-Agent", at.Name)
 	w.Header().Set("X-Octopus-Stage", string(stage))
 
-	// The ETag is valid only because the archive is a pure function of the ordered (path, sha256)
-	// list: fixed mode, zero mtime, sorted paths.
 	src := s.content(r.Context(), ws)
+	if scope.Agent != auth.AuditorAgent {
+		src, at = s.bundleProjectDocs(r.Context(), ws, scope.TaskID, string(stage), src, at)
+	}
 	if tag, tagErr := bundleETag(r.Context(), src, at, string(stage)); tagErr == nil && tag != "" {
 		w.Header().Set("ETag", tag)
 		w.Header().Set("Cache-Control", "no-cache")
@@ -101,9 +93,6 @@ func (s *Server) handleRunBundle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := writeRunBundle(r.Context(), w, src, at, string(stage)); err != nil {
-		// Headers are already sent: log and cut the stream so the client's untar fails; a truncated
-		// bundle must never look like a small one. The stage is caller-supplied, so it is not
-		// logged.
 		log.Printf("[api] %s", i18n.Log("api.run_bundle.log.write_failed", "run", scope.TaskID+scope.ChatID, "agent", at.Name, "err", err))
 	}
 }
@@ -118,8 +107,6 @@ func auditorBundleView(at types.AgentType, stage string) types.AgentType {
 	return at
 }
 
-// Identity comes from the key, not the task's stage-to-agent map: mentions and chats are not on the
-// board. Keys without an agent fall back to the task.
 func (s *Server) resolveBundleIdentity(
 	w http.ResponseWriter, r *http.Request, scope auth.RunScope,
 ) (agentName string, stage types.Stage, ok bool) {
@@ -133,8 +120,6 @@ func (s *Server) resolveBundleIdentity(
 		agentName = scope.LLMAgent
 	}
 	if agentName != "" {
-		// ?stage= applies only when the key carries no stage, so a container cannot ask for another
-		// stage's grants.
 		stage = types.Stage(scope.Stage)
 		if stage == "" {
 			stage = asked
@@ -162,9 +147,6 @@ func (s *Server) resolveBundleIdentity(
 	return agentName, stage, true
 }
 
-// Mirrors the entrypoint's prompts/<stage>.md -> prompts/main.md fallback
-// (images/snippets/run-bundle.sh). Fails open: an unreadable content store is not evidence of a
-// missing prompt.
 func (s *Server) agentHasPrompt(ctx context.Context, ws, agentName, stage string) bool {
 	files, err := s.content(ctx, ws).Files(ctx, agentstore.KindAgent, agentName)
 	if err != nil {
@@ -191,8 +173,6 @@ func bundleETag(ctx context.Context, src contentSource, at types.AgentType, stag
 			if len(only) > 0 && !slices.Contains(only, files[i].Path) {
 				continue
 			}
-			// Hash the body, not a stored address: the filesystem source has no sha column, and the
-			// ETag must not differ by backend.
 			fmt.Fprintf(sum, "%s%s %x\n", prefix, files[i].Path, sha256.Sum256(files[i].Body))
 		}
 		return nil
@@ -254,13 +234,9 @@ func (s *Server) agentTypeByName(ws, name string) (types.AgentType, bool) {
 	return types.AgentType{}, false
 }
 
-// Layout must match where the entrypoint untars it (prompts/, auditor/, skills/<name>/,
-// tools/<name>/skill.md); extraction does no rewriting.
 func writeRunBundle(ctx context.Context, w io.Writer, src contentSource, at types.AgentType, stage string) error {
 	gz := gzip.NewWriter(w)
 	tw := tar.NewWriter(gz)
-	// Close explicitly and return errors: Close flushes the last block, and the 200 is already
-	// sent.
 	if err := fillBundle(ctx, tw, src, at, stage); err != nil {
 		return err
 	}
@@ -280,7 +256,6 @@ func fillBundle(ctx context.Context, tw *tar.Writer, src contentSource, at types
 		return err
 	}
 
-	// _base is not a grant: skills.sh also loads it unconditionally.
 	if err := addOwner(ctx, tw, src, agentstore.KindSkill, "_base", "skills/_base/", &budget); err != nil {
 		return err
 	}
@@ -306,11 +281,8 @@ func fillBundle(ctx context.Context, tw *tar.Writer, src contentSource, at types
 	return nil
 }
 
-// Read by skills-native.sh as key=value lines; the daemon parses the YAML so quoted and folded
-// descriptions survive.
 const skillMetaFile = ".skill-meta"
 
-// Bump when skillMeta's output changes, so cached bundles with the old shape are not reused.
 const skillMetaVersion = 1
 
 func addSkill(ctx context.Context, tw *tar.Writer, src contentSource, name string, budget *int64) error {
@@ -371,8 +343,6 @@ func addOwnerFiles(ctx context.Context, tw *tar.Writer, src contentSource,
 
 func mcpServerName(entry string) string { return types.MCPServerName(entry) }
 
-// Skill and MCP names come from operator-edited labels and get joined onto paths: reject anything
-// that could traverse.
 func safeComponent(name string) bool {
 	return name != "" && name != "." && name != ".." &&
 		!strings.ContainsAny(name, `/\`) && !strings.HasPrefix(name, ".")

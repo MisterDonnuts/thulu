@@ -1,7 +1,8 @@
 import { t } from "../i18n";
 import { api } from "./api";
+import { withSaved, type Choice } from "./keep-unseen";
 import type { Board, Stage } from "./stages";
-import { emptyRowHTML, esc } from "./ui";
+import { emptyRowHTML, esc, selectHTML } from "./ui";
 
 export interface AgentType {
   name: string;
@@ -9,19 +10,25 @@ export interface AgentType {
   valid_stages?: string[];
 }
 
+function choicesHTML(choices: Choice[], saved: string): string {
+  return withSaved(choices, saved)
+    .map(
+      (c) =>
+        `<option value="${esc(c.value)}"${c.value === saved ? " selected" : ""}>${esc(c.label)}</option>`,
+    )
+    .join("");
+}
+
 export function boardOptions(boards: Board[], selected: string): string {
   return (
     `<option value="">${esc(t("lib.pickers.instance_default"))}</option>` +
-    boards
-      .map(
-        (b) =>
-          `<option value="${esc(b.id)}"${b.id === selected ? " selected" : ""}>${esc(b.label)}</option>`,
-      )
-      .join("")
+    choicesHTML(
+      boards.map((b) => ({ value: b.id, label: b.label })),
+      selected,
+    )
   );
 }
 
-// Must match how the daemon reads valid_stages when launching a run: empty means every stage.
 export function agentCovers(agent: { valid_stages?: string[] | null }, stageID: string): boolean {
   const valid = agent.valid_stages ?? [];
   return valid.length === 0 || valid.includes(stageID);
@@ -38,8 +45,6 @@ export interface StageAgentRowsOpts {
   boardHref?: string;
 }
 
-// Template entries for columns not shown (another board) keep a row so saving the table never drops
-// them.
 export function stageAgentRows(
   stages: Stage[],
   agents: AgentType[],
@@ -65,15 +70,17 @@ export function stageAgentRows(
   }
   return rows
     .map((s) => {
-      const cur = template[s.id] || "";
-      const options = agents
+      const covering = agents
         .filter((a) => agentCovers(a, s.id))
-        .map((a) => {
-          const v = a.type || a.name;
-          return `<option value="${esc(v)}"${cur === v ? " selected" : ""}>${esc(v)}</option>`;
-        })
-        .join("");
-      return `<tr><td>${esc(s.label)}</td><td><select data-stage="${esc(s.id)}" aria-label="${esc(s.label)}"><option value="">—</option>${options}</select></td></tr>`;
+        .map((a) => a.type || a.name)
+        .map((v) => ({ value: v, label: v }));
+      const saved = template[s.id] || "";
+      const picker = selectHTML({
+        value: saved,
+        options: [{ value: "", label: "—" }, ...withSaved(covering, saved)],
+        attrs: { "data-stage": s.id, "aria-label": s.label },
+      });
+      return `<tr><td>${esc(s.label)}</td><td>${picker}</td></tr>`;
     })
     .join("");
 }
@@ -83,8 +90,6 @@ export interface StageSelect {
   dataset: { stage?: string };
 }
 
-// A stage left on "—" is omitted: the API reads an absent key as "no default" and an empty string
-// as a default named "".
 export function readStageTemplate(selects: Iterable<StageSelect>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const s of selects) {

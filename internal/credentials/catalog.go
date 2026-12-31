@@ -7,10 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Must agree with `requires` in tools/*/tool.yaml (checked by catalog_test.go); lives in Go because
-// Kubernetes mode has no tools/ on disk. Requires lists only permissions without which a tool
-// cannot work at all; provider IAM is the real boundary.
-
 type ToolSpec struct {
 	Server     string              `json:"server"`
 	Tool       string              `json:"tool"`
@@ -97,21 +93,19 @@ func (c *Catalog) Permissions() []string {
 }
 
 const (
-	permGitHubRepoRead     = "github:repo:read"               //i18n:ignore provider permission identifier
-	permGitHubRepoWrite    = "github:repo:write"              //i18n:ignore provider permission identifier
-	permGitHubActionsRead  = "github:actions:read"            //i18n:ignore provider permission identifier
-	permGitHubActionsWrite = "github:actions:write"           //i18n:ignore provider permission identifier
-	permAWSGetMetricData   = "aws:cloudwatch:GetMetricData"   //i18n:ignore provider permission identifier
-	permAWSStartQuery      = "aws:logs:StartQuery"            //i18n:ignore provider permission identifier
-	permAWSGetQueryResults = "aws:logs:GetQueryResults"       //i18n:ignore provider permission identifier
-	permGCPTimeSeriesList  = "gcp:monitoring.timeSeries.list" //i18n:ignore provider permission identifier
-	permGCPLogEntriesList  = "gcp:logging.logEntries.list"    //i18n:ignore provider permission identifier
-	permGCPRunServicesList = "gcp:run.services.list"          //i18n:ignore provider permission identifier
-	// Figma does not report a token's scopes, so these are never checked; they only tell the
-	// operator which scope to mint.
-	permFigmaFileContentRead  = "figma:file_content:read"  //i18n:ignore provider permission identifier
-	permFigmaFileCommentsRead = "figma:file_comments:read" //i18n:ignore provider permission identifier
-	permFigmaProjectsRead     = "figma:projects:read"      //i18n:ignore provider permission identifier
+	permGitHubRepoRead        = "github:repo:read"               //i18n:ignore provider permission identifier
+	permGitHubRepoWrite       = "github:repo:write"              //i18n:ignore provider permission identifier
+	permGitHubActionsRead     = "github:actions:read"            //i18n:ignore provider permission identifier
+	permGitHubActionsWrite    = "github:actions:write"           //i18n:ignore provider permission identifier
+	permAWSGetMetricData      = "aws:cloudwatch:GetMetricData"   //i18n:ignore provider permission identifier
+	permAWSStartQuery         = "aws:logs:StartQuery"            //i18n:ignore provider permission identifier
+	permAWSGetQueryResults    = "aws:logs:GetQueryResults"       //i18n:ignore provider permission identifier
+	permGCPTimeSeriesList     = "gcp:monitoring.timeSeries.list" //i18n:ignore provider permission identifier
+	permGCPLogEntriesList     = "gcp:logging.logEntries.list"    //i18n:ignore provider permission identifier
+	permGCPRunServicesList    = "gcp:run.services.list"          //i18n:ignore provider permission identifier
+	permFigmaFileContentRead  = "figma:file_content:read"        //i18n:ignore provider permission identifier
+	permFigmaFileCommentsRead = "figma:file_comments:read"       //i18n:ignore provider permission identifier
+	permFigmaProjectsRead     = "figma:projects:read"            //i18n:ignore provider permission identifier
 )
 
 var builtinTools = []ToolSpec{
@@ -196,14 +190,10 @@ var builtinTools = []ToolSpec{
 	{Server: "thulu-github", Tool: "pr_merge", summaryKey: "credentials.labels.tool_pr_merge",
 		Requires: map[string][]string{"github": {permGitHubRepoWrite}}},
 
-	// environments_list is deliberately absent: it reads Thulu's own rows, and gating it on a cloud
-	// credential would hide the list an agent needs to pick one.
 	{
 		Server: "thulu-cloud", Tool: "discover_resources",
 		summaryKey: "credentials.labels.tool_discover_resources",
-		// Empty on purpose: the tool inventories each service independently and reports unreadable
-		// ones as gaps.
-		Requires: map[string][]string{"aws": {}, "gcp": {}},
+		Requires:   map[string][]string{"aws": {}, "gcp": {}},
 	},
 	{
 		Server: "thulu-cloud", Tool: "metrics_query", summaryKey: "credentials.labels.tool_metrics_query",
@@ -223,14 +213,11 @@ var builtinTools = []ToolSpec{
 		Server: "thulu-cloud", Tool: "error_groups", summaryKey: "credentials.labels.tool_error_groups",
 		Requires: map[string][]string{
 			"aws": {permAWSStartQuery, permAWSGetQueryResults},
-			// The tool falls back to plain Cloud Logging, so only the fallback's permission is
-			// required.
 			"gcp": {permGCPLogEntriesList},
 		},
 	},
 	{
 		Server: "thulu-cloud", Tool: "deploys", summaryKey: "credentials.labels.tool_deploys",
-		// AWS absent on purpose: the tool reports itself unavailable there.
 		Requires: map[string][]string{"gcp": {permGCPRunServicesList}},
 	},
 

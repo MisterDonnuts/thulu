@@ -1,0 +1,18 @@
+{
+  "errors": {
+    "doc_body": "el documento necesita un cuerpo",
+    "doc_description": "el documento necesita una descripción de {max} caracteres como máximo: los agentes la leen para saber cuándo cargarlo",
+    "doc_name": "el nombre de un documento lleva minúsculas, números y guiones, 34 caracteres como máximo",
+    "doc_not_found": "ese documento no está en este proyecto",
+    "doc_too_large": "el documento pasa los {max} bytes",
+    "revision_not_found": "esa revisión no es del conocimiento de este proyecto",
+    "rules_too_long": "las reglas pasan los {max} caracteres: llevá el detalle a un documento",
+    "too_many_docs": "un proyecto tiene {max} documentos como máximo"
+  },
+  "prompts": {
+    "docs_heading": "### Documentos de {project}\n\nCargá un documento cuando el trabajo toque su tema. Los motores con skills tienen cada uno con ese nombre; si no, leé el archivo.\n\n",
+    "heading": "## Conocimiento del proyecto\n\nLas personas de estos proyectos escribieron esto para todo agente que trabaje en ellos. Seguí las reglas; si una contradice la tarea, seguí la tarea y decilo en tu reporte.\n\n",
+    "rules_heading": "### Reglas de {project}\n\n",
+    "rules_omitted": "### Reglas de {project}\n\nNo entran en este brief. Leelas con la tool `project_rules_get` antes de cambiar este proyecto.\n\n"
+  }
+}

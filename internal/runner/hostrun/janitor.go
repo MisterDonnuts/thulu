@@ -16,10 +16,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// Cleanup decides by the records in <WorkDir>/active, the pid files and the THULU_RUN_ID every run
-// process carries, never by folder existence alone; a folder or record goes only once nothing of
-// its run is running.
-
 var janitorEvery = time.Minute
 
 const (
@@ -66,8 +62,6 @@ func (r *Runner) procOS() procOS {
 	return r.procs
 }
 
-// sweepAll runs when the runner starts, before it claims anything: no job is running, so whatever
-// a run of this work dir left is a leftover.
 func (r *Runner) sweepAll(ctx context.Context) {
 	r.sweep(ctx, true)
 	r.pruneMirrors(ctx)
@@ -77,7 +71,6 @@ func (r *Runner) janitor(ctx context.Context, every time.Duration) {
 	check := max(every/12, 10*time.Millisecond)
 	t := time.NewTicker(check)
 	defer t.Stop()
-	// Round(0) drops the monotonic reading: it stops while the machine sleeps, the wall clock does not.
 	last := time.Now().Round(0)
 	lastSweep := last
 	for {
@@ -100,7 +93,6 @@ func (r *Runner) janitor(ctx context.Context, every time.Duration) {
 	}
 }
 
-// Marked processes go first: a folder may only go once its run has nothing left running.
 func (r *Runner) sweep(ctx context.Context, startup bool) {
 	if r.cfg.WorkDir == "" {
 		return
@@ -112,9 +104,6 @@ func (r *Runner) sweep(ctx context.Context, startup bool) {
 	r.sweepChatFolders(ctx, skip)
 }
 
-// ownedByRunning tells whether a process belongs to a job this runner is running: a member of its
-// tracker, or a process whose environment names it. A leftover's tracker never takes one, even
-// through a pid the system gave again.
 func (r *Runner) ownedByRunning() func(procInfo) bool {
 	jobs := r.runningJobs()
 	if len(jobs) == 0 {
@@ -152,9 +141,6 @@ type runMark struct {
 	job, root string
 }
 
-// mark reads which run of this work dir a process belongs to: its THULU_RUN_ID, when its
-// OCTOPUS_ROOT is a run or chat folder of this runner. Runs of another runner on the machine are
-// not this one's to kill.
 func (r *Runner) mark(procs procOS, pid int) runMark {
 	env, err := procs.env(pid)
 	if err != nil {
@@ -220,7 +206,6 @@ func (r *Runner) sweepMarked(ctx context.Context, skip func(procInfo) bool) {
 		}
 	}
 	r.marksMu.Unlock()
-	// After the list: a process of a job exists only once the job counts as running.
 	for id, rec := range found {
 		if r.running(id) {
 			continue
@@ -311,8 +296,6 @@ func (r *Runner) sweepChatFolders(ctx context.Context, skip func(procInfo) bool)
 	}
 }
 
-// The pid file is written right after its run's script starts; a file system may keep its time to
-// the second.
 const pidFileSlack = 2 * time.Second
 
 func (r *Runner) pidFileRecord(ctx context.Context, job, kind, root string) runRecord {
@@ -324,8 +307,6 @@ func (r *Runner) pidFileRecord(ctx context.Context, job, kind, root string) runR
 	return rec
 }
 
-// A gone leader's bare pid stays usable while its group lives on: no new process gets a pid equal
-// to a live group id. A pid now owned by another process, or a run from before boot, gives nothing.
 func (r *Runner) pidFileLeader(ctx context.Context, root string, started time.Time) procRef {
 	b, err := os.ReadFile(filepath.Join(root, pidFile)) //nolint:gosec // G304: a file this runner wrote in its own work dir
 	if err != nil || r.beforeBoot(started) {
@@ -417,7 +398,6 @@ func (r *Runner) removeLeftover(ctx context.Context, kind, root, jobID string, s
 	return true
 }
 
-// The turn holds the chat, so every process marked with its folder is a leftover.
 func (r *Runner) killChatLeftovers(ctx context.Context, root string) {
 	if _, err := os.Stat(filepath.Join(root, pidFile)); err != nil {
 		return

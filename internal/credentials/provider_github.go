@@ -21,8 +21,6 @@ type githubProvider struct{}
 
 const GitHubProviderID = "github"
 
-// A GitHub credential (a PAT) cannot be narrowed to what a run may do, so the internal resolve
-// route never hands it to a run key: thulu-github reaches GitHub through the daemon's proxy.
 func IsGitHub(provider string) bool { return strings.TrimSpace(provider) == GitHubProviderID }
 
 var githubAPI = ""
@@ -106,8 +104,6 @@ func (p *githubProvider) Introspect(ctx context.Context, _ string, payload map[s
 	return out, nil
 }
 
-// An empty header (every fine-grained PAT) must yield nil, which HasCapability reads as
-// "undiscovered", not "none".
 func githubCapabilities(header string) []string {
 	if strings.TrimSpace(header) == "" {
 		return nil

@@ -11,9 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Recipes are user-edited text: evaluation must never reach the filesystem, network, clock or
-// arbitrary Go. Only the map/slice tree the engine builds is readable.
-
 type tokenKind int
 
 const (
@@ -590,8 +587,6 @@ func arith(op string, l, r any) (any, error) {
 }
 
 func compare(op string, l, r any) (any, error) {
-	// nil compares false on purpose so `steps.x.json.count > 0` on a step that never ran is false,
-	// not an error.
 	if l == nil || r == nil {
 		return false, nil
 	}

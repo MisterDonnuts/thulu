@@ -1,0 +1,18 @@
+---
+import Brand from "./Brand.astro";
+import { t } from "../i18n";
+
+interface Props {
+  class?: string;
+  [key: string]: unknown;
+}
+const { class: extra, ...rest } = Astro.props;
+---
+
+<div class:list={["gate-card", extra]} {...rest}>
+  <svg class="gate-tentacle" viewBox="0 0 125 163" aria-hidden="true"
+    ><use href="#i-tentacle"></use></svg
+  >
+  <Brand label={t("layout.brand.name")} size="lg" class="gate-brand" />
+  <slot />
+</div>

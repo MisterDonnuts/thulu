@@ -25,7 +25,6 @@ func newStore(t *testing.T) *evidence.Store {
 	return s
 }
 
-// Open the project store first: evidence migration 2 reads the project tables.
 func newStores(t *testing.T) (*evidence.Store, *project.Store) {
 	t.Helper()
 	db := testpg.New(t)

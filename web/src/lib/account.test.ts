@@ -14,8 +14,6 @@ import {
   switchTarget,
   transferCandidates,
   workspaceActions,
-  workspaceColor,
-  workspaceInitial,
   workspaceMeta,
   workspaceNameProblem,
   type Membership,
@@ -44,19 +42,6 @@ describe("switchTarget", () => {
     expect(switchTarget("/project/")).toBe("/projects/");
     expect(switchTarget("/project")).toBe("/projects/");
     expect(switchTarget("/projects/")).toBe("/projects/");
-  });
-});
-
-describe("workspaceInitial and workspaceColor", () => {
-  it("takes the first letter, whole even when it is not ASCII", () => {
-    expect(workspaceInitial("  acme")).toBe("A");
-    expect(workspaceInitial("ñandú")).toBe("Ñ");
-    expect(workspaceInitial("   ")).toBe("?");
-  });
-
-  it("picks the same chart colour for the same id", () => {
-    expect(workspaceColor("0000000000000a02")).toBe(workspaceColor("0000000000000a02"));
-    expect(workspaceColor("abc")).toMatch(/^var\(--viz-[1-8]\)$/);
   });
 });
 

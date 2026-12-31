@@ -16,6 +16,7 @@ import FilterBar from "../components/FilterBar.astro";
 import FilterChips from "../components/FilterChips.astro";
 import FilterField from "../components/FilterField.astro";
 import FormError from "../components/FormError.astro";
+import Input from "../components/Input.astro";
 import ListRow from "../components/ListRow.astro";
 import Meter from "../components/Meter.astro";
 import Modal from "../components/Modal.astro";
@@ -23,10 +24,12 @@ import PageHead from "../components/PageHead.astro";
 import Panel from "../components/Panel.astro";
 import SectionHead from "../components/SectionHead.astro";
 import Segmented from "../components/Segmented.astro";
+import Select from "../components/Select.astro";
 import StatGroup from "../components/StatGroup.astro";
 import StatTile from "../components/StatTile.astro";
 import Table from "../components/Table.astro";
 import Tabs from "../components/Tabs.astro";
+import Textarea from "../components/Textarea.astro";
 import { SLOT, t, tParts } from "../i18n";
 import type { TabItem } from "../lib/ui/tabs";
 import { dimColumns, topTaskColumns } from "../lib/project-tables";
@@ -52,6 +55,7 @@ const TABS: TabItem[] = [
   { id: "overview", icon: "home", label: t("project.tabs.overview") },
   { id: "environments", icon: "server", label: t("project.tabs.environments") },
   { id: "repo", icon: "github", label: t("project.tabs.repo") },
+  { id: "knowledge", icon: "tt-book", label: t("project.tabs.knowledge") },
   { id: "settings", icon: "settings", label: t("project.tabs.settings") },
 ];
 
@@ -92,7 +96,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
 ---
 
 <Layout title={t("project.title")}>
-  <main class="proj-page">
+  <main class="page proj-page" style="--page-max: 1400px; --page-pad-b: 80px">
     <PageHead
       title={t("common.status.loading")}
       titleId="p-title"
@@ -131,9 +135,12 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       titleId="load-error-msg"
       hidden
     >
-      <Button slot="action" href="/projects/" variant="primary" size="md"
-        >{t("project.header.back_to_projects")}</Button
-      >
+      <Fragment slot="action">
+        <Button id="load-retry" size="md" icon="refresh" hidden>{t("common.buttons.retry")}</Button>
+        <Button href="/projects/" variant="primary" size="md"
+          >{t("project.header.back_to_projects")}</Button
+        >
+      </Fragment>
     </EmptyState>
 
     <div id="body" hidden>
@@ -239,13 +246,18 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         aria-labelledby="tab-settings"
         hidden
       >
-        <Panel icon="settings" title={t("project.settings.title")} bodyClass="form-grid">
+        <Panel
+          id="s-form"
+          icon="settings"
+          title={t("project.settings.title")}
+          bodyClass="form-grid"
+        >
           <Button slot="actions" size="sm" variant="primary" id="s-save"
             >{t("common.buttons.save")}</Button
           >
           <div class="form-col form-stack">
             <Field label={t("project.labels.name")} for="s-name" errorId="s-name-error">
-              <input id="s-name" placeholder={t("project.settings.name_placeholder")} />
+              <Input id="s-name" placeholder={t("project.settings.name_placeholder")} />
             </Field>
             <Field
               label={t("project.settings.repo")}
@@ -253,35 +265,39 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
               id="s-repo-field"
               errorId="s-repo-error"
             >
-              <input id="s-repo" placeholder={SAMPLE.repo} />
+              <Input id="s-repo" placeholder={SAMPLE.repo} />
             </Field>
             <Field label={t("project.settings.branch")} for="s-branch">
-              <input id="s-branch" placeholder={SAMPLE.branch} />
+              <Input id="s-branch" placeholder={SAMPLE.branch} />
             </Field>
             <Field
               label={t("project.settings.board")}
               for="s-board"
               help={t("project.settings.board_hint")}
             >
-              <select id="s-board" aria-describedby="s-board-help"></select>
+              <Select id="s-board" aria-describedby="s-board-help" />
             </Field>
             <Field
               label={t("project.settings.release_mode")}
               for="s-release-mode"
               help={t("project.settings.release_mode_hint")}
             >
-              <select id="s-release-mode" aria-describedby="s-release-mode-help">
-                <option value="">{t("project.settings.release_mode_unset")}</option>
-                <option value="auto">{t("project.settings.release_mode_auto")}</option>
-                <option value="batch">{t("project.settings.release_mode_batch")}</option>
-              </select>
+              <Select
+                id="s-release-mode"
+                aria-describedby="s-release-mode-help"
+                options={[
+                  { value: "", label: t("project.settings.release_mode_unset") },
+                  { value: "auto", label: t("project.settings.release_mode_auto") },
+                  { value: "batch", label: t("project.settings.release_mode_batch") },
+                ]}
+              />
             </Field>
             <Field
               label={t("project.settings.release_environment")}
               for="s-release-env"
               help={t("project.settings.release_environment_hint")}
             >
-              <input
+              <Input
                 id="s-release-env"
                 maxlength="64"
                 placeholder={t("project.settings.release_environment_placeholder")}
@@ -295,10 +311,11 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
               for="s-desc"
               hint={t("project.settings.description_hint")}
             >
-              <textarea
+              <Textarea
                 id="s-desc"
                 rows="4"
-                placeholder={t("project.settings.description_placeholder")}></textarea>
+                placeholder={t("project.settings.description_placeholder")}
+              />
             </Field>
             <Field
               label={t("project.settings.gates_profile")}
@@ -307,14 +324,14 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
               help={t("project.settings.gates_profile_hint")}
               errorId="s-gates-profile-error"
             >
-              <textarea
+              <Textarea
                 id="s-gates-profile"
-                class="mono"
+                code
                 rows="5"
-                spellcheck="false"
                 autocomplete="off"
                 aria-describedby="s-gates-profile-help"
-                placeholder={GATES_PROFILE_SAMPLE}></textarea>
+                placeholder={GATES_PROFILE_SAMPLE}
+              />
             </Field>
             <Field
               label={t("project.settings.template")}
@@ -342,7 +359,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
               for="r-where"
               hint={t("project.runner.where_hint")}
             >
-              <select id="r-where"></select>
+              <Select id="r-where" />
             </Field>
             <Field
               label={t("project.runner.folder")}
@@ -351,7 +368,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
               errorId="r-path-error"
               hint={t("project.runner.folder_hint")}
             >
-              <input id="r-path" list="r-path-list" autocomplete="off" spellcheck="false" />
+              <Input id="r-path" list="r-path-list" autocomplete="off" spellcheck="false" />
               <datalist id="r-path-list"></datalist>
             </Field>
             <div id="r-note"></div>
@@ -402,12 +419,28 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         </Panel>
       </div>
 
+      <div
+        id="panel-knowledge"
+        class="proj-panel"
+        role="tabpanel"
+        aria-labelledby="tab-knowledge"
+        hidden
+      >
+        <Panel icon="tt-book" title={t("project.knowledge.rules_title")}>
+          <p class="panel-lede">{t("project.knowledge.rules_intro")}</p>
+          <div id="kn-rules-root"></div>
+        </Panel>
+        <Panel icon="file" title={t("project.knowledge.docs_title")}>
+          <div id="kn-docs-root"></div>
+        </Panel>
+      </div>
+
       <div id="panel-repo" class="proj-panel" role="tabpanel" aria-labelledby="tab-repo" hidden>
         <Panel icon="folder" title={t("project.code.title")} id="code-panel" hidden>
           <p class="panel-lede">{t("project.code.intro")}</p>
           <Field label={t("project.code.branch")} for="code-branch" class="code-download">
             <div class="code-download-row">
-              <select id="code-branch"></select>
+              <Select id="code-branch" />
               <Button variant="primary" id="code-download" href="#" icon="arrow-down" download
                 >{t("project.code.download")}</Button
               >
@@ -448,7 +481,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
               hidden
             >
               <div class="gh-pick">
-                <select id="gh-link-inst" aria-describedby="gh-link-inst-help"></select>
+                <Select id="gh-link-inst" aria-describedby="gh-link-inst-help" />
                 <Button variant="primary" id="gh-link-save">{t("project.github.link")}</Button>
               </div>
             </Field>
@@ -459,7 +492,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
               helpId="gh-cred-note"
             >
               <div class="gh-pick">
-                <select id="gh-cred" aria-describedby="gh-cred-note"></select>
+                <Select id="gh-cred" aria-describedby="gh-cred-note" />
                 <span class="btn-pair">
                   <Button href="/credentials/">{t("project.buttons.manage")}</Button>
                   <Button variant="primary" id="gh-cred-save">{t("common.buttons.save")}</Button>
@@ -509,7 +542,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         hint={t("project.env_form.name_hint")}
         errorId="env-name-error"
       >
-        <input id="env-name" placeholder={SAMPLE.envName} autocomplete="off" />
+        <Input id="env-name" placeholder={SAMPLE.envName} autocomplete="off" />
       </Field>
       <Field
         label={t("project.env_form.display_name")}
@@ -518,7 +551,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         hint={t("project.env_form.display_name_hint")}
         errorId="env-display-name-error"
       >
-        <input
+        <Input
           id="env-display-name"
           maxlength="60"
           placeholder={t("project.env_form.display_name_placeholder")}
@@ -532,7 +565,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         hint={t("project.env_form.system_hint")}
         errorId="env-system-error"
       >
-        <input id="env-system" placeholder={SAMPLE.system} autocomplete="off" />
+        <Input id="env-system" placeholder={SAMPLE.system} autocomplete="off" />
       </Field>
       <Field
         label={t("project.labels.provider")}
@@ -540,25 +573,29 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         help={t("project.env_form.provider_hint")}
         errorId="env-provider-error"
       >
-        <select id="env-provider" aria-describedby="env-provider-help">
-          <option value="aws">{t("project.env_form.provider_aws")}</option>
-          <option value="gcp">{t("project.env_form.provider_gcp")}</option>
-          <option value="prometheus">{t("project.env_form.provider_prometheus")}</option>
-          <option value="other">{t("project.env_form.provider_other")}</option>
-        </select>
+        <Select
+          id="env-provider"
+          aria-describedby="env-provider-help"
+          options={[
+            { value: "aws", label: t("project.env_form.provider_aws") },
+            { value: "gcp", label: t("project.env_form.provider_gcp") },
+            { value: "prometheus", label: t("project.env_form.provider_prometheus") },
+            { value: "other", label: t("project.env_form.provider_other") },
+          ]}
+        />
       </Field>
       <Field label={t("project.env_form.region")} for="env-region">
-        <input id="env-region" placeholder={SAMPLE.region} autocomplete="off" />
+        <Input id="env-region" placeholder={SAMPLE.region} autocomplete="off" />
       </Field>
       <Field
         label={t("project.env_form.account")}
         for="env-account"
         hint={t("project.env_form.account_hint")}
       >
-        <input id="env-account" placeholder={SAMPLE.account} autocomplete="off" />
+        <Input id="env-account" placeholder={SAMPLE.account} autocomplete="off" />
       </Field>
       <Field label={t("project.env_form.url")} for="env-url" errorId="env-url-error">
-        <input id="env-url" placeholder={SAMPLE.url} autocomplete="off" />
+        <Input id="env-url" placeholder={SAMPLE.url} autocomplete="off" />
       </Field>
       <Field
         label={t("project.env_form.selectors")}
@@ -566,8 +603,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         hint={t("project.env_form.selectors_hint")}
         errorId="env-selectors-error"
       >
-        <textarea id="env-selectors" rows="3" spellcheck="false" placeholder={SAMPLE.selectors}
-        ></textarea>
+        <Textarea id="env-selectors" rows="3" spellcheck="false" placeholder={SAMPLE.selectors} />
       </Field>
       <Check
         id="env-prod"
@@ -575,9 +611,9 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         hint={t("project.env_form.production_hint")}
       />
 
-      <div id="env-cred-row" class="form-stack cred-split" hidden>
+      <div id="env-cred-row" class="form-stack form-section-ruled" hidden>
         <Field label={t("project.labels.credential")} for="env-cred-pick" helpId="env-cred-hint">
-          <select id="env-cred-pick" aria-describedby="env-cred-hint"></select>
+          <Select id="env-cred-pick" aria-describedby="env-cred-hint" />
           <Fragment slot="help"></Fragment>
         </Field>
         <div id="env-cred-new" class="form-stack" hidden>
@@ -586,10 +622,10 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
             for="env-cred-name"
             errorId="env-cred-name-error"
           >
-            <input id="env-cred-name" placeholder={SAMPLE.credName} autocomplete="off" />
+            <Input id="env-cred-name" placeholder={SAMPLE.credName} autocomplete="off" />
           </Field>
           <Field label={t("project.labels.type")} for="env-cred-kind" id="env-cred-kind-row">
-            <select id="env-cred-kind"></select>
+            <Select id="env-cred-kind" />
           </Field>
           <div id="env-cred-fields" class="form-stack cred-fields"></div>
         </div>
@@ -612,20 +648,20 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       </p>
       <div class="form-stack">
         <Field label={t("project.labels.credential")} for="cred-pick" helpId="cred-hint">
-          <select id="cred-pick" aria-describedby="cred-hint"></select>
+          <Select id="cred-pick" aria-describedby="cred-hint" />
           <Fragment slot="help"></Fragment>
         </Field>
 
-        <div id="cred-new" class="form-stack cred-split" hidden>
+        <div id="cred-new" class="form-stack form-section-ruled" hidden>
           <Field label={t("project.labels.name")} for="cred-new-name" errorId="cred-new-name-error">
-            <input id="cred-new-name" placeholder={SAMPLE.credName} autocomplete="off" />
+            <Input id="cred-new-name" placeholder={SAMPLE.credName} autocomplete="off" />
           </Field>
           <Field
             label={t("project.labels.provider")}
             for="cred-new-provider"
             id="cred-new-provider-row"
           >
-            <select id="cred-new-provider"></select>
+            <Select id="cred-new-provider" />
           </Field>
           <Field
             label={t("project.labels.type")}
@@ -633,7 +669,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
             id="cred-new-kind-row"
             helpId="cred-new-help"
           >
-            <select id="cred-new-kind" aria-describedby="cred-new-help"></select>
+            <Select id="cred-new-kind" aria-describedby="cred-new-help" />
             <Fragment slot="help"></Fragment>
           </Field>
           <div id="cred-new-fields" class="form-stack cred-fields"></div>
@@ -673,7 +709,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
 
         <section aria-labelledby="ing-tokens-h">
           <SectionHead level={4} id="ing-tokens-h" title={t("project.telemetry.tokens")}>
-            <input
+            <Input
               slot="actions"
               id="ing-name"
               size="24"
@@ -711,7 +747,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
     >
       <div class="form-stack">
         <Field label={t("project.labels.name")} for="dm-name">
-          <input id="dm-name" type="text" placeholder={t("project.dashboards.name_placeholder")} />
+          <Input id="dm-name" placeholder={t("project.dashboards.name_placeholder")} />
         </Field>
         <section aria-labelledby="dm-panels-h">
           <SectionHead level={4} id="dm-panels-h" title={t("project.dashboards.panels")}>
@@ -732,9 +768,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
 
   <style is:global>
     .proj-page {
-      padding: 28px 32px 80px;
-      max-width: 1400px;
-      margin: 0 auto;
       display: flex;
       flex-direction: column;
       gap: var(--s-6);
@@ -767,11 +800,9 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         grid-template-columns: 1fr;
       }
     }
-    .hint {
+
+    .census-oldest {
       margin-top: var(--s-2);
-      margin-left: auto;
-      font-size: var(--t-xs);
-      color: var(--fg-3);
     }
 
     .dim-share {
@@ -830,10 +861,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       display: inline-flex;
       gap: var(--s-2);
     }
-    .gh-info {
-      font-size: var(--t-xs);
-      line-height: 1.5;
-    }
     #s-template select {
       width: 100%;
     }
@@ -843,21 +870,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       flex-wrap: wrap;
       align-items: center;
       gap: var(--s-2);
-      font-size: var(--t-sm);
-    }
-    .is-last-note {
-      margin: var(--s-1) 0 0;
-      font-size: var(--t-xs);
-    }
-    .proj-page .is-script {
-      min-height: 220px;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      line-height: 1.55;
-      tab-size: 2;
-    }
-    .proj-page .mono {
-      font-family: var(--font-mono);
     }
     .is-grid {
       display: grid;
@@ -883,9 +895,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       grid-template-columns: 1fr 1fr;
       gap: var(--s-3);
     }
-    .proj-page .is-setup {
-      min-height: 96px;
-    }
     .is-pair.is-triple {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
@@ -905,38 +914,8 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       align-items: center;
       gap: var(--s-2);
     }
-    .proj-page .is-file-content {
-      min-height: 120px;
-    }
-    .is-prewarm {
-      margin-top: var(--s-3);
-      padding-top: var(--s-3);
-      border-top: 1px solid var(--line-soft);
-    }
     .is-prewarm:empty {
       display: none;
-    }
-    .is-prewarm-line {
-      margin: var(--s-1) 0 0;
-      font-size: var(--t-sm);
-      color: var(--fg-3);
-      overflow-wrap: anywhere;
-    }
-    .is-prewarm-reason {
-      margin: var(--s-2) 0 0;
-      font-size: var(--t-sm);
-      color: var(--danger);
-    }
-    .is-starter {
-      display: flex;
-      align-items: center;
-      gap: var(--s-3);
-      flex-wrap: wrap;
-      padding: var(--s-2) var(--s-3);
-      margin-bottom: var(--s-3);
-      border: 1px dashed var(--accent-line);
-      border-radius: var(--r-sm);
-      font-size: var(--t-sm);
     }
     @media (max-width: 720px) {
       .is-pair.is-triple {
@@ -959,72 +938,27 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       }
     }
 
-    .env-detail {
-      display: flex;
-      flex-direction: column;
-      gap: var(--s-3);
-      min-width: 0;
-      padding: 0 var(--s-4) var(--s-4);
-    }
-    .env-name {
-      font-weight: 600;
-    }
-    .env-slug {
-      margin-left: var(--s-2);
-      font-family: var(--font-mono);
-      font-size: var(--t-xs);
-      color: var(--fg-3);
-    }
     .env-testing .env-meta {
       column-gap: var(--s-4);
     }
-    .env-testing-link {
-      font-size: var(--t-xs);
-      font-weight: 500;
-      color: var(--accent);
-    }
-    @media (pointer: coarse) {
-      .env-testing-link {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-      }
-    }
     .env-meta {
       display: inline-flex;
-      gap: 6px;
+      gap: var(--s-1) var(--s-2);
       align-items: center;
       flex-wrap: wrap;
-      color: var(--fg-3);
-      font-size: var(--t-xs);
     }
     .env-meta-stacked {
-      margin-top: 4px;
-    }
-    .cred-split {
-      padding-top: var(--s-4);
-      border-top: 1px solid var(--line);
+      margin-top: var(--s-1);
     }
     .cred-fields:empty {
       display: none;
     }
-    .sig-pushed {
-      color: var(--accent);
-    }
     .cm-block,
     .dash-block {
       min-width: 0;
-      padding-top: var(--s-3);
-      border-top: 1px solid var(--line);
     }
     .env-block-lede {
       margin-bottom: var(--s-2);
-      font-size: var(--t-xs);
-      color: var(--fg-3);
-    }
-    .cm-labels {
-      font-family: var(--font-mono);
-      font-size: var(--t-xs);
     }
 
     .dash-bar {
@@ -1061,12 +995,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
     .sf-set {
       margin-bottom: var(--s-6);
     }
-    .sf-intro {
-      font-size: var(--t-xs);
-      color: var(--fg-3);
-      margin-bottom: var(--s-3);
-      line-height: 1.5;
-    }
   </style>
 
   <script>
@@ -1078,21 +1006,24 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
     import { api, ApiError } from "../lib/api";
     import {
       $,
+      bindCrosshair,
       bindDropZone,
       bindTabs,
       buttonHTML,
       calloutHTML,
+      chartBarsHTML,
       clearFormErrors,
       confirmDialog,
-      emptyRowHTML,
+      dateInputsValid,
       emptyStateHTML,
       esc,
       fieldHTML,
       icoSvg,
+      inputHTML,
       listRowsHTML,
-      bindCrosshair,
-      chartBarsHTML,
       makeToast,
+      noteHTML,
+      readDateInput,
       resetDropZone,
       segmentedValue,
       setBadge,
@@ -1107,8 +1038,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       timeChart,
       uploadPlanHTML,
       uploadReportHTML,
-      dateInputsValid,
-      readDateInput,
       writeDateInput,
     } from "../lib/ui";
     import type { Board, BoardsResponse, Stage } from "../lib/stages";
@@ -1173,10 +1102,10 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       type PanelSpec,
     } from "../lib/dash-panels";
     import {
-      HOOK_TEMPLATE,
       parseStageRef,
       stageEditorHTML,
       stageSetsHTML,
+      stageFileText,
       type StageEntry,
       type StageFiles,
     } from "../lib/stage-files";
@@ -1217,6 +1146,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
     } from "../lib/project-tables";
     import { setStageLabels } from "../lib/init-script";
     import { mountInitScript, type InitPanel } from "../lib/init-script-panel";
+    import { mountKnowledge, type KnowledgePanel } from "../lib/knowledge-panel";
     import {
       checkSummary,
       checkTone,
@@ -1232,7 +1162,13 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       type ProviderSpec,
     } from "../lib/credentials";
     import { navigate } from "astro:transitions/client";
-    import { every, onPage, replaceURL } from "../lib/page";
+    import { allowedCIDRs } from "../lib/ingest-allowlist";
+    import { withSaved } from "../lib/keep-unseen";
+    import { every, latest, onPage, replaceURL } from "../lib/page";
+    import { onAddressChange } from "../lib/page-address";
+    import { guardUnsaved } from "../lib/leave-guard";
+    import { askBeforeClose, watchForm } from "../lib/form-dirty";
+    import { loadErrorHTML, loadState } from "../lib/load-state";
 
     onPage("/project", (signal) => {
       requireAuth();
@@ -1397,8 +1333,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         }
         applyPreset("30d");
         try {
-          // The full /stages catalog: the stage template and stage-file editor key stages by id across
-          // every board.
           const [proj, catalog, types, boardsResp] = await Promise.all([
             api.get<Project>(`/projects/${projectID}`),
             api.get<Stage[]>("/stages"),
@@ -1411,8 +1345,10 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           boards = boardsResp.boards;
         } catch (e) {
           showLoadError(e instanceof ApiError ? e.message : t("project.errors.load_failed"));
+          $("load-retry").hidden = false;
           return;
         }
+        $("load-error").hidden = true;
         $("body").hidden = false;
         renderHeader();
         renderSettings();
@@ -1511,7 +1447,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           renderHeader();
           if (wasCloning && !p.clone_status) {
             toast(t("project.clone.ready", { name: p.name }), "ok");
-            renderSettings();
+            if (!settingsForm.dirty()) renderSettings();
             initPanel?.codeArrived();
             void loadWorktrees();
           }
@@ -1520,27 +1456,30 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         }
       }
 
+      const nextMetrics = latest(signal);
+
       async function loadMetrics() {
-        // An invalid date would drop out of the query and load the whole history; keep the current
-        // window instead.
         if (!dateInputsValid(["f-from", "f-to"])) return;
         const qs = windowQS();
         const scoped = (path: string) => {
           const sep = qs ? "&" : "?";
           return `${path}${qs}${sep}project_id=${encodeURIComponent(projectID)}`;
         };
+        const turn = nextMetrics();
+        const opts = { signal: turn.signal };
         setBadge($("window-pill"), t("common.status.loading"), "muted", {
           shape: "pill",
           pulse: true,
         });
         try {
           const [metrics, series, byStage, byModel, topTasks] = await Promise.all([
-            api.get<ProjectMetrics>(`/projects/${projectID}/metrics${qs}`),
-            api.get<{ points: SpendPoint[] }>(scoped("/usage/timeseries")),
-            api.get<DimensionRow[]>(scoped("/usage/by-stage")),
-            api.get<DimensionRow[]>(scoped("/usage/by-model")),
-            api.get<TaskRow[]>(scoped("/usage/top-tasks")),
+            api.get<ProjectMetrics>(`/projects/${projectID}/metrics${qs}`, opts),
+            api.get<{ points: SpendPoint[] }>(scoped("/usage/timeseries"), opts),
+            api.get<DimensionRow[]>(scoped("/usage/by-stage"), opts),
+            api.get<DimensionRow[]>(scoped("/usage/by-model"), opts),
+            api.get<TaskRow[]>(scoped("/usage/top-tasks"), opts),
           ]);
+          if (turn.stale()) return;
           spendSeries = series.points || [];
           flowSeries = metrics.flow.throughput || [];
           renderKPIs(metrics);
@@ -1558,6 +1497,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
             { shape: "pill" },
           );
         } catch (e) {
+          if (turn.stale()) return;
           setBadge($("window-pill"), t("project.filters.unavailable"), "warn", { shape: "pill" });
           toast(t("project.filters.load_failed", { error: errText(e) }), "err");
         }
@@ -1773,7 +1713,11 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
             })),
           ) +
           (rows.length
-            ? `<p class="hint">${esc(t("project.charts.census_oldest", { age: wip }))}</p>`
+            ? noteHTML({
+                size: "xs",
+                cls: "census-oldest",
+                text: t("project.charts.census_oldest", { age: wip }),
+              })
             : "");
       }
 
@@ -1786,6 +1730,9 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         const tbody = ($("t-tasks") as HTMLTableElement).querySelector("tbody")!;
         tbody.innerHTML = topTaskRowsHTML(topTaskColumns(), rows);
       }
+
+      const settingsForm = watchForm($("s-form"));
+      const placeForm = watchForm($("r-panel"));
 
       function renderSettings() {
         if (!project) return;
@@ -1801,8 +1748,9 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           : "";
         renderTemplate(project.stage_template || {});
         renderGhAppRow();
+        settingsForm.mark();
         void renderShowChanges();
-        void place.render(project).then(renderHeader);
+        void place.render(project);
       }
 
       async function renderShowChanges() {
@@ -1815,7 +1763,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         const canEdit = roleWithin("admin", (await sessionInfo())?.role);
         box.disabled = !canEdit;
         $("sc-locked").hidden = canEdit;
-        // Links land on #show-changes while the panel is still hidden; scroll again once it shows.
         if (location.hash === "#show-changes") panel.scrollIntoView({ block: "start" });
       }
 
@@ -1852,8 +1799,10 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         (saved) => {
           if (!project) return;
           project = { ...project, runner_id: saved.runner_id, runner_path: saved.runner_path };
+          placeForm.mark();
           renderHeader();
         },
+        renderHeader,
       );
 
       function renderBoardOptions(selected: string) {
@@ -1915,6 +1864,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         btn.textContent = t("common.status.saving");
         try {
           project = await api.patch<Project>(`/projects/${projectID}`, body);
+          settingsForm.mark();
           renderHeader();
           toast(t("project.settings.saved"), "ok");
         } catch (e) {
@@ -2192,9 +2142,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
             label = inst.suspended_at
               ? t("project.github.suspended", { account: inst.account_login })
               : inst.account_login;
-        } catch {
-          // Fall back to the raw installation id.
-        }
+        } catch {}
         $("gh-app-status").innerHTML = t("project.github.linked_html", {
           installation: esc(label),
         });
@@ -2243,8 +2191,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           note.textContent = t("project.github.read_failed", { error: errText(e) });
           return;
         }
-        // Listing credentials is admin-only but reading this row is not: viewers get the answer
-        // without the picker.
         let creds: CredentialSummary[] = [];
         let mayList = true;
         try {
@@ -2267,15 +2213,19 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         const selected = view.source === "credential" ? (view.credential_id ?? "") : "";
         sel.innerHTML =
           `<option value="">${esc(t("project.labels.none"))}</option>` +
-          github
-            .map((c) => {
+          withSaved(
+            github.map((c) => {
               const who = c.identity ? ` — ${c.identity}` : "";
               const bad =
                 c.state === "invalid" || c.state === "expired"
-                  ? ` ${esc(t(CRED_STATE_LABEL[c.state]))}`
+                  ? ` ${t(CRED_STATE_LABEL[c.state])}`
                   : "";
-              return `<option value="${esc(c.id)}"${c.id === selected ? " selected" : ""}>${esc(c.name)}${esc(who)}${bad}</option>`;
-            })
+              return { value: c.id, label: `${c.name}${who}${bad}` };
+            }),
+            selected,
+            view.name,
+          )
+            .map((c) => `<option value="${esc(c.value)}">${esc(c.label)}</option>`)
             .join("");
         sel.value = selected;
 
@@ -2338,8 +2288,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       let environments: Environment[] = [];
       const envDetail = new Map<string, EnvDetail>();
       const dashData = new Map<string, PanelData[]>();
-      // Kept outside the DOM: the panel re-renders on a timer, and state read from markup would
-      // collapse open dashboards.
       const openDash = new Map<string, string>();
 
       const envDeps: EnvCardDeps = {
@@ -2364,9 +2312,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
               .filter((e) => e.kind === "project" && e.project_environment_id)
               .map((e) => [e.project_environment_id ?? "", e]),
           );
-        } catch {
-          // Keep what is on screen.
-        }
+        } catch {}
       }
 
       const emptyCustom: CustomMetricsResponse = {
@@ -2378,24 +2324,25 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       let editingEnvID: string | null = null;
       let credEnvID: string | null = null;
 
+      const envState = loadState($("env-list"), {
+        title: t("project.environments.load_failed"),
+        retry: () => void loadEnvironments(),
+      });
+
       async function loadEnvironments() {
         try {
           environments =
             (await api.get<Environment[]>(`/projects/${projectID}/environments`)) || [];
-        } catch {
-          $("env-list").innerHTML = emptyStateHTML({
-            size: "sm",
-            tone: "danger",
-            body: t("project.environments.load_failed"),
-          });
+        } catch (e) {
+          envState.failed(e);
           return;
         }
+        envState.ok();
         renderEnvironments();
         await Promise.all([...environments.map(loadEnvDetail), loadTesting()]);
         renderEnvironments();
       }
 
-      // A failed fetch keeps the last good detail: empty data would repaint tiles as "no data".
       async function loadEnvDetail(e: Environment) {
         const base = `/projects/${projectID}/environments/${e.id}`;
         const prev = envDetail.get(e.id);
@@ -2435,9 +2382,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
             `/projects/${projectID}/environments/${envID}/dashboards/${id}/data`,
           );
           dashData.set(id, res.panels || []);
-        } catch {
-          // Keep the last good panels: an empty dashboard would read as no data.
-        }
+        } catch {}
       }
 
       const ENV_REFRESH_MS = 60_000;
@@ -2445,8 +2390,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       let envRefreshing = false;
 
       async function refreshEnvironmentsQuietly() {
-        // Skip while a round is in flight, the tab is hidden or a modal is open. `.overlay.open` is
-        // Modal.astro's open state, the same check as dirty.hasOpenModal() in lib/reactive.ts.
         if (envRefreshing || document.visibilityState !== "visible") return;
         if (activeTab() !== "environments") return;
         if (document.querySelector(".overlay.open")) return;
@@ -2455,9 +2398,10 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           environments =
             (await api.get<Environment[]>(`/projects/${projectID}/environments`)) || [];
           await Promise.all([...environments.map(loadEnvDetail), loadTesting()]);
+          envState.ok();
           renderEnvironments();
-        } catch {
-          // Keep what is on screen.
+        } catch (e) {
+          envState.failed(e);
         } finally {
           envRefreshing = false;
         }
@@ -2498,7 +2442,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         await loadEnvironments();
       }
 
-      // Rejecting keeps the row: deleting it would let the next export rediscover the metric.
       async function setMetricStatus(envID: string, metricID: string, status: string) {
         try {
           await api.patch(
@@ -2621,6 +2564,11 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         panels: PanelSpec[];
       } | null = null;
 
+      let dashBase = "";
+      const dashState = () =>
+        JSON.stringify([($("dm-name") as HTMLInputElement).value, editingDash?.panels]);
+      const dashDirty = () => editingDash !== null && dashState() !== dashBase;
+
       async function chartTypes(): Promise<ChartCatalog> {
         chartCatalog ??= await api.get<ChartCatalog>("/chart-types");
         return chartCatalog;
@@ -2642,8 +2590,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           : undefined;
         let panels: PanelSpec[] = [];
         if (dashID) {
-          // Read stored panels, not resolved ones: the resolved shape lacks the spec and saving it back
-          // would corrupt the dashboard.
+          // Read stored panels, not resolved ones: those lack the spec, and saving them back corrupts the dashboard.
           try {
             const full = await api.get<{ panels: PanelSpec[] }>(
               `/projects/${projectID}/environments/${envID}/dashboards/${dashID}`,
@@ -2663,6 +2610,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         ($("dm-name") as HTMLInputElement).value = editingDash.name;
         setFormError($("dm-error"), "");
         renderDashEditor();
+        dashBase = dashState();
         dashModal.open($("dm-name"));
       }
 
@@ -2725,7 +2673,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           return;
         }
         toast(t("project.dashboards.saved"), "ok");
-        dashModal.close();
+        dashModal.close(true);
         await loadEnvironments();
       }
 
@@ -2844,16 +2792,28 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         ($("env-cred-pick") as HTMLSelectElement).innerHTML = "";
         $("env-cred-new").hidden = true;
         envModal.open($("env-name"));
-        void ensureCredentialsLoaded().then(syncEnvCredRow);
+        envForm.mark();
+        $("env-cred-row").hidden = true;
+        void ensureCredentialsLoaded().then(
+          () => {
+            if (envModal.isOpen()) syncEnvCredRow();
+          },
+          (err: unknown) =>
+            setFormError(
+              $("env-error"),
+              t("project.credentials.load_failed", { error: errText(err) }),
+            ),
+        );
       }
 
       async function ensureCredentialsLoaded(force = false) {
         if (!force && workspaceCreds.length && credProviders.length) return;
         const [credsResp, provs] = await Promise.all([
-          listCredentials().catch(() => [] as ManagedCredential[]),
+          listCredentials(),
           credProviders.length ? Promise.resolve(credProviders) : fetchProviders(),
         ]);
         workspaceCreds = credsResp;
+        credsRead = true;
         credProviders = provs.filter((p) => !p.connect);
       }
 
@@ -2873,13 +2833,13 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       function syncEnvCredRow() {
         const provider = envCredProvider();
         const row = $("env-cred-row");
-        row.hidden = !CLOUD_PROVIDERS.has(provider);
+        row.hidden = !credsRead || !CLOUD_PROVIDERS.has(provider);
         if (row.hidden) return;
 
         const current = editingEnvID ? credentialForEnv(workspaceCreds, editingEnvID) : undefined;
         const fits = workspaceCreds.filter((c) => c.provider === provider || c.id === current?.id);
         const sel = $("env-cred-pick") as HTMLSelectElement;
-        const previous = sel.value;
+        const previous = sel.options.length ? sel.value : null;
         const canCreate = credProviders.some((p) => p.id === provider);
         sel.innerHTML =
           `<option value="">${esc(t("project.labels.none"))}</option>` +
@@ -2887,9 +2847,10 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           (canCreate
             ? `<option value="${NEW_CRED}">${esc(t("project.labels.new_credential"))}</option>`
             : "");
-        sel.value = [...sel.options].some((o) => o.value === previous)
-          ? previous
-          : (current?.id ?? "");
+        sel.value =
+          previous !== null && [...sel.options].some((o) => o.value === previous)
+            ? previous
+            : (current?.id ?? "");
 
         const kindSel = $("env-cred-kind") as HTMLSelectElement;
         const spec = credProviders.find((p) => p.id === provider);
@@ -2908,8 +2869,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
             : t("project.env_form.cred_none_for_provider");
       }
 
-      // Runs after the environment is saved (a grant needs its id), so a rejected key still leaves
-      // a usable environment.
       async function applyEnvCredential(envID: string) {
         if ($("env-cred-row").hidden) return;
         const picked = ($("env-cred-pick") as HTMLSelectElement).value;
@@ -2949,7 +2908,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         };
         const err = $("env-error");
         clearFormErrors($("env-modal"));
-        // Validate the new credential's name before saving anything, or half the form would be applied.
         const creatingCred =
           !$("env-cred-row").hidden && ($("env-cred-pick") as HTMLSelectElement).value === NEW_CRED;
         if (creatingCred && !($("env-cred-name") as HTMLInputElement).value.trim()) {
@@ -2971,7 +2929,8 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
             await applyEnvCredential(saved.id);
           } catch (credErr) {
             await loadEnvironments();
-            await ensureCredentialsLoaded(true);
+            await ensureCredentialsLoaded(true).catch(forgetCredentials);
+            syncEnvCredRow();
             setFormError(
               err,
               t("project.environments.saved_without_credential", {
@@ -2980,9 +2939,9 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
             );
             return;
           }
-          envModal.close();
+          envModal.close(true);
           toast(t("project.environments.saved"), "ok");
-          await ensureCredentialsLoaded(true);
+          forgetCredentials();
           await loadEnvironments();
         } catch (e) {
           const fieldID = e instanceof ApiError ? envErrorField(e.body) : undefined;
@@ -2999,19 +2958,23 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
 
       let deployWatches: DeployWatch[] = [];
 
+      const watchState = loadState($("dw-body"), {
+        title: t("project.deploy_watches.load_failed"),
+        retry: () => void loadDeployWatches(),
+        cols: 5,
+      });
+
       async function loadDeployWatches() {
         try {
           const res = await api.get<{ watches: DeployWatch[] }>(
             `/projects/${projectID}/deploy-watches`,
           );
           deployWatches = res?.watches ?? [];
-        } catch {
-          $("dw-body").innerHTML = emptyRowHTML(t("project.deploy_watches.load_failed"), {
-            cols: 5,
-            tone: "danger",
-          });
+        } catch (e) {
+          watchState.failed(e);
           return;
         }
+        watchState.ok();
         $("dw-body").innerHTML = deployWatchRowsHTML(deployWatches);
         wireIn("dw-body", "[data-dw-del]", (b) => void deleteDeployWatch(b.dataset.dwDel!));
       }
@@ -3062,6 +3025,12 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       }
 
       let workspaceCreds: ManagedCredential[] = [];
+      let credsRead = false;
+
+      function forgetCredentials() {
+        workspaceCreds = [];
+        credsRead = false;
+      }
       let credProviders: ProviderSpec[] = [];
 
       function newCredProvider(): ProviderSpec | undefined {
@@ -3145,16 +3114,30 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         ($("cred-pick") as HTMLSelectElement).innerHTML =
           `<option>${esc(t("common.status.loading"))}</option>`;
         $("cred-new").hidden = true;
+        const save = $("cred-save") as HTMLButtonElement;
+        save.disabled = true;
+        credForm.mark();
         credModal.open();
 
-        await ensureCredentialsLoaded(true);
+        try {
+          await ensureCredentialsLoaded(true);
+        } catch (err) {
+          if (credEnvID !== envID) return;
+          $("cred-pick").innerHTML = "";
+          setFormError(
+            $("cred-error"),
+            t("project.credentials.load_failed", { error: errText(err) }),
+          );
+          return;
+        }
+        if (credEnvID !== envID) return;
         renderCredPicker(envID);
+        credForm.mark();
+        save.disabled = false;
       }
 
       async function attachExisting(envID: string, picked: string) {
         const current = credentialForEnv(workspaceCreds, envID);
-        // Detach first so an environment is never granted to two credentials; the resolver could not
-        // pick one.
         if (current) {
           await api.put(`/credentials/${current.id}/grants`, {
             grants: grantsWithout(current, envID),
@@ -3167,8 +3150,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         toast(picked ? t("project.credentials.attached") : t("project.credentials.detached"), "ok");
       }
 
-      // Detach the previous credential only after the new key validates, so a rejected key never
-      // leaves the environment with none.
       async function createAndAttach(envID: string) {
         const name = ($("cred-new-name") as HTMLInputElement).value.trim();
         if (!name) throw new Error(t("project.credentials.name_first"));
@@ -3200,7 +3181,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         const err = $("cred-error");
         clearFormErrors($("cred-modal"));
         if (picked !== NEW_CRED && picked === (credentialForEnv(workspaceCreds, envID)?.id ?? "")) {
-          credModal.close();
+          credModal.close(true);
           return;
         }
         if (picked === NEW_CRED && !($("cred-new-name") as HTMLInputElement).value.trim()) {
@@ -3215,7 +3196,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         try {
           if (picked === NEW_CRED) await createAndAttach(envID);
           else await attachExisting(envID, picked);
-          credModal.close();
+          credModal.close(true);
           await loadEnvironments();
         } catch (e) {
           setFormError(err, e instanceof Error ? e.message : t("project.credentials.save_failed"));
@@ -3247,11 +3228,13 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       }
 
       async function refreshIngest() {
-        if (!ingEnvID) return;
+        const envID = ingEnvID;
+        if (!envID) return;
         const [tokens, sources] = await Promise.all([
           api.get<IngestToken[]>(`${ingBase()}/ingest-tokens`).catch(() => null),
           api.get<IngestSource[]>(`${ingBase()}/ingest-sources`).catch(() => [] as IngestSource[]),
         ]);
+        if (ingEnvID !== envID) return;
         if (tokens === null) {
           $("ing-tokens").innerHTML = emptyStateHTML({
             size: "sm",
@@ -3284,7 +3267,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         try {
           const [res, setting] = await Promise.all([
             api.post<{ raw: string }>(`${ingBase()}/ingest-tokens`, { name }),
-            // An unset setting answers 404, which means fall back to the browser's origin.
             api.get<string>("/settings/ingest.public_url").catch(() => ""),
           ]);
           const where = ingestBase(
@@ -3311,10 +3293,14 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
 
       async function editIngestCIDRs(tokenID: string) {
         if (!ingEnvID) return;
-        const current = await api
-          .get<IngestToken[]>(`${ingBase()}/ingest-tokens`)
-          .then((ts) => ts.find((tok) => tok.id === tokenID))
-          .catch(() => null);
+        const current = await allowedCIDRs(
+          () => api.get<IngestToken[]>(`${ingBase()}/ingest-tokens`),
+          tokenID,
+        );
+        if (!current) {
+          toast(t("project.telemetry.load_failed"), "err");
+          return;
+        }
         const answer = await confirmDialog({
           title: t("project.telemetry.cidr_title"),
           icon: "zap",
@@ -3324,7 +3310,17 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
             for: "ing-cidrs",
             hint: t("project.telemetry.cidr_hint"),
             help: t("project.telemetry.cidr_help"),
-            control: `<input id="ing-cidrs" name="cidrs" class="mono" autocomplete="off" spellcheck="false" aria-describedby="ing-cidrs-help" value="${esc((current?.allow_cidrs || []).join(", "))}" />`,
+            control: inputHTML({
+              mono: true,
+              attrs: {
+                id: "ing-cidrs",
+                name: "cidrs",
+                autocomplete: "off",
+                spellcheck: "false",
+                "aria-describedby": "ing-cidrs-help",
+                value: current.join(", "),
+              },
+            }),
           }),
         });
         if (!answer.ok) return;
@@ -3361,18 +3357,20 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         }
       }
 
+      const worktreeState = loadState($("wt-list"), {
+        title: t("project.worktrees.unavailable"),
+        retry: () => void loadWorktrees(),
+      });
+
       async function loadWorktrees() {
         let rows: Worktree[] = [];
         try {
           rows = (await api.get<Worktree[]>(`/projects/${projectID}/worktrees`)) || [];
         } catch (e) {
-          $("wt-count").hidden = true;
-          $("wt-list").innerHTML = emptyStateHTML({
-            size: "sm",
-            body: e instanceof ApiError ? e.message : t("project.worktrees.unavailable"),
-          });
+          worktreeState.failed(e);
           return;
         }
+        worktreeState.ok();
         setCount($("wt-count"), rows.length);
         $("wt-list").innerHTML = rows.length
           ? listRowsHTML(
@@ -3412,15 +3410,32 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         if (ok) stageModal.close(true);
       }
 
+      const nextStageView = latest(signal);
+
+      function stageViewFailed(title: string, err: unknown, retry: () => void) {
+        $("sm-body").innerHTML = loadErrorHTML(
+          title,
+          err,
+          smState
+            ? buttonHTML({ label: t("common.buttons.back"), size: "sm", id: "sf-to-list" })
+            : "",
+        );
+        $("sm-body").querySelector("[data-load-retry]")?.addEventListener("click", retry);
+        document.getElementById("sf-to-list")?.addEventListener("click", drawStageFilesList);
+      }
+
       async function loadStageFiles() {
+        const turn = nextStageView();
         try {
-          smState = await api.get<StageFiles>(`/projects/${projectID}/stage-files`);
-        } catch {
-          $("sm-body").innerHTML = emptyStateHTML({
-            size: "sm",
-            tone: "danger",
-            body: t("project.stage_files.load_failed"),
+          const files = await api.get<StageFiles>(`/projects/${projectID}/stage-files`, {
+            signal: turn.signal,
           });
+          if (turn.stale()) return;
+          smState = files;
+        } catch (e) {
+          if (turn.stale()) return;
+          smState = null;
+          stageViewFailed(t("project.stage_files.load_failed"), e, () => void loadStageFiles());
           return;
         }
         drawStageFilesList();
@@ -3469,18 +3484,24 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         const set = smState.sets.find((s) => s.kind === kind);
         const entry = set?.stages.find((e) => e.stage === stage);
         if (!entry) return;
-        let initial = "";
-        if (entry.exists) {
-          try {
-            initial = await api.getText(`/projects/${projectID}/stage-files/${kind}/${stage}`);
-          } catch {
-            // Open an empty editor; the save path reports errors.
-          }
-        } else if (kind === "hooks") {
-          initial = HOOK_TEMPLATE;
+        const turn = nextStageView();
+        try {
+          const file = await stageFileText(kind, entry, () =>
+            api.getText(`/projects/${projectID}/stage-files/${kind}/${stage}`, {
+              signal: turn.signal,
+            }),
+          );
+          if (turn.stale()) return;
+          smOriginal = file.original;
+          renderStageFileEditor(kind, stage, entry, file.initial);
+        } catch (e) {
+          if (turn.stale()) return;
+          stageViewFailed(
+            t("project.stage_files.read_failed", { path: entry.path }),
+            e,
+            () => void openStageFileEditor(kind, stage),
+          );
         }
-        smOriginal = entry.exists ? initial : "";
-        renderStageFileEditor(kind, stage, entry, initial);
       }
 
       function renderStageFileEditor(
@@ -3527,21 +3548,26 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         await loadStageFiles();
       }
 
+      const envForm = watchForm($("env-modal"));
+      const credForm = watchForm($("cred-modal"));
+
       const envModal = bindModal($("env-modal"), {
+        beforeClose: askBeforeClose(envForm.dirty, () => envModal.close(true)),
         onClose: () => {
-          // Do not leave a filled password field in the hidden modal.
           $("env-cred-fields").innerHTML = "";
           $("env-cred-new").hidden = true;
           editingEnvID = null;
+          envForm.mark();
         },
       });
 
       const credModal = bindModal($("cred-modal"), {
+        beforeClose: askBeforeClose(credForm.dirty, () => credModal.close(true)),
         onClose: () => {
-          // Do not leave a filled password field in the DOM.
           $("cred-new-fields").innerHTML = "";
           $("cred-new").hidden = true;
           credEnvID = null;
+          credForm.mark();
         },
       });
 
@@ -3552,6 +3578,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
       });
 
       const dashModal = bindModal($("dash-modal"), {
+        beforeClose: askBeforeClose(dashDirty, () => dashModal.close(true)),
         onClose: () => {
           editingDash = null;
         },
@@ -3564,14 +3591,26 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           return false;
         },
         onClose: () => {
+          nextStageView();
           smState = null;
+          $("sm-body").innerHTML = "";
         },
       });
 
-      const TAB_IDS = ["overview", "environments", "repo", "settings"] as const;
+      guardUnsaved(
+        () =>
+          settingsForm.dirty() ||
+          placeForm.dirty() ||
+          envForm.dirty() ||
+          credForm.dirty() ||
+          dashDirty() ||
+          (stageModal.isOpen() && stageFileDirty()) ||
+          (initPanel?.dirty() ?? false),
+        signal,
+      );
+
+      const TAB_IDS = ["overview", "environments", "repo", "knowledge", "settings"] as const;
       type TabID = (typeof TAB_IDS)[number];
-      // Other pages link here: #init-script from the infra cache table and the sandboxes page,
-      // #show-changes from a runner project's diff tab.
       const SECTION_TAB: Record<string, TabID> = {
         "init-script": "repo",
         "show-changes": "settings",
@@ -3583,11 +3622,21 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         return (TAB_IDS as readonly string[]).includes(h) ? (h as TabID) : "overview";
       }
 
-      // The browser's anchor jump ran while the tab was hidden, so scroll again once it shows.
       function revealSection() {
         const h = location.hash.replace(/^#/, "");
         if (Object.hasOwn(SECTION_TAB, h))
           document.getElementById(h)?.scrollIntoView({ block: "start" });
+      }
+
+      let knowledgePanel: KnowledgePanel | null = null;
+      function openKnowledge() {
+        knowledgePanel ??= mountKnowledge({
+          rulesHost: $("kn-rules-root"),
+          docsHost: $("kn-docs-root"),
+          projectID,
+          toast,
+        });
+        void knowledgePanel.load();
       }
 
       let tabsReady = false;
@@ -3597,26 +3646,27 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
           if (user)
             replaceURL(tab === "overview" ? location.pathname + location.search : `#${tab}`);
           if (!tabsReady) return;
-          // Charts size from their container, which has no width while its tab is hidden.
           if (tab === "overview") {
             renderFlowChart();
             renderSpendChart();
           }
           if (tab === "environments") void refreshEnvironmentsQuietly();
+          if (tab === "knowledge") openKnowledge();
         },
       });
       const activeTab = (): TabID => (tabs.current() as TabID | undefined) ?? "overview";
 
-      window.addEventListener(
+      onAddressChange(
         "hashchange",
         () => {
           tabs.select(tabFromHash());
           revealSection();
         },
-        { signal },
+        signal,
       );
       tabs.select(tabFromHash());
       tabsReady = true;
+      if (activeTab() === "knowledge") openKnowledge();
       revealSection();
 
       $("btn-refresh").addEventListener("click", () => {
@@ -3716,7 +3766,6 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         { signal },
       );
 
-      // Charts are drawn in viewBox pixels from the container width, so a resize needs a re-render.
       let resizeTimer: number | undefined;
       window.addEventListener(
         "resize",
@@ -3731,6 +3780,7 @@ const [credBefore, , credAfter] = tParts("project.credentials.intro", { link: SL
         { signal },
       );
 
+      $("load-retry").addEventListener("click", () => void bootstrap());
       void bootstrap();
     });
   </script>

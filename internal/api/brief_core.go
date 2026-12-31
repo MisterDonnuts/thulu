@@ -45,6 +45,7 @@ func (s *Server) writeCoreBrief(r *http.Request, b *strings.Builder, t *task.Tas
 	b.WriteString(i18n.Text("api.tasks.prompts.brief_title", "title", t.Title))
 	b.WriteString(i18n.Text("api.tasks.prompts.brief_stage", "stage", t.Stage))
 	s.writeBriefBoard(b, t)
+	s.writeBriefRunnerCut(ctx, b, t, audit != "")
 	if len(t.Tags) > 0 {
 		b.WriteString(i18n.Text("api.tasks.prompts.brief_tags", "tags", strings.Join(t.Tags, ", ")))
 	}
@@ -66,8 +67,12 @@ func (s *Server) writeCoreBrief(r *http.Request, b *strings.Builder, t *task.Tas
 	s.writeBriefHandoff(ctx, b, t, true)
 	s.writeBriefSkips(ctx, b, t, audit != "")
 	s.writeBriefRepos(ctx, b, t)
+	s.writeBriefKnowledge(ctx, b, t)
 	s.writeBriefLockedTests(ctx, b, t)
 	s.writeBriefAccessGiven(ctx, b, t)
+	if audit == "" {
+		s.writeBriefTesting(r, b, t)
+	}
 	if thread := strings.TrimSpace(r.URL.Query().Get("thread")); thread != "" {
 		writeBriefThread(b, t, thread)
 	}
@@ -87,7 +92,6 @@ func enteredStageAt(t *task.Task, events []task.WorkflowEvent) time.Time {
 	return t.CreatedAt
 }
 
-// Same rule as Dispatcher.ReturnLaneFor, read from the store.
 func (s *Server) writeBriefLane(ctx context.Context, b *strings.Builder, t *task.Task, reg stagepkg.Registry,
 	label func(task.Stage) string,
 ) {

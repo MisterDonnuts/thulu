@@ -1,0 +1,14 @@
+{
+  "audit": {
+    "deleted": "Deleted {path} from a project's knowledge",
+    "restored": "Restored {path} in a project's knowledge",
+    "updated": "Changed {path} in a project's knowledge"
+  },
+  "errors": {
+    "no_store": "project knowledge needs the content store, which this daemon has not opened"
+  },
+  "log": {
+    "delete_failed": "delete the knowledge of deleted project {project}",
+    "doc_skill": "turn project document {doc} into a skill for the run"
+  }
+}

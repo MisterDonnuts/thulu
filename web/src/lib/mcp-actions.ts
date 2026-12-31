@@ -64,12 +64,18 @@ export function upTone(c: { up: number; total: number }): "ok" | "danger" | "neu
 
 export function mcpColumns(): TableColumn[] {
   return [
-    { label: t("mcps.columns.name"), width: "shrink" },
+    { label: t("mcps.columns.name"), width: "shrink", strong: true },
     { label: t("mcps.columns.source"), width: "shrink" },
     { label: t("mcps.columns.endpoint"), width: "fill" },
     { label: t("mcps.columns.status"), width: "shrink" },
     { label: t("mcps.columns.health"), width: "shrink" },
-    { label: t("mcps.columns.uptime"), width: "shrink", mono: true, cls: "mcp-uptime" },
+    {
+      label: t("mcps.columns.uptime"),
+      width: "shrink",
+      mono: true,
+      quiet: true,
+      cls: "mcp-uptime",
+    },
     { label: t("mcps.columns.actions"), width: "shrink", hideLabel: true, cls: "actions-cell" },
   ];
 }

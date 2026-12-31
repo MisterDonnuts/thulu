@@ -284,8 +284,8 @@ describe("decision labels and tags", () => {
       t("lib.comments.kind.waiting"),
     );
     expect(kindTagHTML({ kind: "block" }, stageLabel)).toContain(t("lib.comments.kind.stopped"));
-    expect(kindTagHTML({ kind: "approval", pending: true }, stageLabel)).toContain("cm-tag-blk");
-    expect(kindTagHTML({ kind: "approval", resolved: true }, stageLabel)).toContain("cm-tag-ok");
+    expect(kindTagHTML({ kind: "approval", pending: true }, stageLabel)).toContain("tag-warn");
+    expect(kindTagHTML({ kind: "approval", resolved: true }, stageLabel)).toContain("tag-ok");
     expect(kindTagHTML({ kind: "approval" }, stageLabel)).toContain(
       t("lib.comments.kind.approval"),
     );
@@ -401,14 +401,13 @@ describe("avatars", () => {
 
   it("draws a person round with initials and an agent square in its colour", () => {
     const person = cmAvatarHTML("person", "You");
-    expect(person).toContain("cm-av");
     expect(person).toContain(">YO<");
     expect(person).not.toContain("avatar-square");
     const agent = cmAvatarHTML("agent", "thulu-evidence", "#27ae60");
     expect(agent).toContain("avatar-square");
     expect(agent).toContain(">EV<");
-    expect(agent).toContain("--av-bg:#27ae60");
-    expect(cmAvatarHTML("agent", "x-y", "url(evil)")).toContain(`--av-bg:${AGENT_GREY}`);
+    expect(agent).toContain("--avatar-color:#27ae60");
+    expect(cmAvatarHTML("agent", "x-y", "url(evil)")).toContain(`--avatar-color:${AGENT_GREY}`);
   });
 });
 

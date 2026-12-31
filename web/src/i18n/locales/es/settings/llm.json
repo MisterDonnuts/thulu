@@ -1,119 +1,178 @@
 {
-  "intro_html": "Cada motor tiene un <strong>perfil predeterminado</strong>: la clave, y opcionalmente el modelo, con que corren los agentes de ese motor. Agregá más perfiles cuando un agente necesite otro modelo, otra clave u otro endpoint, y elegilos por agente en la página de <a href=\"/agents/\">Agentes</a>. Las claves se guardan cifradas; sólo vuelve una pista enmascarada.",
-  "cross_html": "Las claves que usan las tools de los agentes (GitHub, AWS, Google Cloud) van en <a href=\"/credentials/\">Credenciales</a>.",
+  "cross": "Las claves de GitHub, AWS y otras herramientas van en {link}.",
+  "cross_link": "Credenciales",
+  "sections": {
+    "tests": "Pruebas",
+    "limits": "Límites"
+  },
   "engine": {
     "none": "No hay motores configurables.",
     "default_badge": "Predeterminado",
-    "default_label": "Predeterminado",
-    "others_label": "Otros perfiles",
-    "others_none": "Todavía ninguno. Agregá uno cuando un agente necesite otro modelo, otra clave u otro endpoint.",
-    "set_default_key": "Configurar clave predeterminada",
-    "fallback": "Motor predeterminado",
-    "fallback_title": "Los agentes que no eligen motor corren en este",
-    "new_profile": "Nuevo perfil"
+    "main": "Lo usan los agentes que no eligen otro motor",
+    "profiles": "Perfiles",
+    "empty": "Un perfil es la clave y el modelo con que corren los agentes.",
+    "add": "Agregar perfil",
+    "agents": {
+      "one": "{count} agente",
+      "other": "{count} agentes"
+    },
+    "agents_of": "Agentes que usan {name}",
+    "no_agents": "Sin agentes",
+    "last_used": "Último uso {when}",
+    "never_used": "Todavía no se usó",
+    "more": "Más acciones de {name}",
+    "loading": "Cargando motores",
+    "admin_only": "Sólo un admin ve los motores y sus perfiles.",
+    "read_only": "Sólo un admin puede cambiarlo."
+  },
+  "state": {
+    "ready": "Listo",
+    "none": "Sin configurar",
+    "no_default": "Sin perfil predeterminado",
+    "waiting": {
+      "one": "{count} agente sin poder correr",
+      "other": "{count} agentes sin poder correr"
+    },
+    "host": "Usa la credencial del host",
+    "key_rejected": "Clave rechazada",
+    "credential_rejected": "Credencial rechazada",
+    "key_unconfirmed": "Clave sin confirmar",
+    "troubles": {
+      "one": "{count} perfil con problemas",
+      "other": "{count} perfiles con problemas"
+    },
+    "updating": "Actualizando a {version}"
+  },
+  "trouble": {
+    "provider": "El proveedor",
+    "rejected": "{who} rechazó la clave (HTTP {status}). Editá el perfil y pegá otra.",
+    "rejected_when": "{who} rechazó la clave (HTTP {status}) {when}. Editá el perfil y pegá otra.",
+    "credential": "{who} rechazó la credencial (HTTP {status}).",
+    "credential_when": "{who} rechazó la credencial (HTTP {status}) {when}.",
+    "check_cloud": "Revisá las credenciales de nube con las que corre este perfil.",
+    "check_federation": "Revisá los ID del perfil y la regla de federación en la Claude Console."
+  },
+  "runs": {
+    "machine": "cuenta de {machine}",
+    "federation": "federación de identidad",
+    "key": "clave {hint}",
+    "effort": "esfuerzo {effort}"
+  },
+  "model": {
+    "engine_default": "{model}, el del motor",
+    "engine_choice": "El del motor",
+    "none": "el modelo del motor",
+    "other": "Otro…"
   },
   "modal": {
-    "new_title": "Nuevo perfil",
-    "create": "Crear perfil",
-    "engine_line": "Motor: {engine} · proveedor: {provider}"
+    "first_title": "Configurar {engine}",
+    "add_title": "Agregar perfil de {engine}"
+  },
+  "ways": {
+    "key": "Clave de API",
+    "key_hint": "La pegás una vez y queda cifrada",
+    "machine": "Sesión de una máquina",
+    "machine_hint": "Usa la cuenta que ya tiene abierta su CLI",
+    "cloud": "Bedrock o Vertex AI",
+    "cloud_hint": "Con la cuenta de AWS o Google Cloud",
+    "federation": "Federación de identidad",
+    "federation_hint": "Sin clave: token corto por corrida"
   },
   "labels": {
+    "way": "Cómo se conecta",
+    "more": "Más opciones",
     "name": "Nombre",
     "provider": "Proveedor",
-    "model": "Modelo",
-    "effort": "Esfuerzo",
-    "base_url": "URL base",
-    "auth_header": "Enviar la clave como",
+    "key": "Clave",
+    "replace_key": "Reemplazar la clave",
+    "machine": "Máquina",
+    "cloud": "Nube",
     "region": "Región",
     "project_id": "ID del proyecto",
-    "small_model": "Modelo chico",
     "aws_key_id": "Access key ID",
     "aws_secret": "Secret access key",
     "aws_session": "Session token",
+    "bedrock_key": "Clave de API de Bedrock",
     "gcp_sa": "JSON de la clave de la service account",
-    "clear_key": "Descartar la credencial guardada y usar la identidad de nube propia de esta instalación",
-    "org_id": "ID de la organización",
-    "credential": "Credencial",
-    "key": "Clave",
-    "bedrock_key": "Clave de API de Bedrock (opcional)",
-    "default_for_engine": "Predeterminado para este motor",
-    "default_for": "Predeterminado para {engine}",
-    "default_for_locked": "Predeterminado para {engine} (para cambiarlo, hacé predeterminado otro perfil)",
-    "fed_rule": "ID de la regla de federación",
+    "clear_key": "Descartar la credencial guardada y usar la identidad de nube de esta instalación",
+    "model": "Modelo",
+    "other_model": "ID del modelo",
+    "effort": "Esfuerzo",
+    "use_as_default": "Usarlo para los agentes que no eligen perfil",
+    "base_url": "URL base",
+    "auth_header": "Enviar la clave como",
+    "org_id": "ID de organización",
+    "small_model": "Modelo chico",
+    "fed_rule": "ID de la regla",
     "fed_service_account": "ID de la service account",
     "fed_org": "ID de organización",
     "fed_workspace": "ID del workspace",
     "fed_issuer": "la URL del emisor",
     "fed_subject": "el prefijo del subject",
-    "fed_jwks": "el JWKS",
-    "machine": "Máquina"
+    "fed_jwks": "el JWKS"
   },
   "placeholders": {
-    "name": "team-anthropic, gpt5-research, …",
-    "base_url": "https://litellm.internal",
-    "region": "us-east-1, us-east5, …",
-    "small_model": "El id que la nube le da al modelo rápido, p. ej. un inference profile de Bedrock",
-    "org_id": "org-…",
-    "cloud_key": "O un par de access keys arriba",
-    "fed_rule": "fdrl_…",
-    "fed_service_account": "svac_…",
-    "fed_org": "00000000-0000-0000-0000-000000000000",
-    "fed_workspace": "wrkspc_… (sólo para una regla con varios workspaces)"
-  },
-  "effort": {
-    "cli_default": "El de la CLI",
-    "low": "bajo",
-    "medium": "medio",
-    "high": "alto"
+    "name": "equipo-anthropic"
   },
   "auth_header": {
     "x_api_key": "Header x-api-key (predeterminado)",
     "bearer": "Authorization: Bearer"
   },
   "hints": {
-    "cloud_keep": "Dejá vacíos los campos de credencial para conservar la guardada.",
-    "cloud_identity": "Dejá vacíos los campos de credencial para usar la identidad de nube propia de esta instalación (IRSA, Workload Identity), si el operador lo permite.",
-    "federation": "Sin clave: cada corrida recibe un token de identidad que firma este daemon, y Anthropic lo cambia por un token de acceso corto según tu regla de federación. Copiá los IDs de la configuración de workload identity de la Claude Console.",
-    "federation_console": "En la Claude Console, registrá este daemon como emisor con esta URL, y en la regla filtrá por subject. Toda corrida de este workspace tiene un subject que empieza con el prefijo de abajo.",
-    "federation_jwks": "Si la Console no llega a este daemon, elegí la opción de JWKS inline y pegá este conjunto de claves. Volvé a pegarlo cuando el dueño de la instalación rote la clave de firma.",
-    "machine": "Las corridas con este perfil van a la máquina y usan la sesión de su CLI, así que el perfil no lleva key. La máquina tiene que estar conectada cuando arranca la corrida.",
-    "no_machines": "No hay máquinas registradas en este workspace. Agregá una en Configuración → Runners."
+    "keep_key": "Vacía, sigue la actual.",
+    "machine": "Tiene que estar conectada cuando arranca la corrida.",
+    "no_machines": "No hay máquinas registradas en este espacio. Agregá una en Configuración → Runners.",
+    "cloud_keep": "Con las credenciales vacías, siguen las guardadas.",
+    "cloud_identity": "Sin credenciales, usa la identidad de nube de esta instalación, si quien la opera lo permite.",
+    "gateway": "Para pasar por un gateway propio.",
+    "small_model": "El ID que la nube le da al modelo rápido, por ejemplo un inference profile de Bedrock.",
+    "bedrock_key": "En lugar del par de access keys.",
+    "fed_workspace": "Sólo para una regla con varios workspaces.",
+    "federation_console": "En la Claude Console, registrá esta instalación como emisor con esta URL, y en la regla filtrá por subject. Toda corrida de este espacio tiene un subject que empieza con el prefijo de abajo.",
+    "federation_jwks": "Si la Console no llega a esta instalación, elegí la opción de JWKS inline y pegá este conjunto de claves. Volvé a pegarlo cuando el dueño de la instalación rote la clave de firma."
   },
   "confirm": {
-    "make_default_title": "¿Hacer \"{name}\" el predeterminado de {engine}?",
+    "make_default_title": "¿Hacer {name} el predeterminado?",
     "make_default_switch": {
-      "one": "{count} agente sin perfil propio pasa a usar esta clave en su próxima corrida.",
-      "other": "{count} agentes sin perfil propio pasan a usar esta clave en su próxima corrida."
+      "one": "{count} agente sin perfil propio pasa a usarlo en su próxima corrida.",
+      "other": "{count} agentes sin perfil propio pasan a usarlo en su próxima corrida."
     },
-    "make_default_switch_model": {
-      "one": "{count} agente sin perfil propio pasa a usar esta clave y este modelo en su próxima corrida.",
-      "other": "{count} agentes sin perfil propio pasan a usar esta clave y este modelo en su próxima corrida."
-    },
-    "make_default_none": "Los agentes de este motor sin perfil propio van a correr con este.",
-    "delete_title": "¿Eliminar el perfil \"{name}\"?",
+    "make_default_none": "Los agentes de este motor sin perfil propio van a correr con él.",
+    "delete_title": "¿Eliminar {name}?",
+    "delete_button": "Eliminar perfil",
+    "delete_other": "La clave se elimina con él.",
+    "delete_machine": "La sesión de la máquina queda como está.",
     "delete_default": "Los agentes de {engine} sin perfil propio vuelven a la credencial del host.",
-    "delete_default_blocked": "Los agentes de {engine} sin perfil propio no van a arrancar hasta que cargues otra clave.",
-    "delete_other": "La clave se elimina con él."
+    "delete_default_blocked": {
+      "one": "El agente que lo usa no va a arrancar hasta que configures otro.",
+      "other": "Los {count} agentes que lo usan no van a arrancar hasta que configures otro."
+    },
+    "delete_default_unused": "{engine} queda sin perfil predeterminado."
   },
   "toasts": {
-    "now_default": "\"{name}\" ahora es el predeterminado de {engine}",
+    "now_default": "{name} ahora es el predeterminado",
     "deleted": "Perfil eliminado",
-    "saved": "Perfil \"{name}\" guardado",
-    "created": "Perfil \"{name}\" creado",
-    "key_valid": "El proveedor aceptó la clave de \"{name}\"",
-    "key_invalid": "El proveedor rechazó la clave de \"{name}\": revisala antes de la próxima corrida",
-    "key_unreachable": "No se pudo contactar al proveedor para verificar la clave de \"{name}\". Probá Volver a verificar más tarde"
+    "saved": "Guardado: {name}",
+    "created": "{name} quedó listo",
+    "key_valid": "El proveedor aceptó la clave de {name}",
+    "key_invalid": "El proveedor rechazó la clave de {name}",
+    "key_unreachable": "El proveedor no respondió y la clave de {name} quedó sin confirmar. Verificala de nuevo más tarde."
   },
   "errors": {
     "load_failed": "No se pudieron cargar los motores.",
-    "default_failed": "No se pudo cambiar el predeterminado",
-    "profile_in_use": "\"{name}\" lo usan {agents}. Pasá esos agentes a otro perfil primero.",
-    "delete_failed": "No se pudo eliminar el perfil",
+    "jev_failed": "No se pudo cargar la configuración de Jev.",
+    "limits_failed": "No se pudieron cargar los límites.",
+    "no_answer": "El daemon no respondió.",
+    "profile_in_use": "A {name} lo usan {agents}. Pasá esos agentes a otro perfil primero.",
     "save_failed": "No se pudo guardar el perfil",
     "check_failed": "No se pudo verificar la clave",
-    "federation_unavailable": "No pude traer los datos del emisor desde el daemon."
+    "federation_unavailable": "No se pudieron cargar los datos del emisor."
   },
   "buttons": {
-    "recheck": "Volver a verificar"
+    "configure": "Configurar",
+    "add": "Agregar",
+    "recheck": "Verificar la clave",
+    "make_default": "Hacer predeterminado",
+    "retry": "Reintentar"
   }
 }

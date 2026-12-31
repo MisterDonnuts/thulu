@@ -96,6 +96,18 @@ describe("Panel.astro and panelHTML()", () => {
         footHTML: "<span>a</span><span>b</span>",
       },
     },
+    {
+      name: "a sticky foot with a hook",
+      ts: {
+        title: "Checkout",
+        body: "x",
+        foot: "Approve",
+        footSticky: true,
+        raised: true,
+        footAttrs: { "data-foot": "" },
+      },
+    },
+    { name: "an empty foot for a script", ts: { body: "x", footAttrs: { "data-foot": "" } } },
   ];
   for (const c of cases) {
     it(c.name, async () => {
@@ -260,8 +272,26 @@ describe("Crumbs.astro and crumbsHTML()", () => {
 });
 
 describe("PageHead.astro and pageHeadHTML()", () => {
+  it("refuses a hero that is something else too", () => {
+    expect(() => pageHeadHTML({ title: "x", hero: true, bar: true })).toThrow(/hero/);
+  });
+
   const cases: Array<{ name: string; ts: PageHeadOptions }> = [
+    {
+      name: "a title a script can focus",
+      ts: { title: "Checkout", titleAttrs: { tabindex: "-1", "data-t": "" } },
+    },
     { name: "a title alone", ts: { title: "Settings" } },
+    { name: "a hero", ts: { title: "What do we test?", subtitle: "From TC-1", hero: true } },
+    {
+      name: "a bar whose way back is a button",
+      ts: {
+        title: "Checkout",
+        bar: true,
+        back: { label: "Tests", attrs: { "data-close": "" } },
+        statusHTML: "<span>Staging</span>",
+      },
+    },
     {
       name: "subtitle with a cap, actions, flush and a title id",
       ts: {
@@ -270,7 +300,17 @@ describe("PageHead.astro and pageHeadHTML()", () => {
         subtitle: "Last <30> days",
         subMax: 720,
         flush: true,
+        line: true,
         actionsHTML: buttonHTML({ label: "Refresh", icon: "refresh" }),
+      },
+    },
+    {
+      name: "a title renamed in place",
+      ts: {
+        title: "Main board",
+        titleId: "board-title",
+        titleEdit: { placeholder: "Tasks", hint: "Click to rename" },
+        subHTML: "<strong>3</strong> open",
       },
     },
     {

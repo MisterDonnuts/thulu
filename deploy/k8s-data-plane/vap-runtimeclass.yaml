@@ -1,6 +1,3 @@
-# pods/ephemeralcontainers is matched because `kubectl debug` adds containers through it. The
-# tenant-*/octopus-sandboxes name match
-# covers namespaces that lost the label; both names are the ones the daemon uses.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -13,8 +10,6 @@ spec:
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
         resources: ["pods", "pods/ephemeralcontainers"]
-  # matchConditions cannot see namespaceObject, so the scope test lives here; every validation must
-  # start with `!variables.inScope ||`.
   variables:
     - name: inScope
       expression: >-

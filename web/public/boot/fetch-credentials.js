@@ -1,6 +1,3 @@
-// Must run before deferred module scripts, or bootstrap fetches fire before daemonFetch wraps fetch
-// and 401 without the cookie. Mirrors daemonFetch in lib/daemon-fetch.ts; a file because the CSP
-// refuses inline script.
 (function () {
   var orig = window.fetch.bind(window);
   function readCookie(name) {
@@ -12,8 +9,6 @@
     }
     return null;
   }
-  // Same rule as apiBase()/isDaemonURL() in lib/auth.ts: only the Astro dev server (:4321) talks
-  // to the daemon on :8585; on any other port the daemon serves the page itself.
   var daemonOrigin = (function () {
     var l = window.location;
     if (l.port !== "4321") return l.origin;
@@ -41,9 +36,7 @@
           }
         }
       }
-    } catch (e) {
-      /* fall through to an uncredentialed fetch */
-    }
+    } catch (e) {}
     return orig(input, init);
   };
 })();

@@ -42,7 +42,6 @@ type Manager struct {
 	execs  execTracker
 	dead   deadSuspects
 
-	// initMu cannot be taskMu: every launch step is an Exec, and Exec takes taskMu itself.
 	inits               initRegistry
 	initMu              syncx.KeyedMutex
 	meter               cacheMeter
@@ -113,8 +112,6 @@ func (m *Manager) Acquire(ctx context.Context, taskID, stage string, opts Acquir
 	mu.Lock()
 	defer mu.Unlock()
 
-	// Retries when an existing row points to a vanished container; recursing instead would deadlock on
-	// the per-task mutex.
 	for attempt := 0; attempt < 3; attempt++ {
 		qres, err := m.queue.Acquire(ctx, taskID, stage)
 		if err != nil {
@@ -231,8 +228,7 @@ type AcquireDockerOpts struct {
 	WorkspaceID   string
 	WorkspacePath string
 	ProjectsPaths map[string]string
-	// Only a prewarm may set this: snapshots must come from the default branch, never from a task's
-	// branch.
+	// Only a prewarm may set this: a task branch must never write the shared snapshots.
 	SnapshotsWritable bool
 }
 
@@ -244,8 +240,6 @@ func (m *Manager) MountsHostPaths() bool {
 }
 
 func (m *Manager) Exec(ctx context.Context, taskID, stage string, dockerOpts AcquireDockerOpts, exec ExecOpts) (*ExecResult, *AcquireResult, error) {
-	// Mark busy before Acquire so the idle sweep can't evict between handing back the container and the
-	// command starting.
 	m.execs.begin(taskID)
 	defer m.execs.end(taskID)
 	ar, err := m.Acquire(ctx, taskID, stage, dockerOpts)

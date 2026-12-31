@@ -10,7 +10,6 @@ export interface Brief {
   sections: BriefSection[];
 }
 
-// Must match slugifySection in lib/markdown.ts and task.SlugifySection.
 function slugify(title: string): string {
   return title
     .trim()
@@ -157,8 +156,6 @@ export function sectionAuthors(
 const OPEN_MD_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*(?:md|markdown)[ \t]*$/i;
 const CLOSE_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
-// Mirrors task.UnwrapMarkdownFence for tasks stored before the daemon applied it. wrapped=true
-// means the shown text differs from the stored text, so checklist clicks must stay off.
 export function unwrapMarkdownFence(body: string): { text: string; wrapped: boolean } {
   const lines = body.replace(/\r\n/g, "\n").split("\n");
   let first = 0;

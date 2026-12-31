@@ -40,25 +40,11 @@ const cols = inboxColumns();
   </main>
 
   <style is:global>
-    .inbox-task {
-      color: var(--fg);
-      text-decoration: none;
-      font-weight: 500;
-    }
-    .inbox-task:hover {
-      color: var(--accent);
-    }
     .inbox-kind {
       margin-right: var(--s-2);
     }
     .inbox-what {
-      font-size: var(--t-sm);
-      color: var(--fg-2);
-      margin-top: 2px;
-    }
-    .inbox-when {
-      font-size: var(--t-xs);
-      color: var(--fg-3);
+      margin-top: var(--s-1);
     }
     .inbox-acts {
       margin-top: var(--s-1);
@@ -136,7 +122,7 @@ const cols = inboxColumns();
           loaded = true;
         } catch (err) {
           showError(err);
-          throw err; // rethrown so the poller backs off
+          throw err;
         }
       }
 

@@ -10,8 +10,6 @@ import (
 
 const defaultStreamRecheck = 30 * time.Second
 
-// A DB error on a session check passes (next tick re-asks), as in the JWT middleware; a failed key
-// lookup is indistinguishable from revocation, so it closes.
 func (s *Server) streamCredentialCheck(r *http.Request) func(context.Context) bool {
 	if s.authStore == nil {
 		return func(context.Context) bool { return true }

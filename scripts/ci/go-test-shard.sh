@@ -6,8 +6,6 @@ API_DIR=internal/api
 API_SHARDS=2
 MODULE=github.com/MisterDonnuts/thulu
 TEST_FLAGS=(-race -timeout 1200s -covermode=atomic)
-# -parallel 4 keeps the per-test pools (10 connections each) under Postgres's max_connections of
-# 100.
 API_PARALLEL=(-parallel 4)
 
 die() {
@@ -21,8 +19,6 @@ shards() {
 	echo rest
 }
 
-# Mirrors go test's top-level name rule (char after Test/Example/Fuzz must not be lowercase). -u:
-# internal and external test packages may share a name.
 api_tests() {
 	local files=("$API_DIR"/*_test.go)
 	[ -e "${files[0]}" ] || die "no test files in $API_DIR"
@@ -113,8 +109,6 @@ run() {
 	esac
 }
 
-# cover's parser rejects a second mode line and sums duplicate blocks, so the merge is one mode line
-# plus every body. Raising API_SHARDS needs the shard added to the workflow matrix too.
 merge() {
 	local out=coverage.out s f
 	while IFS= read -r s; do

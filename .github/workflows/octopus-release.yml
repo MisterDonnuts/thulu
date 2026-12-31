@@ -11,23 +11,16 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-# arm64 is published because amd64 images on Apple Silicon need Rosetta: under
-# QEMU, which Docker falls back to, Claude Code crashes or hangs.
-# internal/initwizard/execute.go keeps the same list.
 env:
   IMAGE_PLATFORMS: linux/amd64,linux/arm64
 
-# install.sh and the Kyverno policy verify the keyless identity octopus-release.yml@refs/tags/v*;
-# moving signing to another file breaks them.
 jobs:
-  # Nothing is signed, tagged or published before this job passes; the builds run alongside only
-  # because they push untagged digests and upload artifacts.
   ci-gate:
     name: CI passed on the tagged commit
     runs-on: ubuntu-latest
     permissions:
       actions: read
-      contents: read   # the commits API, to compare trees
+      contents: read
     timeout-minutes: 70
     steps:
       - name: Wait for octopus-ci.yml on ${{ github.sha }}
@@ -35,7 +28,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
-          # Must match the compat step name in octopus-ci.yml.
           COMPAT_STEP: prev → HEAD → prev → HEAD
         run: |
           deadline=$(( $(date +%s) + 60*60 ))
@@ -44,12 +36,9 @@ jobs:
           want_tree=""
           declare -A rejected=()
 
-          # A failed lookup rejects that run for good: falling back to the push run is slower but
-          # never wrong, and avoids a retry storm on the API rate limit.
           find_pr_run() {
             local list id head tree compat
             accepted=""
-            # Filter by event in jq: with event=pull_request the API can return old runs, not the newest.
             if ! list=$(gh api "repos/$REPO/actions/workflows/octopus-ci.yml/runs?status=success&per_page=50" \
               --jq '.workflow_runs[] | select(.event == "pull_request" and .status == "completed" and .conclusion == "success") | "\(.id) \(.head_sha)"'); then
               echo "::warning::could not list pull_request CI runs; retrying"
@@ -122,14 +111,12 @@ jobs:
             sleep 30
           done
 
-  # Image jobs get no id-token on purpose: before ci-gate they can only push untagged, unsigned
-  # digests.
   image-base:
     name: Image octopus-agent-base
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write      # push to ghcr.io (by digest)
+      packages: write
     outputs:
       ref: ${{ steps.image.outputs.image }}@${{ steps.image.outputs.digest }}
     steps:
@@ -146,7 +133,6 @@ jobs:
           platforms: ${{ env.IMAGE_PLATFORMS }}
           sign: "false"
 
-  # Same list as RELEASE_IMAGES in the Makefile and as sign-images below; change all three together.
   images:
     name: Image ${{ matrix.name }}
     needs: image-base
@@ -216,8 +202,6 @@ jobs:
           build-args: ${{ matrix.build-args || '' }}
           sign: "false"
 
-  # Builds before ci-gate because workflow artifacts are unreachable outside this run; only the
-  # release job publishes them, after the gate.
   build-binaries:
     name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
     runs-on: ubuntu-latest
@@ -242,10 +226,8 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
-          cache: false   # never restore what a branch or preview build wrote
+          cache: false
 
-      # -tags hostcli must match HOST_TAGS in the Makefile.
-      # Keep the bare binary next to the .tar.gz: `thulu update` and install.sh fetch it by name.
       - name: Build
         env:
           GOOS: ${{ matrix.goos }}
@@ -262,8 +244,6 @@ jobs:
           cd dist
           sha256sum "${BINARY}" > "${BINARY}.sha256"
 
-          # install.sh extracts the member named `octopus`; root ownership keeps the runner's uid
-          # out.
           staging="${RUNNER_TEMP}/archive"
           mkdir -p "$staging"
           cp "${BINARY}" "$staging/octopus"
@@ -292,7 +272,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-      id-token: write      # keyless cosign signature
+      id-token: write
     outputs:
       ref: ${{ steps.push.outputs.ref }}
       digest: ${{ steps.push.outputs.digest }}
@@ -321,8 +301,6 @@ jobs:
             echo "digest=$(cat dist/chart.digest)"
           } >> "$GITHUB_OUTPUT"
 
-      # Helm keeps the login from `make chart-push` to itself; cosign reads the Docker config and
-      # gets a 401 without this.
       - name: Log in to GitHub Container Registry
         env:
           GH_TOKEN: ${{ github.token }}
@@ -335,16 +313,15 @@ jobs:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: cosign sign --yes "${REF#oci://}@${DIGEST}"
 
-  # Same image list as the image jobs; tag-images refuses to tag an image this job did not sign.
   sign-images:
     name: Sign ${{ matrix.name }}
     needs: [ci-gate, image-base, images]
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write      # cosign pushes the signature and attestation next to the image
-      id-token: write      # keyless cosign signing + provenance (OIDC)
-      attestations: write  # GitHub artifact attestation (provenance)
+      packages: write
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -409,7 +386,7 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
-          cache: false   # never restore what a branch or preview build wrote
+          cache: false
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -423,7 +400,6 @@ jobs:
           path: dist/
           merge-multiple: true
 
-      # Same postgres/caddy tags as deploy/docker-compose.yml.
       - name: Build manifest
         env:
           CHART_REF: ${{ needs.chart.outputs.ref }}
@@ -453,9 +429,6 @@ jobs:
             dist/octopus-release.json
             dist/octopus_*_deploy.tar.gz
 
-  # The AWS role trusts only the `release` environment, which admits only v* tags, so no branch or
-  # PR can reach the key.
-  # After sign-images: both write the same sha256-<digest>.sig next to each image.
   sign:
     name: Sign with the release key
     needs: [manifest, sign-images]
@@ -463,8 +436,8 @@ jobs:
     environment: release
     permissions:
       contents: read
-      packages: write      # cosign pushes the signature next to each image
-      id-token: write      # OIDC → the AWS role, and the keyless bundle
+      packages: write
+      id-token: write
     env:
       KEY: awskms:///alias/octopus-release-signing
       AWS_REGION: us-east-1
@@ -476,7 +449,7 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
-          cache: false   # never restore what a branch or preview build wrote
+          cache: false
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -489,7 +462,6 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          # A secret, not a variable: the log prints a step's inputs, and the ARN holds the account id.
           role-to-assume: ${{ secrets.AWS_RELEASE_ROLE_ARN }}
           role-session-name: octopus-release-${{ github.run_id }}
           aws-region: us-east-1
@@ -534,7 +506,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write      # write the tags
+      packages: write
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -555,8 +527,6 @@ jobs:
         with:
           cosign-release: v2.6.5
 
-      # --prefer-index=false: otherwise imagetools wraps the manifest in a new index whose digest
-      # nobody signed.
       - name: Point the version tags at the signed digests
         env:
           REPO: ${{ github.repository }}
@@ -596,9 +566,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [ci-gate, build-binaries, sign-images, sign, tag-images]
     permissions:
-      contents: write      # create the release
-      id-token: write      # keyless cosign signature over the checksums
-      attestations: write  # provenance for the binaries
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -631,7 +601,6 @@ jobs:
           awk "/^## \[${VERSION}\]/{found=1; next} found && /^## \[/{exit} found{print}" CHANGELOG.md > release-notes.md
           test -s release-notes.md || { echo "::error::CHANGELOG.md has no entry for ${VERSION}"; exit 1; }
 
-      # Source-tree SBOM, with the same syft version the Makefile pins.
       - name: Generate source SBOM (SPDX JSON)
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
@@ -642,9 +611,6 @@ jobs:
           upload-artifact: false
           upload-release-assets: false
 
-      # One checksums file over every binary and archive, signed keylessly.
-      # install.sh verifies this signature (identity: this workflow at a v* tag),
-      # then the line of the file it downloads.
       - name: Checksums + signature
         id: sums
         run: |
@@ -660,7 +626,6 @@ jobs:
           cosign sign-blob --yes --bundle "${SUMS}.sigstore.json" "$SUMS"
           echo "path=dist/${SUMS}" >> "$GITHUB_OUTPUT"
 
-      # See the image jobs: non-blocking where GitHub offers no attestations.
       - name: Attest build provenance (binaries)
         id: provenance
         continue-on-error: true
@@ -680,8 +645,6 @@ jobs:
             dist/octopus-release.json.sigstore.json
             dist/*.spdx.json
             install.sh
-          # A draft until every asset is up: with immutable releases a published release takes no
-          # more uploads.
           draft: true
           prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-alpha') }}
 

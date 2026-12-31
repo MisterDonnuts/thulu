@@ -4,18 +4,17 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
 
-// Vitest hands a CSS import over empty, so the stylesheet is read from disk.
 const css = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), "..", "src", "styles", "activity.css"),
+  join(dirname(fileURLToPath(import.meta.url)), "..", "src", "styles", "primitives", "comment.css"),
   "utf8",
 );
 
 function thread(typing) {
-  document.body.innerHTML = `<div class="activity"><article class="cm cm-thread">
-    <div class="act-c">root</div>
-    <div class="cm-replies is-empty"><div class="typing-row thread-typing" data-thread-typing="r1">${typing}</div></div>
-  </article></div>`;
-  return document.querySelector(".cm-replies");
+  document.body.innerHTML = `<article class="card comment comment-boxed">
+    <div class="comment-body">root</div>
+    <div class="comment-replies"><div data-thread-typing="r1">${typing}</div></div>
+  </article>`;
+  return document.querySelector(".comment-replies");
 }
 
 describe("a thread with no replies", () => {
@@ -28,7 +27,7 @@ describe("a thread with no replies", () => {
   });
 
   it("shows the agent answering it", () => {
-    const line = `<div class="act-c act-typing-line"><span class="typing-who"><strong>dev</strong> is replying…</span></div>`;
+    const line = `<div class="typing"><strong>dev</strong> is replying…</div>`;
     expect(getComputedStyle(thread(line)).display).not.toBe("none");
   });
 });

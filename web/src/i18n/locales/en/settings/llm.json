@@ -1,119 +1,178 @@
 {
-  "intro_html": "Each engine has one <strong>default profile</strong>: the key, and optionally the model, that agents on that engine run with. Add more profiles when an agent needs another model, key or endpoint, and pick them per agent on the <a href=\"/agents/\">Agents</a> page. Keys are encrypted at rest; only a masked hint comes back.",
-  "cross_html": "Keys the agents' tools use (GitHub, AWS, Google Cloud) go in <a href=\"/credentials/\">Credentials</a>.",
+  "cross": "The keys for GitHub, AWS and other tools go in {link}.",
+  "cross_link": "Credentials",
+  "sections": {
+    "tests": "Tests",
+    "limits": "Limits"
+  },
   "engine": {
     "none": "No configurable engines.",
     "default_badge": "Default",
-    "default_label": "Default",
-    "others_label": "Other profiles",
-    "others_none": "None yet. Add one when an agent needs a different model, key or endpoint.",
-    "set_default_key": "Set default key",
-    "fallback": "Default engine",
-    "fallback_title": "Agents that do not pick an engine run on this one",
-    "new_profile": "New profile"
+    "main": "Agents that pick no other engine use it",
+    "profiles": "Profiles",
+    "empty": "A profile is the key and the model agents run with.",
+    "add": "Add profile",
+    "agents": {
+      "one": "{count} agent",
+      "other": "{count} agents"
+    },
+    "agents_of": "Agents that use {name}",
+    "no_agents": "No agents",
+    "last_used": "Last used {when}",
+    "never_used": "Not used yet",
+    "more": "More actions for {name}",
+    "loading": "Loading engines",
+    "admin_only": "Only an admin sees the engines and their profiles.",
+    "read_only": "Only an admin can change it."
+  },
+  "state": {
+    "ready": "Ready",
+    "none": "Not set up",
+    "no_default": "No default profile",
+    "waiting": {
+      "one": "{count} agent can't run",
+      "other": "{count} agents can't run"
+    },
+    "host": "Uses the host's credential",
+    "key_rejected": "Key rejected",
+    "credential_rejected": "Credential rejected",
+    "key_unconfirmed": "Key not confirmed",
+    "troubles": {
+      "one": "{count} profile with problems",
+      "other": "{count} profiles with problems"
+    },
+    "updating": "Updating to {version}"
+  },
+  "trouble": {
+    "provider": "The provider",
+    "rejected": "{who} rejected the key (HTTP {status}). Edit the profile and paste another.",
+    "rejected_when": "{who} rejected the key (HTTP {status}) {when}. Edit the profile and paste another.",
+    "credential": "{who} rejected the credential (HTTP {status}).",
+    "credential_when": "{who} rejected the credential (HTTP {status}) {when}.",
+    "check_cloud": "Check the cloud credentials this profile runs with.",
+    "check_federation": "Check the profile's IDs and the federation rule in the Claude Console."
+  },
+  "runs": {
+    "machine": "account on {machine}",
+    "federation": "identity federation",
+    "key": "key {hint}",
+    "effort": "{effort} effort"
+  },
+  "model": {
+    "engine_default": "{model}, the engine's own",
+    "engine_choice": "The engine's own",
+    "none": "the engine's own model",
+    "other": "Other…"
   },
   "modal": {
-    "new_title": "New profile",
-    "create": "Create profile",
-    "engine_line": "Engine: {engine} · provider: {provider}"
+    "first_title": "Set up {engine}",
+    "add_title": "Add a {engine} profile"
+  },
+  "ways": {
+    "key": "API key",
+    "key_hint": "You paste it once and it is stored encrypted",
+    "machine": "A machine's sign-in",
+    "machine_hint": "Uses the account its CLI is already signed in to",
+    "cloud": "Bedrock or Vertex AI",
+    "cloud_hint": "With your AWS or Google Cloud account",
+    "federation": "Identity federation",
+    "federation_hint": "No key: a short-lived token per run"
   },
   "labels": {
+    "way": "How it connects",
+    "more": "More options",
     "name": "Name",
     "provider": "Provider",
-    "model": "Model",
-    "effort": "Effort",
-    "base_url": "Base URL",
-    "auth_header": "Send the key as",
+    "key": "Key",
+    "replace_key": "Replace the key",
+    "machine": "Machine",
+    "cloud": "Cloud",
     "region": "Region",
     "project_id": "Project ID",
-    "small_model": "Small model",
     "aws_key_id": "Access key ID",
     "aws_secret": "Secret access key",
     "aws_session": "Session token",
+    "bedrock_key": "Bedrock API key",
     "gcp_sa": "Service account key JSON",
-    "clear_key": "Drop the stored credential and use this install's own cloud identity",
-    "org_id": "Org ID",
-    "credential": "Credential",
-    "key": "Key",
-    "bedrock_key": "Bedrock API key (optional)",
-    "default_for_engine": "Default for this engine",
-    "default_for": "Default for {engine}",
-    "default_for_locked": "Default for {engine} (make another profile the default to change it)",
-    "fed_rule": "Federation rule ID",
+    "clear_key": "Drop the stored credential and use this install's cloud identity",
+    "model": "Model",
+    "other_model": "Model ID",
+    "effort": "Effort",
+    "use_as_default": "Use it for agents that pick no profile",
+    "base_url": "Base URL",
+    "auth_header": "Send the key as",
+    "org_id": "Organization ID",
+    "small_model": "Small model",
+    "fed_rule": "Rule ID",
     "fed_service_account": "Service account ID",
     "fed_org": "Organization ID",
     "fed_workspace": "Workspace ID",
     "fed_issuer": "the issuer URL",
     "fed_subject": "the subject prefix",
-    "fed_jwks": "the JWKS",
-    "machine": "Machine"
+    "fed_jwks": "the JWKS"
   },
   "placeholders": {
-    "name": "team-anthropic, gpt5-research, …",
-    "base_url": "https://litellm.internal",
-    "region": "us-east-1, us-east5, …",
-    "small_model": "The cloud's id for the fast model, e.g. a Bedrock inference profile",
-    "org_id": "org-…",
-    "cloud_key": "Or an access key pair above",
-    "fed_rule": "fdrl_…",
-    "fed_service_account": "svac_…",
-    "fed_org": "00000000-0000-0000-0000-000000000000",
-    "fed_workspace": "wrkspc_… (only for a rule on several workspaces)"
-  },
-  "effort": {
-    "cli_default": "CLI default",
-    "low": "low",
-    "medium": "medium",
-    "high": "high"
+    "name": "team-anthropic"
   },
   "auth_header": {
     "x_api_key": "x-api-key header (default)",
     "bearer": "Authorization: Bearer"
   },
   "hints": {
-    "cloud_keep": "Leave the credential fields empty to keep the stored one.",
-    "cloud_identity": "Leave the credential fields empty to use this install's own cloud identity (IRSA, Workload Identity), if the operator allows it.",
-    "federation": "No key: every run gets an identity token this daemon signs, and Anthropic exchanges it for a short-lived access token under your federation rule. Copy the IDs from the workload identity settings of the Claude Console.",
-    "federation_console": "In the Claude Console, register this daemon as an issuer with this URL, and match the subject in the rule. Every run of this workspace has a subject that starts with the prefix below.",
-    "federation_jwks": "If the Console cannot reach this daemon, pick the inline JWKS option and paste this key set. Paste it again after the installation owner rotates the signing key.",
-    "machine": "Runs on this profile go to the machine and use the login of its CLI, so the profile holds no key. The machine has to be connected when a run starts.",
-    "no_machines": "No machine registered in this workspace. Add one in Settings → Runners."
+    "keep_key": "Leave it empty to keep the current one.",
+    "machine": "It has to be connected when the run starts.",
+    "no_machines": "No machine is registered in this workspace. Add one in Settings → Runners.",
+    "cloud_keep": "Leave the credentials empty to keep the stored ones.",
+    "cloud_identity": "Without credentials, it uses this install's cloud identity, if whoever runs the install allows it.",
+    "gateway": "To go through a gateway of your own.",
+    "small_model": "The cloud's ID for the fast model, such as a Bedrock inference profile.",
+    "bedrock_key": "Instead of the access key pair.",
+    "fed_workspace": "Only for a rule that covers several workspaces.",
+    "federation_console": "In the Claude Console, register this install as an issuer with this URL, and match the subject in the rule. Every run of this workspace has a subject that starts with the prefix below.",
+    "federation_jwks": "If the Console cannot reach this install, pick the inline JWKS option and paste this key set. Paste it again after the installation owner rotates the signing key."
   },
   "confirm": {
-    "make_default_title": "Make \"{name}\" the default for {engine}?",
+    "make_default_title": "Make {name} the default?",
     "make_default_switch": {
-      "one": "{count} agent without a profile of their own switch to this key on their next run.",
-      "other": "{count} agents without a profile of their own switch to this key on their next run."
-    },
-    "make_default_switch_model": {
-      "one": "{count} agent without a profile of their own switch to this key and model on their next run.",
-      "other": "{count} agents without a profile of their own switch to this key and model on their next run."
+      "one": "{count} agent without a profile of its own switches to it on its next run.",
+      "other": "{count} agents without a profile of their own switch to it on their next run."
     },
     "make_default_none": "Agents on this engine without a profile of their own will run with it.",
-    "delete_title": "Delete profile \"{name}\"?",
-    "delete_default": "Agents on {engine} without a profile of their own fall back to the host credential.",
-    "delete_default_blocked": "Agents on {engine} without a profile of their own will not start until you add another key.",
-    "delete_other": "The key is deleted with it."
+    "delete_title": "Delete {name}?",
+    "delete_button": "Delete profile",
+    "delete_other": "The key is deleted with it.",
+    "delete_machine": "The sign-in on the machine stays as it is.",
+    "delete_default": "Agents on {engine} without a profile of their own go back to the host's credential.",
+    "delete_default_blocked": {
+      "one": "The agent that uses it won't start until you set up another.",
+      "other": "The {count} agents that use it won't start until you set up another."
+    },
+    "delete_default_unused": "{engine} is left without a default profile."
   },
   "toasts": {
-    "now_default": "\"{name}\" is now the default for {engine}",
+    "now_default": "{name} is now the default",
     "deleted": "Profile deleted",
-    "saved": "Profile \"{name}\" saved",
-    "created": "Profile \"{name}\" created",
-    "key_valid": "The provider accepted the key of \"{name}\"",
-    "key_invalid": "The provider rejected the key of \"{name}\": check it before the next run",
-    "key_unreachable": "Could not reach the provider to check the key of \"{name}\". Try Re-check later"
+    "saved": "Saved: {name}",
+    "created": "{name} is ready",
+    "key_valid": "The provider accepted the key of {name}",
+    "key_invalid": "The provider rejected the key of {name}",
+    "key_unreachable": "The provider did not answer, so the key of {name} is not confirmed. Check it again later."
   },
   "errors": {
-    "load_failed": "Could not load engines.",
-    "default_failed": "Failed to change the default",
-    "profile_in_use": "\"{name}\" is used by {agents}. Move those agents to another profile first.",
-    "delete_failed": "Failed to delete the profile",
-    "save_failed": "Failed to save the profile",
-    "check_failed": "Could not check the key",
-    "federation_unavailable": "Could not load the issuer details from the daemon."
+    "load_failed": "The engines could not be loaded.",
+    "jev_failed": "Jev's settings could not be loaded.",
+    "limits_failed": "The limits could not be loaded.",
+    "no_answer": "The daemon did not answer.",
+    "profile_in_use": "{name} is used by {agents}. Move those agents to another profile first.",
+    "save_failed": "The profile could not be saved",
+    "check_failed": "The key could not be checked",
+    "federation_unavailable": "The issuer details could not be loaded."
   },
   "buttons": {
-    "recheck": "Re-check"
+    "configure": "Set up",
+    "add": "Add",
+    "recheck": "Check the key",
+    "make_default": "Make default",
+    "retry": "Try again"
   }
 }

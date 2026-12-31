@@ -70,7 +70,6 @@ export function costHTML(
   return `${amount} <span class="unpriced" title="${esc(c.noteTitle)}">${esc(c.note)}</span>`;
 }
 
-// toLocaleString, not toFixed: toFixed always writes a point, whatever the locale.
 export function fmtDecimal(n: number, digits: number, loc: string = locale): string {
   return (n || 0).toLocaleString(loc, {
     minimumFractionDigits: digits,

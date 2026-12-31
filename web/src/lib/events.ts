@@ -1,6 +1,3 @@
-// One EventSource per tab: HTTP/1.1 allows 6 connections per host across tabs and each SSE stream
-// holds one. Nothing is replayed across a reconnect, so consumers resync over REST in onReconnect.
-
 import { t } from "../i18n";
 import { ApiError, api } from "./api";
 import { apiBase } from "./auth";
@@ -16,9 +13,6 @@ export const FRAME_ERROR = "error";
 export const FRAME_TRUNCATED = "truncated";
 export const FRAME_WAITING = "waiting";
 
-// A reconnect restarts the server source, which replays a log run from its start; consumers must
-// clear on reset.
-// Dispatched synchronously before the new EventSource exists, so no new frame can precede it.
 export const FRAME_RESET = "reset";
 
 export type ChannelStatus = "live" | "connecting" | "down";
@@ -50,7 +44,6 @@ interface TopicHistory {
   truncated: boolean;
 }
 
-// Mirrors the server's per-source replay caps.
 const HISTORY_MAX_FRAMES = 20000;
 const HISTORY_MAX_CHARS = 8 * 1024 * 1024;
 
@@ -58,8 +51,6 @@ export class EventChannel {
   private es: EventSource | null = null;
   private streamId = "";
   private handlers = new Map<string, Set<Handler>>();
-  // The server replays a source once per connection and the tab shares one, so a second panel on a
-  // run would get nothing without this buffer.
   private history = new Map<string, TopicHistory>();
   private noReplay = new Set<string>();
   private serverTopics = new Set<string>();
@@ -103,8 +94,6 @@ export class EventChannel {
     return () => this.statusCbs.delete(cb);
   }
 
-  // Microtask so the caller finishes wiring first; network frames arrive as tasks, so none can
-  // overtake the replay.
   private replayTo(topic: string, handler: Handler) {
     const hist = this.history.get(topic);
     if (!hist) return;
@@ -192,17 +181,12 @@ export class EventChannel {
     if (!streamId) return;
     this.streamId = streamId;
     this.retryDelay = RETRY_MIN;
-    // A hello also follows the browser's own reconnect, which reuses the opening URL: the new
-    // stream holds only the URL's topics, not the ones pushed since. An error in hello means the
-    // query-string subscribe failed as a batch.
     this.serverTopics = str(payload?.error) ? new Set() : topicsInURL(this.es?.url ?? "");
     this.setStatus("live");
 
     const missing = [...this.handlers.keys()].filter((topic) => !this.serverTopics.has(topic));
     const done = missing.length ? this.push("subscribe", missing) : Promise.resolve();
     void done.then(() => {
-      // Resync only after subscriptions are in place, so a REST refetch can't race the first pushed
-      // event.
       for (const cb of this.reconnectCbs) cb();
     });
   }
@@ -249,8 +233,6 @@ export class EventChannel {
     this.retryDelay = Math.min(this.retryDelay * 2, RETRY_MAX);
   }
 
-  // Uses the api client, not raw fetch, so an expired session is refreshed; otherwise a tab left
-  // open looks live while subscribed to nothing.
   private async push(
     action: "subscribe" | "unsubscribe",
     topics: string[],
@@ -260,14 +242,13 @@ export class EventChannel {
     const id = this.streamId;
     try {
       await api.control(`/events/${id}/${action}`, { topics });
-      if (id !== this.streamId) return; // reconnected mid-flight; that pass owns serverTopics
+      if (id !== this.streamId) return;
       for (const topic of topics) {
         if (action === "subscribe") this.serverTopics.add(topic);
         else this.serverTopics.delete(topic);
       }
       return;
     } catch (err) {
-      // 404: the server lost the stream; reconnecting re-subscribes everything.
       if (err instanceof ApiError && err.status === 404) {
         if (id === this.streamId) this.reconnectNow();
         return;
@@ -276,8 +257,6 @@ export class EventChannel {
     if (attempt >= PUSH_RETRIES || id !== this.streamId) return;
     window.setTimeout(
       () => {
-        // Retry only what is still wanted: a stale intent could unsubscribe a live topic or leave a
-        // pod tail running.
         const still = topics.filter((topic) =>
           action === "subscribe" ? this.handlers.has(topic) : !this.handlers.has(topic),
         );

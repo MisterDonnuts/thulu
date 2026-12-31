@@ -1,0 +1,22 @@
+---
+import { textareaClasses, type InputLook } from "../lib/ui/control";
+
+interface Props {
+  value?: string;
+  look?: InputLook;
+  mono?: boolean;
+  code?: boolean;
+  grow?: boolean;
+  class?: string;
+  [key: string]: unknown;
+}
+const { value = "", look, mono, code, grow, class: cls, ...rest } = Astro.props;
+const text = value.startsWith("\n") ? `\n${value}` : value;
+---
+
+<textarea
+  spellcheck={code ? "false" : undefined}
+  {...rest}
+  class={textareaClasses({ look, mono, code, grow, cls })}
+  set:text={text}
+/>

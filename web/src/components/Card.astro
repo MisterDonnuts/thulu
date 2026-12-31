@@ -15,6 +15,7 @@ interface Props {
   dashed?: boolean;
   off?: boolean;
   target?: boolean;
+  waiting?: boolean;
   tag?: CardTag;
   id?: string;
   class?: string;
@@ -28,6 +29,7 @@ const {
   dashed = false,
   off = false,
   target = false,
+  waiting = false,
   tag = "article",
   id,
   class: extra,
@@ -40,7 +42,7 @@ const link = href !== undefined;
 const hasHead = title !== undefined || Astro.slots.has("head");
 ---
 
-<Tag {id} class={cardClasses({ link, reveal, dashed, off, target, cls: extra })} {...rest}>
+<Tag {id} class={cardClasses({ link, reveal, dashed, off, target, waiting, cls: extra })} {...rest}>
   {
     Astro.slots.has("media") && (
       <div class="card-media">

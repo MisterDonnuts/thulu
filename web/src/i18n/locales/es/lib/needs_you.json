@@ -30,7 +30,7 @@
   },
   "send_back": {
     "note": "Nota para el agente",
-    "note_help": "Obligatoria. Queda en Comments junto con el movimiento, como respuesta al freno del agente.",
+    "note_help": "Obligatoria. Queda en Comentarios junto con el movimiento, como respuesta al freno del agente.",
     "return_here": "Volver acá cuando termine",
     "return_here_help": "Cuando termina la columna a la que va, la tarea vuelve directo a esta, salvo que el arreglo haya crecido más que el límite de vuelta rápida de esta columna."
   },

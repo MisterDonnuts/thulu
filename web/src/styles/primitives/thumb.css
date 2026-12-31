@@ -1,0 +1,50 @@
+.thumb {
+  --thumb: 96px;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--color-well);
+  cursor: zoom-in;
+}
+.thumb-sm {
+  --thumb: 64px;
+}
+.thumb > img,
+.thumb > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.thumb-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-on-media);
+}
+.thumb-play > .ico {
+  box-sizing: content-box;
+  padding: var(--s-3);
+  border-radius: 50%;
+  background: var(--color-scrim);
+}
+.thumb:hover {
+  border-color: var(--color-border-hover);
+}
+.thumb:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.thumb-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}

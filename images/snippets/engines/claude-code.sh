@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Go counterpart: internal/engine/claudecode; contract in ../engine-run.sh.
 
 : "${OCTOPUS_ROOT:=/workspace}"
 
@@ -8,7 +7,6 @@ ENGINE_BIN=claude
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../engine-session.sh"
 
-# Computed at top level: inside a function BASH_SOURCE may name the caller.
 _CLAUDE_SNIPPETS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
 claude_config_dir() {
@@ -17,12 +15,9 @@ claude_config_dir() {
 
 claude_host_run() { [ "${OCTOPUS_HOST_RUN:-}" = "1" ]; }
 
-# Do not repoint CLAUDE_CONFIG_DIR for host runs: on macOS the Keychain login is tied to the config
-# dir.
 claude_plugin_dir() { printf '%s/.octopus-plugin\n' "$OCTOPUS_ROOT"; }
 
-# ~/.config is shared by every run on the machine; two runs writing the same token file would swap
-# identities.
+# Per run on a host: a shared ~/.config would let concurrent runs swap identity tokens.
 claude_private_dir() {
   if claude_host_run; then
     printf '%s/.config/octopus\n' "${OCTOPUS_TMP:-${TMPDIR:-/tmp}}"
@@ -31,8 +26,6 @@ claude_private_dir() {
   printf '%s/.config/octopus\n' "${HOME:-/tmp}"
 }
 
-# Wipe everything but the login so one task's transcript never reaches the next; safe because the
-# daemon runs one of a person's runs at a time.
 claude_personal_login_ready() {
   local dir="${CLAUDE_CONFIG_DIR:-}" f
   [ -n "$dir" ] && [ -f "$dir/.credentials.json" ] || return 1
@@ -65,11 +58,8 @@ engine_auth_check() {
   fi
 }
 
-# The CLI treats a set-but-empty ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN as present, outranking
-# federation. The CLI rereads the token file; the env copy is dropped so tools don't inherit it.
 claude_auth_env() {
   local v
-  # On runner_login no credential var may reach the CLI: any of them outranks the stored login.
   if [ "${OCTOPUS_LLM_SOURCE:-}" = runner_login ]; then
     unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_BASE_URL \
       OCTOPUS_ANTHROPIC_IDENTITY_JWT ANTHROPIC_IDENTITY_TOKEN ANTHROPIC_IDENTITY_TOKEN_FILE \
@@ -96,7 +86,6 @@ claude_auth_env() {
   unset OCTOPUS_ANTHROPIC_IDENTITY_JWT ANTHROPIC_IDENTITY_TOKEN
 }
 
-# The Google SDK reads a file; the env copy is dropped so the agent's tools don't inherit it.
 claude_vertex_key_file() {
   [ -n "${OCTOPUS_VERTEX_CREDENTIALS_B64:-}" ] || return 0
   local dir
@@ -122,7 +111,6 @@ engine_skills_dir() {
   printf '%s/skills\n' "$(claude_config_dir)"
 }
 
-# Claude Code stores sessions in <config dir>/projects/<cwd with non-alphanumerics as "-">.
 claude_projects_dir() {
   printf '%s/projects/%s\n' "$(claude_config_dir)" "$(pwd -P | sed 's/[^A-Za-z0-9]/-/g')"
 }
@@ -135,11 +123,8 @@ claude_session_file() {
   return 1
 }
 
-# `claude --resume` needs only the transcript and its sibling dir; never export credentials or
-# settings. A run container starts with empty projects, so the newest transcript is the run's.
 engine_session_save() {
   local dir="$1" f newest="" sid
-  # A host run shares ~/.claude with the person: only its own project dir is its session.
   if claude_host_run; then
     set -- "$(claude_projects_dir)"/*.jsonl
   else
@@ -173,8 +158,6 @@ claude_session_restore() {
   claude_session_file "$SESSION_ID" >/dev/null
 }
 
-# Claude Code signals an impossible resume only by a first stdout line that is an error result with
-# num_turns 0.
 claude_resume_failed() {
   case "$1" in
   *'"type":"result"'*) ;;
@@ -225,8 +208,6 @@ claude_host_args() {
     if [ "${AUDIT_ONLY:-}" != "1" ] && [ -n "${OCTOPUS_LOCAL_MCP_CONFIG:-}" ] && [ -f "$OCTOPUS_LOCAL_MCP_CONFIG" ]; then
       CLAUDE_HOST_ARGS+=(--mcp-config "$OCTOPUS_LOCAL_MCP_CONFIG")
     fi
-    # A claude.ai connector loads only without --strict-mcp-config; then the runner lists every
-    # MCP left out and a deny rule keeps each away from the agent.
     if [ "${OCTOPUS_LOCAL_MCP_CONNECTORS:-}" = "1" ]; then
       CLAUDE_HOST_STRICT=0
       while IFS= read -r rule; do
@@ -235,8 +216,6 @@ claude_host_args() {
     fi
     ;;
   esac
-  # With disableBypassPermissionsMode in a policy, claude rejects --dangerously-skip-permissions;
-  # dontAsk denies what the allowlist leaves out instead of prompting.
   if [ "${OCTOPUS_BYPASS_DISABLED:-}" = "1" ]; then
     CLAUDE_HOST_PERM=(--permission-mode dontAsk)
     local -a allowed=()
@@ -248,23 +227,17 @@ claude_host_args() {
   return 0
 }
 
-# A pending wake-up keeps claude, and the run, alive after its last turn with nothing to do.
 CLAUDE_LOOP_TOOLS=(ScheduleWakeup CronCreate CronDelete CronList RemoteTrigger)
 
 CLAUDE_UNUSED_TOOLS=(DesignSync PushNotification)
 
 CLAUDE_TASK_RUN_DENY=(Workflow)
 
-# In print mode claude stops subagents still running some minutes after its last turn, so an agent
-# waiting on them never writes its verdict. Task runs wait (the run limit bounds them); chats keep
-# the default.
 claude_bg_wait() {
   [ "${ENGINE_TURN_KIND:-}" = "chat" ] && return 0
   export CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-0}"
 }
 
-# --strict-mcp-config: load only this run's --mcp-config, never a repository's .mcp.json or the
-# user's. A runner's local_tools can lift it (claude_host_args).
 claude_cli() {
   local effort_args="" mcp_args="${MCP_CONFIG_ARGS:-}" settings
   local -a settings_args=() host_args=() strict_args=(--strict-mcp-config)
@@ -273,7 +246,6 @@ claude_cli() {
   [ "${ENGINE_TURN_KIND:-}" = "chat" ] || deny_args+=("${CLAUDE_TASK_RUN_DENY[@]}")
   [ -n "${EFFORT:-}" ] && effort_args="--effort ${EFFORT}"
   claude_bg_wait
-  # --settings adds to the user's settings instead of replacing them.
   settings=$(claude_token_optimizer_settings)
   [ -n "$settings" ] && settings_args=(--settings "$settings")
   if claude_host_run; then
@@ -283,7 +255,6 @@ claude_cli() {
     perm_args=("${CLAUDE_HOST_PERM[@]}")
     deny_args+=(${CLAUDE_HOST_DENY[@]+"${CLAUDE_HOST_DENY[@]}"})
   fi
-  # AskUserQuestion needs a terminal and a run has none; agents ask through task_ask.
   # shellcheck disable=SC2086 # flag strings, word-split on purpose
   set -- "$@" -p \
     "${perm_args[@]}" \
@@ -317,6 +288,31 @@ claude_cli() {
 
 claude_resume() { claude_cli --resume "$SESSION_ID"; }
 claude_fresh() { claude_cli --model "${MODEL:-sonnet}"; }
+
+claude_answer_env() {
+  local v
+  if [ -z "${OCTOPUS_EXECUTOR_OAUTH_TOKEN:-}" ]; then
+    claude_auth_env && claude_vertex_key_file
+    return
+  fi
+  for v in $(compgen -e); do
+    case "$v" in
+    CLAUDE_CODE_DISABLE_*) ;;
+    ANTHROPIC_* | CLAUDE_CODE_* | OCTOPUS_ANTHROPIC_* | OCTOPUS_VERTEX_* | GOOGLE_APPLICATION_CREDENTIALS) unset "$v" ;;
+    esac
+  done
+  export CLAUDE_CODE_OAUTH_TOKEN="$OCTOPUS_EXECUTOR_OAUTH_TOKEN" CLAUDE_CONFIG_DIR="$ANSWER_HOME/claude"
+  unset OCTOPUS_EXECUTOR_OAUTH_TOKEN
+}
+
+engine_answer() {
+  claude_answer_env || return 1
+  export MAX_THINKING_TOKENS=0 CLAUDE_CODE_MAX_OUTPUT_TOKENS=4000
+  answer_js claude-question | claude -p --model "$MODEL" \
+    --tools "" --setting-sources "" --strict-mcp-config --mcp-config '{"mcpServers":{}}' \
+    --system-prompt "$(cat "$ANSWER_SYSTEM")" --no-session-persistence --disable-slash-commands \
+    --input-format stream-json --output-format stream-json --verbose | answer_js claude-answer
+}
 
 engine_run() {
   claude_auth_env || return 1

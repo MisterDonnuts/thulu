@@ -24,3 +24,15 @@ func TestFile(t *testing.T) {
 		t.Errorf("file = %s", got)
 	}
 }
+
+func TestWithBase(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                    `{"base_branch":"release/1.3"}`,
+		`{"coverage_min":60}`: `{"base_branch":"release/1.3","coverage_min":60}`,
+		"{broken":             "{broken",
+	} {
+		if got := string(WithBase([]byte(in), "release/1.3")); got != want {
+			t.Errorf("WithBase(%q) = %s, want %s", in, got, want)
+		}
+	}
+}

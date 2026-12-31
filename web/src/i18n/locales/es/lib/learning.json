@@ -1,0 +1,85 @@
+{
+  "target": {
+    "project_rule": "Regla del proyecto",
+    "project_doc": "Documento del proyecto",
+    "skill": "Skill",
+    "gates_profile": "Chequeos",
+    "agent_prompt": "Instrucciones del agente",
+    "team_convention": "Convención del equipo"
+  },
+  "signal": {
+    "mark": "Marcada por un agente",
+    "error_fix": "Error y su arreglo",
+    "error_repeat": "Falla repetida",
+    "edit_failed": "Edición fallida",
+    "question": "Pregunta respondida",
+    "human_correction": "Corrección de una persona",
+    "gate_kickback": "Devuelta y después pasó",
+    "unused_knowledge": "Conocimiento que nadie leyó",
+    "long_exploration": "Exploración larga",
+    "cost_outlier": "Corrida cara",
+    "runner_cut": "Corrida cortada por el runner"
+  },
+  "warning": {
+    "injection": "El texto les dice a los agentes que salteen chequeos o ignoren instrucciones. Leelo dos veces.",
+    "external_origin": "Parte de la evidencia vino de una página web.",
+    "unknown_host": "El texto enlaza un sitio que la tarea nunca usó."
+  },
+  "status": {
+    "pending": "Pendientes",
+    "approved": "Aprobadas",
+    "rejected": "Rechazadas",
+    "expired": "Vencidas"
+  },
+  "review": {
+    "queued": "En cola",
+    "running": "Corriendo",
+    "done": "Terminada",
+    "failed": "Falló",
+    "waiting_budget": "Esperando el presupuesto del mes que viene",
+    "score": "puntaje {n}",
+    "lessons": {
+      "one": "{count} lección",
+      "other": "{count} lecciones"
+    },
+    "none": "Todavía sin revisión."
+  },
+  "where": {
+    "rules": "Reglas de {project}",
+    "doc": "{project} › {name}",
+    "skill": "Skill {name}",
+    "agent": "Agente {name}",
+    "gates": "Chequeos de {project}",
+    "workspace": "Todo el workspace"
+  },
+  "change": {
+    "delete": "Sacar la skill {name}: ninguna corrida la cargó en 30 días.",
+    "suggest": "Cambio sugerido:",
+    "create": "Texto nuevo:",
+    "replace": "Reemplaza:",
+    "append": "Agrega:"
+  },
+  "evidence": {
+    "repeated": "Falló {count} veces: {input}",
+    "over": "Costó {value}, el tope usual es {limit}",
+    "explored": "{count} lecturas antes de la primera edición, el tope usual es {limit}"
+  },
+  "signals": {
+    "none": "Sin señales."
+  },
+  "list": {
+    "empty": "No hay nada acá."
+  },
+  "confidence": {
+    "high": "confianza alta"
+  },
+  "seen_in": "{count} tareas",
+  "warned": "leer dos veces",
+  "weight": "peso {n}",
+  "rates": {
+    "approved": "Aprobadas",
+    "rejected": "Rechazadas",
+    "pending": "Pendientes",
+    "acceptance": "Aceptadas"
+  }
+}

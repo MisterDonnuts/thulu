@@ -1,6 +1,3 @@
-// Command sandbox-execagent is the in-pod exec server the daemon dials instead
-// of kube pods/exec. OCTOPUS_EXEC_TOKEN (required) is the bearer token the daemon
-// must present; OCTOPUS_EXEC_ADDR defaults to ":8587".
 package main
 
 import (
@@ -19,7 +16,6 @@ func main() {
 	if token == "" {
 		log.Fatal(i18n.Log("execagent.log.token_required"))
 	}
-	// Commands inherit this environment; they must not hold the bearer that authorizes them.
 	if err := os.Unsetenv("OCTOPUS_EXEC_TOKEN"); err != nil {
 		log.Fatal(i18n.Log("execagent.log.unset_token_failed", "err", err))
 	}
@@ -32,6 +28,8 @@ func main() {
 	agent := execagent.NewServer(token)
 	mux.Handle("/exec", agent)
 	mux.Handle(execagent.BrowserLivePath, agent)
+	mux.Handle(execagent.BrowserAnswerPath, agent)
+	mux.Handle(execagent.BrowserPointPath, agent)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 
 	srv := &http.Server{

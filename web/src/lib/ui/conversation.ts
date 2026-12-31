@@ -1,6 +1,3 @@
-// mdHTML(), messageHTML() and composerHTML() must match Markdown.astro, Message.astro and
-// Composer.astro.
-
 import { t } from "../../i18n";
 import { chordText, MOD_KEY } from "../shortcuts";
 import { buttonHTML } from "./button";
@@ -21,11 +18,74 @@ export interface MdOptions extends MdLook {
   attrs?: Attrs;
 }
 
-// html is written unescaped: pass only sanitized renderer output (renderMarkdown, mdBody, chatMd),
-// never raw input.
+// html is written unescaped: pass only sanitized renderer output, never raw input.
 export function mdHTML(html: string, opts: MdOptions = {}): string {
   const attrs = { id: opts.id, class: mdClasses(opts), ...opts.attrs };
   return `<div${attrsHTML(attrs)}>${html}</div>`;
+}
+
+export type MdAlign = "left" | "center" | "right" | "";
+
+export interface MdTable {
+  headHTML: string[];
+  rowsHTML: string[][];
+  align?: MdAlign[];
+}
+
+const MD_ALIGNS = new Set<string>(["left", "center", "right"]);
+
+export function mdTableHTML(o: MdTable): string {
+  const cells = (tag: "th" | "td", row: string[]) =>
+    o.headHTML
+      .map((_h, k) => {
+        const align = o.align?.[k] ?? "";
+        const own = MD_ALIGNS.has(align) ? ` style="text-align:${align}"` : "";
+        return `<${tag}${own}>${row[k] ?? ""}</${tag}>`;
+      })
+      .join("");
+  const rows = o.rowsHTML.map((row) => `<tr>${cells("td", row)}</tr>`).join("");
+  return (
+    `<table class="md-table"><thead><tr>${cells("th", o.headHTML)}</tr></thead>` +
+    `<tbody>${rows}</tbody></table>`
+  );
+}
+
+export function mdDetailsStartHTML(summaryHTML: string): string {
+  return `<details class="md-details"><summary>${summaryHTML}</summary>`;
+}
+
+export const MD_DETAILS_END = "</details>";
+
+export function mdDetailsSource(summary: string, body: string): string {
+  return `<details><summary>${summary}</summary>\n\n${body}\n\n${MD_DETAILS_END}`;
+}
+
+export interface MdTask {
+  html: string;
+  sec: string;
+  idx: number;
+  checked: boolean;
+  live: boolean;
+}
+
+export function mdTaskHTML(o: MdTask): string {
+  const box = attrsHTML({
+    type: "checkbox",
+    class: "md-task-check",
+    "data-sec": o.sec,
+    "data-idx": o.idx,
+    checked: o.checked,
+    disabled: !o.live,
+  });
+  return (
+    `<li class="md-task${o.checked ? " done" : ""}"><input${box}> ` +
+    `<span class="md-task-text">${o.html}</span></li>`
+  );
+}
+
+export function mdTaskEndHTML(html: string, opts: { reveal?: boolean } = {}): string {
+  const cls = ["md-task-end", opts.reveal && "md-task-end-reveal"].filter(Boolean).join(" ");
+  return `<span class="${cls}">${html}</span>`;
 }
 
 export type MessageRole = "user" | "agent" | "system";
@@ -68,7 +128,6 @@ export function messageBodyClasses(markdown: boolean): string {
 
 export interface MessageOptions extends MessageLook {
   author?: string;
-  // Written unescaped: pass only the markdown renderer's sanitized output.
   bodyHTML?: string;
   text?: string;
   lead?: string;
@@ -356,7 +415,6 @@ export function setComposerReady(root: HTMLElement, ready: boolean): void {
   composerParts(root).submit?.classList.toggle("btn-primary", ready);
 }
 
-// The height goes through --composer-h because inline styles may only set custom properties.
 export function growComposer(ta: HTMLTextAreaElement, maxLines = 12): void {
   ta.style.setProperty("--composer-h", "auto");
   if (!ta.scrollHeight) {

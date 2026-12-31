@@ -24,8 +24,6 @@ type InstallationLookup interface {
 	GetInstallation(ctx context.Context, id int64) (*Installation, error)
 }
 
-// The installation is re-authorized on every mint so unlink, uninstall, suspension or re-claim cuts
-// minting at once. Mint failures fall back to the stored credential.
 type Resolver struct {
 	svc      *Service
 	installs InstallationLookup
@@ -48,7 +46,6 @@ const (
 
 var ErrNoCredential error = apperr.NotFound("githubapp.errors.no_credential")
 
-// A nil dependency disables its leg; pass a nil interface, not a typed nil pointer.
 func NewResolver(svc *Service, installs InstallationLookup, projects ProjectLookup, creds CredentialLookup) *Resolver {
 	return &Resolver{svc: svc, installs: installs, projects: projects, creds: creds}
 }
@@ -158,7 +155,6 @@ func (r *Resolver) mintAuthorized(ctx context.Context, proj *project.Project, pe
 	return r.mintForProject(ctx, proj, perms)
 }
 
-// A workspace-unscoped side (operator-created project or pre-claim link) passes.
 func (r *Resolver) authorizeInstallation(ctx context.Context, proj *project.Project) error {
 	if r.installs == nil {
 		return apperr.Internal("githubapp.errors.no_installation_store")
@@ -176,7 +172,6 @@ func (r *Resolver) authorizeInstallation(ctx context.Context, proj *project.Proj
 	return nil
 }
 
-// A repo URL that does not parse must fail the mint, never widen it to the whole installation.
 func (r *Resolver) mintForProject(ctx context.Context, proj *project.Project, perms Permissions) (string, error) {
 	_, repo, ok := github.ParseRemote(proj.RepoURL)
 	if !ok || repo == "" {

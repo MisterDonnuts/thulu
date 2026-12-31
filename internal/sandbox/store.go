@@ -47,8 +47,6 @@ type Store struct {
 
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
-// Never change: schema_migrations records history under this name, and a rename reruns every
-// migration.
 const MigrationComponent = "sandbox"
 
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
@@ -100,8 +98,7 @@ func (s *Store) Upsert(ctx context.Context, sb *Sandbox) error {
 	if err != nil {
 		return err
 	}
-	// workspace_id is not in the update set on purpose: later Upserts don't carry it and would wipe the
-	// tenant tag.
+	// workspace_id is left out of the update on purpose: later Upserts don't carry it and would wipe the tenant tag.
 	_, err = s.db.ExecContext(ctx, s.rb(`
 		INSERT INTO task_sandboxes(
 			task_id, workspace_id, container_id, image, status, host_ports_json,

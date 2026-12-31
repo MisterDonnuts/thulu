@@ -15,12 +15,6 @@ export async function workDir() {
   return mkdtemp(path.join(os.tmpdir(), "evidence-"));
 }
 
-/**
- * @typedef {{ label?: string, baseUrl: string, reel: import('./reel.js').Reel, shots: any[], verdicts: any[],
- *             notes: any[], failures: any[] }} Run
- * @param {{ title: string, mode: "live"|"replay"|"compare", runs: Run[], take: object,
- *           viewport: {width:number,height:number}, dir: string }} input
- */
 export async function makeBundle({ title, mode, runs, take, viewport, dir }) {
   const out = path.join(dir, "evidence.mp4");
   let chapters;

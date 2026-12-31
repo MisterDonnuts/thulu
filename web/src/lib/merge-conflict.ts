@@ -13,8 +13,6 @@ export function conflictComment(target: string, files: string[]): string {
   return `${t("lib.merge_conflict.comment", { target, count: files.length })}\n\n${fileList(files)}`;
 }
 
-// Only on Kubernetes can the agent run git on its branch (Docker mounts .git read-only); a daemon
-// that omits agent_can_resolve is treated as unable.
 export function agentCanResolve(body: unknown): boolean {
   return (
     typeof body === "object" &&

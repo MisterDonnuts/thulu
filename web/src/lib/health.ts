@@ -67,8 +67,6 @@ export function statusLabel(status: string): string {
   }
 }
 
-// Stores the daemon registers a db check for (internal/daemon); one literal key each so the i18n
-// catalog guard sees them in use.
 function storeLabel(name: string): string {
   switch (name) {
     case "usage":
@@ -141,8 +139,6 @@ export function healthBadge(status: string): { label: string; tone: "ok" | "dang
   };
 }
 
-// Older daemons send `checks` as an array with the name inside each entry; both shapes must be
-// read.
 export function healthView(h: HealthResponse): HealthView {
   const tiles: HealthTile[] = [];
 
@@ -228,12 +224,14 @@ export function healthStatTone(tone: HealthTone): StatTone {
 }
 
 export function healthTilesHTML(tiles: HealthTile[], label: string): string {
+  const blank = tiles.some((tile) => tile.detail) ? "&nbsp;" : undefined;
   return statGroupHTML(
     tiles.map((tile) =>
       statTileHTML({
         label: tile.name,
         value: tile.value,
         sub: tile.detail || undefined,
+        subHTML: blank,
         tone: healthStatTone(tile.tone),
         size: "sm",
       }),

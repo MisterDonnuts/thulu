@@ -317,7 +317,7 @@ describe("grouping by need", () => {
     expect(env.querySelector('[data-tv-action="rerun"]')).not.toBeNull();
     expect(env.querySelector("[data-tv-hand]")).toBeNull();
     const judgment = q(box, '[data-kind="judgment"]');
-    expect(judgment.querySelector('.tv-need-acts [data-tv-open="TC-2"]')?.textContent).toContain(
+    expect(judgment.querySelector('.row-actions [data-tv-open="TC-2"]')?.textContent).toContain(
       t("lib.tests_view.needs.review_video"),
     );
     expect(box.querySelector('[data-tv-action="send_back"]')).not.toBeNull();
@@ -357,7 +357,9 @@ describe("grouping by need", () => {
     const res = dom(
       caseListHTML(viewInput({ cases }), viewState({ open: new Set(["TC-3"]), canRerun: false })),
     );
-    const acts = [...res.querySelectorAll<HTMLButtonElement>(".tv-res-acts button")];
+    const acts = [
+      ...res.querySelectorAll<HTMLButtonElement>("[data-tv-result] .callout-actions button"),
+    ];
     expect(acts.map((b) => b.textContent)).toEqual([
       t("lib.tests_view.result.by_hand"),
       t("lib.tests_view.result.skip"),
@@ -497,28 +499,28 @@ describe("criteria", () => {
     expect(criteriaOf({ body: "no criteria" })).toEqual([]);
   });
 
-  it("draws one square per criterion that filters the list, and the counts", () => {
+  it("draws one tag per criterion that filters the list, and the counts", () => {
     const criteria = [1, 2, 3].map((n) => ({ key: `AC-${n}`, text: `Criterion ${n}` }));
     const box = dom(
       testsSummaryHTML(viewInput({ cases, criteria }), viewState({ criterion: "AC-2" })),
     );
     expect(box.textContent).toContain(t("lib.tests_view.summary.pass", { pass: 3, total: 8 }));
     expect(box.textContent).toContain(t("lib.tests_view.summary.proven", { proven: 1, total: 3 }));
-    const squares = box.querySelectorAll<HTMLButtonElement>("button.tv-ac");
-    expect(squares).toHaveLength(3);
-    expect(squares[1].getAttribute("aria-pressed")).toBe("true");
-    expect(squares[2].className).toContain("tv-ac-fail");
+    const tags = box.querySelectorAll<HTMLButtonElement>("button[data-tv-ac]");
+    expect(tags).toHaveLength(3);
+    expect(tags[1].getAttribute("aria-pressed")).toBe("true");
+    expect(tags[2].className).toContain("danger");
   });
 
   it("lists only the cases of the picked criterion", () => {
     const criteria = [{ key: "AC-2", text: "Second" }];
     const box = dom(caseListHTML(viewInput({ cases, criteria }), viewState({ criterion: "AC-2" })));
-    expect([...box.querySelectorAll<HTMLElement>(".tv-case")].map((e) => e.dataset.key)).toEqual([
+    expect([...box.querySelectorAll<HTMLElement>(".tc-case")].map((e) => e.dataset.key)).toEqual([
       "TC-3",
       "TC-2",
     ]);
-    expect(box.querySelector('.tv-filter [data-tv-ac="AC-2"]')).not.toBeNull();
-    expect(box.querySelector(".tv-ac-text")?.textContent).toBe("AC-2 Second");
+    expect(box.querySelector('[role="status"] [data-tv-ac="AC-2"]')).not.toBeNull();
+    expect(box.textContent).toContain("AC-2 Second");
   });
 
   it("sizes the bar's segments by the share of each status", () => {
@@ -535,26 +537,25 @@ describe("criteria", () => {
     expect(barSegments([])).toEqual([]);
   });
 
-  it("keys the squares by proven, partly and waiting", () => {
+  it("keys the tags by proven, partly and waiting", () => {
     const criteria = [{ key: "AC-1", text: "One" }];
     const box = dom(testsSummaryHTML(viewInput({ cases, criteria }), viewState()));
-    expect(box.querySelector(".tv-acs-key")?.textContent).toBe(
-      [
-        t("lib.tests_view.criteria.key.ok"),
-        t("lib.tests_view.criteria.key.part"),
-        t("lib.tests_view.criteria.key.wait"),
-      ].join(""),
-    );
+    const parts = box.querySelectorAll('.tv-acs-row > [aria-hidden="true"] > span');
+    expect([...parts].map((e) => e.textContent.trim())).toEqual([
+      t("lib.tests_view.criteria.key.ok"),
+      t("lib.tests_view.criteria.key.part"),
+      t("lib.tests_view.criteria.key.wait"),
+    ]);
   });
 
   it("names who wrote the criteria beside Read the criteria, when it is known", () => {
     const criteria = [{ key: "AC-1", text: "One" }];
     const summary = (by?: string) =>
       dom(testsSummaryHTML(viewInput({ cases, criteria, criteriaBy: by }), viewState()))
-        .querySelector(".tv-ac-list summary")
+        .querySelector("[data-tv-criteria] summary")
         ?.textContent.trim();
     expect(summary("thulu-refiner")).toBe(
-      `${t("lib.tests_view.criteria.read")} ${t("lib.tests_view.criteria.written_by", { who: "thulu-refiner" })}`,
+      `${t("lib.tests_view.criteria.read")}${t("lib.tests_view.criteria.written_by", { who: "thulu-refiner" })}`,
     );
     expect(summary()).toBe(t("lib.tests_view.criteria.read"));
   });
@@ -570,7 +571,7 @@ describe("criteria", () => {
         viewState(),
       ),
     );
-    expect(q(box, ".tv-sum-by").textContent).toMatch(/you$/);
+    expect(q(box, ".tv-sum > :first-child .meta-line").textContent.trim()).toMatch(/you$/);
   });
 });
 
@@ -588,7 +589,7 @@ describe("the case list", () => {
       ["pass", 1],
     ]);
     const box = dom(caseListHTML(viewInput({ cases }), viewState()));
-    const titles = [...box.querySelectorAll(".tv-grp-t")].map((e) => e.textContent);
+    const titles = [...box.querySelectorAll(".group-head-title")].map((e) => e.textContent);
     expect(titles).toEqual([
       t("lib.tests_view.groups.fail"),
       t("lib.tests_view.groups.blocked"),
@@ -597,8 +598,7 @@ describe("the case list", () => {
       t("lib.tests_view.groups.waived"),
       t("lib.tests_view.groups.pass"),
     ]);
-    expect(box.querySelector(".tv-grp-n")?.textContent).toBe("1");
-    expect(box.querySelector(".tv-thead, .tv-legend, .tv-cell")).toBeNull();
+    expect(box.querySelector(".group-head-meta")?.textContent).toBe("1");
   });
 
   it("folds the passed cases after three, naming the rest, until asked", () => {
@@ -610,21 +610,33 @@ describe("the case list", () => {
       c2: link({ library_case: { id: "l2", key: "EV-2" } }),
     };
     const box = dom(caseListHTML(viewInput({ cases, links }), viewState()));
-    expect(box.querySelectorAll(".tv-row")).toHaveLength(3);
+    expect(box.querySelectorAll("[data-tv-toggle]")).toHaveLength(3);
     expect(box.querySelector("[data-tv-pass-all]")?.textContent).toBe(
       t("lib.tests_view.list.more_passed", { count: 2, keys: "EV-4, TC-1" }),
     );
-    expect([...box.querySelectorAll(".tv-grp-n > span")].map((e) => e.textContent)).toEqual([
-      "5",
-      t("lib.tests_view.list.in_library", { count: 2 }),
-    ]);
+    expect(box.querySelector(".group-head-meta")?.textContent).toBe(
+      `5 · ${t("lib.tests_view.list.in_library", { count: 2 })}`,
+    );
     const all = dom(caseListHTML(viewInput({ cases, links }), viewState({ passAll: true })));
-    expect(all.querySelectorAll(".tv-row")).toHaveLength(5);
+    expect(all.querySelectorAll("[data-tv-toggle]")).toHaveLength(5);
     expect(all.querySelector("[data-tv-pass-all]")).toBeNull();
     const opened = dom(
       caseListHTML(viewInput({ cases, links }), viewState({ open: new Set(["TC-1"]) })),
     );
-    expect(opened.querySelectorAll(".tv-row")).toHaveLength(5);
+    expect(opened.querySelectorAll("[data-tv-toggle]")).toHaveLength(5);
+  });
+
+  it("opens a case with a button named after it", () => {
+    const cases = [tc({ id: "a", key: "TC-1", title: "Pays by card", status: "pass" })];
+    const row = (open: string[]) =>
+      dom(caseListHTML(viewInput({ cases }), viewState({ open: new Set(open) }))).querySelector(
+        "button[data-tv-toggle]",
+      );
+    expect(q(row([]) as Element, ".row-lead").textContent).toContain("TC-1");
+    expect(q(row([]) as Element, ".row-title").textContent).toBe("Pays by card");
+    expect(row([])?.getAttribute("aria-expanded")).toBe("false");
+    expect(row(["TC-1"])?.getAttribute("aria-expanded")).toBe("true");
+    expect(row(["TC-1"])?.getAttribute("aria-controls")).toBe("tv-detail-TC-1");
   });
 
   it("tags each row with where the case stands with the library", () => {
@@ -639,16 +651,24 @@ describe("the case list", () => {
     };
     const box = dom(caseListHTML(viewInput({ cases, links }), viewState()));
     const tag = (key: string) =>
-      box.querySelector(`#tc-${key} .tv-orig-slot`)?.textContent.trim() ?? "";
-    expect(tag("TC-1")).toBe(`${t("lib.tests_view.origin.library")}EV-3`);
-    expect(box.querySelector("#tc-TC-1 .tv-orig-key")?.textContent).toBe("EV-3");
+      box.querySelector(`#tc-${key} .row-top > .tag`)?.textContent.trim() ?? "";
+    expect(tag("TC-1")).toBe(`${t("lib.tests_view.origin.library")} EV-3`);
     expect(tag("TC-2")).toBe(t("lib.tests_view.origin.proposed"));
     expect(tag("TC-3")).toBe(t("lib.tests_view.origin.expired"));
     expect(tag("TC-4")).toBe(t("lib.tests_view.origin.discarded"));
     expect(tag("TC-5")).toBe("");
     expect(originOf(undefined)).toBeNull();
+    const ev = { id: "l7", key: "EV-7" };
+    expect(originOf(link({ library_case: ev, reuse: "library" }))).toEqual({
+      kind: "reused",
+      key: "EV-7",
+    });
+    expect(originOf(link({ library_case: ev, reuse: "extend" }))).toEqual({
+      kind: "extends",
+      key: "EV-7",
+    });
     const unknown = dom(caseListHTML(viewInput({ cases, links: null }), viewState()));
-    expect(unknown.querySelector(".tv-orig")).toBeNull();
+    expect(unknown.querySelector(".row-top > .tag")).toBeNull();
   });
 
   it("shows the origin in the facts line too, for the phone", () => {
@@ -657,7 +677,7 @@ describe("the case list", () => {
     const box = dom(
       caseListHTML(viewInput({ cases: [c], links }), viewState({ open: new Set(["TC-1"]) })),
     );
-    expect(box.querySelector(".tv-meta .tv-meta-orig")?.textContent).toBe(
+    expect(box.querySelector(".tv-ends > .meta-line > span")?.textContent).toBe(
       `${t("lib.tests_view.origin.library")} EV-3`,
     );
   });
@@ -697,19 +717,21 @@ describe("the result of an opened case", () => {
         ],
       }),
     });
-    const res = q(box, ".tv-res.tv-res-ok");
-    expect(q(res, ".tv-res-t").firstChild?.textContent).toBe(t("lib.tests_view.result.pass"));
-    const by = [...res.querySelectorAll(".tv-res-by > span")].map((e) => e.textContent);
+    const res = q(box, '[data-tv-result="ok"]');
+    expect(q(res, ".callout-title").textContent).toBe(t("lib.tests_view.result.pass"));
+    const by = [...res.querySelectorAll(".callout-head .meta-line > span")].map(
+      (e) => e.textContent,
+    );
     expect(by[0]).toBe("qa-recorder");
     expect(by[1]).toBe(t("lib.tests_view.result.round", { n: 12 }));
-    expect(q(res, ".tv-res-p").textContent).toBe("Settings → Login opened the SSO screen.");
-    expect(q(res, "video.tv-video").getAttribute("src")).toBe("http://d/a/v1");
+    expect(q(res, ".tv-stack > .note").textContent).toBe("Settings → Login opened the SSO screen.");
+    expect(q(res, "video").getAttribute("src")).toBe("http://d/a/v1");
     const frame = q<HTMLElement>(res, "button.vv-frame[data-vv]");
     expect(frame.dataset.vvTitle).toBe("TC-1 · Login works");
-    expect(q(frame, "video.tv-video").hasAttribute("controls")).toBe(false);
-    const items = res.querySelectorAll(".tv-chk li");
+    expect(q(frame, "video").hasAttribute("controls")).toBe(false);
+    const items = res.querySelectorAll(".check-results li");
     expect(items).toHaveLength(2);
-    expect(items[0].querySelector(".tv-chk-m svg")).not.toBeNull();
+    expect(items[0].querySelector("svg")).not.toBeNull();
     expect(items[0].querySelector<HTMLElement>("[data-tv-seek]")?.dataset.tvSeek).toBe("41");
     expect(items[0].querySelector("[data-tv-seek]")?.textContent).toBe("0:41");
     expect(items[1].querySelector("[data-tv-seek]")).toBeNull();
@@ -721,9 +743,9 @@ describe("the result of an opened case", () => {
     const loading = open(tc({ status: "pass", expected: "A toast says saved", runs: [r] }), {
       checks: () => ({ state: "loading" }),
     });
-    expect(loading.querySelector(".tv-chk-col[aria-busy] .skeleton-lines")).not.toBeNull();
+    expect(loading.querySelector('[aria-busy="true"] .skeleton-lines')).not.toBeNull();
     const none = open(tc({ status: "pass", expected: "A toast says saved", runs: [r] }));
-    expect(none.querySelector(".tv-chk li")?.textContent).toBe("A toast says saved");
+    expect(none.querySelector(".check-results li")?.textContent).toContain("A toast says saved");
     expect(none.querySelector("[data-tv-seek]")).toBeNull();
   });
 
@@ -732,9 +754,13 @@ describe("the result of an opened case", () => {
       open(tc({ status: "pass", runs: [run({ verdict: "pass", observed })] }));
     const url =
       "http://localhost:5001/oauth/authorize?response_type=code&client_id=wRreQL9&state=zEat";
-    expect(pass(url).querySelector(".tv-res-p")).toBeNull();
-    expect(pass("Dark; Light Dark Automatic; 1; visible; 0").querySelector(".tv-res-p")).toBeNull();
-    expect(q(pass("The row reads Dark."), ".tv-res-p").textContent).toBe("The row reads Dark.");
+    expect(pass(url).querySelector(".tv-stack > .note")).toBeNull();
+    expect(
+      pass("Dark; Light Dark Automatic; 1; visible; 0").querySelector("[data-tv-result] .note"),
+    ).toBeNull();
+    expect(q(pass("The row reads Dark."), "[data-tv-result] .note").textContent).toBe(
+      "The row reads Dark.",
+    );
   });
 
   it("keeps the agent's video of a failure a person confirmed by hand", () => {
@@ -766,10 +792,10 @@ describe("the result of an opened case", () => {
         };
       },
     });
-    const res = q(box, ".tv-res.tv-res-danger");
-    expect(q(res, ".tv-res-by > span").textContent).toBe("ana");
+    const res = q(box, '[data-tv-result="danger"]');
+    expect(q(res, ".callout-head .meta-line > span").textContent).toBe("ana");
     expect(res.textContent).toContain("Still saves for B");
-    expect(q(res, "video.tv-video").getAttribute("src")).toBe("http://d/a/v1");
+    expect(q(res, "video").getAttribute("src")).toBe("http://d/a/v1");
     expect(seen).toEqual(["a"]);
     expect(res.querySelector("[data-tv-seek]")?.textContent).toBe("0:03");
     const passed = run({
@@ -790,15 +816,16 @@ describe("the result of an opened case", () => {
         checks: [{ label: "Saves for 4242", expected: "", observed: "", at: 9 }],
       }),
     });
-    const res = q(box, ".tv-res.tv-res-danger");
-    expect(q(res, ".tv-res-t").firstChild?.textContent).toBe(t("lib.tests_view.result.fail"));
-    const cmp = [...res.querySelectorAll(".tv-cmp > div")].map((d) => d.textContent);
-    expect(cmp).toEqual([
-      `${t("lib.tests_view.result.expected")}Saved for 4242`,
-      `${t("lib.tests_view.result.saw")}Saved for store B`,
+    const res = q(box, '[data-tv-result="danger"]');
+    expect(q(res, ".callout-title").textContent).toBe(t("lib.tests_view.result.fail"));
+    const words = (sel: string) => [...res.querySelectorAll(sel)].map((e) => e.textContent);
+    expect(words("dt")).toEqual([
+      t("lib.tests_view.result.expected"),
+      t("lib.tests_view.result.saw"),
     ]);
-    expect(res.querySelector(".tv-chk li")?.textContent).toContain("Saves for 4242");
-    expect(res.querySelector(".tv-chk-m svg")).toBeNull();
+    expect(words("dd")).toEqual(["Saved for 4242", "Saved for store B"]);
+    expect(res.querySelector(".check-results li")?.textContent).toContain("Saves for 4242");
+    expect(res.querySelector('.check-results use[href="#i-minus"]')).not.toBeNull();
   });
 
   it("names what is missing, what the agent did test and the three ways forward for a blocked case", () => {
@@ -809,14 +836,16 @@ describe("the result of an opened case", () => {
       tried_result: "On localhost it keeps the per-store keys.",
     });
     const box = open(tc({ status: "blocked", runs: [r] }));
-    const res = q(box, ".tv-res.tv-res-warn");
-    expect(q(res, ".tv-res-t").firstChild?.textContent).toBe(t("lib.tests_view.result.blocked"));
-    expect(q(res, ".tv-res-by").textContent).toBe("Account in the app");
+    const res = q(box, '[data-tv-result="warn"]');
+    expect(q(res, ".callout-title").textContent).toBe(t("lib.tests_view.result.blocked"));
+    expect(q(res, ".callout-head > .note").textContent).toBe("Account in the app");
     expect(res.textContent).toContain("A test account with a profile on 4242.");
     expect(res.textContent).toContain(
       t("lib.tests_view.result.tried", { result: "On localhost it keeps the per-store keys." }),
     );
-    const buttons = [...res.querySelectorAll<HTMLButtonElement>(".tv-res-acts button")];
+    const buttons = [
+      ...res.querySelectorAll<HTMLButtonElement>("[data-tv-result] .callout-actions button"),
+    ];
     expect(buttons.map((b) => b.textContent)).toEqual([
       t("lib.tests_view.result.give_access"),
       t("lib.tests_view.result.by_hand"),
@@ -832,7 +861,9 @@ describe("the result of an opened case", () => {
         runs: [run({ verdict: "blocked", needs: [{ kind: "device", label: "An Android build" }] })],
       }),
     );
-    const dev = [...device.querySelectorAll<HTMLButtonElement>(".tv-res-acts button")];
+    const dev = [
+      ...device.querySelectorAll<HTMLButtonElement>("[data-tv-result] .callout-actions button"),
+    ];
     expect(dev.map((b) => b.textContent)).toEqual([
       t("lib.tests_view.result.by_hand"),
       t("lib.tests_view.result.skip"),
@@ -840,7 +871,7 @@ describe("the result of an opened case", () => {
     expect(dev[0].classList.contains("btn-primary")).toBe(true);
     expect(
       open(tc({ status: "blocked", runs: [r] }), {}, { readOnly: true }).querySelector(
-        ".tv-res-acts",
+        "[data-tv-result] .callout-actions",
       ),
     ).toBeNull();
   });
@@ -863,12 +894,10 @@ describe("the result of an opened case", () => {
   });
 
   it("says a case was not tested yet, or runs again", () => {
-    expect(q(open(tc({ status: "pending" })), ".tv-res-none").textContent).toBe(
-      t("lib.tests_view.result.not_tested"),
-    );
-    expect(q(open(tc({ status: "queued" })), ".tv-res-none").textContent).toBe(
-      t("lib.tests_view.result.queued"),
-    );
+    const said = (status: TestCase["status"]) =>
+      q(open(tc({ status })), "#tv-detail-TC-1 > .note").textContent;
+    expect(said("pending")).toBe(t("lib.tests_view.result.not_tested"));
+    expect(said("queued")).toBe(t("lib.tests_view.result.queued"));
   });
 });
 
@@ -876,7 +905,7 @@ describe("how a case is tested", () => {
   const c = (over: Partial<TestCase> = {}) =>
     tc({
       preconditions: "Store 4242 with SSO on",
-      steps: "1. Open /home/4242\n2. Open Settings\n3. Tap Login",
+      steps: "1. Open /store/4242\n2. Open Settings\n3. Tap Login",
       expected: "The SSO sign-in page opens",
       ...over,
     });
@@ -889,15 +918,16 @@ describe("how a case is tested", () => {
   it('folds the steps, the precondition and "pass if", counting the steps', () => {
     const d = how(c({ status: "pass" }));
     expect(d.open).toBe(false);
-    expect(d.querySelector(".tv-how-t")?.textContent).toBe(t("lib.tests_view.how.title"));
-    expect(d.querySelector(".tv-how-n")?.textContent).toBe(
-      t("lib.tests_view.how.steps", { count: 3 }),
-    );
-    expect(d.querySelector(".tv-how-pre")?.textContent).toBe(
+    const summary = q(d, "summary").textContent;
+    expect(summary).toContain(t("lib.tests_view.how.title"));
+    expect(summary).toContain(t("lib.tests_view.how.steps", { count: 3 }));
+    const body = q(d, ".md");
+    expect(q(body, "p").textContent).toBe(
       `${t("lib.tests_view.how.before")} Store 4242 with SSO on`,
     );
-    expect(d.querySelectorAll(".tv-how-steps li")).toHaveLength(3);
-    expect(d.querySelector(".tv-how-passif")?.textContent).toContain("The SSO sign-in page opens");
+    expect(body.querySelectorAll("ol > li")).toHaveLength(3);
+    expect(body.textContent).toContain(t("lib.tests_view.detail.pass_if"));
+    expect(body.lastElementChild?.textContent).toBe("The SSO sign-in page opens");
   });
 
   it("opens only when the case waits for a person, or as the person left it", () => {
@@ -934,7 +964,7 @@ describe("the facts line and the More menu", () => {
   const titles = (entries: ReturnType<typeof moreEntries>) =>
     entries.map((e) => ("sep" in e ? "—" : "title" in e ? e.title : ""));
 
-  it("says what the case covers, its priority and one square per round", () => {
+  it("says what the case covers, its priority and one mark per round", () => {
     const x = tc({
       covers: ["AC-1", "AC-3"],
       priority: "critical",
@@ -944,20 +974,20 @@ describe("the facts line and the More menu", () => {
         run({ id: "b", round: 2, verdict: "pass", ran_at: "2026-10-02T00:00:00Z" }),
       ],
     });
-    const meta = q(openBox(x), ".tv-meta");
+    const meta = q(openBox(x), ".tv-ends");
     expect(meta.textContent).toContain(t("lib.tests_view.meta.covers", { keys: "AC-1, AC-3" }));
     expect(meta.textContent).toContain(t("lib.tests_view.meta.priority.critical"));
-    const squares = [...meta.querySelectorAll<HTMLElement>(".tv-rd")];
-    expect(squares.map((s) => s.className)).toEqual(["tv-rd tv-rd-fail", "tv-rd tv-rd-pass"]);
-    expect(squares[0].title).toBe(
-      t("lib.tests_view.meta.round", { n: 1, verdict: caseStatusWord("fail") }),
-    );
-    expect(meta.querySelector(".tv-rds-sq")?.getAttribute("aria-label")).toContain(
-      squares[1].title,
-    );
+    const tip = (n: number, s: TestCase["status"]) =>
+      t("lib.tests_view.meta.round", { n, verdict: caseStatusWord(s) });
+    const strip = q(meta, '.tv-rounds [role="img"]');
+    expect(strip.getAttribute("aria-label")).toBe(`${tip(1, "fail")}, ${tip(2, "pass")}`);
+    const cells = [...strip.children].map((e) => [e.className, e.getAttribute("title")]);
+    expect(cells).toEqual([
+      ["outcome-cell outcome-cell-danger", tip(1, "fail")],
+      ["outcome-cell outcome-cell-ok", tip(2, "pass")],
+    ]);
     expect(caseStatusWord("fail")).toBe(t("lib.tests_view.status.fail"));
-    expect(squares[1].title).toContain(t("lib.tests_view.status.pass"));
-    expect(q(openBox(tc()), ".tv-meta").textContent).toContain(
+    expect(q(openBox(tc()), ".tv-ends").textContent).toContain(
       t("lib.tests_view.meta.covers_none"),
     );
   });
@@ -1045,34 +1075,46 @@ describe("the facts line and the More menu", () => {
     expect(manual.querySelector('[data-manual="TC-1"]')).not.toBeNull();
     const tech = q<HTMLDetailsElement>(both, "details.tv-tech");
     expect(tech.open).toBe(true);
-    expect(tech.querySelector(".tv-saw")?.textContent).toBe("Saw it");
-    expect(tech.querySelector(".tv-full-note")).not.toBeNull();
+    expect(tech.querySelector(".tv-stack .note:not(h4)")?.textContent).toBe("Saw it");
+    expect(tech.querySelector(".tv-stack details .md")).not.toBeNull();
     expect(tech.querySelector('[data-run="r1"]')).not.toBeNull();
-    expect(tech.querySelector(".tv-h")?.textContent).toBe(t("lib.tests_view.detail.seen"));
+    expect(tech.querySelector("h4")?.textContent).toBe(t("lib.tests_view.detail.seen"));
     const byAgent = tc({
       status: "pass",
       runs: [run({ id: "r1", observed: "Saw it", author: "agent:qa-recorder" })],
     });
     const agentTech = q(openBox(byAgent, {}, { tech: new Set(["TC-1"]) }), "details.tv-tech");
-    expect(agentTech.querySelector(".tv-h")?.textContent).toBe(t("lib.tests_view.detail.saw"));
+    expect(agentTech.querySelector("h4")?.textContent).toBe(t("lib.tests_view.detail.saw"));
     expect(
       openBox(x, {}, { manual: new Set(["TC-1"]), readOnly: true }).querySelector(".tv-manual"),
     ).toBeNull();
+  });
+
+  it("shows the runs of a case ten at a time, each with its record inside", () => {
+    const runs = Array.from({ length: 14 }, (_, i) =>
+      run({ id: `r${i}`, observed: `saw ${i}`, ran_at: new Date(2026, 11, 1 + i).toISOString() }),
+    );
+    const box = openBox(tc({ status: "pass", runs }), {}, { tech: new Set(["TC-1"]) });
+    expect(box.querySelectorAll(".tv-tech .log-entry")).toHaveLength(10);
+    const newest = q(box, ".tv-tech .log-entry");
+    expect(newest.querySelector(".log-teaser")?.textContent).toBe("saw 13");
+    expect(newest.querySelector('.log-body [data-run="r13"]')).not.toBeNull();
+    expect(box.querySelector("[data-log-more]")?.textContent).toContain("4");
   });
 });
 
 describe("checks from a take", () => {
   const chapters = [
-    { start: 0, title: "Abrir https://app/home/4242" },
+    { start: 0, title: "Abrir https://app/store/4242" },
     { start: 6.2, title: 'Clic en "Login"' },
     { start: 9, title: "Verificar La sesión se guarda para 4242" },
-    { start: 14, title: "Abrir https://app/home/4343" },
+    { start: 14, title: "Abrir https://app/store/4343" },
   ];
 
   it("folds the verify steps by case and finds each one's minute", () => {
     const take = {
       steps: [
-        { kind: "goto", url: "https://app/home/4242" },
+        { kind: "goto", url: "https://app/store/4242" },
         { kind: "click", target: 'role=button[name="Login"]' },
         { kind: "verify", case: "Vuelve de SSO a /callback", expected: "/callback" },
         {
@@ -1081,7 +1123,7 @@ describe("checks from a take", () => {
           expected: "4242",
           observed: "4242",
         },
-        { kind: "goto", url: "https://app/home/4343" },
+        { kind: "goto", url: "https://app/store/4343" },
         { kind: "verify", case: "La sesión se guarda para 4242", expected: "", observed: "again" },
         { kind: "note", text: "done" },
       ],
@@ -1141,7 +1183,7 @@ describe("the tab", () => {
     const box = dom(testsViewHTML(viewInput({ cases }), viewState()));
     expect(box.querySelector(".tv-sum")).not.toBeNull();
     expect(box.querySelector("#tv-needs")).not.toBeNull();
-    expect(box.querySelector(".tv-cases")).not.toBeNull();
+    expect(box.querySelector("#tv-cases-h")).not.toBeNull();
   });
 });
 
@@ -1174,9 +1216,9 @@ describe("testing by hand", () => {
 
   it("walks the cases with checkable steps", () => {
     const box = dom(handRunnerHTML(hand({ ticks: { "TC-1": [1] } }), viewInput({ cases })));
-    const checks = box.querySelectorAll<HTMLButtonElement>("[data-tv-tick]");
+    const checks = box.querySelectorAll<HTMLInputElement>("[data-tv-tick]");
     expect(checks).toHaveLength(2);
-    expect(checks[1].getAttribute("aria-pressed")).toBe("true");
+    expect([checks[0].checked, checks[1].checked]).toEqual([false, true]);
     expect(box.querySelector('[data-tv-verdict="pass"][data-mode="hand"]')).not.toBeNull();
     expect(q<HTMLButtonElement>(box, '[data-tv-hgo="-1"]').disabled).toBe(true);
   });
@@ -1261,7 +1303,7 @@ describe("what the agent saw, as a sentence", () => {
       "Settings shows the account name.",
     );
     expect(readableObserved("https://auth-dev.example.io/oauth/authorize?x=1")).toBe("");
-    expect(readableObserved("lands on /home/4242?tab=2")).toBe("");
+    expect(readableObserved("lands on /store/4242?tab=2")).toBe("");
     expect(readableObserved("design.app_style=2")).toBe("");
     expect(readableObserved("commit 8c1f2a0e9b7d6c5a")).toBe("");
     expect(readableObserved("1; visible; 0")).toBe("");
@@ -1301,7 +1343,8 @@ describe("what the agent saw, as a sentence", () => {
         viewState({ open: new Set([c.key]) }),
       ),
     );
-    expect(res.querySelector(".tv-res-ok > .tv-res-p")).toBeNull();
+    expect(res.querySelector('[data-tv-result="ok"]')).not.toBeNull();
+    expect(res.querySelector("[data-tv-result] .tv-stack > .note")).toBeNull();
   });
 });
 

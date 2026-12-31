@@ -2,8 +2,6 @@ package stage
 
 import "github.com/MisterDonnuts/thulu/internal/types"
 
-// web/src/lib/stage-skips.ts mirrors this table so the drawer locks the same columns the daemon
-// refuses.
 const (
 	SkipWhyInitial     = "initial"
 	SkipWhyTerminal    = "terminal"

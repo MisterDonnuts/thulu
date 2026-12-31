@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import {
   COL_W_DEFAULT,
@@ -6,7 +7,7 @@ import {
   clampColumnWidth,
   columnCount,
   columnEmptyLabel,
-  columnShellHTML,
+  boardColumnEl,
   matchesTaskSearch,
   matchesTypeFilter,
   parseColumnWidths,
@@ -196,7 +197,7 @@ describe("column width", () => {
 
 describe("markup", () => {
   it("escapes a stage's label and colour into the column head", () => {
-    const html = columnShellHTML(stage("build", { label: "<b>B&B</b>", color: "#fff" }));
+    const html = boardColumnEl(stage("build", { label: "<b>B&B</b>", color: "#fff" })).outerHTML;
     expect(html).toContain("&lt;b&gt;B&amp;B&lt;/b&gt;");
     expect(html).toContain('data-add-stage="build"');
     expect(html).toContain('<span class="count col-count">0</span>');
@@ -204,7 +205,7 @@ describe("markup", () => {
   });
 
   it("puts a Dot in the column's colour before its name, in the head and the strip", () => {
-    const html = columnShellHTML(stage("build", { label: "Build" }));
+    const html = boardColumnEl(stage("build", { label: "Build" })).outerHTML;
     const dot =
       '<span class="dot" aria-hidden="true" style="--dot-color:var(--col-color,var(--fg-4))"></span>';
     expect(html.split(dot)).toHaveLength(3);
@@ -218,7 +219,7 @@ describe("markup", () => {
 
   it("draws a type's glyph, and a dot for a type without one", () => {
     expect(typeIconHTML(types, "bug")).toContain('href="#i-tt-bug"');
-    expect(typeIconHTML(types, "chore")).toContain('class="tt-dot"');
+    expect(typeIconHTML(types, "chore")).toContain('class="glyph-dot"');
   });
 
   it("names a type as an inline tag in its colour", () => {
@@ -239,7 +240,7 @@ describe("markup", () => {
 
   it("lists an Untyped item after the board's types and checks the active ones", () => {
     const html = typeFilterItemsHTML(types, ["chore"]);
-    expect(html.match(/menu-item tf-item/g)).toHaveLength(3);
+    expect(html.match(/role="menuitemcheckbox"/g)).toHaveLength(3);
     expect(html).toContain(">Untyped<");
     expect(html).toMatch(
       /role="menuitemcheckbox" aria-checked="true"[^>]*data-keep-open=""[^>]*data-type="chore"/,
@@ -255,20 +256,20 @@ describe("markup", () => {
   });
 
   it("puts the new-task button after the card list, inside the scroller", () => {
-    const html = columnShellHTML(stage("build"));
-    expect(html.indexOf("col-list")).toBeLessThan(html.indexOf("col-add"));
-    expect(html.indexOf("col-add")).toBeLessThan(html.indexOf("col-strip"));
+    const html = boardColumnEl(stage("build")).outerHTML;
+    expect(html.indexOf("col-list")).toBeLessThan(html.indexOf("data-add-stage"));
+    expect(html.indexOf("data-add-stage")).toBeLessThan(html.indexOf("col-strip"));
     expect(html).toContain("data-col-fold");
   });
 
   it("draws the fold and new-task controls as shared buttons", () => {
-    const html = columnShellHTML(stage("build"));
+    const html = boardColumnEl(stage("build")).outerHTML;
     const fold = html.match(/<button[^>]*data-col-fold[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
     expect(fold).toContain('class="icon-btn icon-btn-ghost col-fold"');
     expect(fold).toContain('aria-label="Fold build"');
     expect(fold).toContain('href="#i-chevron-left"');
-    const add = html.match(/<button[^>]*col-add[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
-    expect(add).toContain('class="btn btn-ghost btn-sm col-add"');
+    const add = html.match(/<button[^>]*data-add-stage[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
+    expect(add).toContain('class="btn btn-ghost btn-sm"');
     expect(add).toContain('data-add-stage="build"');
     expect(add).toContain('href="#i-plus"');
     expect(add).toContain("New task");
@@ -276,8 +277,8 @@ describe("markup", () => {
 
   it("writes the stats as plain text", () => {
     const html = wipStatsHTML({ open: 11, inProgress: 3, needsReview: 2 });
-    expect(html).toContain('<span class="wip-num">11</span> open');
-    expect(html).toContain("to review");
+    expect(html).toContain("<strong>11</strong> open");
+    expect(html).toContain("<strong>2</strong> to review");
     expect(html).not.toContain("<button");
   });
 

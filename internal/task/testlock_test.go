@@ -421,7 +421,6 @@ func TestARebaseOntoAMovedDefaultBranchOpensNoApproval(t *testing.T) {
 	tk := moveTo(t, r.store, r.tk.ID, "code")
 
 	r.upstream(t, map[string]string{"pkg/old_test.go": "package pkg // v3, main's\n"})
-	// In a rebase "ours" is the branch being rebased onto: main's side wins the conflict.
 	lockGit(t, r.wt, "rebase", "-X", "ours", "origin/main")
 	if got := lockGit(t, r.wt, "show", "HEAD:pkg/old_test.go"); got != "package pkg // v3, main's" {
 		t.Fatalf("after the rebase the test reads %q", got)

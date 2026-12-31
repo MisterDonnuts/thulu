@@ -12,8 +12,6 @@ const sheet = readFileSync(
   "utf8",
 );
 
-// jsdom computes an unset background too, so the active option counts as
-// marked when it paints differently from an option that is not active.
 function marksActive(el) {
   const opt = el.querySelector(".nselect-item.active");
   const rest = el.querySelector(".nselect-item:not(.active)");
@@ -25,8 +23,6 @@ function marksActive(el) {
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
   const style = document.createElement("style");
-  // The token sheet is not loaded; jsdom resolves var(), so give the one the
-  // marked option paints with a value, or it computes to transparent.
   style.textContent = `:root { --surface-4: rgb(1, 2, 3); }\n${sheet}`;
   document.head.appendChild(style);
 });

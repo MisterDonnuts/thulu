@@ -11,9 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/usage"
 )
 
-// <input type=datetime-local> omits seconds (YYYY-MM-DDTHH:MM); without that layout the parse
-// silently falls back to the 30-day default. Offset-less bounds parse as UTC; the dashboard
-// converts client-side.
 var dashboardTimeLayouts = []string{
 	time.RFC3339,
 	"2006-01-02T15:04:05",
@@ -21,8 +18,6 @@ var dashboardTimeLayouts = []string{
 	"2006-01-02",
 }
 
-// Scope must come from the caller's workspace here; a handler building its own Filter literal would
-// leak or report nothing.
 func (s *Server) parseFilter(r *http.Request) usage.Filter {
 	q := r.URL.Query()
 	parseTime := func(raw string) time.Time {
@@ -61,8 +56,8 @@ func respondRows[T any](w http.ResponseWriter, r *http.Request, rows []T, err er
 
 func limitParam(r *http.Request, def, maxVal int) int {
 	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= maxVal {
-			return n
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			return min(n, maxVal)
 		}
 	}
 	return def

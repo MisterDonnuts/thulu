@@ -8,7 +8,6 @@ import {
   parsePayload,
   readTrigger,
   renderTrigger,
-  runColumns,
   samplePayload,
   shouldLockGuide,
   stepSummary,
@@ -18,7 +17,6 @@ import {
   withTimezone,
   withTrigger,
 } from "./automation-editor";
-import { tableRowHTML } from "./ui/table";
 
 function must<T>(v: T | null | undefined): T {
   if (v === null || v === undefined) throw new Error("expected a value");
@@ -410,32 +408,5 @@ describe("stepSummary", () => {
   it("leaves a failed step and plain text outputs alone", () => {
     expect(stepSummary({ kind: "task", status: "failed", error: "boom" })).toBeNull();
     expect(stepSummary({ kind: "condition", status: "ok", output: "condition held" })).toBeNull();
-  });
-});
-
-describe("runColumns", () => {
-  it("lays out a run after its caret, with the cancel column unnamed on screen", () => {
-    const cols = runColumns();
-    expect(cols.map((c) => c.label)).toEqual([
-      "Started",
-      "Trigger",
-      "Status",
-      "Agent runs",
-      "Duration",
-      "Actions",
-    ]);
-    expect(cols[5].hideLabel).toBe(true);
-    const row = tableRowHTML(
-      cols,
-      {
-        id: "r1",
-        expanded: true,
-        detailHTML: "<ul></ul>",
-        cells: ["2 m", "manual", "ok", 3, "1s", ""],
-      },
-      { expandable: true, stack: true },
-    );
-    expect(row).toContain('<td class="num mono cell-shrink" data-label="Agent runs">3</td>');
-    expect(row).toContain('<td colspan="7"><ul></ul></td>');
   });
 });

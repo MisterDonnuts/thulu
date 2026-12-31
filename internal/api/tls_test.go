@@ -122,8 +122,6 @@ func TestTLS_ReloadsRenewedCertificate(t *testing.T) {
 		t.Fatalf("first handshake: serial %v err %v", got, err)
 	}
 
-	// Push mtimes forward: on filesystems with coarse timestamps the rewrite would otherwise look
-	// unchanged.
 	writeKeyPair(t, dir, 2, roots)
 	later := time.Now().Add(time.Minute)
 	for _, f := range []string{certFile, keyFile} {

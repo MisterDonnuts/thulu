@@ -10,7 +10,8 @@
     "overview": "Resumen",
     "environments": "Entornos",
     "repo": "Repositorio",
-    "settings": "Configuración"
+    "settings": "Configuración",
+    "knowledge": "Conocimiento"
   },
   "errors": {
     "not_found": "No se encontró el proyecto",
@@ -261,6 +262,7 @@
     "production_hint": "Umbrales más estrictos; una regresión acá es un incidente"
   },
   "credentials": {
+    "load_failed": "No se pudieron cargar las credenciales: {error}",
     "title": "Credencial de la nube",
     "title_named": "Credencial de la nube · {name}",
     "intro": "Elegí una credencial del espacio de trabajo. Los entornos no guardan claves: apuntan a una, así la misma clave puede servir a varios entornos y se valida, monitorea y revoca en un solo lugar. Las claves en sí se administran en la página {link}.",
@@ -343,6 +345,7 @@
     "title": "Archivos de etapa",
     "title_named": "Archivos de etapa · {project}",
     "load_failed": "No se pudieron cargar los archivos de etapa.",
+    "read_failed": "No se pudo abrir {path}",
     "discard_title": "¿Descartar los cambios sin guardar?",
     "discard_message": "Tenés ediciones sin guardar en este archivo.",
     "prune_title": "¿Eliminar los archivos de etapa huérfanos?",
@@ -465,5 +468,10 @@
     "locked": "Solo un admin o el owner del workspace puede cambiarlo.",
     "saved_on": "Thulu va a mostrar los cambios desde la próxima corrida.",
     "saved_off": "Listo: los cambios ya no salen de la máquina y se borraron los guardados."
+  },
+  "knowledge": {
+    "rules_title": "Reglas",
+    "rules_intro": "Todo agente de este proyecto las lee en su brief. Cortas: una línea por regla.",
+    "docs_title": "Documentos"
   }
 }

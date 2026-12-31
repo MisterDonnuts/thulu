@@ -14,14 +14,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/semver"
 )
 
-// Previews are signed only keylessly, never with the release key, so nothing that trusts releases
-// accepts them.
 const (
-	// Pinned to main: a dispatch from another ref runs that ref's workflow file, which anyone who
-	// can push a branch controls.
-	PreviewIdentity = "https://github.com/MisterDonnuts/thulu/.github/workflows/octopus-preview.yml@refs/heads/main"
-	PreviewIssuer   = "https://token.actions.githubusercontent.com"
-	// Must not match the v* tags the release workflow and its signing environment react to.
+	PreviewIdentity  = "https://github.com/MisterDonnuts/thulu/.github/workflows/octopus-preview.yml@refs/heads/main"
+	PreviewIssuer    = "https://token.actions.githubusercontent.com"
 	PreviewTagPrefix = "preview-v"
 )
 

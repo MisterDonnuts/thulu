@@ -62,7 +62,6 @@ func nonNil(s []string) []string {
 	return s
 }
 
-// Operator only: the allowed domains and groups reveal who the install's tenants are.
 func (h *Handler) handleLoginConfig(w http.ResponseWriter, r *http.Request) {
 	if !h.requireOperator(w, r, PermMembersRead) {
 		return

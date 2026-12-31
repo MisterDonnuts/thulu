@@ -31,7 +31,6 @@ export function testId(file, name) {
   return `${file}::${name}`;
 }
 
-// Runners print real paths, and a temp dir can sit behind a symlink (/var -> /private/var on macOS).
 function relToDir(dir, p) {
   if (!p) return "";
   let s = relTo(dir, String(p));
@@ -39,7 +38,6 @@ function relToDir(dir, p) {
     try {
       s = relTo(realpathSync(dir), s);
     } catch {
-      // Left absolute.
     }
   }
   return s;
@@ -70,7 +68,6 @@ export function readProgress(path, dir) {
       started.delete(tid);
       if (ev.event === "end" && !ev.suite) {
         const prev = ends.get(tid);
-        // pytest reports setup, call and teardown: a failure in any of them is the outcome.
         if (!prev || prev.status !== "fail") ends.set(tid, { id: tid, file: ev.nodeid ? relToDir(dir, ev.file || "") : file, name, status: ev.status, message: ev.message || "", line: ev.line || 0 });
       }
     }
@@ -97,8 +94,6 @@ function escapeRe2(name) {
   return String(name).replace(/[\\.+*?()|[\]{}^$]/g, "\\$&");
 }
 
-// Karma and `ng test` can exit 0 after a browser disconnect, so a partial run is read from the last
-// "Executed N of M" count.
 export function karmaIncomplete(text) {
   const clean = String(text || "")
     .replace(/\x1b\[[0-9;]*[A-Za-z]/g, "")
@@ -131,7 +126,6 @@ function goAdapter(ctx, p) {
   const go = ctx.toolbox.find("go");
   if (!go) return { missing: "go" };
   const pkgRel = (pkg) => (pkg.startsWith(p.module) ? pkg.slice(p.module.length).replace(/^\//, "") : pkg) || ".";
-  // go test -skip needs Go 1.20.
   const [maj, min] = (p.goVersion || "1.20").split(".").map(Number);
   return {
     runner: "go",
@@ -203,8 +197,6 @@ function jsonReportParse(dir) {
   };
 }
 
-// Vitest 0.x takes --maxThreads; 1 to 3 take --maxWorkers and refuse a minimum above it; 4 has no
-// minimum.
 export function vitestWorkers(version, n) {
   const major = Number(/(\d+)\.\d+/.exec(version || "")?.[1]);
   if (major === 0) return [`--maxThreads=${n}`, "--minThreads=1"];
@@ -227,7 +219,6 @@ function vitestAdapter(ctx, p, dir) {
       fresh(report);
       const args = ["run", "--reporter=json", `--outputFile=${report}`, `--reporter=${join(HOOKS, "vitest-progress.mjs")}`, ...vitestWorkers(version, workerCount(ctx.cfg))];
       let lcov = null;
-      // Vitest writes no coverage when a test fails unless told to.
       if (coverage && p.coverageProvider) {
         const lcovDir = join(ctx.out, "coverage", `js-${tag}`);
         fresh(lcovDir);
@@ -347,7 +338,6 @@ async function nodeTestAdapter(ctx, res, p) {
   const pm = ctx.toolbox.find(p.manager) ? p.manager : "npm";
   const node = ctx.toolbox.find("node");
   const [maj, min] = nodeVersion(node ? await ctx.toolbox.version("node", node) : "");
-  // --test-reporter in NODE_OPTIONS needs Node 20; --test-skip-pattern needs 22.1.
   const canReport = maj >= 20;
   const canSkip = maj > 22 || (maj === 22 && min >= 1);
   return {
@@ -369,9 +359,7 @@ async function nodeTestAdapter(ctx, res, p) {
 
 function npmScriptAdapter(ctx, p) {
   const pm = ctx.toolbox.find(p.manager) ? p.manager : "npm";
-  // `ng test` watches by default and would never exit.
   let extra = /\bng\s+test\b/.test(p.scripts.test) && !/--watch/.test(p.scripts.test) ? ["--", "--watch=false"] : [];
-  // Create React App and craco pass the arguments to Jest, which starts a worker per core.
   if (/\b(react-scripts|craco)\s+test\b/.test(p.scripts.test) && !/--maxWorkers|--runInBand|(^|\s)-i(\s|$)/.test(p.scripts.test)) extra = ["--", `--maxWorkers=${workerCount(ctx.cfg)}`];
   return {
     runner: `${pm} test`,
@@ -405,8 +393,6 @@ function pytestAdapter(ctx, p) {
       const junit = join(ctx.out, `pytest-${tag}${where === "base" ? "-base" : ""}.xml`);
       fresh(junit);
       const args = ["-q", "-p", "no:cacheprovider", "-p", "thulu_gates_progress", `--junitxml=${junit}`];
-      // pytest-cov writes .coverage in the cwd and Python writes __pycache__ next to the code;
-      // both would be committed with the task.
       const covDir = join(ctx.out, "coverage");
       const data = join(covDir, `py-${tag}${where === "base" ? "-base" : ""}.coverage`);
       fresh(data);
@@ -425,7 +411,6 @@ function pytestAdapter(ctx, p) {
       return { cmd: cmd[0], args: [...cmd.slice(1), ...args], env, coverage: xml, junit };
     },
     parse({ r, dir, spec, prog }) {
-      // pytest exit 5: no test collected; 2, 3, 4: interrupted, internal error, usage error.
       if (r.code === 5) return { failures: [], generic: null, incomplete: t("tests.none_ran") };
       if (r.code >= 2 && r.code <= 4) return { failures: [], generic: null, incomplete: `pytest exit ${r.code}: ${firstLine(r.stdout || r.stderr)}` };
       let failures = [];
@@ -463,8 +448,6 @@ function rustAdapter(ctx, p) {
       if (coverage && llvmCov) {
         lcov = join(ctx.out, "coverage", `rust-${tag}.info`);
         fresh(lcov);
-        // --ignore-run-fail keeps the coverage report when a test fails, but then failing tests
-        // exit 0: failures come from the "test ... FAILED" lines.
         args = ["llvm-cov", "--lcov", "--output-path", lcov, "--ignore-run-fail"];
       } else args = ["test"];
       if (excluded.length) args.push("--", "--exact", ...excluded.flatMap((e) => ["--skip", e.name]));
@@ -497,8 +480,6 @@ function javaAdapter(ctx, p, dir) {
       const reportDirs = [maven ? join(runDir, "target", "surefire-reports") : join(runDir, "build", "test-results", "test")];
       const jx = maven ? join(runDir, "target", "site", "jacoco", "jacoco.xml") : join(runDir, "build", "reports", "jacoco", "test", "jacocoTestReport.xml");
       fresh(...reportDirs, jx);
-      // A failing test stops Maven before jacoco:report; with failures ignored Surefire's XML still
-      // carries them.
       const jacoco = coverage && p.jacoco;
       const goals = maven ? (jacoco ? ["-B", "-Dmaven.test.failure.ignore=true", "test", "jacoco:report"] : ["-B", "-Dmaven.test.failure.ignore=true", "test"]) : ["test", ...(jacoco ? ["jacocoTestReport"] : [])];
       return { cmd: bin, args: goals, coverage: jacoco ? jx : null, reportDirs };

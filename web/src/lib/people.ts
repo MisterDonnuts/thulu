@@ -13,7 +13,6 @@ export function memberInitials(m: { name?: string; email?: string; user_id?: str
 
 export function deviceLabel(ua: string): string {
   if (!ua) return t("lib.people.device.api_client");
-  // Order matters: Edge and Opera both claim Chrome, and Chrome claims Safari.
   const browser = /Edg\//.test(ua)
     ? t("lib.people.browser.edge")
     : /OPR\/|Opera/.test(ua)
@@ -25,7 +24,6 @@ export function deviceLabel(ua: string): string {
           : /Safari\//.test(ua)
             ? t("lib.people.browser.safari")
             : "";
-  // iPhone/iPad before macOS (their UA says "like Mac OS X"); Android before Linux.
   const os = /iPhone|iPad|iPod/.test(ua)
     ? t("lib.people.os.ios")
     : /Mac OS X|Macintosh/.test(ua)

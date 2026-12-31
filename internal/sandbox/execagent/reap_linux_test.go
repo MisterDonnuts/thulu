@@ -16,7 +16,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/procreap"
 )
 
-// Same name as sandbox.EnvRunInstance; the sandbox package imports this one.
 const runInstanceEnv = "OCTOPUS_RUN_INSTANCE"
 
 func carrying(inst string) int {

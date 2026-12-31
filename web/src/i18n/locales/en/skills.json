@@ -16,7 +16,6 @@
     "system": "Thulu",
     "none": "No skills yet.",
     "no_matches": "No matches.",
-    "load_failed": "Could not load skills: {error}",
     "deleted": "Deleted"
   },
   "empty": {
@@ -59,7 +58,10 @@
   "errors": {
     "save_failed": "Could not save the file.",
     "name_required": "The skill needs a name.",
-    "save_failed_reason": "Could not save the file: {error}"
+    "save_failed_reason": "Could not save the file: {error}",
+    "list_failed": "Could not load skills.",
+    "skill_failed": "{name} did not load.",
+    "file_failed": "{path} did not load."
   },
   "toasts": {
     "saved": "Saved {path}",

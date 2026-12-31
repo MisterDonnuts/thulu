@@ -76,8 +76,6 @@ func (p *flowPlan) board(name string) (target, resolution string) {
 	return "", ""
 }
 
-// InstallFlow only creates: an existing board of the flow is left alone (installed false), so
-// rerunning the setup never rewrites a board someone uses.
 func (c *APIClient) InstallFlow(ctx context.Context, name string) (board string, installed bool, err error) {
 	items := []flowRef{{Kind: "flow", Name: name}}
 	var plan flowPlan

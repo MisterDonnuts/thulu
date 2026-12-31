@@ -306,8 +306,8 @@ describe("Por revisar tab", () => {
       .filter((b) => b.checked)
       .map((b) => b.getAttribute("data-trv-pick"));
     expect(picked).toEqual(["a", "m", "p1"]);
-    expect(q(host, ".trv-sum")?.textContent).toContain("2 go in as new");
-    expect(q(host, ".trv-sum")?.textContent).toContain("1 merges into its similar case");
+    expect(q(host, "[data-trv-sum]")?.textContent).toContain("2 go in as new");
+    expect(q(host, "[data-trv-sum]")?.textContent).toContain("1 merges into its similar case");
     ctl.abort();
   });
 
@@ -331,7 +331,7 @@ describe("Por revisar tab", () => {
       { tab: "review", params: { candidate: "p1" } },
       { replace: true },
     );
-    expect(q(host, ".trv-row-cur [data-trv-open]")?.getAttribute("data-trv-open")).toBe("p1");
+    expect(q(host, "[data-trv-open][aria-current]")?.getAttribute("data-trv-open")).toBe("p1");
     expect(ctx.undoToast).toHaveBeenCalledWith(
       "Went into the library as EV-31.",
       expect.any(Function),
@@ -364,7 +364,7 @@ describe("Por revisar tab", () => {
   it("shows the detail alone on a phone when candidate= is set", async () => {
     const withC = await mountReview({ candidate: "m" });
     expect(q(withC.host, ".trv-w")?.classList.contains("trv-det")).toBe(true);
-    expect(q(withC.host, ".trv-title")?.textContent).toBe("Candidate m");
+    expect(q(withC.host, "[data-trv-title]")?.textContent).toBe("Candidate m");
     withC.ctl.abort();
     const without = await mountReview();
     expect(q(without.host, ".trv-w")?.classList.contains("trv-det")).toBe(false);
@@ -401,16 +401,16 @@ describe("Por revisar tab", () => {
       "That candidate was already decided elsewhere. It's off the list now.",
       "info",
     );
-    expect(q(host, ".trv-foot-err")).toBeNull();
+    expect(q(host, "[data-trv-foot-err]")).toBeNull();
     expect(host.querySelector('[data-trv-open="a"]')).toBeNull();
-    expect(q(host, ".trv-title")?.textContent).toBe("Candidate m");
+    expect(q(host, "[data-trv-title]")?.textContent).toBe("Candidate m");
     expect(ctx.go).toHaveBeenCalledWith(
       { tab: "review", params: { candidate: "m" } },
       { replace: true },
     );
     expect(ctx.setTabCount).toHaveBeenLastCalledWith("review", 4);
     expect(api.listCandidates).toHaveBeenCalledWith("p1", "decided");
-    expect(q(host, ".trv-done-sum")?.textContent).toContain("1");
+    expect(q(host, "[data-trv-done] summary")?.textContent).toContain("1");
     ctl.abort();
   });
 
@@ -424,7 +424,7 @@ describe("Por revisar tab", () => {
     expect(q(decided.host, "[data-trv-link-note]")?.textContent).toBe(
       "That candidate was already decided. This is the next one pending.",
     );
-    expect(q(decided.host, ".trv-title")?.textContent).toBe("Candidate a");
+    expect(q(decided.host, "[data-trv-title]")?.textContent).toBe("Candidate a");
     q(decided.host, '[data-trv-open="m"]')?.click();
     expect(q(decided.host, "[data-trv-link-note]")).toBeNull();
     decided.ctl.abort();
@@ -452,12 +452,12 @@ describe("Por revisar tab", () => {
   it("says where the case runs with the project's environment names", async () => {
     const { host, ctl } = await mountReview({ candidate: "a" });
     await flush();
-    const sent = q(host, ".trv-sent")?.cloneNode(true) as HTMLElement;
+    const sent = q(host, "[data-trv-sent]")?.cloneNode(true) as HTMLElement;
     for (const menu of sent.querySelectorAll(".menu")) menu.remove();
     expect(sent.textContent).toBe(
       "It goes into no feature, joins no collection and runs only on E2E example.",
     );
-    expect(q(host, ".trv-why")?.textContent).toBe(
+    expect(q(host, "[data-trv-why]")?.textContent).toBe(
       "The agent proposed keeping it off production because it couldn't confirm it changes no data.",
     );
     expect(host.textContent).not.toContain("Staging");
@@ -466,7 +466,7 @@ describe("Por revisar tab", () => {
 
   it("does not claim collections a merge target is not in", async () => {
     const { host, ctl } = await mountReview({ candidate: "m" });
-    expect(q(host, ".trv-how-text")?.textContent).toBe(
+    expect(q(host, "[data-trv-merge] .panel-body")?.textContent).toBe(
       "EV-14 keeps this recording and isn't in any collection. No new case is created.",
     );
     ctl.abort();
@@ -479,7 +479,7 @@ describe("Por revisar tab", () => {
     ] as never;
     const { host, ctl } = await mountReview({ candidate: "a" }, groups, [], cols);
     await flush();
-    const sent = q(host, ".trv-sent")?.cloneNode(true) as HTMLElement;
+    const sent = q(host, "[data-trv-sent]")?.cloneNode(true) as HTMLElement;
     for (const menu of sent.querySelectorAll(".menu")) menu.remove();
     expect(sent.textContent).toBe(
       "It goes into no feature, joins no collection and runs only on E2E example. " +
@@ -535,7 +535,7 @@ describe("Por revisar tab", () => {
     const undo = vi.mocked(ctx.undoToast).mock.calls[0][1];
     await expect(undo()).resolves.toBeUndefined();
     expect(ctx.toast).toHaveBeenCalledWith("You already undid it. It's back on the list.", "info");
-    expect(q(host, ".trv-title")?.textContent).toBe("Candidate a");
+    expect(q(host, "[data-trv-title]")?.textContent).toBe("Candidate a");
     ctl.abort();
   });
 
@@ -547,14 +547,14 @@ describe("Por revisar tab", () => {
     btn?.focus();
     btn?.click();
     await flush();
-    expect(q(host, ".trv-title")?.textContent).toBe("Candidate m");
+    expect(q(host, "[data-trv-title]")?.textContent).toBe("Candidate m");
     expect(document.activeElement?.getAttribute("data-trv-act")).toBe("discard");
     expect(host.contains(document.activeElement)).toBe(true);
     const undo = vi.mocked(ctx.undoToast).mock.calls[0][1];
     await undo();
     await flush();
-    expect(q(host, ".trv-title")?.textContent).toBe("Candidate a");
-    expect(document.activeElement).toBe(q(host, ".trv-title"));
+    expect(q(host, "[data-trv-title]")?.textContent).toBe("Candidate a");
+    expect(document.activeElement).toBe(q(host, "[data-trv-title]"));
     ctl.abort();
   });
 
@@ -564,8 +564,8 @@ describe("Por revisar tab", () => {
     (document.activeElement as HTMLElement | null)?.blur();
     expect(m.onKey?.(key("d"))).toBe(true);
     await flush();
-    expect(q(host, ".trv-title")?.textContent).toBe("Candidate m");
-    expect(document.activeElement).toBe(q(host, ".trv-title"));
+    expect(q(host, "[data-trv-title]")?.textContent).toBe("Candidate m");
+    expect(document.activeElement).toBe(q(host, "[data-trv-title]"));
     ctl.abort();
   });
 

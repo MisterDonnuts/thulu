@@ -5,6 +5,8 @@
   },
   "intro": "Every task entering this stage gets one approval per row, and cannot move forward until each is approved or waived. Any Developer can decide; the label says whose call it is.",
   "label_placeholder": "Label, e.g. Design",
+  "label_name": "Name of the approval",
+  "key_name": "Key of the approval",
   "key_placeholder": "key",
   "key_title": "Identifier, lowercase [a-z0-9_]. Left empty, it comes from the label",
   "reset": "Reset on new commits",

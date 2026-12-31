@@ -93,7 +93,6 @@ type Need struct {
 	Secrets []NeedSecret `json:"secrets,omitempty"`
 }
 
-// NeedSecret holds a secret's name and purpose, never its value.
 type NeedSecret struct {
 	Name  string `json:"name"`
 	Label string `json:"label"`

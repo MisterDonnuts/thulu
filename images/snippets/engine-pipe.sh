@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Sourced by entrypoint-base.sh. A plain `engine | tee` waits for every process holding the pipe, so
-# a background server the agent left would keep the run alive until its deadline.
 
 _THULU_ENGINE_PGID=""
 _THULU_ENGINE_SIGNAL=""
@@ -44,9 +42,6 @@ _thulu_engine_pipe() {
   trap '_thulu_engine_forward TERM' TERM # i18n-ignore a trap handler, not a message
   trap '_thulu_engine_forward INT' INT # i18n-ignore a trap handler, not a message
   trap '_thulu_engine_forward HUP' HUP # i18n-ignore a trap handler, not a message
-  # Job control gives the background job its own process group. stderr opens the fifo separately (not
-  # 2>&1): node sets O_NONBLOCK on its stderr, which would make a `cat` on the shared open fail with
-  # EAGAIN.
   set -m
   "$@" >"$fifo" 2>"$fifo" &
   _THULU_ENGINE_PGID=$!
@@ -54,8 +49,6 @@ _thulu_engine_pipe() {
   while :; do
     wait "$_THULU_ENGINE_PGID"
     code=$?
-    # Above 128 is a trapped signal cutting the wait short, or a death by signal; only a live child is
-    # waited for again.
     [ "$code" -le 128 ] && break
     kill -0 "$_THULU_ENGINE_PGID" 2>/dev/null || break
   done

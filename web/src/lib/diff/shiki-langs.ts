@@ -1,7 +1,3 @@
-// What "shiki/langs" resolves to (alias in astro.config.mjs), so the build does not ship every
-// grammar; render.ts renders other files as plain text. Keys are the names @pierre/diffs's
-// getFiletypeFromFileName returns, aliases included ("zsh" for .sh, "yml", "makefile").
-
 type LangModule = Promise<{ default: unknown }>;
 
 const shellscript = (): LangModule => import("shiki/langs/shellscript.mjs");

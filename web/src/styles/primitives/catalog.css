@@ -45,6 +45,7 @@
 }
 .catalog-side-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-2);
@@ -54,8 +55,30 @@
   font-size: var(--t-xs);
 }
 
-/* overflow: clip, not hidden: a scroll container would stop the save foot sticking to the
-   screen bottom. */
+.catalog-flush {
+  grid-template-columns: auto minmax(240px, 2fr) 3fr;
+  gap: 0;
+  padding-bottom: 0;
+}
+.catalog-flush > .catalog-side,
+.catalog-flush > .catalog-main {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.catalog-nav,
+.catalog-flush > .catalog-side {
+  border-right: 1px solid var(--line);
+}
+.catalog-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  width: var(--catalog-nav-w);
+  min-width: 0;
+  padding: var(--s-4) var(--s-3);
+}
+
 @media (max-width: 760px) {
   .catalog-page {
     height: auto;
@@ -72,6 +95,26 @@
   }
   .catalog-main {
     overflow: clip;
+  }
+  .catalog-flush {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .catalog-flush > .catalog-nav {
+    width: auto;
+    border-right: 0;
+    padding: var(--s-3) var(--s-4) 0;
+  }
+  .catalog-flush > .catalog-side {
+    max-height: none;
+    border-right: 0;
+  }
+  .catalog-flush > .catalog-main {
+    overflow: hidden;
+  }
+  .catalog-flush[data-view="detail"] > .catalog-side,
+  .catalog-flush:not([data-view="detail"]) > .catalog-main {
+    display: none;
   }
 }
 
@@ -116,6 +159,43 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--s-2);
+}
+
+.catalog-pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--s-4);
+  flex: 1;
+  min-height: 0;
+  padding: var(--s-4) var(--s-5) var(--s-5);
+  overflow-y: auto;
+}
+.catalog-band {
+  flex: none;
+  padding: var(--s-3) var(--s-5);
+  border-bottom: 1px solid var(--line);
+}
+.catalog-band:empty {
+  display: none;
+}
+.catalog-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-5);
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+@media (max-width: 760px) {
+  .catalog-pane {
+    flex: none;
+    padding: var(--s-4);
+    overflow: visible;
+  }
 }
 
 .md-editor {

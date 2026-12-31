@@ -36,7 +36,6 @@ type ConverseResult struct {
 	ChatID   string   `json:"chat_id,omitempty"`
 }
 
-// Kubernetes would need pods/exec, which the daemon's ClusterRole withholds.
 type RunSteerer interface {
 	SteerRun(ctx context.Context, runID string, payload []byte) error
 }
@@ -45,8 +44,6 @@ type SteerChecker interface {
 	CanSteer(env map[string]string) bool
 }
 
-// The arming in d.steerable lives in memory, so a run that outlived a daemon restart needs this, or
-// every message to it would queue while it still reads its queue.
 type RunSteerLookup interface {
 	RunSteerable(ctx context.Context, runID string) bool
 }
@@ -71,7 +68,6 @@ type RunLogReader interface {
 	RunLogs(runID string) string
 }
 
-// Wire format shared with images/snippets/steer-driver.js.
 type steerPayload struct {
 	ID        string `json:"id"`
 	Kind      string `json:"kind"`
@@ -81,7 +77,6 @@ type steerPayload struct {
 	At        string `json:"at"`
 }
 
-// Same cap as the mention lane; keep them in sync.
 const maxPendingConversation = 5
 
 type convLane struct {
@@ -277,9 +272,6 @@ func (d *Dispatcher) ContinueStage(ctx context.Context, t *Task, message string)
 	return nil
 }
 
-// Call after the run is placed: the engine a profile resolved, not the agent's label, decides whether
-// the run reads mid-run messages. STEER_ENABLED needs both a streaming-input engine and a launcher
-// that steers.
 func applyConversationEnv(env map[string]string, opts launchOpts, launcherSteers bool) {
 	if opts.Session != "" {
 		env["SESSION_ID"] = opts.Session
@@ -319,8 +311,6 @@ func (d *Dispatcher) captureSession(ctx context.Context, taskID, workspaceID str
 
 var sessionIDFiles = []string{".engine-session/id", ".session_id"}
 
-// The id ends up in a daemon path and in the next run's env, so anything that is not a plain token is
-// dropped.
 func readSessionIDFile(outputDir string) string {
 	if outputDir == "" {
 		return ""
@@ -469,8 +459,6 @@ func (d *Dispatcher) noticeFor(ctx context.Context, c *Comment) string {
 	return commentNotice(c.Author, c.Body)
 }
 
-// Must run after the thread write so a steering failure never costs the record. Never resumes or
-// queues: a comment must not start a container.
 func (d *Dispatcher) NotifyComment(ctx context.Context, t *Task, c *Comment) (ConverseResult, error) {
 	if t == nil || c == nil {
 		return ConverseResult{}, apperr.Internal("task.errors.nil_task_or_comment")
@@ -530,7 +518,6 @@ type CommentRouting struct {
 	AgentAnswers bool
 }
 
-// Keep in step with notedNotLive, which reads them back so a thread gets one per run.
 const (
 	noteNotLiveUnsteerable = "task.comments.not_live_unsteerable"
 	noteNotLiveRefused     = "task.comments.not_live_refused"

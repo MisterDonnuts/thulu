@@ -12,9 +12,6 @@ import (
 
 const tokenVersionTTL = 5 * time.Second
 
-// Another daemon sharing the DB honors a bumped version for up to tokenVersionTTL; refresh tokens
-// are not cached. Never cache errors: a transient DB failure must not be remembered as a valid
-// token.
 type tokenVersionCache struct {
 	ttl  time.Duration
 	load func(ctx context.Context, userID string) (int, error)
@@ -24,9 +21,7 @@ type tokenVersionCache struct {
 
 	mu      sync.Mutex
 	entries map[string]tokenVersionEntry
-	// gen advances on every invalidation so a read in flight during a bump cannot store its stale
-	// value.
-	gen uint64
+	gen     uint64
 }
 
 type tokenVersionEntry struct {
@@ -48,7 +43,6 @@ func (c *tokenVersionCache) get(ctx context.Context, userID string) (int, error)
 		return v, nil
 	}
 	v, err, _ := c.flight.Do(userID, func() (any, error) {
-		// A caller can reach Do just after the previous flight stored the value and left.
 		if v, ok := c.cached(userID); ok {
 			return v, nil
 		}
@@ -56,8 +50,6 @@ func (c *tokenVersionCache) get(ctx context.Context, userID string) (int, error)
 		gen := c.gen
 		c.mu.Unlock()
 
-		// The read is shared by every waiter on this user; one client hanging up must not fail the
-		// others' auth. The DSN's statement_timeout still bounds it.
 		version, loadErr := c.load(context.WithoutCancel(ctx), userID)
 		if loadErr != nil {
 			return 0, loadErr
@@ -71,8 +63,6 @@ func (c *tokenVersionCache) get(ctx context.Context, userID string) (int, error)
 		return version, nil
 	})
 	if err != nil {
-		// Must wrap with %w semantics so errTokenVersionUserGone stays distinguishable from a DB
-		// hiccup.
 		return 0, apperr.Wrap(err, "auth.errors.token_version_read")
 	}
 	version, _ := v.(int) //nolint:errcheck // type assertion ok-idiom; the flight only ever returns an int
@@ -93,7 +83,6 @@ func (c *tokenVersionCache) cached(userID string) (int, bool) {
 	return e.version, true
 }
 
-// Every path that writes token_version must call this, or revocation is not instant on this daemon.
 func (c *tokenVersionCache) invalidate(userID string) {
 	c.mu.Lock()
 	delete(c.entries, userID)

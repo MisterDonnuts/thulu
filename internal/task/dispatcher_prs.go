@@ -113,8 +113,6 @@ func (d *Dispatcher) recordPROutcome(ctx context.Context, t *Task, projectID str
 	return false
 }
 
-// Only a PR on one of the task's linked repos is accepted: webhook automations find a card through
-// pr_urls, so a card claiming a stranger's PR would receive its review comments.
 func (d *Dispatcher) RecordAgentPR(ctx context.Context, t *Task, repoFullName, prURL string) (*Task, string, error) {
 	if t == nil {
 		return nil, "", apperr.Invalid("task.errors.task_required")
@@ -154,7 +152,6 @@ func (d *Dispatcher) RecordAgentPR(ctx context.Context, t *Task, repoFullName, p
 	return updated, projectID, nil
 }
 
-// A sole linked project must still match, or a task could claim any pull request as its own.
 func (d *Dispatcher) projectForRepo(ctx context.Context, t *Task, repoFullName string) (string, error) {
 	if len(t.ProjectIDs) == 0 {
 		return "", apperr.Invalid("task.errors.pr_no_linked_project")
@@ -192,8 +189,6 @@ func parsePRURL(raw string) (owner, repo string, ok bool) {
 	return owner, repo, ok
 }
 
-// Use pushBranch, not PushBranch: only it carries the project's credential (private repos,
-// Kubernetes).
 func (d *Dispatcher) forcePushIfNeeded(ctx context.Context, t *Task, projectID string) bool {
 	if existing, ok := t.PRURLs[projectID]; ok && existing != "" {
 		return false
@@ -220,7 +215,7 @@ func (d *Dispatcher) openFallbackPRForProject(ctx context.Context, t *Task, proj
 		res.PRURL = existing
 		return res
 	}
-	proj, err := d.projects.Get(ctx, projectID)
+	proj, err := d.projects.ForTask(ctx, projectID, t.ID)
 	if err != nil {
 		res.Status = ForcePRStatusProjectMissing
 		res.Message = apperr.LocalizeCtx(ctx, err)
@@ -262,7 +257,6 @@ func (d *Dispatcher) openFallbackPRForProject(ctx context.Context, t *Task, proj
 		out, err = github.OpenPR(ctx, tok.Token, req)
 	}
 	if errors.Is(err, github.ErrAlreadyExists) {
-		// GitHub's 422 for an existing PR does not say which one, so look it up by head.
 		res.Status = ForcePRStatusAlreadyOpen
 		res.Message = apperr.LocalizeCtx(ctx, err)
 		if found, ferr := github.FindPRByHead(ctx, tok.Token, owner, repo, branch); ferr != nil {

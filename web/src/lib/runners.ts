@@ -1,7 +1,9 @@
 import { api, ApiError } from "./api";
 import { apiBase } from "./auth";
 import { relTime } from "./activity";
+import { accountName, engineName } from "./engines/account";
 import type { LLMProfile } from "./llm-profiles";
+import { pageSignal } from "./page";
 import {
   badgeHTML,
   bindCodeCopy,
@@ -119,12 +121,10 @@ export function withWs(path: string, ws = ""): string {
   return `${path}${path.includes("?") ? "&" : "?"}workspace=${encodeURIComponent(ws)}`;
 }
 
-export async function loadRunners(ws = ""): Promise<Runner[]> {
-  return (await api.get<Runner[] | null>(withWs("/runners", ws))) ?? [];
+export async function loadRunners(ws = "", signal?: AbortSignal): Promise<Runner[]> {
+  return (await api.get<Runner[] | null>(withWs("/runners", ws), { signal })) ?? [];
 }
 
-// null only when this daemon runs nothing on machines (503). Any other failure reads as no machine
-// known.
 export async function loadRunnersOrOff(ws = ""): Promise<Runner[] | null> {
   try {
     return await loadRunners(ws);
@@ -205,6 +205,18 @@ export async function createRunnerToken(ws = "", name = ""): Promise<RunnerToken
   return api.post<RunnerToken>(withWs("/runners/tokens", ws), { name });
 }
 
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const id = setTimeout(done, ms);
+    function done() {
+      clearTimeout(id);
+      signal.removeEventListener("abort", done);
+      resolve();
+    }
+    signal.addEventListener("abort", done);
+  });
+}
+
 export async function waitForNewRunner(
   known: Set<string>,
   ws: string,
@@ -212,16 +224,15 @@ export async function waitForNewRunner(
   every = 3000,
 ): Promise<Runner | null> {
   const deadline = Date.now() + 10 * 60_000;
-  // A function, so the check after the await reads the signal again instead of a narrowed copy.
   const stopped = () => signal.aborted;
   while (!stopped() && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, every));
+    await pause(every, signal);
     if (stopped()) return null;
     try {
-      const fresh = activeRunners(await loadRunners(ws)).find((r) => !known.has(r.id));
+      const fresh = activeRunners(await loadRunners(ws, signal)).find((r) => !known.has(r.id));
       if (fresh) return fresh;
     } catch {
-      // The next tick tries again.
+      continue;
     }
   }
   return null;
@@ -235,8 +246,12 @@ interface PanelState {
   runners: Runner[];
   repos: Map<string, RunnerRepos>;
   projects: Map<string, number>;
+  accounts: Map<string, string[]>;
   token: RunnerToken | null;
+  known: Set<string>;
   error: string;
+  unread: boolean;
+  open: AbortController | null;
   wait: AbortController | null;
 }
 
@@ -244,12 +259,21 @@ const panel: PanelState = {
   runners: [],
   repos: new Map(),
   projects: new Map(),
+  accounts: new Map(),
   token: null,
+  known: new Set(),
   error: "",
+  unread: false,
+  open: null,
   wait: null,
 };
 
-function runnerRowHTML(r: Runner, repos: RunnerRepos | undefined, projects: number): string {
+function runnerRowHTML(
+  r: Runner,
+  repos: RunnerRepos | undefined,
+  projects: number,
+  accounts: string[],
+): string {
   const st = runnerStatus(r);
   const meta = [
     r.hostname,
@@ -263,6 +287,7 @@ function runnerRowHTML(r: Runner, repos: RunnerRepos | undefined, projects: numb
   const lines: string[] = [];
   if (!r.revoked_at) {
     lines.push(
+      ...accounts,
       repos?.reported
         ? repos.roots.length
           ? t("lib.runners.row.folders", { folders: repos.roots.join(", ") })
@@ -293,21 +318,40 @@ function runnerRowHTML(r: Runner, repos: RunnerRepos | undefined, projects: numb
 function paintPanel(slot: HTMLElement) {
   const active = activeRunners(panel.runners);
   const rows = panel.runners.map((r) =>
-    runnerRowHTML(r, panel.repos.get(r.id), panel.projects.get(r.id) ?? 0),
+    runnerRowHTML(
+      r,
+      panel.repos.get(r.id),
+      panel.projects.get(r.id) ?? 0,
+      panel.accounts.get(r.id) ?? [],
+    ),
   );
-  const list = rows.length
-    ? rowGroupBoxedHTML(rows.join(""))
+  const none = panel.unread
+    ? ""
     : calloutHTML({
         icon: "monitor",
         title: t("lib.runners.empty.title"),
         body: t("lib.runners.empty.body"),
       });
+  const list = rows.length ? rowGroupBoxedHTML(rows.join("")) : none;
+  const retry = buttonHTML({
+    label: t("common.buttons.retry"),
+    size: "sm",
+    icon: "refresh",
+    attrs: { "data-runner-retry": true },
+  });
   const setup = panel.token
     ? `<div class="runner-setup">${setupStepsHTML(panel.token)}<p class="muted runner-wait">${esc(t("lib.runners.setup.waiting"))}</p></div>`
     : "";
   slot.innerHTML =
     `<p class="runner-lede">${esc(t("lib.runners.lede"))}</p>` +
-    (panel.error ? calloutHTML({ tone: "danger", icon: "alert", body: panel.error }) : "") +
+    (panel.error
+      ? calloutHTML({
+          tone: "danger",
+          icon: "alert",
+          body: panel.error,
+          actionsHTML: panel.unread ? retry : undefined,
+        })
+      : "") +
     list +
     `<div class="form-actions runner-add">${buttonHTML({
       label: active.length ? t("lib.runners.add_another") : t("lib.runners.add"),
@@ -323,18 +367,22 @@ async function refreshPanel(slot: HTMLElement) {
   try {
     panel.runners = await loadRunners();
     panel.error = "";
+    panel.unread = false;
   } catch (e) {
+    panel.unread = true;
     panel.error = t("lib.runners.errors.load", { error: errorText(e) });
   }
-  try {
-    const projects = (await api.get<Array<{ runner_id?: string }> | null>("/projects")) ?? [];
+  const projects = await api
+    .get<Array<{ runner_id?: string }> | null>("/projects")
+    .then((r) => r ?? [])
+    .catch(() => null);
+  if (projects) {
     panel.projects = new Map();
     for (const p of projects) {
       if (p.runner_id) panel.projects.set(p.runner_id, (panel.projects.get(p.runner_id) ?? 0) + 1);
     }
-  } catch {
-    // The count is a hint; the list still shows.
   }
+  panel.accounts = machineAccounts(await machineProfiles());
   await Promise.all(
     activeRunners(panel.runners).map(async (r) => {
       try {
@@ -344,46 +392,62 @@ async function refreshPanel(slot: HTMLElement) {
       }
     }),
   );
-  paintPanel(slot);
+  if (slot.isConnected) paintPanel(slot);
 }
 
-let panelBound = false;
+const panelBound = new WeakSet<HTMLElement>();
 
 export async function loadRunnersPanel(slot: HTMLElement): Promise<void> {
-  if (!panelBound) {
-    panelBound = true;
+  if (!panelBound.has(slot)) {
+    panelBound.add(slot);
     slot.addEventListener("click", (e) => {
       const target = e.target as HTMLElement;
       if (target.closest("[data-runner-add]")) void addMachine(slot);
+      if (target.closest("[data-runner-retry]")) void refreshPanel(slot);
       const revoke = target.closest<HTMLElement>("[data-runner-revoke]");
       if (revoke) void revokeRunner(slot, revoke.dataset.runnerRevoke ?? "");
     });
   }
+  stopRunnersPanel();
+  const open = new AbortController();
+  panel.open = open;
+  pageSignal().addEventListener("abort", () => open.abort(), { once: true });
   await refreshPanel(slot);
+  if (panel.token && !open.signal.aborted) void waitForMachine(slot, open.signal);
 }
 
 async function addMachine(slot: HTMLElement) {
+  const open = panel.open?.signal;
   try {
     panel.token = await createRunnerToken();
+    panel.known = new Set(panel.runners.map((r) => r.id));
   } catch (e) {
     panel.error = t("lib.runners.errors.token", { error: errorText(e) });
-    paintPanel(slot);
+    panel.unread = false;
+    if (slot.isConnected) paintPanel(slot);
     return;
   }
   panel.error = "";
+  panel.unread = false;
+  if (!open || open.aborted) return;
   paintPanel(slot);
+  await waitForMachine(slot, open);
+}
+
+async function waitForMachine(slot: HTMLElement, open: AbortSignal) {
   panel.wait?.abort();
   const wait = new AbortController();
   panel.wait = wait;
-  const fresh = await waitForNewRunner(new Set(panel.runners.map((r) => r.id)), "", wait.signal);
+  open.addEventListener("abort", () => wait.abort(), { once: true });
+  const fresh = await waitForNewRunner(panel.known, "", wait.signal);
   if (!fresh || wait.signal.aborted) return;
   panel.token = null;
   toast(t("lib.runners.toast.registered", { name: fresh.name }), "ok");
   await refreshPanel(slot);
   const stopped = () => wait.signal.aborted;
   for (let i = 0; i < 5 && !stopped() && !panel.repos.get(fresh.id)?.reported; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    await refreshPanel(slot);
+    await pause(2000, wait.signal);
+    if (!stopped()) await refreshPanel(slot);
   }
 }
 
@@ -401,7 +465,19 @@ export function revokeMessage(id: string, profiles: MachineProfileRef[]): string
 
 type MachineProfileRef = Pick<LLMProfile, "name" | "runner_id" | "is_default">;
 
-async function machineProfiles(): Promise<MachineProfileRef[]> {
+function machineAccounts(profiles: LLMProfile[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const { runner_id: id, engine_state: st } of profiles) {
+    const who = st?.logged_in ? accountName(st) : "";
+    if (!id || !st || !who) continue;
+    const line = t("lib.runners.row.account", { engine: engineName(st.engine), who });
+    const lines = out.get(id) ?? [];
+    if (!lines.includes(line)) out.set(id, [...lines, line]);
+  }
+  return out;
+}
+
+async function machineProfiles(): Promise<LLMProfile[]> {
   try {
     return (await api.get<{ profiles: LLMProfile[] | null }>("/llm-profiles")).profiles ?? [];
   } catch {
@@ -430,8 +506,8 @@ async function revokeRunner(slot: HTMLElement, id: string) {
 }
 
 export function stopRunnersPanel(): void {
-  panel.wait?.abort();
-  panel.wait = null;
+  panel.open?.abort();
+  panel.open = null;
 }
 
 export function runnerBadgeHTML(runnerID: string | undefined, list: Runner[]): string {
@@ -445,8 +521,6 @@ export function runnerBadgeHTML(runnerID: string | undefined, list: Runner[]): s
   });
 }
 
-// A task runs on at most one machine; the daemon refuses two, so the new-task form says it before
-// the task exists.
 export function mixWarning(
   picked: Array<{ name: string; runner_id?: string }>,
   list: Runner[],

@@ -1,8 +1,8 @@
 import { locale, t } from "../i18n";
+import { keepUnseenValues } from "./keep-unseen";
 import { parseMCPEntry } from "./mcp-entry";
 import type { TableColumn } from "./ui/table";
 
-// Must match the daemon's defaults in internal/settings.
 export const SANDBOX_DEFAULTS = {
   max: 3,
   idleEvictSeconds: 30 * 60,
@@ -109,6 +109,106 @@ export function checkPriorities(raw: Record<string, string>): PriorityCheck {
   return Object.keys(problems).length > 0 ? { ok: false, problems } : { ok: true, values };
 }
 
+export interface SandboxTexts extends SandboxForm {
+  priorities: Record<string, string>;
+}
+
+export interface ReadSettings {
+  values: Record<string, unknown>;
+  versions: Record<string, string>;
+}
+
+export function storedWeights(values: Record<string, unknown>): Record<string, number> {
+  const prio = values["sandbox.priorities"];
+  return prio && typeof prio === "object" ? (prio as Record<string, number>) : {};
+}
+
+export function settingTexts(values: Record<string, unknown>, stages: string[]): SandboxTexts {
+  const weights = storedWeights(values);
+  const idle = settingNumber(
+    values["sandbox.idle_evict_seconds"],
+    SANDBOX_DEFAULTS.idleEvictSeconds,
+  );
+  const wait = settingNumber(values["sandbox.acquire_block_ms"], SANDBOX_DEFAULTS.acquireBlockMs);
+  return {
+    max: String(settingNumber(values["sandbox.max"], SANDBOX_DEFAULTS.max)),
+    idleMinutes: toUnit(idle, 60),
+    waitSeconds: toUnit(wait, 1000),
+    priorities: Object.fromEntries(stages.map((id) => [id, String(weights[id] ?? 0)])),
+  };
+}
+
+export function changedSettings(
+  texts: SandboxTexts,
+  read: ReadSettings,
+  values: { max: number; idleEvictSeconds: number; acquireBlockMs: number },
+  weights: Record<string, number>,
+): Record<string, unknown> {
+  const stages = Object.keys(texts.priorities);
+  const before = settingTexts(read.values, stages);
+  const out: Record<string, unknown> = {};
+  if (texts.max !== before.max) out["sandbox.max"] = values.max;
+  if (texts.idleMinutes !== before.idleMinutes)
+    out["sandbox.idle_evict_seconds"] = values.idleEvictSeconds;
+  if (texts.waitSeconds !== before.waitSeconds)
+    out["sandbox.acquire_block_ms"] = values.acquireBlockMs;
+  const typed = stages.filter((id) => texts.priorities[id] !== before.priorities[id]);
+  if (typed.length)
+    out["sandbox.priorities"] = keepUnseenValues(
+      storedWeights(read.values),
+      Object.fromEntries(typed.map((id) => [id, weights[id]])),
+    );
+  return out;
+}
+
+type ClashAt = { field: keyof SandboxForm } | { field: "priorities"; stage: string };
+
+export type Clash = ClashAt & { mine: string; theirs: string };
+
+export function rebaseTexts(
+  mine: SandboxTexts,
+  before: SandboxTexts,
+  now: SandboxTexts,
+): { texts: SandboxTexts; clashes: Clash[] } {
+  const clashes: Clash[] = [];
+  const pick = (at: ClashAt, m: string, b: string, n: string) => {
+    if (m === b) return n;
+    if (n !== b && n !== m) clashes.push({ ...at, mine: m, theirs: n });
+    return m;
+  };
+  const of = (field: keyof SandboxForm) => pick({ field }, mine[field], before[field], now[field]);
+  const texts: SandboxTexts = {
+    max: of("max"),
+    idleMinutes: of("idleMinutes"),
+    waitSeconds: of("waitSeconds"),
+    priorities: Object.fromEntries(
+      Object.keys(mine.priorities).map((stage) => [
+        stage,
+        pick(
+          { field: "priorities", stage },
+          mine.priorities[stage],
+          before.priorities[stage],
+          now.priorities[stage],
+        ),
+      ]),
+    ),
+  };
+  return { texts, clashes };
+}
+
+export function withClashes(
+  texts: SandboxTexts,
+  clashes: Clash[],
+  side: "mine" | "theirs",
+): SandboxTexts {
+  const out = { ...texts, priorities: { ...texts.priorities } };
+  for (const c of clashes) {
+    if (c.field === "priorities") out.priorities[c.stage] = c[side];
+    else out[c.field] = c[side];
+  }
+  return out;
+}
+
 export type SandboxField = keyof SandboxForm | "priorities";
 
 const SETTING_FIELDS: Partial<Record<string, SandboxField>> = {
@@ -169,7 +269,6 @@ export function killMessage(owner: string, publishesPorts: boolean): string {
   return publishesPorts ? msg : `${msg} ${t("lib.sandboxes.kill_kube_note")}`;
 }
 
-// Each column's `cls` is the hook the row updater finds the cell by.
 export function sandboxColumns(): TableColumn[] {
   return [
     { label: t("sandboxes.columns.task"), cls: "owner" },

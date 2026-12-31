@@ -251,7 +251,7 @@
     },
     "board_thulu": {
       "label": "Flujo Thulu (recomendado)",
-      "detail": "Un tablero de backlog a release: refinamiento, diseño de tests, desarrollo, verificación, revisión de IA, testing agéntico, production readiness, revisión humana y release, con el agente y las skills de cada columna."
+      "detail": "Un tablero de backlog a release: refinamiento, revisión del spec, diseño de tests, desarrollo, revisión de IA, testing agéntico, production readiness, revisión humana y release, con el agente y las skills de cada columna."
     },
     "board_minimal": {
       "label": "Arranque mínimo",

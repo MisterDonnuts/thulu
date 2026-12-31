@@ -69,7 +69,6 @@ func (s *Server) handleListProjectDeployWatches(w http.ResponseWriter, r *http.R
 	writeJSON(w, http.StatusOK, map[string]any{"watches": watches})
 }
 
-// A person needs admin; a run gets here only with the tool named in its grant.
 func deployWatchWriterOK(w http.ResponseWriter, r *http.Request) bool {
 	if auth.APIKeyRunScope(r.Context()).IsRun() || auth.CallerRole(r.Context()).AtLeast(auth.RoleAdmin) {
 		return true
@@ -296,8 +295,6 @@ func (s *Server) armDeployWatch(ctx context.Context, watch *project.DeployWatch,
 	}
 	owner, err := s.projectStore.SwapDeployWatchAutomation(ctx, watch.ID, watch.AutomationID, a.ID)
 	if err != nil || owner != a.ID {
-		// Either the swap failed or another set armed the watch since this one read it; keeping this
-		// automation would open every release task twice.
 		logx.Warn(s.auto.store.Delete(context.WithoutCancel(ctx), a.ID, automation.InWorkspace(watch.WorkspaceID)),
 			"api.deploy_watches.log.rollback_failed", "watch", watch.ID)
 		if err != nil {
@@ -314,7 +311,6 @@ func (s *Server) armDeployWatch(ctx context.Context, watch *project.DeployWatch,
 	return owner, nil
 }
 
-// Keeps the automation suspended or running as it is: a person who suspended it decides.
 func (s *Server) rewriteDeployWatchAutomation(ctx context.Context, workspaceID, automationID, spec string) error {
 	scope := automation.InWorkspace(workspaceID)
 	cur, err := s.auto.store.Get(ctx, automationID, scope)

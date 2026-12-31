@@ -1,16 +1,7 @@
 import { locale, t } from "../i18n";
 import { DEV_AUTHOR } from "./person";
 import { formatSeconds } from "./time";
-import { groupThreads, type Thread, type ThreadComment } from "./threads";
-
-export type ActivityFilter = "all" | "comments" | "runs";
-export const ACTIVITY_FILTERS: readonly ActivityFilter[] = ["all", "comments", "runs"];
-export const FILTER_KEY = "octopus.activity.filter";
-export const VISIBLE_ITEMS = 12;
-
-export function parseFilter(v: string | null | undefined): ActivityFilter {
-  return (ACTIVITY_FILTERS as readonly string[]).includes(v ?? "") ? (v as ActivityFilter) : "all";
-}
+import type { ThreadComment } from "./threads";
 
 export interface StreamComment extends ThreadComment {
   created_at: string;
@@ -29,12 +20,6 @@ export interface StreamEvent {
   created_at: string;
   ref_id?: string;
   payload?: Record<string, unknown> | null;
-}
-
-export interface StreamChild {
-  id: string;
-  title: string;
-  created_at?: string;
 }
 
 export type RunState =
@@ -213,7 +198,7 @@ export function lastToolUse(content: unknown): ToolBlock | null {
   return null;
 }
 
-export type SystemKind = "stage" | "run" | "dep" | "subtask" | "note" | "other";
+export type SystemKind = "stage" | "dep" | "subtask" | "note" | "other";
 
 export function classifyEvent(kind: string): SystemKind | null {
   switch (kind) {
@@ -260,8 +245,6 @@ export interface SystemEntry {
   at: string;
   kind: SystemKind;
   event?: StreamEvent;
-  run?: RunInfo;
-  child?: StreamChild;
   note?: StreamComment;
 }
 
@@ -330,213 +313,8 @@ export function noteLink(key: string | undefined): { href: string; label: string
   }
 }
 
-export type StreamItem<C extends StreamComment = StreamComment> =
-  | { type: "thread"; id: string; at: string; thread: Thread<C>; open: boolean; resolved: boolean }
-  | { type: "run"; id: string; at: string; run: RunInfo }
-  | { type: "system"; id: string; at: string; entry: SystemEntry }
-  | { type: "group"; id: string; at: string; day: string; entries: SystemEntry[] };
-
-export interface StreamInput<C extends StreamComment> {
-  comments: C[];
-  events: StreamEvent[];
-  runs: RunInfo[];
-  children?: StreamChild[];
-  notes?: C[];
-  filter: ActivityFilter;
-}
-
 function byTime(a: { created_at: string }, b: { created_at: string }): number {
   return a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0;
-}
-
-export function isOpenThread<C extends StreamComment>(th: Thread<C>): boolean {
-  return th.replies.length > 0 && !th.root.resolved_at;
-}
-
-export function openThreadCount<C extends StreamComment>(
-  comments: C[],
-  isQuestion: (rootID: string) => boolean = () => false,
-): number {
-  return groupThreads(comments).filter((th) => isOpenThread(th) && !isQuestion(th.root.id)).length;
-}
-
-export interface RoundGroup<T> {
-  round: number;
-  items: T[];
-}
-
-export function groupByRound<T extends { at: string }>(
-  items: readonly T[],
-  roundAt: (at: string) => number,
-): Array<RoundGroup<T>> {
-  const out: Array<RoundGroup<T>> = [];
-  for (const it of items) {
-    const round = roundAt(it.at);
-    const last = out.at(-1);
-    if (last && last.round >= round) last.items.push(it);
-    else out.push({ round, items: [it] });
-  }
-  return out;
-}
-
-export function buildStream<C extends StreamComment>(input: StreamInput<C>): Array<StreamItem<C>> {
-  const { filter } = input;
-  const items: Array<StreamItem<C>> = [];
-  if (filter === "all" || filter === "comments") {
-    for (const th of groupThreads(input.comments)) {
-      items.push({
-        type: "thread",
-        id: th.root.id,
-        at: th.root.created_at,
-        thread: th,
-        open: isOpenThread(th),
-        resolved: !!th.root.resolved_at,
-      });
-    }
-  }
-  if (filter !== "comments") {
-    const newest = input.runs.length ? input.runs[input.runs.length - 1].id : "";
-    for (const run of input.runs) {
-      const card = filter === "runs" || run.state !== "done" || run.id === newest;
-      if (card) items.push({ type: "run", id: `run-${run.id}`, at: run.startedAt, run });
-      else if (run.state === "done")
-        items.push({
-          type: "system",
-          id: `run-${run.id}`,
-          at: run.finishedAt || run.startedAt,
-          entry: { id: `run-${run.id}`, at: run.finishedAt || run.startedAt, kind: "run", run },
-        });
-    }
-  }
-  if (filter === "all") {
-    for (const e of input.events) {
-      const kind = classifyEvent(e.kind);
-      if (!kind || saidByNote(e)) continue;
-      items.push({
-        type: "system",
-        id: `ev-${e.id}`,
-        at: e.created_at,
-        entry: { id: `ev-${e.id}`, at: e.created_at, kind, event: e },
-      });
-    }
-    for (const n of input.notes ?? []) {
-      items.push({
-        type: "system",
-        id: `note-${n.id}`,
-        at: n.created_at,
-        entry: { id: `note-${n.id}`, at: n.created_at, kind: "note", note: n },
-      });
-    }
-    for (const c of input.children ?? []) {
-      if (!c.created_at) continue;
-      items.push({
-        type: "system",
-        id: `sub-${c.id}`,
-        at: c.created_at,
-        entry: { id: `sub-${c.id}`, at: c.created_at, kind: "subtask", child: c },
-      });
-    }
-  }
-  const ordered = items
-    .map((it, i) => ({ it, i }))
-    .sort((a, b) => (a.it.at < b.it.at ? -1 : a.it.at > b.it.at ? 1 : a.i - b.i))
-    .map((x) => x.it);
-  return filter === "all" ? groupSystem(ordered) : ordered;
-}
-
-function saidByNote(e: StreamEvent): boolean {
-  const p = e.payload ?? {};
-  if (e.kind === "auditor_verdict")
-    return typeof p.verdict === "string" && p.verdict !== "" && p.verdict !== "continue";
-  if (e.kind === "stage_entered") return p.via === "kick_back";
-  return false;
-}
-
-export function dayKey(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-export function groupSystem<C extends StreamComment>(
-  items: Array<StreamItem<C>>,
-): Array<StreamItem<C>> {
-  const lastRun = items.map((it) => it.type).lastIndexOf("run");
-  const out: Array<StreamItem<C>> = [];
-  let run: Array<Extract<StreamItem<C>, { type: "system" }>> = [];
-  const flush = () => {
-    if (run.length === 1) out.push(run[0]);
-    else if (run.length > 1) {
-      const last = run[run.length - 1];
-      out.push({
-        type: "group",
-        id: `grp-${run[0].id}`,
-        at: last.at,
-        day: dayKey(run[0].at),
-        entries: run.map((r) => r.entry),
-      });
-    }
-    run = [];
-  };
-  items.forEach((it, i) => {
-    if (it.type === "system" && lastRun >= 0 && i > lastRun && it.entry.kind === "note") {
-      flush();
-      out.push(it);
-      return;
-    }
-    if (it.type === "system" && (run.length === 0 || dayKey(run[0].at) === dayKey(it.at))) {
-      run.push(it);
-      return;
-    }
-    flush();
-    if (it.type === "system") run.push(it);
-    else out.push(it);
-  });
-  flush();
-  return out;
-}
-
-export function foldStream<T extends { type: string; open?: boolean }>(
-  items: T[],
-  expanded: boolean,
-  keep = VISIBLE_ITEMS,
-): { shown: T[]; hidden: number } {
-  if (expanded || items.length <= keep) return { shown: items, hidden: 0 };
-  const from = items.length - keep;
-  const shown: T[] = [];
-  let hidden = 0;
-  items.forEach((it, i) => {
-    if (i >= from || (it.type === "thread" && it.open)) shown.push(it);
-    else hidden++;
-  });
-  return { shown, hidden };
-}
-
-let listFormat: Intl.ListFormat | undefined;
-function joinList(parts: string[]): string {
-  listFormat ??= new Intl.ListFormat(locale, { style: "long", type: "conjunction" });
-  return listFormat.format(parts);
-}
-
-export function groupSummary(entries: SystemEntry[]): string {
-  const n: Record<SystemKind, number> = {
-    stage: 0,
-    run: 0,
-    dep: 0,
-    subtask: 0,
-    note: 0,
-    other: 0,
-  };
-  for (const e of entries) n[e.kind]++;
-  const parts: string[] = [];
-  if (n.stage) parts.push(t("lib.activity.group.stage", { count: n.stage }));
-  if (n.run) parts.push(t("lib.activity.group.run", { count: n.run }));
-  if (n.dep) parts.push(t("lib.activity.group.dep", { count: n.dep }));
-  if (n.subtask) parts.push(t("lib.activity.group.subtask", { count: n.subtask }));
-  if (n.note) parts.push(t("lib.activity.group.note", { count: n.note }));
-  if (n.other) parts.push(t("lib.activity.group.other", { count: n.other }));
-  return joinList(parts);
 }
 
 let relFormat: Intl.RelativeTimeFormat | undefined;
@@ -555,22 +333,12 @@ export function relTime(iso: string, now = Date.now()): string {
   return shortDate.format(new Date(then));
 }
 
-export function dayLabel(iso: string, now = Date.now()): string {
-  const key = dayKey(iso);
-  if (key === dayKey(new Date(now).toISOString())) return t("lib.activity.today");
-  if (key === dayKey(new Date(now - 86400000).toISOString())) return t("lib.activity.yesterday");
-  shortDate ??= new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
-  const d = new Date(iso);
-  return isNaN(d.getTime()) ? "" : shortDate.format(d);
-}
-
 export interface Viewer {
   name?: string;
   email?: string;
   id?: string;
 }
 
-// Must match the daemon's auth.DevModeAuthorName.
 export const DEV_MODE_AUTHOR = "user";
 
 export function viewerFor(user: Viewer | null | undefined, devSession: boolean): Viewer | null {
@@ -588,29 +356,18 @@ export function authorLabel(
   opts: { inSentence?: boolean } = {},
 ): string {
   const raw = (c.author ?? "").trim();
-  // An operator API key signs as "key:<name>". The prefix keeps a key named after a person or an
-  // agent from reading as them, so it is never "you".
   if (raw.startsWith("key:")) return raw.slice("key:".length).trim() || t("lib.activity.someone");
   const a = raw.startsWith("agent:") ? raw.slice("agent:".length) : raw;
   if (isViewer(a, viewer))
     return opts.inSentence ? t("lib.activity.you_in_sentence") : t("lib.activity.you");
   if (raw.startsWith("agent:")) return a || t("lib.activity.an_agent");
   if (c.source === "automation" && (!a || a === "automation")) return t("lib.activity.automation");
-  // The daemon signs its own comments "octopus".
   if (c.source === "system" && (!a || a === "octopus" || a === "system"))
     return t("lib.activity.octopus");
   if (a && !(a === DEV_MODE_AUTHOR && c.source === "user")) return a;
   if (c.source === "agent") return t("lib.activity.an_agent");
   if (c.source === "system") return t("lib.activity.octopus");
   return t("lib.activity.someone");
-}
-
-export function initials(name: string): string {
-  const base = name.includes("@") ? name.split("@")[0] : name;
-  const words = base.split(/[\s._-]+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  const letters = words.length === 1 ? words[0].slice(0, 1) : words[0][0] + words[1][0];
-  return letters.toUpperCase();
 }
 
 export function firstLine(body: string, max = 120): string {
@@ -638,24 +395,15 @@ export function subtaskTitle(body: string, max = 120): string {
   return line.length > max ? line.slice(0, max - 1).trimEnd() + "…" : line;
 }
 
-export function mentionsIn(text: string, handles: string[]): string[] {
-  const known = new Map(handles.map((h) => [h.toLowerCase(), h]));
-  const out: string[] = [];
-  for (const m of text.matchAll(/(^|\s)@([a-zA-Z0-9_-]+)/g)) {
-    const h = known.get(m[2].toLowerCase());
-    if (h && !out.includes(h)) out.push(h);
-  }
-  return out;
-}
-
 export interface MentionableAgent {
   name?: string;
   type?: string;
   valid_stages?: string[] | null;
+  kind?: string;
 }
 
-// Mirrors the daemon's types.AgentType.AnswersMentions.
 export function answersMentions(a: MentionableAgent): boolean {
+  if (a.kind === "assistant") return false;
   const stages = a.valid_stages ?? [];
   return stages.length === 0 || stages.includes("mention") || stages.includes("chat");
 }
@@ -676,8 +424,6 @@ export interface ApplyTargetResult {
   gone: string;
 }
 
-// Mirrors the daemon's task.Dispatcher.ConverseTarget. Omit `exists` when the agent list failed to
-// load; the daemon still refuses on its own.
 export function applyTarget(
   task: ApplyTask,
   exists?: (agent: string) => boolean,

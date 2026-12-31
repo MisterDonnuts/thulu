@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bindFolds } from "../../ui/fold";
 
 import type {
   Collection,
@@ -446,8 +447,8 @@ describe("Collections tab", () => {
       "Runs after every deploy on Staging. If it fails, it opens a task to investigate.",
     );
     expect(host.querySelectorAll("[data-tcol-tok]").length).toBeGreaterThanOrEqual(3);
-    expect(q(host, ".tcol-card")?.classList.contains("tcol-open")).toBe(true);
-    expect(q(host, ".tcol-sum.tp-meta")).not.toBeNull();
+    expect(q(host, "[data-tcol-toggle]")?.getAttribute("aria-expanded")).toBe("true");
+    expect(q(host, ".tcol-sum.meta-line")).not.toBeNull();
     ctl.abort();
   });
 
@@ -509,7 +510,6 @@ describe("Collections tab", () => {
     const scrolled = vi.fn();
     const had = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = scrolled;
-    // In jsdom every rect is 0: put the card above the sticky bar so it has to scroll.
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
       top: -400,
       bottom: -360,
@@ -614,11 +614,11 @@ describe("Collections tab", () => {
     await flush();
     q(host, '[data-tcol-tok="col-1:more"]')?.click();
     q(host, '[data-tcol-menu="col-1:more"] [data-v="delete"]')?.click();
-    expect(q(host, ".tcol-del")?.textContent).toContain("Delete the collection Smoke?");
+    expect(q(host, "[data-tcol-del]")?.textContent).toContain("Delete the collection Smoke?");
     expect(document.activeElement?.getAttribute("data-tcol-del-cancel")).toBe("col-1");
     expect(api.deleteCollection).not.toHaveBeenCalled();
     expect(m.onEscape?.()).toBe(true);
-    expect(q(host, ".tcol-del")).toBeNull();
+    expect(q(host, "[data-tcol-del]")).toBeNull();
     expect(document.activeElement?.getAttribute("data-tcol-tok")).toBe("col-1:more");
     q(host, '[data-tcol-tok="col-1:more"]')?.click();
     q(host, '[data-tcol-menu="col-1:more"] [data-v="delete"]')?.click();
@@ -717,7 +717,7 @@ describe("Collections tab", () => {
     const { host, m, ctl } = await mountWith(col(), [caseOf(1), caseOf(2), caseOf(3)]);
     pick(host, "fail", "warn");
     expect(api.saveCollection).not.toHaveBeenCalled();
-    expect(q(host, ".tcol-card")?.classList.contains("tcol-dirty")).toBe(true);
+    expect(q(host, ".tcol-card")?.hasAttribute("data-dirty")).toBe(true);
     expect(q(host, ".tcol-title")?.textContent).toContain("Unsaved");
     const foot = q(host, ".tcol-save");
     expect(foot?.textContent).toContain(
@@ -744,15 +744,28 @@ describe("Collections tab", () => {
     ctl.abort();
   });
 
+  it("opens and closes from the button of its fold", async () => {
+    const { host, ctl } = await mountWith(col(), [caseOf(1)]);
+    bindFolds(host);
+    const toggle = () => q(host, '[data-tcol-toggle="col-1"]');
+    toggle()?.click();
+    expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
+    expect(q(host, "[data-tcol-tok]")).toBeNull();
+    toggle()?.click();
+    expect(toggle()?.getAttribute("aria-expanded")).toBe("true");
+    expect(q(host, "[data-tcol-tok]")).not.toBeNull();
+    ctl.abort();
+  });
+
   it("strikes a removed case, offers Volver a poner and counts the members change", async () => {
     const { host, ctl } = await mountWith(col(), [caseOf(1), caseOf(2), caseOf(3)]);
     q(host, '[data-tcol-rm="col-1:c2"]')?.click();
-    const struck = q(host, ".tcol-row-rm");
+    const struck = q(host, ".row-removed");
     expect(struck?.textContent).toContain("EV-2");
     expect(struck?.textContent).toContain("Put back");
     expect(q(host, ".tcol-save")?.textContent).toContain("removed 1 (EV-2)");
     q(host, '[data-tcol-back="col-1:c2"]')?.click();
-    expect(q(host, ".tcol-row-rm")).toBeNull();
+    expect(q(host, ".row-removed")).toBeNull();
     expect(q(host, ".tcol-save")).toBeNull();
     ctl.abort();
   });
@@ -778,15 +791,15 @@ describe("Collections tab", () => {
       caseOf(3),
       caseOf(9, { state: "archived" }),
     ]);
-    expect(q(host, ".tcol-count")?.textContent).toBe("3");
+    expect(q(host, ".fold-section-title .count")?.textContent).toBe("3");
     expect(q(host, ".tcol-note")?.textContent).toBe(
       "On Production only the cases safe for production run: 2 of 3.",
     );
-    const gone = q(host, ".tcol-row-archived");
+    const gone = q(host, ".tcol-row.row-dim");
     expect(gone?.textContent).toContain("EV-9");
     expect(gone?.textContent).toContain("archived, won't run");
     expect(gone?.textContent).not.toContain("Prod");
-    expect(host.querySelectorAll(".tcol-row-archived").length).toBe(1);
+    expect(host.querySelectorAll(".tcol-row.row-dim").length).toBe(1);
     ctl.abort();
   });
 
@@ -798,7 +811,7 @@ describe("Collections tab", () => {
     expect(inRow?.disabled).toBe(true);
     expect(inRow?.checked).toBe(true);
     expect(inRow?.closest("label")?.textContent).toContain("already in");
-    expect(q(host, ".tcol-pg-note")?.textContent).toBe("3 of 5 already in");
+    expect(q(host, ".check-head .check-trailing")?.textContent).toBe("3 of 5 already in");
     const c4 = q<HTMLInputElement>(host, '[data-tcol-pk="col-1:c4"]');
     if (!c4) throw new Error("no c4");
     c4.checked = true;
@@ -810,7 +823,7 @@ describe("Collections tab", () => {
     expect(q<HTMLInputElement>(host, '[data-tcol-pg="col-1:f-pay"]')?.checked).toBe(true);
     expect(q(host, "[data-tcol-pick-add]")?.textContent).toContain("Add 2 cases");
     q(host, "[data-tcol-pick-add]")?.click();
-    expect(host.querySelectorAll(".tcol-row-add").length).toBe(2);
+    expect(host.querySelectorAll(".row-added").length).toBe(2);
     expect(q(host, ".tcol-save")?.textContent).toContain("added 2 (EV-4, EV-5)");
     ctl.abort();
   });
@@ -884,7 +897,7 @@ describe("new collections", () => {
     q(host, '[data-tcol-menu="new-1:mode"] [data-v="all"]')?.click();
     await flush();
     expect(q(host, ".tcol-sum")?.textContent).toContain("5 cases");
-    expect(q(host, ".tcol-right")?.textContent).toContain("no runs");
+    expect(q(host, ".fold-state")?.textContent).toContain("no runs");
     expect(q(host, ".tcol-save")?.textContent).toContain("with 5 cases.");
     ctl.abort();
     document.body.innerHTML = "";
@@ -901,7 +914,7 @@ describe("new collections", () => {
     await flush();
     expect(q(host, "[data-tcol-new]")).toBeNull();
     expect(q(host, "[data-tcol-name]")).toBeNull();
-    expect(q(host, ".tcol-intro-text")?.textContent).toContain(
+    expect(q(host, ".tcol-intro .note")?.textContent).toContain(
       "New ones are created inside a project",
     );
     expect(host.textContent).toContain("No collections without a project");

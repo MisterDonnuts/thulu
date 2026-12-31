@@ -1,0 +1,25 @@
+{
+  "discard": "Your changes are not saved. Leave without saving?",
+  "export": "Export AGENTS.md",
+  "history": "History",
+  "rules": {
+    "count": "{n} of {max} characters",
+    "saved": "Rules saved"
+  },
+  "docs": {
+    "deleted": "Document deleted",
+    "delete_body": "Agents stop getting it from their next run. Its history stays.",
+    "delete_title": "Delete {name}?",
+    "description": "When to read it",
+    "description_help": "One sentence. Agents read it to decide whether to load the document.",
+    "empty_body": "A document holds a procedure only some tasks need, like seeding the database. Agents load it when the work touches it.",
+    "empty_title": "No documents yet",
+    "full": "This project already has {max} documents",
+    "intro": "Procedures agents load when the work needs them.",
+    "name": "Name",
+    "name_help": "Lowercase letters, digits and dashes, 34 characters at most.",
+    "new": "New document",
+    "new_path": "New document",
+    "saved": "Document saved"
+  }
+}

@@ -23,11 +23,16 @@ import { esc } from "../../ui/dom";
 import { emptyStateHTML } from "../../ui/empty";
 import { icoSvg } from "../../ui/icon";
 import { bindMenu, menuHTML, type MenuEntry } from "../../ui/menu";
+import { metaLineHTML } from "../../ui/meta";
+import { noteHTML } from "../../ui/note";
+import { pageHeadHTML } from "../../ui/page-head";
 import { panelHTML } from "../../ui/panel";
 import { openPicker } from "../../ui/picker";
 import { tagHTML } from "../../ui/tag";
 import { tokenHTML } from "../../ui/token";
 import { filterChipsHTML } from "../../ui/toolbar";
+import { filmText, reduceFilm, type Film } from "../../tests-new-case/film";
+import { LiveView } from "../../tests-new-case/live-view";
 import { watchBatch, isLive } from "../batches";
 import { openCollectionsMenu } from "../collections-menu";
 import type { Mounted, TestsCtx, ViewDef } from "../context";
@@ -41,7 +46,6 @@ import { squareButtonsHTML } from "../squares";
 import {
   bandHTML,
   bindPlayer,
-  metaInlineHTML,
   playerHTML,
   stepsHTML,
   techHTML,
@@ -72,6 +76,7 @@ export interface CaseView {
   envId: string;
   canWrite: boolean;
   running: boolean;
+  live?: boolean;
   now?: Date;
 }
 
@@ -104,17 +109,16 @@ export function runButtonHTML(
 export function headHTML(v: CaseView): string {
   const c = v.data.case;
   const f = v.data.feature;
-  const eyebrow =
-    `<p class="tp-ch-eyebrow"><span class="tp-meta tp-meta-in"><span class="tp-key">${esc(c.key)}</span>` +
-    (f ? `<span>${esc(f.name)}</span>` : "") +
-    `</span>` +
-    (f?.critical
-      ? ` ${tagHTML(t("tests.library.critical"), { tone: "danger", inline: true, size: "sm" })}`
-      : "") +
-    (c.state === "archived"
-      ? ` ${tagHTML(t("tests.case.archived"), { tone: "muted", inline: true, size: "sm" })}`
-      : "") +
-    `</p>`;
+  const eyebrow = metaLineHTML([
+    { text: c.key, mono: true },
+    f?.name,
+    f?.critical && {
+      html: tagHTML(t("tests.library.critical"), { tone: "danger", inline: true, size: "sm" }),
+    },
+    c.state === "archived" && {
+      html: tagHTML(t("tests.case.archived"), { tone: "muted", inline: true, size: "sm" }),
+    },
+  ]);
   const viewer = v.canWrite ? undefined : t("tests.common.viewer");
   const actions =
     runButtonHTML(v) +
@@ -129,11 +133,13 @@ export function headHTML(v: CaseView): string {
       trailingHTML: icoSvg("chevron-down", { size: "sm" }),
       attrs: { "data-tp-case-more": "", "aria-haspopup": "menu" },
     });
-  return (
-    `<header class="tp-ch"><div class="tp-ch-title">${outcomeIconHTML(worstOutcome(v.data.results), "lg")}` +
-    `<div class="tp-ch-text">${eyebrow}<h1 class="tp-ch-h1">${esc(c.title)}</h1></div></div>` +
-    `<div class="tp-ch-actions">${actions}</div></header>`
-  );
+  return pageHeadHTML({
+    cls: "tp-ch",
+    title: c.title,
+    aboveHTML: `<div class="tp-ceb">${outcomeIconHTML(worstOutcome(v.data.results))}${eyebrow}</div>`,
+    subHTML: caseMetaHTML(v),
+    actionsHTML: actions,
+  });
 }
 
 export function moreEntries(v: CaseView): MenuEntry[] {
@@ -186,11 +192,8 @@ export function moreEntries(v: CaseView): MenuEntry[] {
   return entries;
 }
 
-export function metaLineHTML(v: CaseView): string {
+export function caseMetaHTML(v: CaseView): string {
   const d = v.data;
-  const runsOn = d.runs_on.length
-    ? `<span>${esc(t("tests.case.runs_on"))} <b>${esc(envList(d.runs_on.map((r) => r.environment)))}</b></span>`
-    : `<span>${esc(t("tests.case.runs_nowhere"))}</span>`;
   const names = d.collections.map((c) => c.name);
   const token = tokenHTML({
     label: names.length ? listOf(names) : t("tests.case.no_collections"),
@@ -199,11 +202,19 @@ export function metaLineHTML(v: CaseView): string {
     attrs: { "data-tp-case-cols": "", "aria-label": t("tests.case.collections_label") },
   });
   const account = d.secrets_used.length
-    ? `<span>${esc(t("tests.case.account"))} <b class="tp-mono">${esc(d.secrets_used.join(", "))}</b></span>`
-    : `<span>${esc(t("tests.case.account"))} <b>${esc(t("tests.case.no_account"))}</b></span>`;
-  return (
-    `<div class="tp-cmeta">${runsOn}` +
-    `<span class="tp-cmeta-cols">${esc(t("tests.case.collections"))} ${token}</span>${account}</div>`
+    ? `<b class="mono">${esc(d.secrets_used.join(", "))}</b>`
+    : `<b>${esc(t("tests.case.no_account"))}</b>`;
+  return metaLineHTML(
+    [
+      d.runs_on.length
+        ? {
+            html: `${esc(t("tests.case.runs_on"))} <b>${esc(envList(d.runs_on.map((r) => r.environment)))}</b>`,
+          }
+        : t("tests.case.runs_nowhere"),
+      { html: `${esc(t("tests.case.collections"))} ${token}` },
+      { html: `${esc(t("tests.case.account"))} ${account}` },
+    ],
+    { tag: "span", inherit: true },
   );
 }
 
@@ -227,12 +238,16 @@ export function resultBarHTML(v: CaseView): string {
     );
   } else if (results.length === 1) {
     const env = results[0].environment.label;
-    envs = `<span class="tp-muted">${esc(v.data.runs_on.length ? t("tests.case.only_env", { env }) : t("tests.case.only_ran", { env }))}</span>`;
-  } else envs = `<span class="tp-muted">${esc(t("tests.case.runs_nowhere"))}</span>`;
+    envs = noteHTML({
+      text: v.data.runs_on.length
+        ? t("tests.case.only_env", { env })
+        : t("tests.case.only_ran", { env }),
+    });
+  } else envs = noteHTML({ text: t("tests.case.runs_nowhere") });
   const here = results.find((r) => r.environment.id === v.envId);
   const selected = v.data.selected?.run.id ?? "";
   const squares = here?.history.length
-    ? `<span class="tp-hist"><span class="tp-muted tp-small">${esc(t("tests.common.last_runs"))}</span>` +
+    ? `<div class="tp-hist">${noteHTML({ text: t("tests.common.last_runs"), tag: "span" })}` +
       squareButtonsHTML(
         here.history.map((h) => ({
           kind: squareOf(h.outcome),
@@ -241,13 +256,14 @@ export function resultBarHTML(v: CaseView): string {
         })),
         selected,
       ) +
-      `</span>`
+      `</div>`
     : "";
   return `<div class="tp-cres">${envs}${squares}</div>`;
 }
 
 const CAUSE_KEYS: Record<string, () => string> = {
   app_unavailable: () => t("tests.case.cause.app_unavailable"),
+  not_applicable: () => t("tests.case.cause.not_applicable"),
   browser_image: () => t("tests.case.cause.browser_image"),
   runner_start: () => t("tests.case.cause.runner_start"),
   runner_exit: () => t("tests.case.cause.runner_exit"),
@@ -274,6 +290,8 @@ function triggerWord(s: SelectedRun): string {
       return t("tests.case.trigger.agent");
     case "candidate":
       return t("tests.case.trigger.candidate");
+    case "library":
+      return t("tests.case.trigger.library");
     case "api":
     case "manual":
     default:
@@ -516,56 +534,71 @@ export function stepsPanelHTML(v: CaseView, current: number): string {
       })
     : emptyStateHTML({ size: "inline", body: t("tests.case.no_steps") });
   return panelHTML({
-    titleHTML: `${esc(t("tests.case.steps"))} ${metaInlineHTML([t("tests.case.steps_count", { count: steps.length }), t("tests.case.checks_count", { count: checks })], "tp-panel-sub")}`,
+    title: t("tests.case.steps"),
+    statusHTML: metaLineHTML([
+      t("tests.case.steps_count", { count: steps.length }),
+      t("tests.case.checks_count", { count: checks }),
+    ]),
     bodyHTML: list,
-    cls: "tp-panel tp-steps-panel",
+    cls: "tp-panel",
   });
+}
+
+function playerPanelHTML(bodyHTML: string): string {
+  return `<aside class="tp-cplayer">${panelHTML({ tag: "div", bodyHTML, pad: "md", bodyCls: "panel-stack" })}</aside>`;
 }
 
 export function bodyHTML(v: CaseView, current: number): string {
   const s = v.data.selected;
   const steps = stepsOf(v.data);
-  const player = s?.video_id
-    ? `<aside class="tp-cplayer">${playerHTML({
-        videoURL: artifactURL(s.video_id),
-        posterURL: s.poster_id ? artifactURL(s.poster_id) : undefined,
-        steps,
-        current,
-        failedSteps: steps
-          .map((x, i) => (x.error || x.checks.some((c) => c.pass === false) ? i : -1))
-          .filter((i) => i >= 0),
-        stopAt: (() => {
-          const i = steps.findIndex((x) => !x.ran);
-          return i > 0 ? i - 1 : undefined;
-        })(),
-        label: t("tests.case.video_label", { key: v.data.case.key }),
-        title: [v.data.case.key, v.data.case.title].filter(Boolean).join(" · "),
-      })}</aside>`
-    : "";
+  const player = v.live
+    ? playerPanelHTML(
+        noteHTML({
+          text: t("tests.new.bar.replay_starting"),
+          tone: "neutral",
+          attrs: { role: "status", "data-tp-live-step": "" },
+        }) + `<div data-tp-live></div>`,
+      )
+    : s?.video_id
+      ? playerPanelHTML(
+          playerHTML({
+            videoURL: artifactURL(s.video_id),
+            posterURL: s.poster_id ? artifactURL(s.poster_id) : undefined,
+            steps,
+            current,
+            failedSteps: steps
+              .map((x, i) => (x.error || x.checks.some((c) => c.pass === false) ? i : -1))
+              .filter((i) => i >= 0),
+            stopAt: (() => {
+              const i = steps.findIndex((x) => !x.ran);
+              return i > 0 ? i - 1 : undefined;
+            })(),
+            label: t("tests.case.video_label", { key: v.data.case.key }),
+            title: [v.data.case.key, v.data.case.title].filter(Boolean).join(" · "),
+          }),
+        )
+      : "";
   return `<div class="tp-cbody${player ? "" : " tp-cbody-solo"}">${player}${stepsPanelHTML(v, current)}</div>`;
 }
 
 export function originHTML(v: CaseView): string {
   const c = v.data.case;
   const o = v.data.origin;
-  const parts: string[] = [];
-  if (o) {
-    const href = taskAnchor(o.task_id, o.board_id, o.test_case_key || "tests");
-    parts.push(
-      `<span>${esc(t("tests.case.origin.born"))} <a href="${esc(href)}">${esc(o.task_key)}</a>${o.test_case_key ? ` (${esc(o.test_case_key)})` : ""}</span>`,
-    );
-    if (o.approved_at)
-      parts.push(
-        `<span>${esc(t("tests.case.origin.approved", { day: dayShort(o.approved_at, v.now) }))}</span>`,
-      );
-  }
-  if (c.has_take && c.take_updated_at) {
-    const day = dayShort(c.take_updated_at, v.now);
-    parts.push(
-      `<span>${esc(c.take_source === "agent" ? t("tests.case.origin.by_agent", { day }) : t("tests.case.origin.by_hand", { day }))}</span>`,
-    );
-  }
-  return parts.length ? `<p class="tp-meta tp-origin">${parts.join("")}</p>` : "";
+  const day = dayShort(c.take_updated_at ?? "", v.now);
+  return metaLineHTML(
+    [
+      o && {
+        html: `${esc(t("tests.case.origin.born"))} <a href="${esc(taskAnchor(o.task_id, o.board_id, o.test_case_key || "tests"))}">${esc(o.task_key)}</a>${o.test_case_key ? ` (${esc(o.test_case_key)})` : ""}`,
+      },
+      o?.approved_at && t("tests.case.origin.approved", { day: dayShort(o.approved_at, v.now) }),
+      c.has_take &&
+        c.take_updated_at &&
+        (c.take_source === "agent"
+          ? t("tests.case.origin.by_agent", { day })
+          : t("tests.case.origin.by_hand", { day })),
+    ],
+    { cls: "tp-origin" },
+  );
 }
 
 export function techSectionHTML(v: CaseView): string {
@@ -588,8 +621,11 @@ export function techSectionHTML(v: CaseView): string {
 export function casePageHTML(v: CaseView, current: number): string {
   return (
     headHTML(v) +
-    metaLineHTML(v) +
-    `<section class="tp-cpanel tp-result">${resultBarHTML(v)}${bandHTML(bandFor(v))}</section>` +
+    panelHTML({
+      pad: "md",
+      bodyCls: "panel-stack",
+      bodyHTML: resultBarHTML(v) + bandHTML(bandFor(v)),
+    }) +
     bodyHTML(v, current) +
     techSectionHTML(v) +
     originHTML(v)
@@ -619,14 +655,27 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   let runId = ctx.route.runId;
   let stale = false;
   let running = false;
+  let liveBatch = "";
+  let live: LiveView | null = null;
+  let film: Film | null = null;
   let seq = 0;
   let current = 0;
   let paintCtl: AbortController | null = null;
 
+  ctx.signal.addEventListener("abort", () => live?.destroy(), { once: true });
   host.innerHTML = loadingHTML("case");
 
   const view = (): CaseView | null =>
-    data ? { projectId: ctx.projectId, data, envId, canWrite: ctx.canWrite, running } : null;
+    data
+      ? {
+          projectId: ctx.projectId,
+          data,
+          envId,
+          canWrite: ctx.canWrite,
+          running,
+          live: liveBatch !== "",
+        }
+      : null;
 
   const firstCurrent = (d: CasePage): number => {
     const s = d.selected;
@@ -641,14 +690,47 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     paintCtl?.abort();
     paintCtl = new AbortController();
     const signal = AbortSignal.any([ctx.signal, paintCtl.signal]);
+    const wide = host.querySelector(".tp-cbody-wide") !== null;
     host.innerHTML =
       (stale ? staleHTML() : "") + `<article class="tp-case">${casePageHTML(v, current)}</article>`;
     const body = host.querySelector<HTMLElement>(".tp-cbody");
-    if (body) {
+    if (wide && !body?.classList.contains("tp-cbody-solo")) body?.classList.add("tp-cbody-wide");
+    paintLive();
+    if (body && !liveBatch) {
       bindPlayer(body, stepsOf(v.data), signal, (i) => {
         current = i;
       });
     }
+  }
+
+  function paintLive(): void {
+    live?.destroy();
+    live = null;
+    const box = host.querySelector<HTMLElement>("[data-tp-live]");
+    if (!liveBatch || !box) return;
+    const name = () => {
+      const el = host.querySelector("[data-tp-live-step]");
+      if (el && film) el.textContent = filmText(t("tests.new.bar.replaying"), film);
+    };
+    name();
+    box.addEventListener(
+      "load",
+      (e) => {
+        const shot = e.target as HTMLImageElement;
+        if (shot.naturalWidth)
+          box
+            .closest(".tp-cbody")
+            ?.classList.toggle("tp-cbody-wide", shot.naturalWidth >= shot.naturalHeight);
+      },
+      { capture: true },
+    );
+    live = new LiveView(box, "", {
+      onEvent: (event, value) => {
+        film = reduceFilm(film, event, value);
+        name();
+      },
+    });
+    live.openReplay(liveBatch);
   }
 
   async function load(o: { keepEnv?: boolean } = {}): Promise<void> {
@@ -695,8 +777,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
 
   const main = () => document.getElementById("tp-main");
 
-  // The URL change comes back through onRoute, which loads the run: setting runId here first
-  // would make onRoute think the run is already shown.
   function pickRun(id: string): void {
     ctx.go({ view: "case", caseRef: ref, runId: id }, { replace: true });
   }
@@ -709,9 +789,16 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     paint();
     try {
       const batch = await runCases(env.id, [data.case.id]);
+      if (ctx.signal.aborted) return;
+      liveBatch = batch.id;
+      film = null;
+      paint();
       watchBatch(batch.id, ctx.signal, (b) => {
         if (isLive(b)) return;
         running = false;
+        liveBatch = "";
+        live?.destroy();
+        live = null;
         runId = "";
         ctx.go({ view: "case", caseRef: ref, runId: "" }, { replace: true });
         void load({ keepEnv: true });

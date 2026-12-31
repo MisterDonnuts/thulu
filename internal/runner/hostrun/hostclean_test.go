@@ -182,10 +182,10 @@ func TestRunReportsUnattributedTmpEntries(t *testing.T) {
 	tmp := testTmp(t)
 	writeFile(t, filepath.Join(tmp, "older.log"), "there before the run")
 	f := newKillFixture(t)
-	j := f.job(`printf 'baseline\n' > "$THULU_TEST_TMP/rb3043-baseline.log"` + "\n")
+	j := f.job(`printf 'baseline\n' > "$THULU_TEST_TMP/run-baseline.log"` + "\n")
 	j.spec.Env["THULU_TEST_TMP"] = tmp
 	res := f.execute(context.Background(), j, nil)
-	left := filepath.Join(tmp, "rb3043-baseline.log")
+	left := filepath.Join(tmp, "run-baseline.log")
 	mustExist(t, left)
 	found := false
 	for _, w := range res.Warnings {

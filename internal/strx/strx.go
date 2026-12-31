@@ -18,3 +18,11 @@ func SplitCSV(s string) []string {
 	}
 	return out
 }
+
+func Ellipsis(s string, limit int) string {
+	r := []rune(s)
+	if len(r) <= limit {
+		return s
+	}
+	return string(r[:limit]) + "…"
+}

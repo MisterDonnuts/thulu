@@ -1,6 +1,3 @@
-// thulu-browser's browser_run_script runs caller JS inside the server's Node process, so on a
-// shared server one run can patch fetch and read other runs' keys. Multi-tenant installs must use
-// per-run browsers.
 package browserrun
 
 import (
@@ -35,31 +32,27 @@ const (
 	envRegistry     = "OCTOPUS_IMAGE_REGISTRY"
 	envVersion      = "OCTOPUS_VERSION"
 	defaultRegistry = "ghcr.io/misterdonnuts"
-	// Must match the repository the release workflow pushes and dockergc.KeepFromEnv keeps.
-	publishedImage = "octopus-mcp-browser"
+	publishedImage  = "octopus-mcp-browser"
 )
 
 const (
 	DefaultPort          = 3010
-	defaultCPURequest    = "500m"
-	defaultCPULimit      = "1"
-	defaultMemoryRequest = "1Gi"
+	defaultCPURequest    = "100m"
+	defaultCPULimit      = "2"
+	defaultMemoryRequest = "256Mi"
 	defaultMemoryLimit   = "1536Mi"
 )
 
 const (
 	ServerName        = "thulu-browser"
+	DriveTool         = "browser_drive"
 	HostLoopbackQuery = "host_loopback"
-	// mcp-config.sh reads the server URL from this var.
-	URLEnv = "MCP_THULU_BROWSER_URL"
-	// mcp-config.sh also reads this to wait for the server before writing the MCP config.
-	PerRunEnv      = "OCTOPUS_BROWSER_PER_RUN"
-	RunKeyEnv      = "OCTOPUS_API_KEY"
-	DaemonURLEnv   = "OCTOPUS_API"
-	RequiredKeyEnv = "MCP_REQUIRED_KEY"
-	// Pinned server-side because the agent writes its own ?tools=: it may narrow the list, never
-	// widen it.
-	GrantedToolsEnv = "MCP_ALLOWED_TOOLS"
+	URLEnv            = "MCP_THULU_BROWSER_URL"
+	PerRunEnv         = "OCTOPUS_BROWSER_PER_RUN"
+	RunKeyEnv         = "OCTOPUS_API_KEY"
+	DaemonURLEnv      = "OCTOPUS_API"
+	RequiredKeyEnv    = "MCP_REQUIRED_KEY"
+	GrantedToolsEnv   = "MCP_ALLOWED_TOOLS"
 )
 
 const (
@@ -148,7 +141,6 @@ func (c Config) LocalURL() string {
 	return (&url.URL{Scheme: "http", Host: "127.0.0.1:" + strconv.Itoa(c.Port), Path: "/sse"}).String()
 }
 
-// Call before the forwarding table is merged so the loopback URL wins.
 func (c Config) PrepareAgentEnv(env map[string]string) {
 	if !c.PerRun() || !Granted(env["MCP_TOOLS"]) {
 		return
@@ -157,14 +149,10 @@ func (c Config) PrepareAgentEnv(env map[string]string) {
 	env[PerRunEnv] = "1"
 }
 
-// Recheck MCP_TOOLS: the env is edited after PrepareAgentEnv and engines without MCP support drop
-// it.
 func Wanted(env map[string]string) bool {
 	return env[PerRunEnv] == "1" && Granted(env["MCP_TOOLS"])
 }
 
-// Without a run key the browser is useless, and in Kubernetes the missing Secret key would leave
-// the pod in CreateContainerConfigError.
 func Startable(env map[string]string) bool {
 	return Wanted(env) && strings.TrimSpace(env[RunKeyEnv]) != ""
 }
@@ -174,8 +162,6 @@ func Granted(mcpTools string) bool {
 	return ok
 }
 
-// mcp-config.sh treats "read"/"write" suffixes as scopes, not tool names; thulu-browser has no
-// scopes, so they mean the whole server.
 func GrantedTools(mcpTools string) string {
 	suffix, ok := browserEntry(mcpTools)
 	if !ok || suffix == "" || suffix == "read" || suffix == "write" {
@@ -200,8 +186,6 @@ func browserEntry(mcpTools string) (suffix string, ok bool) {
 	return "", false
 }
 
-// HOME=/tmp because the root filesystem is read-only. The tool list goes in env because the agent
-// controls ?tools=.
 func (c Config) ServerEnv(mcpTools string) map[string]string {
 	env := map[string]string{
 		"PORT":        strconv.Itoa(c.Port),
@@ -222,7 +206,6 @@ func (c Config) MemoryLimitBytes() int64 { return c.MemoryLimit.Value() }
 
 func (c Config) NanoCPUs() int64 { return c.CPULimit.MilliValue() * 1_000_000 }
 
-// Must match dockergc's tag logic or the janitor prunes the browser image.
 func imageTag(version string) string {
 	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
 	if version == "" || version == "dev" {

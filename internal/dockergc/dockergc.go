@@ -35,22 +35,19 @@ type API interface {
 }
 
 type Options struct {
-	Keep          []string
-	Rollback      []string
-	RollbackUntil time.Time
-	// Images newer than Running stay: an update pulls them before this process sees the configuration
-	// naming them.
+	Keep            []string
+	Rollback        []string
+	RollbackUntil   time.Time
 	Running         string
 	ComposeProjects []string
 	Registries      []string
 	AgentNetwork    string
 	ContainerMinAge time.Duration
-	// Set only when Keep is complete.
-	PruneUnclaimed bool
-	ImagesOnly     bool
-	Uninstall      bool
-	PurgeData      bool
-	Now            time.Time
+	PruneUnclaimed  bool
+	ImagesOnly      bool
+	Uninstall       bool
+	PurgeData       bool
+	Now             time.Time
 }
 
 type ContainerItem struct {
@@ -168,7 +165,6 @@ func (p *planner) indexImages(images []image.Summary) {
 	}
 }
 
-// The classic builder leaves untagged intermediate images linked to the build only by parent.
 func (p *planner) ownedImage(img *image.Summary, depth int) bool {
 	if kind, _, _ := p.cls.image(img); kind != "" {
 		return true
@@ -307,9 +303,7 @@ type retention struct {
 	rollback     map[string]bool
 	rollbackLive bool
 	claimed      map[string]bool
-	// An image newer than the newest kept in its family is a pending update or another install on the
-	// same engine, never an old version to prune.
-	newestKept map[string]int64
+	newestKept   map[string]int64
 }
 
 func (p *planner) newRetention(containers []types.Container) *retention {
@@ -460,8 +454,6 @@ func (p *planner) volumeReason(v *volume.Volume) (string, bool) {
 	return "", false
 }
 
-// Read from containers, stopped ones included: a network's endpoint list names only running ones,
-// and removing a stopped stack's network breaks its next `start`.
 func (p *planner) planNetworks(ctx context.Context, containers []types.Container) error {
 	list, err := p.api.NetworkList(ctx, network.ListOptions{})
 	if err != nil {
@@ -494,7 +486,6 @@ func (p *planner) planNetworks(ctx context.Context, containers []types.Container
 	return nil
 }
 
-// Only some engines fill network endpoints in NetworkList.
 func (p *planner) attachedRunning(n *network.Summary) bool {
 	for id := range n.Containers {
 		if !p.removing[id] {
@@ -512,8 +503,6 @@ type Result struct {
 
 func (r *Result) Err() error { return errors.Join(r.Errors...) }
 
-// Containers go first to free their images and networks. Images are never forced, so one a
-// container started using after planning refuses to go.
 func Apply(ctx context.Context, api API, plan *Plan) Result {
 	var res Result
 	fail := func(err, wrapped error) bool {

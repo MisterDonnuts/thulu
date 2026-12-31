@@ -1,10 +1,13 @@
 package hostrun
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"log"
 	"math"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,7 +30,6 @@ var memEvery = 2 * time.Second
 
 const memoryExitCode = 137
 
-// orDefault is v, or def when v is 0. A negative v stays: it turns the check off.
 func orDefault(v, def int) int64 {
 	if v == 0 {
 		return int64(def)
@@ -61,8 +63,6 @@ func (c *Config) runMemoryLimitMB(spec *runner.JobSpec) int64 {
 	return machine
 }
 
-// A value that already sets a heap cap stays. A script running `node --max-old-space-size=...`
-// keeps its own value: node reads its command line after NODE_OPTIONS.
 func withHeapCap(opts string, limitMB int64) string {
 	if limitMB <= 0 || strings.Contains(opts, "--max-old-space-size") || strings.Contains(opts, "--max_old_space_size") {
 		return opts
@@ -216,10 +216,38 @@ func (w *memWatch) check(ctx context.Context) (memStop, bool) {
 	details, _ := w.tracker.procs.details(ctx)
 	return memStop{reason: runner.StopMemoryLimit, err: apperr.Precondition("hostrun.errors.memory_limit",
 		"limit", sizeText(w.limitMB), "command", commandOf(details, largest), "used", sizeText(top/1024),
-		"total", sizeText(sum/1024))}, true
+		"total", sizeText(sum/1024), "programs", byProgram(members, held))}, true
 }
 
-// systemd may stop the whole scope before the watcher's next check reads it.
+const programsShown = 4
+
+func byProgram(members []procInfo, held map[procKey]int64) string {
+	type program struct {
+		name  string
+		count int
+		kb    int64
+	}
+	at := map[string]int{}
+	var all []program
+	for _, m := range members {
+		name := filepath.Base(m.Comm)
+		i, ok := at[name]
+		if !ok {
+			i = len(all)
+			at[name] = i
+			all = append(all, program{name: name})
+		}
+		all[i].count++
+		all[i].kb += held[m.key()]
+	}
+	slices.SortStableFunc(all, func(a, b program) int { return cmp.Compare(b.kb, a.kb) })
+	out := make([]string, 0, programsShown)
+	for _, p := range all[:min(len(all), programsShown)] {
+		out = append(out, logx.Safe(p.name)+" ×"+strconv.Itoa(p.count)+" "+sizeText(p.kb/1024))
+	}
+	return strings.Join(out, ", ")
+}
+
 func (w *memWatch) noteKernelKill(ctx context.Context) {
 	if w.scope == nil || w.result() != nil || !w.scope.killedForMemory(ctx) {
 		return
@@ -368,6 +396,10 @@ func (r *Runner) noteAdmission(paused, disk bool, avail, minFree int64) {
 	default:
 		log.Printf("[runner] %s", i18n.Log("hostrun.log.admission_resumed", "available", sizeText(avail), "min", sizeText(minFree)))
 	}
+	r.kickInventory()
+}
+
+func (r *Runner) kickInventory() {
 	select {
 	case r.pushInv <- struct{}{}:
 	default:

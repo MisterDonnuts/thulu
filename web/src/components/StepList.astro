@@ -2,16 +2,30 @@
 import Button from "./Button.astro";
 import Icon from "./Icon.astro";
 import { safeUrl } from "../lib/safe-url";
-import { stepItemAttrs, stepListClasses, stepMark, type StepItem } from "../lib/ui/steps";
+import {
+  stepItemAttrs,
+  stepListClasses,
+  stepMark,
+  stepPickAttrs,
+  type StepItem,
+} from "../lib/ui/steps";
 
 interface Props {
   steps: StepItem[];
   compact?: boolean;
   inline?: boolean;
+  track?: boolean;
   class?: string;
   [key: string]: unknown;
 }
-const { steps, compact = false, inline = false, class: extra, ...rest } = Astro.props;
+const {
+  steps,
+  compact = false,
+  inline = false,
+  track = false,
+  class: extra,
+  ...rest
+} = Astro.props;
 const items = steps.map((s) => ({
   ...s,
   mark: stepMark(s.state),
@@ -20,13 +34,26 @@ const items = steps.map((s) => ({
 }));
 ---
 
-<ol class={stepListClasses({ compact, inline, cls: extra })} {...rest}>
+<ol class={stepListClasses({ compact, inline, track, cls: extra })} {...rest}>
   {
     items.map((s) => (
       <li {...stepItemAttrs(s.state)} {...s.attrs}>
         <Icon name={s.mark.icon} label={s.mark.label} class="step-mark" />
         <div class="step-body">
-          <p class="step-title">{s.href ? <a href={s.href}>{s.title}</a> : s.title}</p>
+          <p class="step-title">
+            {s.pick ? (
+              <button {...stepPickAttrs(s.pick)}>{s.title}</button>
+            ) : s.href ? (
+              <a href={s.href}>{s.title}</a>
+            ) : (
+              s.title
+            )}
+          </p>
+          {s.lock && (
+            <span class="step-lock" title={s.lock}>
+              <Icon name="lock" size="sm" label={s.lock} />
+            </span>
+          )}
           {s.action && (
             <p class="step-action">
               <Button variant="link" href={s.action.href} {...s.action.attrs}>

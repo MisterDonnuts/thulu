@@ -2,14 +2,12 @@ package images
 
 import "embed"
 
-// Runtime is the agent runtime tree: entrypoint-base.sh, kube-agent-entrypoint.sh and snippets/ (tests
-// excluded).
+// Runtime is the agent runtime tree.
 //
 //go:embed entrypoint-base.sh kube-agent-entrypoint.sh snippets
 var Runtime embed.FS
 
-// ThuluGates is the quality gates CLI the agent images install at /opt/thulu-gates and a runner writes
-// into each job.
+// ThuluGates is the quality gates CLI.
 //
 //go:embed runtime/thulu-gates/package.json runtime/thulu-gates/bin runtime/thulu-gates/lib runtime/thulu-gates/locales
 var ThuluGates embed.FS

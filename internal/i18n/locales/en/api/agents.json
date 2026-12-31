@@ -30,7 +30,9 @@
     "read_file": "read {path}",
     "walk_dir": "walk {path}",
     "invalid_auditor_mode": "auditor_mode {mode:%q} is not known: use {always} or {signals}",
-    "invalid_auditor_budget": "auditor diff budget {value} must be between 0 (default) and {max}"
+    "invalid_auditor_budget": "auditor diff budget {value} must be between 0 (default) and {max}",
+    "bad_kind": "unknown agent kind \"{kind}\"; use \"\" or \"assistant\"",
+    "categories_unavailable": "agent categories need the database catalog"
   },
   "labels": {
     "agent_prompts": "Agent prompts",

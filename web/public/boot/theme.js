@@ -1,9 +1,5 @@
-// lib/theme.ts repeats these rules (theme.test.ts keeps them in step). The ClientRouter copies the
-// new page's <html> attributes, so apply before and after the swap. A file because the CSP refuses
-// inline script.
 (function () {
   var KEY = "octopus.theme";
-  // --color-bg of each theme in tokens.css.
   var BAR = { dark: "#1a1a1a", light: "#f7f7f5" };
   var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
 
@@ -42,7 +38,6 @@
 
   apply(document);
 
-  // The router may rerun this file; the document listeners must be added only once.
   if (window.octopusTheme) return;
   window.octopusTheme = {
     apply: function () {

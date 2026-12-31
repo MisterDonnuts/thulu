@@ -11,8 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/project"
 )
 
-// The project's workspace, not the caller's: the unscoped operator key floors to "default". Safe
-// because projectForCaller already authorized the caller.
 func (s *Server) envWithCredential(r *http.Request, workspaceID string, e project.Environment) project.Environment {
 	e.IngestEndpoint = s.ingestEndpoint(r.Context())
 	if s.credStore == nil {
@@ -28,8 +26,6 @@ func (s *Server) envWithCredential(r *http.Request, workspaceID string, e projec
 	return e
 }
 
-// OTel SDKs append "/v1/traces" to this base. "" when unset, never a guess: a wrong address fails
-// silently in the deployed app.
 func (s *Server) ingestEndpoint(ctx context.Context) string {
 	if s.settingsStore == nil {
 		return ""
@@ -161,8 +157,6 @@ func (s *Server) handleDeleteEnvironment(w http.ResponseWriter, r *http.Request)
 		s.writeEnvError(w, r, err)
 		return
 	}
-	// Must run before DeleteEnvironment: detaching copies the environment's name, URL and
-	// production flag.
 	if s.evidenceStore != nil {
 		if err := s.evidenceStore.DetachProjectEnvironment(r.Context(), envID); err != nil {
 			writeEvidenceErr(w, r, err)
@@ -173,8 +167,6 @@ func (s *Server) handleDeleteEnvironment(w http.ResponseWriter, r *http.Request)
 		s.writeEnvError(w, r, err)
 		return
 	}
-	// Revoke the grant, not the credential: a re-created environment reusing this id must not
-	// inherit its cloud access.
 	if grantWID, ok := s.requestWorkspace(r); ok && s.credStore != nil {
 		logx.Warn(s.credStore.RevokeGrantsTo(r.Context(), grantWID,
 			credentials.SubjectEnvironment, envID),

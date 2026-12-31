@@ -33,6 +33,12 @@
   margin: 0;
 }
 
+.disclosure-meta {
+  color: var(--fg-3);
+  font-size: var(--t-xs);
+  font-weight: 400;
+}
+
 .disclosure-help {
   color: var(--fg-3);
   font-size: var(--t-xs);
@@ -83,11 +89,16 @@
   border-radius: 0;
 }
 .disclosure-row > .disclosure-summary > .disclosure-caret {
-  margin-top: 2px;
+  margin-top: calc((var(--t-sm) * var(--lh-snug) - var(--icon-md)) / 2);
 }
 .disclosure-row > .disclosure-summary > span {
   flex: 1;
   min-width: 0;
+}
+.disclosure-row > .disclosure-summary > .disclosure-meta {
+  flex: none;
+  max-width: 40%;
+  line-height: calc(var(--t-sm) * var(--lh-snug));
 }
 .disclosure-row .disclosure-title {
   min-width: 0;
@@ -109,6 +120,47 @@
 .disclosure-row > .disclosure-body {
   margin-top: 0;
 }
+.disclosure-inset > .disclosure-body {
+  padding: var(--s-1) var(--s-4) var(--s-4) calc(var(--s-4) + var(--icon-md) + var(--s-3));
+}
+
+.disclosure-line > .disclosure-summary {
+  display: flex;
+  align-items: flex-start;
+  min-height: 0;
+  color: inherit;
+  font-size: var(--t-sm);
+  font-weight: 400;
+  line-height: var(--lh-snug);
+}
+.disclosure-line > .disclosure-summary > span {
+  display: flex;
+  flex: 1;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.disclosure-line > .disclosure-summary .ico {
+  flex: none;
+  margin-block: calc((var(--t-sm) * var(--lh-snug) - var(--icon-md)) / 2);
+}
+.disclosure-line > .disclosure-summary .disclosure-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.disclosure-line:not([open]) > .disclosure-summary .disclosure-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.disclosure-line > .disclosure-body {
+  margin-top: var(--s-1);
+  padding-left: calc(var(--icon-md) + var(--s-2));
+  font-size: var(--t-xs);
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
 
 .disclosure-ruled {
   padding-top: var(--s-4);
@@ -127,5 +179,8 @@
   .disclosure-summary,
   .disclosure-code > .disclosure-summary {
     min-height: var(--tap-min);
+  }
+  .disclosure-line > .disclosure-summary {
+    padding-block: calc((var(--tap-min) - var(--t-sm) * var(--lh-snug)) / 2);
   }
 }

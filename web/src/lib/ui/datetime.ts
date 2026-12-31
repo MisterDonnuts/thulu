@@ -1,5 +1,3 @@
-// Keep dateInputHTML() in sync with DateInput.astro and .date-input in styles/primitives/form.css.
-
 import { locale, t } from "../../i18n";
 import { buttonHTML } from "./button";
 import { attrsHTML, type Attrs } from "./dom";
@@ -14,9 +12,10 @@ const OPTIONS: Record<DateMode, Intl.DateTimeFormatOptions> = {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   },
   date: { year: "numeric", month: "2-digit", day: "2-digit" },
-  time: { hour: "2-digit", minute: "2-digit" },
+  time: { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
 };
 
 export function nativeDateType(mode: DateMode): "datetime-local" | "date" | "time" {
@@ -38,8 +37,6 @@ function dateFormat(mode: DateMode, loc: string): Intl.DateTimeFormat {
 type Field = "day" | "month" | "year" | "hour" | "minute";
 const FIELDS: readonly string[] = ["day", "month", "year", "hour", "minute"];
 
-// Every field differs so formatToParts reveals the locale's field order; do not change to a date
-// with repeated numbers.
 const SAMPLE = new Date(2026, 10, 22, 13, 45);
 
 function layout(mode: DateMode, loc: string) {
@@ -48,11 +45,11 @@ function layout(mode: DateMode, loc: string) {
     .formatToParts(SAMPLE)
     .map((p) => p.type)
     .filter((type): type is Field => FIELDS.includes(type));
-  const cycle = f.resolvedOptions().hourCycle;
-  const h12 = mode !== "date" && (cycle === "h12" || cycle === "h11");
+  const twelve = new Intl.DateTimeFormat(loc, { hour: "numeric", hourCycle: "h12" });
   const period = (h: number) =>
-    f.formatToParts(new Date(2026, 0, 5, h, 0)).find((p) => p.type === "dayPeriod")?.value ?? "";
-  return { order, h12, am: period(1), pm: period(13) };
+    twelve.formatToParts(new Date(2026, 0, 5, h, 0)).find((p) => p.type === "dayPeriod")?.value ??
+    "";
+  return { order, am: period(1), pm: period(13) };
 }
 
 const pad = (n: number, width = 2) => String(n).padStart(width, "0");
@@ -86,7 +83,7 @@ export function parseDateText(
   const s = text.trim();
   if (!s) return "";
   const nums = s.match(/\d+/g) ?? [];
-  const { order, h12, am, pm } = layout(mode, loc);
+  const { order, am, pm } = layout(mode, loc);
   const need = mode === "time" ? 1 : 3;
   if (nums.length < need || nums.length > order.length) return null;
   const v: Record<Field, number> = { day: 0, month: 0, year: 0, hour: 0, minute: 0 };
@@ -95,7 +92,7 @@ export function parseDateText(
   });
   const yearAt = order.indexOf("year");
   if (yearAt >= 0 && nums[yearAt].length <= 2) v.year += 2000;
-  if (h12) {
+  if (mode !== "date") {
     const typed = flat(s);
     const isPm = pm !== "" && typed.includes(flat(pm));
     const isAm = am !== "" && typed.includes(flat(am));
@@ -128,13 +125,9 @@ export function datePlaceholder(mode: DateMode = "datetime", loc = locale): stri
     hour: t("ui.date.hour"),
     minute: t("ui.date.minute"),
   };
-  const { am, pm } = layout(mode, loc);
   return dateFormat(mode, loc)
     .formatToParts(SAMPLE)
-    .map((p) => {
-      if (FIELDS.includes(p.type)) return letters[p.type as Field];
-      return p.type === "dayPeriod" ? `${am}/${pm}` : p.value;
-    })
+    .map((p) => (FIELDS.includes(p.type) ? letters[p.type as Field] : p.value))
     .join("");
 }
 
@@ -304,7 +297,6 @@ export function bindDateInputs(root: Document | HTMLElement = document): void {
     try {
       p.native.showPicker();
     } catch {
-      // showPicker() throws on older browsers; fall back to typing in the box.
       p.text.focus();
     }
   });

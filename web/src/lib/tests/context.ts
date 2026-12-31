@@ -1,5 +1,3 @@
-// export `tab: TabDef`; views live in ./views/<id>.ts and export `view: ViewDef`. The shell finds
-
 import type { ProjectEntry } from "../tests-api";
 import type { ToastLink } from "../ui/toast";
 import type { CollectionsStore } from "./collections-store";

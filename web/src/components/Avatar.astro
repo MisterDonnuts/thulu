@@ -3,6 +3,7 @@ import Icon from "./Icon.astro";
 import {
   avatarA11y,
   avatarClasses,
+  avatarColorStyle,
   avatarMark,
   avatarStatusClasses,
   type AvatarKind,
@@ -18,6 +19,7 @@ interface Props {
   shape?: AvatarShape;
   pending?: boolean;
   hue?: number;
+  color?: string;
   icon?: string;
   letters?: boolean;
   status?: AvatarStatus;
@@ -33,6 +35,7 @@ const {
   shape = "round",
   pending = false,
   hue,
+  color,
   icon,
   letters = false,
   status,
@@ -45,7 +48,8 @@ const mark = avatarMark({ name, kind, pending, icon, letters });
 ---
 
 <span
-  class={avatarClasses({ kind, size, shape, pending, hue, cls: extra })}
+  class={avatarClasses({ kind, size, shape, pending, hue, color, cls: extra })}
+  style={avatarColorStyle(color)}
   {...avatarA11y(label)}
   {...rest}
 >

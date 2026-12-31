@@ -48,6 +48,7 @@ describe("panelBodyClasses", () => {
   it("writes the body with flush, pad md and the extras", () => {
     expect(panelBodyClasses()).toBe("panel-body");
     expect(panelBodyClasses({ flush: true })).toBe("panel-body panel-body-flush");
+    expect(panelBodyClasses({ ruled: true })).toBe("panel-body panel-body-ruled");
     expect(panelBodyClasses({ pad: "md", cls: "bs-about" })).toBe(
       "panel-body panel-body-md bs-about",
     );
@@ -139,6 +140,12 @@ describe("panelHTML", () => {
       '<section class="panel"><div class="panel-body panel-body-md"></div>' +
         '<div class="panel-foot"><span>a</span><span>b</span></div></section>',
     );
+  });
+
+  it("is a form when its box holds one", () => {
+    const el = panelEl({ tag: "form", attrs: { novalidate: true }, bodyHTML: "<input>" });
+    expect(el.tagName).toBe("FORM");
+    expect((el as unknown as HTMLFormElement).noValidate).toBe(true);
   });
 
   it("throws on a tag or a heading it does not draw", () => {

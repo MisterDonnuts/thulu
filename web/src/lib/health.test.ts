@@ -197,7 +197,17 @@ describe("healthTilesHTML", () => {
     expect(html).toContain('<div class="stat stat-sm" data-tone="ok">');
     expect(html).toContain('<div class="stat stat-sm" data-tone="danger">');
     expect(html).toContain("&lt;timeout&gt;");
-    expect(html.split("stat-sub").length).toBe(2);
+  });
+
+  it("keeps the detail line in every tile when one has it, so the values stay level", () => {
+    const tile = (name: string, detail: string) =>
+      ({ name, value: "OK", detail, tone: "ok" }) as const;
+    const subs = (html: string) => html.match(/<span class="stat-sub">[^<]*/g) ?? [];
+    expect(subs(healthTilesHTML([tile("Uptime", ""), tile("Disk", "20 GB free")], "x"))).toEqual([
+      '<span class="stat-sub">&nbsp;',
+      '<span class="stat-sub">20 GB free',
+    ]);
+    expect(subs(healthTilesHTML([tile("Go", ""), tile("Goroutines", "")], "x"))).toEqual([]);
   });
 
   it("maps every check tone onto a stat tone", () => {

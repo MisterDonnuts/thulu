@@ -1,6 +1,6 @@
-export type AgentTab = "settings" | "skills" | "mcp" | "prompts";
+export type AgentTab = "assistant" | "settings" | "skills" | "mcp" | "prompts";
 
-const TABS: readonly AgentTab[] = ["settings", "skills", "mcp", "prompts"];
+const TABS: readonly AgentTab[] = ["assistant", "settings", "skills", "mcp", "prompts"];
 
 export function agentLink(agent?: string, tab?: AgentTab): string {
   const q = agent ? `?agent=${encodeURIComponent(agent)}` : "";

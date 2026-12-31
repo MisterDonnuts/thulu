@@ -22,15 +22,12 @@ type Registration struct {
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	CreatedBy   string    `json:"created_by,omitempty"`
-	// Only servers that call back into the daemon may get the run's API key; giving it to a
-	// third-party server leaks a working workspace credential.
+	// Only for servers that call back into the daemon: a third party would get a working workspace key.
 	ForwardsCredential bool   `json:"forwards_credential"`
 	Transport          string `json:"transport"`
 	Auth               string `json:"auth"`
-	// An id, or a name resolved in the calling run's own workspace, so each tenant gets its own
-	// token.
-	CredentialRef  string `json:"credential_ref,omitempty"`
-	HeaderTemplate string `json:"header_template,omitempty"`
+	CredentialRef      string `json:"credential_ref,omitempty"`
+	HeaderTemplate     string `json:"header_template,omitempty"`
 }
 
 const (
@@ -43,7 +40,6 @@ const (
 	AuthCredential = "credential"
 )
 
-// URL and Description treat empty as unchanged; the pointer fields use nil.
 type Patch struct {
 	URL                string
 	Description        string
@@ -56,14 +52,12 @@ type Patch struct {
 
 func (r Registration) EnvKey() string { return NameToEnvKey(r.Name) }
 
-// Must mirror images/snippets/mcp-config.sh (uppercase, - to _, MCP_<...>_URL).
 func NameToEnvKey(name string) string {
 	up := strings.ToUpper(strings.TrimSpace(name))
 	up = strings.ReplaceAll(up, "-", "_")
 	return "MCP_" + up + "_URL"
 }
 
-// Lossy: - and _ fold together; round-trips only because nameRe allows no underscores.
 func EnvKeyToName(key string) string {
 	if !strings.HasPrefix(key, "MCP_") || !strings.HasSuffix(key, "_URL") || len(key) <= len("MCP__URL") {
 		return ""
@@ -85,7 +79,6 @@ var (
 	ErrCredentialRefNeeded  error = apperr.Invalid("mcp.errors.credential_ref_required")
 )
 
-// thulu-sandbox's URL is computed per task by the dispatcher; a static registration would fight it.
 var reservedNames = map[string]struct{}{
 	"thulu-sandbox": {},
 }
@@ -96,11 +89,8 @@ type Registry struct {
 
 func (r *Registry) rb(q string) string { return dbpkg.Rebind(q) }
 
-// Never change it: databases that already ran these migrations would run them all again.
 const MigrationComponent = "mcp_registrations"
 
-// A published migration never changes; internal/schema reads this list for the migrations lock and
-// lint.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: `CREATE TABLE IF NOT EXISTS mcp_registrations (
@@ -184,8 +174,6 @@ func normalize(reg *Registration) error {
 	reg.HeaderTemplate = strings.TrimSpace(reg.HeaderTemplate)
 	switch reg.Auth {
 	case AuthNone:
-		// A leftover reference would revive on re-enabling auth, pointing at whatever then has that
-		// name.
 		reg.CredentialRef, reg.HeaderTemplate = "", ""
 	case AuthCredential:
 		if reg.CredentialRef == "" {

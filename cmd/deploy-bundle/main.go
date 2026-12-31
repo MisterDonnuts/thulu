@@ -1,6 +1,3 @@
-// Command deploy-bundle writes octopus_<version>_deploy.tar.gz from deploy.Files.
-// The archive must stay reproducible (sorted entries, fixed timestamps and owners)
-// so the manifest sha256 can be rebuilt, and hold only plain files relative to deploy/.
 package main
 
 import (

@@ -1,8 +1,8 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import AccountLifecycle from "../components/AccountLifecycle.astro";
+import AccountLifecycle from "../features/AccountLifecycle.astro";
 import Badge from "../components/Badge.astro";
-import BoardsSection from "../components/board/BoardsSection.astro";
+import BoardsSection from "../features/board/BoardsSection.astro";
 import Button from "../components/Button.astro";
 import Callout from "../components/Callout.astro";
 import Check from "../components/Check.astro";
@@ -10,18 +10,22 @@ import CheckGroup from "../components/CheckGroup.astro";
 import CodeBlock from "../components/CodeBlock.astro";
 import Count from "../components/Count.astro";
 import EmptyRow from "../components/EmptyRow.astro";
-import EngineLogins from "../components/EngineLogins.astro";
+import Engines from "../features/Engines.astro";
 import Field from "../components/Field.astro";
 import FormError from "../components/FormError.astro";
+import FormSection from "../components/FormSection.astro";
 import Icon from "../components/Icon.astro";
-import Modal from "../components/Modal.astro";
 import PageHead from "../components/PageHead.astro";
 import GroupHead from "../components/GroupHead.astro";
+import Input from "../components/Input.astro";
+import Note from "../components/Note.astro";
 import Panel from "../components/Panel.astro";
+import Select from "../components/Select.astro";
 import Table from "../components/Table.astro";
 import { locale, locales, t } from "../i18n";
 import { AUDIT_TABLE, auditColumns } from "../lib/audit-view";
-import { UPDATES_TABLE, historyColumns, versionsColumns } from "../lib/updates";
+import { panelBodyClasses } from "../lib/ui/panel";
+import { UPDATES_TABLE, versionsColumns } from "../lib/updates";
 
 const AUDIT_KINDS = ["task", "agent", "project", "approval", "question", "flag", "webhook", "auth"];
 
@@ -33,11 +37,6 @@ const LANGUAGES = locales.map((code) => ({
 
 <Layout title={t("settings.title")}>
   <main class="page" style="--page-max: 960px">
-    {
-      /* The title and the subtitle are rewritten per section — see
-         lib/settings-sections.ts. What is here is what a settings page with
-         no hash shows. */
-    }
     <PageHead title={t("settings.title")} titleId="settings-title">
       <span slot="sub" id="settings-sub">{t("settings.subtitle")}</span>
     </PageHead>
@@ -54,15 +53,14 @@ const LANGUAGES = locales.map((code) => ({
       <Panel icon="plus" title={t("settings.webhooks.add.title")}>
         <form id="webhook-form" class="form-stack" novalidate>
           <Field label={t("settings.webhooks.labels.endpoint_url")} for="wh-url">
-            <input
+            <Input
               type="url"
               id="wh-url"
               placeholder={t("settings.webhooks.placeholders.endpoint_url")}
               autocomplete="off"
             />
           </Field>
-          <fieldset class="wh-events-pick">
-            <legend class="field-label">{t("settings.webhooks.labels.events")}</legend>
+          <FormSection group legend={t("settings.webhooks.labels.events")}>
             <Check
               id="wh-all-events"
               value="*"
@@ -70,17 +68,13 @@ const LANGUAGES = locales.map((code) => ({
               label={t("settings.webhooks.labels.all_events")}
               hint={t("settings.webhooks.labels.all_events_help")}
             />
-            {
-              /* Filled from GET /webhooks/events: the daemon's own
-                 catalog, the one it validates a subscription against. */
-            }
             <CheckGroup
               id="events-specific"
               layout="grid"
               wide
               label={t("settings.webhooks.labels.events")}
             />
-          </fieldset>
+          </FormSection>
           <FormError id="wh-error" />
           <div class="form-actions">
             <Button id="wh-submit" type="submit" variant="primary" icon="plus"
@@ -96,7 +90,7 @@ const LANGUAGES = locales.map((code) => ({
           ><span id="wh-legacy-note-text"></span></Callout
         >
         <div id="wh-secret-display" class="key-reveal wh-callout" hidden>
-          <p class="muted small key-warning" id="wh-secret-label"></p>
+          <Note class="key-warning" id="wh-secret-label" />
           <CodeBlock
             textId="wh-secret-value"
             wrap
@@ -117,10 +111,15 @@ const LANGUAGES = locales.map((code) => ({
     <div id="panel-audit" class="settings-section" hidden>
       <Panel icon="list" title={t("settings.audit.title")} flush>
         <Fragment slot="actions">
-          <select id="audit-kind" class="select-sm" aria-label={t("settings.audit.kind_aria")}>
-            <option value="">{t("settings.audit.all_events")}</option>
-            {AUDIT_KINDS.map((kind) => <option value={kind}>{`${kind}.*`}</option>)}
-          </select>
+          <Select
+            id="audit-kind"
+            size="sm"
+            aria-label={t("settings.audit.kind_aria")}
+            options={[
+              { value: "", label: t("settings.audit.all_events") },
+              ...AUDIT_KINDS.map((kind) => ({ value: kind, label: `${kind}.*` })),
+            ]}
+          />
           <Button
             id="audit-export-csv"
             size="sm"
@@ -154,16 +153,9 @@ const LANGUAGES = locales.map((code) => ({
           ><span id="audit-export-ce-text"></span></Callout
         >
         <div id="audit-table-wrap">
-          {
-            /* Cells at the top: the Summary column wraps to two or three
-               lines while Time and Actor are one. On a phone each entry
-               stacks into a card. */
-          }
           <Table cols={auditColumns()} {...AUDIT_TABLE} bodyId="audit-tbody" />
+          <div id="audit-foot"></div>
           <EmptyRow as="div" id="audit-empty" hidden>{t("settings.audit.empty")}</EmptyRow>
-          <div class="load-more-row">
-            <Button id="audit-load-more" hidden>{t("settings.audit.load_more")}</Button>
-          </div>
         </div>
       </Panel>
     </div>
@@ -190,45 +182,48 @@ const LANGUAGES = locales.map((code) => ({
 
         <Panel id="ingest-panel" icon="zap" title={t("settings.api.ingest.title")}>
           <p class="panel-lede">{t("settings.api.ingest.intro")}</p>
-          <Field label={t("settings.api.ingest.label")} for="ingest-url">
-            <div class="control-row">
-              <input
-                id="ingest-url"
-                type="url"
-                placeholder={t("settings.api.ingest.placeholder")}
-                aria-describedby="ingest-url-hint"
-                style="flex:1; min-width:240px"
-              />
-              <Button id="ingest-url-save">{t("common.buttons.save")}</Button>
-            </div>
-            <p id="ingest-url-hint" class="field-help"></p>
-          </Field>
+          <div class="form-stack">
+            <Field label={t("settings.api.ingest.label")} for="ingest-url">
+              <div class="control-row">
+                <Input
+                  id="ingest-url"
+                  type="url"
+                  placeholder={t("settings.api.ingest.placeholder")}
+                  aria-describedby="ingest-url-hint"
+                  style="flex:1; min-width:240px"
+                />
+                <Button id="ingest-url-save" disabled>{t("common.buttons.save")}</Button>
+              </div>
+              <p id="ingest-url-hint" class="field-help"></p>
+            </Field>
+          </div>
         </Panel>
 
         <Panel icon="settings" title={t("settings.api.keys.title")} class="grid-span">
           <p class="panel-lede">{t("settings.api.keys.intro")}</p>
           <div class="form-row key-form">
             <Field label={t("settings.api.keys.name_label")} for="api-key-name" class="grow">
-              <input
-                id="api-key-name"
-                type="text"
-                placeholder={t("settings.api.keys.name_placeholder")}
-              />
+              <Input id="api-key-name" placeholder={t("settings.api.keys.name_placeholder")} />
             </Field>
             <Field label={t("settings.labels.role")} for="api-key-role">
-              <select id="api-key-role" title={t("settings.api.keys.role_title")}>
-                <option value="viewer">{t("settings.roles.viewer")}</option>
-                <option value="developer" selected>{t("settings.roles.developer")}</option>
-                <option value="admin">{t("settings.roles.admin")}</option>
-                <option value="owner">{t("settings.roles.owner")}</option>
-              </select>
+              <Select
+                id="api-key-role"
+                title={t("settings.api.keys.role_title")}
+                value="developer"
+                options={[
+                  { value: "viewer", label: t("settings.roles.viewer") },
+                  { value: "developer", label: t("settings.roles.developer") },
+                  { value: "admin", label: t("settings.roles.admin") },
+                  { value: "owner", label: t("settings.roles.owner") },
+                ]}
+              />
             </Field>
             <Field
               label={t("settings.api.keys.expires_aria")}
               for="api-key-expires"
               style="width:140px"
             >
-              <input
+              <Input
                 id="api-key-expires"
                 type="number"
                 min="1"
@@ -244,7 +239,7 @@ const LANGUAGES = locales.map((code) => ({
           <p id="api-key-expiry-hint" class="field-help control-help"></p>
           <div class="perm-picker">
             <div class="preset-row">
-              <span class="muted preset-label">{t("settings.api.presets.label")}</span>
+              <Note tag="span" size="xs">{t("settings.api.presets.label")}</Note>
               <Button size="sm" class="preset-btn" data-preset="read-only"
                 >{t("settings.api.presets.read_only")}</Button
               >
@@ -266,7 +261,7 @@ const LANGUAGES = locales.map((code) => ({
           </div>
           <FormError id="api-key-error" class="key-error" />
           <div id="new-key-display" class="key-reveal" hidden>
-            <p class="muted small key-warning">{t("settings.api.keys.copy_warning")}</p>
+            <Note class="key-warning">{t("settings.api.keys.copy_warning")}</Note>
             <CodeBlock
               textId="new-key-value"
               wrap
@@ -286,351 +281,7 @@ const LANGUAGES = locales.map((code) => ({
     </div>
 
     <div id="panel-llm" class="settings-section" hidden>
-      <p id="llm-intro" class="muted llm-intro"></p>
-      <Callout id="llm-cross" icon="info" class="llm-cross"
-        ><span id="llm-cross-text"></span></Callout
-      >
-      <div id="llm-engines" class="panel-stack">
-        <EmptyRow as="div" loading />
-      </div>
-      <EngineLogins />
-
-      {
-        /* Run time limit: how long one agent run in this workspace may take
-           (GET/PUT /workspace-settings). An admin chooses it up to the
-           ceiling the operator sets; everyone else reads it. */
-      }
-      <Panel id="runlimit-panel" icon="clock" title={t("settings.run_limit.title")} hidden>
-        <p class="panel-lede">{t("settings.run_limit.intro")}</p>
-        <form id="runlimit-form" class="form-stack" novalidate>
-          <Callout id="runlimit-readonly" icon="lock" hidden
-            >{t("settings.run_limit.read_only")}</Callout
-          >
-          <Field
-            label={t("settings.run_limit.label")}
-            for="runlimit-minutes"
-            hint={t("settings.run_limit.unit")}
-            errorId="runlimit-minutes-error"
-          >
-            <input
-              id="runlimit-minutes"
-              type="number"
-              min="1"
-              step="1"
-              inputmode="numeric"
-              aria-describedby="runlimit-minutes-help"
-            />
-            <span slot="help" id="runlimit-help"></span>
-          </Field>
-          <p id="runlimit-now" class="muted"></p>
-          <FormError id="runlimit-error" />
-          <div class="form-actions">
-            <Button id="runlimit-clear" size="sm">{t("settings.run_limit.use_default")}</Button>
-            <Button id="runlimit-save" type="submit" variant="primary" size="sm" disabled
-              >{t("common.buttons.save")}</Button
-            >
-          </div>
-        </form>
-      </Panel>
-
-      {
-        /* Extra hours: how much the workspace accepts to spend past its included
-           agent hours (PUT /entitlements/extra-hours-cap). Hidden on plans
-           without extra hours (trial, inactive, self-hosted). */
-      }
-      <Panel id="extracap-panel" icon="clock" title={t("settings.extra_hours.title")} hidden>
-        <p class="panel-lede">{t("settings.extra_hours.intro")}</p>
-        <form id="extracap-form" class="form-stack" novalidate>
-          <Callout id="extracap-readonly" icon="lock" hidden
-            >{t("settings.extra_hours.read_only")}</Callout
-          >
-          <Field
-            label={t("settings.extra_hours.label")}
-            for="extracap-usd"
-            hint={t("settings.extra_hours.unit")}
-            errorId="extracap-usd-error"
-          >
-            <input id="extracap-usd" type="number" min="0" step="1" inputmode="decimal" />
-          </Field>
-          <p id="extracap-now" class="muted"></p>
-          <div class="form-actions">
-            <Button id="extracap-save" type="submit" variant="primary" size="sm" disabled
-              >{t("common.buttons.save")}</Button
-            >
-          </div>
-        </form>
-      </Panel>
-
-      {
-        /*
-          The banded skin. Modal.astro owns the head, body and foot bands, so the
-          form lives inside the body and the footer's submit
-          button reaches it through `form="profile-form"` — same submit, same
-          Enter key, one less nesting level.
-
-          The overlay keeps its `.overlay`/`.open` structure on purpose:
-          dirty.hasOpenModal() looks for `.overlay.open` to stop the poller
-          from refreshing under a half-filled form.
-        */
-      }
-      <Modal
-        id="prof-modal"
-        title={t("settings.llm.modal.new_title")}
-        icon="zap"
-        size="md"
-        cancel
-        primary={{
-          label: t("settings.llm.modal.create"),
-          id: "prof-save-btn",
-          type: "submit",
-          form: "profile-form",
-        }}
-      >
-        <p class="modal-lede" id="prof-engine-line"></p>
-        <form id="profile-form" class="form-stack" novalidate>
-          <Field label={t("settings.llm.labels.name")} for="prof-name">
-            <input
-              id="prof-name"
-              type="text"
-              placeholder={t("settings.llm.placeholders.name")}
-              autocomplete="off"
-              required
-            />
-          </Field>
-          <Field
-            label={t("settings.llm.labels.provider")}
-            for="prof-provider"
-            id="prof-provider-field"
-          >
-            <select id="prof-provider"></select>
-          </Field>
-          <div class="form-row">
-            <Field label={t("settings.llm.labels.model")} for="prof-model" optional class="grow">
-              <input id="prof-model" type="text" list="prof-models" autocomplete="off" />
-              <datalist id="prof-models"></datalist>
-            </Field>
-            <Field
-              label={t("settings.llm.labels.effort")}
-              for="prof-effort"
-              id="prof-effort-field"
-              style="min-width:140px"
-            >
-              <select id="prof-effort">
-                <option value="">{t("settings.llm.effort.cli_default")}</option>
-                <option value="low">{t("settings.llm.effort.low")}</option>
-                <option value="medium">{t("settings.llm.effort.medium")}</option>
-                <option value="high">{t("settings.llm.effort.high")}</option>
-              </select>
-            </Field>
-          </div>
-          <Field
-            label={t("settings.llm.labels.base_url")}
-            for="prof-base-url"
-            optional
-            id="prof-base-url-field"
-          >
-            <input
-              id="prof-base-url"
-              type="url"
-              placeholder={t("settings.llm.placeholders.base_url")}
-              autocomplete="off"
-            />
-          </Field>
-          <Field
-            label={t("settings.llm.labels.auth_header")}
-            for="prof-auth-header"
-            id="prof-auth-header-field"
-          >
-            <select id="prof-auth-header">
-              <option value="">{t("settings.llm.auth_header.x_api_key")}</option>
-              <option value="bearer">{t("settings.llm.auth_header.bearer")}</option>
-            </select>
-          </Field>
-          <div id="prof-cloud-fields" class="form-stack">
-            <div class="form-row">
-              <Field label={t("settings.llm.labels.region")} for="prof-region" class="grow">
-                <input
-                  id="prof-region"
-                  type="text"
-                  placeholder={t("settings.llm.placeholders.region")}
-                  autocomplete="off"
-                />
-              </Field>
-              <Field
-                label={t("settings.llm.labels.project_id")}
-                for="prof-project"
-                id="prof-project-field"
-                class="grow"
-              >
-                <input id="prof-project" type="text" autocomplete="off" />
-              </Field>
-            </div>
-            <Field label={t("settings.llm.labels.small_model")} for="prof-small-model" optional>
-              <input
-                id="prof-small-model"
-                type="text"
-                placeholder={t("settings.llm.placeholders.small_model")}
-                autocomplete="off"
-              />
-            </Field>
-            <div id="prof-aws-fields" class="form-stack">
-              <div class="form-row">
-                <Field
-                  label={t("settings.llm.labels.aws_key_id")}
-                  for="prof-aws-key-id"
-                  optional
-                  class="grow"
-                >
-                  <input id="prof-aws-key-id" type="text" autocomplete="off" />
-                </Field>
-                <Field
-                  label={t("settings.llm.labels.aws_secret")}
-                  for="prof-aws-secret"
-                  class="grow"
-                >
-                  <input id="prof-aws-secret" type="password" autocomplete="off" />
-                </Field>
-              </div>
-              <Field label={t("settings.llm.labels.aws_session")} for="prof-aws-session" optional>
-                <input id="prof-aws-session" type="password" autocomplete="off" />
-              </Field>
-            </div>
-            <Field
-              label={t("settings.llm.labels.gcp_sa")}
-              for="prof-gcp-sa"
-              optional
-              id="prof-gcp-field"
-            >
-              <textarea id="prof-gcp-sa" class="mono" rows="4" autocomplete="off" spellcheck="false"
-              ></textarea>
-            </Field>
-            <p class="field-help" id="prof-cloud-hint"></p>
-            <div id="prof-clear-key-field">
-              <Check id="prof-clear-key" label={t("settings.llm.labels.clear_key")} />
-            </div>
-          </div>
-          <Field
-            label={t("settings.llm.labels.org_id")}
-            for="prof-org-id"
-            optional
-            id="prof-org-id-field"
-          >
-            <input
-              id="prof-org-id"
-              type="text"
-              placeholder={t("settings.llm.placeholders.org_id")}
-              autocomplete="off"
-            />
-          </Field>
-          <div class="form-row">
-            <Field
-              label={t("settings.llm.labels.credential")}
-              for="prof-kind"
-              id="prof-kind-field"
-              style="min-width:180px"
-            >
-              <select id="prof-kind"></select>
-            </Field>
-            <Field
-              label={t("settings.llm.labels.key")}
-              for="prof-key"
-              id="prof-key-field"
-              class="grow"
-            >
-              <input id="prof-key" type="password" autocomplete="off" />
-            </Field>
-            <Field
-              label={t("settings.llm.labels.machine")}
-              for="prof-runner"
-              id="prof-runner-field"
-              class="grow"
-              help={t("settings.llm.hints.machine")}
-              warnId="prof-runner-warn"
-              hidden
-            >
-              <select id="prof-runner"></select>
-            </Field>
-          </div>
-          <div id="prof-fed-fields" class="form-stack" hidden>
-            <p class="field-help">{t("settings.llm.hints.federation")}</p>
-            <div class="form-row">
-              <Field label={t("settings.llm.labels.fed_rule")} for="prof-fed-rule" class="grow">
-                <input
-                  id="prof-fed-rule"
-                  type="text"
-                  class="mono"
-                  placeholder={t("settings.llm.placeholders.fed_rule")}
-                  autocomplete="off"
-                />
-              </Field>
-              <Field
-                label={t("settings.llm.labels.fed_service_account")}
-                for="prof-fed-svac"
-                class="grow"
-              >
-                <input
-                  id="prof-fed-svac"
-                  type="text"
-                  class="mono"
-                  placeholder={t("settings.llm.placeholders.fed_service_account")}
-                  autocomplete="off"
-                />
-              </Field>
-            </div>
-            <div class="form-row">
-              <Field label={t("settings.llm.labels.fed_org")} for="prof-fed-org" class="grow">
-                <input
-                  id="prof-fed-org"
-                  type="text"
-                  class="mono"
-                  placeholder={t("settings.llm.placeholders.fed_org")}
-                  autocomplete="off"
-                />
-              </Field>
-              <Field
-                label={t("settings.llm.labels.fed_workspace")}
-                for="prof-fed-ws"
-                optional
-                class="grow"
-              >
-                <input
-                  id="prof-fed-ws"
-                  type="text"
-                  class="mono"
-                  placeholder={t("settings.llm.placeholders.fed_workspace")}
-                  autocomplete="off"
-                />
-              </Field>
-            </div>
-            <Callout id="prof-fed-unconfigured" tone="warn" icon="warn" band role="note" hidden
-              ><span id="prof-fed-unconfigured-text"></span></Callout
-            >
-            <div id="prof-fed-issuer" class="form-stack" hidden>
-              <p class="field-help">{t("settings.llm.hints.federation_console")}</p>
-              <CodeBlock
-                textId="prof-fed-issuer-url"
-                copy
-                label={t("settings.llm.labels.fed_issuer")}
-              />
-              <CodeBlock
-                textId="prof-fed-subject"
-                copy
-                label={t("settings.llm.labels.fed_subject")}
-              />
-              <p class="field-help">{t("settings.llm.hints.federation_jwks")}</p>
-              <CodeBlock
-                textId="prof-fed-jwks"
-                multiline
-                maxHeight="sm"
-                copy
-                label={t("settings.llm.labels.fed_jwks")}
-              />
-            </div>
-          </div>
-          <Check id="prof-default" label={t("settings.llm.labels.default_for_engine")} />
-          <FormError id="prof-error" />
-        </form>
-      </Modal>
+      <Engines />
     </div>
 
     <div id="panel-health" class="settings-section panel-stack" hidden>
@@ -659,7 +310,7 @@ const LANGUAGES = locales.map((code) => ({
         <p class="panel-lede">{t("settings.health.retention.intro")}</p>
         <p id="ret-sweep" class="muted"></p>
         <div id="ret-disk" class="muted"></div>
-        <form id="ret-form" novalidate>
+        <form id="ret-form" novalidate hidden>
           <div id="ret-rows" class="ret-rows"></div>
           <FormError id="ret-error" />
           <div class="form-actions">
@@ -671,10 +322,10 @@ const LANGUAGES = locales.map((code) => ({
       </Panel>
     </div>
 
-    {
-      /* Read-only on purpose: the daemon never changes its own version. Every
-         row ends in a command the operator runs on the install's host. */
-    }
+    <div id="panel-learning" class="settings-section panel-stack" hidden>
+      <div id="learning-slot"></div>
+    </div>
+
     <div id="panel-updates" class="settings-section panel-stack" hidden>
       <Panel icon="refresh" title={t("settings.updates.version.title")}>
         <Badge id="upd-badge" slot="status">{t("settings.updates.status.checking")}</Badge>
@@ -689,7 +340,7 @@ const LANGUAGES = locales.map((code) => ({
 
       <Panel icon="arrow-up-right" title={t("settings.updates.available.title")}>
         <p class="panel-lede">{t("settings.updates.available.intro")}</p>
-        <div id="upd-releases">
+        <div id="upd-releases" class="panel-stack">
           <EmptyRow as="div" loading />
         </div>
       </Panel>
@@ -709,10 +360,9 @@ const LANGUAGES = locales.map((code) => ({
 
       <Panel icon="clock" title={t("settings.updates.history.title")}>
         <div id="upd-unreported" hidden></div>
-        <Table cols={historyColumns()} {...UPDATES_TABLE} bodyId="upd-history" />
-        <EmptyRow as="div" id="upd-history-empty" hidden>
-          {t("settings.updates.history.empty")}
-        </EmptyRow>
+        <div id="upd-history">
+          <EmptyRow as="div" loading />
+        </div>
       </Panel>
     </div>
 
@@ -727,7 +377,7 @@ const LANGUAGES = locales.map((code) => ({
           title={t("settings.team.members.seats_hint")}
           hidden
         />
-        <div class="invite-bar">
+        <div class={panelBodyClasses({ ruled: true, cls: "invite-bar" })}>
           <Callout id="team-readonly" tone="warn" icon="lock" role="note" hidden>
             {t("settings.team.members.readonly")}
           </Callout>
@@ -746,7 +396,7 @@ const LANGUAGES = locales.map((code) => ({
           <form id="invite-form" class="form-stack" novalidate>
             <div class="form-row">
               <Field label={t("settings.team.invite.email")} for="invite-email" class="grow">
-                <input
+                <Input
                   type="email"
                   id="invite-email"
                   placeholder={t("settings.team.invite.email_placeholder")}
@@ -754,14 +404,18 @@ const LANGUAGES = locales.map((code) => ({
                 />
               </Field>
               <Field label={t("settings.labels.role")} for="invite-role" style="min-width:140px">
-                <select id="invite-role">
-                  <option value="developer" selected>{t("settings.roles.developer")}</option>
-                  <option value="viewer">{t("settings.roles.viewer")}</option>
-                  <option value="admin">{t("settings.roles.admin")}</option>
-                </select>
+                <Select
+                  id="invite-role"
+                  value="developer"
+                  options={[
+                    { value: "developer", label: t("settings.roles.developer") },
+                    { value: "viewer", label: t("settings.roles.viewer") },
+                    { value: "admin", label: t("settings.roles.admin") },
+                  ]}
+                />
               </Field>
             </div>
-            <p class="muted small invite-hint">{t("settings.team.invite.hint")}</p>
+            <Note class="invite-hint">{t("settings.team.invite.hint")}</Note>
             <FormError id="invite-error" />
             <div class="form-actions">
               <Button id="invite-submit" type="submit" variant="primary" icon="plus"
@@ -783,12 +437,12 @@ const LANGUAGES = locales.map((code) => ({
 
       <Panel icon="tt-shield" title={t("settings.team.beta.title")} id="beta-panel" flush hidden>
         <Count n={0} pill id="beta-count" slot="status" />
-        <div class="invite-bar">
-          <p id="beta-mode" class="muted small"></p>
+        <div class={panelBodyClasses({ ruled: true, cls: "invite-bar" })}>
+          <Note id="beta-mode" />
           <form id="beta-form" class="form-stack" novalidate>
             <div class="form-row">
               <Field label={t("settings.team.invite.email")} for="beta-email" class="grow">
-                <input
+                <Input
                   type="email"
                   id="beta-email"
                   placeholder={t("settings.team.invite.email_placeholder")}
@@ -796,8 +450,7 @@ const LANGUAGES = locales.map((code) => ({
                 />
               </Field>
               <Field label={t("settings.team.beta.note")} for="beta-note" class="grow">
-                <input
-                  type="text"
+                <Input
                   id="beta-note"
                   maxlength="200"
                   placeholder={t("settings.team.beta.note_placeholder")}
@@ -825,7 +478,7 @@ const LANGUAGES = locales.map((code) => ({
       </Panel>
 
       <Panel icon="lock" title={t("settings.team.login.title")} id="login-config-panel" hidden>
-        <p class="muted small">{t("settings.team.login.hint")}</p>
+        <Note>{t("settings.team.login.hint")}</Note>
         <div id="login-config-list" class="login-config"></div>
       </Panel>
 
@@ -847,15 +500,12 @@ const LANGUAGES = locales.map((code) => ({
             for="locale-select"
             help={t("settings.language.hint")}
           >
-            <select id="locale-select" aria-describedby="locale-select-help">
-              {
-                LANGUAGES.map(({ code, name }) => (
-                  <option value={code} selected={code === locale}>
-                    {name}
-                  </option>
-                ))
-              }
-            </select>
+            <Select
+              id="locale-select"
+              aria-describedby="locale-select-help"
+              value={locale}
+              options={LANGUAGES.map(({ code, name }) => ({ value: code, label: name }))}
+            />
           </Field>
         </Panel>
       </div>
@@ -884,13 +534,6 @@ const LANGUAGES = locales.map((code) => ({
   </main>
 
   <style is:global>
-    /* is:global because the pollers build most rows below with innerHTML, and a scoped rule never
-       reaches markup no Astro template saw. */
-
-    .small {
-      font-size: var(--t-sm);
-    }
-
     .form-row .grow {
       min-width: 200px;
     }
@@ -903,40 +546,12 @@ const LANGUAGES = locales.map((code) => ({
       gap: var(--s-2);
     }
 
-    .wh-events-pick {
-      min-width: 0;
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-    .wh-events-pick > legend {
-      margin-bottom: var(--s-2);
-    }
     #events-specific {
       margin-top: var(--s-3);
     }
 
     .wh-callout {
       margin: var(--s-3) var(--s-4);
-    }
-
-    td.audit-time {
-      font-size: var(--t-xs);
-      color: var(--fg-3);
-    }
-    td.audit-actor,
-    td.audit-resource {
-      font-size: var(--t-xs);
-      color: var(--fg-2);
-    }
-    td.audit-summary {
-      color: var(--fg-2);
-      line-height: var(--lh-snug);
-    }
-    .load-more-row {
-      display: flex;
-      justify-content: center;
-      padding: var(--s-3);
     }
 
     .settings-grid {
@@ -966,9 +581,6 @@ const LANGUAGES = locales.map((code) => ({
       gap: var(--s-2);
       margin-bottom: var(--s-2);
     }
-    .preset-label {
-      font-size: var(--t-xs);
-    }
     .key-reveal {
       margin-bottom: var(--s-4);
     }
@@ -983,26 +595,12 @@ const LANGUAGES = locales.map((code) => ({
       margin-top: var(--s-3);
     }
     .upd-list {
-      margin: var(--s-1) 0 var(--s-2);
-      padding-left: var(--s-5);
-    }
-    .upd-rel + .upd-rel {
-      margin-top: var(--s-4);
-      padding-top: var(--s-4);
-      border-top: 1px solid var(--line);
-    }
-    .upd-rel-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--s-2);
-      margin-bottom: var(--s-2);
+      margin: var(--s-1) 0 var(--s-2) var(--s-5);
     }
     .upd-notes {
       max-height: 320px;
       overflow: auto;
       margin: var(--s-2) 0;
-      font-size: var(--t-sm);
     }
     .upd-cmd {
       margin: var(--s-2) 0;
@@ -1011,9 +609,6 @@ const LANGUAGES = locales.map((code) => ({
       display: flex;
       flex-wrap: wrap;
       gap: var(--s-2);
-    }
-    .upd-detail {
-      margin-top: var(--s-1);
     }
     @media (max-width: 640px) {
       .list-table-stack td.upd-wide {
@@ -1040,9 +635,6 @@ const LANGUAGES = locales.map((code) => ({
     .ret-input {
       width: 6em;
     }
-    .ret-default {
-      font-size: var(--t-sm);
-    }
     .ret-row-error {
       grid-column: 1 / -1;
       margin-top: calc(-1 * var(--s-1));
@@ -1068,9 +660,6 @@ const LANGUAGES = locales.map((code) => ({
       flex-wrap: wrap;
       gap: var(--s-2);
     }
-    .is-dim {
-      opacity: 0.5;
-    }
 
     .license-features {
       display: flex;
@@ -1081,29 +670,10 @@ const LANGUAGES = locales.map((code) => ({
       margin-top: var(--s-3);
     }
 
-    .llm-intro {
-      font-size: var(--t-sm);
-      line-height: var(--lh-loose);
-      max-width: 72ch;
-      margin-bottom: var(--s-4);
-    }
-    .llm-cross {
-      margin-bottom: var(--s-4);
-    }
-    .prof-line,
-    .prof-note {
-      display: block;
-    }
-    .prof-used {
-      color: var(--fg-4);
-    }
-
     .invite-bar {
       display: flex;
       flex-direction: column;
       gap: var(--s-3);
-      padding: var(--s-3);
-      border-bottom: 1px solid var(--line);
     }
     .login-config {
       margin: var(--s-3) 0 0;
@@ -1112,32 +682,16 @@ const LANGUAGES = locales.map((code) => ({
       max-width: 72ch;
     }
     .member-role-fixed {
-      font-size: var(--t-sm);
-      color: var(--fg-2);
-      padding: 0 var(--s-3);
-    }
-    .member-owner-note {
-      color: var(--fg-2);
+      margin: 0 var(--s-3);
     }
   </style>
 
   <script>
     import { SLOT, locale, switchLocale, t, tParts } from "../i18n";
-    import { reconcile, startPoller, dirty, setText } from "../lib/reactive";
+    import { reconcile, startPoller, dirty, paint, setText } from "../lib/reactive";
     import { api, ApiError } from "../lib/api";
-    import {
-      loadRunnersOrOff,
-      loadRunnersPanel,
-      stopRunnersPanel,
-      type Runner,
-    } from "../lib/runners";
-    import {
-      MACHINE_KIND,
-      credentialKinds,
-      machineChoices,
-      machineRow,
-      validateMachineForm,
-    } from "../lib/llm-machine";
+    import { loadRunnersPanel, stopRunnersPanel } from "../lib/runners";
+    import { mountEngines } from "../lib/engines/screen";
     import {
       apiBase,
       authConfig,
@@ -1165,15 +719,15 @@ const LANGUAGES = locales.map((code) => ({
       fieldHTML,
       listRowHTML,
       makeToast,
-      panelHTML,
+      noteHTML,
+      selectHTML,
       setBadge,
       setCount,
-      setFieldError,
       setFormError,
       tagHTML,
+      type SelectOption,
     } from "../lib/ui";
     import { fmtDate } from "../lib/time";
-    import { bindModal } from "../lib/modal";
     import {
       SETTINGS_SECTIONS,
       isPolledSection,
@@ -1192,7 +746,7 @@ const LANGUAGES = locales.map((code) => ({
     import {
       LEGACY_SIGNING_TITLE,
       deliveriesPending,
-      deliveriesTableHTML,
+      deliveryEntry,
       eventDescription,
       legacySigningNote,
       secretRevealLabel,
@@ -1201,13 +755,7 @@ const LANGUAGES = locales.map((code) => ({
       type Delivery,
       type TestDelivery,
     } from "../lib/webhooks";
-    import {
-      AUDIT_PAGE,
-      auditExportParams,
-      auditWindowLimit,
-      filenameFromDisposition,
-      mergeAuditPage,
-    } from "../lib/audit-export";
+    import { auditExportParams, filenameFromDisposition } from "../lib/audit-export";
     import {
       defaultKeyDays,
       expiresIn,
@@ -1235,44 +783,7 @@ const LANGUAGES = locales.map((code) => ({
       type InfoResponse,
       type HealthResponse,
     } from "../lib/health";
-    import {
-      agentsOnDefault,
-      canRecheck,
-      engineLabel,
-      isCloudProvider,
-      keyBadge,
-      keyPlaceholder,
-      keyTrouble,
-      modelPlaceholder,
-      noDefaultText,
-      prefilledProfileName,
-      profileFields,
-      profileMeta,
-      profileModalTitle,
-      providerLabel,
-      usedByText,
-      validateFederationForm,
-      validateProfileForm,
-      type AgentLite,
-      type LLMProfile,
-    } from "../lib/llm-profiles";
     import { deviceLabel, memberInitials } from "../lib/people";
-    import {
-      RUN_LIMIT_KEY,
-      RUN_LIMIT_PATH,
-      parseRunLimit,
-      runLimitHelp,
-      runLimitNow,
-      type RunLimit,
-      type WorkspaceSettings,
-    } from "../lib/run-limit";
-    import {
-      extraCapEditable,
-      extraCapNow,
-      parseExtraCap,
-      MAX_EXTRA_CAP_USD,
-      type Entitlements,
-    } from "../lib/plan";
     import {
       invitationLink,
       liveKeysBy,
@@ -1300,7 +811,7 @@ const LANGUAGES = locales.map((code) => ({
       type Invitation,
     } from "../lib/account";
     import { loadAccountLifecycle } from "../lib/account-panel";
-    import { loadEngineLogins, paintEngineLogins } from "../lib/engine-logins";
+    import { mountLearningSettings } from "../lib/learning-settings";
     import {
       OPERATOR_ENV,
       isOperatorRefusal,
@@ -1309,7 +820,8 @@ const LANGUAGES = locales.map((code) => ({
     } from "../lib/operator";
     import {
       advisoriesHTML,
-      historyRowsHTML,
+      HISTORY_MAX,
+      historyEntry,
       lastErrorHTML,
       noReleasesLine,
       packageFilename,
@@ -1317,6 +829,7 @@ const LANGUAGES = locales.map((code) => ({
       sourceLine,
       unreportedNoteHTML,
       updateBadge,
+      versionsColumns,
       versionsRowsHTML,
       type KeptVersions,
       type UpdateHistoryEntry,
@@ -1333,7 +846,12 @@ const LANGUAGES = locales.map((code) => ({
       sweepLine,
       type RetentionView,
     } from "../lib/retention";
-    import { onPage, replaceURL } from "../lib/page";
+    import { watchForm } from "../lib/form-dirty";
+    import { guardUnsaved } from "../lib/leave-guard";
+    import { loadState } from "../lib/load-state";
+    import { latest, onPage, replaceURL } from "../lib/page";
+    import { logPages, pagedList, tableFoot, type Paged } from "../lib/paged";
+    import { logHTML } from "../lib/ui/log";
 
     onPage("/settings", (signal) => {
       requireAuth();
@@ -1341,6 +859,10 @@ const LANGUAGES = locales.map((code) => ({
       const API_BASE = apiBase();
 
       const toast = makeToast(3500);
+      const engines = mountEngines(signal);
+      const learningCard = mountLearningSettings($("learning-slot"), {
+        toast: (msg) => toast(msg, "ok"),
+      });
 
       function elFrom(html: string): HTMLElement {
         const tpl = document.createElement("template");
@@ -1353,6 +875,12 @@ const LANGUAGES = locales.map((code) => ({
           show: (msg: string) => setFormError(el, msg),
           hide: () => setFormError(el, ""),
         };
+      }
+
+      function clearPlaceholder(list: HTMLElement) {
+        list
+          .querySelectorAll(":scope > .row-empty, :scope > .empty-state")
+          .forEach((el) => el.remove());
       }
 
       const panels = Array.from(document.querySelectorAll<HTMLElement>(".settings-section"));
@@ -1378,13 +906,9 @@ const LANGUAGES = locales.map((code) => ({
           loadRunKeys();
           loadIngestURL();
         }
-        if (tab === "llm") {
-          loadLLM();
-          void loadEngineLogins();
-          void loadRunLimit();
-          void loadExtraCap();
-        }
+        if (tab === "llm") void engines.show();
         if (tab === "updates") loadUpdates();
+        if (tab === "learning") void learningCard.refresh();
         if (tab === "team") loadTeam();
         if (tab === "runners") void loadRunnersPanel($("runners-slot"));
         else stopRunnersPanel();
@@ -1394,10 +918,6 @@ const LANGUAGES = locales.map((code) => ({
           void loadAccountLifecycle();
         }
       }
-
-      // Trusted catalog HTML; never route user data through here.
-      $("llm-intro").innerHTML = t("settings.llm.intro_html");
-      $("llm-cross-text").innerHTML = t("settings.llm.cross_html");
 
       $("locale-select").addEventListener("change", (e) => {
         switchLocale((e.target as HTMLSelectElement).value);
@@ -1454,14 +974,31 @@ const LANGUAGES = locales.map((code) => ({
       }
       window.addEventListener("hashchange", () => void syncSectionFromHash(), { signal });
 
+      const ingestForm = watchForm($("ingest-panel"));
+      const ingestState = loadState($("ingest-url").closest<HTMLElement>(".field")!, {
+        title: t("settings.api.ingest.load_failed"),
+        retry: () => void loadIngestURL(),
+      });
+      let ingestRead = false;
+
       async function loadIngestURL() {
         const input = $("ingest-url") as HTMLInputElement;
+        let saved = "";
         try {
           const v = await api.get<string>("/settings/ingest.public_url");
-          input.value = typeof v === "string" ? v : "";
-        } catch {
-          input.value = "";
+          if (typeof v === "string") saved = v;
+        } catch (err) {
+          if (!(err instanceof ApiError && err.status === 404)) {
+            ingestState.failed(err);
+            return;
+          }
         }
+        ingestState.ok();
+        ingestRead = true;
+        ($("ingest-url-save") as HTMLButtonElement).disabled = ingestLocked;
+        if (ingestForm.dirty()) return;
+        input.value = saved;
+        ingestForm.mark();
         showIngestHint();
       }
 
@@ -1492,17 +1029,17 @@ const LANGUAGES = locales.map((code) => ({
       $("ingest-url-save").addEventListener("click", async () => {
         const btn = $("ingest-url-save") as HTMLButtonElement;
         const input = $("ingest-url") as HTMLInputElement;
+        const sent = input.value.trim();
         btn.disabled = true;
         try {
-          await api.put("/settings/ingest.public_url", input.value.trim());
-          toast(
-            input.value.trim() ? t("settings.api.ingest.saved") : t("settings.api.ingest.cleared"),
-            "ok",
-          );
+          await api.put("/settings/ingest.public_url", sent);
+          toast(sent ? t("settings.api.ingest.saved") : t("settings.api.ingest.cleared"), "ok");
+          if (input.value.trim() === sent) ingestForm.mark();
           await loadIngestURL();
         } catch (e) {
           if (isOperatorRefusal(e)) {
             lockIngestURL();
+            ingestForm.mark();
             await loadIngestURL();
           } else {
             toast(
@@ -1512,21 +1049,30 @@ const LANGUAGES = locales.map((code) => ({
             );
           }
         } finally {
-          btn.disabled = ingestLocked;
+          btn.disabled = ingestLocked || !ingestRead;
         }
       });
 
       const allCheckbox = $("wh-all-events") as HTMLInputElement;
       let specificCheckboxes: HTMLInputElement[] = [];
 
+      const eventsState = loadState($("events-specific"), {
+        title: t("settings.webhooks.errors.events_failed"),
+        retry: () => void loadWebhookEvents(),
+      });
+
       async function loadWebhookEvents() {
+        webhookEventsAsked = true;
         let events: string[] = [];
+        const host = $("events-specific");
         try {
           events = await api.get<string[]>("/webhooks/events");
-        } catch {
+        } catch (err) {
+          webhookEventsAsked = false;
+          eventsState.failed(err);
           return;
         }
-        const host = $("events-specific");
+        eventsState.ok();
         host.innerHTML = events
           .map((ev) =>
             checkHTML({
@@ -1546,7 +1092,6 @@ const LANGUAGES = locales.map((code) => ({
           if (all) c.checked = false;
           c.disabled = all;
         });
-        $("events-specific").classList.toggle("is-dim", all);
       }
 
       allCheckbox.addEventListener("change", updateEventsPick);
@@ -1563,6 +1108,7 @@ const LANGUAGES = locales.map((code) => ({
       const whSubmit = $("wh-submit") as HTMLButtonElement;
 
       const { show: showWhError, hide: hideWhError } = bindError(whError);
+      const webhookForm = watchForm(whForm);
 
       whForm.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -1582,6 +1128,7 @@ const LANGUAGES = locales.map((code) => ({
           whUrl.value = "";
           allCheckbox.checked = true;
           updateEventsPick();
+          webhookForm.mark();
           toast(t("settings.webhooks.toasts.added"), "ok");
           await loadWebhooks();
         } catch (err) {
@@ -1672,66 +1219,92 @@ const LANGUAGES = locales.map((code) => ({
                 cls: "wh-delete-btn",
               },
             ],
-          }) + `<div class="row-detail wh-deliveries" hidden></div>`;
+          }) +
+          `<div class="row-detail wh-deliveries" hidden><div class="wh-delivery-log"></div></div>`;
 
         const deliveriesBox = row.querySelector<HTMLElement>(".wh-deliveries")!;
         const deliveriesBtn = row.querySelector<HTMLButtonElement>(".wh-deliveries-btn")!;
+        const deliveriesLog = deliveriesBox.querySelector<HTMLElement>(".wh-delivery-log")!;
+        const deliveries = pagedList<Delivery>({
+          id: (d) => d.id,
+          size: 50,
+          max: 200,
+          load: async ({ limit, cursor, signal: asked }) => {
+            const page = await api.page<Delivery[]>(
+              `/webhooks/${wh.id}/deliveries?limit=${limit}&cursor=${encodeURIComponent(cursor)}`,
+              { signal: asked },
+            );
+            return { items: page.data, cursor: page.cursor };
+          },
+        });
+        const nextDeliveries = latest(signal);
+        const deliveriesState = loadState(deliveriesLog, {
+          title: t("settings.webhooks.deliveries.load_failed"),
+          retry: () => void loadDeliveries(),
+        });
         let deliveriesFollow: ReturnType<typeof setTimeout> | undefined;
-        async function loadDeliveries() {
-          clearTimeout(deliveriesFollow);
-          try {
-            const list = await api.get<Delivery[]>(`/webhooks/${wh.id}/deliveries`);
-            if (deliveriesBox.hidden) return;
-            if (!list.length) {
-              deliveriesBox.innerHTML = emptyStateHTML({
+
+        function renderDeliveries() {
+          paint(
+            deliveriesLog,
+            logHTML({
+              key: `webhook-deliveries-${wh.id}`,
+              label: t("settings.webhooks.row.deliveries"),
+              pages: logPages(deliveries, deliveryEntry),
+              emptyHTML: emptyStateHTML({
                 size: "inline",
                 title: t("settings.webhooks.deliveries.empty"),
-              });
-              return;
-            }
-            deliveriesBox.innerHTML = deliveriesTableHTML(list);
-            deliveriesBox.querySelectorAll<HTMLButtonElement>(".wh-retry-btn").forEach((b) => {
-              b.addEventListener("click", async () => {
-                b.disabled = true;
-                try {
-                  await api.post(`/webhooks/${wh.id}/deliveries/${b.dataset.id}/retry`, {});
-                  toast(t("settings.webhooks.deliveries.retried"), "ok");
-                  await loadDeliveries();
-                } catch (err) {
-                  toast(
-                    err instanceof ApiError
-                      ? err.message
-                      : t("settings.webhooks.deliveries.retry_failed"),
-                    "err",
-                  );
-                  // 409: another retry won the race; reload so this row stops offering one.
-                  if (err instanceof ApiError && err.status === 409) await loadDeliveries();
-                  else b.disabled = false;
-                }
-              });
-            });
-            if (deliveriesPending(list))
-              deliveriesFollow = setTimeout(() => void loadDeliveries(), 3000);
-          } catch {
-            deliveriesBox.innerHTML = emptyStateHTML({
-              size: "inline",
-              tone: "danger",
-              icon: "alert",
-              title: t("settings.webhooks.deliveries.load_failed"),
-            });
-          }
+              }),
+            }),
+          );
         }
-        deliveriesBtn.addEventListener("click", () => {
-          deliveriesBox.hidden = !deliveriesBox.hidden;
-          deliveriesBtn.setAttribute("aria-expanded", String(!deliveriesBox.hidden));
-          if (!deliveriesBox.hidden) {
-            deliveriesBox.innerHTML = emptyStateHTML({ size: "inline", loading: true });
-            void loadDeliveries();
+
+        async function loadDeliveries() {
+          clearTimeout(deliveriesFollow);
+          if (deliveriesBox.hidden || !row.isConnected) return;
+          const turn = nextDeliveries();
+          try {
+            if (!(await deliveries.refresh(turn.signal)) || turn.stale()) return;
+          } catch (err) {
+            if (!turn.stale()) deliveriesState.failed(err);
+            return;
+          }
+          deliveriesState.ok();
+          renderDeliveries();
+          if (deliveriesPending(deliveries.items()))
+            deliveriesFollow = setTimeout(() => void loadDeliveries(), 3000);
+        }
+
+        deliveriesLog.addEventListener("click", async (ev) => {
+          const b = (ev.target as Element).closest<HTMLButtonElement>(".wh-retry-btn");
+          if (!b) return;
+          b.disabled = true;
+          try {
+            await api.post(`/webhooks/${wh.id}/deliveries/${b.dataset.id}/retry`, {});
+            toast(t("settings.webhooks.deliveries.retried"), "ok");
+            await loadDeliveries();
+          } catch (err) {
+            toast(
+              err instanceof ApiError
+                ? err.message
+                : t("settings.webhooks.deliveries.retry_failed"),
+              "err",
+            );
+            b.disabled = false;
+            if (err instanceof ApiError && err.status === 409) await loadDeliveries();
           }
         });
 
+        deliveriesBtn.addEventListener("click", () => {
+          deliveriesBox.hidden = !deliveriesBox.hidden;
+          deliveriesBtn.setAttribute("aria-expanded", String(!deliveriesBox.hidden));
+          if (deliveriesBox.hidden) return;
+          if (!deliveriesLog.firstChild)
+            deliveriesLog.innerHTML = emptyStateHTML({ size: "inline", loading: true });
+          void loadDeliveries();
+        });
+
         const rotateBtn = row.querySelector<HTMLButtonElement>(".wh-rotate-btn")!;
-        // The row outlives polls: read the endpoint it was last drawn with, not the closure's wh.
         rotateBtn.addEventListener("click", () => {
           void rotateWebhookSecret(webhookByRow.get(row) ?? wh, rotateBtn);
         });
@@ -1800,28 +1373,24 @@ const LANGUAGES = locales.map((code) => ({
         if (text) setText($("wh-legacy-note-text"), text);
       }
 
-      // Fetched lazily on first open: below admin the daemon refuses /webhooks/events.
       let webhookEventsAsked = false;
-      async function loadWebhooks() {
-        if (!webhookEventsAsked) {
-          webhookEventsAsked = true;
-          void loadWebhookEvents();
-        }
+      const webhooksState = loadState($("webhooks-list"), {
+        title: t("settings.webhooks.empty.load_failed"),
+        retry: () => void loadWebhooks(),
+      });
+      async function loadWebhooks(): Promise<boolean> {
+        if (!webhookEventsAsked) void loadWebhookEvents();
         try {
           const whs = await api.get<Webhook[]>("/webhooks");
           setCount($("wh-count"), whs.length, { pill: true });
           updateLegacyNote(whs);
           const ct = $("webhooks-list");
-          const empty = ct.querySelector<HTMLElement>(".row-empty");
+          webhooksState.ok();
           if (whs.length === 0) {
-            // The shipped .row-empty reads "Loading…": test its text, not its presence.
-            const none = t("settings.webhooks.empty.none");
-            if (empty?.textContent?.trim() !== none) {
-              ct.innerHTML = emptyRowHTML(none, { as: "div" });
-            }
-            return;
+            paint(ct, emptyRowHTML(t("settings.webhooks.empty.none"), { as: "div" }));
+            return true;
           }
-          if (empty) empty.remove();
+          clearPlaceholder(ct);
           reconcile<Webhook>({
             container: ct,
             items: whs,
@@ -1829,14 +1398,10 @@ const LANGUAGES = locales.map((code) => ({
             create: createWebhookRow,
             update: updateWebhookRow,
           });
-        } catch {
-          const ct = $("webhooks-list");
-          if (!ct.querySelector(".row-empty")) {
-            ct.innerHTML = emptyRowHTML(t("settings.webhooks.empty.load_failed"), {
-              as: "div",
-              tone: "danger",
-            });
-          }
+          return true;
+        } catch (err) {
+          webhooksState.failed(err);
+          return false;
         }
       }
 
@@ -1899,8 +1464,6 @@ const LANGUAGES = locales.map((code) => ({
           });
           line.title = report.head ?? "";
           brokenRow = report.ok ? "" : (report.broken_at ?? "");
-          // Verify covers the whole install's log; the table shows only this workspace, so the row may
-          // be absent.
           $("audit-chain-goto").hidden = !auditRowOf(brokenRow);
         } catch (err) {
           setText(
@@ -1913,76 +1476,85 @@ const LANGUAGES = locales.map((code) => ({
         }
       });
 
-      let auditEntries: AuditEntry[] = [];
-      let auditHasMore = false;
-
-      function fetchAudit(limit: number, offset: number): Promise<AuditEntry[]> {
-        const kind = ($("audit-kind") as HTMLSelectElement).value;
-        const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-        if (kind) params.set("kind", kind);
-        return api.get<AuditEntry[]>(`/audit?${params}`);
+      const auditKind = () => ($("audit-kind") as HTMLSelectElement).value;
+      const auditLists = new Map<string, Paged<AuditEntry>>();
+      function auditList(): Paged<AuditEntry> {
+        const kind = auditKind();
+        let list = auditLists.get(kind);
+        if (!list) {
+          list = pagedList<AuditEntry>({
+            id: (e) => e.id,
+            size: 100,
+            max: 1000,
+            load: async ({ limit, cursor, signal: asked }) => {
+              const params = new URLSearchParams({ limit: String(limit), cursor });
+              if (kind) params.set("kind", kind);
+              const page = await api.page<AuditEntry[]>(`/audit?${params}`, { signal: asked });
+              return { items: page.data, cursor: page.cursor };
+            },
+          });
+          auditLists.set(kind, list);
+        }
+        return list;
       }
+      const nextAudit = latest(signal);
+      const auditState = loadState($("audit-tbody"), {
+        title: t("settings.audit.load_failed"),
+        retry: () => void loadAudit(),
+        cols: auditColumns().length,
+      });
+      const drawAuditFoot = tableFoot($("audit-foot"), {
+        state: () => ({ server: auditList().more() }),
+        more: async () => {
+          await auditList().older();
+          renderAudit();
+        },
+      });
 
       function renderAudit() {
-        const tbody = $("audit-tbody") as HTMLElement;
-        const empty = $("audit-empty") as HTMLElement;
-        ($("audit-load-more") as HTMLButtonElement).hidden = !auditHasMore;
-        if (auditEntries.length === 0) {
-          tbody.innerHTML = "";
-          empty.hidden = false;
-          return;
-        }
-        empty.hidden = true;
+        const tbody = $("audit-tbody");
+        const entries = auditList().items();
+        clearPlaceholder(tbody);
+        $("audit-empty").hidden = entries.length > 0;
         reconcile<AuditEntry>({
           container: tbody,
-          items: auditEntries,
+          items: entries,
           key: (e) => e.id,
           create: createAuditRow,
           update: updateAuditRow,
         });
+        $("audit-chain-goto").hidden = !auditRowOf(brokenRow);
       }
 
-      async function loadAudit() {
-        // Refetch the whole paged window so the poller does not collapse "Load more" to page one.
-        const limit = auditWindowLimit(auditEntries.length);
+      async function loadAudit(): Promise<boolean> {
+        const turn = nextAudit();
         try {
-          const entries = await fetchAudit(limit, 0);
-          auditEntries = entries;
-          auditHasMore = entries.length >= limit;
-          renderAudit();
+          if (!(await auditList().refresh(turn.signal)) || turn.stale()) return true;
         } catch (err) {
-          const tbody = $("audit-tbody") as HTMLElement;
-          const msg = err instanceof ApiError ? err.message : t("settings.audit.load_failed");
-          tbody.innerHTML = emptyRowHTML(msg, { cols: auditColumns().length, tone: "danger" });
-          ($("audit-load-more") as HTMLButtonElement).hidden = true;
+          if (turn.stale()) return true;
+          auditState.failed(err);
+          return false;
         }
+        auditState.ok();
+        renderAudit();
+        drawAuditFoot();
+        return true;
       }
 
-      async function loadMoreAudit() {
-        const btn = $("audit-load-more") as HTMLButtonElement;
-        btn.disabled = true;
-        try {
-          const more = await fetchAudit(AUDIT_PAGE, auditEntries.length);
-          auditEntries = mergeAuditPage(auditEntries, more);
-          auditHasMore = more.length >= AUDIT_PAGE;
-          renderAudit();
-        } catch (err) {
-          toast(
-            err instanceof ApiError ? err.message : t("settings.audit.load_more_failed"),
-            "err",
-          );
-        } finally {
-          btn.disabled = false;
+      $("audit-kind").addEventListener("change", () => {
+        auditState.ok();
+        $("audit-empty").hidden = true;
+        if (auditList().items().length) renderAudit();
+        else {
+          $("audit-tbody").innerHTML = emptyRowHTML(undefined, {
+            cols: auditColumns().length,
+            loading: true,
+          });
         }
-      }
-
-      ($("audit-kind") as HTMLSelectElement).addEventListener("change", () => {
-        auditEntries = [];
-        auditHasMore = false;
-        loadAudit();
+        drawAuditFoot();
+        void loadAudit();
       });
-      $("audit-refresh").addEventListener("click", () => loadAudit());
-      $("audit-load-more").addEventListener("click", () => loadMoreAudit());
+      $("audit-refresh").addEventListener("click", () => void loadAudit());
 
       async function exportAudit(format: "csv" | "json") {
         const btn = $(`audit-export-${format}`) as HTMLButtonElement;
@@ -1992,7 +1564,7 @@ const LANGUAGES = locales.map((code) => ({
         }
         btn.disabled = true;
         try {
-          const params = auditExportParams(format, ($("audit-kind") as HTMLSelectElement).value);
+          const params = auditExportParams(format, auditKind());
           const resp = await fetch(`${API_BASE}/audit/export?${params}`, {
             method: "GET",
             credentials: "include",
@@ -2006,9 +1578,7 @@ const LANGUAGES = locales.map((code) => ({
             try {
               const j = (await resp.json()) as { error?: string };
               if (j.error) msg = j.error;
-            } catch {
-              /* Body may not be JSON. */
-            }
+            } catch {}
             toast(msg, "err");
             return;
           }
@@ -2057,10 +1627,15 @@ const LANGUAGES = locales.map((code) => ({
         task_scoped: t("settings.api.keys.task_scoped"),
       };
 
+      const keysState = loadState($("api-keys-list"), {
+        title: t("settings.api.keys.load_failed"),
+        retry: () => void loadAPIKeys(),
+      });
       async function loadAPIKeys() {
         const list = $("api-keys-list");
         try {
           const keys = await api.get<APIKey[]>("/auth/api-keys");
+          keysState.ok();
           if (!keys || keys.length === 0) {
             list.innerHTML = emptyRowHTML(t("settings.api.keys.empty"), { as: "div" });
             return;
@@ -2107,10 +1682,15 @@ const LANGUAGES = locales.map((code) => ({
                     label: t("settings.api.keys.rotate_grace"),
                     for: `rotate-grace-${k.id}`,
                     size: "sm",
-                    control: `<select id="rotate-grace-${esc(k.id)}" class="rotate-grace">${ROTATE_GRACE_HOURS.map(
-                      (h) =>
-                        `<option value="${h}"${h === 24 ? " selected" : ""}>${esc(graceLabel(h))}</option>`,
-                    ).join("")}</select>`,
+                    control: selectHTML({
+                      options: ROTATE_GRACE_HOURS.map((h) => ({
+                        value: String(h),
+                        label: graceLabel(h),
+                      })),
+                      value: "24",
+                      cls: "rotate-grace",
+                      attrs: { id: `rotate-grace-${k.id}` },
+                    }),
                   })}
                   ${buttonHTML({ label: t("settings.api.keys.rotate_confirm"), variant: "primary", size: "sm", cls: "rotate-go-btn", attrs: { "data-id": k.id } })}
                   ${buttonHTML({ label: t("common.buttons.cancel"), size: "sm", cls: "rotate-cancel-btn" })}
@@ -2179,11 +1759,8 @@ const LANGUAGES = locales.map((code) => ({
               }
             });
           });
-        } catch {
-          list.innerHTML = emptyRowHTML(t("settings.api.keys.load_failed"), {
-            as: "div",
-            tone: "danger",
-          });
+        } catch (err) {
+          keysState.failed(err);
         }
       }
 
@@ -2203,10 +1780,15 @@ const LANGUAGES = locales.map((code) => ({
         task_title?: string;
       }
 
+      const runKeysState = loadState($("run-keys-list"), {
+        title: t("settings.api.run_keys.load_failed"),
+        retry: () => void loadRunKeys(),
+      });
       async function loadRunKeys() {
         const list = $("run-keys-list");
         try {
           const keys = await api.get<RunKey[]>("/auth/run-keys");
+          runKeysState.ok();
           if (!keys || keys.length === 0) {
             list.innerHTML = emptyRowHTML(t("settings.api.run_keys.empty"), { as: "div" });
             return;
@@ -2259,11 +1841,8 @@ const LANGUAGES = locales.map((code) => ({
               }
             });
           });
-        } catch {
-          list.innerHTML = emptyRowHTML(t("settings.api.run_keys.load_failed"), {
-            as: "div",
-            tone: "danger",
-          });
+        } catch (err) {
+          runKeysState.failed(err);
         }
       }
 
@@ -2302,6 +1881,7 @@ const LANGUAGES = locales.map((code) => ({
       }
 
       const keyError = bindError($("api-key-error"));
+      const keyForm = watchForm(document.querySelector<HTMLElement>(".key-form")!);
       let keyMaxDays: number | null = null;
 
       async function initKeyForm() {
@@ -2368,6 +1948,7 @@ const LANGUAGES = locales.map((code) => ({
           );
           nameInput.value = "";
           expiresInput.value = defaultKeyDays(keyMaxDays);
+          keyForm.mark();
           toast(t("settings.api.keys.generated"), "ok");
           loadAPIKeys();
         } catch (e) {
@@ -2381,824 +1962,6 @@ const LANGUAGES = locales.map((code) => ({
         }
       });
 
-      interface KeyKindView {
-        id: string;
-        label: string;
-        prefix: string;
-        federated?: boolean;
-        owner_only?: boolean;
-      }
-      interface WorkloadIdentityView {
-        configured: boolean;
-        error?: string;
-        issuer?: string;
-        jwks?: unknown;
-        subject_prefix?: string;
-      }
-      interface EngineInfo {
-        name: string;
-        label: string;
-        provider: string;
-        key_kinds: KeyKindView[];
-        models?: string[];
-        is_default?: boolean;
-        effort?: boolean;
-        base_url?: boolean;
-        org_id?: boolean;
-        auth_header?: boolean;
-        providers?: string[];
-        has_key: boolean;
-        key_hint?: string;
-        default_profile_id?: string;
-        host_fallback?: boolean;
-        fallback_model?: string;
-        machine_login?: boolean;
-        machine_login_command?: string;
-      }
-
-      let llmEngines: EngineInfo[] = [];
-      let llmProfiles: LLMProfile[] = [];
-      let llmAgents: AgentLite[] = [];
-      // null: this daemon runs nothing on machines (GET /runners answers 503).
-      let llmRunners: Runner[] | null = null;
-
-      async function loadLLM() {
-        const box = $("llm-engines");
-        try {
-          const [e, p, agents, runners] = await Promise.all([
-            api.get<{ engines: EngineInfo[] }>("/engines"),
-            api.get<{ profiles: LLMProfile[] | null }>("/llm-profiles"),
-            api.get<AgentLite[]>("/types").catch((): AgentLite[] => []),
-            loadRunnersOrOff(),
-          ]);
-          llmEngines = e?.engines ?? [];
-          llmProfiles = p?.profiles ?? [];
-          llmAgents = agents ?? [];
-          llmRunners = runners;
-          renderLLM();
-        } catch {
-          box.innerHTML = emptyRowHTML(t("settings.llm.errors.load_failed"), {
-            as: "div",
-            tone: "danger",
-          });
-        }
-      }
-
-      let runLimit: RunLimit | null = null;
-      let runLimitAdmin = false;
-
-      async function loadRunLimit() {
-        const panel = $("runlimit-panel");
-        let view: WorkspaceSettings;
-        try {
-          view = await api.get<WorkspaceSettings>("/workspace-settings");
-        } catch {
-          // Older daemons have no /workspace-settings: keep the panel hidden.
-          panel.hidden = true;
-          return;
-        }
-        const limit = view?.[RUN_LIMIT_KEY];
-        if (!limit) {
-          panel.hidden = true;
-          return;
-        }
-        runLimitAdmin = roleWithin("admin", (await sessionInfo())?.role);
-        runLimit = limit;
-        panel.hidden = false;
-        renderRunLimit();
-      }
-
-      function renderRunLimit() {
-        if (!runLimit) return;
-        const input = $("runlimit-minutes") as HTMLInputElement;
-        input.value = runLimit.value === null ? "" : String(runLimit.value);
-        input.max = String(runLimit.ceiling);
-        input.placeholder = runLimit.default > 0 ? String(runLimit.default) : "";
-        input.disabled = !runLimitAdmin;
-        setText($("runlimit-help"), runLimitHelp(runLimit));
-        setText($("runlimit-now"), runLimitNow(runLimit));
-        $("runlimit-readonly").hidden = runLimitAdmin;
-        $("runlimit-save").hidden = !runLimitAdmin;
-        $("runlimit-clear").hidden = !runLimitAdmin;
-        setFieldError(input, "");
-        setFormError($("runlimit-error"), "");
-        paintRunLimit();
-      }
-
-      function paintRunLimit() {
-        if (!runLimit) return;
-        const raw = ($("runlimit-minutes") as HTMLInputElement).value.trim();
-        const saved = runLimit.value === null ? "" : String(runLimit.value);
-        ($("runlimit-save") as HTMLButtonElement).disabled =
-          !runLimitAdmin || raw === "" || raw === saved;
-        ($("runlimit-clear") as HTMLButtonElement).disabled =
-          !runLimitAdmin || runLimit.value === null;
-      }
-
-      async function putRunLimit(minutes: number | null) {
-        const view = await api.put<WorkspaceSettings>(RUN_LIMIT_PATH, minutes);
-        const limit = view?.[RUN_LIMIT_KEY];
-        if (limit) {
-          runLimit = limit;
-          renderRunLimit();
-        } else {
-          await loadRunLimit();
-        }
-      }
-
-      $("runlimit-minutes").addEventListener("input", () => {
-        setFieldError($("runlimit-minutes"), "");
-        setFormError($("runlimit-error"), "");
-        paintRunLimit();
-      });
-      $("runlimit-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (!runLimit || !runLimitAdmin) return;
-        const input = $("runlimit-minutes") as HTMLInputElement;
-        const parsed = parseRunLimit(input.value, runLimit.ceiling);
-        if ("error" in parsed) {
-          setFieldError(input, parsed.error, { focus: true });
-          return;
-        }
-        const btn = $("runlimit-save") as HTMLButtonElement;
-        btn.disabled = true;
-        try {
-          await putRunLimit(parsed.minutes);
-          toast(t("settings.run_limit.saved"), "ok");
-        } catch (err) {
-          setFieldError(
-            input,
-            err instanceof ApiError ? err.message : t("settings.run_limit.save_failed"),
-          );
-          paintRunLimit();
-        }
-      });
-      $("runlimit-clear").addEventListener("click", async () => {
-        if (!runLimit || !runLimitAdmin) return;
-        const btn = $("runlimit-clear") as HTMLButtonElement;
-        btn.disabled = true;
-        try {
-          await putRunLimit(null);
-          toast(t("settings.run_limit.cleared"), "ok");
-        } catch (err) {
-          setFormError(
-            $("runlimit-error"),
-            err instanceof ApiError ? err.message : t("settings.run_limit.save_failed"),
-          );
-          paintRunLimit();
-        }
-      });
-
-      let extraCapEnt: Entitlements | null = null;
-      let extraCapAdmin = false;
-
-      async function loadExtraCap() {
-        const panel = $("extracap-panel");
-        try {
-          extraCapEnt = await api.get<Entitlements>("/entitlements");
-        } catch {
-          panel.hidden = true;
-          return;
-        }
-        if (!extraCapEditable(extraCapEnt)) {
-          panel.hidden = true;
-          return;
-        }
-        extraCapAdmin = roleWithin("admin", (await sessionInfo())?.role);
-        panel.hidden = false;
-        renderExtraCap();
-      }
-
-      function savedExtraCap(): string {
-        return String(extraCapEnt?.hours?.cap_usd ?? extraCapEnt?.extra_hours_cap_usd ?? 0);
-      }
-
-      function renderExtraCap() {
-        if (!extraCapEnt) return;
-        const input = $("extracap-usd") as HTMLInputElement;
-        input.value = savedExtraCap();
-        input.max = String(MAX_EXTRA_CAP_USD);
-        input.disabled = !extraCapAdmin;
-        setText($("extracap-now"), extraCapNow(extraCapEnt));
-        $("extracap-readonly").hidden = extraCapAdmin;
-        $("extracap-save").hidden = !extraCapAdmin;
-        setFieldError(input, "");
-        paintExtraCap();
-      }
-
-      function paintExtraCap() {
-        const raw = ($("extracap-usd") as HTMLInputElement).value.trim();
-        ($("extracap-save") as HTMLButtonElement).disabled =
-          !extraCapAdmin || raw === "" || raw === savedExtraCap();
-      }
-
-      $("extracap-usd").addEventListener("input", () => {
-        setFieldError($("extracap-usd"), "");
-        paintExtraCap();
-      });
-      $("extracap-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (!extraCapEnt || !extraCapAdmin) return;
-        const input = $("extracap-usd") as HTMLInputElement;
-        const parsed = parseExtraCap(input.value);
-        if ("error" in parsed) {
-          setFieldError(input, parsed.error, { focus: true });
-          return;
-        }
-        ($("extracap-save") as HTMLButtonElement).disabled = true;
-        try {
-          extraCapEnt = await api.put<Entitlements>("/entitlements/extra-hours-cap", {
-            cap_usd: parsed.usd,
-          });
-          renderExtraCap();
-          toast(t("settings.extra_hours.saved"), "ok");
-        } catch (err) {
-          setFieldError(
-            input,
-            err instanceof ApiError ? err.message : t("settings.extra_hours.save_failed"),
-          );
-          paintExtraCap();
-        }
-      });
-
-      function followers(engineName: string): string[] {
-        return agentsOnDefault(engineName, llmProfiles, llmAgents, llmEngines);
-      }
-
-      function profileStatus(p: LLMProfile) {
-        if (!p.runner_id) {
-          const trouble = keyTrouble(p);
-          return {
-            badge: keyBadge(p),
-            meta: [],
-            trouble: trouble && { tone: trouble.tone, html: esc(trouble.text) },
-          };
-        }
-        const eng = llmEngines.find((e) => e.name === p.engine);
-        return machineRow(p, {
-          runner: llmRunners?.find((r) => r.id === p.runner_id),
-          runnersOff: llmRunners === null,
-          engineLabel: engineLabel(llmEngines, p.engine),
-          loginCommand: eng?.machine_login_command,
-        });
-      }
-
-      function profileRowHTML(p: LLMProfile): string {
-        const users = p.is_default ? followers(p.engine) : (p.bound_agents ?? []);
-        const { badge, meta: where, trouble } = profileStatus(p);
-        // profileMeta() escapes its parts (some carry <code>), so it goes into metaHTML unescaped.
-        const meta = [
-          ...where,
-          ...profileMeta(p, llmEngines.find((e) => e.name === p.engine)?.fallback_model),
-        ].join(" · ");
-        const note = trouble?.html
-          ? `<span class="prof-note text-${trouble.tone}">${trouble.html}</span>`
-          : "";
-        return listRowHTML({
-          boxed: true,
-          title: p.name,
-          badgesHTML:
-            (p.is_default ? badgeHTML(t("settings.llm.engine.default_badge"), "accent") : "") +
-            (badge ? badgeHTML(badge.label, badge.tone, { title: badge.title || undefined }) : ""),
-          metaHTML: `<span class="prof-line">${meta}</span>${note}<span class="prof-line prof-used">${esc(usedByText(users, !!p.is_default))}</span>`,
-          actions: [
-            ...(canRecheck(p)
-              ? [{ label: t("settings.llm.buttons.recheck"), attrs: { "data-prof-check": p.id } }]
-              : []),
-            ...(p.is_default
-              ? []
-              : [
-                  {
-                    label: t("settings.buttons.make_default"),
-                    attrs: { "data-prof-default": p.id },
-                  },
-                ]),
-            { label: t("common.buttons.edit"), attrs: { "data-prof-edit": p.id } },
-            {
-              label: t("common.buttons.delete"),
-              variant: "danger" as const,
-              attrs: { "data-prof-del": p.id },
-            },
-          ],
-        });
-      }
-
-      function renderLLM() {
-        const box = $("llm-engines");
-        if (llmEngines.length === 0) {
-          box.innerHTML = emptyRowHTML(t("settings.llm.engine.none"), { as: "div" });
-          return;
-        }
-        box.innerHTML = llmEngines
-          .map((e) => {
-            const mine = llmProfiles.filter((p) => p.engine === e.name);
-            const def = mine.find((p) => p.is_default);
-            const others = mine.filter((p) => !p.is_default);
-            const waiting = followers(e.name).length;
-            const defHTML = def
-              ? profileRowHTML(def)
-              : emptyStateHTML({
-                  size: "inline",
-                  dashed: true,
-                  title: noDefaultText(e, waiting),
-                  action: {
-                    label: t("settings.llm.engine.set_default_key"),
-                    variant: "primary",
-                    size: "sm",
-                    attrs: { "data-prof-new": e.name, "data-as-default": "1" },
-                  },
-                });
-            const fallback = e.is_default
-              ? badgeHTML(t("settings.llm.engine.fallback"), "neutral", {
-                  title: t("settings.llm.engine.fallback_title"),
-                })
-              : "";
-            const rest = others.length
-              ? others.map(profileRowHTML).join("")
-              : emptyStateHTML({ size: "inline", title: t("settings.llm.engine.others_none") });
-            return panelHTML({
-              icon: "zap",
-              title: e.label,
-              statusHTML: fallback || undefined,
-              actionsHTML: buttonHTML({
-                label: t("settings.llm.engine.new_profile"),
-                icon: "plus",
-                size: "sm",
-                attrs: { "data-prof-new": e.name },
-              }),
-              pad: "md",
-              bodyHTML:
-                `<h3 class="sub-head">${esc(t("settings.llm.engine.default_label"))}</h3>${defHTML}` +
-                `<h3 class="sub-head">${esc(t("settings.llm.engine.others_label"))}</h3>${rest}` +
-                `<div class="el-slot" data-el-slot="${esc(e.name)}"></div>`,
-            });
-          })
-          .join("");
-        paintEngineLogins(Object.fromEntries(llmEngines.map((e) => [e.name, e.label])));
-      }
-
-      $("llm-engines").addEventListener("click", (ev) => {
-        const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>("button");
-        if (!btn) return;
-        const d = btn.dataset;
-        if (d.profNew) openProfileModal(d.profNew, null, d.asDefault === "1");
-        const p = llmProfiles.find(
-          (x) => x.id === (d.profEdit || d.profDefault || d.profDel || d.profCheck),
-        );
-        if (!p) return;
-        if (d.profCheck) void recheckProfile(btn, p);
-        if (d.profEdit) openProfileModal(p.engine, p, false);
-        if (d.profDefault) void makeProfileDefault(btn, p);
-        if (d.profDel) void deleteProfile(btn, p);
-      });
-
-      async function makeProfileDefault(btn: HTMLButtonElement, p: LLMProfile) {
-        const n = followers(p.engine).length;
-        const engine = engineLabel(llmEngines, p.engine);
-        const ok = await confirmDialog({
-          title: t("settings.llm.confirm.make_default_title", { name: p.name, engine }),
-          message:
-            n > 0
-              ? p.model
-                ? t("settings.llm.confirm.make_default_switch_model", { count: n })
-                : t("settings.llm.confirm.make_default_switch", { count: n })
-              : t("settings.llm.confirm.make_default_none"),
-          confirmLabel: t("settings.buttons.make_default"),
-        });
-        if (!ok) return;
-        btn.disabled = true;
-        try {
-          await api.patch(`/llm-profiles/${p.id}`, { is_default: true });
-          toast(t("settings.llm.toasts.now_default", { name: p.name, engine }), "ok");
-          loadLLM();
-        } catch (err: any) {
-          toast(err?.message ?? t("settings.llm.errors.default_failed"), "err");
-          btn.disabled = false;
-        }
-      }
-
-      function keyCheckToast(name: string, saved: LLMProfile | null) {
-        if (saved?.key_state === "invalid")
-          toast(t("settings.llm.toasts.key_invalid", { name }), "err", 6000);
-        else if (saved?.key_state === "unreachable")
-          toast(t("settings.llm.toasts.key_unreachable", { name }), "err", 6000);
-      }
-
-      async function recheckProfile(btn: HTMLButtonElement, p: LLMProfile) {
-        btn.disabled = true;
-        try {
-          const out = await api.post<LLMProfile>(`/llm-profiles/${p.id}/check`, {});
-          if (out?.key_state === "valid")
-            toast(t("settings.llm.toasts.key_valid", { name: p.name }), "ok");
-          else keyCheckToast(p.name, out);
-          loadLLM();
-        } catch (err: any) {
-          toast(err?.message ?? t("settings.llm.errors.check_failed"), "err");
-          btn.disabled = false;
-        }
-      }
-
-      async function deleteProfile(btn: HTMLButtonElement, p: LLMProfile) {
-        const bound = p.bound_agents ?? [];
-        if (bound.length > 0) {
-          toast(
-            t("settings.llm.errors.profile_in_use", { name: p.name, agents: bound.join(", ") }),
-            "err",
-            5000,
-          );
-          return;
-        }
-        const ok = await confirmDialog({
-          title: t("settings.llm.confirm.delete_title", { name: p.name }),
-          message: p.is_default
-            ? llmEngines.find((e) => e.name === p.engine)?.host_fallback
-              ? t("settings.llm.confirm.delete_default", {
-                  engine: engineLabel(llmEngines, p.engine),
-                })
-              : t("settings.llm.confirm.delete_default_blocked", {
-                  engine: engineLabel(llmEngines, p.engine),
-                })
-            : t("settings.llm.confirm.delete_other"),
-          confirmLabel: t("common.buttons.delete"),
-          danger: true,
-        });
-        if (!ok) return;
-        btn.disabled = true;
-        try {
-          await api.del(`/llm-profiles/${p.id}`);
-          toast(t("settings.llm.toasts.deleted"), "ok");
-          loadLLM();
-        } catch (err: any) {
-          toast(err?.message ?? t("settings.llm.errors.delete_failed"), "err");
-          btn.disabled = false;
-        }
-      }
-
-      const profModal = $("prof-modal");
-      const profForm = $("profile-form") as HTMLFormElement;
-      const pf = {
-        name: $("prof-name") as HTMLInputElement,
-        model: $("prof-model") as HTMLInputElement,
-        effort: $("prof-effort") as HTMLSelectElement,
-        baseURL: $("prof-base-url") as HTMLInputElement,
-        orgID: $("prof-org-id") as HTMLInputElement,
-        provider: $("prof-provider") as HTMLSelectElement,
-        authHeader: $("prof-auth-header") as HTMLSelectElement,
-        region: $("prof-region") as HTMLInputElement,
-        project: $("prof-project") as HTMLInputElement,
-        smallModel: $("prof-small-model") as HTMLInputElement,
-        awsKeyID: $("prof-aws-key-id") as HTMLInputElement,
-        awsSecret: $("prof-aws-secret") as HTMLInputElement,
-        awsSession: $("prof-aws-session") as HTMLInputElement,
-        gcpSA: $("prof-gcp-sa") as HTMLTextAreaElement,
-        clearKey: $("prof-clear-key") as HTMLInputElement,
-        kind: $("prof-kind") as HTMLSelectElement,
-        key: $("prof-key") as HTMLInputElement,
-        runner: $("prof-runner") as HTMLSelectElement,
-        fedRule: $("prof-fed-rule") as HTMLInputElement,
-        fedOrg: $("prof-fed-org") as HTMLInputElement,
-        fedSvac: $("prof-fed-svac") as HTMLInputElement,
-        fedWS: $("prof-fed-ws") as HTMLInputElement,
-        isDefault: $("prof-default") as HTMLInputElement,
-        error: $("prof-error"),
-        save: $("prof-save-btn") as HTMLButtonElement,
-      };
-      let profEditing: LLMProfile | null = null;
-      let profEngine: EngineInfo | null = null;
-
-      // This page has no initKeyboard() Esc cascade, so the modal handles Escape.
-      const profDialog = bindModal(profModal, {
-        onClose: () => {
-          profEditing = null;
-          profEngine = null;
-        },
-      });
-      document.addEventListener(
-        "keydown",
-        (ev) => {
-          if (ev.key === "Escape" && profDialog.isOpen()) profDialog.close();
-        },
-        { signal },
-      );
-
-      function syncKeyPlaceholder() {
-        const prefix = pf.kind.selectedOptions[0]?.dataset.prefix ?? "";
-        pf.key.placeholder = keyPlaceholder(profEditing, prefix);
-        pf.key.dataset.prefix = prefix;
-      }
-      pf.kind.addEventListener("change", () => {
-        pf.error.hidden = true;
-        syncKeyPlaceholder();
-        syncProviderFields();
-        syncEngineLine();
-      });
-
-      function federating(): boolean {
-        return pf.kind.selectedOptions[0]?.dataset.federated === "1";
-      }
-
-      function onMachine(): boolean {
-        return pf.kind.value === MACHINE_KIND;
-      }
-
-      let workloadIdentity: Promise<WorkloadIdentityView | null> | null = null;
-      async function showWorkloadIdentity() {
-        workloadIdentity ??= api.get<WorkloadIdentityView>("/workload-identity").catch(() => null);
-        const wi = await workloadIdentity;
-        const ready = Boolean(wi?.configured);
-        $("prof-fed-issuer").hidden = !ready;
-        $("prof-fed-unconfigured").hidden = ready;
-        setText(
-          $("prof-fed-unconfigured-text"),
-          ready ? "" : (wi?.error ?? t("settings.llm.errors.federation_unavailable")),
-        );
-        if (!ready || !wi) return;
-        setText($("prof-fed-issuer-url"), wi.issuer ?? "");
-        setText($("prof-fed-subject"), wi.subject_prefix ?? "");
-        setText($("prof-fed-jwks"), JSON.stringify(wi.jwks ?? {}, null, 2));
-      }
-
-      function syncProviderFields() {
-        const eng = profEngine;
-        if (!eng) return;
-        const machine = onMachine();
-        // A machine profile runs on the engine's own provider: the daemon refuses any other.
-        if (machine) pf.provider.value = eng.provider;
-        const provider = pf.provider.value || eng.provider;
-        const show = profileFields({
-          engine: eng,
-          provider,
-          providers: pf.provider.options.length,
-          kinds: pf.kind.options.length,
-          federated: federating(),
-          machine,
-          baseURL: pf.baseURL.value,
-        });
-        const cloud = show.cloud;
-        $("prof-provider-field").hidden = !show.provider;
-        $("prof-cloud-fields").hidden = !cloud;
-        $("prof-project-field").hidden = !show.project;
-        $("prof-aws-fields").hidden = !show.aws;
-        $("prof-gcp-field").hidden = !show.gcp;
-        $("prof-base-url-field").hidden = !show.baseURL;
-        $("prof-org-id-field").hidden = !show.orgID;
-        $("prof-auth-header-field").hidden = !show.authHeader;
-        $("prof-key-field").hidden = !show.key;
-        $("prof-kind-field").hidden = !show.kind;
-        $("prof-fed-fields").hidden = !show.federation;
-        $("prof-runner-field").hidden = !show.runner;
-        if (show.federation) void showWorkloadIdentity();
-        setText(
-          $("prof-key-field").querySelector(".field-label"),
-          provider === "bedrock"
-            ? t("settings.llm.labels.bedrock_key")
-            : t("settings.llm.labels.key"),
-        );
-        if (cloud) {
-          pf.key.placeholder = t("settings.llm.placeholders.cloud_key");
-          pf.key.dataset.prefix = "";
-        } else {
-          syncKeyPlaceholder();
-        }
-        const stored = profEditing?.has_key && profEditing.provider === provider;
-        $("prof-clear-key-field").hidden = !cloud || !stored;
-        setText(
-          $("prof-cloud-hint"),
-          cloud
-            ? stored
-              ? t("settings.llm.hints.cloud_keep")
-              : t("settings.llm.hints.cloud_identity")
-            : "",
-        );
-      }
-      pf.provider.addEventListener("change", () => {
-        pf.error.hidden = true;
-        syncEngineLine();
-        syncProviderFields();
-      });
-      pf.baseURL.addEventListener("input", syncProviderFields);
-
-      function syncEngineLine() {
-        const eng = profEngine;
-        if (!eng) return;
-        setText(
-          $("prof-engine-line"),
-          t("settings.llm.modal.engine_line", {
-            engine: eng.label,
-            provider: providerLabel(pf.provider.value || eng.provider),
-          }),
-        );
-      }
-
-      function openProfileModal(engineName: string, p: LLMProfile | null, asDefault: boolean) {
-        const eng = llmEngines.find((e) => e.name === engineName);
-        if (!eng) return;
-        profEditing = p;
-        profEngine = eng;
-        const hasDefault = llmProfiles.some((x) => x.engine === eng.name && x.is_default);
-
-        setText($("prof-modal-title"), profileModalTitle(eng.label, p, asDefault, hasDefault));
-        pf.name.value = prefilledProfileName(eng.name, llmProfiles, p, asDefault, hasDefault);
-
-        pf.model.value = p?.model ?? "";
-        const models = eng.models ?? [];
-        pf.model.placeholder = modelPlaceholder(models);
-        $("prof-models").innerHTML = models
-          .map((m) => `<option value="${esc(m)}"></option>`)
-          .join("");
-
-        $("prof-effort-field").hidden = !eng.effort;
-        pf.effort.value = p?.effort ?? "";
-        pf.baseURL.value = p?.base_url ?? "";
-        pf.orgID.value = p?.org_id ?? "";
-
-        const providers = eng.providers?.length ? eng.providers : [eng.provider];
-        pf.provider.innerHTML = providers
-          .map((x) => `<option value="${esc(x)}">${esc(providerLabel(x))}</option>`)
-          .join("");
-        pf.provider.value = p?.provider || eng.provider;
-        pf.authHeader.value = p?.auth_header === "bearer" ? "bearer" : "";
-        pf.region.value = p?.region ?? "";
-        pf.project.value = p?.project_id ?? "";
-        pf.smallModel.value = p?.small_fast_model ?? "";
-        for (const el of [pf.awsKeyID, pf.awsSecret, pf.awsSession, pf.gcpSA]) el.value = "";
-        pf.clearKey.checked = false;
-
-        const kinds = eng.key_kinds ?? [];
-        pf.kind.innerHTML = credentialKinds(kinds, eng.machine_login, p, llmRunners)
-          .map(
-            (k) =>
-              `<option value="${esc(k.id)}" data-prefix="${esc(k.prefix)}"${k.federated ? ' data-federated="1"' : ""}>${esc(k.label)}</option>`,
-          )
-          .join("");
-        const fedKind = kinds.find((k) => k.federated);
-        if (p?.federation && fedKind) pf.kind.value = fedKind.id;
-        fillMachines(eng, p);
-        pf.fedRule.value = p?.federation?.federation_rule_id ?? "";
-        pf.fedOrg.value = p?.federation?.organization_id ?? "";
-        pf.fedSvac.value = p?.federation?.service_account_id ?? "";
-        pf.fedWS.value = p?.federation?.workspace_id ?? "";
-        pf.key.value = "";
-        syncEngineLine();
-        syncKeyPlaceholder();
-        syncProviderFields();
-
-        // The current default cannot be unticked: it stops being default only when another profile
-        // takes over, else the engine falls back to the host credential.
-        pf.isDefault.checked = p ? !!p.is_default : asDefault || !hasDefault;
-        pf.isDefault.disabled = !!p?.is_default;
-        setText(
-          $("prof-default-label"),
-          p?.is_default
-            ? t("settings.llm.labels.default_for_locked", { engine: eng.label })
-            : t("settings.llm.labels.default_for", { engine: eng.label }),
-        );
-
-        pf.error.hidden = true;
-        setText(pf.save, p ? t("common.buttons.save") : t("settings.llm.modal.create"));
-        pf.save.disabled = false;
-        profDialog.open(p ? pf.model : pf.name);
-      }
-
-      function fillMachines(eng: EngineInfo, p: LLMProfile | null) {
-        const choices = machineChoices(llmRunners, eng.name, eng.label, llmProfiles, p);
-        pf.runner.innerHTML = choices
-          .map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`)
-          .join("");
-        if (p?.runner_id) pf.runner.value = p.runner_id;
-        const warn = $("prof-runner-warn");
-        setText(warn, choices.length ? "" : t("settings.llm.hints.no_machines"));
-        warn.hidden = choices.length > 0;
-      }
-
-      function closeProfileModal() {
-        profDialog.close();
-      }
-
-      function profileFormError(msg: string) {
-        pf.error.textContent = msg;
-        pf.error.hidden = false;
-      }
-
-      async function saveProfile(
-        eng: EngineInfo,
-        editing: LLMProfile | null,
-        body: Record<string, unknown>,
-        key: string,
-      ) {
-        const name = String(body.name);
-        pf.save.disabled = true;
-        try {
-          if (editing) {
-            if (pf.isDefault.checked !== !!editing.is_default)
-              body.is_default = pf.isDefault.checked;
-            const saved = await api.patch<LLMProfile>(`/llm-profiles/${editing.id}`, body);
-            toast(t("settings.llm.toasts.saved", { name }), "ok");
-            if (key) keyCheckToast(name, saved);
-          } else {
-            body.engine = eng.name;
-            body.is_default = pf.isDefault.checked;
-            const saved = await api.post<LLMProfile>("/llm-profiles", body);
-            toast(t("settings.llm.toasts.created", { name }), "ok");
-            keyCheckToast(name, saved);
-          }
-          closeProfileModal();
-          loadLLM();
-        } catch (err: any) {
-          profileFormError(err?.message ?? t("settings.llm.errors.save_failed"));
-          pf.save.disabled = false;
-        }
-      }
-
-      function saveMachineProfile(eng: EngineInfo, editing: LLMProfile | null, name: string) {
-        const problem = validateMachineForm(name, pf.runner.value);
-        if (problem) return profileFormError(problem);
-        const body = {
-          name,
-          runner_id: pf.runner.value,
-          model: pf.model.value.trim(),
-          effort: eng.effort ? pf.effort.value : "",
-        };
-        return saveProfile(eng, editing, body, "");
-      }
-
-      profForm.addEventListener("submit", async (ev) => {
-        ev.preventDefault();
-        const eng = profEngine;
-        if (!eng) return;
-        const editing = profEditing;
-        const name = pf.name.value.trim();
-        if (onMachine()) return void saveMachineProfile(eng, editing, name);
-        const provider = pf.provider.value || eng.provider;
-        const cloud = isCloudProvider(provider);
-        const fed = !cloud && federating();
-        const key = provider === "vertex" || fed ? "" : pf.key.value.trim();
-        const baseURL = eng.base_url && !cloud && !fed ? pf.baseURL.value.trim() : "";
-        const cloudIn = {
-          region: cloud ? pf.region.value.trim() : "",
-          project_id: provider === "vertex" ? pf.project.value.trim() : "",
-          small_fast_model: cloud ? pf.smallModel.value.trim() : "",
-          aws_access_key_id: provider === "bedrock" ? pf.awsKeyID.value.trim() : "",
-          aws_secret_access_key: provider === "bedrock" ? pf.awsSecret.value.trim() : "",
-          aws_session_token: provider === "bedrock" ? pf.awsSession.value.trim() : "",
-          gcp_service_account_json: provider === "vertex" ? pf.gcpSA.value.trim() : "",
-        };
-        const federation = {
-          federation_rule_id: pf.fedRule.value.trim(),
-          organization_id: pf.fedOrg.value.trim(),
-          service_account_id: pf.fedSvac.value.trim(),
-          workspace_id: pf.fedWS.value.trim(),
-        };
-        const problem = fed
-          ? validateFederationForm(name, federation)
-          : validateProfileForm({
-              name,
-              key,
-              editing: Boolean(editing),
-              prefix: pf.key.dataset.prefix ?? "",
-              kindLabel: pf.kind.selectedOptions[0]?.textContent ?? "",
-              provider,
-              baseURL,
-              region: cloudIn.region,
-              projectID: cloudIn.project_id,
-              awsAccessKeyID: cloudIn.aws_access_key_id,
-              awsSecretAccessKey: cloudIn.aws_secret_access_key,
-              providerChanged: Boolean(editing) && (editing?.provider || eng.provider) !== provider,
-            });
-        if (problem) return profileFormError(problem);
-        // Send secret fields only when filled: an empty field keeps the stored credential.
-        const body: Record<string, unknown> = {
-          name,
-          provider,
-          model: pf.model.value.trim(),
-          effort: eng.effort ? pf.effort.value : "",
-          base_url: baseURL,
-          org_id: eng.org_id && !cloud ? pf.orgID.value.trim() : "",
-          auth_header: eng.auth_header && baseURL ? pf.authHeader.value : "",
-          region: cloudIn.region,
-          project_id: cloudIn.project_id,
-          small_fast_model: cloudIn.small_fast_model,
-        };
-        for (const k of [
-          "aws_access_key_id",
-          "aws_secret_access_key",
-          "aws_session_token",
-          "gcp_service_account_json",
-        ] as const) {
-          if (cloudIn[k]) body[k] = cloudIn[k];
-        }
-        if (key) {
-          body.key = key;
-          if (pf.kind.value && !cloud) body.kind = pf.kind.value;
-        }
-        if (fed) {
-          body.federation = federation;
-          body.kind = pf.kind.value;
-        }
-        if (editing && cloud && pf.clearKey.checked) body.clear_key = true;
-        await saveProfile(eng, editing, body, key);
-      });
-
       const openapiURL = `${API_BASE}/openapi.json`;
       ($("openapi-link") as HTMLAnchorElement).href = openapiURL;
 
@@ -3206,11 +1969,16 @@ const LANGUAGES = locales.map((code) => ({
         if (await copyText(openapiURL)) toast(t("settings.api.openapi.url_copied"), "ok");
       });
 
-      async function loadHealth() {
+      const healthState = loadState($("health-grid"), {
+        title: t("settings.health.load_failed"),
+        retry: () => void loadHealth(),
+      });
+      async function loadHealth(): Promise<boolean> {
         const grid = $("health-grid") as HTMLElement;
         const badge = $("health-badge") as HTMLElement;
         try {
           const h = await api.get<HealthResponse>("/health");
+          healthState.ok();
           const view = healthView(h);
           const { label, tone } = healthBadge(h.status);
           setBadge(badge, label, tone);
@@ -3226,15 +1994,21 @@ const LANGUAGES = locales.map((code) => ({
             view.tiles.length || view.hasSystem
               ? groups.join("")
               : emptyRowHTML(t("settings.health.empty"), { as: "div" });
+          return true;
         } catch (err) {
           setBadge(badge, t("settings.health.offline"), "danger");
-          const msg = err instanceof ApiError ? err.message : t("common.status.daemon_offline");
-          grid.innerHTML = emptyRowHTML(msg, { as: "div", tone: "danger" });
+          healthState.failed(err);
+          return false;
         }
       }
 
       $("health-refresh").addEventListener("click", () => loadHealth());
 
+      const retentionForm = watchForm($("ret-form"));
+      const retentionState = loadState($("ret-disk"), {
+        title: t("settings.health.retention.load_failed"),
+        retry: () => void loadRetention(),
+      });
       async function loadRetention() {
         const panel = $("retention-panel");
         if (!(await mayWriteInstallWide())) {
@@ -3243,7 +2017,9 @@ const LANGUAGES = locales.map((code) => ({
         }
         try {
           const v = await api.get<RetentionView>("/infra/retention");
+          retentionState.ok();
           panel.hidden = false;
+          $("ret-form").hidden = false;
           setText($("ret-sweep"), sweepLine(v));
           const disk = $("ret-disk");
           if (diskLow(v)) {
@@ -3253,10 +2029,13 @@ const LANGUAGES = locales.map((code) => ({
             disk.className = "muted";
             setText(disk, diskLine(v));
           }
+          if (retentionForm.dirty()) return;
           $("ret-rows").innerHTML = retentionRowsHTML(v);
           $("ret-error").hidden = true;
-        } catch {
-          panel.hidden = true;
+          retentionForm.mark();
+        } catch (err) {
+          panel.hidden = false;
+          retentionState.failed(err);
         }
       }
 
@@ -3309,9 +2088,9 @@ const LANGUAGES = locales.map((code) => ({
         if (count === 0) return;
         btn.disabled = true;
         try {
-          // One PATCH: the daemon applies all changes or none, so do not split per row.
           await api.patch("/settings", check.changes);
           toast(t("settings.health.retention.saved", { count }), "ok");
+          retentionForm.mark();
           await loadRetention();
         } catch (e2) {
           const key =
@@ -3337,44 +2116,55 @@ const LANGUAGES = locales.map((code) => ({
 
       let updCurrent = "";
 
+      const statusState = loadState($("upd-summary"), {
+        title: t("settings.updates.status_failed"),
+        retry: () => void loadUpdates(),
+      });
+      const releasesState = loadState($("upd-releases"), {
+        title: t("settings.updates.status_failed"),
+        retry: () => void loadUpdates(),
+      });
+
       async function loadUpdates() {
         const badge = $("upd-badge") as HTMLElement;
         try {
-          renderUpdateStatus(await api.get<UpdateStatus>("/updates/status"));
+          const st = await api.get<UpdateStatus>("/updates/status");
+          statusState.ok();
+          releasesState.ok();
+          renderUpdateStatus(st);
         } catch (err) {
           setBadge(badge, t("settings.updates.status.unavailable"), "muted");
           ($("upd-check") as HTMLButtonElement).disabled = true;
-          const msg = isOperatorRefusal(err)
-            ? t("settings.updates.operator_only", { env: OPERATOR_ENV })
-            : err instanceof ApiError
-              ? err.message
-              : t("common.status.daemon_offline");
-          $("upd-summary").innerHTML = calloutHTML({
-            tone: "warn",
-            icon: "lock",
-            body: msg,
-            attrs: { role: "note" },
-          });
-          $("upd-releases").innerHTML = "";
-          $("upd-advisories").hidden = true;
-          return;
+          if (isOperatorRefusal(err)) {
+            $("upd-summary").innerHTML = calloutHTML({
+              tone: "warn",
+              icon: "lock",
+              body: t("settings.updates.operator_only", { env: OPERATOR_ENV }),
+              attrs: { role: "note" },
+            });
+            $("upd-releases").innerHTML = "";
+            $("upd-advisories").hidden = true;
+          } else {
+            statusState.failed(err);
+            releasesState.failed(err);
+          }
         }
         void loadUpdateVersions();
         void loadUpdateHistory();
         void loadBackups();
       }
 
-      // Read from the status file deploy/backup.sh leaves in the data dir; the daemon never sees
-      // the archives.
+      const backupsState = loadState($("upd-backups"), {
+        title: t("settings.updates.backups.load_failed"),
+        retry: () => void loadBackups(),
+      });
       async function loadBackups() {
-        const box = $("upd-backups");
         try {
-          box.innerHTML = backupHTML(await api.get<BackupStatus>("/updates/backups"));
+          const st = await api.get<BackupStatus>("/updates/backups");
+          backupsState.ok();
+          $("upd-backups").innerHTML = backupHTML(st);
         } catch (err) {
-          box.innerHTML = emptyRowHTML(
-            err instanceof ApiError ? err.message : t("settings.updates.backups.load_failed"),
-            { as: "div", tone: "danger" },
-          );
+          backupsState.failed(err);
         }
       }
 
@@ -3388,7 +2178,6 @@ const LANGUAGES = locales.map((code) => ({
         const rejectedList = st.rejected
           .map((r) => `${esc(r.version)} (${esc(r.reason)})`)
           .join("; ");
-        // Catalog text is trusted; versions and reasons were escaped above.
         const rejected = st.rejected.length
           ? calloutHTML({
               tone: "danger",
@@ -3431,12 +2220,18 @@ const LANGUAGES = locales.map((code) => ({
         }
       }
 
+      const versionsState = loadState($("upd-versions"), {
+        title: t("settings.updates.going_back.load_failed"),
+        retry: () => void loadUpdateVersions(),
+        cols: versionsColumns().length,
+      });
       async function loadUpdateVersions() {
         const lede = $("upd-versions-lede") as HTMLElement;
         const body = $("upd-versions") as HTMLElement;
         const wrap = body.closest<HTMLElement>(".table-wrap")!;
         try {
           const v = await api.get<KeptVersions>("/updates/versions");
+          versionsState.ok();
           if (v.mode === "kubernetes") {
             setText(lede, t("settings.updates.going_back.lede_kubernetes"));
             wrap.hidden = true;
@@ -3450,24 +2245,34 @@ const LANGUAGES = locales.map((code) => ({
               : t("settings.updates.going_back.lede_unknown"),
           );
           body.innerHTML = versionsRowsHTML(v);
-        } catch {
-          wrap.hidden = true;
+        } catch (err) {
+          versionsState.failed(err);
         }
       }
 
+      const historyState = loadState($("upd-history"), {
+        title: t("settings.updates.history.load_failed"),
+        retry: () => void loadUpdateHistory(),
+      });
       async function loadUpdateHistory() {
-        const body = $("upd-history") as HTMLElement;
-        const empty = $("upd-history-empty") as HTMLElement;
         try {
-          const list = await api.get<UpdateHistoryEntry[]>("/updates/history?limit=100");
-          body.innerHTML = historyRowsHTML(list);
-          empty.hidden = list.length > 0;
+          const list = await api.get<UpdateHistoryEntry[]>(`/updates/history?limit=${HISTORY_MAX}`);
+          historyState.ok();
+          paint(
+            $("upd-history"),
+            logHTML({
+              key: "update-history",
+              label: t("settings.updates.history.title"),
+              entries: list.map(historyEntry),
+              cut: HISTORY_MAX,
+              emptyHTML: emptyRowHTML(t("settings.updates.history.empty"), { as: "div" }),
+            }),
+          );
           const note = $("upd-unreported");
           note.innerHTML = unreportedNoteHTML(list);
           note.hidden = !note.innerHTML;
-        } catch {
-          body.innerHTML = "";
-          empty.hidden = false;
+        } catch (err) {
+          historyState.failed(err);
         }
       }
 
@@ -3518,19 +2323,29 @@ const LANGUAGES = locales.map((code) => ({
         }
       });
 
-      // /info answers a lapsed token as no session (200 without licensee/features, never 401), so
-      // confirm the session first: sessionInfo() refreshes once.
       let infoPromise: Promise<InfoResponse> | null = null;
       function fetchInfo(): Promise<InfoResponse> {
         infoPromise ??= sessionInfo()
           .then(() => fetch(`${API_BASE}/info`, { credentials: "include" }))
-          .then((r) => (r.ok ? (r.json() as Promise<InfoResponse>) : Promise.reject(new Error())))
-          .catch(() => ({}) as InfoResponse);
+          .then((r) =>
+            r.ok
+              ? (r.json() as Promise<InfoResponse>)
+              : Promise.reject(new Error(t("tasks.errors.http_status", { status: r.status }))),
+          )
+          .catch((err: unknown) => {
+            infoPromise = null;
+            throw err;
+          });
         return infoPromise;
       }
 
       async function applyEditionGate() {
-        const info = await fetchInfo();
+        let info: InfoResponse;
+        try {
+          info = await fetchInfo();
+        } catch {
+          return;
+        }
         const ee = isEE(info);
         const note = $("audit-export-ce");
         note.hidden = ee;
@@ -3551,11 +2366,16 @@ const LANGUAGES = locales.map((code) => ({
         }
       }
 
+      const licenseState = loadState(document.querySelector<HTMLElement>(".license-body")!, {
+        title: t("settings.health.license.load_failed"),
+        retry: () => void loadLicense(),
+      });
       async function loadLicense() {
         const body = document.querySelector<HTMLElement>(".license-body")!;
         const badge = $("license-badge") as HTMLElement;
         try {
           const info = await fetchInfo();
+          licenseState.ok();
           const ee = isEE(info);
           setBadge(
             badge,
@@ -3597,12 +2417,9 @@ const LANGUAGES = locales.map((code) => ({
             });
           }
           body.innerHTML = html;
-        } catch {
+        } catch (err) {
           setBadge(badge, t("settings.health.license.unknown"));
-          body.innerHTML = emptyRowHTML(t("settings.health.license.load_failed"), {
-            as: "div",
-            tone: "danger",
-          });
+          licenseState.failed(err);
         }
       }
 
@@ -3625,7 +2442,8 @@ const LANGUAGES = locales.map((code) => ({
         try {
           const me = await api.get<{ workspace_id?: string }>("/auth/me");
           currentWorkspaceID = me.workspace_id || "default";
-        } catch {
+        } catch (err) {
+          if (!(err instanceof ApiError && err.status === 401)) throw err;
           currentWorkspaceID = "default";
         }
         return currentWorkspaceID;
@@ -3638,6 +2456,21 @@ const LANGUAGES = locales.map((code) => ({
           : t("settings.team.members.joined", { date: invAt });
       }
 
+      const memberRoles = (): SelectOption[] => [
+        { value: "admin", label: t("settings.roles.admin") },
+        { value: "developer", label: t("settings.roles.developer") },
+        { value: "viewer", label: t("settings.roles.viewer") },
+      ];
+
+      function memberRoleSelectHTML(options: SelectOption[]): string {
+        return selectHTML({
+          options,
+          size: "sm",
+          cls: "member-role-select",
+          attrs: { "aria-label": t("settings.labels.role") },
+        });
+      }
+
       function createMemberRow(m: Member): HTMLElement {
         const base = {
           leadHTML: avatarHTML({ size: "md", name: memberInitials(m) }),
@@ -3648,29 +2481,27 @@ const LANGUAGES = locales.map((code) => ({
           const row = elFrom(
             listRowHTML({
               ...base,
-              actionsHTML: `<span class="member-role-fixed">${esc(t("settings.roles.owner"))}</span>`,
+              actionsHTML: noteHTML({
+                tag: "span",
+                tone: "neutral",
+                cls: "member-role-fixed",
+                text: t("settings.roles.owner"),
+              }),
             }),
           );
           row.querySelector(".row-main")!.appendChild(ownerNote(m));
           updateMemberRow(row, m, null);
           return row;
         }
-        // "owner" shows only for members granted it by role on older data, so the selector shows the
-        // truth.
-        const strayOwner =
-          m.role === "owner"
-            ? `<option value="owner" disabled>${esc(t("settings.roles.owner"))}</option>`
-            : "";
+        const roles = memberRoles();
+        if (m.role === "owner") {
+          roles.unshift({ value: "owner", label: t("settings.roles.owner"), disabled: true });
+        }
         const row = elFrom(
           listRowHTML({
             ...base,
-            actionsHTML: `<span class="member-role-fixed" hidden></span>
-          <select class="select-sm member-role-select" aria-label="${esc(t("settings.labels.role"))}">
-            ${strayOwner}
-            <option value="admin">${esc(t("settings.roles.admin"))}</option>
-            <option value="developer">${esc(t("settings.roles.developer"))}</option>
-            <option value="viewer">${esc(t("settings.roles.viewer"))}</option>
-          </select>
+            actionsHTML: `${noteHTML({ tag: "span", tone: "neutral", cls: "member-role-fixed", attrs: { hidden: true } })}
+          ${memberRoleSelectHTML(roles)}
           ${buttonHTML({ label: t("settings.team.members.remove_aria"), title: t("common.buttons.remove"), icon: "trash", iconOnly: true, size: "sm", variant: "danger", cls: "remove-member-btn" })}`,
           }),
         );
@@ -3691,8 +2522,8 @@ const LANGUAGES = locales.map((code) => ({
             roleSelect.value = m.role;
             return;
           }
-          const wsID = await getWorkspaceID();
           try {
+            const wsID = await getWorkspaceID();
             await api.patch(`/auth/workspaces/${wsID}/members/${m.user_id}`, {
               role: roleSelect.value,
             });
@@ -3715,7 +2546,7 @@ const LANGUAGES = locales.map((code) => ({
 
       function ownerNote(m: Member): HTMLElement {
         const note = document.createElement("span");
-        note.className = "row-meta member-owner-note";
+        note.className = "row-meta";
         if (myUserID && m.user_id === myUserID) {
           const [before, , after] = tParts("settings.team.members.owner_fixed_self", {
             link: SLOT,
@@ -3749,9 +2580,7 @@ const LANGUAGES = locales.map((code) => ({
         let live: number | null = null;
         try {
           live = liveKeysBy(await api.get<KeyLite[]>("/auth/api-keys"), m.user_id);
-        } catch {
-          // Only admins with key management may list keys.
-        }
+        } catch {}
         let revoked = false;
         const remove = async (revoke: boolean) => {
           const wsID = await getWorkspaceID();
@@ -3794,11 +2623,11 @@ const LANGUAGES = locales.map((code) => ({
       let inviteSeatsFull = false;
       async function loadSeats(wsID: string) {
         const pill = $("team-seats") as HTMLElement;
-        let seats: Seats | null = null;
+        let seats: Seats | null;
         try {
           seats = await api.get<Seats>(`/auth/workspaces/${encodeURIComponent(wsID)}/seats`);
         } catch {
-          seats = null;
+          return;
         }
         const text = seatsText(seats);
         setCount(pill, text, { pill: true, title: t("settings.team.members.seats_hint") });
@@ -3850,17 +2679,33 @@ const LANGUAGES = locales.map((code) => ({
       });
 
       const delegBox = $("deleg-enabled") as HTMLInputElement;
+      const nextDelegation = latest(signal);
+      const delegationState = loadState(delegBox.closest<HTMLElement>("label")!, {
+        title: t("settings.team.delegation.load_failed"),
+        retry: () => void loadDelegationPolicy(),
+      });
+      let delegationSaving = false;
       async function loadDelegationPolicy() {
+        if (delegationSaving) return;
+        const turn = nextDelegation();
         try {
-          const p = await api.get<{ enabled: boolean }>("/chat-delegation");
+          const p = await api.get<{ enabled: boolean }>("/chat-delegation", {
+            signal: turn.signal,
+          });
+          if (turn.stale()) return;
+          delegationState.ok();
           delegBox.checked = p.enabled;
           delegBox.disabled = false;
-        } catch {
+        } catch (err) {
+          if (turn.stale()) return;
           delegBox.disabled = true;
+          delegationState.failed(err);
         }
       }
       delegBox.addEventListener("change", async () => {
         const want = delegBox.checked;
+        nextDelegation();
+        delegationSaving = true;
         delegBox.disabled = true;
         try {
           await api.put("/chat-delegation", { enabled: want });
@@ -3876,6 +2721,7 @@ const LANGUAGES = locales.map((code) => ({
             6000,
           );
         } finally {
+          delegationSaving = false;
           delegBox.disabled = false;
         }
       });
@@ -3942,8 +2788,6 @@ const LANGUAGES = locales.map((code) => ({
       function updateBetaRow(el: HTMLElement, e: AllowlistEntry) {
         setText(el.querySelector(".row-title"), e.email);
         setText(el.querySelector(".row-meta"), betaMeta(e));
-        // Env-seeded emails (OCTOPUS_SSO_ALLOWED_EMAILS) change only on restart; deleting them
-        // returns 409.
         (el.querySelector("button") as HTMLButtonElement).hidden = e.source === "env";
       }
 
@@ -4028,6 +2872,10 @@ const LANGUAGES = locales.map((code) => ({
         });
       }
 
+      const loginState = loadState($("login-config-list"), {
+        title: t("settings.team.login.load_failed"),
+        retry: () => void loadLoginConfig(),
+      });
       async function loadLoginConfig() {
         const panel = $("login-config-panel") as HTMLElement;
         if (!(await sessionInfo())?.operator) {
@@ -4038,6 +2886,7 @@ const LANGUAGES = locales.map((code) => ({
         const list = $("login-config-list");
         try {
           const lines = loginConfigLines(await api.get<LoginConfig>("/auth/login-config"));
+          loginState.ok();
           list.innerHTML = factsHTML(
             lines.map((l) => ({
               label: l.label,
@@ -4045,11 +2894,14 @@ const LANGUAGES = locales.map((code) => ({
             })),
           );
         } catch (err) {
-          const msg = err instanceof ApiError ? err.message : t("settings.team.login.load_failed");
-          list.innerHTML = emptyRowHTML(msg, { as: "div", tone: "danger" });
+          loginState.failed(err);
         }
       }
 
+      const betaState = loadState($("beta-list"), {
+        title: t("settings.team.beta.load_failed"),
+        retry: () => void loadBetaAccess(),
+      });
       async function loadBetaAccess() {
         const panel = $("beta-panel") as HTMLElement;
         if (!(await sessionInfo())?.operator) {
@@ -4064,6 +2916,7 @@ const LANGUAGES = locales.map((code) => ({
             entries: AllowlistEntry[];
             waiting?: WaitingEntry[];
           }>("/auth/signup-allowlist");
+          betaState.ok();
           renderWaiting(res.waiting ?? []);
           setCount($("beta-count"), res.entries.length, { pill: true });
           setText(
@@ -4076,8 +2929,7 @@ const LANGUAGES = locales.map((code) => ({
             ct.innerHTML = emptyRowHTML(t("settings.team.beta.empty"), { as: "div" });
             return;
           }
-          // reconcile only touches keyed rows; remove the shipped "Loading…" placeholder first.
-          ct.querySelector(".row-empty")?.remove();
+          clearPlaceholder(ct);
           reconcile<AllowlistEntry>({
             container: ct,
             items: res.entries,
@@ -4086,14 +2938,14 @@ const LANGUAGES = locales.map((code) => ({
             update: updateBetaRow,
           });
         } catch (err) {
-          const msg = err instanceof ApiError ? err.message : t("settings.team.beta.load_failed");
-          ct.innerHTML = emptyRowHTML(msg, { as: "div", tone: "danger" });
+          betaState.failed(err);
         }
       }
 
       const betaEmail = $("beta-email") as HTMLInputElement;
       const betaNote = $("beta-note") as HTMLInputElement;
       const betaSubmit = $("beta-submit") as HTMLButtonElement;
+      const betaForm = watchForm($("beta-form"));
       const { show: showBetaError, hide: hideBetaError } = bindError(
         $("beta-error") as HTMLElement,
       );
@@ -4111,6 +2963,7 @@ const LANGUAGES = locales.map((code) => ({
           await api.post("/auth/signup-allowlist", { email, note: betaNote.value.trim() });
           betaEmail.value = "";
           betaNote.value = "";
+          betaForm.mark();
           toast(t("settings.team.beta.added_toast"), "ok");
           await loadBetaAccess();
         } catch (err) {
@@ -4120,7 +2973,11 @@ const LANGUAGES = locales.map((code) => ({
         }
       });
 
-      async function loadTeam() {
+      const teamState = loadState($("team-list"), {
+        title: t("settings.team.members.load_failed"),
+        retry: () => void loadTeam(),
+      });
+      async function loadTeam(): Promise<boolean> {
         void loadWorkspaceName();
         void loadDelegationPolicy();
         void loadBetaAccess();
@@ -4130,32 +2987,31 @@ const LANGUAGES = locales.map((code) => ({
         teamManage = !info?.role || canInvite(info.role);
         ($("team-readonly") as HTMLElement).hidden = teamManage;
         ($("invite-form") as HTMLElement).hidden = !teamManage;
-        const wsID = await getWorkspaceID();
-        void loadSeats(wsID);
-        void loadLicenseSeats(wsID);
         try {
+          const wsID = await getWorkspaceID();
+          void loadSeats(wsID);
+          void loadLicenseSeats(wsID);
           const members = await api.get<Member[]>(`/auth/workspaces/${wsID}/members`);
           setCount($("team-count"), members.length, { pill: true });
           const ct = $("team-list");
+          teamState.ok();
           if (members.length === 0) {
             ct.innerHTML = emptyRowHTML(t("settings.team.members.empty"), { as: "div" });
-            return;
+            return true;
           }
-          ct.querySelector(".row-empty")?.remove();
+          clearPlaceholder(ct);
           reconcile<Member>({
             container: ct,
             items: members,
-            // The owner row is built differently, so the key changes on transfer to force a rebuild.
             key: (m) => `${m.user_id}${m.owner ? ":owner" : ""}`,
             create: createMemberRow,
             update: updateMemberRow,
           });
           void loadPending(wsID);
+          return true;
         } catch (err) {
-          const ct = $("team-list");
-          const msg =
-            err instanceof ApiError ? err.message : t("settings.team.members.load_failed");
-          ct.innerHTML = emptyRowHTML(msg, { as: "div", tone: "danger" });
+          teamState.failed(err);
+          return false;
         }
       }
 
@@ -4165,11 +3021,7 @@ const LANGUAGES = locales.map((code) => ({
             leadHTML: avatarHTML({ size: "md", pending: true }),
             title: inv.email,
             metaHTML: pendingMetaHTML(inv),
-            actionsHTML: `<select class="select-sm member-role-select" aria-label="${esc(t("settings.labels.role"))}">
-              <option value="admin">${esc(t("settings.roles.admin"))}</option>
-              <option value="developer">${esc(t("settings.roles.developer"))}</option>
-              <option value="viewer">${esc(t("settings.roles.viewer"))}</option>
-            </select>
+            actionsHTML: `${memberRoleSelectHTML(memberRoles())}
             ${buttonHTML({ label: t("settings.team.pending.copy_link"), icon: "link", size: "sm", cls: "pending-copy", attrs: { "aria-label": t("settings.team.pending.copy_link_named", { email: inv.email }) } })}
             ${buttonHTML({ label: t("settings.team.pending.cancel"), icon: "x", iconOnly: true, size: "sm", variant: "danger", cls: "pending-cancel" })}`,
           }),
@@ -4248,14 +3100,22 @@ const LANGUAGES = locales.map((code) => ({
         (el.querySelector(".pending-cancel") as HTMLElement).hidden = !teamManage;
       }
 
+      const pendingState = loadState($("team-pending-list"), {
+        title: t("settings.team.pending.load_failed"),
+        retry: () => void loadTeam(),
+      });
       async function loadPending(wsID: string) {
         const box = $("team-pending") as HTMLElement;
         let invs: Invitation[];
         try {
           invs = await listInvitations(wsID);
-        } catch {
+        } catch (err) {
+          box.hidden = false;
+          pendingState.failed(err);
           return;
         }
+        pendingState.ok();
+        clearPlaceholder($("team-pending-list"));
         box.hidden = invs.length === 0;
         setCount($("team-pending-count"), invs.length, { pill: true });
         reconcile<Invitation>({
@@ -4274,6 +3134,7 @@ const LANGUAGES = locales.map((code) => ({
       const inviteSubmit = $("invite-submit") as HTMLButtonElement;
 
       const { show: showInviteError, hide: hideInviteError } = bindError(inviteError);
+      const inviteWatch = watchForm(inviteForm);
 
       inviteForm.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -4290,6 +3151,7 @@ const LANGUAGES = locales.map((code) => ({
           const res = await addMember(wsID, email, role);
           inviteEmail.value = "";
           inviteRole.value = "developer";
+          inviteWatch.mark();
           if (res.status === "invited") {
             const key = res.invitation.awaiting_access
               ? "settings.team.invite.invited_waiting"
@@ -4306,10 +3168,16 @@ const LANGUAGES = locales.map((code) => ({
         }
       });
 
+      const signedOut = (err: unknown) => err instanceof ApiError && err.status === 401;
+      const accountState = loadState($("account-profile"), {
+        title: t("settings.account.profile.load_failed"),
+        retry: () => void loadAccount(),
+      });
       async function loadAccount() {
         const profileEl = $("account-profile") as HTMLElement;
         try {
           const me = await api.get<SessionInfo>("/auth/me");
+          accountState.ok();
           profileEl.innerHTML = factsHTML([
             { label: t("settings.account.profile.email"), value: me.user?.email || "—" },
             { label: t("settings.account.profile.name"), value: me.user?.name || "—" },
@@ -4319,10 +3187,12 @@ const LANGUAGES = locales.map((code) => ({
             },
             { label: t("settings.labels.role"), value: me.role ? roleLabel(me.role) : "—" },
           ]);
-        } catch {
-          profileEl.innerHTML = emptyRowHTML(t("settings.account.profile.signed_out"), {
-            as: "div",
-          });
+        } catch (err) {
+          if (signedOut(err)) {
+            profileEl.innerHTML = emptyRowHTML(t("settings.account.profile.signed_out"), {
+              as: "div",
+            });
+          } else accountState.failed(err);
         }
       }
 
@@ -4336,10 +3206,15 @@ const LANGUAGES = locales.map((code) => ({
         is_current: boolean;
       }
 
+      const sessionsState = loadState($("sessions-list"), {
+        title: t("settings.account.sessions.load_failed"),
+        retry: () => void loadSessions(),
+      });
       async function loadSessions() {
         const body = $("sessions-list");
         try {
           const sessions = await api.get<Session[]>("/auth/sessions");
+          sessionsState.ok();
           if (!sessions.length) {
             body.innerHTML = emptyRowHTML(t("settings.account.sessions.empty"), { as: "div" });
             return;
@@ -4379,10 +3254,12 @@ const LANGUAGES = locales.map((code) => ({
             });
             body.appendChild(row);
           }
-        } catch {
-          body.innerHTML = emptyRowHTML(t("settings.account.sessions.signed_out_state"), {
-            as: "div",
-          });
+        } catch (err) {
+          if (signedOut(err)) {
+            body.innerHTML = emptyRowHTML(t("settings.account.sessions.signed_out_state"), {
+              as: "div",
+            });
+          } else sessionsState.failed(err);
         }
       }
 
@@ -4405,19 +3282,26 @@ const LANGUAGES = locales.map((code) => ({
         }
       });
 
-      const pollLoaders: Record<PolledSection, () => Promise<void>> = {
+      guardUnsaved(
+        () =>
+          [ingestForm, webhookForm, keyForm, retentionForm, inviteWatch, betaForm, engines].some(
+            (form) => form.dirty(),
+          ),
+        signal,
+      );
+
+      const pollLoaders: Record<PolledSection, () => Promise<boolean | void>> = {
         webhooks: loadWebhooks,
         audit: loadAudit,
         health: loadHealth,
         team: loadTeam,
-        llm: loadLLM,
+        llm: engines.poll,
       };
       startPoller({
         interval: 15_000,
         firstDelay: 0,
-        fetch: async () => {
-          if (isPolledSection(activeSection)) await pollLoaders[activeSection]();
-        },
+        fetch: async () =>
+          isPolledSection(activeSection) ? pollLoaders[activeSection]() : undefined,
         skipWhen: () => dirty.isFocusInEditable() || dirty.hasOpenModal(),
       });
 

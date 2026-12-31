@@ -68,7 +68,7 @@ describe("prSectionHTML", () => {
   it("folds CI, review and number into the summary", () => {
     const box = render();
     const row = q(box, ".pr-row");
-    expect(row.classList.contains("pr-row-running")).toBe(true);
+    expect(row.getAttribute("data-edge")).toBe("info");
     expect(row.classList.contains("row-group-boxed")).toBe(true);
     expect(row.classList.contains("row-group-boxed-edge")).toBe(true);
     expect(row.getAttribute("data-key")).toBe("p1");
@@ -78,15 +78,15 @@ describe("prSectionHTML", () => {
     expect(q<HTMLElement>(row, "#pr-detail-p1.row-detail").hidden).toBe(true);
     expect(q(head, ".row-lead .pr-num").textContent).toBe("#7");
     expect(q(head, ".row-title").textContent).toBe("Fix login");
-    expect(q(head, ".row-aside .pr-indicators .pr-ci")).not.toBeNull();
-    const ci = q(box, ".pr-ci");
+    expect(q(head, ".row-aside .pr-indicators [data-pr-ci]")).not.toBeNull();
+    const ci = q(box, "[data-pr-ci]");
     expect(ci.textContent).toBe("5/8");
-    expect(ci.classList.contains("pr-ci-running")).toBe(true);
+    expect(ci.getAttribute("data-pr-ci")).toBe("running");
     expect(ci.classList.contains("badge-info")).toBe(true);
     expect(ci.getAttribute("aria-label")).toContain("5");
     expect(q(ci, ".badge-spin use").getAttribute("href")).toBe("#i-refresh");
-    expect(q(box, ".pr-review-pending use").getAttribute("href")).toBe("#i-eye");
-    expect(box.querySelector(".pr-pill-ready")).toBeNull();
+    expect(q(box, '[data-pr-review="pending"].glyph use').getAttribute("href")).toBe("#i-eye");
+    expect(box.querySelector('[data-pr-state="ready"]')).toBeNull();
     expect(q(box, ".sec-head .sec-title").textContent).toBe("Pull requests1");
     expect(q(box, ".sec-head .count").textContent).toBe("1");
   });
@@ -103,7 +103,7 @@ describe("prSectionHTML", () => {
         pr({ ci: { source: "checks", total: 0, passed: 0, failed: 0, running: 0, state: "none" } }),
       ],
     });
-    expect(box.querySelector(".pr-ci")).toBeNull();
+    expect(box.querySelector("[data-pr-ci]")).toBeNull();
   });
 
   it("leaves out the CI chip, not the block, for a state it does not know", () => {
@@ -121,7 +121,7 @@ describe("prSectionHTML", () => {
         }),
       ],
     });
-    expect(box.querySelector(".pr-ci")).toBeNull();
+    expect(box.querySelector("[data-pr-ci]")).toBeNull();
     expect(q(box, ".pr-num").textContent).toBe("#7");
     expect(q(box, ".pr-detail .fact-list").textContent).toContain(
       "1 passed · 2 failed · 0 running · 3 total",
@@ -135,10 +135,10 @@ describe("prSectionHTML", () => {
       ci: { source: "checks", total: 2, passed: 2, failed: 0, running: 0, state: "passed" },
     });
     const box = render({ rows: [ready] });
-    expect(box.querySelector(".pr-row-ready")).not.toBeNull();
-    expect(box.querySelector(".pr-pill-ready")).not.toBeNull();
-    expect(q(box, ".pr-ci-passed use").getAttribute("href")).toBe("#i-check");
-    expect(q(box, ".pr-review-approved use").getAttribute("href")).toBe("#i-check");
+    expect(box.querySelector('.pr-row[data-edge="ok"]')).not.toBeNull();
+    expect(box.querySelector('[data-pr-state="ready"]')).not.toBeNull();
+    expect(q(box, '[data-pr-ci="passed"] use').getAttribute("href")).toBe("#i-check");
+    expect(q(box, '[data-pr-review="approved"].glyph use').getAttribute("href")).toBe("#i-check");
   });
 
   it("draws every indicator with the shared badge", () => {
@@ -150,18 +150,18 @@ describe("prSectionHTML", () => {
     });
     const box = render({ rows: [ready] });
     expect(q(box, ".pr-num").className).toBe("badge badge-mono pr-num");
-    expect(q(box, ".pr-pill-merged").classList.contains("badge-accent")).toBe(true);
-    expect(q(box, ".pr-ci-passed").classList.contains("badge-ok")).toBe(true);
-    expect(box.querySelector(".pr-ci-passed .badge-spin")).toBeNull();
+    expect(q(box, '[data-pr-state="merged"]').classList.contains("badge-accent")).toBe(true);
+    expect(q(box, '[data-pr-ci="passed"]').classList.contains("badge-ok")).toBe(true);
+    expect(box.querySelector('[data-pr-ci="passed"] .badge-spin')).toBeNull();
   });
 
   it("shows merged, closed and draft as a pill", () => {
     for (const state of ["merged", "closed", "draft"] as const) {
       const box = render({ rows: [pr({ state })] });
-      expect(box.querySelector(`.pr-pill-${state}`), state).not.toBeNull();
-      expect(box.querySelector(`.pr-row-${state}`), state).not.toBeNull();
+      expect(box.querySelector(`[data-pr-state="${state}"]`), state).not.toBeNull();
+      expect(box.querySelector(`[data-pr-tone="${state}"]`), state).not.toBeNull();
     }
-    expect(render().querySelector(".pr-pill-open")).toBeNull();
+    expect(render().querySelector('[data-pr-state="open"]')).toBeNull();
   });
 
   it("unfolds into the facts and the GitHub link", () => {
@@ -210,18 +210,18 @@ describe("prSectionHTML", () => {
 
   it("shows a skeleton while the first read is on its way", () => {
     const box = render({ rows: undefined });
-    expect(box.querySelector(".pr-row-loading")).not.toBeNull();
-    expect(box.querySelectorAll(".pr-row-loading .skeleton")).toHaveLength(3);
-    expect(box.querySelector(".pr-row-loading .skeleton-chip.pr-skel-chip")).not.toBeNull();
-    expect(q(box, ".pr-row-loading").classList.contains("row-group-boxed")).toBe(true);
-    expect(q(box, ".pr-row-loading").getAttribute("aria-busy")).toBe("true");
+    expect(box.querySelector('[data-pr-tone="loading"]')).not.toBeNull();
+    expect(box.querySelectorAll('[data-pr-tone="loading"] .skeleton')).toHaveLength(3);
+    expect(box.querySelector('[data-pr-tone="loading"] .row-aside .skeleton-chip')).not.toBeNull();
+    expect(q(box, '[data-pr-tone="loading"]').classList.contains("row-group-boxed")).toBe(true);
+    expect(q(box, '[data-pr-tone="loading"]').getAttribute("aria-busy")).toBe("true");
     expect(box.querySelector(".pr-note")).toBeNull();
   });
 
   it("falls back to the plain link when the read failed", () => {
     const box = render({ rows: undefined, failed: true });
     expect(box.querySelector(".pr-note")).not.toBeNull();
-    const a = q<HTMLAnchorElement>(box, ".pr-plain-link");
+    const a = q<HTMLAnchorElement>(box, "a.row-title");
     expect(a.getAttribute("href")).toBe(URL7);
     expect(a.textContent).toContain("widgets");
   });
@@ -242,8 +242,10 @@ describe("prSectionHTML", () => {
         },
       ],
     });
-    expect(q(box, ".pr-row-error .pr-plain-link").getAttribute("href")).toBe(URL7);
-    expect(q(box, ".pr-why").textContent).toContain("Not Found");
+    expect(
+      q(box, '[data-pr-tone="error"][data-edge="warn"] a.row-title').getAttribute("href"),
+    ).toBe(URL7);
+    expect(q(box, ".row-meta").textContent).toContain("Not Found");
   });
 
   it("shows a pull request recorded after the last read as a plain link", () => {
@@ -254,17 +256,17 @@ describe("prSectionHTML", () => {
     };
     const box = render({ links: [link, other] });
     expect(box.querySelectorAll("[data-pr-toggle]")).toHaveLength(1);
-    expect(box.querySelector('.pr-row-plain[data-key="p2"]')).not.toBeNull();
+    expect(box.querySelector('[data-pr-tone="plain"][data-key="p2"]')).not.toBeNull();
   });
 
   it("asks for a GitHub credential when the project has none", () => {
     const box = render({ rows: [{ ...link, error: PR_NO_CREDENTIAL }] });
-    const row = q(box, ".pr-row-cred");
-    expect(q(row, ".pr-plain-link").textContent).toContain("PR #7");
-    expect(q(row, ".pr-cred").textContent).toContain("No GitHub credential for this project.");
-    expect(q(row, ".pr-cred").classList.contains("callout-warn")).toBe(true);
-    expect(q(row, '.pr-cred a[href="/credentials/"]').textContent).toBe("Add one");
-    expect(box.querySelector(".pr-why")).toBeNull();
+    const row = q(box, '[data-pr-tone="credential"]');
+    expect(q(row, ".row-title").textContent).toContain("PR #7");
+    expect(q(row, ".callout").textContent).toContain("No GitHub credential for this project.");
+    expect(q(row, ".callout").classList.contains("callout-warn")).toBe(true);
+    expect(q(row, '.callout a[href="/credentials/"]').textContent).toBe("Add one");
+    expect(box.querySelector(".row-meta")).toBeNull();
   });
 
   it("opens with a section head, like the task's other sections", () => {

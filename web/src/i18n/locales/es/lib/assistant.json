@@ -1,0 +1,36 @@
+{
+  "member_label": "{name} ({email})",
+  "cause": {
+    "events": "Eventos",
+    "requested": "Lo pidió él",
+    "heartbeat": "Latido de 4 h",
+    "manual": "A mano"
+  },
+  "status": {
+    "started": "Arrancó",
+    "skipped": "Salteado",
+    "failed": "Falló"
+  },
+  "goal_status": {
+    "open": "En curso",
+    "done": "Terminada",
+    "dropped": "Descartada"
+  },
+  "wake_events": {
+    "one": "{count} evento",
+    "other": "{count} eventos"
+  },
+  "open_chat": "Abrir chat",
+  "goal_progress": {
+    "one": "{done} de {count} tarea terminada",
+    "other": "{done} de {count} tareas terminadas"
+  },
+  "goal_moving": {
+    "one": "{count} en movimiento",
+    "other": "{count} en movimiento"
+  },
+  "goal_waiting": {
+    "one": "{count} esperando a una persona",
+    "other": "{count} esperando a una persona"
+  }
+}

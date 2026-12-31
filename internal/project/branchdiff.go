@@ -19,9 +19,6 @@ type BranchDiff struct {
 	Suppressions []string
 }
 
-// SuppressionPattern matches a line that turns a check off: lint and type-check pragmas, coverage
-// exclusions, scanner allowlists, and skipped or focused tests. git -G reads it as a POSIX extended
-// regex, so it avoids \b and other GNU-only syntax.
 const SuppressionPattern = `eslint-disable|@ts-ignore|@ts-expect-error|@ts-nocheck|nolint|noqa|type: *ignore|` + //i18n:ignore regex
 	`istanbul ignore|c8 ignore|NOSONAR|nosemgrep|gitleaks:allow|@SuppressWarnings|swiftlint:disable|` + //i18n:ignore regex
 	`rubocop:disable|pragma: *no cover|prettier-ignore|\.(skip|only)\(|(^|[^A-Za-z0-9_.])(xit|xdescribe|fit|fdescribe)\(` //i18n:ignore regex

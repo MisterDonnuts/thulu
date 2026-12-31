@@ -12,8 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testgit"
 )
 
-// POST /credentials ignores ?workspace= while project creation reads it: leave it unnamed on both
-// calls, or the project can never see the credential.
 func mustCredential(t *testing.T, srv *Server, h http.Handler, name, token string) string {
 	t.Helper()
 	w := postJSON(t, h, "/credentials", map[string]any{
@@ -29,8 +27,6 @@ func mustCredential(t *testing.T, srv *Server, h http.Handler, name, token strin
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.ID == "" {
 		t.Fatalf("create credential %s: no id in %s", name, w.Body.String())
 	}
-	// Introspection hits api.github.com with a fabricated token; stamp the verdict so the test
-	// doesn't depend on network access.
 	if err := srv.credStore.SetIntrospection(context.Background(), defaultWorkspaceID, got.ID,
 		credentials.Introspection{State: credentials.StateValid, Identity: "octocat"}); err != nil {
 		t.Fatalf("stamp introspection: %v", err)

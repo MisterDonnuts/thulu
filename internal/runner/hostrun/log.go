@@ -27,8 +27,6 @@ type Log struct {
 	size int64
 }
 
-// Crash output (debug.SetCrashOutput) goes to this log: launchd discards stderr, so a panic would
-// vanish.
 func OpenLog(path string) (*Log, error) {
 	f, size, err := openLogFile(path)
 	if err != nil {
@@ -71,7 +69,6 @@ func (l *Log) rotate() error {
 	return old.Close()
 }
 
-// Force 0600 even when the service manager created the file readable by others.
 func openLogFile(path string) (*os.File, int64, error) {
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
@@ -102,8 +99,6 @@ func rotatedLog(path string, i int) string {
 	return path + "." + strconv.Itoa(i)
 }
 
-// Uninstall deletes what this returns: match only name.<digits>, never runner.log.old or
-// runner.log.1.gz.
 func LogFiles(path string) []string {
 	var out []string
 	if _, err := os.Lstat(path); err == nil {

@@ -1,6 +1,3 @@
-// axe runs in legacy mode, inside the page only: the default mode opens a blank page in the same
-// context, which would land in the session's video and page listeners. Cross-origin iframes are not
-// scanned.
 
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -56,9 +53,6 @@ const rank = (impact) => {
   return i < 0 ? IMPACTS.length : i;
 };
 
-/**
- * @param {import('axe-core').AxeResults} results
- */
 export function summarize(results, { failOn = DEFAULT_FAIL_ON, tags = DEFAULT_TAGS } = {}) {
   const counts = Object.fromEntries(IMPACTS.map((i) => [i, 0]));
   const violations = [...(results.violations ?? [])]
@@ -91,12 +85,6 @@ export function summarize(results, { failOn = DEFAULT_FAIL_ON, tags = DEFAULT_TA
   };
 }
 
-/**
- * @param {import('playwright').Page} page
- * @param {{ include?: string[], exclude?: string[], tags?: string[], disableRules?: string[],
- *           failOn?: string, locale?: string }} opts  locale: axe's messages (default: the caller's)
- * @returns {Promise<{ summary: ReturnType<typeof summarize>, results: import('axe-core').AxeResults }>}
- */
 export async function scanA11y(page, { include = [], exclude = [], tags, disableRules = [], failOn,
   locale = t("meta.bcp47") } = {}) {
   const useTags = tags?.length ? tags : DEFAULT_TAGS;

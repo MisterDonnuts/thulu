@@ -1,0 +1,25 @@
+{
+  "errors": {
+    "budget": "el presupuesto mensual va de 0 a {max} dólares",
+    "create_tables": "crear las tablas de aprendizaje",
+    "curator_answer": "la respuesta del curador no es el JSON que se le pidió",
+    "mark_invalid": "una marca necesita un tipo (procedure, fact o pitfall), un resumen, por qué sirve y un alcance (project o general)",
+    "mark_limit": "esta corrida ya marcó todas las lecciones que permite el workspace",
+    "max_marks": "las marcas por corrida van de 0 a {max}",
+    "not_found": "no existe esa propuesta",
+    "not_pending": "alguien ya decidió esta propuesta",
+    "stale": "el texto que cambia esta propuesta se editó después de escribirla: rechazala, o editá el conocimiento a mano",
+    "trigger_score": "el puntaje de disparo va de 1 a {max}"
+  },
+  "log": {
+    "auto_apply": "aplicar sola la propuesta {proposal}",
+    "claim": "tomar la próxima revisión de aprendizaje",
+    "consolidate": "consolidar las skills aprendidas del workspace {workspace}",
+    "expire": "vencer las propuestas que nadie decidió",
+    "finish": "registrar el fin de la revisión de aprendizaje {review}",
+    "record_run": "registrar los números de la corrida {session}",
+    "rejected_lookup": "ver si una propuesta de la revisión {review} ya se había rechazado",
+    "requeue": "volver a encolar las revisiones de aprendizaje en espera",
+    "review_failed": "revisión de aprendizaje de la tarea {task}"
+  }
+}

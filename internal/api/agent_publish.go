@@ -14,9 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// The GitHub token never enters the agent's pod or the sandbox: agents push to the daemon at
-// /git/<task>/<project>, and the daemon publishes with the project's token.
-
 const defaultRefreshEvery = 20 * time.Second
 
 const agentPublishTimeout = 2 * time.Minute
@@ -29,8 +26,6 @@ type agentGitState struct {
 	refreshed map[string]time.Time
 }
 
-// Held around one integrate-then-push of a task's branch, so the agent's push and the end-of-stage
-// push never interleave.
 func (g *agentGitState) publishLock(key string) *sync.Mutex {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -45,20 +40,19 @@ func (g *agentGitState) publishLock(key string) *sync.Mutex {
 	return m
 }
 
-func (g *agentGitState) refreshDue(projectID string, now time.Time) bool {
+func (g *agentGitState) refreshDue(key string, now time.Time) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.refreshed == nil {
 		g.refreshed = map[string]time.Time{}
 	}
-	if last, ok := g.refreshed[projectID]; ok && now.Sub(last) < defaultRefreshEvery {
+	if last, ok := g.refreshed[key]; ok && now.Sub(last) < defaultRefreshEvery {
 		return false
 	}
-	g.refreshed[projectID] = now
+	g.refreshed[key] = now
 	return true
 }
 
-// Must match how resolveGitRepo picks the directory.
 func (s *Server) gitRepoProject(ctx context.Context, repoPath string) (*task.Task, string, bool) {
 	taskID, name, ok := strings.Cut(repoPath, "/")
 	if !ok || taskID == "" || name == "" {
@@ -86,7 +80,7 @@ func (s *Server) refreshDefaultBeforeFetch(r *http.Request, repoPath string) {
 
 func (s *Server) refreshDefault(ctx context.Context, repoPath string) {
 	t, projID, ok := s.gitRepoProject(ctx, repoPath)
-	if !ok || !s.agentGit.refreshDue(projID, time.Now()) {
+	if !ok || !s.agentGit.refreshDue(projID+" "+s.taskBaseBranch(ctx, projID, t.ID), time.Now()) {
 		return
 	}
 	done := make(chan struct{})
@@ -98,7 +92,7 @@ func (s *Server) refreshDefault(ctx context.Context, repoPath string) {
 
 func (s *Server) fetchDefault(ctx context.Context, taskID, projID string, done chan<- struct{}) {
 	defer close(done)
-	if err := s.projectStore.FetchDefaultBranch(ctx, projID, s.projectGithubToken(ctx, projID)); err != nil {
+	if err := s.projectStore.FetchTaskBase(ctx, projID, taskID, s.projectGithubToken(ctx, projID)); err != nil {
 		log.Printf("[git] %s", i18n.Log("api.git.log.refresh_default_failed", "task", taskID, "project", projID, "err", err))
 	}
 }
@@ -112,9 +106,6 @@ func waitAtMost(d time.Duration, done <-chan struct{}) bool {
 	}
 }
 
-// Runs before the handler returns, so the agent's git push finishes only after GitHub has the branch
-// (a pr_create right after depends on it). A final push (gitremote.FinalPushHeader) is only
-// integrated; the end of the run publishes it.
 func (s *Server) publishAfterAgentPush(ctx context.Context, repoPath string, cmds []receivePackCommand, final bool) {
 	t, projID, ok := s.gitRepoProject(ctx, repoPath)
 	if !ok {

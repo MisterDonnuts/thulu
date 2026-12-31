@@ -1,6 +1,8 @@
+// @vitest-environment jsdom
+
 import { describe, expect, it } from "vitest";
 
-import { contactHref, providerNames } from "./legal";
+import { contactHref, fillLegalIdentity, providerNames } from "./legal";
 
 describe("contactHref", () => {
   it("links an email address as mail", () => {
@@ -33,5 +35,35 @@ describe("providerNames", () => {
 
   it("is empty without providers", () => {
     expect(providerNames({})).toBe("");
+  });
+});
+
+describe("fillLegalIdentity", () => {
+  const page = () => {
+    const root = document.createElement("p");
+    root.innerHTML = '<em data-legal="entity">none</em>, <em data-legal="contact">none</em>';
+    return root;
+  };
+
+  it("puts what the operator set in place of the gap", () => {
+    const root = page();
+    fillLegalIdentity(root, { legal: { entity: "Acme", contact: "privacy@example.com" } });
+    expect(root.innerHTML).toBe(
+      'Acme, <a href="mailto:privacy@example.com">privacy@example.com</a>',
+    );
+  });
+
+  it("writes a contact that is no address as text", () => {
+    const root = page();
+    fillLegalIdentity(root, { legal: { contact: "<b>Calle Falsa 123</b>" } });
+    expect(root.innerHTML).toBe(
+      '<em data-legal="entity">none</em>, &lt;b&gt;Calle Falsa 123&lt;/b&gt;',
+    );
+  });
+
+  it("leaves the gaps of what is not set", () => {
+    const root = page();
+    fillLegalIdentity(root, {});
+    expect(root.innerHTML).toBe(page().innerHTML);
   });
 });

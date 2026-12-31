@@ -12,7 +12,6 @@ function write(line) {
   try {
     appendFileSync(progressFile, JSON.stringify(line) + "\n");
   } catch {
-    // The gate reads what it can.
   }
 }
 
@@ -37,7 +36,6 @@ module.exports = function thuluGatesKarma(config) {
   let project = require(base);
   if (project && typeof project !== "function" && typeof project.default === "function") project = project.default;
   project(config);
-  // Karma resolves a relative basePath against the config file, which is now this one.
   const basePath = config.basePath && isAbsolute(config.basePath) ? config.basePath : resolve(dirname(base), config.basePath || "");
   config.set({ basePath, singleRun: true, autoWatch: false, restartOnFileChange: false });
   const client = config.client || {};

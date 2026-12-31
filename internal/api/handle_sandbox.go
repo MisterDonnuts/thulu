@@ -53,8 +53,6 @@ type queueEntryView struct {
 	EnqueuedAt time.Time `json:"enqueued_at"`
 }
 
-// The sandbox table is install-wide: filter to the caller's workspace. Run keys are refused; an
-// agent reaches its own sandbox through the MCP gateway.
 func (s *Server) handleListSandboxes(w http.ResponseWriter, r *http.Request) {
 	if refuseRunKey(w, r) {
 		return
@@ -157,8 +155,6 @@ func (s *Server) taskRows(r *http.Request) func(taskID string) *task.Task {
 	}
 }
 
-// Strict match: a row with no workspace on it or its task is hidden from every restricted caller.
-// Queue entries never carry one.
 func (s *Server) sandboxVisibility(r *http.Request, rowOf func(string) *task.Task) func(rowWID, taskID string) bool {
 	wid, unrestricted := s.callerWorkspace(r)
 	if unrestricted {
@@ -240,8 +236,6 @@ type taskSandboxView struct {
 	URLs    map[int]string `json:"urls,omitempty"`
 }
 
-// No live sandbox answers 204, not 404: the drawer asks on every open and a 404 shows as a console
-// error.
 func (s *Server) handleGetTaskSandbox(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.taskForCaller(w, r, r.PathValue("id"))
 	if !ok {

@@ -9,7 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/audit"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 	"github.com/MisterDonnuts/thulu/internal/patch"
-	"github.com/MisterDonnuts/thulu/internal/settings"
 	stagepkg "github.com/MisterDonnuts/thulu/internal/stage"
 	"github.com/MisterDonnuts/thulu/internal/task"
 	"github.com/MisterDonnuts/thulu/internal/types"
@@ -89,7 +88,6 @@ func (s *Server) handleCreateStage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, s.boardStages(r, boardID))
 }
 
-// Old clients still send needs_agent; the decoder must keep ignoring unknown fields.
 type StagePatch struct {
 	Label              *string                      `json:"label"`
 	Color              *string                      `json:"color"`
@@ -143,7 +141,6 @@ func (s *Server) handleUpdateStage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Clear the previous initial in the same write: a two-step edit would fail validation.
 	if p.Initial != nil && *p.Initial {
 		board = clearInitial(board)
 	}
@@ -228,13 +225,11 @@ func (s *Server) handleDeleteStage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	remaining := append(append([]types.StageInfo{}, board[:idx]...), board[idx+1:]...)
-	// Validate before moving any task, so a refusal leaves no task moved.
 	if err := stagepkg.ValidateBoard(remaining); err != nil {
 		writeError(w, r, http.StatusConflict, err)
 		return
 	}
 
-	// Tasks move before the board write: a task in a stage that no longer exists is inert.
 	moved := s.relocateTasks(r.Context(), inStage, id, moveTo)
 	if err := s.stageAdmin.SaveBoard(r.Context(), boardID, remaining); err != nil {
 		writeError(w, r, http.StatusConflict,
@@ -251,13 +246,11 @@ func (s *Server) handleDeleteStage(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Deliberately no dispatch: deleting a column must not launch containers.
 func (s *Server) relocateTasks(ctx context.Context, tasks []task.Task, from, to types.Stage) int {
 	moved := 0
 	idle := task.StatusIdle
 	for i := range tasks {
 		t := &tasks[i]
-		// Must run before the move: afterwards the task is no longer in from.
 		s.recordSkippedApprovals(ctx, t, from, to, task.GateStageDeleted, "octopus")
 		if _, err := s.taskStore.Update(ctx, t.ID, task.Patch{Stage: &to, Status: &idle}); err != nil {
 			log.Printf("[api] %s", i18n.Log("api.stages.log.move_task_failed", "task", t.ID, "err", err))
@@ -282,21 +275,11 @@ func (s *Server) addStagePriorities(ctx context.Context, board []types.StageInfo
 	}
 }
 
-// Priority weights are catalog-scoped: only drop one when no other board still uses the stage.
 func (s *Server) dropStagePriority(ctx context.Context, id types.Stage) {
-	if s.settingsStore == nil || s.catalogHas(id) {
+	if s.settingsStore == nil {
 		return
 	}
-	prios, err := s.settingsStore.SandboxPriorities(ctx)
-	if err != nil {
-		log.Printf("[api] %s", i18n.Log("api.stages.log.read_priorities_failed", "err", err))
-		return
-	}
-	if _, ok := prios[string(id)]; !ok {
-		return
-	}
-	delete(prios, string(id))
-	if err := s.settingsStore.PutJSON(ctx, settings.SandboxPrioritiesKey, prios); err != nil {
+	if err := s.settingsStore.DropStagePriority(ctx, string(id), func() bool { return s.catalogHas(id) }); err != nil {
 		log.Printf("[api] %s", i18n.Log("api.stages.log.drop_priority_failed", "stage", id, "err", err))
 	}
 }

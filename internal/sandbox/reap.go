@@ -31,8 +31,6 @@ func (m *Manager) ReapTask(ctx context.Context, ownerID, taskID string) error {
 	return m.reap(ctx, ownerID, "task:"+taskID, procreap.WithKeep(procreap.Matching(EnvRunTask, taskID), initPidGlob()))
 }
 
-// ReapAll kills every process in the owner's sandbox outside init_run. Call it only when no run of
-// the sandbox's group is alive.
 func (m *Manager) ReapAll(ctx context.Context, ownerID string) error {
 	return m.reap(ctx, ownerID, "", procreap.All(initPidGlob()))
 }

@@ -37,7 +37,6 @@
   --badge-bg: var(--warn-soft);
   color: var(--warn);
 }
-/* --danger on --danger-soft is under 4.5:1, so small text takes the strong red. */
 .badge-danger {
   --badge-line: var(--danger-line);
   --badge-bg: var(--danger-soft);
@@ -53,7 +52,6 @@
   --badge-bg: var(--accent-soft);
   color: var(--accent);
 }
-/* --fg-3 on the chip fill is under 4.5:1 in dark. */
 .badge-muted {
   --badge-bg: var(--color-fill-chip);
   color: var(--fg-2);

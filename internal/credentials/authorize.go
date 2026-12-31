@@ -8,20 +8,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// tools/list and CallTool both go through Authorize; a second code path would let a tool be hidden
-// from the catalog yet callable by name. Default is deny.
-
-// Reason values are a stable wire identifier: the dashboard groups on them and the MCP servers
-// branch on them.
 type Reason string
 
 const (
-	ReasonOK                 Reason = "ok"
-	ReasonNoCredentialNeeded Reason = "no_credential_needed" //nolint:gosec // G101: an outcome code, not a credential
-	// Covers both "no such credential" and "not granted to your task" on purpose: splitting them
-	// lets an agent enumerate other tenants' environments.
-	ReasonNoCredential Reason = "no_credential" //nolint:gosec // G101: an outcome code, not a credential
-	// Never guess between candidates: they are usually staging and production.
+	ReasonOK                  Reason = "ok"
+	ReasonNoCredentialNeeded  Reason = "no_credential_needed" //nolint:gosec // G101: an outcome code, not a credential
+	ReasonNoCredential        Reason = "no_credential"        //nolint:gosec // G101: an outcome code, not a credential
 	ReasonAmbiguous           Reason = "ambiguous_credential"
 	ReasonProviderUnsupported Reason = "provider_unsupported"
 	ReasonDisabled            Reason = "credential_disabled"
@@ -36,9 +28,7 @@ const (
 type Decision struct {
 	Allowed bool   `json:"allowed"`
 	Reason  Reason `json:"reason"`
-	// Returned to the agent. Config refusals (policy, capability, stage) may be specific; existence
-	// refusals must stay generic (see ReasonNoCredential).
-	Detail string `json:"detail,omitempty"`
+	Detail  string `json:"detail,omitempty"`
 
 	CredentialID string   `json:"credential_id,omitempty"`
 	Provider     string   `json:"provider,omitempty"`
@@ -46,7 +36,6 @@ type Decision struct {
 }
 
 type Request struct {
-	// Built server-side from the task the API key is scoped to, never from anything the agent sent.
 	Reach Reach
 
 	TaskID string
@@ -58,12 +47,8 @@ type Request struct {
 
 	CredentialID string
 
-	// When set, only a credential granted to Subject may serve; no match is a refusal, never a
-	// fallback to another credential.
 	Subject *Grant
 
-	// Same entry format as thulu.mcp.default.<stage> and the dispatch gate. nil = unrestricted;
-	// empty non-nil = nothing allowed.
 	StageTools []string
 }
 
@@ -79,8 +64,6 @@ func NewAuthorizer(store *Store, catalog *Catalog) *Authorizer {
 func (a *Authorizer) Catalog() *Catalog { return a.catalog }
 
 func (a *Authorizer) Authorize(ctx context.Context, req Request) (Decision, error) {
-	// Stage allowlist runs first so a tool the agent was never offered never triggers a credential
-	// lookup.
 	if !a.stageFilter(req.StageTools)(req.Server, req.Tool) {
 		return Decision{
 			Reason: ReasonStageBlocked,
@@ -165,8 +148,6 @@ func (a *Authorizer) resolve(ctx context.Context, req Request, spec ToolSpec) (*
 				return c, Decision{}, nil
 			}
 		}
-		// Nonexistent, other workspace, or not granted must all answer the same (see
-		// ReasonNoCredential).
 		return nil, Decision{Reason: ReasonNoCredential, Detail: noCredentialDetail(ctx)}, nil
 	}
 
@@ -212,7 +193,6 @@ func findGranted(reachable []*Credential, want Grant) *Credential {
 	return nil
 }
 
-// Deliberately uninformative. See ReasonNoCredential.
 func noCredentialDetail(ctx context.Context) string {
 	return i18n.TCtx(ctx, "credentials.decisions.no_credential")
 }
@@ -322,13 +302,11 @@ func matrixDecision(ctx context.Context, cred *Credential, spec ToolSpec, policy
 }
 
 type ServerRequest struct {
-	Reach  Reach
-	TaskID string
-	Agent  string
-	Stage  string
-	Server string
-	// A name resolves only within the reach's single workspace, so one install-wide registration
-	// uses each tenant's own credential.
+	Reach         Reach
+	TaskID        string
+	Agent         string
+	Stage         string
+	Server        string
 	CredentialRef string
 }
 

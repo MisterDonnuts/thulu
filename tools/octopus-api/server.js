@@ -12,13 +12,16 @@ import {
 import { t, tLog } from "./i18n.js";
 import { BOARDS_GROUP, boardsModule } from "./boards.js";
 import { DECISIONS_GROUP, decisionsModule } from "./decisions.js";
+import { ASSISTANT_GROUP, assistantModule } from "./assistant.js";
+import { CATALOG_GROUP, catalogModule } from "./catalog.js";
 import { taskToolsModule } from "./task-tools.js";
+import { libraryModule } from "./library.js";
+import { learningModule } from "./learning.js";
+import { mapModule } from "./map.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const OCTOPUS_API = process.env.OCTOPUS_API || "http://host.docker.internal:8585";
 
-// Calls the daemon with the caller's run-scoped key from the SSE handshake, never a server
-// credential, so a leaked key is one run's.
 const callerKey = new AsyncLocalStorage();
 const sessionKeys = new Map();
 
@@ -33,8 +36,6 @@ function keyFromRequest(req) {
   return "";
 }
 
-// The session id travels in a URL and is not a credential: every POST /messages must repeat the
-// handshake's key. The keyless ?catalog=1 probe can list tools but never call one.
 function sameKey(a, b) {
   if (!a || !b) return false;
   const x = Buffer.from(String(a));
@@ -50,8 +51,6 @@ function octopusAuthHeaders() {
   return { "X-API-Key": key };
 }
 
-// "board" is outside the ladder: cross-board tools are granted only by naming them, because writing
-// to the wrong board fails silently.
 const SCOPE_IMPLIES = {
   read: new Set(["read"]),
   write: new Set(["read", "write"]),
@@ -59,19 +58,12 @@ const SCOPE_IMPLIES = {
 
 const CROSS_BOARD_SCOPE = "board";
 
-// "release" is outside the ladder too: the daemon refuses these tools to a run whose grant does not
-// name them, so a scope would only list a tool that fails.
 const RELEASE_SCOPE = "release";
 
-// A grant may name a group inside a list (octopus-api@write+boards+decisions) to get all its tools.
-// The daemon's proxy forwards a list holding read or write unfiltered, so this server enforces it.
-const GROUPS = new Set([BOARDS_GROUP, DECISIONS_GROUP]);
+const GROUPS = new Set([BOARDS_GROUP, DECISIONS_GROUP, ASSISTANT_GROUP, CATALOG_GROUP]);
 
 const EVIDENCE_POLL_MS = Number(process.env.EVIDENCE_POLL_MS || 10000);
 const EVIDENCE_WAIT_MAX_SECONDS = 600;
-// A client that sent no progress token hears nothing until the call returns and cuts a silent call
-// off after about a minute; without a token, return the batch id for evidence_batch_get instead of
-// waiting.
 const EVIDENCE_WAIT_SILENT_SECONDS = Number(process.env.EVIDENCE_WAIT_SILENT_SECONDS || 45);
 const BATCH_FINISHED = new Set(["done", "canceled", "error"]);
 const RUN_PROBLEM = new Set(["fail", "error", "blocked"]);
@@ -90,7 +82,7 @@ async function callApi(method, path, body, { rawBody = false, rawResponse = fals
   const text = await r.text();
   let parsed = text;
   if (!rawResponse) {
-    try { parsed = JSON.parse(text); } catch { /* leave as string */ }
+    try { parsed = JSON.parse(text); } catch { }
   }
   if (!r.ok) {
     throw daemonError(method, path, r.status, parsed);
@@ -113,8 +105,6 @@ function daemonError(method, path, status, parsed) {
   return err;
 }
 
-// Thrown, not returned, so a handler that reshapes the daemon's answer cannot mistake the hold for
-// a result; buildServer turns it into a normal tool result.
 class HeldForConfirmation extends Error {
   constructor(body) {
     super(String(body?.message ?? ""));
@@ -137,8 +127,6 @@ function envBase(projectID, envID) {
   return `/projects/${enc(projectID)}/environments/${enc(envID)}`;
 }
 
-// A run's key holds tasks:write but never projects:write, so proposals with a task must use the
-// /tasks/... route; the project route is only for operator keys.
 function proposalTask(a, ctx) {
   return a.task_id || ctx?.taskId || "";
 }
@@ -147,7 +135,6 @@ function testCasePath(taskID, caseRef) {
   return `/tasks/${enc(taskID)}/test-cases/${enc(caseRef)}`;
 }
 
-// Same limits the daemon enforces on POST /tasks/{id}/questions; change both together.
 
 const ASK_LIMITS = {
   minQuestions: 1,
@@ -156,12 +143,10 @@ const ASK_LIMITS = {
   headerChars: 12,
 };
 
-// Counts code points, not UTF-16 units, to match what the person sees on the chip.
 const chars = (s) => [...s].length;
 
 const isText = (v) => typeof v === "string" && v.trim() !== "";
 
-// Same limit as the daemon's task.MaxObservedRunes; change both together.
 const OBSERVED_MAX = 280;
 
 const NEED_KINDS_TTL_MS = 10 * 60 * 1000;
@@ -306,6 +291,7 @@ function stageTaskSummary(task, projectID, now) {
     status: task.status || "",
     type_id: task.type_id || "",
     project_ids: task.project_ids ?? [],
+    base_branches: task.base_branches ?? {},
     pr_urls: task.pr_urls ?? {},
     merge_shas: task.merge_shas ?? {},
     updated_at: task.updated_at,
@@ -333,7 +319,6 @@ function progressReporter(extra) {
     try {
       await extra.sendNotification({ method: "notifications/progress", params: { progressToken: token, progress, message } });
     } catch {
-      // The client went away or ignores progress; the wait goes on.
     }
   };
 }
@@ -392,7 +377,6 @@ function batchSummary(b, { timedOut = false, skipped = null, cappedAt = null } =
   return out;
 }
 
-// A deploy batch's trigger_ref is "owner/repo@<sha7> · environment" (internal/evidence/service.go).
 async function deployBatchFor(environmentID, sha) {
   const q = new URLSearchParams({
     environment_id: environmentID,
@@ -468,16 +452,18 @@ async function assertStageOnBoard(boardID, stage) {
 }
 
 async function createTaskOnBoard(boardID, args) {
-  const { title, body, project_ids, stage, stage_assignments, tags, type_id } = args;
+  const { title, body, project_ids, base_branches, stage, stage_assignments, tags, type_id, goal_id } = args;
   if (boardID) await assertStageOnBoard(boardID, stage);
   return callApi("POST", "/tasks", {
     title,
     body,
     project_ids,
+    ...(base_branches ? { base_branches } : {}),
     stage,
     stage_assignments,
     tags,
     ...(type_id ? { type_id } : {}),
+    ...(goal_id ? { goal_id } : {}),
     ...(boardID ? { board_id: boardID } : {}),
   });
 }
@@ -530,7 +516,6 @@ function selectEvents(events, { kind, since, limit, event_id } = {}) {
   };
 }
 
-// The model sees an image only under the API's per-image limit; text past the cap is cut.
 const ATTACHMENT_IMAGE_MAX_BYTES = 3_750_000;
 const ATTACHMENT_TEXT_MAX_CHARS = 100_000;
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
@@ -548,8 +533,6 @@ function attachmentKind(a) {
   return { kind: "other", mime };
 }
 
-// Looks the attachment up in the task's own list first, so an id from another task is refused here
-// as it is by the daemon.
 async function readAttachment(taskID, attachmentID) {
   const listed = await callApi("GET", `/tasks/${enc(taskID)}/attachments`);
   const list = Array.isArray(listed) ? listed : (listed?.attachments ?? []);
@@ -582,6 +565,11 @@ const MODULE_DEPS = { callApi, ok, enc };
 const TASK_TOOLS = taskToolsModule(MODULE_DEPS);
 const BOARD_TOOLS = boardsModule(MODULE_DEPS);
 const DECISION_TOOLS = decisionsModule(MODULE_DEPS);
+const ASSISTANT_TOOLS = assistantModule(MODULE_DEPS);
+const CATALOG_TOOLS = catalogModule(MODULE_DEPS);
+const LIBRARY_TOOLS = libraryModule(MODULE_DEPS);
+const MAP_TOOLS = mapModule(MODULE_DEPS);
+const LEARNING_TOOLS = learningModule({ ...MODULE_DEPS, sessionTaskID });
 
 const TOOLS = [
   {
@@ -694,6 +682,11 @@ const TOOLS = [
           items: { type: "string" },
           description: t("tools.task_create.params.project_ids"),
         },
+        base_branches: {
+          type: "object",
+          additionalProperties: { type: "string" },
+          description: t("tools.task_create.params.base_branches"),
+        },
         stage: {
           type: "string",
           description: t("tools.task_create.params.stage"),
@@ -724,6 +717,11 @@ const TOOLS = [
           items: { type: "string" },
           description: t("tools.task_create_on_board.params.project_ids"),
         },
+        base_branches: {
+          type: "object",
+          additionalProperties: { type: "string" },
+          description: t("tools.task_create_on_board.params.base_branches"),
+        },
         stage: {
           type: "string",
           description: t("tools.task_create_on_board.params.stage"),
@@ -735,6 +733,7 @@ const TOOLS = [
         },
         tags: { type: "array", items: { type: "string" } },
         type_id: { type: "string", description: t("tools.task_create_on_board.params.type_id") },
+        goal_id: { type: "string", description: t("tools.task_create_on_board.params.goal_id") },
       },
       required: ["board_id", "title"],
     },
@@ -937,6 +936,11 @@ const TOOLS = [
           additionalProperties: { type: "string" },
         },
         project_ids: { type: "array", items: { type: "string" } },
+        base_branches: {
+          type: "object",
+          additionalProperties: { type: "string" },
+          description: t("tools.task_update.params.base_branches"),
+        },
         tags: { type: "array", items: { type: "string" } },
         status: {
           type: "string",
@@ -1074,8 +1078,6 @@ const TOOLS = [
     },
   },
 
-  // Both act on the handshake's ?task=, never a model-supplied id: the daemon only takes a question
-  // from the asking run.
   {
     scope: "write",
     name: "task_ask",
@@ -1227,6 +1229,12 @@ const TOOLS = [
                 description: t("tools.task_test_case_add.params.cases_covers"),
               },
               priority: { type: "string", enum: ["low", "medium", "high", "critical"] },
+              library_case_id: { type: "string", description: t("tools.task_test_case_add.params.cases_library_case_id") },
+              reuse: {
+                type: "string",
+                enum: ["library", "extend", "new"],
+                description: t("tools.task_test_case_add.params.cases_reuse"),
+              },
             },
             required: ["title"],
           },
@@ -1257,6 +1265,12 @@ const TOOLS = [
         priority: { type: "string", enum: ["low", "medium", "high", "critical"] },
         status: { type: "string", enum: ["pending", "pass", "fail", "blocked", "skipped"] },
         covered: { type: "boolean" },
+        library_case_id: { type: "string", description: t("tools.task_test_case_add.params.cases_library_case_id") },
+        reuse: {
+          type: "string",
+          enum: ["library", "extend", "new"],
+          description: t("tools.task_test_case_add.params.cases_reuse"),
+        },
         position: { type: "integer", description: t("tools.task_test_case_update.params.position") },
       },
       required: ["id", "case"],
@@ -1496,6 +1510,17 @@ const TOOLS = [
       properties: {
         name: { type: "string", description: t("tools.agent_type_create.params.name") },
         template: { type: "string", description: t("tools.agent_type_create.params.template") },
+        description: { type: "string", description: t("tools.agent_type_create.params.description") },
+        valid_stages: {
+          type: "array",
+          items: { type: "string" },
+          description: t("tools.agent_type_create.params.valid_stages"),
+        },
+        skills: {
+          type: "array",
+          items: { type: "string" },
+          description: t("tools.agent_type_create.params.skills"),
+        },
       },
       required: ["name"],
     },
@@ -1670,6 +1695,8 @@ const TOOLS = [
         repo_url: { type: "string", description: t("tools.project_create.params.repo_url") },
         description: { type: "string" },
         default_branch: { type: "string", description: t("tools.project_create.params.default_branch") },
+        default_board_id: { type: "string", description: t("tools.project_create.params.default_board_id") },
+        github_credential_id: { type: "string", description: t("tools.project_create.params.github_credential_id") },
         stage_template: { type: "object", additionalProperties: { type: "string" } },
       },
       required: ["name", "repo_url"],
@@ -1686,6 +1713,7 @@ const TOOLS = [
         name: { type: "string" },
         default_branch: { type: "string" },
         description: { type: "string" },
+        default_board_id: { type: "string", description: t("tools.project_create.params.default_board_id") },
         stage_template: { type: "object", additionalProperties: { type: "string" } },
         release_mode: {
           type: "string",
@@ -1893,6 +1921,11 @@ const TOOLS = [
   ...TASK_TOOLS.tools,
   ...BOARD_TOOLS.tools,
   ...DECISION_TOOLS.tools,
+  ...ASSISTANT_TOOLS.tools,
+  ...CATALOG_TOOLS.tools,
+  ...LIBRARY_TOOLS.tools,
+  ...MAP_TOOLS.tools,
+  ...LEARNING_TOOLS.tools,
 ];
 
 function toolsForScope(scope) {
@@ -2013,8 +2046,6 @@ const HANDLERS = {
   },
 
   board_tasks_list: async ({ board_id }) => {
-    // GET /tasks?board=<unknown> answers [], indistinguishable from an empty board, so validate
-    // first.
     const board = await boardInfo(board_id);
     return ok(await callApi("GET", `/tasks?board=${enc(board.id)}`));
   },
@@ -2055,8 +2086,6 @@ const HANDLERS = {
         }),
       );
     }
-    // Board and stage must change together, or the task lands in a column the destination doesn't
-    // render.
     return ok(await callApi("PATCH", `/tasks/${enc(id)}`, { board_id: board.id, stage: target }));
   },
   subtask_create: async (args) => {
@@ -2107,7 +2136,6 @@ const HANDLERS = {
       ...(turns ? { turns } : {}),
       ...(isText(reason) ? { reason } : {}),
     })),
-  // reply_to is the name the prompts teach; parent_id stays for older prompts.
   task_add_comment: async ({ id, body, reply_to, parent_id, attachment_ids }) =>
     ok(await callApi("POST", `/tasks/${enc(id)}/comments`, {
       attachment_ids: attachment_ids || [],
@@ -2117,8 +2145,6 @@ const HANDLERS = {
   task_add_report: async ({ id, title, body }) =>
     ok(await callApi("POST", `/tasks/${enc(id)}/reports`, { kind: "evidence", title: title || "", body })),
 
-  // The daemon's instruction (end the turn for a blocking question) is what parks the run; it must
-  // come first as plain text.
   task_ask: async (args, ctx) => {
     const taskID = sessionTaskID(ctx, "task_ask");
     const body = askBody(args);
@@ -2209,8 +2235,14 @@ const HANDLERS = {
   },
   agent_type_write_file: async ({ name, path, content }) =>
     ok(await callApi("PUT", `/types/${enc(name)}/files/${path}`, content, { rawBody: true })),
-  agent_type_create: async ({ name, template }) =>
-    ok(await callApi("POST", "/types", template ? { name, template } : { name })),
+  agent_type_create: async ({ name, template, description, valid_stages, skills }) =>
+    ok(await callApi("POST", "/types", {
+      name,
+      ...(template ? { template } : {}),
+      ...(description ? { description } : {}),
+      ...(valid_stages ? { valid_stages } : {}),
+      ...(skills ? { skills } : {}),
+    })),
   agent_type_delete: async ({ name }) =>
     ok(await callApi("DELETE", `/types/${enc(name)}`)),
 
@@ -2297,11 +2329,13 @@ const HANDLERS = {
   ...TASK_TOOLS.handlers,
   ...BOARD_TOOLS.handlers,
   ...DECISION_TOOLS.handlers,
+  ...ASSISTANT_TOOLS.handlers,
+  ...CATALOG_TOOLS.handlers,
+  ...LIBRARY_TOOLS.handlers,
+  ...MAP_TOOLS.handlers,
+  ...LEARNING_TOOLS.handlers,
 };
 
-// Explicit lists may contain scope keywords ("octopus-api@write+boards_list"), parsed the same way
-// in thulu-github and thulu-cloud. A group keyword adds the group's tools and nothing of the
-// ladder.
 function toolsForExplicit(names) {
   const allowed = new Set();
   for (const name of names) {
@@ -2321,8 +2355,6 @@ function toolsForExplicit(names) {
 function buildServer({ scope, allowedTools = null, taskId = "", catalog = false, listOnly = false }) {
   const exposed = allowedTools ? toolsForExplicit(allowedTools) : toolsForScope(scope);
   const exposedNames = new Set(exposed.map((tool) => tool.name));
-  // catalog=1 (internal/mcp/probe.go) widens only tools/list; CallTool still checks exposedNames.
-  // Listing is not granting.
   const listed = catalog ? TOOLS : exposed;
 
   const server = new Server(
@@ -2396,12 +2428,9 @@ function buildServer({ scope, allowedTools = null, taskId = "", catalog = false,
   return server;
 }
 
-// Accept "+" and commas as separators: stale agent images still send "+", which query parsing
-// decodes as a space.
 const TOOL_LIST_SEP = /[\s,+]+/;
 
 const app = express();
-// Never apply express.json globally: SSEServerTransport reads the raw request body.
 const transports = new Map();
 
 app.get("/health", (_req, res) =>
@@ -2434,8 +2463,6 @@ app.get("/sse", async (req, res) => {
     transports.delete(transport.sessionId);
     sessionKeys.delete(transport.sessionId);
   });
-  // ?task= comes from the launcher (images/snippets/mcp-config.sh), never the model; it pins the
-  // board for board-scoped tools.
   const taskId = String(req.query.task ?? "").trim();
   const catalog = String(req.query.catalog ?? "") === "1";
   const server = buildServer({ scope, allowedTools, taskId, catalog, listOnly });
@@ -2470,6 +2497,8 @@ app.listen(PORT, () => {
       release: byScope(RELEASE_SCOPE),
       boards: byScope(BOARDS_GROUP),
       decisions: byScope(DECISIONS_GROUP),
+      assistant: byScope(ASSISTANT_GROUP),
+      catalog: byScope(CATALOG_GROUP),
     }),
   );
   console.log(tLog("log.sse_endpoint"));

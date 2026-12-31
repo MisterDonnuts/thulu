@@ -27,6 +27,8 @@
       "one": "Saved {count} change",
       "other": "Saved {count} changes"
     },
-    "save_failed": "Could not save the retention settings."
-  }
+    "save_failed": "Could not save the retention settings.",
+    "load_failed": "Could not read the retention settings."
+  },
+  "load_failed": "Could not read the health of the daemon."
 }

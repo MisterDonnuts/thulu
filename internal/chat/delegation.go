@@ -9,17 +9,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// A delegated chat's deletions are held as Actions until the delegator confirms with their own
-// session.
-
 const DelegationTTL = 8 * time.Hour
 
 func (c *Chat) Delegated(now time.Time) bool {
 	return c.DelegatedBy != "" && c.DelegatedUntil != nil && now.Before(*c.DelegatedUntil)
 }
 
-// Setting or clearing a delegation cancels its pending actions, so an old request (possibly planted
-// by a poisoned task) cannot become confirmable again.
 func (s *Store) SetDelegation(ctx context.Context, id, by string, until time.Time) error {
 	return s.changeDelegation(ctx, id,
 		`UPDATE chats SET delegated_by = ?, delegated_until = ?, updated_at = ? WHERE id = ?`,
@@ -53,7 +48,6 @@ func (s *Store) changeDelegation(ctx context.Context, id, update string, args ..
 	return tx.Commit()
 }
 
-// Includes lapsed delegations: turning delegation off for the workspace must clear them all.
 func (s *Store) ListDelegated(ctx context.Context, workspaceID string) ([]Chat, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(
 		`SELECT `+chatCols+` FROM chats WHERE workspace_id = ? AND delegated_by <> ''`), workspaceID)
@@ -98,6 +92,8 @@ const (
 	ActionFailed    ActionStatus = "failed"
 	ActionCanceled  ActionStatus = "canceled"
 )
+
+const DecidedAuto = "auto"
 
 var ErrActionDecided error = apperr.Conflict("chat.errors.action_decided")
 
@@ -180,7 +176,12 @@ func (s *Store) ListActions(ctx context.Context, chatID string, status ActionSta
 	return out, rows.Err()
 }
 
-// The status = pending guard makes exactly one caller win, so a held request runs at most once.
+func (s *Store) LastDecision(ctx context.Context, chatID string) (time.Time, error) {
+	var at sql.NullTime
+	err := s.db.QueryRowContext(ctx, s.rb(`SELECT max(decided_at) FROM chat_actions WHERE chat_id = ?`), chatID).Scan(&at)
+	return at.Time, err
+}
+
 func (s *Store) DecideAction(ctx context.Context, chatID, id string, status ActionStatus, by string) (*Action, error) {
 	res, err := s.db.ExecContext(ctx, s.rb(
 		`UPDATE chat_actions SET status = ?, decided_by = ?, decided_at = ?

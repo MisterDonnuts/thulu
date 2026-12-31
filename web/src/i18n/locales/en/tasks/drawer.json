@@ -1,4 +1,5 @@
 {
+  "untitled": "Untitled task",
   "labels": {
     "more_actions": "More actions",
     "close_esc": "Close (Esc)",
@@ -84,6 +85,8 @@
     "change_stage_named": "Stage {stage}, change it",
     "projects": "Projects",
     "branch": "Branch and PR",
+    "base": "Base branch",
+    "change_base": "Change the base branch",
     "blocked_by": "Blocked by",
     "blocks": "Blocks",
     "runs": "Runs",
@@ -146,6 +149,10 @@
     "delete_confirm_title": "Delete attachment?",
     "delete_confirm_message": "\"{file}\" is removed from the task and the file is deleted. Anywhere it is embedded — the body, a comment — will show a broken link.",
     "delete_failed": "Could not delete the attachment"
+  },
+  "base": {
+    "pick_project": "Pick the project",
+    "failed": "Could not change the base branch: {error}"
   },
   "projects": {
     "search_placeholder": "Search or create…",
@@ -280,8 +287,7 @@
     "path_label": "Columns this task goes through",
     "path_step": "{stage}, {agent}",
     "path_lock": "Needs your approval: {label}",
-    "path_skipped": "{stage} is skipped (by {by}): {reason}",
-    "path_skipped_label": "(skipped)"
+    "path_skipped": "{stage} is skipped (by {by}): {reason}"
   },
   "move_failed": "Could not move the task",
   "move_network_error": "Network error, the task did not move",
@@ -323,6 +329,7 @@
     }
   },
   "files": {
+    "drop_here": "Drop the files to attach them to the task",
     "title": "Files",
     "add": "Add files",
     "upload_failed": "Could not upload {file}: {error}",

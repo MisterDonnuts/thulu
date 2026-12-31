@@ -2,7 +2,6 @@ import { t } from "../../i18n";
 import { attrsHTML, esc, type Attrs } from "./dom";
 import { icoSvg } from "./icon";
 
-// Each bucket needs its --tag-<bucket>-bg/-fg pair in tokens.css, for both themes.
 export const CHIP_COLORS = [
   "gray",
   "brown",
@@ -26,7 +25,6 @@ export function chipColor(name: string): TagBucket {
 const HEX = /^#[0-9a-f]{3,8}$/i;
 const BUCKETS = new Set<string>(CHIP_COLORS);
 
-// Only #hex values from data may be written into a style attribute; anything else could inject CSS.
 export function isHexColor(value: string | null | undefined): value is string {
   return !!value && HEX.test(value);
 }
@@ -37,7 +35,7 @@ function isBucket(value: string): value is TagBucket {
 
 export type TagSize = "sm" | "md" | "lg";
 
-export type TagTone = "neutral" | "muted" | "special" | "warn" | "danger";
+export type TagTone = "neutral" | "muted" | "ok" | "special" | "warn" | "danger";
 
 export interface TagLook {
   color?: string;
@@ -101,6 +99,7 @@ export interface TagOptions extends Omit<TagLook, "removable"> {
   icon?: string;
   href?: string;
   button?: boolean;
+  menu?: boolean;
   pressed?: boolean;
   disabled?: boolean;
   removable?: boolean | TagRemove;
@@ -112,14 +111,19 @@ export interface TagOptions extends Omit<TagLook, "removable"> {
 export type TagElement = "a" | "button" | "span";
 
 export function tagElement(
-  opts: Pick<TagOptions, "href" | "button" | "pressed" | "removable">,
+  opts: Pick<TagOptions, "href" | "button" | "menu" | "pressed" | "removable">,
 ): TagElement {
-  const interactive = !!opts.href || !!opts.button || opts.pressed !== undefined;
+  if (opts.menu && opts.href) throw new Error("tag: a link opens no menu"); // i18n-ignore a programming error
+  const interactive = !!opts.href || !!opts.button || !!opts.menu || opts.pressed !== undefined;
   if (interactive && opts.removable) {
     throw new Error("tag: a removable tag cannot be a link or a button"); // i18n-ignore a programming error
   }
   if (opts.href) return "a";
   return interactive ? "button" : "span";
+}
+
+export function tagMenuAttrs(menu: boolean | undefined): Attrs {
+  return menu ? { "aria-haspopup": "menu", "aria-expanded": "false" } : {};
 }
 
 export function tagHTML(label: string, opts: TagOptions = {}): string {
@@ -135,6 +139,7 @@ export function tagHTML(label: string, opts: TagOptions = {}): string {
     "aria-pressed": pressed,
     title: opts.title,
     disabled: el === "button" && opts.disabled ? true : undefined,
+    ...tagMenuAttrs(opts.menu),
   };
   const check = pressed !== undefined ? icoSvg("check", { cls: "tag-check" }) : "";
   const d = tagDot(opts.dot);
@@ -142,7 +147,7 @@ export function tagHTML(label: string, opts: TagOptions = {}): string {
     ? `<span${attrsHTML({ class: d.cls, style: d.style, "aria-hidden": "true" })}></span>`
     : "";
   const icon = opts.icon ? icoSvg(opts.icon) : "";
-  let x = "";
+  let x = opts.menu ? icoSvg("chevron-down", { cls: "tag-caret" }) : "";
   if (opts.removable) {
     const r = opts.removable === true ? {} : opts.removable;
     const xAttrs: Attrs = {

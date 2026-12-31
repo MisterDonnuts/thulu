@@ -35,7 +35,6 @@ func heldGithubTool(route string) string {
 	return ""
 }
 
-// Set only by handleConfirmChatAction; its presence is what lets the held GitHub routes run.
 type confirmedActionKey struct{}
 
 func withConfirmedAction(ctx context.Context, a *chat.Action) context.Context {

@@ -46,16 +46,13 @@ func buildCacheClaim(c CacheClaim) *corev1.PersistentVolumeClaim {
 	return &corev1.PersistentVolumeClaim{
 		ObjectMeta: metav1.ObjectMeta{Name: CacheClaimName, Labels: labels},
 		Spec: corev1.PersistentVolumeClaimSpec{
-			// RWO only works on a single node; multi-node clusters need a ReadWriteMany class or
-			// sandboxes on other nodes wait on attach forever.
 			AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
 			Resources:   corev1.VolumeResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceStorage: size}},
 		},
 	}
 }
 
-// EnsureCacheClaim creates the cache claim and leaves an existing one as is, since a PVC's request can
-// only grow.
+// EnsureCacheClaim creates the cache claim if it is missing.
 func EnsureCacheClaim(ctx context.Context, client kubernetes.Interface, c CacheClaim) error {
 	return ensureClaim(ctx, client, c.Namespace, buildCacheClaim(c), claimErrKeys{
 		create:      "kuberuntime.errors.create_cache_claim",

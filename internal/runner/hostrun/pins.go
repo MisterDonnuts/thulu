@@ -1,7 +1,8 @@
 package hostrun
 
-// Must equal CLAUDE_CODE_VERSION in images/kube-agent/Dockerfile; TestClaudeCodeVersionMatchesImage
-// enforces it.
-const ClaudeCodeVersion = "2.1.280"
+import "github.com/MisterDonnuts/thulu/internal/engine/claudecode"
 
-const ClaudeCodePackage = "@anthropic-ai/claude-code"
+const (
+	ClaudeCodeVersion = claudecode.Version
+	ClaudeCodePackage = claudecode.Package
+)

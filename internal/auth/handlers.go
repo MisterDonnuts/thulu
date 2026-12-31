@@ -49,7 +49,6 @@ func (h *Handler) WithAudit(fn AuditFn) *Handler {
 	return h
 }
 
-// A callback so the host CLI, which imports auth to mint keys, does not link the Prometheus client.
 func (h *Handler) WithEventCounter(fn func(kind, result string)) *Handler {
 	h.eventFn = fn
 	return h
@@ -66,7 +65,6 @@ func (h *Handler) WithSeatLimit(fn func(workspaceID string) int) *Handler {
 	return h
 }
 
-// Fails open on lookup errors so billing limits never lock admins out.
 func (h *Handler) seatCapReached(ctx context.Context, wsID, userID string) bool {
 	if h.seatLimit(wsID) == 0 {
 		return false
@@ -137,12 +135,10 @@ func (h *Handler) handleConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{
-		"has_users":          hasUser,
-		"jwt_configured":     jwtConfigured,
-		"api_key_configured": apiKeyConfigured,
-		"sso_providers":      ssoList,
-		// Clients must read dev_mode, not infer it from jwt_configured/api_key_configured: a
-		// no-login install has both set.
+		"has_users":               hasUser,
+		"jwt_configured":          jwtConfigured,
+		"api_key_configured":      apiKeyConfigured,
+		"sso_providers":           ssoList,
 		"dev_mode":                DevMode(),
 		"dev_session":             DevSession(r.Context()),
 		"api_key_max_ttl_seconds": int64(APIKeyMaxTTL() / time.Second),
@@ -173,15 +169,11 @@ func refreshTokenFromRequest(r *http.Request) (tok string, fromBody, badJSON boo
 	return tok, false, false
 }
 
-// Carries no tokens: returning them for a cookie refresh would let any page script that can call
-// /auth/refresh read them.
 type refreshResponse struct {
 	ExpiresAt time.Time `json:"expires_at"`
 	TokenType string    `json:"token_type"`
 }
 
-// A revoked token presented again is a replay of a rotated token (theft signal): burn the whole
-// family.
 func (h *Handler) rejectBadRefresh(w http.ResponseWriter, r *http.Request, rec *RefreshTokenRecord) bool {
 	switch {
 	case rec.State == RefreshRevoked:
@@ -223,8 +215,6 @@ func (h *Handler) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		apperr.WriteJSON(w, r, http.StatusInternalServerError, apperr.Internal("auth.errors.internal"))
 		return
 	}
-	// Grace for a token another tab just rotated: only this exact token and only while its
-	// successor is live; older replays still burn the family.
 	if rec.State == RefreshRevoked {
 		if tokens := h.grace.successor(r.Context(), h.store, hash); tokens != nil {
 			h.writeRefreshed(w, r, tokens, fromBody)
@@ -242,7 +232,6 @@ func (h *Handler) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Fail closed: an evicted member or a DB error must not refresh into a default role.
 	role, roleErr := h.store.GetMemberRole(r.Context(), wsID, userID)
 	if roleErr != nil || role == "" {
 		logx.Warn(roleErr, "auth.log.refresh_member_role", "user", userID, "workspace", wsID)
@@ -253,8 +242,6 @@ func (h *Handler) handleRefresh(w http.ResponseWriter, r *http.Request) {
 
 	tokens, err := h.rotateTokenPair(r.Context(), user, wsID, role, hash, rec.FamilyID, rec.FamilyStart, clientDevice(r))
 	if errors.Is(err, ErrRefreshAlreadyRotated) {
-		// Another replica rotated it between our lookup and update; refuse without minting a second
-		// successor.
 		apperr.WriteJSON(w, r, http.StatusUnauthorized, apperr.Unauthenticated("auth.errors.refresh_token_invalid"))
 		return
 	}
@@ -331,11 +318,9 @@ func (h *Handler) handleMe(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{
-		"user":         user,
-		"workspace_id": claims.WorkspaceID,
-		"role":         claims.Role,
-		// Must mirror callerIsOperator in the api package. Display only: the server still checks
-		// every write.
+		"user":                    user,
+		"workspace_id":            claims.WorkspaceID,
+		"role":                    claims.Role,
 		"operator":                sessionIsOperator(claims),
 		"api_key_max_ttl_seconds": int64(APIKeyMaxTTL() / time.Second),
 		"identity_providers":      providers,
@@ -435,8 +420,6 @@ func (h *Handler) handleRevokeAllSessions(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// The version bump also killed the caller's access token, so re-issue for this device. Tokens
-	// go in the body only for Authorization-header callers, never cookie sessions.
 	_, cookieSession := bearerCredential(r)
 	resp := map[string]any{"status": "ok"}
 	if user, err := h.store.GetUserByID(r.Context(), claims.UserID); err == nil && user != nil {
@@ -547,8 +530,6 @@ func (h *Handler) isOperatorAdmin(ctx context.Context, userID string) bool {
 	return err == nil && roleAtLeast(role, RoleAdmin)
 }
 
-// Checks the caller's role in the target workspace, not the JWT's. API keys must pass all four
-// checks, or a key could make itself admin anywhere.
 func (h *Handler) requireWorkspaceRole(w http.ResponseWriter, r *http.Request, wsID string,
 	minRole Role, perm Permission) bool {
 	ctx := r.Context()
@@ -623,8 +604,6 @@ func (h *Handler) handleAddMember(w http.ResponseWriter, r *http.Request) {
 		apperr.WriteJSON(w, r, http.StatusBadRequest, apperr.Invalid("auth.errors.member_role_invalid", "role", req.Role))
 		return
 	}
-	// workspaces.owner_id names the only owner: adding an owner is only a hand-over from the `thulu
-	// init` placeholder (owner_handoff.go).
 	if req.Role == RoleOwner {
 		if err := h.callerMayGrantOwner(r, wsID); err != nil {
 			apperr.WriteJSON(w, r, apperr.Status(err), err)
@@ -646,7 +625,6 @@ func (h *Handler) handleAddMember(w http.ResponseWriter, r *http.Request) {
 		h.invite(w, r, wsID, req.Email, req.Role)
 		return
 	}
-	// Add upserts, so an admin could demote the owner through it: the owner's row is fixed.
 	ws, wsErr := h.store.GetWorkspace(r.Context(), wsID)
 	if wsErr != nil || ws == nil {
 		logx.Warn(wsErr, "auth.log.add_member_get_workspace", "workspace", wsID)
@@ -671,7 +649,6 @@ func (h *Handler) handleAddMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	logx.Warn(h.store.deleteInvitationFor(r.Context(), wsID, user.Email), "auth.log.invitation_delete_failed", "workspace", wsID)
-	// Re-adding with another role is a role change: revoke tokens now, as PATCH does.
 	if prevRole != "" && prevRole != req.Role {
 		logx.Warn(h.store.RevokeAllRefreshTokensForUser(r.Context(), user.ID), "auth.log.role_change_revoke_refresh")
 		logx.Warn(h.store.BumpTokenVersion(r.Context(), user.ID), "auth.log.role_change_bump_version")
@@ -710,9 +687,6 @@ func (h *Handler) handleUpdateMemberRole(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Owner changes only via transfer: granting owner here makes an owner workspaces.owner_id
-	// doesn't know, and the owner's own row is fixed. A failed workspace lookup refuses, so a DB
-	// hiccup can't let an admin demote the owner.
 	if req.Role == RoleOwner {
 		apperr.WriteJSON(w, r, http.StatusForbidden, apperr.Forbidden("auth.errors.owner_not_grantable_on_update"))
 		return
@@ -767,8 +741,6 @@ func (h *Handler) handleRemoveMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// RemoveMember must fail before the revokes below: a non-member is not this admin's to sign
-	// out.
 	err := h.store.RemoveMember(r.Context(), wsID, userID)
 	if errors.Is(err, ErrNotAMember) {
 		apperr.WriteJSON(w, r, http.StatusNotFound, err)
@@ -889,8 +861,6 @@ func (h *Handler) handleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// The dev session has no workspace: use ?workspace= or the install's only one. With several and
-// none named, refuse rather than hand a key to an unchosen tenant.
 func (h *Handler) keyCaller(w http.ResponseWriter, r *http.Request) (creatorID, workspaceID string, role Role, ok bool) {
 	ctx := r.Context()
 	if c := ClaimsFromContext(ctx); c != nil {
@@ -949,8 +919,7 @@ func keyManagementDenial(r *http.Request) error {
 	return nil
 }
 
-// nil means a session (bounded by its role). A key with no permissions gets a non-nil empty slice
-// so it can grant nothing.
+// nil means a session, bounded by its role; a key with no permissions must return a non-nil empty slice.
 func callerPermissions(r *http.Request) []Permission {
 	if IsAPIKeyAuthed(r.Context()) {
 		held := APIKeyPermissions(r.Context())
@@ -1024,8 +993,6 @@ func resolveGrant(req createAPIKeyRequest, workspaceID string, callerRole Role, 
 		return KeyGrant{}, apperr.Invalid("auth.errors.permissions_required",
 			"permissions", joinPermissions(AllPermissions()), "presets", strings.Join(PresetNames(), ", "))
 	}
-	// Capping the role alone would let a key holding only keys:write mint one with every permission
-	// its role reaches.
 	if callerPerms != nil {
 		if extra := permissionsBeyond(perms, callerPerms); len(extra) > 0 {
 			return KeyGrant{}, apperr.Forbidden("auth.errors.permissions_beyond_caller", "permissions", joinPermissions(extra))
@@ -1068,8 +1035,6 @@ func (h *Handler) handleRevokeAPIKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !found {
-		// Same 404 for another workspace's key as for a missing one, so ids can't be probed across
-		// workspaces.
 		apperr.WriteJSON(w, r, http.StatusNotFound, apperr.NotFound("auth.errors.api_key_not_found"))
 		return
 	}
@@ -1102,7 +1067,6 @@ type tokenResponse struct {
 	TokenType    string    `json:"token_type"`
 }
 
-// refreshCookieTTL in cookies.go must match.
 const refreshTokenTTL = 7 * 24 * time.Hour
 
 type deviceInfo struct {
@@ -1110,8 +1074,6 @@ type deviceInfo struct {
 	ip string
 }
 
-// Use ClientIP, never X-Forwarded-For directly: only trusted proxies may set it, or clients spoof
-// the session list.
 func clientDevice(r *http.Request) deviceInfo {
 	ua := r.UserAgent()
 	if len(ua) > 255 {

@@ -1,0 +1,89 @@
+.mascot {
+  flex: none;
+  width: 46px;
+  height: 38px;
+}
+.mascot-body {
+  fill: var(--brand-logo);
+}
+.mascot-iris {
+  fill: var(--brand-iris);
+}
+.mascot-pupil {
+  fill: var(--brand-pupil);
+}
+.mascot-eye {
+  transition:
+    transform 0.45s cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 0.25s;
+}
+.mascot-lid {
+  fill: none;
+  stroke: var(--brand-logo);
+  stroke-width: 15;
+  stroke-linecap: round;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.mascot[data-shut] > .mascot-eye {
+  opacity: 0;
+}
+.mascot[data-shut] > .mascot-lid {
+  opacity: 1;
+}
+
+.mascot-btn {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 64px;
+  height: 42px;
+  padding: 0 0 0 3px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: none;
+  cursor: pointer;
+}
+.mascot-btn:hover:not(:disabled),
+.mascot-btn[aria-expanded="true"] {
+  background: var(--color-tint-3);
+}
+.mascot-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.mascot-btn:disabled {
+  cursor: default;
+}
+.mascot-helper {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface-3), var(--fg-2) 24%);
+  box-shadow: 0 0 0 3px var(--surface-3);
+  color: var(--fg);
+  transition:
+    background 0.2s,
+    color 0.2s,
+    opacity 0.2s;
+}
+.mascot-helper[data-state="working"] {
+  background: var(--accent);
+  color: var(--color-text-on-accent);
+}
+.mascot-helper[data-state="away"] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-eye,
+  .mascot-lid,
+  .mascot-helper {
+    transition: none;
+  }
+}

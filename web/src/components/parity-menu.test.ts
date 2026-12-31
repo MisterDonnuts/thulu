@@ -219,6 +219,20 @@ describe("Picker.astro and pickerHTML()", () => {
       },
     },
     {
+      name: "options of two lines with tags and a state",
+      opts: {
+        id: "ax",
+        label: "Agents",
+        active: 0,
+        items: [
+          { value: "dev", label: "Developer", sub: "Writes <code>", tags: ["GitHub", "Browser"] },
+          { value: "qa", label: "QA", tags: ["Browser"], hint: "New chat" },
+          { value: "t1", label: "Login", sub: "Web", badge: { label: "Failed", tone: "danger" } },
+          { value: "t2", label: "Docs", badge: { label: "Waiting" }, tags: [] },
+        ],
+      },
+    },
+    {
       name: "nothing left, with its own empty line",
       opts: { id: "ag", label: "Agents", items: [], empty: "No agent fits this stage" },
     },

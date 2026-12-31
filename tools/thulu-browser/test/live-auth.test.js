@@ -34,7 +34,8 @@ describe("FrameGate", () => {
       await new Promise((r) => setTimeout(r, 10));
     }
     await new Promise((r) => setTimeout(r, 400));
-    assert.ok(sent.length <= 3, `got ${sent.length}`);
+    const gaps = sent.slice(1).map((s, i) => s.at - sent[i].at);
+    assert.ok(gaps.length > 0 && gaps.every((g) => g >= 245), `gaps in ms: ${gaps}`);
     assert.equal(sent.at(-1).f, 19, "the last frame arrives");
     gate.stop();
   });
@@ -78,6 +79,29 @@ describe("GET /live on a shared server", { skip: noBrowser }, () => {
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(other.events.some((e) => e.event === "frame" || e.event === "snapshot"), false);
     other.close();
+    await call(a, "browser_close_session", { session_id: id });
+    await a.close();
+  });
+});
+
+describe("what the person does on the browser they watch", { skip: noBrowser }, () => {
+  let srv;
+  before(async () => { srv = await startServer({}); });
+  after(() => srv?.child.kill("SIGKILL"));
+  const post = async (act, key, body) => {
+    const r = await fetch(`${srv.base}/live/${act}`, { method: "POST", headers: { "Content-Type": "application/json", ...(key ? { "X-API-Key": key } : {}) }, body: JSON.stringify(body) });
+    return { status: r.status, body: await r.json() };
+  };
+
+  test("only the browser of the key is touched, and an answer nobody waits for is refused", async () => {
+    assert.equal((await post("point", "", { x: 1, y: 1 })).status, 401);
+    assert.equal((await post("point", "oct_hand", { x: 1, y: 1 })).status, 409, "no browser yet");
+    const a = await connect(srv.base, "oct_hand");
+    const id = sessionIdOf(await call(a, "browser_new_session", { viewport_width: 400, viewport_height: 300 }));
+    assert.deepEqual(await post("point", "oct_hand", { x: 10, y: 10 }), { status: 200, body: { element: null } });
+    assert.equal((await post("point", "oct_hand", { x: "a" })).status, 400);
+    assert.equal((await post("answer", "oct_hand", { pick: "e1" })).status, 409);
+    assert.equal((await post("point", "oct_other", { x: 10, y: 10 })).status, 409);
     await call(a, "browser_close_session", { session_id: id });
     await a.close();
   });

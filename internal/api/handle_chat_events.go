@@ -11,9 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// SSE is notification only: no replay or Last-Event-ID, the bus drops events for lagging
-// subscribers, and clients refetch over REST on every (re)connect. The bus is in-memory, so events
-// don't cross API replicas.
 func (s *Server) handleChatEvents(w http.ResponseWriter, r *http.Request) {
 	if s.chatBus == nil {
 		writeErrKey(w, r, http.StatusServiceUnavailable, "api.chats.errors.not_configured")
@@ -32,8 +29,6 @@ func (s *Server) handleChatEvents(w http.ResponseWriter, r *http.Request) {
 
 	setSSEHeaders(w)
 	w.WriteHeader(http.StatusOK)
-	// Write immediately so EventSource fires onopen and the client resyncs without waiting for an
-	// event.
 	if _, err := fmt.Fprint(w, ": connected\n\n"); err != nil { //i18n:ignore SSE protocol
 		return
 	}

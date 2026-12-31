@@ -15,7 +15,6 @@ RUN echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
 
 ARG NPM_CONFIG_FETCH_RETRIES=5
 ARG NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=120000
-# Node 22's bundled npm vendors a `tar` with a critical advisory.
 ARG NPM_VERSION=11.20.0
 ARG TINI_VERSION=0.19.0
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -38,7 +37,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && npm cache clean --force \
  && rm -rf /root/.npm /tmp/*
 
-# TARGETARCH is empty under the legacy builder; dpkg names the same arch.
 ARG MISE_VERSION=2026.10.3
 ARG MISE_SHA256_AMD64=8d48bc510b7d844fad0bc7156c0855c2a1e7230c51e498a7f6b63b021f8b57c5
 ARG MISE_SHA256_ARM64=357260e28904569a6e7124d33b65cef6d043846c07bb8f4906ddf22cc353d61d
@@ -55,8 +53,6 @@ RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" \
  && chmod 0755 /usr/local/bin/mise \
  && mise --version
 
-# /etc/profile resets PATH in `bash -lc`, so this hook must put the mise shims first.
-# Keep in sync with images/runtime.
 RUN printf '%s\n' \
       '# Thulu: the workspace dependency cache (internal/sandbox/cache.go).' \
       'if [ -n "${OCTOPUS_CACHE_DIR:-}" ] && [ -d "$OCTOPUS_CACHE_DIR" ]; then' \
@@ -91,10 +87,6 @@ WORKDIR /workspace
 
 EXPOSE 8587
 
-# Numeric uid so PSA can verify runAsNonRoot; must match the agent pod's fsGroup
-# (internal/sandbox/kube.go).
 USER 1000:1000
 
-# tini reaps children of killed commands, which the exec agent does not; -g sends SIGTERM to the
-# whole group. No -s: tini is PID 1.
 ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/bin/sandbox-execagent"]

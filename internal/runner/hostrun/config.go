@@ -16,50 +16,35 @@ import (
 )
 
 type Config struct {
-	DaemonURL   string            `json:"daemon_url"`
-	RunnerID    string            `json:"runner_id"`
-	WorkspaceID string            `json:"workspace_id"`
-	Name        string            `json:"name"`
-	Credential  string            `json:"credential"`
-	Projects    map[string]string `json:"projects"`
-	// Folders the person allows the runner to work in. Projects created in the dashboard must sit
-	// inside one; empty means only the folders mapped in Projects.
-	Roots          []string            `json:"roots,omitempty"`
-	ProjectFiles   map[string][]string `json:"project_files,omitempty"`
-	WorkDir        string              `json:"work_dir,omitempty"`
-	LocalMCPConfig string              `json:"local_mcp_config,omitempty"`
-	// How much of the machine's own tooling an agent gets: LocalToolsThulu (the default),
-	// LocalToolsSelected or LocalToolsAll. Decided on the machine only; the daemon shows it.
-	LocalTools string `json:"local_tools,omitempty"`
-	// What LocalToolsSelected adds: servers defined in LocalMCPConfig, and claude.ai connectors by
-	// the name claude shows ("claude.ai Slack"). Empty means every server in LocalMCPConfig.
-	LocalMCP        []string          `json:"local_mcp,omitempty"`
-	AllowedTools    []string          `json:"allowed_tools,omitempty"`
-	ServiceEnv      map[string]string `json:"service_env,omitempty"`
-	UserSettings    bool              `json:"user_settings,omitempty"`
-	Bash            string            `json:"bash,omitempty"`
-	Concurrency     int               `json:"concurrency,omitempty"`
-	ChatConcurrency int               `json:"chat_concurrency,omitempty"`
-	KeepRuns        bool              `json:"keep_runs,omitempty"`
-	Entrypoint      string            `json:"entrypoint,omitempty"`
+	DaemonURL       string              `json:"daemon_url"`
+	RunnerID        string              `json:"runner_id"`
+	WorkspaceID     string              `json:"workspace_id"`
+	Name            string              `json:"name"`
+	Credential      string              `json:"credential"`
+	Projects        map[string]string   `json:"projects"`
+	Roots           []string            `json:"roots,omitempty"`
+	ProjectFiles    map[string][]string `json:"project_files,omitempty"`
+	WorkDir         string              `json:"work_dir,omitempty"`
+	LocalMCPConfig  string              `json:"local_mcp_config,omitempty"`
+	LocalTools      string              `json:"local_tools,omitempty"`
+	LocalMCP        []string            `json:"local_mcp,omitempty"`
+	AllowedTools    []string            `json:"allowed_tools,omitempty"`
+	ServiceEnv      map[string]string   `json:"service_env,omitempty"`
+	UserSettings    bool                `json:"user_settings,omitempty"`
+	Bash            string              `json:"bash,omitempty"`
+	Concurrency     int                 `json:"concurrency,omitempty"`
+	ChatConcurrency int                 `json:"chat_concurrency,omitempty"`
+	KeepRuns        bool                `json:"keep_runs,omitempty"`
+	Entrypoint      string              `json:"entrypoint,omitempty"`
 
-	// Memory, in MB (memory.go). 0 takes the default; a negative value turns the check off.
-	// The most a run (the agent CLI and everything it starts) may take; DefaultRunMemoryLimitMB.
 	RunMemoryLimitMB     int            `json:"run_memory_limit_mb,omitempty"`
 	ProjectMemoryLimitMB map[string]int `json:"project_memory_limit_mb,omitempty"`
 	MinFreeMemoryMB      int            `json:"min_free_memory_mb,omitempty"`
 	MachineMemoryFloorMB int            `json:"machine_memory_floor_mb,omitempty"`
-	// A worktree's build cache (.angular/cache, .next/cache, node_modules/.cache) over this many MB
-	// goes when a run ends; DefaultBuildCacheMaxMB. Negative keeps every cache.
-	BuildCacheMaxMB int `json:"build_cache_max_mb,omitempty"`
-	// Disk, in MB (diskguard.go), free on the work folder's disk. 0 takes the default; a negative
-	// value turns the check off. Under min_free_disk_mb the runner claims no new run and trims build
-	// caches even while a build writes them; DefaultMinFreeDiskMB.
-	MinFreeDiskMB      int `json:"min_free_disk_mb,omitempty"`
-	MachineDiskFloorMB int `json:"machine_disk_floor_mb,omitempty"`
+	BuildCacheMaxMB      int            `json:"build_cache_max_mb,omitempty"`
+	MinFreeDiskMB        int            `json:"min_free_disk_mb,omitempty"`
+	MachineDiskFloorMB   int            `json:"machine_disk_floor_mb,omitempty"`
 
-	// Where it was read from, so a running runner picks up `thulu add` and `thulu runner allow`
-	// without a restart. mu guards Roots and Projects, which Reload swaps while jobs read them.
 	path string
 	mu   sync.RWMutex
 }
@@ -111,8 +96,6 @@ func LoadConfig(path string) (*Config, error) {
 	return &c, nil
 }
 
-// Reload takes the allowed folders and the mapped projects from the file again; the rest of the
-// config (credential, daemon, limits) stays as the runner started with it.
 func (c *Config) Reload() error {
 	if c.path == "" {
 		return nil
@@ -133,8 +116,6 @@ func (c *Config) folders() (roots []string, projects map[string]string) {
 	return slices.Clone(c.Roots), maps.Clone(c.Projects)
 }
 
-// 0600 and through a temp file: the file holds the runner's credential, and a crash must not leave
-// half of it.
 func (c *Config) Save(path string) error {
 	b, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {

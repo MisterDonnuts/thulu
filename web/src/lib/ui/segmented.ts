@@ -1,3 +1,4 @@
+import { countHTML, type CountLook, type CountTone } from "./count";
 import { attrsHTML, esc, type Attrs } from "./dom";
 import { icoSvg } from "./icon";
 
@@ -9,6 +10,8 @@ export interface SegmentedOption {
   value: string;
   label: string;
   icon?: string;
+  count?: number | string;
+  countTone?: CountTone;
   disabled?: boolean;
   attrs?: Attrs;
   inputAttrs?: Attrs;
@@ -52,6 +55,10 @@ export function segmentedLabelClasses(iconOnly?: boolean): string {
   return iconOnly ? "segmented-label visually-hidden" : "segmented-label";
 }
 
+export function segmentedCount(tone?: CountTone): CountLook {
+  return { pill: true, size: "sm", tone };
+}
+
 export interface SegmentedOptions extends SegmentedLook {
   label?: string;
   labelledBy?: string;
@@ -61,8 +68,6 @@ export interface SegmentedOptions extends SegmentedLook {
   attrs?: Attrs;
 }
 
-// With no matching value nothing is checked, so an unknown stored value is not saved back as
-// another.
 export function segmentedHTML(
   name: string,
   options: SegmentedOption[],
@@ -96,7 +101,9 @@ export function segmentedHTML(
       return (
         `<label${attrsHTML(label)}${attrsHTML(opt.attrs)}>` +
         `<input${attrsHTML(input)}${attrsHTML(opt.inputAttrs)}>${glyph}` +
-        `<span class="${segmentedLabelClasses(o.iconOnly)}">${esc(opt.label)}</span></label>`
+        `<span class="${segmentedLabelClasses(o.iconOnly)}">${esc(opt.label)}</span>` +
+        (opt.count === undefined ? "" : countHTML(opt.count, segmentedCount(opt.countTone))) +
+        `</label>`
       );
     })
     .join("");

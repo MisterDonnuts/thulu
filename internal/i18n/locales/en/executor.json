@@ -1,0 +1,40 @@
+{
+  "errors": {
+    "unknown_kind": "{kind} is not a way to make the clicks: use same, model or decision",
+    "unknown_provider": "{provider} is not a decision model Thulu knows",
+    "engine_required": "choose the engine whose model makes the clicks",
+    "unknown_engine": "{engine} is not an engine Thulu knows",
+    "model_required": "choose the model that makes the clicks",
+    "model_invalid": "that model name is not valid",
+    "profile_gone": "the credential the executor used is no longer there: choose another one",
+    "no_default_profile": "{engine} has no default credential in this workspace: add one in AI engines",
+    "engine_cannot_answer": "{engine} can only be an executor with an API key",
+    "machine_of_another": "this login lives on a machine, and only a tester that runs there can use it",
+    "only_as_own": "this credential only works as executor for a tester that uses it too",
+    "not_on_machine": "the tester runs on a machine, and a workspace subscription cannot travel to it: use an API key or the machine's own login",
+    "questions_unreadable": "the questions for the executor could not be read",
+    "host_offline": "the executor is not running beside the tester",
+    "timeout": "the executor did not answer in time",
+    "cli_failed": "{model} failed: {message}",
+    "model_refused": "{model} answered with status {status}: {message}",
+    "model_failed": "{model} could not be reached",
+    "models_status": "the provider answered {status} when asked for its models",
+    "tester_clicks": "in this run the tester makes the clicks",
+    "turn_ended": "the agent's turn already ended, so the executor stops here: send the chat a message to go on",
+    "read_body": "couldn't read the request",
+    "too_large": "the request for the executor is larger than 1 MB",
+    "answer_late": "nobody waits for that answer any more",
+    "only_from_start": "this subscription can only be chosen when the test starts: pick it in the next one",
+    "recording_closed": "this recording already ended",
+    "run_only": "only an agent's run can ask an executor",
+    "not_tester": "this agent is not a tester and records no test here, so it makes its clicks itself"
+  },
+  "labels": {
+    "same": "the tester"
+  },
+  "log": {
+    "unusable": "executor of run {run} cannot be used",
+    "models_failed": "could not list the models of profile {profile}",
+    "save_failed": "couldn't keep the executor's answer in the log of {run}"
+  }
+}

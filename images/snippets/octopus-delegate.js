@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// internal/usage parses `octopus-delegate: id=(dlg_[0-9a-f]+)` from stderr: keep idLine stable.
-// READ_VIA=cli runs `claude -p` here because a subscription token only works through Claude Code.
 
 "use strict";
 
@@ -8,10 +6,10 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const MAX_PAYLOAD = 1024 * 1024; // the daemon endpoint's request limit
-const TIMEOUT_MS = 150 * 1000; // above the daemon's worker timeout
-const MAX_FAILURES = 3; // keep in sync with token-optimizer-hook.js
-const MAX_FILES = 200; // internal/tokenopt.MaxFiles
+const MAX_PAYLOAD = 1024 * 1024;
+const TIMEOUT_MS = 150 * 1000;
+const MAX_FAILURES = 3;
+const MAX_FILES = 200;
 const BOOKKEEPING_TIMEOUT_MS = 30 * 1000;
 
 const USAGE = `usage:
@@ -53,7 +51,6 @@ function bumpFailures(env) {
     fs.mkdirSync(stateDir(env), { recursive: true });
     fs.writeFileSync(failuresFile(env), `${n}\n`);
   } catch {
-    // The counter is best-effort; never fail the call over it.
   }
   return n;
 }
@@ -62,7 +59,6 @@ function resetFailures(env) {
   try {
     fs.rmSync(failuresFile(env), { force: true });
   } catch {
-    // Best-effort, as above.
   }
 }
 
@@ -200,7 +196,6 @@ async function viaDaemon(body, env) {
   return data;
 }
 
-// Must match internal/tokenopt.UserMessage byte for byte.
 function userMessage(body) {
   const attr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   let m = "";
@@ -210,8 +205,6 @@ function userMessage(body) {
   return m + `Question: ${body.question}`;
 }
 
-// --setting-sources "" keeps the run's hook settings out; --no-session-persistence because the
-// adapter saves the newest transcript as the run's session.
 function claudeArgs(model, systemPrompt) {
   return [
     "-p",
@@ -227,8 +220,6 @@ function claudeArgs(model, systemPrompt) {
   ];
 }
 
-// Claude Code prefers an API key over CLAUDE_CODE_OAUTH_TOKEN, and treats a set-but-empty
-// credential var as present: both are dropped when the worker token is used.
 function workerEnv(env, maxOutputTokens) {
   const token = env.OCTOPUS_TOKEN_OPTIMIZER_WORKER_OAUTH_TOKEN || "";
   const out = { ...env };
@@ -243,7 +234,6 @@ function workerEnv(env, maxOutputTokens) {
   return out;
 }
 
-// Empty cwd so the repo's CLAUDE.md and git status never reach the worker.
 function runClaude(args, message, env, timeout) {
   const { spawn } = require("child_process");
   const cwd = fs.mkdtempSync(path.join(env.TMPDIR || os.tmpdir(), "octopus-delegate-"));
@@ -279,7 +269,6 @@ function runClaude(args, message, env, timeout) {
     });
     child.on("exit", (code, signal) => {
       exitCode = code === null ? 128 + (signal === "SIGKILL" ? 9 : 15) : code;
-      // A grandchild can hold the pipes open past exit; after a grace the exit code counts.
       grace = setTimeout(() => {
         child.stdout.destroy();
         child.stderr.destroy();
@@ -292,8 +281,6 @@ function runClaude(args, message, env, timeout) {
   });
 }
 
-// The run has no worker token; claude must not start from here either, or it would log in with
-// whatever the agent's shell has.
 const NO_HOST = "none";
 
 function viaHost(socket, request) {

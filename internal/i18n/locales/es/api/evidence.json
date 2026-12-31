@@ -1,4 +1,9 @@
 {
+  "audit": {
+    "account_created": "creó la cuenta de prueba {name}",
+    "account_updated": "cambió la cuenta de prueba {name}",
+    "account_deleted": "borró la cuenta de prueba {name}"
+  },
   "comments": {
     "collection_failed_again": "{collection} volvió a fallar en {env}: {failed} de {total} casos.\n\n{cases}\n\nTanda {batch}."
   },
@@ -16,6 +21,7 @@
     "forbidden_sandbox_no_record": "no se ofrece grabar en un Sandbox: grabá en un entorno con URL",
     "forbidden_sandbox_unavailable": "esta instancia no puede correr sandboxes",
     "forbidden_viewer": "los viewers pueden mirar pero no cambiar nada",
+    "live_too_large": "la imagen en vivo es demasiado grande",
     "no_agent": "ningún agente de este espacio de trabajo tiene la etapa de chat, que hace falta para grabar; sumala a uno en Agentes",
     "no_auth_store": "esta instancia no tiene keys",
     "project_not_found": "no existe el proyecto {id}",
@@ -33,7 +39,8 @@
     "person_decide": "decidir qué entra a la biblioteca de pruebas",
     "person_delete_collection": "borrar una colección",
     "person_feature": "aceptar una funcionalidad o marcarla crítica",
-    "person_safe_for_prod": "marcar un caso como seguro para producción"
+    "person_safe_for_prod": "marcar un caso como seguro para producción",
+    "person_flow": "aprobar o descartar un flujo compartido"
   },
   "log": {
     "alert_failed": "abrir o actualizar la tarea de fallo de la tanda {batch}",
@@ -46,7 +53,9 @@
     "sandbox_fetch_failed": "fetch de la rama {branch} del proyecto {project} para una tanda en Sandbox; se usa lo que tiene el clon",
     "sandbox_list_failed": "listar los sandboxes de evidencia",
     "sandbox_stop_failed": "borrar el sandbox de evidencia {owner}",
-    "stop_failed": "borrar el runner de evidencia {runner}"
+    "stop_failed": "borrar el runner de evidencia {runner}",
+    "induce_flows_failed": "falló proponer flujos para el proyecto {project}",
+    "record_map_failed": "falló registrar el mapa de la corrida {run}"
   },
   "reasons": {
     "deadline": "la tanda superó su tiempo límite",

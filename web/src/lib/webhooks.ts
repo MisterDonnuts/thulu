@@ -1,6 +1,9 @@
 import { t } from "../i18n";
-import { fmtDate, fmtMs } from "./time";
-import { tableHTML, type TableColumn } from "./ui";
+import { fmtMs } from "./time";
+import { badgeHTML, type BadgeTone } from "./ui/badge";
+import { buttonHTML } from "./ui/button";
+import { esc } from "./ui/dom";
+import type { LogEntry } from "./ui/log";
 
 export function eventDescription(event: string): string {
   switch (event) {
@@ -63,13 +66,14 @@ export interface Delivery {
   error?: string;
   delivered: boolean;
   created_at: string;
-  // Older daemons omit it: fall back on `delivered`.
   state?: "delivered" | "retrying" | "retried" | "failed";
   retryable?: boolean;
 }
 
+const stateOf = (d: Delivery) => d.state ?? (d.delivered ? "delivered" : "failed");
+
 export function deliveryState(d: Delivery): string {
-  switch (d.state ?? (d.delivered ? "delivered" : "failed")) {
+  switch (stateOf(d)) {
     case "delivered":
       return t("lib.webhooks.deliveries.state_delivered");
     case "retrying":
@@ -81,8 +85,6 @@ export function deliveryState(d: Delivery): string {
   }
 }
 
-// Retrying while automatic retries still run sends the event twice. Older daemons omit
-// `retryable`: fall back to any failed attempt.
 export function canRetryDelivery(d: Delivery): boolean {
   return d.retryable ?? !d.delivered;
 }
@@ -97,45 +99,36 @@ export function deliveryResult(d: Delivery): string {
   return t("lib.webhooks.deliveries.no_response");
 }
 
-export function deliveryColumns(): TableColumn[] {
-  return [
-    { label: t("settings.webhooks.deliveries.when"), width: "shrink" },
-    { label: t("settings.webhooks.deliveries.event"), width: "shrink", mono: true },
-    { label: t("settings.webhooks.deliveries.attempt"), width: "shrink", num: true },
-    { label: t("settings.webhooks.deliveries.result"), width: "fill" },
-    { label: t("settings.webhooks.deliveries.state"), width: "shrink" },
-    { label: t("settings.webhooks.deliveries.duration"), width: "shrink", num: true },
-    { label: t("settings.webhooks.deliveries.actions"), width: "shrink", hideLabel: true },
-  ];
-}
+const STATE_TONE: Record<NonNullable<Delivery["state"]>, BadgeTone> = {
+  delivered: "ok",
+  retrying: "warn",
+  retried: "neutral",
+  failed: "danger",
+};
 
-export function deliveriesTableHTML(list: Delivery[]): string {
-  return tableHTML(
-    deliveryColumns(),
-    list.map((d) => ({
-      cells: [
-        fmtDate(d.created_at),
-        d.event,
-        d.attempt,
-        deliveryResult(d),
-        deliveryState(d),
-        fmtMs(d.duration_ms),
-        canRetryDelivery(d)
-          ? {
-              actions: [
-                {
-                  label: t("settings.webhooks.deliveries.retry"),
-                  cls: "wh-retry-btn",
-                  attrs: { "data-id": d.id },
-                },
-              ],
-            }
-          : "",
-      ],
-      tone: d.delivered ? undefined : "danger",
-    })),
-    { compact: true },
-  );
+export function deliveryEntry(d: Delivery): LogEntry {
+  const state = stateOf(d);
+  return {
+    key: d.id,
+    at: d.created_at,
+    title: d.event,
+    titleHTML: `<span class="mono">${esc(d.event)}</span>`,
+    badgeHTML: badgeHTML(deliveryState(d), STATE_TONE[state]),
+    detail: [
+      deliveryResult(d),
+      t("lib.webhooks.deliveries.attempt", { number: d.attempt }),
+      fmtMs(d.duration_ms),
+    ].join(" · "),
+    actionsHTML: canRetryDelivery(d)
+      ? buttonHTML({
+          label: t("settings.webhooks.deliveries.retry"),
+          size: "sm",
+          cls: "wh-retry-btn",
+          attrs: { "data-id": d.id },
+        })
+      : undefined,
+    same: JSON.stringify([d.event, state, d.status_code, d.error]),
+  };
 }
 
 export function validateWebhookForm(url: string, events: string[]): string | null {
@@ -149,8 +142,6 @@ export function validateWebhookForm(url: string, events: string[]): string | nul
   return null;
 }
 
-// Legacy endpoints sign with HMAC keyed by hex(sha256(secret)), not the secret shown, so
-// receivers following the docs cannot verify them; only rotating fixes it.
 export const LEGACY_SIGNING_TITLE = t("lib.webhooks.legacy.title");
 
 export function legacySigningNote(count: number): string | null {

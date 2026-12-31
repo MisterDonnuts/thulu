@@ -35,8 +35,6 @@
     "storage": "{used} of {limit}"
   },
   "cap": {
-    "none": "No extra hours: when the included hours run out, new runs wait for next month.",
-    "now": "Up to {cap} of extra hours a month ({hours} h at $0.05).",
     "out_of_range": "Enter an amount in dollars from 0 to {max}."
   }
 }

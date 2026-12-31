@@ -7,7 +7,6 @@ interface ShotBinding {
   at: number;
 }
 
-// The page's markup is new on every showing of /tests/, so the binding is per element.
 const bound = new WeakMap<HTMLElement, ShotBinding>();
 
 function el<T extends HTMLElement>(id: string): T | null {

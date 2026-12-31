@@ -28,7 +28,6 @@ const (
 
 	SaaSDefaultMaxRunMinutesCeiling = 240
 
-	// A run's API key lives 24 hours; a run allowed longer would lose its key midway.
 	MaxRunMinutesCeiling = 24 * 60
 
 	DefaultMaxQueueMinutes = 120

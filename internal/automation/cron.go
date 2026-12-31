@@ -25,8 +25,6 @@ type Schedule struct {
 
 func (s *Schedule) Location() *time.Location { return s.loc }
 
-// Bounds Next so an unsatisfiable expression (Feb 30) errors instead of spinning; four years covers
-// the leap-year cycle.
 const maxSearchDays = 366 * 4
 
 func ParseCron(expr, tz string) (*Schedule, error) {
@@ -100,7 +98,6 @@ func expandShorthand(raw string) (string, bool) {
 	return "", false
 }
 
-// One-minute floor: the scheduler ticks every 10s and cannot honor shorter intervals.
 func parseEvery(raw string) (time.Duration, error) {
 	rest, ok := strings.CutPrefix(raw, "@every ")
 	if !ok {
@@ -183,7 +180,6 @@ func parseRange(part string, minVal, maxVal int, names map[string]int) (uint64, 
 		}
 		lo, hi = v, v
 		if step > 1 {
-			// "5/15" means from 5 to the end of the field, every 15, matching Vixie cron.
 			hi = maxVal
 		}
 	}
@@ -211,11 +207,6 @@ func parseValue(s string, names map[string]int) (int, error) {
 	return v, nil
 }
 
-// Every advance is computed from the current instant, never rebuilt from wall-clock fields: on DST
-// fall-back time.Date resolves the repeated hour to its first occurrence and the walk loops
-// forever.
-// Spring forward: a match inside the skipped hour does not fire that day, as in cron and Kubernetes
-// CronJob.
 func (s *Schedule) Next(after time.Time) (time.Time, error) {
 	if s.every > 0 {
 		return after.Add(s.every), nil
@@ -237,8 +228,6 @@ func (s *Schedule) Next(after time.Time) (time.Time, error) {
 	return time.Time{}, apperr.Invalid("automation.errors.cron_no_firing", "expr", s.expr, "days", maxSearchDays)
 }
 
-// Guards zones that change clocks at midnight: if the constructed instant is not after t, step an
-// hour so the walk cannot stall.
 func nextMidnight(t time.Time, loc *time.Location) time.Time {
 	y, m, d := t.Date()
 	next := time.Date(y, m, d, 0, 0, 0, 0, loc).AddDate(0, 0, 1)
@@ -248,7 +237,6 @@ func nextMidnight(t time.Time, loc *time.Location) time.Time {
 	return next
 }
 
-// Vixie cron rule: with both day fields restricted, either one matching is enough.
 func (s *Schedule) matchDay(t time.Time) bool {
 	if s.month&(1<<uint(int(t.Month()))) == 0 {
 		return false

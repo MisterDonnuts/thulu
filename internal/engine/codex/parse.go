@@ -12,19 +12,15 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/engine"
 )
 
-// codex prints no result frame; one EventResult is synthesized at EOF. An "error" item is often a
-// non-fatal warning and does not fail the run.
-
 type codexEvent struct {
-	Type     string      `json:"type"`
-	ThreadID string      `json:"thread_id"`
-	Model    string      `json:"model"`
-	Item     *codexItem  `json:"item"`
-	Usage    *codexUsage `json:"usage"`
-	// A string on older frames, {"message":…} on turn.failed; a fixed type would drop one of them.
-	Error   json.RawMessage `json:"error"`
-	Message string          `json:"message"`
-	Mode    string          `json:"mode"`
+	Type     string          `json:"type"`
+	ThreadID string          `json:"thread_id"`
+	Model    string          `json:"model"`
+	Item     *codexItem      `json:"item"`
+	Usage    *codexUsage     `json:"usage"`
+	Error    json.RawMessage `json:"error"`
+	Message  string          `json:"message"`
+	Mode     string          `json:"mode"`
 }
 
 func (ev *codexEvent) errorText() string {
@@ -66,11 +62,9 @@ type codexParser struct {
 	lastText  string
 	errText   string
 	total     engine.Usage
-	// A later turn.completed clears failed: codex reports recoverable trouble (a reconnected
-	// stream) as an error, then finishes the turn.
-	failed   bool
-	turnOpen bool
-	saw      bool
+	failed    bool
+	turnOpen  bool
+	saw       bool
 }
 
 func parseStream(r io.Reader) iter.Seq[engine.Event] {
@@ -213,8 +207,6 @@ func (p *codexParser) handleItem(item *codexItem, yield func(engine.Event) bool)
 	return true
 }
 
-// OpenAI counts cached tokens inside input_tokens; engine.Usage excludes them, so subtract to avoid
-// double-counting in PromptSize and pricing.
 func turnUsage(u *codexUsage) *engine.Usage {
 	if u == nil {
 		return nil

@@ -43,6 +43,7 @@ type TurnResult struct {
 	IsError     bool
 	Tools       []chat.ToolCall
 	Effects     []chat.Effect
+	Unfinished  []string
 
 	Model         string
 	OutputTokens  int64
@@ -55,6 +56,8 @@ type TurnResult struct {
 }
 
 const maxToolHint = 120
+
+const maxCommandHint = 300
 
 const maxTurnTools = 50
 
@@ -85,22 +88,20 @@ type Manager struct {
 	workspaceLimit func(workspaceID string) int
 	admit          func(ctx context.Context, workspaceID string) error
 
-	keys RunKeyMinter
+	keys             RunKeyMinter
+	assistantRoleCap func(ctx context.Context, workspaceID string) auth.Role
 
-	// Re-reads the delegation under the chat's lifecycle lock, so a turn that loaded the chat
-	// earlier cannot mint a delegated key after EndDelegation revoked them.
 	chats ChatReader
 
 	chatMu    syncx.KeyedMutex
 	turns     sync.Map
 	cancels   sync.Map
+	clocks    sync.Map
 	live      liveTurns
 	keyMu     sync.Mutex
 	keyByID   map[string]string
 	rawByChat map[string]string
 
-	// Counts per-workspace containers admitted but not yet live, so a burst of acquires cannot all
-	// pass the cap check against the same free slot. Guarded by capMu.
 	capMu   sync.Mutex
 	pending map[string]int
 
@@ -112,7 +113,6 @@ const orphanSweepInterval = 5 * time.Minute
 type RunKeyMinter interface {
 	MintRunKey(ctx context.Context, scope auth.RunScope, workspaceID string, ttl time.Duration) (rawKey, keyID string, err error)
 	RevokeAPIKey(ctx context.Context, keyID string) error
-	// Must also revoke keys minted before a daemon restart, which keyByID no longer knows.
 	RevokeChatRunKeys(ctx context.Context, chatID string) error
 }
 
@@ -169,8 +169,6 @@ func NewManager(store *Store, sett *settings.Store, docker *client.Client, cfg M
 		if m.apiBaseURL == "" {
 			m.apiBaseURL = defaultDockerAPIBase
 		}
-		// The Docker per-run browser is started by the task launcher (internal/api), which chat
-		// containers bypass.
 		m.noPerRunBrowser = cfg.Browser.PerRun()
 	case cfg.Kube != nil:
 		m.backend = newKubeBackend(cfg.Kube, cfg.GitBaseURL)
@@ -201,10 +199,14 @@ func (m *Manager) BeginTurn(chatID string) error {
 	if _, loaded := m.turns.LoadOrStore(chatID, struct{}{}); loaded {
 		return ErrTurnInFlight
 	}
+	m.clocks.Store(chatID, newTurnClock())
 	return nil
 }
 
-func (m *Manager) EndTurn(chatID string) { m.turns.Delete(chatID) }
+func (m *Manager) EndTurn(chatID string) {
+	m.clocks.Delete(chatID)
+	m.turns.Delete(chatID)
+}
 
 var ErrTurnCanceled error = apperr.New("chatruntime.errors.turn_canceled")
 
@@ -225,12 +227,15 @@ type LLMAuthFunc func(env map[string]string, workspaceID, agentName string, agen
 
 func (m *Manager) SetLLMAuth(fn LLMAuthFunc) { m.llmAuth = fn }
 
-// Must not modify at; returns at itself when nothing changes.
 type AgentAugmentFunc func(ctx context.Context, chatID string, at *types.AgentType) *types.AgentType
 
 func (m *Manager) SetAgentAugment(fn AgentAugmentFunc) { m.augment = fn }
 
 func (m *Manager) SetRunKeys(k RunKeyMinter) { m.keys = k }
+
+func (m *Manager) SetAssistantRoleCap(fn func(ctx context.Context, workspaceID string) auth.Role) {
+	m.assistantRoleCap = fn
+}
 
 func (m *Manager) SetMachineTurns(t MachineTurns) { m.machine = newRunnerBackend(t) }
 
@@ -252,8 +257,6 @@ func (m *Manager) chatAuth(c *chat.Chat, at *types.AgentType) (map[string]string
 	return env, nil
 }
 
-// A chat not linked to a task gets a read-only key (auth.runKeyPermissions), so it cannot move
-// tasks unless delegated, and then only until the delegation ends.
 func (m *Manager) applyRunKey(ctx context.Context, env map[string]string, c *chat.Chat, at *types.AgentType, delegatedUntil *time.Time) {
 	if m.keys == nil {
 		return
@@ -268,6 +271,12 @@ func (m *Manager) applyRunKey(ctx context.Context, env map[string]string, c *cha
 	if delegatedUntil != nil {
 		scope.DelegatedBy = c.DelegatedBy
 		ttl = min(ttl, time.Until(*delegatedUntil))
+		if at.IsAssistant() {
+			scope.Assistant = true
+			if m.assistantRoleCap != nil {
+				scope.RoleCap = m.assistantRoleCap(ctx, c.WorkspaceID)
+			}
+		}
 	}
 	raw, keyID, err := m.keys.MintRunKey(ctx, scope, c.WorkspaceID, ttl)
 	if err != nil {
@@ -283,7 +292,6 @@ func (m *Manager) applyRunKey(ctx context.Context, env map[string]string, c *cha
 	m.revokeKeyID(ctx, prev)
 }
 
-// Every teardown path must go through here so a released container never leaves a live key.
 func (m *Manager) markReleased(ctx context.Context, chatID string) error {
 	m.keyMu.Lock()
 	keyID := m.keyByID[chatID]
@@ -308,7 +316,6 @@ func keyDelegation(c *chat.Chat, now time.Time) *time.Time {
 	return c.DelegatedUntil
 }
 
-// Compared to the second: the column round-trips through Postgres.
 func sameDelegation(held, want *time.Time) bool {
 	if held == nil || want == nil {
 		return held == nil && want == nil
@@ -316,7 +323,6 @@ func sameDelegation(held, want *time.Time) bool {
 	return held.Truncate(time.Second).Equal(want.Truncate(time.Second))
 }
 
-// A failed read counts as no delegation: the container gets the ordinary key, the safe side.
 func (m *Manager) withFreshDelegation(ctx context.Context, c *chat.Chat) *chat.Chat {
 	if m.chats == nil {
 		return c
@@ -332,8 +338,6 @@ func (m *Manager) withFreshDelegation(ctx context.Context, c *chat.Chat) *chat.C
 	return &out
 }
 
-// Call after the delegation is cleared in the store. Holding the lifecycle lock ensures an acquire
-// that read the old delegation has finished minting before keys are revoked.
 func (m *Manager) EndDelegation(ctx context.Context, chatID string) error {
 	if m.keys == nil {
 		return nil
@@ -391,7 +395,6 @@ func (m *Manager) acquireLocked(ctx context.Context, c *chat.Chat, at *types.Age
 	if err != nil {
 		return "", err
 	}
-	// Keep the reservation until the row below is live; after that CountLive sees the container.
 	defer unreserve()
 
 	containerID, err := m.createContainer(ctx, c, at, opts, delegatedUntil, machine)
@@ -417,7 +420,6 @@ func (m *Manager) acquireLocked(ctx context.Context, c *chat.Chat, at *types.Age
 }
 
 func (m *Manager) reserveCapacity(ctx context.Context, workspaceID string) (func(), error) {
-	// Asked before capMu: it reads the database, and every other chat's reservation waits on capMu.
 	if m.admit != nil {
 		if err := m.admit(ctx, workspaceID); err != nil {
 			return nil, err
@@ -446,7 +448,6 @@ func (m *Manager) reserveCapacity(ctx context.Context, workspaceID string) (func
 	}, nil
 }
 
-// Caller holds capMu.
 func (m *Manager) pendingTotal() int {
 	n := 0
 	for _, v := range m.pending {
@@ -455,8 +456,6 @@ func (m *Manager) pendingTotal() int {
 	return n
 }
 
-// Caller holds capMu. Only evicts the caller's own workspace (one tenant must never close
-// another's), except chats idle past chat.idle_evict_seconds, which ReapIdle takes.
 func (m *Manager) ensureCapacity(ctx context.Context, workspaceID string) error {
 	maxLive, err := m.settings.ChatMax(ctx)
 	if err != nil {
@@ -492,7 +491,6 @@ func (m *Manager) ensureCapacity(ctx context.Context, workspaceID string) error 
 	return nil
 }
 
-// An empty workspaceID evicts nothing: a chat with no tenant cannot prove which slots are its own.
 func (m *Manager) evictOwnOldest(ctx context.Context, workspaceID string) bool {
 	if workspaceID == "" {
 		return false
@@ -522,8 +520,6 @@ func (m *Manager) idleCutoff(ctx context.Context) time.Time {
 	return time.Now().Add(-time.Duration(idleSecs) * time.Second)
 }
 
-// The create's own auth must agree with the turn's placement: a turn resolved for a container
-// carries a key no machine may get.
 func (m *Manager) createContainer(
 	ctx context.Context, c *chat.Chat, at *types.AgentType, opts AcquireOpts, delegatedUntil *time.Time, machine string,
 ) (string, error) {
@@ -549,8 +545,6 @@ func (m *Manager) createContainer(
 	if tools := at.DefaultMCP(stage); tools != "" {
 		env["MCP_TOOLS"] = tools
 	}
-	// Must be set before the MCP env: a linked chat's servers get its task as ?task=. The auth also
-	// reads it: a task's projects place its chat.
 	if c.TaskID != "" {
 		env["TASK_ID"] = c.TaskID
 	}
@@ -563,8 +557,6 @@ func (m *Manager) createContainer(
 	if at.Engine != "" {
 		env["ENGINE"] = at.Engine
 	}
-	// Must run before llmAuth: with the LLM gateway on, this key is what the CLI presents for the
-	// model.
 	m.applyRunKey(ctx, env, c, at, delegatedUntil)
 	if m.llmAuth != nil {
 		err := m.llmAuth(env, c.WorkspaceID, at.Name, at)
@@ -585,7 +577,6 @@ func (m *Manager) createContainer(
 	if machine != "" {
 		b = m.machine
 	}
-	// After the auth, which places the chat: the MCP grant records a chat on a machine.
 	m.applyMCPEnv(ctx, c, at, env)
 
 	return b.Create(ctx, CreateSpec{
@@ -599,8 +590,6 @@ func (m *Manager) createContainer(
 	})
 }
 
-// Never overrides keys already in env. The per-task thulu-sandbox URL is deliberately not wired: a
-// chat must not drive a task's sandbox.
 func (m *Manager) applyMCPEnv(ctx context.Context, c *chat.Chat, at *types.AgentType, env map[string]string) {
 	switch {
 	case env[runner.RunnerIDEnv] != "":
@@ -613,17 +602,15 @@ func (m *Manager) applyMCPEnv(ctx context.Context, c *chat.Chat, at *types.Agent
 	mcp.ApplyLaunchEnv(ctx, env, m.mcpFwd, m.browser)
 }
 
-// Callers must hold the single-flight slot (BeginTurn); ExecTurn does not take it.
 func (m *Manager) ExecTurn(ctx context.Context, c *chat.Chat, at *types.AgentType, opts AcquireOpts, text string) (*TurnResult, error) {
-	timeoutSecs, err := m.settings.ChatTurnTimeoutSeconds(ctx)
-	if err != nil || timeoutSecs <= 0 {
-		timeoutSecs = 5 * 60
-	}
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeoutSecs)*time.Second)
+	idle, limit := m.turnLimits(ctx)
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	ctx, stop := context.WithCancelCause(ctx)
 	m.cancels.Store(c.ID, stop)
+	disarm := m.armTurnClock(ctx, c.ID, idle, stop)
 	defer func() {
+		disarm()
 		m.cancels.Delete(c.ID)
 		stop(nil)
 	}()
@@ -645,10 +632,8 @@ func (m *Manager) ExecTurn(ctx context.Context, c *chat.Chat, at *types.AgentTyp
 			return nil, err
 		}
 		res, err := m.execOnce(ctx, containerID, c, at, turn, text, opts.TurnID)
-		if errors.Is(context.Cause(ctx), ErrTurnCanceled) {
-			// The engine named its session before the stop: the next turn resumes it, so what the
-			// stopped turn read is not lost.
-			return sessionOnly(res), ErrTurnCanceled
+		if stopped := turnStopped(ctx, err, idle, limit); stopped != nil {
+			return sessionOnly(res), stopped
 		}
 		if err == nil {
 			logx.Warn(m.store.Touch(c.ID), "chatruntime.log.touch", "chat", c.ID)
@@ -669,6 +654,18 @@ func (m *Manager) ExecTurn(ctx context.Context, c *chat.Chat, at *types.AgentTyp
 		mu.Unlock()
 	}
 	return nil, lastErr
+}
+
+func (m *Manager) turnLimits(ctx context.Context) (idle, limit time.Duration) {
+	idleSecs, err := m.settings.ChatTurnTimeoutSeconds(ctx)
+	if err != nil || idleSecs <= 0 {
+		idleSecs = 5 * 60
+	}
+	maxSecs, err := m.settings.ChatTurnMaxSeconds(ctx)
+	if err != nil || maxSecs <= 0 {
+		maxSecs = 30 * 60
+	}
+	return time.Duration(idleSecs) * time.Second, time.Duration(max(maxSecs, idleSecs)) * time.Second
 }
 
 func sessionOnly(res *TurnResult) *TurnResult {
@@ -733,8 +730,6 @@ func turnCredentialEnv(caps engine.Capabilities, env map[string]string) []string
 			return
 		}
 		seen[k] = true
-		// Absent vars are blanked so a credential of another kind left in the container env by
-		// create cannot win.
 		out = append(out, k+"="+env[k])
 	}
 	for _, kind := range caps.KeyKinds {
@@ -773,7 +768,10 @@ func (m *Manager) execOnce(
 	execEnv = append(execEnv, "CHAT_MAX_TURNS="+at.TurnsForStage(string(types.StageChat)))
 
 	feed := newTurnFeed(m.liveTurn(c.ID, turnID), turn.eng)
-	lines := &lineWriter{sink: feed.line}
+	lines := &lineWriter{sink: func(line string) {
+		m.KeepTurnAlive(c.ID)
+		feed.line(line)
+	}}
 
 	start := time.Now()
 	out, err := m.backendFor(containerID).Exec(ctx, ExecSpec{ContainerID: containerID, Env: execEnv, Stdin: text, Stdout: lines})
@@ -783,7 +781,7 @@ func (m *Manager) execOnce(
 	lines.Flush()
 	res := feed.close()
 	if err != nil {
-		return res, err // partial: ExecTurn keeps the session of a stopped turn
+		return res, err
 	}
 	res.DurationMs = time.Since(start).Milliseconds()
 
@@ -791,6 +789,9 @@ func (m *Manager) execOnce(
 		return nil, apperr.New("chatruntime.errors.turn_failed", "detail", strings.TrimSpace(res.Text))
 	}
 	if out.ExitCode != 0 && res.Text == "" {
+		if out.StopReason != "" && out.StopDetail != "" {
+			return nil, turnCut(out.StopDetail, res.Unfinished)
+		}
 		stderrTail := strings.TrimSpace(string(out.Stderr))
 		if len(stderrTail) > 400 {
 			stderrTail = stderrTail[len(stderrTail)-400:]
@@ -798,6 +799,13 @@ func (m *Manager) execOnce(
 		return nil, apperr.New("chatruntime.errors.turn_script_exited", "code", out.ExitCode, "stderr", stderrTail)
 	}
 	return res, nil
+}
+
+func turnCut(detail string, commands []string) error {
+	if len(commands) == 0 {
+		return apperr.New("chatruntime.errors.turn_cut", "detail", detail)
+	}
+	return apperr.New("chatruntime.errors.turn_cut_running", "detail", detail, "commands", strings.Join(commands, " | "))
 }
 
 func (m *Manager) Evict(ctx context.Context, chatID string) error {
@@ -846,7 +854,6 @@ func (m *Manager) ReapIdle(ctx context.Context) {
 			return
 		}
 		if m.TurnInFlight(rt.ChatID) {
-			// Touch it so the candidate query moves past it; otherwise this loop never ends.
 			logx.Warn(m.store.Touch(rt.ChatID), "chatruntime.log.touch_in_flight", "chat", rt.ChatID)
 			continue
 		}
@@ -910,8 +917,6 @@ func (m *Manager) StartGC(ctx context.Context, interval time.Duration) {
 	go syncx.TickUntil(ctx, every, func(ctx context.Context) { m.ReapOrphans(ctx) })
 }
 
-// Lists the containers before the rows, and stands down while a create is in flight, whose
-// container exists before its row says so.
 func (m *Manager) ReapOrphans(ctx context.Context) int {
 	if !m.backend.Available() || m.creating() {
 		return 0

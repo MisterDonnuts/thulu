@@ -24,22 +24,16 @@ import (
 	"github.com/MisterDonnuts/thulu/tools"
 )
 
-// The proxy forwards a run's GitHub call with the project's stored PAT only when thulu-github makes
-// that call (tools/thulu-github/github-proxy.json), the stage grants the tool, its approval is
-// approved and the repo belongs to a project the run reaches. The PAT never leaves the daemon.
 const githubProxyPrefix = "/internal/github-proxy"
 
 const (
 	githubProxyMaxRequest  = 1 << 20
 	githubProxyMaxResponse = 16 << 20
-	// Must stay under middleware.DefaultRequestTimeout.
-	githubProxyTimeout = 40 * time.Second
+	githubProxyTimeout     = 40 * time.Second
 )
 
 const githubProxyRepoHeader = "X-Thulu-Repo"
 
-// These wait for the person's confirmation in a delegated chat (github_held.go); the proxy never
-// runs them there.
 var githubHeldInChat = map[string]bool{"pr_merge": true, "deployment_approve": true}
 
 type githubProxyRoute struct {
@@ -145,8 +139,6 @@ func matchGithubRoute(tmpl, segs []string) (map[string]string, bool) {
 	return params, true
 }
 
-// A parameter must never reach another GitHub route: ids are digits, owner and repo hold no slash,
-// refs and paths hold no dot segment.
 func validGithubParam(name, value string) bool {
 	if value == "" || len(value) > 1024 || strings.ContainsFunc(value, unicode.IsControl) {
 		return false
@@ -288,8 +280,7 @@ func (s *Server) githubProxyGraphQL(w http.ResponseWriter, r *http.Request, scop
 	})
 }
 
-// Variables must be scalars: an object could repeat a key, and encoding/json may read a different
-// copy than GitHub does.
+// Scalars only: an object can repeat a key, and GitHub may read a different copy than the one checked here.
 func scalarJSON(raw json.RawMessage) bool {
 	trimmed := bytes.TrimSpace(raw)
 	return len(trimmed) > 0 && trimmed[0] != '{' && trimmed[0] != '['
@@ -423,8 +414,6 @@ func readGithubProxyBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) 
 	return body, true
 }
 
-// No redirects keep the token on GitHub's API host. Log downloads are the exception: the signed
-// storage URL is fetched without the token.
 var githubProxyClient = &http.Client{
 	Timeout: githubProxyTimeout,
 	CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -559,9 +548,6 @@ func (s *Server) githubProxyFailed(w http.ResponseWriter, r *http.Request, f git
 	writeErrKey(w, r, http.StatusBadGateway, "api.github.errors.proxy_upstream_failed")
 }
 
-// GitHub's next/last links may name the repo by id (/repositories/123/...), which the table does
-// not know, so only their query is kept on the caller's path. octokit prefixes a relative link with
-// its base URL.
 func rewriteGithubLink(link, path string) string {
 	parts := strings.Split(link, ",")
 	out := parts[:0]

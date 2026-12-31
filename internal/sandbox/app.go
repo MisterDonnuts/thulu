@@ -28,7 +28,6 @@ func EvidenceBatchID(owner string) (string, bool) {
 	return id, true
 }
 
-// AppPhaseTools, AppPhaseSetup and AppPhaseStart must equal the init run's phase names (setup.go).
 const (
 	AppPhaseSource = "source"
 	AppPhaseTools  = "tools"
@@ -84,7 +83,6 @@ type AppResult struct {
 
 func appSourceDir() string { return initRoot + "/app-source" }
 
-// RunApp never tears the sandbox down, on any path; the caller must Destroy it.
 func (m *Manager) RunApp(ctx context.Context, spec AppSpec) (AppResult, error) {
 	if spec.Script == nil {
 		return AppResult{}, apperr.Invalid("sandbox.errors.app_no_script")

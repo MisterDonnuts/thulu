@@ -52,7 +52,6 @@ func canonicalRank(slug string) int {
 	return -1
 }
 
-// Must stay in sync with the slugify in web/src/pages/tasks.astro.
 func SlugifySection(title string) string {
 	var b strings.Builder
 	lastHyphen := true

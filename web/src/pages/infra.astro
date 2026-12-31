@@ -13,10 +13,12 @@ import Facts from "../components/Facts.astro";
 import FilterBar from "../components/FilterBar.astro";
 import FilterField from "../components/FilterField.astro";
 import Icon from "../components/Icon.astro";
+import Note from "../components/Note.astro";
 import PageHead from "../components/PageHead.astro";
 import Panel from "../components/Panel.astro";
 import SearchInput from "../components/SearchInput.astro";
 import Segmented from "../components/Segmented.astro";
+import Select from "../components/Select.astro";
 import StatGroup from "../components/StatGroup.astro";
 import StatTile from "../components/StatTile.astro";
 import Table from "../components/Table.astro";
@@ -33,11 +35,11 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
   <main class="page infra-page" style="--page-max: 1280px">
     <PageHead title={t("infra.heading")} subtitle={t("infra.subtitle")} subMax={720} flush>
       <Fragment slot="actions">
-        <span id="live" class="live" aria-live="polite">
+        <Note tag="span" size="xs" id="live" class="live" aria-live="polite">
           <Dot id="live-dot" hidden />
-          <span class="live-warn" id="live-warn" hidden><Icon name="warn" /></span>
+          <span id="live-warn" class="live-warn" hidden><Icon name="warn" /></span>
           <span id="live-text">{t("infra.live.loading")}</span>
-        </span>
+        </Note>
         <Button id="btn-refresh" size="md" icon="refresh">{t("common.buttons.refresh")}</Button>
       </Fragment>
     </PageHead>
@@ -90,7 +92,7 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
       />
 
       <div class="tab-panel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
-        <Panel icon="zap" title={t("infra.activity.title")} flush>
+        <Panel icon="zap" title={t("infra.activity.title")} pad="md">
           <Segmented
             slot="actions"
             id="range-chips"
@@ -103,38 +105,26 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
               { value: "2h", label: "2h" },
             ]}
           />
-          <div class="ic-grid-4">
-            <div class="ic-block">
-              <div class="ic-block-head">
-                <span class="ic-block-label">{t("infra.charts.cpu")}</span>
-                <span class="ic-block-now" id="now-cpu"></span>
-              </div>
+          <div class="chart-panels activity-charts">
+            <Panel tag="div" size="sm" as="h3" title={t("infra.charts.cpu")}>
+              <span slot="aside" id="now-cpu"></span>
               <Chart id="chart-cpu" size="sm" interactive />
-            </div>
-            <div class="ic-block">
-              <div class="ic-block-head">
-                <span class="ic-block-label">{t("infra.charts.memory")}</span>
-                <span class="ic-block-now" id="now-mem"></span>
-              </div>
+            </Panel>
+            <Panel tag="div" size="sm" as="h3" title={t("infra.charts.memory")}>
+              <span slot="aside" id="now-mem"></span>
               <Chart id="chart-mem" size="sm" interactive />
-            </div>
-            <div class="ic-block">
-              <div class="ic-block-head">
-                <span class="ic-block-label">{t("infra.charts.network")}</span>
-                <ChartLegend id="legend-net" placement="head" items={[]} />
-              </div>
+            </Panel>
+            <Panel tag="div" size="sm" as="h3" title={t("infra.charts.network")}>
+              <ChartLegend slot="aside" id="legend-net" placement="head" items={[]} />
               <Chart id="chart-net" size="sm" interactive />
-            </div>
-            <div class="ic-block">
-              <div class="ic-block-head">
-                <span class="ic-block-label">{t("infra.charts.containers")}</span>
-                <ChartLegend id="legend-ctr" placement="head" items={[]} />
-              </div>
+            </Panel>
+            <Panel tag="div" size="sm" as="h3" title={t("infra.charts.containers")}>
+              <ChartLegend slot="aside" id="legend-ctr" placement="head" items={[]} />
               <Chart id="chart-ctr" size="sm" interactive />
-            </div>
+            </Panel>
           </div>
           <Fragment slot="foot">
-            <span id="history-young" hidden></span>
+            <Note tag="span" size="xs" tone="neutral" id="history-young" hidden />
             <span>{t("infra.activity.note")}</span>
           </Fragment>
         </Panel>
@@ -185,9 +175,10 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
               placeholder={t("infra.containers.search_placeholder")}
             />
             <FilterField label={t("infra.containers.filter_kind")} for="f-group" inline hideLabel>
-              <select id="f-group">
-                <option value="">{t("infra.containers.all_kinds")}</option>
-              </select>
+              <Select
+                id="f-group"
+                options={[{ value: "", label: t("infra.containers.all_kinds") }]}
+              />
             </FilterField>
             <Check id="f-running" checked label={t("infra.containers.running_only")} />
           </FilterBar>
@@ -237,9 +228,9 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
           </EmptyState>
         </Panel>
 
-        <p class="row-sub quota-note" id="quotas-docker-note" hidden>
+        <Note size="xs" class="quota-note" id="quotas-docker-note" hidden>
           {t("infra.quotas.docker_note")}
-        </p>
+        </Note>
 
         <Panel tag="div" icon="flag" title={t("infra.quotas.title")} flush id="quotas-panel" hidden>
           <div class="table-wrap" id="t-quotas-wrap">
@@ -333,7 +324,7 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
               hidden
               role="status"
             >
-              <ul class="signal-list" id="cache-signals-list"></ul>
+              <div class="signal-list" role="list" id="cache-signals-list"></div>
             </Callout>
 
             <StatGroup layout="strip" label={t("infra.cache.title")}>
@@ -410,7 +401,7 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
               </Panel>
             </div>
           </div>
-          <p class="section-foot">{t("infra.cache.note")}</p>
+          <Note size="xs">{t("infra.cache.note")}</Note>
         </section>
       </div>
 
@@ -484,25 +475,14 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
       align-items: center;
       gap: var(--s-2);
       margin-right: var(--s-3);
-      font-size: var(--t-xs);
-      color: var(--fg-3);
-      font-variant-numeric: tabular-nums;
-    }
-    .infra-page .live[data-state="stale"] {
-      color: var(--fg-2);
     }
     .infra-page .live-warn {
       display: inline-flex;
-      color: var(--warn);
     }
     .infra-page .blocked {
       max-width: 720px;
     }
-    .infra-page .signal-list {
-      list-style: none;
-      padding-left: var(--s-1);
-    }
-    .infra-page .signal-list li {
+    .infra-page .signal-list > div {
       display: flex;
       gap: var(--s-3);
       align-items: baseline;
@@ -531,74 +511,11 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
         grid-template-columns: minmax(0, 1fr);
       }
     }
-    .infra-page #history-young {
-      color: var(--fg-2);
-    }
     .infra-page .infra-help {
       margin-top: var(--s-5);
     }
-    .infra-page .ic-grid-4 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .infra-page .ic-block {
-      display: flex;
-      flex-direction: column;
-      gap: var(--s-3);
-      padding: var(--s-5);
-      min-width: 0;
-    }
-    .infra-page .ic-block:nth-child(odd) {
-      border-right: 1px solid var(--line);
-    }
-    .infra-page .ic-block:nth-child(-n + 2) {
-      border-bottom: 1px solid var(--line);
-    }
-    @media (max-width: 760px) {
-      .infra-page .ic-grid-4 {
-        grid-template-columns: minmax(0, 1fr);
-      }
-      .infra-page .ic-block:nth-child(odd) {
-        border-right: 0;
-      }
-      .infra-page .ic-block:not(:last-child) {
-        border-bottom: 1px solid var(--line);
-      }
-      .infra-page .ic-block {
-        padding: var(--s-4);
-      }
-    }
-    .infra-page .ic-block-head {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--s-1) var(--s-4);
-      align-items: baseline;
-    }
-    .infra-page .ic-block-label {
-      font-size: var(--t-sm);
-      font-weight: 600;
-      color: var(--fg);
-    }
-    .infra-page .ic-block-now {
-      margin-left: auto;
-      font-size: var(--t-sm);
-      color: var(--fg-2);
-      font-variant-numeric: tabular-nums;
-    }
-    .infra-page .kind {
-      color: var(--fg-2);
-    }
-    .infra-page .kind-foreign {
-      color: var(--fg-3);
-    }
-    .infra-page .cell-link {
-      color: inherit;
-      text-decoration: underline;
-      text-decoration-color: var(--line-strong, var(--line));
-      text-underline-offset: 2px;
-    }
-    .infra-page .cell-link:hover {
-      color: var(--accent);
+    .infra-page .activity-charts {
+      margin-top: var(--s-3);
     }
     .infra-page .lead-dot {
       margin-right: var(--s-2);
@@ -637,49 +554,13 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
     .infra-page .cap-hint {
       flex-basis: 100%;
     }
-    .infra-page .limit-row,
-    .infra-page .disk-row {
+    .infra-page .limit-row {
       display: flex;
       flex-direction: column;
       gap: var(--s-2);
     }
-    .infra-page .row-head {
-      display: flex;
-      gap: var(--s-3);
-      align-items: baseline;
-      justify-content: space-between;
-      font-size: var(--t-sm);
-      color: var(--fg);
-    }
-    .infra-page .row-head .num {
-      flex: none;
-      color: var(--fg);
-      font-variant-numeric: tabular-nums;
-    }
-    .infra-page .row-head .num.quiet {
-      color: var(--fg-3);
-    }
-    .infra-page .row-head .path {
-      font-family: var(--font-mono);
-      font-size: var(--t-xs);
-      overflow-wrap: anywhere;
-    }
-    .infra-page .row-sub {
-      font-size: var(--t-xs);
-      color: var(--fg-3);
-    }
     .infra-page .quota-note {
       margin: var(--s-3) 0 var(--s-4);
-    }
-    .infra-page .row-sub a {
-      color: var(--accent);
-    }
-    .infra-page .role-tags {
-      display: inline-flex;
-      flex-wrap: wrap;
-      gap: var(--s-1);
-      margin-left: var(--s-2);
-      vertical-align: 1px;
     }
     .infra-page .conds {
       display: flex;
@@ -693,18 +574,12 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
       flex-direction: column;
       gap: var(--s-5);
     }
-    .infra-page .signal-link {
-      color: inherit;
-      text-decoration: underline;
-      text-underline-offset: 2px;
-    }
     .infra-page .cell-err {
       display: block;
       max-width: 32ch;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      color: var(--danger);
     }
     .infra-page .prewarm-now {
       margin-top: var(--s-1);
@@ -713,10 +588,6 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
       display: flex;
       flex-direction: column;
       gap: var(--s-5);
-    }
-    .infra-page .section-foot {
-      font-size: var(--t-xs);
-      color: var(--fg-3);
     }
     .infra-page .area-bar {
       width: 160px;
@@ -809,25 +680,29 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
       confirmDialog,
       dotClasses,
       dotHTML,
+      el,
       emptyStateHTML,
       esc,
       factHTML,
       factRows,
       inlineStatusHTML,
+      inputHTML,
       listRowHTML,
       makeToast,
       meterHTML,
+      meterRowHTML,
+      noteHTML,
       segmentedValue,
+      setChartLegend,
       setCount,
       setInlineStatus,
       setMeter,
-      setChartLegend,
+      setNoteTone,
       setSegmentedValue,
       setStat,
       setTableSort,
       tableRowHTML,
       type DotTone,
-      type ProgressSize,
       type TableCell,
       type TableColumn,
       type TableRow,
@@ -910,9 +785,7 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
       try {
         const saved = localStorage.getItem(RANGE_KEY);
         if (saved && saved in RANGES) range = saved;
-      } catch {
-        /* Storage blocked: the default range. */
-      }
+      } catch {}
       let snap: Snapshot | null = null;
       let containers: Container[] = [];
       let history: History | null = null;
@@ -925,23 +798,10 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
       let staleError = "";
       const unbind: Array<() => void> = [];
 
-      function el<K extends keyof HTMLElementTagNameMap>(
-        tag: K,
-        cls?: string,
-        text?: string,
-      ): HTMLElementTagNameMap[K] {
-        const e = document.createElement(tag);
-        if (cls) e.className = cls;
-        if (text !== undefined) e.textContent = text;
-        return e;
-      }
       function node(html: string): HTMLElement {
         const tpl = document.createElement("template");
         tpl.innerHTML = html;
         return tpl.content.firstElementChild as HTMLElement;
-      }
-      function meter(pct: number, label: string, sev = true, size?: ProgressSize): HTMLElement {
-        return node(meterHTML(pct, { label, thresholds: sev, size }));
       }
       function emptyLine(text: string, as: "div" | "li" = "div"): HTMLElement {
         return node(emptyStateHTML({ size: "inline", title: text, as }));
@@ -1168,8 +1028,6 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
           drawChart("chart-mem", t("infra.charts.memory"), points, mem, fmtPercent, windowMs, {
             yMax: 100,
           });
-          // Inside a container /proc/net counts only the container's own traffic, which would read as
-          // an idle machine.
           if (h.net_in_container) emptyChart($("chart-net"), t("infra.charts.net_container"));
           else
             drawChart("chart-net", t("infra.charts.network"), points, net, fmtRate, windowMs, {
@@ -1340,8 +1198,7 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
 
       function containerRow(c: Container, cap: Capacity): TableRow {
         const running = c.state.toLowerCase() === "running";
-        const kindCls =
-          c.kind === "other" || c.kind === "other_install" ? "kind kind-foreign" : "kind";
+        const foreign = c.kind === "other" || c.kind === "other_install";
         let ws: TableCell = cell(DASH);
         if (c.workspace_id || c.workspace_name) {
           const label = esc(wsLabel(c.workspace_name, c.workspace_id));
@@ -1437,7 +1294,11 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
             },
             {
               html:
-                `<span class="${kindCls}">${esc(KIND_LABEL[c.kind] ?? c.kind)}</span>` +
+                noteHTML({
+                  tag: "span",
+                  tone: foreign ? "quiet" : "neutral",
+                  text: KIND_LABEL[c.kind] ?? c.kind,
+                }) +
                 (c.orphan
                   ? " " +
                     badgeHTML(t("infra.containers.orphan"), "warn", {
@@ -1518,8 +1379,6 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
         );
       }
 
-      // /settings holds the stored cap, which can differ from the cap in force (a stored 0 is
-      // derived from the host).
       let capStored: Record<string, unknown> | null = null;
       let capLocked = false;
       async function loadCapSettings() {
@@ -1564,8 +1423,6 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
           : t("infra.capacity.hint", { def: spec.def });
       }
 
-      // Editors are built once and kept across redraws; rebuilding them would discard what the
-      // user is typing.
       function capEditor(spec: CapacitySetting): HTMLFormElement {
         const form = el("form", "cap-edit");
         form.noValidate = true;
@@ -1577,9 +1434,7 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
             name: LIMIT_LABEL[spec.key] ?? spec.key,
           }),
         );
-        const input = el("input");
-        input.type = "text";
-        input.inputMode = "numeric";
+        const input = node(inputHTML({ attrs: { inputmode: "numeric" } })) as HTMLInputElement;
         const save = buttonEl({ label: t("infra.capacity.save"), size: "sm", type: "submit" });
         const tpl = document.createElement("template");
         tpl.innerHTML = inlineStatusHTML({ id: `cap-status-${spec.key.replace(/[^\w-]/g, "-")}` });
@@ -1596,7 +1451,9 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
           setInlineStatus(msg, "neutral", "");
         });
         label.append(name, input);
-        const hint = el("span", "row-sub cap-hint", capHint(spec));
+        const hint = node(
+          noteHTML({ tag: "span", size: "xs", cls: "cap-hint", text: capHint(spec) }),
+        );
         form.append(label, save, msg, hint);
         if (capLocked) {
           input.disabled = true;
@@ -1665,33 +1522,24 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
           const row = capRow(host, l.key, keys.length - 1).querySelector<HTMLElement>(
             ".limit-live",
           )!;
-          row.replaceChildren();
-          const head = el("div", "row-head");
-          head.append(
-            el("span", undefined, LIMIT_LABEL[l.key] ?? l.key),
-            el(
-              "span",
-              "num",
+          const label = LIMIT_LABEL[l.key] ?? l.key;
+          const subs = [
+            waiting[l.key] ? esc(t("infra.capacity.waiting", { count: waiting[l.key] })) : "",
+            l.key === "sandbox.max"
+              ? `<a href="/sandboxes/">${esc(t("infra.capacity.sandboxes_link"))}</a>`
+              : "",
+          ].filter(Boolean);
+          row.innerHTML = meterRowHTML({
+            label,
+            text:
               l.cap > 0
                 ? t("infra.capacity.of_cap", { n: l.in_use, cap: l.cap })
                 : t("infra.capacity.no_cap", { n: l.in_use }),
-            ),
-          );
-          head.lastElementChild!.classList.toggle("quiet", l.cap <= 0);
-          row.appendChild(head);
-          if (l.cap > 0)
-            row.appendChild(meter(share(l.in_use, l.cap), LIMIT_LABEL[l.key] ?? l.key));
-          if (waiting[l.key])
-            row.appendChild(
-              el("span", "row-sub", t("infra.capacity.waiting", { count: waiting[l.key] })),
-            );
-          if (l.key === "sandbox.max") {
-            const sub = el("span", "row-sub");
-            const a = el("a", undefined, t("infra.capacity.sandboxes_link"));
-            a.href = "/sandboxes/";
-            sub.appendChild(a);
-            row.appendChild(sub);
-          }
+            quiet: l.cap <= 0,
+            value: l.cap > 0 ? share(l.in_use, l.cap) : undefined,
+            thresholds: true,
+            subHTML: subs.join("<br />"),
+          });
         }
         if (keys.length) {
           keys.push("agent.max_queue_minutes");
@@ -1700,14 +1548,15 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
             "agent.max_queue_minutes",
             keys.length - 1,
           ).querySelector<HTMLElement>(".limit-live")!;
-          const head = el("div", "row-head");
-          head.append(el("span", undefined, LIMIT_LABEL["agent.max_queue_minutes"]));
-          live.replaceChildren(head);
+          live.innerHTML = meterRowHTML({ label: LIMIT_LABEL["agent.max_queue_minutes"] });
         }
         for (const row of Array.from(host.querySelectorAll<HTMLElement>(":scope > [data-limit]")))
           if (!keys.includes(row.dataset.limit!)) row.remove();
         if (q.room)
-          extra.appendChild(el("p", "row-sub", t("infra.capacity.room", { count: q.room })));
+          extra.innerHTML = noteHTML({
+            size: "xs",
+            text: t("infra.capacity.room", { count: q.room }),
+          });
         if (!keys.length) extra.appendChild(emptyLine(t("infra.capacity.none")));
 
         const runs = s.octopus.active_runs ?? [];
@@ -1739,33 +1588,25 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
 
       function renderDisks(s: Snapshot) {
         const host = $("disks");
-        host.replaceChildren();
         const disks = s.host.disks ?? [];
-        for (const d of disks) {
-          const row = el("div", "disk-row");
-          const head = el("div", "row-head");
-          const name = el("span");
-          name.appendChild(el("span", "path", d.path));
-          const tags = el("span", "role-tags");
-          for (const r of d.roles) tags.appendChild(node(badgeHTML(ROLE_LABEL[r] ?? r)));
-          name.appendChild(tags);
-          head.append(name, el("span", "num", fmtPercent(d.percent)));
-          row.append(
-            head,
-            meter(d.percent, d.path),
-            el(
-              "span",
-              "row-sub",
-              t("infra.disks.detail", {
+        host.innerHTML = disks
+          .map((d) =>
+            meterRowHTML({
+              label: d.path,
+              mono: true,
+              tagsHTML: d.roles.map((r) => badgeHTML(ROLE_LABEL[r] ?? r)).join(""),
+              text: fmtPercent(d.percent),
+              value: d.percent,
+              thresholds: true,
+              sub: t("infra.disks.detail", {
                 used: fmtBytes(d.used),
                 size: fmtBytes(d.size),
                 free: fmtBytes(d.free),
                 inodes: fmtPercent(d.inodes_percent),
               }),
-            ),
-          );
-          host.appendChild(row);
-        }
+            }),
+          )
+          .join("");
         if (!disks.length) host.appendChild(emptyLine(t("infra.tiles.no_disks")));
         $("disks-help").hidden = !s.host.in_container;
         $("disks-help-text").textContent = t("infra.disks.note_container", {
@@ -1787,12 +1628,10 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
             dir: st.data_dir,
             ago: uptime(st.computed_at),
           });
-          const head = el("div", "row-head");
-          head.append(
-            el("span", undefined, t("infra.storage.total")),
-            el("span", "num", fmtBytes(st.total)),
-          );
-          dirs.appendChild(head);
+          dirs.innerHTML = meterRowHTML({
+            label: t("infra.storage.total"),
+            text: fmtBytes(st.total),
+          });
           if (st.total > 0) {
             for (const d of st.dirs ?? []) {
               dirs.appendChild(
@@ -1802,7 +1641,8 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
           } else {
             dirs.appendChild(emptyLine(t("infra.storage.empty")));
           }
-          if (st.partial) dirs.appendChild(el("p", "row-sub", t("infra.storage.partial")));
+          if (st.partial)
+            dirs.appendChild(node(noteHTML({ size: "xs", text: t("infra.storage.partial") })));
         }
 
         const pg = s.octopus.postgres;
@@ -2009,7 +1849,11 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
           const card = node(
             cardHTML({
               title: n.name,
-              headHTML: `<span class="row-sub">${esc([n.os_image, n.container_runtime].filter(Boolean).join(", "))}</span>`,
+              headHTML: noteHTML({
+                tag: "span",
+                size: "xs",
+                text: [n.os_image, n.container_runtime].filter(Boolean).join(", "),
+              }),
               bodyHTML: " ",
             }),
           );
@@ -2073,13 +1917,15 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
           }
           body.appendChild(conds);
           body.appendChild(
-            el(
-              "span",
-              "row-sub",
-              t("infra.runtime.node_meta", {
-                kubelet: n.kubelet_version,
-                kernel: n.kernel,
-                pods: n.pods_capacity,
+            node(
+              noteHTML({
+                tag: "span",
+                size: "xs",
+                text: t("infra.runtime.node_meta", {
+                  kubelet: n.kubelet_version,
+                  kernel: n.kernel,
+                  pods: n.pods_capacity,
+                }),
               }),
             ),
           );
@@ -2137,7 +1983,7 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
         const warn = $("live-warn");
         if (!snap) return;
         const stale = Boolean(staleError);
-        live.dataset.state = stale ? "stale" : document.hidden ? "paused" : "live";
+        setNoteTone(live, stale ? "warn" : "quiet");
         dot.hidden = stale;
         dot.className = dotClasses(document.hidden ? "neutral" : "ok");
         warn.hidden = !stale;
@@ -2297,9 +2143,7 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
         range = segmentedValue(rangeGroup) ?? range;
         try {
           localStorage.setItem(RANGE_KEY, range);
-        } catch {
-          /* Storage blocked: the choice lasts for this page. */
-        }
+        } catch {}
         void load();
       });
 
@@ -2331,8 +2175,6 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
         { signal },
       );
 
-      // Only an explicit operator === false skips the request; no login or an older daemon without
-      // the field leaves the decision to the server.
       void Promise.all([sessionInfo(), authDisabled()]).then(([me, open]) => {
         if (me?.operator === false && !open) {
           stopped = true;
@@ -2385,6 +2227,7 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
       badgeHTML,
       buttonHTML,
       dotHTML,
+      el,
       esc,
       makeToast,
       meterTone,
@@ -2398,6 +2241,7 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
       type TableCell,
       type TableColumn,
       type TableRow,
+      noteHTML,
     } from "../lib/ui";
     import { sessionInfo } from "../lib/auth";
     import { t } from "../i18n";
@@ -2420,24 +2264,12 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
       try {
         const saved = localStorage.getItem(RANGE_KEY) as CacheRange | null;
         if (saved && CACHE_RANGES.includes(saved)) range = saved;
-      } catch {
-        /* Storage blocked: the default range. */
-      }
+      } catch {}
       let report: CacheReport | null = null;
       let timer: number | undefined;
       let stopped = false;
       let seq = 0;
 
-      function el<K extends keyof HTMLElementTagNameMap>(
-        tag: K,
-        cls?: string,
-        text?: string,
-      ): HTMLElementTagNameMap[K] {
-        const e = document.createElement(tag);
-        if (cls) e.className = cls;
-        if (text !== undefined) e.textContent = text;
-        return e;
-      }
       const NONE = { "data-none": true };
       function cell(text: string): TableCell {
         return text === DASH ? { text, attrs: NONE } : text;
@@ -2488,10 +2320,11 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
         ul.replaceChildren();
         const names = namesOf(r);
         for (const s of list) {
-          const li = el("li");
+          const li = el("div");
+          li.setAttribute("role", "listitem");
           const text = signalText(s, names, r.thresholds);
           if (s.project_id && here(s.workspace_id)) {
-            const a = el("a", "signal-link", text);
+            const a = el("a", undefined, text);
             a.href = projectInitScriptHref(s.project_id);
             li.append(dot(signalTone(s)), a);
           } else li.append(dot(signalTone(s)), el("span", undefined, text));
@@ -2602,7 +2435,13 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
                   : ago(p.last_prewarm.at);
               const err =
                 !ok && p.last_prewarm.error
-                  ? `<span class="cell-err">${esc(p.last_prewarm.error)}</span>`
+                  ? noteHTML({
+                      tag: "span",
+                      size: "xs",
+                      tone: "danger",
+                      cls: "cell-err",
+                      text: p.last_prewarm.error,
+                    })
                   : "";
               const again =
                 p.prewarm_fail_streak > 0 && here(p.workspace_id)
@@ -2763,7 +2602,6 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
           } else if (e instanceof ApiError && e.status === 503) {
             message(t("infra.cache.unavailable_title"), t("infra.cache.unavailable"));
           } else if (report) {
-            // Keep the last report on screen; the next tick retries.
           } else {
             message(
               t("infra.cache.failed_title"),
@@ -2792,9 +2630,7 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
         if (picked && CACHE_RANGES.includes(picked as CacheRange)) range = picked as CacheRange;
         try {
           localStorage.setItem(RANGE_KEY, range);
-        } catch {
-          /* Storage blocked: the choice lasts for this page. */
-        }
+        } catch {}
         void load();
       });
       $("btn-refresh").addEventListener("click", () => void load());
@@ -2806,7 +2642,6 @@ const cacheMeter = { ...tileMeter, size: "xs" as const };
         },
         { signal },
       );
-      // The chart is drawn at its rendered width, so it waits until the tab is visible.
       document.addEventListener(
         "infra:tab",
         (e) => {

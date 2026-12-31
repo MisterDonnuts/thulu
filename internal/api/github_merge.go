@@ -55,15 +55,9 @@ func (s *Server) onPRMerged(ctx context.Context, t *task.Task, m prMerge) mergeO
 	if t == nil || m.SHA == "" || m.ProjectID == "" {
 		return mergeFailed
 	}
-	if def := s.projectDefaultBranch(ctx, m.ProjectID); def != "" && m.Base != "" && m.Base != def {
-		if m.Source != mergeSourceReconcile {
-			s.mergeNote(ctx, t.ID, task.NoteOf("api.merges.comments.other_branch",
-				"url", m.PRURL, "base", m.Base, "default", def))
-		}
+	if s.mergedElsewhere(ctx, t, m) {
 		return mergeOtherBranch
 	}
-	// A run can record any PR of its repository on its task (RecordAgentPR), an old merged one included;
-	// taking that merge would move the task past review without its code merging.
 	if m.Head != "" && !taskOwnsBranch(t, m.Head) {
 		if m.Source != mergeSourceReconcile {
 			s.mergeNote(ctx, t.ID, task.NoteOf("api.merges.comments.other_head",
@@ -83,12 +77,35 @@ func (s *Server) onPRMerged(ctx context.Context, t *task.Task, m prMerge) mergeO
 		s.kickCandidates(ctx, updated.ID)
 	}
 	out, stage := s.advanceMerged(ctx, updated, m.By)
-	// Comment only the first time this SHA is seen: the webhook, the reconciler and a held merge may
-	// all report the same merge.
 	if changed {
 		s.commentMergeOutcome(ctx, updated, m, out, stage)
+		if def := s.projectDefaultBranch(ctx, m.ProjectID); def != "" && m.Base != "" && m.Base != def {
+			s.mergeNote(ctx, t.ID, task.NoteOf("api.merges.comments.not_in_default", "base", m.Base, "default", def))
+		}
 	}
 	return out
+}
+
+func (s *Server) mergedElsewhere(ctx context.Context, t *task.Task, m prMerge) bool {
+	base := s.taskBaseBranch(ctx, m.ProjectID, t.ID)
+	if base == "" || m.Base == "" || m.Base == base || s.mergedPastBase(ctx, t, m, base) {
+		return false
+	}
+	if m.Source != mergeSourceReconcile {
+		s.mergeNote(ctx, t.ID, task.NoteOf("api.merges.comments.other_branch",
+			"url", m.PRURL, "base", m.Base, "default", base))
+	}
+	return true
+}
+
+func (s *Server) mergedPastBase(ctx context.Context, t *task.Task, m prMerge, base string) bool {
+	if m.Base != s.projectDefaultBranch(ctx, m.ProjectID) {
+		return false
+	}
+	if !s.taskBranchMerged(ctx, t, m.ProjectID, base) && !s.baseGone(ctx, m.ProjectID, base) {
+		return false
+	}
+	return s.followDefault(ctx, t.ID, m.ProjectID, base)
 }
 
 func (s *Server) recordPRMerge(ctx context.Context, t *task.Task, m prMerge) {
@@ -145,8 +162,6 @@ func (s *Server) advanceMerged(ctx context.Context, t *task.Task, by string) (me
 	if t.Status == task.StatusRunning || s.taskDispatcher != nil && s.taskDispatcher.RunInFlight(t.ID) {
 		return mergeDeferred, target
 	}
-	// Fenced: a launch can start between the read above and the move, and the task must not leave while
-	// that stage's agent starts on it.
 	_, v, err := s.moveTaskStage(ctx, t, stageMove{
 		To: target, Cause: task.GateMerge, Via: task.ViaMerge, Actor: by, Fenced: true,
 		Extra:     map[string]any{"merge_shas": t.MergeSHAs},
@@ -310,7 +325,6 @@ func (s *Server) heldMergeLanded(r *http.Request, token string, req *ghrest.Merg
 		return
 	}
 	if !pr.Merged || pr.MergeCommitSHA == "" {
-		// GitHub can answer the read before it shows the merge; the merge answer has the commit.
 		pr.Merged, pr.MergeCommitSHA = true, res.SHA
 	}
 	t := s.taskForPR(ctx, proj.WorkspaceID, pr.HTMLURL)

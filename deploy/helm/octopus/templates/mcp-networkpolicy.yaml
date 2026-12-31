@@ -1,17 +1,6 @@
-{{- /*
-MCP servers act for any tenant's agent and thulu-browser loads any page, so a
-compromised server must not become a way into the cluster. Ingress: the daemon
-and tenant agent pods, SSE port only. Egress: DNS, the daemon's API and the public
-internet minus privateCIDRs and, with excludeNodeAddresses, every node's IPv4.
-*/ -}}
 {{- $np := .Values.mcp.networkPolicy -}}
 {{- if $np.enabled -}}
 {{- $kube := eq .Values.agentRuntime.mode "kubernetes" -}}
-{{- /*
-The nodes' own IPv4 addresses, read from the cluster at install/upgrade time
-(`helm template` has no cluster, so it sees none): a node's public IP is not
-in privateCIDRs and reaches its ingress and host-network listeners.
-*/ -}}
 {{- $except := $np.privateCIDRs | default list -}}
 {{- if $np.excludeNodeAddresses -}}
 {{- range $node := dig "items" list (lookup "v1" "Node" "" "") -}}

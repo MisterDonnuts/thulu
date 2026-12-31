@@ -25,7 +25,8 @@
     "state_delivered": "Delivered",
     "state_retrying": "Will retry",
     "state_retried": "Another attempt followed",
-    "state_failed": "Failed; no more attempts"
+    "state_failed": "Failed; no more attempts",
+    "attempt": "attempt {number}"
   },
   "errors": {
     "url_required": "URL is required.",

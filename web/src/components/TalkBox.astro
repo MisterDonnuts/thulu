@@ -1,0 +1,66 @@
+---
+import Button from "./Button.astro";
+import {
+  checkTalkBox,
+  talkBoxClasses,
+  talkInputAttrs,
+  talkTextAttrs,
+  type TalkField,
+  type TalkSend,
+  type TalkText,
+} from "../lib/ui/talk-box";
+
+interface Props {
+  text?: TalkText;
+  field?: TalkField;
+  send: TalkSend;
+  rowAttrs?: Record<string, unknown>;
+  class?: string;
+  [key: string]: unknown;
+}
+const { text, field, send, rowAttrs = {}, class: cls, ...rest } = Astro.props;
+checkTalkBox({ text, field });
+const value = text?.value ?? "";
+const shown = value.startsWith("\n") ? `\n${value}` : value;
+---
+
+<form class={talkBoxClasses(cls)} novalidate {...rest}>
+  {
+    Astro.slots.has("part") && (
+      <div class="talk-part">
+        <slot name="part" />
+      </div>
+    )
+  }
+  {text && <textarea {...talkTextAttrs(text)} {...text.attrs} set:text={shown} />}
+  <div class="talk-row" {...rowAttrs}>
+    <slot name="lead" />
+    {
+      field && (
+        <div class="talk-field">
+          <input {...talkInputAttrs(field)} {...field.attrs} />
+          <div class="talk-now" role="status">
+            <span class="talk-who" hidden={!field.who}>
+              {field.who}
+            </span>
+            <span class="talk-line">{field.line}</span>
+          </div>
+        </div>
+      )
+    }
+    <slot name="trail" />
+    <Button
+      iconOnly
+      icon="arrow-up"
+      variant="primary"
+      size="lg"
+      type="submit"
+      label={send.label}
+      id={send.id}
+      class="talk-send"
+      hidden={send.hidden}
+      {...send.attrs}
+    />
+  </div>
+  <slot name="float" />
+</form>

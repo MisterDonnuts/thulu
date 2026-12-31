@@ -171,8 +171,8 @@ In `per-run`:
   read-only root filesystem, with bounded `emptyDir`s for `/tmp`,
   `/agents-shared` and `/dev/shm` (in memory). Chromium still runs with
   `--no-sandbox`: the boundary is the pod's RuntimeClass (Kata).
-  Requests/limits: `OCTOPUS_BROWSER_CPU_REQUEST`/`_LIMIT` (500m/1) and
-  `OCTOPUS_BROWSER_MEMORY_REQUEST`/`_LIMIT` (1Gi/1536Mi); the daemon does not
+  Requests/limits: `OCTOPUS_BROWSER_CPU_REQUEST`/`_LIMIT` (100m/2) and
+  `OCTOPUS_BROWSER_MEMORY_REQUEST`/`_LIMIT` (256Mi/1536Mi); the daemon does not
   start if the limit exceeds the tenant's per-container maximum.
 - If the stage grants only some browser tools
   (`thulu-browser@screenshot+get_text`), the launcher passes them to the server

@@ -9,8 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Payload field names reach recipes as trigger.payload and are part of the contract; publishers
-// must emit exactly these.
 const (
 	EventPRReviewComment = "github.pull_request_review_comment"
 	EventPRReview        = "github.pull_request_review"
@@ -21,27 +19,31 @@ const (
 	EventDeployment      = "github.deployment_status"
 	EventWorkflowRun     = "github.workflow_run"
 
-	EventTaskCreated      = "task.created"
-	EventTaskStageChanged = "task.stage_changed"
-	EventTaskFailed       = "task.failed"
+	EventTaskCreated       = "task.created"
+	EventTaskStageChanged  = "task.stage_changed"
+	EventTaskFailed        = "task.failed"
+	EventTaskStalled       = "task.stalled"
+	EventQuestionAsked     = "question.asked"
+	EventApprovalRequested = "approval.requested"
 )
 
 var knownEvents = map[string]string{
-	EventPRReviewComment:  "automation.events.pr_review_comment",
-	EventPRReview:         "automation.events.pr_review",
-	EventIssueComment:     "automation.events.issue_comment",
-	EventPullRequest:      "automation.events.pull_request",
-	EventPush:             "automation.events.push",
-	EventCheckSuite:       "automation.events.check_suite",
-	EventDeployment:       "automation.events.deployment_status",
-	EventWorkflowRun:      "automation.events.workflow_run",
-	EventTaskCreated:      "automation.events.task_created",
-	EventTaskStageChanged: "automation.events.task_stage_changed",
-	EventTaskFailed:       "automation.events.task_failed",
+	EventPRReviewComment:   "automation.events.pr_review_comment",
+	EventPRReview:          "automation.events.pr_review",
+	EventIssueComment:      "automation.events.issue_comment",
+	EventPullRequest:       "automation.events.pull_request",
+	EventPush:              "automation.events.push",
+	EventCheckSuite:        "automation.events.check_suite",
+	EventDeployment:        "automation.events.deployment_status",
+	EventWorkflowRun:       "automation.events.workflow_run",
+	EventTaskCreated:       "automation.events.task_created",
+	EventTaskStageChanged:  "automation.events.task_stage_changed",
+	EventTaskFailed:        "automation.events.task_failed",
+	EventTaskStalled:       "automation.events.task_stalled",
+	EventQuestionAsked:     "automation.events.question_asked",
+	EventApprovalRequested: "automation.events.approval_requested",
 }
 
-// Must match the keys built by api.automationPayload. task_id, task_title and task_stage arrive
-// only when a task owns the PR.
 var githubPayloadFields = []string{
 	"event", "action", "repo", "sender", "sender_is_bot",
 	"pr_url", "pr_number", "pr_title", "pr_draft", "branch",
@@ -51,35 +53,34 @@ var githubPayloadFields = []string{
 	"task_id", "task_title", "task_stage",
 }
 
-// Must match the keys api.addGithubEventFields adds for deployment_status.
 var deployPayloadFields = append(append([]string{}, githubPayloadFields...),
 	"environment", "deploy_state", "sha", "deployment_id", "target_url", "evidence_batch_ids")
 
-// Must match the keys api.addGithubEventFields adds for workflow_run.
 var workflowRunPayloadFields = append(append([]string{}, githubPayloadFields...),
 	"workflow_name", "workflow_path", "run_id", "run_url", "run_status", "conclusion", "head_branch", "sha", "run_event")
 
-// Must match the keys built by api.publishTaskAutomationEvent.
 var taskPayloadFields = []string{
 	"task_id", "title", "stage", "board_id", "status", "tags",
 	"source", "parent_id", PayloadAutomationID, PayloadChainDepth,
 }
 
-// Must match the keys added by Debounced.TriggerPayload.
 var debouncePayloadFields = []string{"events", "event_count"}
 
 var payloadFields = map[string][]string{
-	EventPRReviewComment:  githubPayloadFields,
-	EventPRReview:         githubPayloadFields,
-	EventIssueComment:     githubPayloadFields,
-	EventPullRequest:      githubPayloadFields,
-	EventPush:             githubPayloadFields,
-	EventCheckSuite:       githubPayloadFields,
-	EventDeployment:       deployPayloadFields,
-	EventWorkflowRun:      workflowRunPayloadFields,
-	EventTaskCreated:      taskPayloadFields,
-	EventTaskStageChanged: append([]string{"from", "to"}, taskPayloadFields...),
-	EventTaskFailed:       taskPayloadFields,
+	EventPRReviewComment:   githubPayloadFields,
+	EventPRReview:          githubPayloadFields,
+	EventIssueComment:      githubPayloadFields,
+	EventPullRequest:       githubPayloadFields,
+	EventPush:              githubPayloadFields,
+	EventCheckSuite:        githubPayloadFields,
+	EventDeployment:        deployPayloadFields,
+	EventWorkflowRun:       workflowRunPayloadFields,
+	EventTaskCreated:       taskPayloadFields,
+	EventTaskStageChanged:  append([]string{"from", "to"}, taskPayloadFields...),
+	EventTaskFailed:        taskPayloadFields,
+	EventTaskStalled:       taskPayloadFields,
+	EventQuestionAsked:     append([]string{"question_id", "agent", "question_kind", "blocking"}, taskPayloadFields...),
+	EventApprovalRequested: append([]string{"approval_id", "label", "approval_key"}, taskPayloadFields...),
 }
 
 func CheckFilterFields(t *Trigger) error {
@@ -144,7 +145,6 @@ const (
 
 const MaxChainDepth = 3
 
-// A payload decoded from JSON carries the depth as float64, one built in Go as int.
 func ChainDepthOf(payload map[string]any) int {
 	switch v := payload[PayloadChainDepth].(type) {
 	case int:

@@ -39,8 +39,6 @@ type Store struct {
 
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
-// Never change: schema_migrations records history under this name, and a rename reruns every
-// migration.
 const MigrationComponent = "chatruntime"
 
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {

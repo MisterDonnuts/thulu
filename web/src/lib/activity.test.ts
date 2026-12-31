@@ -4,19 +4,10 @@ import {
   applyTarget,
   authorLabel,
   viewerFor,
-  buildStream,
   firstLine,
-  foldStream,
-  groupByRound,
-  groupSummary,
-  groupSystem,
-  initials,
   isNoteLine,
   mentionableAgents,
-  mentionsIn,
   noteLink,
-  openThreadCount,
-  parseFilter,
   prOpenedText,
   prRef,
   runsFromEvents,
@@ -26,16 +17,16 @@ import {
   turnsText,
   type StreamComment,
   type StreamEvent,
-  type StreamItem,
+  type RunInfo,
+  type SystemEntry,
 } from "./activity";
 import {
   applyFormHTML,
   excerpt,
-  filterBarHTML,
-  metaHTML,
-  runCardHTML,
+  runNoticesHTML,
+  runPillHTML,
   resolvedLineHTML,
-  systemLineHTML,
+  systemTextHTML,
   threadActionsHTML,
   threadNoteHTML,
   type ActivityCtx,
@@ -62,29 +53,13 @@ const finished = (inst: string, min: number, exit: number): StreamEvent => ({
   created_at: at(min),
   payload: { instance_id: inst, agent: "coder", stage: "build", exit },
 });
-const moved = (id: string, min: number): StreamEvent => ({
-  id,
-  kind: "stage_entered",
-  created_at: at(min),
-  payload: { from: "plan", to: "build" },
-});
+const runHTML = (run: RunInfo, ctx: ActivityCtx, errorLine = ""): string =>
+  runPillHTML(run) + runNoticesHTML(run, ctx, errorLine).join("");
 const comment = (id: string, min: number, extra: Partial<StreamComment> = {}): StreamComment => ({
   id,
   created_at: at(min),
   body: `comment ${id}`,
   ...extra,
-});
-
-describe("parseFilter", () => {
-  it("keeps a known filter and falls back to all", () => {
-    expect(parseFilter("runs")).toBe("runs");
-    expect(parseFilter("nope")).toBe("all");
-    expect(parseFilter(null)).toBe("all");
-  });
-
-  it("reads a remembered System filter as All: those rows moved to History", () => {
-    expect(parseFilter("system")).toBe("all");
-  });
 });
 
 describe("runsFromEvents", () => {
@@ -121,183 +96,7 @@ describe("runsFromEvents", () => {
   });
 });
 
-describe("buildStream", () => {
-  const events = [
-    started("a", 1),
-    finished("a", 3, 0),
-    moved("m1", 4),
-    moved("m2", 5),
-    started("b", 6),
-    finished("b", 8, 0),
-  ];
-  const runs = runsFromEvents(events);
-  const comments = [comment("c1", 2), comment("r1", 7, { parent_id: "c1" }), comment("c2", 9)];
-
-  it("merges oldest first, folds clean runs into system lines except the newest", () => {
-    const items = buildStream({ comments, events, runs, filter: "all" });
-    expect(items.map((i) => i.type)).toEqual(["thread", "group", "run", "thread"]);
-    const group = items[1] as Extract<StreamItem, { type: "group" }>;
-    expect(group.entries.map((e) => e.kind)).toEqual(["run", "stage", "stage"]);
-  });
-
-  it("shows every run as a card under Agent runs", () => {
-    const items = buildStream({ comments, events, runs, filter: "runs" });
-    expect(items.map((i) => i.type)).toEqual(["run", "run"]);
-  });
-
-  it("keeps comments only under Comments", () => {
-    expect(buildStream({ comments, events, runs, filter: "comments" }).map((i) => i.id)).toEqual([
-      "c1",
-      "c2",
-    ]);
-  });
-
-  it("shows a skip added or removed as a line, and leaves passing over to the daemon's note", () => {
-    const ev = (id: string, kind: string, min: number): StreamEvent => ({
-      id,
-      kind,
-      created_at: at(min),
-      actor: "ana@example.com",
-      payload: { stage: "testing", reason: "docs only", by: "ana@example.com" },
-    });
-    const items = buildStream({
-      comments: [],
-      events: [
-        ev("a", "stage_skip_added", 1),
-        ev("p", "stage_skipped", 3),
-        ev("r", "stage_skip_removed", 5),
-      ],
-      runs: [],
-      filter: "all",
-    });
-    const entries = items.flatMap((i) =>
-      i.type === "group" ? i.entries : i.type === "system" ? [i.entry] : [],
-    );
-    expect(entries.map((e) => [e.event?.kind, e.kind])).toEqual([
-      ["stage_skip_added", "other"],
-      ["stage_skip_removed", "other"],
-    ]);
-  });
-
-  it("lists subtasks added", () => {
-    const items = buildStream({
-      comments: [],
-      events: [],
-      runs: [],
-      children: [{ id: "k1", title: "Child", created_at: at(3) }],
-      filter: "all",
-    });
-    expect(items[0]).toMatchObject({ type: "system", entry: { kind: "subtask" } });
-  });
-});
-
-describe("groupSystem", () => {
-  it("groups two or more system lines of one day and leaves single ones", () => {
-    const sys = (id: string, iso: string): StreamItem => ({
-      type: "system",
-      id,
-      at: iso,
-      entry: { id, at: iso, kind: "stage" },
-    });
-    const other = "2026-10-16T12:00:00.000Z";
-    const out = groupSystem([sys("a", at(1)), sys("b", at(2)), sys("c", other)]);
-    expect(out.map((i) => i.type)).toEqual(["group", "system"]);
-  });
-});
-
-describe("what the last run left the task waiting on", () => {
-  const verdict = (id: string, min: number, v: string): StreamEvent => ({
-    id,
-    kind: "auditor_verdict",
-    created_at: at(min),
-    payload: { verdict: v, stage: "build" },
-  });
-  const note = (id: string, min: number, key: string): StreamComment => ({
-    id,
-    created_at: at(min),
-    source: "system",
-    key,
-    body: `note ${key}`,
-  });
-
-  it("keeps the auditor's block note out of any group, and says the verdict once", () => {
-    const events = [
-      started("a", 1),
-      finished("a", 3, 0),
-      moved("m1", 4),
-      verdict("v1", 5, "block"),
-    ];
-    const items = buildStream({
-      comments: [],
-      events,
-      runs: runsFromEvents(events),
-      notes: [note("n1", 5, "task.comments.auditor_block"), note("n2", 6, "task.comments.other")],
-      filter: "all",
-    });
-    expect(items.map((i) => i.type)).toEqual(["run", "system", "system", "system"]);
-    expect(items.map((i) => i.id)).not.toContain("ev-v1");
-    expect(items.map((i) => i.id)).toContain("note-n1");
-  });
-
-  it("says a kick-back once: the note, without the verdict and the move", () => {
-    const back: StreamEvent = {
-      id: "kb",
-      kind: "stage_entered",
-      created_at: at(6),
-      payload: { from: "review", to: "build", via: "kick_back" },
-    };
-    const events = [started("a", 1), finished("a", 3, 0), verdict("v1", 5, "kick_back"), back];
-    const ids = buildStream({
-      comments: [],
-      events,
-      runs: runsFromEvents(events),
-      notes: [note("n1", 6, "task.comments.auditor_kick_back")],
-      filter: "all",
-    }).map((i) => i.id);
-    expect(ids).toEqual(["run-a", "note-n1"]);
-  });
-
-  it("keeps a verdict to continue, which has no note", () => {
-    const events = [started("a", 1), finished("a", 3, 0), verdict("v1", 5, "continue")];
-    const ids = buildStream({
-      comments: [],
-      events,
-      runs: runsFromEvents(events),
-      filter: "all",
-    }).map((i) => i.id);
-    expect(ids).toContain("ev-v1");
-  });
-});
-
-describe("foldStream", () => {
-  const items = Array.from({ length: 15 }, (_, i) => ({ type: "thread", open: i === 0 }));
-
-  it("keeps the newest 12 and every open thread", () => {
-    const { shown, hidden } = foldStream(items, false);
-    expect(hidden).toBe(2);
-    expect(shown).toHaveLength(13);
-    expect(shown[0].open).toBe(true);
-  });
-
-  it("shows everything once expanded or when short", () => {
-    expect(foldStream(items, true).hidden).toBe(0);
-    expect(foldStream(items.slice(0, 5), false).shown).toHaveLength(5);
-  });
-});
-
 describe("words", () => {
-  it("summarizes a group", () => {
-    expect(
-      groupSummary([
-        { id: "1", at: at(1), kind: "stage" },
-        { id: "2", at: at(2), kind: "stage" },
-        { id: "3", at: at(3), kind: "stage" },
-        { id: "4", at: at(4), kind: "run" },
-        { id: "5", at: at(5), kind: "run" },
-      ]),
-    ).toBe("3 stage moves and 2 runs");
-  });
-
   it("names authors without the bare user", () => {
     expect(authorLabel({ author: "user", source: "user" })).toBe("Someone");
     expect(
@@ -338,9 +137,7 @@ describe("words", () => {
     expect(viewerFor({ email: "ana@example.com" }, true)).toEqual({ email: "ana@example.com" });
   });
 
-  it("takes initials and first lines", () => {
-    expect(initials("Ana María")).toBe("AM");
-    expect(initials("marta@example.com")).toBe("M");
+  it("takes the first line without its marks", () => {
     expect(firstLine("\n## Fix the *login* page\nmore")).toBe("Fix the login page");
   });
 
@@ -352,54 +149,6 @@ describe("words", () => {
     expect(subtaskTitle("Round the discount down.")).toBe("Round the discount down");
     expect(subtaskTitle("What about 0% VAT?")).toBe("What about 0% VAT?");
   });
-
-  it("finds mentions among known handles", () => {
-    expect(mentionsIn("hey @Coder and @nobody, @coder again", ["coder", "qa"])).toEqual(["coder"]);
-  });
-});
-
-describe("openThreadCount", () => {
-  it("counts threads with replies nobody resolved", () => {
-    const cs = [
-      comment("a", 1),
-      comment("a1", 2, { parent_id: "a" }),
-      comment("b", 3, { resolved_at: at(5) }),
-      comment("b1", 4, { parent_id: "b" }),
-      comment("c", 5),
-    ];
-    expect(openThreadCount(cs)).toBe(1);
-  });
-
-  it("leaves out threads rooted at an agent question", () => {
-    const cs = [
-      comment("q", 1),
-      comment("q1", 2, { parent_id: "q" }),
-      comment("a", 3),
-      comment("a1", 4, { parent_id: "a" }),
-    ];
-    expect(openThreadCount(cs)).toBe(2);
-    expect(openThreadCount(cs, (id) => id === "q")).toBe(1);
-  });
-});
-
-describe("groupByRound", () => {
-  const item = (id: string, min: number) => ({ id, at: at(min) });
-  const roundOf = (iso: string) => (iso < at(10) ? 1 : iso < at(20) ? 2 : 3);
-
-  it("cuts the stream into rounds and keeps the order", () => {
-    const g = groupByRound([item("a", 1), item("b", 2), item("c", 12), item("d", 25)], roundOf);
-    expect(g.map((x) => [x.round, x.items.map((i) => i.id)])).toEqual([
-      [1, ["a", "b"]],
-      [2, ["c"]],
-      [3, ["d"]],
-    ]);
-  });
-
-  it("keeps a late item in the round already open instead of reopening an older one", () => {
-    const g = groupByRound([item("a", 1), item("c", 12), item("late", 3)], roundOf);
-    expect(g.map((x) => x.items.map((i) => i.id))).toEqual([["a"], ["c", "late"]]);
-    expect(groupByRound([], roundOf)).toEqual([]);
-  });
 });
 
 describe("activity markup", () => {
@@ -410,20 +159,17 @@ describe("activity markup", () => {
     liveAction: () => "Read main.go",
   };
 
-  it("draws a running card with Stop and the live action", () => {
+  it("says a running run and its live action", () => {
     const [run] = runsFromEvents([started("a", 10)], { alive: true });
-    const html = runCardHTML(run, ctx);
-    expect(html).toContain("Run 1: coder in BUILD");
-    expect(html).toContain('data-run-stop="a"');
+    const html = runHTML(run, ctx);
+    expect(html).toContain('data-run-state="running"');
     expect(html).toContain("Read main.go");
-    expect(html).toContain("data-running-since");
   });
 
-  it("draws a failed card with its exit code and no Stop", () => {
+  it("says a failed run with its exit code", () => {
     const [run] = runsFromEvents([started("a", 1), finished("a", 2, 3)]);
-    const html = runCardHTML(run, ctx, "boom");
+    const html = runHTML(run, ctx, "boom");
     expect(html).toContain("Exit code 3. boom");
-    expect(html).not.toContain("data-run-stop");
   });
 
   it("leaves Send to out when the thread needs no second step", () => {
@@ -510,7 +256,7 @@ describe("activity markup", () => {
       canSubtask: true,
       seeActivity: true,
     });
-    expect(html).toMatch(/^<div class="cm-ft">/);
+    expect(html).toMatch(/^<div class="act-links">/);
     expect(html).toContain("btn-link");
     expect(html).toMatch(/data-see-activity="t"[^>]*>See in Activity<\/button><\/div>$/);
     expect(
@@ -530,13 +276,13 @@ describe("activity markup", () => {
     expect(html).toContain('data-thread-show="r"');
     expect(html).not.toContain("<b>");
     expect(html).toContain("by ana, 1 reply");
-    expect(html).toMatch(/^<div class="row row-sm row-dim act-resolved" data-thread="r">/);
-    expect(html).toContain('<span class="row-aside"><time class="act-time"');
+    expect(html).toMatch(/^<div class="row row-sm row-dim" data-thread="r" data-folded>/);
+    expect(html).toContain('<span class="row-aside"><time class="comment-time"');
   });
 
   it("links the address preview_url handed out, and only a web one", () => {
     const line = (url: string) =>
-      systemLineHTML(
+      systemTextHTML(
         {
           id: "e",
           at: at(5),
@@ -546,7 +292,7 @@ describe("activity markup", () => {
         ctx,
       );
     expect(line("http://host:41234")).toContain('href="http://host:41234"');
-    expect(line("javascript:alert(1)")).not.toContain("act-sys-link");
+    expect(line("javascript:alert(1)")).not.toContain("<a ");
     expect(line("javascript:alert(1)")).not.toContain("javascript:");
   });
 });
@@ -577,25 +323,21 @@ describe("runs that ended without finishing", () => {
       [1, "done"],
       [0, "not_started"],
     ]);
-    const html = runCardHTML(runs[1], ctx);
+    const html = runHTML(runs[1], ctx);
     expect(html).toContain("Did not start");
     expect(html).toContain("No model credential for claude-code");
     expect(html).toMatch(/<div class="callout callout-danger">.*No model credential/s);
     expect(html).toContain('href="/settings/#llm"');
-    expect(html).not.toContain("data-run-log");
-    expect(html).not.toContain("data-run-chat");
   });
 
-  it("names a run without an agent by its stage, and opens the Agent field to fix it", () => {
+  it("says a run without an agent, and opens the Agent field to fix it", () => {
     const noAgent = { ...notStarted, payload: { stage: "build", agent: "", cause: "no_agent" } };
     const run = runsFromEvents([noAgent])[0];
-    const html = runCardHTML(run, ctx);
-    expect(html).toContain("No agent in BUILD");
-    expect(html).not.toContain("the agent in");
+    const html = runHTML(run, ctx);
     expect(html).toMatch(/badge badge-danger badge-pill" data-run-state="not_started">.*No agent</);
     expect(html).toContain("data-pick-agent");
     expect(html).not.toContain('href="/agents/"');
-    expect(runCardHTML(run, { ...ctx, fixedAbove: "no_agent" })).not.toContain("data-pick-agent");
+    expect(runHTML(run, { ...ctx, fixedAbove: "no_agent" })).not.toContain("data-pick-agent");
   });
 
   it("calls a credential refusal what the header calls it, and leaves the link to the header", () => {
@@ -604,9 +346,9 @@ describe("runs that ended without finishing", () => {
       payload: { stage: "build", agent: "coder", cause: "credential" },
     };
     const run = runsFromEvents([cred])[0];
-    expect(runCardHTML(run, ctx)).toContain("Credential expired");
-    expect(runCardHTML(run, ctx)).toContain('href="/credentials/"');
-    expect(runCardHTML(run, { ...ctx, fixedAbove: "credential" })).not.toContain("/credentials/");
+    expect(runHTML(run, ctx)).toContain("Credential expired");
+    expect(runHTML(run, ctx)).toContain('href="/credentials/"');
+    expect(runHTML(run, { ...ctx, fixedAbove: "credential" })).not.toContain("/credentials/");
   });
 
   it("reads turns, a stop and who stopped it", () => {
@@ -619,7 +361,7 @@ describe("runs that ended without finishing", () => {
     ])[0];
     expect(out.state).toBe("out_of_turns");
     expect(turnsText(out)).toBe("30 of 30 turns");
-    const card = runCardHTML(out, ctx);
+    const card = runHTML(out, ctx);
     expect(card).toContain("Out of turns");
     expect(card).toContain("30 of 30 turns");
     expect(card).not.toContain("Exit code");
@@ -631,10 +373,10 @@ describe("runs that ended without finishing", () => {
     expect(stopped.state).toBe("stopped");
     expect(stoppedText(stopped, { name: "ana" })).toBe("Stopped by you");
     expect(stoppedText(stopped, { name: "luis" })).toBe("Stopped by ana");
-    expect(runCardHTML(stopped, ctx)).toContain("Stopped by you");
+    expect(runHTML(stopped, ctx)).toContain("Stopped by you");
   });
 
-  it("gives a queued run Cancel wait, its reason, a quota link and no Open chat", () => {
+  it("gives a queued run its reason and a quota link", () => {
     const [q] = runsFromEvents(
       [
         {
@@ -652,11 +394,9 @@ describe("runs that ended without finishing", () => {
       ],
       { status: "queued" },
     );
-    const html = runCardHTML(q, ctx);
+    const html = runHTML(q, ctx);
     expect(html).toContain("The workspace has 5.5 of 6 CPU reserved");
-    expect(html).toContain('data-run-cancel="q1"');
     expect(html).toContain('href="/infra/#workspaces"');
-    expect(html).not.toContain("data-run-chat");
   });
 });
 
@@ -674,26 +414,14 @@ describe("notes in the stream", () => {
     expect(isNoteLine({ source: "agent", key: "x" })).toBe(false);
   });
 
-  it("draws a note as a system line in the stream", () => {
+  it("writes a note as one line without its Markdown", () => {
     const note = comment("n1", 4, {
       source: "system",
       key: "task.comments.auditor_block",
       body: "The **auditor** stopped the task.",
     });
-    const items = buildStream({
-      comments: [],
-      events: [],
-      runs: [],
-      notes: [note],
-      filter: "all",
-    });
-    expect(items).toHaveLength(1);
-    const it0 = items[0] as Extract<StreamItem, { type: "system" }>;
-    expect(it0.entry.kind).toBe("note");
-    expect(systemLineHTML(it0.entry, ctx)).toContain("The auditor stopped the task.");
-    expect(
-      buildStream({ comments: [], events: [], runs: [], notes: [note], filter: "comments" }),
-    ).toHaveLength(0);
+    const entry: SystemEntry = { id: note.id, at: note.created_at, kind: "note", note };
+    expect(systemTextHTML(entry, ctx)).toContain("The auditor stopped the task.");
   });
 
   it("draws a failed mention inside its thread with where to fix it", () => {
@@ -718,7 +446,7 @@ describe("notes in the stream", () => {
     expect(prOpenedText({ source: "agent" })).toBe("The agent opened a pull request");
     expect(prOpenedText({ trigger: "force_pr" })).toBe("Force PR opened a pull request");
     expect(prRef("https://github.com/acme/conduit-api/pull/42")).toBe("conduit-api#42");
-    const line = systemLineHTML(
+    const line = systemTextHTML(
       {
         id: "e",
         at: at(3),
@@ -737,33 +465,7 @@ describe("notes in the stream", () => {
   });
 });
 
-describe("metaHTML", () => {
-  const ctx: ActivityCtx = {
-    now: Date.parse(at(30)),
-    stageLabel: (s) => (s === "dev" ? "Development" : s),
-    eventLabel: (k) => k,
-  };
-
-  it("writes the avatar family's author line beside the avatar", () => {
-    const html = metaHTML({ name: "dev", kind: "agent", at: at(10), stage: "dev" }, ctx);
-    expect(html).toMatch(/^<div class="act-meta"><div class="author-line">/);
-    expect(html).toContain('<span class="author-line-name">dev</span>');
-    expect(html).toContain('<span class="author-line-kind">agent</span>');
-    expect(html).toContain(
-      `<time class="author-line-time" datetime="${at(10)}" data-ts="${at(10)}"`,
-    );
-    expect(html).toContain('<span class="author-line-in">in Development</span>');
-    expect(html).not.toContain("avatar");
-  });
-
-  it("leaves out the agent word and the stage when they do not apply", () => {
-    const html = metaHTML({ name: "Ana", kind: "person", at: at(10) }, ctx);
-    expect(html).not.toContain("author-line-kind");
-    expect(html).not.toContain("author-line-in");
-  });
-});
-
-describe("systemLineHTML", () => {
+describe("systemTextHTML", () => {
   const ctx: ActivityCtx = { now: Date.parse(at(30)), stageLabel: (s) => s, eventLabel: (k) => k };
   const merged = (payload: Record<string, unknown>): StreamEvent => ({
     id: "m1",
@@ -775,7 +477,7 @@ describe("systemLineHTML", () => {
   });
 
   it("words a merge from its payload, not the stored summary", () => {
-    const html = systemLineHTML(
+    const html = systemTextHTML(
       {
         id: "m1",
         at: at(10),
@@ -792,7 +494,7 @@ describe("systemLineHTML", () => {
   });
 
   it("falls back to the summary when the payload says nothing", () => {
-    const html = systemLineHTML({ id: "m1", at: at(10), kind: "other", event: merged({}) }, ctx);
+    const html = systemTextHTML({ id: "m1", at: at(10), kind: "other", event: merged({}) }, ctx);
     expect(html).toContain("of api");
   });
 });
@@ -806,6 +508,18 @@ describe("mentions", () => {
     const list = mentionableAgents([
       { name: "coder", valid_stages: ["build"] },
       { name: "architect", valid_stages: ["mention", "plan"] },
+    ]);
+    expect(list.map((a) => a.name)).toEqual(["architect"]);
+  });
+
+  it("never offers the workspace assistant, whatever its stages", () => {
+    expect(answersMentions({ name: "helper", kind: "assistant", valid_stages: ["chat"] })).toBe(
+      false,
+    );
+    expect(answersMentions({ name: "helper", kind: "assistant" })).toBe(false);
+    const list = mentionableAgents([
+      { name: "helper", kind: "assistant", valid_stages: ["chat"] },
+      { name: "architect", valid_stages: ["chat"] },
     ]);
     expect(list.map((a) => a.name)).toEqual(["architect"]);
   });
@@ -917,18 +631,5 @@ describe("sourceTagHTML", () => {
     expect(sourceTagHTML("user", "<you>")).toBe(
       '<span class="tag tag-sm"><span class="tag-label">&lt;you&gt;</span></span>',
     );
-  });
-});
-
-describe("filterBarHTML", () => {
-  it("draws the filter as a small segmented group with the current one chosen", () => {
-    const html = filterBarHTML("runs", "Show");
-    expect(html).toMatch(
-      /^<div class="segmented segmented-sm" id="act-filter" role="radiogroup" aria-label="Show">/,
-    );
-    const values = Array.from(html.matchAll(/name="act-filter" value="(\w+)"/g), (m) => m[1]);
-    expect(values).toEqual(["all", "comments", "runs"]);
-    expect(html.match(/ checked/g)).toHaveLength(1);
-    expect(html).toMatch(/value="runs" checked/);
   });
 });

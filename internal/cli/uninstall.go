@@ -83,15 +83,11 @@ func runUninstall(ctx context.Context, out io.Writer, api dockergc.API, runner i
 	}
 
 	var errs []error
-	// The runner service goes first, or it keeps claiming runs from the stopping daemon and writing
-	// into the work dir being removed.
 	if svcFile != "" {
 		_, err = uninstallRunnerService(ctx)
 		errs = append(errs, err)
 	}
 	if down != nil {
-		// Down before Apply so the stack stops first; a failure is not fatal since the plan removes
-		// the same objects by label.
 		if downErr := runner.Run(ctx, "docker", down...); downErr != nil {
 			fmt.Fprintln(out, i18n.Text("cli.cli.uninstall_compose_down_failed", "err", apperr.Text(downErr)))
 		}
@@ -115,7 +111,6 @@ func runUninstall(ctx context.Context, out io.Writer, api dockergc.API, runner i
 	return nil
 }
 
-// No -v: whether volumes go is the plan's decision, made with -purge-data.
 func composeDown(host *hostView) []string {
 	if host.in == nil || host.in.ComposeFile == "" {
 		return nil
@@ -126,8 +121,6 @@ func composeDown(host *hostView) []string {
 	return []string{"compose", "-f", host.in.ComposeFile, "down", "--remove-orphans"}
 }
 
-// deploy/.env and backups/ stay unless data is purged: .env holds the database password and the
-// credentials decryption key the kept volumes need.
 func uninstallFiles(host *hostView, purge bool) (remove, keep []string) {
 	if host.in == nil {
 		return nil, nil
@@ -155,7 +148,6 @@ func uninstallFiles(host *hostView, purge bool) (remove, keep []string) {
 	return remove, existing(env, backups)
 }
 
-// Trust Installed even when Query errs: a service manager that cannot answer still leaves its file.
 func runnerServiceFile(ctx context.Context) string {
 	st, err := queryRunnerService(ctx)
 	if st.Installed || (err == nil && st.Loaded) {
@@ -164,8 +156,6 @@ func runnerServiceFile(ctx context.Context) string {
 	return ""
 }
 
-// The config (the credential the kept database knows) and work dir go only with -purge-data. A
-// work_dir the config moved elsewhere is the person's folder: never touch it.
 func withRunnerFiles(remove, keep []string, purge bool) (removeOut, keepOut []string) {
 	config, err := hostrun.DefaultConfigPath()
 	if err != nil {

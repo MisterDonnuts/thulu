@@ -1,5 +1,3 @@
-// Written against the opencode-ai version images/kube-agent/Dockerfile pins; the stream parser
-// follows that version, so bump both together.
 package opencode
 
 import (
@@ -14,13 +12,16 @@ import (
 const Name = "opencode"
 
 const (
+	Package = "opencode-ai"
+	Version = "1.18.35"
+)
+
+const (
 	KeyEnv      = "LLM_API_KEY"
 	BaseURLEnv  = "OCTOPUS_LLM_BASE_URL"
 	ProviderEnv = "OCTOPUS_LLM_PROVIDER"
 )
 
-// Must match opencode.sh's default; assumes the default openai-compatible provider points at
-// DeepSeek.
 const DefaultModel = "deepseek-chat"
 
 type Config struct {
@@ -50,6 +51,8 @@ func (o *opencode) Capabilities() engine.Capabilities { return o.CapabilitiesIn(
 
 func (o *opencode) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 	return engine.Capabilities{
+		CLI: engine.CLI{Package: Package, Version: Version, Binary: "opencode"},
+
 		ResumableSessions: true,
 		StreamJSON:        true,
 		EffortFlag:        false,
@@ -57,10 +60,10 @@ func (o *opencode) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 		Skills:            true,
 		Models:            []string{"deepseek-chat", "deepseek-reasoner"},
 		DefaultModel:      DefaultModel,
-		// A `steps` cap ends with a normal answer the stream can't distinguish, so MAX_TURNS is not
-		// passed on.
-		TurnBudget: false,
-		Pricing:    pricing,
+		ExecutorModel:     DefaultModel,
+		Answers:           true,
+		TurnBudget:        false,
+		Pricing:           pricing,
 
 		Label:        i18n.TCtx(ctx, "engine.labels.opencode"),
 		Provider:     engine.ProviderOpenAICompatible,

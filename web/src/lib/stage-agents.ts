@@ -67,7 +67,6 @@ export function templateFill(
   return out;
 }
 
-// Mirrors the daemon's merge: the first project to name a column wins.
 export function mergeTemplates(
   templates: ReadonlyArray<Record<string, string> | null | undefined>,
 ): Record<string, string> {

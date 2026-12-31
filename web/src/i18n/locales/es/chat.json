@@ -3,9 +3,6 @@
     "drawer": "Chat con agentes",
     "unread": "Mensajes sin leer"
   },
-  "buttons": {
-    "back_to_chats": "Volver a los chats"
-  },
   "new": {
     "title": "Nuevo chat",
     "option_lacks_prompt": "{agent} (sin prompt de chat)",
@@ -46,6 +43,19 @@
   },
   "actions": {
     "asks_confirmation": "@{agent} pide confirmación",
+    "asks_many": {
+      "one": "@{agent} pide confirmación",
+      "other": "@{agent} pide {count} confirmaciones"
+    },
+    "confirmed_many": {
+      "one": "{count} confirmada",
+      "other": "{count} confirmadas"
+    },
+    "canceled_many": {
+      "one": "{count} cancelada",
+      "other": "{count} canceladas"
+    },
+    "group": "Pedidos de confirmación",
     "confirm": "Confirmar",
     "confirmed_by": "Confirmado por {person}",
     "confirmed_by_you": "Confirmado por vos",
@@ -55,7 +65,8 @@
     "canceled_expired": "Cancelado: la delegación terminó",
     "canceled_by_you": "Cancelado por vos",
     "forbidden": "No se pudo: tu rol no alcanza para esto.",
-    "forbidden_task": "Tu rol no alcanza para borrar esta tarea (hace falta admin)."
+    "forbidden_task": "Tu rol no alcanza para borrar esta tarea (hace falta admin).",
+    "confirmed_auto": "Confirmado automáticamente"
   },
   "confirm": {
     "reset_title": "¿Resetear la conversación?",
@@ -100,7 +111,13 @@
     "busy_reset": "El agente está respondiendo — esperá a que termine.",
     "offline_archive": "Daemon offline: no se pudo archivar.",
     "no_prompt_link": "Cargar el prompt de chat",
-    "no_prompt": "{agent} no tiene prompt para la etapa Chat: hasta que lo cargues, cada mensaje falla."
+    "no_prompt": "{agent} no tiene prompt para la etapa Chat: hasta que lo cargues, cada mensaje falla.",
+    "load": "No se pudo cargar la conversación",
+    "approvals": "No se pudieron leer las aprobaciones de este chat: puede haber una esperándote.",
+    "open": "No se pudo abrir el chat",
+    "gone": "Ese chat se borró o está archivado",
+    "rename": "No se pudo renombrar el chat",
+    "delete": "No se pudo borrar el chat"
   },
   "archived": {
     "show": "Ver archivados",
@@ -213,7 +230,6 @@
     "toast": "Abrí un chat nuevo con {agent} y le paso un resumen de este."
   },
   "head": {
-    "close": "Cerrar",
     "expand": "Expandir",
     "shrink": "Volver a panel"
   },
@@ -332,5 +348,19 @@
     "queued": "En cola",
     "sending": "Enviando",
     "unqueue": "Sacar de la cola"
+  },
+  "assistant": {
+    "marker": "Asistente",
+    "marker_topic": "Asistente · {topic}",
+    "topic_log": "registro",
+    "marker_hint": "El asistente del workspace siempre actúa por vos. Para borrar algo espera tu Confirmar acá."
+  },
+  "older": {
+    "load": "Ver mensajes anteriores",
+    "loading": "Cargando…"
+  },
+  "unsent": {
+    "title": "Tu mensaje no se mandó",
+    "discard": "Descartar mensaje"
   }
 }

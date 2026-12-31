@@ -19,7 +19,6 @@ export interface KeepFreshOpts<T> {
   now?: () => number;
 }
 
-// Re-throws on purpose: the caller's poller can only back off if the rejection reaches it.
 export async function keepFresh<T>(opts: KeepFreshOpts<T>): Promise<T> {
   const now = opts.now ?? (() => Date.now());
   try {

@@ -1,6 +1,5 @@
 import { t } from "../i18n";
 import { taskAnchor } from "./test-cases";
-import type { TableColumn } from "./ui/table";
 
 export type TriggerKind = "schedule" | "event" | "metric" | "manual";
 
@@ -19,7 +18,6 @@ export interface TriggerForm {
   every: string;
 }
 
-// Mirrors the daemon's automation.Trigger.
 export interface ParsedTrigger {
   schedule?: string;
   tz?: string;
@@ -110,7 +108,6 @@ export function renderTrigger(f: TriggerForm): string {
       put("    ", "window", f.window);
       put("    ", "agg", f.agg);
       put("    ", "op", f.op);
-      // Unquoted when numeric: a quoted threshold reaches the daemon as a string.
       put("    ", "threshold", f.threshold, /^-?\d+(\.\d+)?$/.test(f.threshold.trim()));
       put("    ", "every", f.every);
       break;
@@ -214,8 +211,6 @@ const PR_URL = "https://github.com/acme/web/pull/42";
 
 const NO_PR = { pr_url: "", pr_number: 0, pr_title: "", branch: "", base_ref: "" };
 
-// Must match the flattened GitHub payload in internal/api/automation_events.go; every key present,
-// empty when absent.
 function githubBase(event: string): Record<string, unknown> {
   return {
     event,
@@ -424,8 +419,6 @@ function parseOutput(output?: string): Record<string, unknown> | null {
     const v: unknown = JSON.parse(output);
     return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
   } catch {
-    // Step output is truncated; the daemon writes keys sorted, so the counters precede the bulky
-    // json/stdout and survive the cut.
     const o: Record<string, unknown> = {};
     for (const key of ["count", "exit_code", "status_code"]) {
       const m = output.match(new RegExp(`"${key}":(-?\\d+(?:\\.\\d+)?)`));
@@ -526,15 +519,4 @@ function moveSummary(o: Record<string, unknown>, title: string, task: string): S
 
 export function isJSONOutput(output?: string): boolean {
   return !!output && output.startsWith("{");
-}
-
-export function runColumns(): TableColumn[] {
-  return [
-    { label: t("automations.columns.started"), mono: true, width: "shrink" },
-    { label: t("automations.columns.trigger") },
-    { label: t("automations.columns.status") },
-    { label: t("automations.columns.agent_runs"), num: true, mono: true, width: "shrink" },
-    { label: t("automations.columns.duration"), mono: true, width: "shrink" },
-    { label: t("automations.columns.actions"), hideLabel: true, width: "shrink" },
-  ];
 }

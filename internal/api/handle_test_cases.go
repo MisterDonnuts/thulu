@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -106,13 +107,17 @@ func (s *Server) handleAddTestCases(w http.ResponseWriter, r *http.Request) {
 	if len(in) == 0 {
 		in = []task.TestCase{body.TestCase}
 	}
+	if err := s.resolveLibraryRefs(r.Context(), t, in); err != nil {
+		writeEvidenceErr(w, r, err)
+		return
+	}
 	created, err := s.taskStore.AddTestCases(r.Context(), id, author, in)
 	if err != nil {
 		writeTestCaseErr(w, r, err)
 		return
 	}
 	s.recordCasesAdded(r, id, author, created)
-	writeJSON(w, http.StatusCreated, created)
+	writeJSON(w, http.StatusCreated, s.withLibraryMatches(r.Context(), t, created))
 }
 
 func (s *Server) handleImportTestCasesFromBody(w http.ResponseWriter, r *http.Request) {
@@ -144,6 +149,10 @@ func (s *Server) handleUpdateTestCase(w http.ResponseWriter, r *http.Request) {
 	id := t.ID
 	var p task.TestCasePatch
 	if !decodeBody(w, r, &p) {
+		return
+	}
+	if err := s.resolveLibraryRef(r.Context(), t, p.LibraryCaseID); err != nil {
+		writeEvidenceErr(w, r, err)
 		return
 	}
 	c, err := s.taskStore.UpdateTestCase(r.Context(), id, r.PathValue("case"), author, p)
@@ -202,17 +211,12 @@ func (s *Server) handleRecordTestCaseRun(w http.ResponseWriter, r *http.Request)
 	if body.Verdict == task.TestCaseWaived && !waiverByPerson(w, r, author) {
 		return
 	}
-	// The code the case ran on, so a squash or a reworded commit later still counts it as current.
-	var heads map[string]task.RepoHead
-	if s.taskDispatcher != nil {
-		heads = s.taskDispatcher.CodeHeads(r.Context(), t)
-	}
 	run, c, err := s.taskStore.RecordTestCaseRun(r.Context(), id, r.PathValue("case"), task.TestCaseRun{
 		Verdict: body.Verdict, Observed: body.Observed, Note: body.Note,
 		VideoAttachmentID: body.VideoAttachmentID, TakeAttachmentID: body.TakeAttachmentID,
 		ReportID: body.ReportID, CommentID: body.CommentID, CaptureAttachmentIDs: body.CaptureAttachmentIDs,
 		Needs: body.Needs, Tried: body.Tried, TriedResult: body.TriedResult, WritesData: body.WritesData,
-		Author: author, Heads: heads,
+		Author: author, Heads: s.codeHeads(r.Context(), t),
 	})
 	if err != nil {
 		writeTestCaseErr(w, r, err)
@@ -221,6 +225,13 @@ func (s *Server) handleRecordTestCaseRun(w http.ResponseWriter, r *http.Request)
 	s.recordEvent(r.Context(), id, task.EventTestCaseRun, c.ID, author,
 		fmt.Sprintf("%s · %s → %s", c.Key, c.Title, run.Verdict), map[string]string{"run_id": run.ID})
 	writeJSON(w, http.StatusCreated, map[string]any{"run": run, "test_case": c})
+}
+
+func (s *Server) codeHeads(ctx context.Context, t *task.Task) map[string]task.RepoHead {
+	if s.taskDispatcher == nil {
+		return nil
+	}
+	return s.taskDispatcher.CodeHeads(ctx, t)
 }
 
 func (s *Server) handleListWorkspaceTestCases(w http.ResponseWriter, r *http.Request) {

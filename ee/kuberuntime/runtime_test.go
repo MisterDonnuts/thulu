@@ -13,6 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
+	"k8s.io/client-go/rest"
 
 	"github.com/MisterDonnuts/thulu/internal/browserrun"
 )
@@ -832,4 +833,46 @@ func hasEnvRef(env []corev1.EnvVar, name string) bool {
 		}
 	}
 	return false
+}
+
+func TestClientLimitsRaiseTheDefaultsOnly(t *testing.T) {
+	rc := withClientLimits(&rest.Config{})
+	if rc.QPS != clientQPS || rc.Burst != clientBurst {
+		t.Errorf("limits = %v/%d, want %v/%d", rc.QPS, rc.Burst, float32(clientQPS), clientBurst)
+	}
+	set := withClientLimits(&rest.Config{QPS: 7, Burst: 9})
+	if set.QPS != 7 || set.Burst != 9 {
+		t.Errorf("explicit limits were overwritten: %v/%d", set.QPS, set.Burst)
+	}
+}
+
+func TestPodEndedAndFindPodOrGone(t *testing.T) {
+	rt, client := newFakeRuntime(t, Config{})
+	ctx := context.Background()
+	for _, ws := range []string{"acme", "globex"} {
+		if err := rt.EnsureTenantNamespace(ctx, ws); err != nil {
+			t.Fatal(err)
+		}
+	}
+	name, err := rt.LaunchPod(ctx, baseSpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ns := rt.NamespaceFor("acme")
+	if alive, ended := rt.PodEnded(ctx, name, ns); !alive || ended {
+		t.Errorf("running pod: alive=%v ended=%v", alive, ended)
+	}
+	if _, found, gone := rt.FindPodOrGone(ctx, name); !found || gone {
+		t.Errorf("running pod: found=%v gone=%v", found, gone)
+	}
+	markTerminated(t, client, ns, name, 0)
+	if alive, ended := rt.PodEnded(ctx, name, ns); alive || !ended {
+		t.Errorf("terminated pod: alive=%v ended=%v", alive, ended)
+	}
+	if alive, ended := rt.PodEnded(ctx, "no-such-pod", ns); alive || !ended {
+		t.Errorf("missing pod: alive=%v ended=%v", alive, ended)
+	}
+	if _, found, gone := rt.FindPodOrGone(ctx, "no-such-pod"); found || !gone {
+		t.Errorf("missing pod: found=%v gone=%v", found, gone)
+	}
 }

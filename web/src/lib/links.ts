@@ -1,5 +1,3 @@
-// Keep the trailing slash: the daemon serves the page at /tasks/ and its API at /tasks.
-
 export function taskHref(id: string, boardId?: string): string {
   const board = boardId ? `?board=${encodeURIComponent(boardId)}` : "";
   return `/tasks/${board}#task-${encodeURIComponent(id)}`;

@@ -26,7 +26,6 @@ type checksHookPayload struct {
 	prHookRefs
 }
 
-// ApprovalsSettled claims the task before moving it, so duplicate deliveries move it once.
 func (s *Server) checksCompleted(ctx context.Context, raw []byte) {
 	if s.taskDispatcher == nil {
 		return
@@ -75,7 +74,6 @@ type prSyncPayload struct {
 	} `json:"sender"`
 }
 
-// The PR's updated_at dates the push, so a repeated delivery reopens nothing.
 func (s *Server) prSynchronized(ctx context.Context, raw []byte) {
 	var ev prSyncPayload
 	if err := json.Unmarshal(raw, &ev); err != nil || ev.Action != "synchronize" || ev.PullRequest.HTMLURL == "" {
@@ -89,8 +87,6 @@ func (s *Server) prSynchronized(ctx context.Context, raw []byte) {
 	if t == nil {
 		return
 	}
-	// GitHub dates the push to the second, rounding down, so the cutoff is the end of that second: an
-	// approval decided within it may predate the push.
 	pushedAt := ev.PullRequest.UpdatedAt.Truncate(time.Second).Add(time.Second)
 	if ev.PullRequest.UpdatedAt.IsZero() {
 		pushedAt = time.Now()

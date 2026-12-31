@@ -12,9 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// FinalPushHeader marks the push that hands over a run's result at its end; the daemon only
-// integrates it and the column decides whether it reaches GitHub. Mid-run pushes carry no mark and
-// are published at once. Sent with `git -c http.extraHeader=<FinalPushHeader>: 1`.
 const FinalPushHeader = "X-Octopus-Final-Push"
 
 type Authorizer func(r *http.Request, repo string) bool
@@ -51,7 +48,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.authorize(r, repoPath) {
-		// git only sends the credentials embedded in the clone URL after a Basic challenge.
 		//i18n:ignore HTTP auth challenge header value, not a message
 		w.Header().Set("WWW-Authenticate", `Basic realm="octopus-git"`)
 		apperr.WriteJSON(w, r, http.StatusUnauthorized, apperr.Unauthenticated("gitremote.errors.unauthorized"))
@@ -74,10 +70,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Path: h.backend,
 		Env: []string{
 			"GIT_PROJECT_ROOT=" + projectRoot,
-			// Safe to export every repo: authorize gates the request and PATH_INFO pins the single
-			// resolved repo.
 			"GIT_HTTP_EXPORT_ALL=1",
-			// git-http-backend refuses receive-pack (push) when REMOTE_USER is empty.
 			"REMOTE_USER=octopus-agent",
 		},
 	}
@@ -95,8 +88,6 @@ func splitGitPath(p string) (repoPath, suffix string) {
 	return strings.Trim(p, "/"), ""
 }
 
-// Alpine ships git-http-backend in the separate git-daemon package. Fail here so the daemon
-// disables the transport at startup instead of 500ing on the first agent clone.
 func backendPath() (string, error) {
 	var candidates []string
 	if out, err := exec.CommandContext(context.Background(), "git", "--exec-path").Output(); err == nil {

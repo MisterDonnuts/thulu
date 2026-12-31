@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { t } from "../i18n.js";
+import { streaming } from "./requests.js";
 
 export const METRICS = ["ttfb", "fcp", "lcp", "cls", "inp", "response"];
 export const VITALS = ["ttfb", "fcp", "lcp", "cls", "inp"];
@@ -16,20 +17,18 @@ export const THRESHOLDS = {
   inp: [200, 500],
 };
 
-// Event Timing reports only interactions of at least this many ms. An interaction that happened
-// but left no entry was faster than this.
 export const EVENT_THRESHOLD_MS = 16;
 
 const SETTLE_MAX_MS = Number(process.env.PERF_SETTLE_MAX_MS || 5_000);
-const NET_QUIET_MS = 500;
+export const NET_QUIET_MS = 500;
 const DOM_QUIET_MS = 300;
 const POLL_MS = 100;
 const PAGE_SETTLE_MS = 8_000;
+export const STALL_MS = 3_000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function vitalsLibrary() {
-  // The IIFE build is not in the package's exports map, so it is read next to the module entry.
   const entry = fileURLToPath(import.meta.resolve("web-vitals"));
   return readFileSync(path.join(path.dirname(entry), "web-vitals.attribution.iife.js"), "utf8");
 }
@@ -45,9 +44,19 @@ function probeBody() {
     return Boolean(el && el.closest && el.closest("octopus-cinema,octopus-annotation"));
   };
   const push = (list, v) => { list.push(v); if (list.length > 500) list.splice(0, 250); };
+  const churn = new WeakMap();
+  const animating = (m) => {
+    if (m.type === "childList") return false;
+    const t = now();
+    const c = churn.get(m.target) ?? { since: t, n: 0 };
+    if (t - c.since > 1000) Object.assign(c, { since: t, n: 0 });
+    c.n++;
+    churn.set(m.target, c);
+    return c.n > 6;
+  };
   new MutationObserver((records) => {
     for (const m of records) {
-      if (inOverlay(m.target)) continue;
+      if (inOverlay(m.target) || animating(m)) continue;
       if (m.type === "childList") {
         const nodes = [...m.addedNodes, ...m.removedNodes];
         if (nodes.length && nodes.every(isOverlay)) continue;
@@ -75,7 +84,6 @@ function probeBody() {
     };
   };
   P.snapshot = () => ({ url: location.href, vitals: P.vitals, inputs: P.inputs.length });
-  /* global webVitals */
   if (typeof webVitals === "object") {
     const keep = (m) => {
       const a = m.attribution || {};
@@ -165,24 +173,46 @@ export function describeVitals(vitals, { ratings = true } = {}) {
   }).join(" · ");
 }
 
+const BUILDS = new Set(["document", "script", "stylesheet", "fetch", "xhr"]);
+const address = (r) => {
+  const u = r.url();
+  const end = u.search(/[?#]/);
+  return end < 0 ? u : u.slice(0, end);
+};
+
+const builds = (r, page) => {
+  if (!BUILDS.has(r.resourceType()) || streaming(r)) return false;
+  try {
+    return r.frame() === page.mainFrame();
+  } catch {
+    return false;
+  }
+};
+
 export class PagePerf {
   #page;
   #ready;
   #inflight = new Map();
   #lastNet = 0;
+  #building = new Map();
+  #lastBuild = 0;
   #requests = 0;
+  #stalled = new Set();
+  #told = 0;
 
-  /** @param {import('playwright').Page} page */
   constructor(page) {
     this.#page = page;
     const counted = (r) => !["websocket", "eventsource"].includes(r.resourceType());
     page.on("request", (r) => {
       if (!counted(r)) return;
-      this.#inflight.set(r, Date.now());
       this.#requests++;
+      if (this.#stalled.has(address(r)) || r.resourceType() === "media") return;
+      if (builds(r, page)) { this.#building.set(r, Date.now()); this.#lastBuild = Date.now(); }
+      this.#inflight.set(r, Date.now());
       this.#lastNet = Date.now();
     });
     const done = (r) => {
+      if (this.#building.delete(r)) this.#lastBuild = Date.now();
       if (this.#inflight.delete(r)) this.#lastNet = Date.now();
     };
     page.on("requestfinished", done);
@@ -196,7 +226,6 @@ export class PagePerf {
       installed.add(context);
       await context.addInitScript({ content: probeScript() });
     }
-    // The document already loaded did not run the init script.
     await this.#page.evaluate(probeScript()).catch(() => {});
   }
 
@@ -215,13 +244,37 @@ export class PagePerf {
   }
 
   async settledSnapshot() {
-    await this.#page.waitForLoadState("networkidle", { timeout: PAGE_SETTLE_MS }).catch(() => {});
+    await this.quiet();
     return this.snapshot();
   }
 
+  async quiet(maxMs = PAGE_SETTLE_MS) {
+    const deadline = Date.now() + maxMs;
+    await this.#page.waitForLoadState("domcontentloaded", { timeout: maxMs }).catch(() => {});
+    while (Date.now() < deadline) {
+      if (!this.#live(this.#building) && Date.now() - this.#lastBuild >= NET_QUIET_MS) return;
+      await sleep(POLL_MS);
+    }
+  }
+
+  takeStalled() {
+    const fresh = [...this.#stalled].slice(this.#told);
+    this.#told += fresh.length;
+    return fresh;
+  }
+
+  #live(open, since = 0) {
+    const now = Date.now();
+    let live = false;
+    for (const [r, started] of open) {
+      if (this.#stalled.has(address(r))) continue;
+      if (now - started >= STALL_MS) this.#stalled.add(address(r));
+      else if (started >= since) live = true;
+    }
+    return live;
+  }
+
   begin() {
-    // Date.now() counts whole milliseconds while the page stamps fractions: starting t0 on a fresh
-    // millisecond keeps what the page did before begin() from passing as the action's response.
     const before = Date.now();
     let t0 = before;
     while (t0 === before) t0 = Date.now();
@@ -244,7 +297,7 @@ export class PagePerf {
     for (;;) {
       probe = (await this.#probe(t0)) ?? probe;
       const now = Date.now();
-      const pending = [...this.#inflight.values()].some((started) => started >= t0);
+      const pending = this.#live(this.#inflight, t0);
       const netQuiet = !pending && now - Math.max(t0, this.#lastNet) >= NET_QUIET_MS;
       const domQuiet = now - Math.max(t0, probe?.last || 0) >= DOM_QUIET_MS;
       if (netQuiet && domQuiet) break;

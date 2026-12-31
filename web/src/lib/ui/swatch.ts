@@ -40,7 +40,6 @@ export function swatchPickerAttrs(role: SwatchRole = "radio", label = ""): Attrs
   return {
     role: role === "radio" ? "radiogroup" : "group",
     "aria-label": label,
-    // "" and undefined, not booleans: Astro writes a false data-* as "false".
     "data-menu-row": role === "menuitemradio" ? "" : undefined,
   };
 }

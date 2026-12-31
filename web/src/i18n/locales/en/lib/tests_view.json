@@ -161,6 +161,8 @@
   },
   "origin": {
     "library": "In the library",
+    "reused": "From the library",
+    "extends": "Changes",
     "proposed": "Proposed for the library",
     "expired": "Proposal expired",
     "discarded": "Left out of the library"

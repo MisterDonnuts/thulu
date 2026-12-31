@@ -1,5 +1,3 @@
-# Must sort after the base release and before the next (semver) for the update check, janitor and
-# audit log. The "g" prefix keeps an all-digit hash with a leading zero a valid semver identifier.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

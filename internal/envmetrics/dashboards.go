@@ -209,7 +209,6 @@ func (s *Store) ApproveDashboard(ctx context.Context, envID, id, by string) (*Da
 	return d, nil
 }
 
-// Keeps the current status. The store does no auth check; the API restricts this to admins.
 func (s *Store) UpdateDashboard(ctx context.Context, envID, id string, in DashboardInput) (*Dashboard, error) {
 	d, err := s.GetDashboard(ctx, envID, id)
 	if err != nil {

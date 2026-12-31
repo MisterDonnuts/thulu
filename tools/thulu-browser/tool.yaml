@@ -1,7 +1,7 @@
 name: thulu-browser
 description: Headless Chromium via Playwright. Persistent sessions, interaction, scripts and filmed evidence (video with cursor, subtitles and verdicts, annotated captures, before/after).
 type: mcp
-version: "2.3.0"
+version: "2.4.0"
 tools:
   - name: screenshot
     description: PNG of a URL in a fresh context (no session).
@@ -76,5 +76,13 @@ tools:
     description: In a recording chat of the Evidence library, returns the case to record (title, steps, expected) or what the person wants to check, the environment (name, base URL), the test logins to use, the last replay and the steps of the take being filmed.
   - name: evidence_save_case
     description: In a recording chat, saves the take as the case's recording in the Evidence library and queues a first run in the recording's environment. For a new case it takes the feature's name and waits for that agent-less replay, reporting its result, its HTTP writes and the production proposal.
+  - name: evidence_flows
+    description: Lists the project's shared flows a step can call on the current page, with their parameters.
+  - name: evidence_use_flow
+    description: Inside a take, plays a shared flow and keeps it as one step that calls it by name, so a fix to the flow reaches every case that calls it.
+  - name: evidence_replay
+    description: Inside a take, plays a library case (EV-12) step by step until a step or check fails or the page is `until`. On a failure it shows the page as it is now and the steps left, so the tester retouches only that step and resumes with from; at most 3 retouches per case.
   - name: evidence_publish
     description: Uploads video, captures, chapters and take to the task, publishes the report that embeds them in the task's Reports tab and records each verdict whose case is one of the task's test cases (TC-1) as a run of that case. record_runs=false skips recording them.
+  - name: browser_drive
+    description: "Hands the session to the run's executor (a decision model or another language model): the executor picks each click and what to type until the goal is done, it gets stuck or it reaches the step limit, and every action is filmed into the take. Answers within 4 minutes; called again on the same session it keeps waiting. Only a tester agent with its own executor, or a recording chat created with one, can use it."

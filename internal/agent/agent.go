@@ -12,14 +12,13 @@ const (
 )
 
 type Agent struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Type     string `json:"type"`
-	Project  string `json:"project"`
-	Instance string `json:"instance"`
-	Engine   string `json:"engine,omitempty"`
-	TaskID   string `json:"task_id,omitempty"`
-	// May be empty on older runs; the API then falls back to the task's workspace.
+	ID          string     `json:"id"`
+	Name        string     `json:"name"`
+	Type        string     `json:"type"`
+	Project     string     `json:"project"`
+	Instance    string     `json:"instance"`
+	Engine      string     `json:"engine,omitempty"`
+	TaskID      string     `json:"task_id,omitempty"`
 	WorkspaceID string     `json:"workspace_id,omitempty"`
 	ProjectID   string     `json:"project_id,omitempty"`
 	Stage       string     `json:"stage,omitempty"`
@@ -52,8 +51,6 @@ const (
 	LabelProjectID = "thulu.project_id"
 	LabelStage     = "thulu.stage"
 
-	// Chat containers get thulu.agent="false" via LaunchParams.LabelOverrides so the watcher, registry
-	// and board ignore them.
 	LabelChat   = "thulu.chat"
 	LabelChatID = "thulu.chat_id"
 

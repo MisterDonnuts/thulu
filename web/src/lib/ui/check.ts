@@ -1,6 +1,3 @@
-// checkHTML() and checkGroupHTML() must match Check.astro and CheckGroup.astro; classes live in
-// styles/primitives/check.css.
-
 import { attrsHTML, esc, type Attrs } from "./dom";
 import { icoSvg } from "./icon";
 
@@ -11,13 +8,21 @@ const TYPES = new Set<string>(["checkbox", "radio"]);
 export interface CheckLook {
   card?: boolean;
   head?: boolean;
+  hideLabel?: boolean;
   cls?: string;
 }
 
 export function checkClasses(look: CheckLook = {}): string {
-  const { card, head, cls } = look;
+  const { card, head, hideLabel, cls } = look;
   if (card && head) throw new Error("check: a card cannot be a list head"); // i18n-ignore a programming error
-  return ["check", card && "check-card", head && "check-head", cls].filter(Boolean).join(" ");
+  if (hideLabel && (card || head)) throw new Error("check: only a bare box hides its label"); // i18n-ignore a programming error
+  return ["check", card && "check-card", head && "check-head", hideLabel && "check-solo", cls]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export function checkBodyClasses(hideLabel = false): string {
+  return hideLabel ? "check-body visually-hidden" : "check-body";
 }
 
 export function checkType(type: CheckType = "checkbox"): CheckType {
@@ -114,7 +119,7 @@ export function checkHTML(o: CheckOptions): string {
   return (
     `<label${attrsHTML({ class: checkClasses(o) })}${attrsHTML(o.attrs)}>` +
     `<input${attrsHTML(input)}${attrsHTML(o.inputAttrs)}>${glyph}` +
-    `<span class="check-body"><span${attrsHTML({ class: "check-label", id: ids.label })}>${label}</span>` +
+    `<span${attrsHTML({ class: checkBodyClasses(o.hideLabel) })}><span${attrsHTML({ class: "check-label", id: ids.label })}>${label}</span>` +
     `${hint}${reason}${errorHTML(o)}</span>${trailing}</label>`
   );
 }

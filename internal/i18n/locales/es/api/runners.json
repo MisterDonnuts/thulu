@@ -40,6 +40,7 @@
     "read_log_failed": "leer el log de la corrida de runner {job}; la sesión registrada queda sin log",
     "write_log_failed": "escribir el log de la corrida de runner {job}",
     "adopt_folder_failed": "guardar la carpeta que el runner {runner} tiene para el proyecto {project}",
+    "turn_result_failed": "leer cómo terminó el job {job} del turno de chat",
     "turn_read_failed": "leer el archivo del turno de chat {path}",
     "turn_cancel_failed": "cancelar el job {job} del turno de chat",
     "turn_cleanup_failed": "borrar los archivos del turno de chat {path}",

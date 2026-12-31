@@ -18,8 +18,6 @@ import (
 
 var jwtSecret []byte
 
-// The warning is deferred to ReportSecretPosture: init runs on import, so CLI commands that never
-// issue sessions would log it.
 var ephemeralSecret bool
 
 var shortSecret bool
@@ -150,8 +148,6 @@ func sign(data []byte) []byte {
 	mac.Write(data)
 	return mac.Sum(nil)
 }
-
-// openEnvelope does not check expiry: each payload carries its own, and the caller must check it.
 
 func signEnvelope(payload any) (string, error) {
 	payloadJSON, err := json.Marshal(payload)

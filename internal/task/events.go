@@ -84,9 +84,8 @@ const (
 	EventRunOutlived          EventKind = "run_outlived"
 	EventStageLaunchDeferred  EventKind = "stage_launch_deferred"
 	EventRunnerWarning        EventKind = "runner_warning"
+	EventRunnerStopped        EventKind = "runner_stopped"
 	EventCriteriaChanged      EventKind = "criteria_changed"
-	// A person gave the agent access to blocked cases ({cases, secrets, environment_id,
-	// comment_id}): secret names only, never values.
 	EventTestCasesAccessGiven EventKind = "test_cases_access_given"
 	EventAuditorSkipped       EventKind = "auditor_skipped"
 )
@@ -121,8 +120,6 @@ func (s *Store) RecordEvent(ctx context.Context, taskID string, kind EventKind, 
 	return s.recordEvent(ctx, taskID, kind, refID, actor, summary, payload, "")
 }
 
-// The user id goes in its own column, never the payload: payloads travel in export bundles and a
-// user id means nothing on another install.
 func (s *Store) recordRunEvent(ctx context.Context, taskID string, kind EventKind, refID, actor, summary string,
 	payload any, triggeredBy string,
 ) error {
@@ -194,8 +191,6 @@ func (s *Store) HasAuditFinishEventForInstance(ctx context.Context, instanceID s
 	return s.hasEventForInstance(ctx, EventAuditorRunFinished, instanceID)
 }
 
-// A caller deciding whether to remove a container must read an error as "don't know", not as "not
-// started".
 func (s *Store) RunStartedForInstance(ctx context.Context, taskID, instanceID string) (bool, error) {
 	if instanceID == "" {
 		return false, nil
@@ -234,18 +229,24 @@ func (s *Store) hasTaskEvent(ctx context.Context, taskID string, kind EventKind,
 }
 
 func (s *Store) EventPayloadForInstance(ctx context.Context, kind EventKind, instanceID string) (json.RawMessage, bool) {
-	if instanceID == "" {
-		return nil, false
-	}
+	raw, _, ok := s.instanceEvent(ctx, kind, instanceID)
+	return raw, ok
+}
+
+func (s *Store) instanceEvent(ctx context.Context, kind EventKind, instanceID string) (json.RawMessage, time.Time, bool) {
 	var payload string
-	err := s.db.QueryRowContext(ctx, s.rb(
-		`SELECT payload FROM workflow_events WHERE kind = ? AND ref_id = ? ORDER BY created_at ASC LIMIT 1`),
-		kind, instanceID,
-	).Scan(&payload)
-	if err != nil {
-		return nil, false
+	var at time.Time
+	if instanceID == "" {
+		return nil, at, false
 	}
-	return json.RawMessage(payload), true
+	err := s.db.QueryRowContext(ctx, s.rb(
+		`SELECT payload, created_at FROM workflow_events WHERE kind = ? AND ref_id = ? ORDER BY created_at ASC LIMIT 1`),
+		kind, instanceID,
+	).Scan(&payload, &at)
+	if err != nil {
+		return nil, at, false
+	}
+	return json.RawMessage(payload), at, true
 }
 
 func (s *Store) RunLaunchKind(ctx context.Context, instanceID string) LaunchKind {

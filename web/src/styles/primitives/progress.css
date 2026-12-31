@@ -135,3 +135,44 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+.meter-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.meter-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  color: var(--fg);
+  font-size: var(--t-sm);
+}
+.meter-row-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.meter-row-label > code {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  overflow-wrap: anywhere;
+}
+.meter-row-value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.meter-row-value[data-quiet] {
+  color: var(--fg-3);
+}
+.meter-row-sub {
+  color: var(--fg-3);
+  font-size: var(--t-xs);
+}
+.meter-row-sub a {
+  color: var(--accent);
+}

@@ -3,6 +3,9 @@ package task
 import (
 	"path/filepath"
 	"testing"
+
+	stagepkg "github.com/MisterDonnuts/thulu/internal/stage"
+	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
 func TestStatusHookSeesTheUpdatedTask(t *testing.T) {
@@ -57,5 +60,36 @@ func TestStatusWithoutAHookIsFine(t *testing.T) {
 	}
 	if got.Status != StatusIdle {
 		t.Errorf("status = %s, want %s", got.Status, StatusIdle)
+	}
+}
+
+func TestStatusHookHearsIdleOnlyWhereTheTaskStays(t *testing.T) {
+	d, store := newStageTestDispatcher(t, stagepkg.NewSnapshot([]types.StageInfo{
+		{ID: "build", Label: "Build", Position: 10, Initial: true, AutoAdvance: true},
+		{ID: "verify", Label: "Verify", Position: 20},
+		{ID: "ship", Label: "Ship", Position: 30, Terminal: true},
+	}))
+	tk := &Task{WorkspaceID: testWS, Title: "x", Stage: "build"}
+	if err := store.Create(t.Context(), tk); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	var idleAt []Stage
+	d.WithStatusHook(func(got *Task, status RunStatus) {
+		if status == StatusIdle {
+			idleAt = append(idleAt, got.Stage)
+		}
+	})
+
+	d.autoAdvanceStage(t.Context(), tk, tk.ID, "build", auditedRun{})
+	if len(idleAt) != 0 {
+		t.Fatalf("idle told at %v while the task was moving on", idleAt)
+	}
+	after, err := store.Get(t.Context(), tk.ID)
+	if err != nil || after.Stage != "verify" {
+		t.Fatalf("task after auto-advance = %+v, %v; want it in verify", after, err)
+	}
+	d.autoAdvanceStage(t.Context(), after, tk.ID, "verify", auditedRun{})
+	if len(idleAt) != 1 || idleAt[0] != "verify" {
+		t.Fatalf("idle told at %v, want once, in verify", idleAt)
 	}
 }

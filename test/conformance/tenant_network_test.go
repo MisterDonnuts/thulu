@@ -83,8 +83,6 @@ func TestTenantNetworkPolicy(t *testing.T) {
 	})
 
 	t.Run("daemon reaches the exec agent", func(t *testing.T) {
-		// Without this positive check, a selector that matches no pod passes every block above
-		// while exec agents are unreachable.
 		if _, err := cs.CoreV1().Namespaces().Get(ctx, iso.ControlPlaneNamespace, metav1.GetOptions{}); err != nil {
 			t.Skipf("control-plane namespace %q: %v", iso.ControlPlaneNamespace, err)
 		}

@@ -86,6 +86,8 @@ type TestCase struct {
 	Priority      string        `json:"priority"`
 	Status        string        `json:"status"`
 	Covered       bool          `json:"covered"`
+	LibraryCaseID string        `json:"library_case_id"`
+	Reuse         string        `json:"reuse"`
 	Position      int           `json:"position"`
 	CreatedBy     string        `json:"created_by"`
 	UpdatedBy     string        `json:"updated_by"`
@@ -116,6 +118,7 @@ type TestCaseRun struct {
 	WritesData           bool                `json:"writes_data"`
 	Round                int                 `json:"round"`
 	VTTAttachmentID      string              `json:"vtt_attachment_id"`
+	EvidenceRunID        string              `json:"evidence_run_id,omitempty"`
 	RanAt                time.Time           `json:"ran_at"`
 }
 
@@ -129,6 +132,8 @@ type TestCasePatch struct {
 	Priority      *string   `json:"priority,omitempty"`
 	Status        *string   `json:"status,omitempty"`
 	Covered       *bool     `json:"covered,omitempty"`
+	LibraryCaseID *string   `json:"library_case_id,omitempty"`
+	Reuse         *string   `json:"reuse,omitempty"`
 	Position      *int      `json:"position,omitempty"`
 }
 
@@ -155,26 +160,29 @@ type TestCaseRow struct {
 
 const (
 	testCaseCols = `c.id, c.task_id, c.key, c.title, c.description, c.steps, c.expected, c.covers, c.preconditions,
-		c.priority, c.status, c.covered, c.position, c.created_by, c.updated_by, c.created_at, c.updated_at`
+		c.priority, c.status, c.covered, c.position, c.created_by, c.updated_by, c.created_at, c.updated_at,
+		c.library_case_id, c.reuse`
 	//i18n:ignore SQL column list
 	testCaseRunCols = `r.id, r.test_case_id, r.task_id, r.verdict, r.observed, r.note,
 		r.video_attachment_id, r.take_attachment_id, r.report_id, r.comment_id, r.capture_attachment_ids::text,
-		r.author, r.head_ref, r.heads::text, r.needs, r.tried, r.tried_result, r.writes_data, r.round, r.vtt_attachment_id, r.ran_at`
+		r.author, r.head_ref, r.heads::text, r.needs, r.tried, r.tried_result, r.writes_data, r.round, r.vtt_attachment_id, r.ran_at,
+		r.evidence_run_id`
 	testCaseOrder  = ` ORDER BY c.position ASC, c.created_at ASC, c.id ASC`
 	insertTestCase = `INSERT INTO test_cases (id, task_id, key, title, description, steps, expected, covers, preconditions,
-		priority, status, covered, position, created_by, updated_by, created_at, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+		priority, status, covered, position, created_by, updated_by, created_at, updated_at, library_case_id, reuse)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 	insertTestCaseRun = `INSERT INTO test_case_runs (id, test_case_id, task_id, verdict, observed, note,
 		video_attachment_id, take_attachment_id, report_id, comment_id, capture_attachment_ids, author, head_ref,
-		heads, needs, tried, tried_result, writes_data, round, vtt_attachment_id, ran_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,CAST(? AS jsonb),?,?,CAST(? AS jsonb),?,?,?,?,?,?,?)`
+		heads, needs, tried, tried_result, writes_data, round, vtt_attachment_id, ran_at, evidence_run_id)
+		VALUES (?,?,?,?,?,?,?,?,?,?,CAST(? AS jsonb),?,?,CAST(? AS jsonb),?,?,?,?,?,?,?,?)`
 )
 
 func scanTestCase(r rowScanner, extra ...any) (TestCase, error) {
 	var c TestCase
 	var covers string
 	dest := append([]any{&c.ID, &c.TaskID, &c.Key, &c.Title, &c.Description, &c.Steps, &c.Expected, &covers, &c.Preconditions,
-		&c.Priority, &c.Status, &c.Covered, &c.Position, &c.CreatedBy, &c.UpdatedBy, &c.CreatedAt, &c.UpdatedAt},
+		&c.Priority, &c.Status, &c.Covered, &c.Position, &c.CreatedBy, &c.UpdatedBy, &c.CreatedAt, &c.UpdatedAt,
+		&c.LibraryCaseID, &c.Reuse},
 		extra...)
 	if err := r.Scan(dest...); err != nil {
 		return c, err
@@ -195,7 +203,7 @@ func scanTestCaseRun(r rowScanner) (TestCaseRun, error) {
 	if err := r.Scan(&run.ID, &run.TestCaseID, &run.TaskID, &run.Verdict, &run.Observed, &run.Note,
 		&run.VideoAttachmentID, &run.TakeAttachmentID, &run.ReportID, &run.CommentID, &captures,
 		&run.Author, &run.HeadRef, &heads, &needs, &run.Tried, &run.TriedResult, &run.WritesData, &run.Round,
-		&run.VTTAttachmentID, &run.RanAt); err != nil {
+		&run.VTTAttachmentID, &run.RanAt, &run.EvidenceRunID); err != nil {
 		return run, err
 	}
 	if needs != "" {
@@ -289,7 +297,6 @@ func (s *Store) findCase(ctx context.Context, q rowQueryer, taskID, ref string) 
 	return &c, nil
 }
 
-// where is concatenated into the SQL: pass only constant strings over alias r.
 func (s *Store) collectRuns(ctx context.Context, where string, args ...any) (map[string][]TestCaseRun, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(
 		`SELECT `+testCaseRunCols+` FROM test_case_runs r `+where+` ORDER BY r.ran_at DESC, r.id DESC`), args...)
@@ -396,6 +403,10 @@ func newTestCase(in TestCase) (TestCase, error) {
 		Description: in.Description, Steps: in.Steps, Expected: in.Expected,
 		Covers: normalizeCovers(in.Covers), Preconditions: strings.TrimSpace(in.Preconditions),
 		Priority: in.Priority, Status: in.Status, Covered: in.Covered,
+		LibraryCaseID: in.LibraryCaseID, Reuse: in.Reuse,
+	}
+	if err := normalizeReuse(&c); err != nil {
+		return c, err
 	}
 	if c.Priority == "" {
 		c.Priority = TestCasePriorityMedium
@@ -470,7 +481,8 @@ func allocateKeys(existing, cases []TestCase, seq int) (int, error) {
 func (s *Store) insertCase(ctx context.Context, ex execer, c *TestCase, suffix string) error {
 	_, err := ex.ExecContext(ctx, s.rb(insertTestCase+suffix),
 		c.ID, c.TaskID, c.Key, c.Title, c.Description, c.Steps, c.Expected, coversJSON(c.Covers), c.Preconditions,
-		c.Priority, c.Status, c.Covered, c.Position, c.CreatedBy, c.UpdatedBy, c.CreatedAt, c.UpdatedAt)
+		c.Priority, c.Status, c.Covered, c.Position, c.CreatedBy, c.UpdatedBy, c.CreatedAt, c.UpdatedAt,
+		c.LibraryCaseID, c.Reuse)
 	if err != nil {
 		return apperr.Wrap(err, "task.errors.insert_test_case", "key", c.Key)
 	}
@@ -513,9 +525,9 @@ func (s *Store) UpdateTestCase(ctx context.Context, taskID, ref, author string, 
 		}
 		_, err = tx.ExecContext(ctx, s.rb(
 			`UPDATE test_cases SET title=?, description=?, steps=?, expected=?, covers=?, preconditions=?, priority=?, status=?,
-			        covered=?, position=?, updated_by=?, updated_at=? WHERE id=?`),
+			        covered=?, position=?, library_case_id=?, reuse=?, updated_by=?, updated_at=? WHERE id=?`),
 			c.Title, c.Description, c.Steps, c.Expected, coversJSON(c.Covers), c.Preconditions, c.Priority, c.Status,
-			c.Covered, c.Position, author, now, c.ID)
+			c.Covered, c.Position, c.LibraryCaseID, c.Reuse, author, now, c.ID)
 		if err != nil {
 			return apperr.Wrap(err, "task.errors.update_test_case", "key", c.Key)
 		}
@@ -565,6 +577,25 @@ func (s *Store) DeleteTestCase(ctx context.Context, taskID, ref string) error {
 	})
 }
 
+func (s *Store) insertRun(ctx context.Context, ex execer, run *TestCaseRun, suffix string) error {
+	if run.CaptureAttachmentIDs == nil {
+		run.CaptureAttachmentIDs = []string{}
+	}
+	if run.Needs == nil {
+		run.Needs = []Need{}
+	}
+	captures, needs, heads, err := runJSONColumns(run)
+	if err != nil {
+		return err
+	}
+	_, err = ex.ExecContext(ctx, s.rb(insertTestCaseRun+suffix),
+		run.ID, run.TestCaseID, run.TaskID, run.Verdict, run.Observed, run.Note,
+		run.VideoAttachmentID, run.TakeAttachmentID, run.ReportID, run.CommentID, captures,
+		run.Author, run.HeadRef, heads, needs, run.Tried, run.TriedResult, run.WritesData, run.Round,
+		run.VTTAttachmentID, run.RanAt, run.EvidenceRunID)
+	return err
+}
+
 func runJSONColumns(run *TestCaseRun) (captures, needs, heads string, err error) {
 	c, err := json.Marshal(run.CaptureAttachmentIDs)
 	if err != nil {
@@ -596,14 +627,10 @@ func (s *Store) RecordTestCaseRun(ctx context.Context, taskID, ref string, run T
 	}
 	run.VTTAttachmentID = s.subtitlesFor(ctx, taskID, run.VideoAttachmentID)
 	run.Round = s.TaskRound(ctx, taskID)
-	captures, needs, heads, err := runJSONColumns(&run)
-	if err != nil {
-		return nil, nil, err
-	}
 	run.Current = nil
 	var caseID string
 	unblocked := false
-	err = s.testCaseTx(ctx, taskID, func(tx *sql.Tx, now time.Time) error {
+	err := s.testCaseTx(ctx, taskID, func(tx *sql.Tx, now time.Time) error {
 		c, findErr := s.findCase(ctx, tx, taskID, ref)
 		if findErr != nil {
 			return findErr
@@ -614,11 +641,7 @@ func (s *Store) RecordTestCaseRun(ctx context.Context, taskID, ref string, run T
 		if run.RanAt.IsZero() {
 			run.RanAt = now
 		}
-		if _, insErr := tx.ExecContext(ctx, s.rb(insertTestCaseRun),
-			run.ID, run.TestCaseID, run.TaskID, run.Verdict, run.Observed, run.Note,
-			run.VideoAttachmentID, run.TakeAttachmentID, run.ReportID, run.CommentID, captures,
-			run.Author, run.HeadRef, heads, needs, run.Tried, run.TriedResult, run.WritesData, run.Round,
-			run.VTTAttachmentID, run.RanAt); insErr != nil {
+		if insErr := s.insertRun(ctx, tx, &run, ""); insErr != nil {
 			return apperr.Wrap(insErr, "task.errors.insert_test_case_run", "key", c.Key)
 		}
 		if _, updErr := tx.ExecContext(ctx, s.rb(
@@ -641,8 +664,6 @@ func (s *Store) RecordTestCaseRun(ctx context.Context, taskID, ref string, run T
 	return &run, c, nil
 }
 
-// Every evidence id must belong to taskID so a run cannot point at another tenant's file, report or
-// comment. A foreign id gets ErrNotFound, the same answer as a missing one.
 func (s *Store) checkRunEvidence(ctx context.Context, taskID string, run *TestCaseRun) error {
 	ids := append([]string{run.VideoAttachmentID, run.TakeAttachmentID}, run.CaptureAttachmentIDs...)
 	for _, id := range ids {
@@ -787,36 +808,12 @@ func (s *Store) ImportTestCaseRun(ctx context.Context, r TestCaseRun) error {
 	if r.ID == "" || r.TestCaseID == "" || r.TaskID == "" {
 		return apperr.Invalid("task.errors.import_test_case_run_ids")
 	}
-	if r.CaptureAttachmentIDs == nil {
-		r.CaptureAttachmentIDs = []string{}
-	}
-	if r.Needs == nil {
-		r.Needs = []Need{}
-	}
-	captures, err := json.Marshal(r.CaptureAttachmentIDs)
-	if err != nil {
-		return apperr.Wrap(err, "task.errors.import_test_case_run", "id", r.ID)
-	}
-	needs, err := json.Marshal(r.Needs)
-	if err != nil {
-		return apperr.Wrap(err, "task.errors.import_test_case_run", "id", r.ID)
-	}
-	heads, err := encodeHeads(r.Heads)
-	if err != nil {
-		return err
-	}
-	if _, err = s.db.ExecContext(ctx, s.rb(insertTestCaseRun+` ON CONFLICT (id) DO NOTHING`),
-		r.ID, r.TestCaseID, r.TaskID, r.Verdict, r.Observed, r.Note,
-		r.VideoAttachmentID, r.TakeAttachmentID, r.ReportID, r.CommentID, string(captures),
-		r.Author, r.HeadRef, heads, string(needs), r.Tried, r.TriedResult, r.WritesData, r.Round,
-		r.VTTAttachmentID, r.RanAt); err != nil {
+	if err := s.insertRun(ctx, s.db, &r, ` ON CONFLICT (id) DO NOTHING`); err != nil {
 		return apperr.Wrap(err, "task.errors.import_test_case_run", "id", r.ID)
 	}
 	return nil
 }
 
-// Scoped callers see only tasks stamped with their workspace; the unstamped-row exemption does not
-// apply here. Counts ignore the status filter so each status chip keeps its total.
 func (s *Store) ListWorkspaceTestCases(ctx context.Context, f TestCaseFilter) ([]TestCaseRow, TestCaseCounts, error) {
 	where, args, err := f.where()
 	if err != nil {

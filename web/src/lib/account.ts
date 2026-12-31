@@ -14,7 +14,6 @@ export interface Membership {
 
 export type WorkspaceAction = "switch" | "rename" | "transfer" | "delete";
 
-// Delete only from inside the workspace: DELETE /workspaces/{id} acts as the session's role.
 export function workspaceActions(m: Membership, owner: boolean): WorkspaceAction[] {
   const acts: WorkspaceAction[] = [];
   if (!m.current) acts.push("switch");
@@ -68,7 +67,6 @@ export async function transferOwnership(workspaceID: string, userID: string): Pr
   });
 }
 
-// Must match auth.maxWorkspaceNameLen in the daemon.
 export const WORKSPACE_NAME_MAX = 80;
 
 export function workspaceNameProblem(name: string): string {
@@ -99,17 +97,6 @@ export function createWorkspace(name: string): Promise<Membership> {
 export function switchTarget(pathname: string): string {
   if (pathname === "/project" || pathname.startsWith("/project/")) return "/projects/";
   return pathname || "/";
-}
-
-export function workspaceInitial(name: string): string {
-  const first = Array.from(name.trim())[0];
-  return first ? first.toLocaleUpperCase() : "?";
-}
-
-export function workspaceColor(id: string): string {
-  let h = 0;
-  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return `var(--viz-${(h % 8) + 1})`;
 }
 
 export function createLockText(me: {
@@ -172,13 +159,11 @@ export async function cancelInvitation(workspaceID: string, id: string): Promise
   );
 }
 
-// Mirrors the daemon's comparison: surrounding spaces and letter case do not count.
 export function emailConfirmed(typed: string, email: string): boolean {
   const want = email.trim().toLowerCase();
   return want !== "" && typed.trim().toLowerCase() === want;
 }
 
-// The daemon wants the slug exactly; only surrounding spaces are forgiven here.
 export function slugConfirmed(typed: string, slug: string): boolean {
   return slug !== "" && typed.trim() === slug;
 }

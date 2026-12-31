@@ -67,6 +67,13 @@ before(async () => {
         daemon.reports.push(r);
         res.statusCode = 201;
         res.end(JSON.stringify(r));
+      } else if (req.url === "/evidence/tasks/task-1/flows") {
+        res.end(JSON.stringify({ flows: [], library: { flows: { "apply-coupon": { params: ["code"], start: "/checkout",
+          description: "Applies a coupon", steps: [{ kind: "fill", target: "#coupon", value: "{{code}}" },
+            { kind: "click", target: "#btn-8f3a91c2d7" }] } } } }));
+      } else if (req.url === "/evidence/recording") {
+        res.statusCode = 404;
+        res.end("{}");
       } else {
         daemon.comments.push({ url: req.url, body: body.toString() });
         res.statusCode = 404;
@@ -74,10 +81,10 @@ before(async () => {
       }
     });
   });
-  // lib/octopus.js reads OCTOPUS_API at load time, so set it before importing the modules.
   process.env.OCTOPUS_API = origin(api);
   mod = {
     ...(await import("../evidence/tools.js")),
+    ...(await import("../evidence/flows.js")),
     ...(await import("../evidence/selector.js")),
     ...(await import("../lib/octopus.js")),
     ...(await import("../lib/browser.js")),
@@ -114,6 +121,54 @@ test("stable selectors prefer what survives a redesign, and match only their ele
   assert.equal(await page.locator(second).count(), 1);
   assert.equal(await page.locator(second).evaluate((n) => n === document.querySelectorAll("li")[1]), true);
   await context.close();
+});
+
+test("selectors tell namesakes apart by their item, name web components by their own attributes, skip made-up ids", { skip }, async () => {
+  const { context, page } = await session();
+  const sel = (css) => page.$(css).then((h) => mod.stableSelector(page, h));
+  await page.setContent(`<ul><li><h3>Thor Hammer</h3><button>Add to cart</button></li><li><h3>Claw Hammer</h3><button>Add to cart</button></li></ul>
+    <x-tab tab="hand-tools">Hand tools</x-tab><x-tab tab="power-tools">Power tools</x-tab>
+    <div id="mui-4821"><span>one</span><span>two</span></div>`);
+  const claw = await sel("li:nth-of-type(2) button");
+  assert.equal(claw, 'li:has-text("Claw Hammer"):has(button):not(:has(li:has-text("Claw Hammer"):has(button))) >> role=button[name="Add to cart"]');
+  assert.equal(await page.locator(claw).count(), 1);
+  assert.equal(await sel('x-tab[tab="power-tools"]'), 'x-tab[tab="power-tools"]');
+  assert.ok(!(await sel("#mui-4821 span:nth-of-type(2)")).includes("mui-4821"), "a made-up id anchors nothing");
+  await page.setContent('<div role="listbox"><a id="v-1-1">Ada Lovelace (microarchitecture)</a><a id="v-1-2">Ada Lovelace English mathematician</a></div>');
+  assert.equal(await sel("#v-1-2"), 'text="Ada Lovelace English mathematician"', "a position in a list is not an id");
+  await page.setContent("<div>Select Value</div><div><input></div><div><input></div>");
+  assert.equal(await page.locator(await sel("div:nth-of-type(2) input")).count(), 1, "an input with no type attribute gets a selector");
+  await page.setContent('<nav style="display:none"><x-item role="listitem">News</x-item></nav><nav><x-item role="listitem">Home</x-item><x-item role="listitem">News</x-item></nav>');
+  const news = await sel("nav:nth-of-type(2) x-item:nth-of-type(2)");
+  assert.equal(news, 'x-item:has-text("News") >> visible=true', "a hidden copy does not push it to a position");
+  await page.evaluate(() => document.querySelector("nav").remove());
+  assert.equal(await page.locator(news).count(), 1);
+  await page.setContent(`<div class="grid"><div class="card"><div><h3>Thor Hammer</h3><span>In stock 12</span></div><button>Add to cart</button></div>
+    <div class="card"><div><h3>Ice Axe</h3><span>In stock 3</span></div><button>Add to cart</button></div></div>`);
+  const axe = await sel(".card:nth-of-type(2) button");
+  assert.match(axe, /^div:has-text\("Ice Axe"\)/);
+  assert.equal(await page.locator(axe).count(), 1);
+  await context.close();
+});
+
+test("a shared flow plays inside a live take and stays one step that calls it", { skip }, async () => {
+  const s = await session();
+  const ev = mod.evidenceHandlers({ requireSession: () => s });
+  const fl = mod.flowHandlers({ requireSession: () => s });
+  const call = (h, name, args) => mod.callerKey.run("run-key", () => h[name]({ session_id: "s", ...args }));
+  await call(ev, "evidence_start", { title: "Coupon · flow" });
+  await mod.recordAction(s, "goto", { url: `${origin(v1)}/checkout`, label: "Open checkout" });
+  assert.match(textOf(await call(fl, "evidence_flows", {})), /apply-coupon \(code\): Applies a coupon · starts on \/checkout/);
+  await call(fl, "evidence_use_flow", { flow: "apply-coupon", params: { code: "SAVE10" } });
+  assert.equal(await s.page.inputValue("#coupon"), "SAVE10");
+  await mod.recordAction(s, "goto", { url: `${origin(v1)}/cart`, label: "Open the cart" });
+  assert.match(textOf(await call(fl, "evidence_flows", {})), /no shared flow for this page/);
+  await assert.rejects(call(fl, "evidence_use_flow", { flow: "apply-coupon", params: { code: "X" } }), /does not apply here/);
+  const done = await call(ev, "evidence_finish", {});
+  const take = JSON.parse(textOf(await ev.evidence_get_take({ take_id: idIn(done, "take_id") })));
+  assert.deepEqual(take.steps.map((st) => st.kind), ["goto", "goto", "use", "goto"], "the opening, then what was filmed");
+  assert.deepEqual(take.steps[2], { kind: "use", flow: "apply-coupon", params: { code: "SAVE10" } });
+  await s.context.close();
 });
 
 test("a live take films the actions, keeps secrets out, and publishes to the task", { skip }, async () => {

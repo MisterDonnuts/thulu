@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { attrsHTML, esc } from "./ui";
+import type { SelectOption } from "./ui";
 
 export type OptimizerLevel = "off" | "suggest" | "enforce";
 
@@ -29,8 +29,6 @@ export function isOptimizerLevel(v: unknown): v is OptimizerLevel {
   return typeof v === "string" && (OPTIMIZER_LEVELS as string[]).includes(v);
 }
 
-// The editor's dirty check compares JSON, so load and harvest both go through here (same keys,
-// same order). An unknown level reads as off.
 export function normalizeAgentOptimizer(
   v: Partial<Record<keyof AgentTokenOptimizer, unknown>> | null | undefined,
 ): AgentTokenOptimizer {
@@ -103,15 +101,12 @@ export function workerReasonText(reason: string | undefined): string {
     : t("lib.token_optimizer.reasons.unknown");
 }
 
-export function modeOptionsHTML(selected: OptimizerLevel, agentEngine: string): string {
-  return OPTIMIZER_LEVELS.map(
-    (l) =>
-      `<option${attrsHTML({
-        value: l,
-        selected: l === selected,
-        disabled: l === "enforce" && l !== selected && !canEnforce(agentEngine),
-      })}>${esc(levelLabel(l))}</option>`,
-  ).join("");
+export function modeOptions(selected: OptimizerLevel, agentEngine: string): SelectOption[] {
+  return OPTIMIZER_LEVELS.map((l) => ({
+    value: l,
+    label: levelLabel(l),
+    disabled: l === "enforce" && l !== selected && !canEnforce(agentEngine),
+  }));
 }
 
 export function modeNote(
@@ -124,33 +119,25 @@ export function modeNote(
   return { tone: "help", text: t("lib.token_optimizer.mode.enforce_unavailable") };
 }
 
-// A saved engine the list no longer names stays listed, so a save does not drop it unseen.
-export function engineOptionsHTML(
+export function engineOptions(
   workers: OptimizerWorker[],
   selected: string,
   engineLabel: (engine: string) => string,
-): string {
-  const opt = (value: string, label: string, disabled = false, title?: string) =>
-    `<option${attrsHTML({
-      value,
-      selected: value === selected,
-      disabled: disabled && value !== selected,
-      title,
-    })}>${esc(label)}</option>`;
-  const rows = workers.map((w) => {
+): SelectOption[] {
+  const rows = workers.map((w): SelectOption => {
     const name = engineLabel(w.engine);
-    if (w.available) return opt(w.engine, name);
+    if (w.available) return { value: w.engine, label: name };
     const why = workerReasonText(w.reason);
-    return opt(
-      w.engine,
-      t("lib.token_optimizer.engine_unavailable", { engine: name, reason: why }),
-      true,
-      why,
-    );
+    return {
+      value: w.engine,
+      label: t("lib.token_optimizer.engine_unavailable", { engine: name, reason: why }),
+      disabled: w.engine !== selected,
+      title: why,
+    };
   });
   if (selected && !workers.some((w) => w.engine === selected))
-    rows.push(opt(selected, engineLabel(selected)));
-  return [opt("", t("lib.token_optimizer.pick_engine")), ...rows].join("");
+    rows.push({ value: selected, label: engineLabel(selected) });
+  return [{ value: "", label: t("lib.token_optimizer.pick_engine") }, ...rows];
 }
 
 export function firstAvailableEngine(workers: OptimizerWorker[]): string {

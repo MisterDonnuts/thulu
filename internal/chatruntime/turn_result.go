@@ -7,6 +7,7 @@ import (
 
 	"github.com/MisterDonnuts/thulu/internal/chat"
 	"github.com/MisterDonnuts/thulu/internal/engine"
+	"github.com/MisterDonnuts/thulu/internal/strx"
 )
 
 func collectTurn(events iter.Seq[engine.Event]) *TurnResult {
@@ -14,13 +15,27 @@ func collectTurn(events iter.Seq[engine.Event]) *TurnResult {
 	for ev := range events {
 		c.add(ev)
 	}
+	c.res.Unfinished = c.unfinished()
 	return c.res
 }
 
 type turnCollector struct {
 	res     *TurnResult
 	pending map[string]engine.Event
+	order   []string
 	seenMsg map[string]bool
+}
+
+func (c *turnCollector) unfinished() []string {
+	var out []string
+	for _, id := range c.order {
+		if use, ok := c.pending[id]; ok {
+			if cmd, ok := use.ToolInput["command"].(string); ok && strings.TrimSpace(cmd) != "" {
+				out = append(out, strx.Ellipsis(strings.Join(strings.Fields(cmd), " "), maxCommandHint))
+			}
+		}
+	}
+	return out
 }
 
 func (c *turnCollector) add(ev engine.Event) {
@@ -33,7 +48,6 @@ func (c *turnCollector) add(ev engine.Event) {
 	}
 	switch ev.Kind {
 	case engine.EventAssistant:
-		// A subagent's requests are not the chat's context.
 		if ev.Usage != nil && ev.ParentToolUseID == "" && (ev.MessageID == "" || !c.seenMsg[ev.MessageID]) {
 			c.seenMsg[ev.MessageID] = true
 			res.ContextTokens = int64(ev.Usage.PromptSize() + ev.Usage.OutputTokens)
@@ -42,13 +56,13 @@ func (c *turnCollector) add(ev engine.Event) {
 		res.Tools = append(res.Tools, chat.ToolCall{Name: ev.ToolName, Hint: engine.ToolHint(ev.ToolInput, maxToolHint)})
 		if ev.ToolUseID != "" {
 			c.pending[ev.ToolUseID] = ev
+			c.order = append(c.order, ev.ToolUseID)
 		}
 	case engine.EventToolResult:
 		c.toolResult(ev)
 	case engine.EventResult:
 		c.result(ev)
 	default:
-		// Init, rate limits and the person's own message say nothing about the result.
 	}
 }
 
@@ -78,8 +92,6 @@ func (c *turnCollector) result(ev engine.Event) {
 	}
 }
 
-// Claude Code names its tools mcp__<server>__<tool>; Codex and OpenCode join server and tool with a
-// dot or an underscore.
 const thuluServer = "octopus-api"
 
 func thuluTool(name string) (string, bool) {

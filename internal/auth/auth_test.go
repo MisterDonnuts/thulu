@@ -84,7 +84,6 @@ func TestJWT_InvalidFormat(t *testing.T) {
 	for _, c := range cases {
 		_, err := auth.ValidateJWT(c)
 		if err == nil && c != "a.b.c.d" {
-			// "a.b.c.d" has 3 dots but fails the signature check.
 		}
 	}
 }

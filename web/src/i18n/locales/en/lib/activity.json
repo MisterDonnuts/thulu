@@ -8,41 +8,8 @@
   "octopus": "Thulu",
   "someone": "Someone",
   "the_agent": "the agent",
-  "show_earlier": {
-    "one": "Show {count} earlier item",
-    "other": "Show {count} earlier items"
-  },
-  "group": {
-    "stage": {
-      "one": "{count} stage move",
-      "other": "{count} stage moves"
-    },
-    "run": {
-      "one": "{count} run",
-      "other": "{count} runs"
-    },
-    "dep": {
-      "one": "{count} dependency change",
-      "other": "{count} dependency changes"
-    },
-    "subtask": {
-      "one": "{count} subtask change",
-      "other": "{count} subtask changes"
-    },
-    "other": {
-      "one": "{count} update",
-      "other": "{count} updates"
-    },
-    "note": {
-      "one": "{count} notice",
-      "other": "{count} notices"
-    }
-  },
   "sys": {
     "stage": "Moved from {from} to {to}",
-    "run": "{agent} finished a run in {stage}, {duration}",
-    "subtask_added": "Subtask added:",
-    "run_nostage": "{agent} finished a run, {duration}",
     "pr_by_agent": "The agent opened a pull request",
     "pr_by_force": "Force PR opened a pull request",
     "pr_discovered": "Linked a pull request that was already open",
@@ -61,21 +28,12 @@
       "stopped": "Stopped",
       "out_of_turns": "Out of turns"
     },
-    "title": "Run {number}: {agent} in {stage}",
-    "title_nostage": "Run {number}: {agent}",
-    "queued_title": "Next run: {agent} in {stage}",
-    "queued_title_nostage": "Next run: {agent}",
     "for": "for {duration}",
-    "took": "took {duration}",
     "queued_wait": "Waiting for room to start",
     "exit": "Exit code {code}",
     "view_log": "View log",
     "open_chat": "Open chat",
     "stop": "Stop",
-    "attempt_title": "{agent} in {stage}",
-    "attempt_title_nostage": "{agent}",
-    "attempt_title_noagent": "No agent in {stage}",
-    "attempt_title_noagent_nostage": "No agent",
     "not_started_why": "The run did not get a container.",
     "used_every_turn": "It used every turn it had.",
     "turns_of": "{used} of {max} turns",
@@ -96,6 +54,7 @@
     "send_to": "Send to {agent}",
     "send_to_stage": "Send to the stage's agent",
     "send_to_title": "Send this thread to {agent} to carry out",
+    "actions_for": "Actions for the comment by {who}",
     "make_subtask": "Make subtask",
     "hide": "Hide",
     "show": "Show",
@@ -117,11 +76,6 @@
     "apply_note_label": "Instruction for {agent}",
     "apply_note_placeholder": "Instruction (optional): what to do with what was decided",
     "see_activity": "See in Activity"
-  },
-  "filter": {
-    "all": "All",
-    "comments": "Comments",
-    "runs": "Agent runs"
   },
   "question": {
     "unnamed": "An agent",

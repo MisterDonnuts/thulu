@@ -50,6 +50,7 @@ func (d *Dispatcher) ensureWorktrees(ctx context.Context, t *Task) *Task {
 	if t.IsSubtask() {
 		return d.adoptParentWorktrees(ctx, t)
 	}
+	defer d.code.lock(t.ID)()
 	if t.WorktreePaths == nil {
 		t.WorktreePaths = map[string]string{}
 	}
@@ -66,7 +67,7 @@ func (d *Dispatcher) ensureWorktrees(ctx context.Context, t *Task) *Task {
 			}
 			continue
 		}
-		wt, err := d.createWorktree(ctx, projectID, t.ID)
+		wt, err := d.createWorktree(ctx, projectID, t)
 		if err != nil {
 			d.systemComment(ctx, t.ID, NoteOf("task.comments.worktree_create_failed", "project", d.projectName(ctx, projectID), "err", err))
 			continue
@@ -97,12 +98,19 @@ func (d *Dispatcher) ensureWorktrees(ctx context.Context, t *Task) *Task {
 	return t
 }
 
-func (d *Dispatcher) createWorktree(ctx context.Context, projectID, taskID string) (project.TaskWorktree, error) {
+func (d *Dispatcher) createWorktree(ctx context.Context, projectID string, t *Task) (project.TaskWorktree, error) {
 	token := d.fetchToken(ctx, projectID)
 	if d.projectRunsOnRunner(ctx, projectID) {
-		return d.projects.CreateRunnerTaskWorktree(ctx, projectID, taskID, token)
+		return d.projects.CreateRunnerTaskWorktree(ctx, projectID, t.ID, token)
 	}
-	return d.projects.CreateTaskWorktreeAuth(ctx, projectID, taskID, token)
+	if t.BranchName != "" && t.MergeSHAs[projectID] == "" {
+		err := d.projects.ResumeTaskBranch(ctx, projectID, t.ID, token)
+		if err != nil && t.PRURLs[projectID] != "" {
+			return project.TaskWorktree{}, err
+		}
+		logx.Warn(err, "task.log.resume_branch", "task", t.ID, "project", projectID)
+	}
+	return d.projects.CreateTaskWorktreeAuth(ctx, projectID, t.ID, token)
 }
 
 func (d *Dispatcher) fetchToken(ctx context.Context, projectID string) string {
@@ -130,11 +138,11 @@ func (d *Dispatcher) fetchToken(ctx context.Context, projectID string) string {
 }
 
 func (d *Dispatcher) cleanupDoneTask(ctx context.Context, t *Task) bool {
-	return d.freeGroupResources(ctx, t, d.store.AllInGroupDone, false)
+	return d.freeGroupResources(ctx, t, d.store.AllInGroupDone)
 }
 
 func (d *Dispatcher) releaseTaskResources(ctx context.Context, t *Task) bool {
-	return d.freeGroupResources(ctx, t, d.store.AllInGroupReleased, true)
+	return d.freeGroupResources(ctx, t, d.store.AllInGroupReleased)
 }
 
 func (d *Dispatcher) needsWorktree(t *Task, stage Stage) bool {
@@ -150,8 +158,9 @@ func (d *Dispatcher) stageReleased(t *Task, stage Stage) bool {
 	return info.ReleaseResources
 }
 
-func (d *Dispatcher) freeGroupResources(ctx context.Context, t *Task, groupDone func(context.Context, string) (bool, error), forget bool) bool {
+func (d *Dispatcher) freeGroupResources(ctx context.Context, t *Task, groupDone func(context.Context, string) (bool, error)) bool {
 	rootID := t.SandboxRootID()
+	defer d.code.lock(rootID)()
 	allDone, err := groupDone(ctx, rootID)
 	if err != nil {
 		log.Printf("[task] %s", i18n.Log("task.log.done_cleanup_group_check", "group", rootID, "err", err))
@@ -180,24 +189,8 @@ func (d *Dispatcher) freeGroupResources(ctx context.Context, t *Task, groupDone 
 		}
 	}
 	logx.Warn(RemoveTaskSessions(d.sessionsDir, rootID, rootID), "task.sessions.log.remove_group", "group", rootID)
-	if forget {
-		d.forgetGroupWorktrees(ctx, rootID)
-	}
+	logx.Warn(d.store.forgetWorktrees(ctx, rootID), "task.log.release_forget_worktrees", "task", rootID)
 	return true
-}
-
-func (d *Dispatcher) forgetGroupWorktrees(ctx context.Context, rootID string) {
-	children, err := d.store.ListChildren(ctx, rootID)
-	logx.Warn(err, "task.log.release_list_children", "task", rootID)
-	ids := make([]string, 0, 1+len(children))
-	ids = append(ids, rootID)
-	for i := range children {
-		ids = append(ids, children[i].ID)
-	}
-	for _, id := range ids {
-		_, err := d.store.Update(ctx, id, Patch{WorktreePaths: map[string]string{}})
-		logx.Warn(err, "task.log.release_forget_worktrees", "task", id)
-	}
 }
 
 func (d *Dispatcher) commitAndPushWorktrees(ctx context.Context, t *Task, taskID string, stage Stage, agentName string, exitCode int) {
@@ -292,11 +285,7 @@ func (d *Dispatcher) pushTaskBranchForProject(ctx context.Context, t *Task, proj
 		"task.log.record_branch_pushed", "task", taskID)
 }
 
-// The injected pusher runs git where the commits are (the sandbox pod in K8s) with the project's
-// credential. The fallback runs host git without a credential and fails on a K8s daemon.
 func (d *Dispatcher) pushBranch(ctx context.Context, t *Task, projectID string) (bool, error) {
-	// The runner pushes with its machine's git credentials (OCTOPUS_STAGE_PUSH). The daemon's
-	// worktree only mirrors that branch; pushing from it would rewrite the runner's push.
 	if d.projectRunsOnRunner(ctx, projectID) {
 		return false, nil
 	}

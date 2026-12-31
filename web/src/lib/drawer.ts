@@ -24,8 +24,6 @@ function bindDocked(box: HTMLElement, opts: BindDrawerOpts): DrawerControls {
       if (!box.contains(active)) openers.set(box, active);
     }
     box.classList.add("open");
-    // Next frame: the box is visibility:hidden until the class applies, and focus() on a hidden
-    // element is a no-op.
     requestAnimationFrame(() => {
       if (focus) {
         focus.focus();
@@ -83,7 +81,7 @@ function writeWidth(key: string | undefined, w: number | null): void {
     if (w === null) localStorage.removeItem(key);
     else localStorage.setItem(key, String(w));
   } catch {
-    // Storage off: the width lasts until reload.
+    return;
   }
 }
 

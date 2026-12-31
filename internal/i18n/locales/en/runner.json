@@ -31,7 +31,8 @@
     "decode_job": "read the stored run {id}",
     "stat_output": "read {path} in the run's output",
     "inventory": "store the runner's folders",
-    "adopt": "give the runs still running a fresh lease"
+    "adopt": "give the runs still running a fresh lease",
+    "engine_update": "record the machine's engine updates"
   },
   "log": {
     "seen_failed": "record when runner {runner} was last seen"

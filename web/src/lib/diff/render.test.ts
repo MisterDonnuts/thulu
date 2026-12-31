@@ -35,11 +35,11 @@ describe("DiffPainter without the library", () => {
     });
 
     expect(painted).toBe(false);
-    const notice = holder.querySelector(".callout.df-libfail");
+    const notice = holder.querySelector(".callout");
     expect(notice?.textContent).toContain(t("tasks.diff.notices.lib_failed"));
     const btn = notice?.querySelector<HTMLButtonElement>("button.btn.df-reload");
     expect(btn?.textContent).toBe(t("tasks.diff.notices.reload"));
-    expect(holder.querySelector("pre.df-plain")?.textContent).toBe(file.patch);
+    expect(holder.querySelector(".code-block-text")?.textContent).toBe(file.patch);
 
     btn?.click();
     expect(reload).toHaveBeenCalledOnce();

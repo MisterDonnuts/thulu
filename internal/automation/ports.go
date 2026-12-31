@@ -5,9 +5,6 @@ import (
 	"time"
 )
 
-// Ports must scope every call to the workspace id they are given; the engine never assumes the
-// caller already scoped it.
-
 type NewTask struct {
 	WorkspaceID      string
 	Title            string
@@ -72,18 +69,14 @@ type MoveResult struct {
 type TaskOps interface {
 	CreateTask(ctx context.Context, req NewTask) (taskID, agent string, err error)
 	PlannedAgent(ctx context.Context, req NewTask) (agent string, err error)
-	// Implementations must refuse a task outside workspaceID: recipes name tasks by id, and a
-	// foreign id must not read or write another tenant's board.
 	CommentTask(ctx context.Context, workspaceID, taskID, body string) (title string, err error)
 	StageAgent(ctx context.Context, workspaceID, taskID string) (agent string, answers bool, err error)
 	MentionAgent(ctx context.Context, workspaceID, taskID, agent, body string) (title string, err error)
-	// Same workspace rule as CommentTask.
 	MoveTask(ctx context.Context, req MoveRequest) (MoveResult, error)
 	TaskOpen(ctx context.Context, taskID string) (open bool, err error)
 	QueryTasks(ctx context.Context, q TaskQuery) ([]TaskSummary, error)
 }
 
-// apiKey is the run's credential; forward it only to servers that act on Thulu for the caller.
 type MCPCaller interface {
 	CallTool(ctx context.Context, server, tool string, args map[string]any, apiKey string) (result map[string]any, err error)
 }
@@ -123,7 +116,6 @@ type DeployWatchObserver interface {
 	Observe(ctx context.Context, workspaceID, watchID string) (map[string]any, error)
 }
 
-// Any port may be nil (e.g. a CE build without a sandbox); steps needing it must fail, not panic.
 type Deps struct {
 	Tasks   TaskOps
 	MCP     MCPCaller

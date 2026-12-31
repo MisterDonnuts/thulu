@@ -111,7 +111,6 @@ func (s *Server) handleRetention(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, v)
 }
 
-// Mirrors write_status in deploy/backup.sh; change both together.
 type backupStatusFile struct {
 	Archive     string   `json:"archive"`
 	BackupDir   string   `json:"backup_dir"`
@@ -192,8 +191,6 @@ func readBackupStatus(path string) (backupView, error) {
 
 var restoreEnvRe = regexp.MustCompile(`^OCTOPUS_[A-Z0-9_]+=`)
 
-// The command is pasted into a root shell: every part is validated and quoted, never trusted from
-// the file.
 func restoreCommand(st backupStatusFile) string {
 	if !kept.ValidSnapshot(st.Archive) || !strings.HasSuffix(st.Archive, ".tar.gz") ||
 		!filepath.IsAbs(st.BackupDir) || !filepath.IsAbs(st.Script) {
@@ -208,8 +205,6 @@ func restoreCommand(st backupStatusFile) string {
 		parts = append(parts, name+"="+shellWord(value))
 	}
 	if st.Source == "host" {
-		// OCTOPUS_DATABASE_URL holds a password, so backup.sh never writes it; the operator's shell
-		// supplies it.
 		parts = append(parts, `OCTOPUS_DATABASE_URL="$OCTOPUS_DATABASE_URL"`) //i18n:ignore a shell word
 	}
 	parts = append(parts, shellWord(st.Script), shellWord(filepath.Join(st.BackupDir, st.Archive)))

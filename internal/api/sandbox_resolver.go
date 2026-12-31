@@ -16,8 +16,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Mirrors the dispatcher's mount logic; keep both in sync so the sandbox sees the agent's worktrees
-// and paths.
 func (s *Server) resolveTaskWorkspace(ctx context.Context, taskID string) (string, string, string, map[string]string, error) {
 	if s.taskStore == nil || s.projectStore == nil {
 		return taskID, "", "", nil, nil
@@ -26,8 +24,6 @@ func (s *Server) resolveTaskWorkspace(ctx context.Context, taskID string) (strin
 	if err != nil || t == nil {
 		return "", "", "", nil, apperr.NotFound("api.sandbox.errors.task_id_not_found", "task", taskID)
 	}
-	// A finished task released its sandbox; a call now would build a new one that only idle
-	// eviction removes.
 	if s.taskStore.InTerminalStage(t) {
 		return "", "", "", nil, apperr.Precondition("api.sandbox.errors.task_finished", "task", taskID, "stage", t.Stage)
 	}
@@ -68,7 +64,7 @@ func (s *Server) sandboxGatesProfile(ctx context.Context, taskID string) []byte 
 	}
 	byName := map[string]string{}
 	for _, projectID := range t.ProjectIDs {
-		proj, perr := s.projectStore.Get(ctx, projectID)
+		proj, perr := s.projectStore.ForTask(ctx, projectID, t.ID)
 		if perr != nil {
 			continue
 		}
@@ -101,8 +97,6 @@ func (s *Server) recordSandboxPreview(ctx context.Context, taskID string, info s
 
 type sandboxAuthorizer struct{ s *Server }
 
-// One error for "no such task" and "not your task" so the gateway can't probe other tenants' task
-// ids.
 var errSandboxTaskNotFound error = apperr.NotFound("api.sandbox.errors.task_not_found")
 
 func (a sandboxAuthorizer) Authorize(r *http.Request, taskID string) (string, int, error) {
@@ -116,8 +110,6 @@ func (a sandboxAuthorizer) Authorize(r *http.Request, taskID string) (string, in
 		if scope.TaskID == "" {
 			return "", http.StatusForbidden, apperr.Forbidden("api.sandbox.errors.run_without_task")
 		}
-		// One answer for "not yours" and "does not exist" so a run can't tell real task ids from
-		// garbage.
 		wrongTask := apperr.Forbidden("api.sandbox.errors.key_other_task")
 		if err != nil || t == nil {
 			return "", http.StatusForbidden, wrongTask
@@ -149,7 +141,6 @@ func (s *Server) sameSandbox(ctx context.Context, keyTaskID string, target *task
 	return sandboxOwnerID(keyTask) == sandboxOwnerID(target)
 }
 
-// Same rule resolveTaskWorkspace applies; keep them in sync.
 func sandboxOwnerID(t *task.Task) string {
 	if t.IsSubtask() {
 		return t.ParentID
@@ -157,7 +148,6 @@ func sandboxOwnerID(t *task.Task) string {
 	return t.ID
 }
 
-// RunInstance comes from the run key, never from the request, so a run cannot pass for another one.
 func (sandboxAuthorizer) RunInstance(r *http.Request) string {
 	return auth.APIKeyRunScope(r.Context()).Instance
 }
@@ -178,7 +168,6 @@ func callerPrincipal(r *http.Request) string {
 	return "anonymous"
 }
 
-// Must read the key the same way the auth middleware does.
 func presentedAPIKey(r *http.Request) string {
 	//i18n:ignore HTTP auth scheme, not a message
 	if after, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {

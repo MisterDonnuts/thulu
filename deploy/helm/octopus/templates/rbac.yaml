@@ -1,10 +1,5 @@
 {{- if eq .Values.agentRuntime.mode "kubernetes" -}}
-# pods/exec, pods/attach and pods/portforward are withheld on purpose. Secrets/ConfigMaps come only
-# from tenant-secrets, bound per namespace.
-# Without admission-policy.yaml this role is cluster-admin-equivalent (create pods anywhere = read
-# any Secret).
-# get/list pods exposes every pod's env cluster-wide: never put credentials in plain pod env on this
-# cluster.
+# Never add pods/exec, attach, portforward or secrets here; this role can read every pod's plain env.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -33,7 +28,6 @@ rules:
     verbs: ["get", "list", "watch", "create", "update", "delete"]
   - apiGroups: [""]
     resources: ["persistentvolumeclaims"]
-    # update: the startup reconcile labels claims an older release made (ee/kuberuntime/converge.go).
     verbs: ["get", "list", "create", "update", "delete"]
   - apiGroups: [""]
     resources: ["resourcequotas", "limitranges"]
@@ -63,8 +57,7 @@ subjects:
     name: {{ include "octopus.serviceAccountName" . }}
     namespace: {{ .Release.Namespace }}
 ---
-# Bound only per namespace by the daemon. Never bind with a ClusterRoleBinding: that is cluster-wide
-# Secret read.
+# Never bind with a ClusterRoleBinding: that is cluster-wide Secret read.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -72,8 +65,6 @@ metadata:
   labels:
     {{- include "octopus.labels" . | nindent 4 }}
 rules:
-  # list: the janitor finds the per-pod <pod>-env Secrets whose pod is gone (ee/kuberuntime/orphans.go).
-  # get already reads any Secret of the namespace by name, so list exposes nothing new.
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["get", "list", "create", "update", "delete"]

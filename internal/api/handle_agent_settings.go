@@ -22,32 +22,56 @@ import (
 )
 
 type AgentSettings struct {
-	Name                 string              `json:"name"`
-	Description          string              `json:"description"`
-	ValidStages          []string            `json:"valid_stages"`
-	Model                string              `json:"model,omitempty"`
-	Effort               string              `json:"effort,omitempty"`
-	Engine               string              `json:"engine,omitempty"`
-	SkillsMode           string              `json:"skills_mode,omitempty"`
-	WorksWithoutRepo     bool                `json:"works_without_repo"`
-	TurnsByStage         map[string]string   `json:"turns_by_stage"`
-	SkillsByStage        map[string][]string `json:"skills_by_stage"`
-	MCPByStage           map[string][]string `json:"mcp_by_stage"`
-	AuditorStages        []string            `json:"auditor_stages"`
-	AuditorTurnsByStage  map[string]string   `json:"auditor_turns_by_stage"`
-	AuditorModelByStage  map[string]string   `json:"auditor_model_by_stage"`
-	AuditorEngineByStage map[string]string   `json:"auditor_engine_by_stage"`
-	AuditorSkillsByStage map[string][]string `json:"auditor_skills_by_stage"`
-	AuditorMode          string              `json:"auditor_mode"`
-	AuditorMaxDiffLines  int                 `json:"auditor_max_diff_lines"`
-	AuditorMaxDiffFiles  int                 `json:"auditor_max_diff_files"`
-	// On PUT, nil keeps the stored value so older clients don't re-enable every system skill; {}
-	// clears it.
-	SystemSkillsOff     map[string][]string            `json:"system_skills_off"`
-	TokenOptimizer      *AgentTokenOptimizer           `json:"token_optimizer"`
-	SystemSkills        []SystemSkillInfo              `json:"system_skills,omitempty"`
-	SystemSkillsByStage map[string][]SystemSkillStatus `json:"system_skills_by_stage,omitempty"`
-	UnknownStages       []string                       `json:"unknown_stages,omitempty"`
+	Name                 string                         `json:"name"`
+	Kind                 string                         `json:"kind"`
+	Description          string                         `json:"description"`
+	ValidStages          []string                       `json:"valid_stages"`
+	Model                string                         `json:"model,omitempty"`
+	Effort               string                         `json:"effort,omitempty"`
+	Engine               string                         `json:"engine,omitempty"`
+	SkillsMode           string                         `json:"skills_mode,omitempty"`
+	WorksWithoutRepo     bool                           `json:"works_without_repo"`
+	TurnsByStage         map[string]string              `json:"turns_by_stage"`
+	SkillsByStage        map[string][]string            `json:"skills_by_stage"`
+	MCPByStage           map[string][]string            `json:"mcp_by_stage"`
+	AuditorStages        []string                       `json:"auditor_stages"`
+	AuditorTurnsByStage  map[string]string              `json:"auditor_turns_by_stage"`
+	AuditorModelByStage  map[string]string              `json:"auditor_model_by_stage"`
+	AuditorEngineByStage map[string]string              `json:"auditor_engine_by_stage"`
+	AuditorSkillsByStage map[string][]string            `json:"auditor_skills_by_stage"`
+	AuditorMode          string                         `json:"auditor_mode"`
+	AuditorMaxDiffLines  int                            `json:"auditor_max_diff_lines"`
+	AuditorMaxDiffFiles  int                            `json:"auditor_max_diff_files"`
+	SystemSkillsOff      map[string][]string            `json:"system_skills_off"`
+	TokenOptimizer       *AgentTokenOptimizer           `json:"token_optimizer"`
+	Tester               *AgentTester                   `json:"tester"`
+	SystemSkills         []SystemSkillInfo              `json:"system_skills,omitempty"`
+	SystemSkillsByStage  map[string][]SystemSkillStatus `json:"system_skills_by_stage,omitempty"`
+	UnknownStages        []string                       `json:"unknown_stages,omitempty"`
+}
+
+type AgentTester struct {
+	On       bool           `json:"on"`
+	Executor types.Executor `json:"executor"`
+}
+
+func agentTesterOf(t types.Tester) *AgentTester {
+	out := &AgentTester{On: t.On, Executor: t.Executor}
+	if out.Executor.Kind == "" {
+		out.Executor.Kind = types.ExecutorSame
+	}
+	return out
+}
+
+func (t AgentTester) tester() types.Tester {
+	return types.Tester{On: t.On, Executor: t.Executor}.Normalize()
+}
+
+func engineKnown(ctx context.Context) func(string) bool {
+	return func(name string) bool {
+		_, ok := engineByName(ctx, name)
+		return ok
+	}
 }
 
 type AgentTokenOptimizer struct {
@@ -66,11 +90,7 @@ func agentTokenOptimizerOf(t types.TokenOptimizer) *AgentTokenOptimizer {
 
 func tokenOptimizerFromSettings(ctx context.Context, in *AgentTokenOptimizer) (types.TokenOptimizer, error) {
 	out := types.TokenOptimizer{Level: in.Level, Engine: in.Engine, Model: in.Model}.Normalize()
-	known := func(name string) bool {
-		_, ok := engineByName(ctx, name)
-		return ok
-	}
-	if err := out.Validate(known); err != nil {
+	if err := out.Validate(engineKnown(ctx)); err != nil {
 		return types.TokenOptimizer{}, err
 	}
 	return out, nil
@@ -124,7 +144,6 @@ func (s *Server) attachSystemSkills(r *http.Request, store *agentstore.Store, se
 	settings.SystemSkillsByStage = systemSkillsByStage(infos, *settings)
 }
 
-// Must make the same decision types.StageSkills makes at launch.
 func systemSkillsByStage(infos []SystemSkillInfo, settings AgentSettings) map[string][]SystemSkillStatus {
 	at := types.AgentType{MCPByStage: settings.MCPByStage, SystemSkillsOff: settings.SystemSkillsOff}
 	out := make(map[string][]SystemSkillStatus, len(settings.ValidStages))
@@ -190,6 +209,7 @@ func (s *Server) agentSettings(tenant, name string) (AgentSettings, error) {
 func settingsOf(at *types.AgentType) AgentSettings {
 	settings := AgentSettings{
 		Name:                 at.Name,
+		Kind:                 at.Kind,
 		Description:          at.Description,
 		Model:                at.Model,
 		Effort:               at.Effort,
@@ -207,6 +227,7 @@ func settingsOf(at *types.AgentType) AgentSettings {
 		AuditorMode:          types.AuditorModeSignals,
 		SystemSkillsOff:      map[string][]string{},
 		TokenOptimizer:       agentTokenOptimizerOf(at.TokenOptimizer),
+		Tester:               agentTesterOf(at.Tester),
 	}
 	for k, v := range at.SystemSkillsOff {
 		settings.SystemSkillsOff[k] = v
@@ -316,8 +337,6 @@ func (s *Server) handlePutAgentSettings(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Write rows when a store exists: the agents dir is an emptyDir reseeded from a ConfigMap, so
-	// compose edits are lost on restart.
 	if store != nil {
 		if err = s.putAgentSettingsRow(r.Context(), store, tenant, name, settings, actorID(r)); err != nil {
 			writeError(w, r, statusForStoreErr(err), err)
@@ -325,6 +344,9 @@ func (s *Server) handlePutAgentSettings(w http.ResponseWriter, r *http.Request) 
 		}
 		s.invalidateCatalog(tenant)
 		s.auditAgentDef(r, tenant, name, "api.agents.audit.settings_updated")
+		if settings.Kind == types.AgentKindAssistant {
+			s.ensureAssistantConfig(r, tenant)
+		}
 		writeJSON(w, http.StatusOK, s.savedAgentSettings(r, store, tenant, name, settings))
 		return
 	}
@@ -360,12 +382,29 @@ func (s *Server) agentSettingsFromBody(ctx context.Context, store *agentstore.St
 }
 
 func normalizeAgentSettings(ctx context.Context, in *AgentSettings) error {
+	kind, err := normalizeAgentKind(in.Kind)
+	if err != nil {
+		return err
+	}
+	in.Kind = kind
+	if types.ChatOnlyKind(kind) {
+		in.ValidStages = []string{string(types.StageChat)}
+		in.AuditorStages = nil
+	}
 	if in.TokenOptimizer != nil {
 		policy, err := tokenOptimizerFromSettings(ctx, in.TokenOptimizer)
 		if err != nil {
 			return err
 		}
 		in.TokenOptimizer = agentTokenOptimizerOf(policy)
+	}
+	if in.Tester != nil {
+		in.Tester.On = in.Tester.On || kind == types.AgentKindTester
+		t := in.Tester.tester()
+		if err := t.Executor.Validate(engineKnown(ctx)); err != nil {
+			return err
+		}
+		in.Tester = agentTesterOf(t)
 	}
 	if err := normalizeAuditorEngines(in); err != nil {
 		return err
@@ -388,7 +427,7 @@ func (s *Server) storedAgentSettings(ctx context.Context, store *agentstore.Stor
 }
 
 func mergeSettingsBody(stored AgentSettings, body map[string]json.RawMessage) (AgentSettings, error) {
-	stored.TokenOptimizer, stored.SystemSkillsOff = nil, nil
+	stored.TokenOptimizer, stored.SystemSkillsOff, stored.Tester = nil, nil, nil
 	stored.SystemSkills, stored.SystemSkillsByStage, stored.UnknownStages = nil, nil, nil
 	fields, err := jsonFields(stored)
 	if err != nil {
@@ -439,6 +478,7 @@ func (s *Server) putAgentSettingsRow(ctx context.Context, store *agentstore.Stor
 	}
 	at := &existing.AgentType
 	at.Name = name
+	at.Kind = in.Kind
 	at.Description = in.Description
 	at.Model = in.Model
 	at.Effort = in.Effort
@@ -453,6 +493,9 @@ func (s *Server) putAgentSettingsRow(ctx context.Context, store *agentstore.Stor
 		at.TokenOptimizer = types.TokenOptimizer{
 			Level: in.TokenOptimizer.Level, Engine: in.TokenOptimizer.Engine, Model: in.TokenOptimizer.Model,
 		}.Normalize()
+	}
+	if in.Tester != nil {
+		at.Tester = in.Tester.tester()
 	}
 	at.ValidStages = at.ValidStages[:0]
 	for _, id := range in.ValidStages {
@@ -483,7 +526,6 @@ func (s *Server) putAgentSettingsRow(ctx context.Context, store *agentstore.Stor
 	})
 }
 
-// nil, not an empty spec: a non-nil AuditorSpec with no stages reads as configured everywhere.
 func auditorFromSettings(in AgentSettings) *types.AuditorSpec {
 	if len(in.AuditorStages) == 0 {
 		return nil
@@ -675,14 +717,13 @@ func buildAgentLabels(name string, settings AgentSettings, preserved map[string]
 	}
 	applySystemSkillsOffLabels(newLabels, preserved, settings.SystemSkillsOff)
 	applyTokenOptimizerLabels(newLabels, preserved, settings.TokenOptimizer)
+	applyTesterLabels(newLabels, preserved, settings.Tester)
 	for k, v := range preserved {
 		newLabels[k] = v
 	}
 	return newLabels
 }
 
-// With off nil, stored labels survive only because preservedLabels does not strip
-// LabelSystemSkillsOffPrefix.
 func applySystemSkillsOffLabels(newLabels, preserved map[string]string, off map[string][]string) {
 	if off == nil {
 		return
@@ -708,6 +749,20 @@ func applyTokenOptimizerLabels(newLabels, preserved map[string]string, t *AgentT
 	}
 	policy := types.TokenOptimizer{Level: t.Level, Engine: t.Engine, Model: t.Model}
 	for k, v := range types.TokenOptimizerLabels(policy) {
+		newLabels[k] = v
+	}
+}
+
+func applyTesterLabels(newLabels, preserved map[string]string, t *AgentTester) {
+	if t == nil {
+		return
+	}
+	for k := range preserved {
+		if types.IsTesterLabel(k) {
+			delete(preserved, k)
+		}
+	}
+	for k, v := range types.TesterLabels(t.tester()) {
 		newLabels[k] = v
 	}
 }
@@ -813,4 +868,13 @@ func turnsByStageToLabel(turns map[string]string) string {
 		parts = append(parts, k+":"+v)
 	}
 	return strings.Join(parts, ",")
+}
+
+func normalizeAgentKind(kind string) (string, error) {
+	kind = strings.TrimSpace(kind)
+	switch kind {
+	case "", types.AgentKindAssistant, types.AgentKindTester, types.AgentKindCurator:
+		return kind, nil
+	}
+	return "", apperr.Invalid("api.agents.errors.bad_kind", "kind", kind)
 }

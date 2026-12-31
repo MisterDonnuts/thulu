@@ -73,7 +73,6 @@ func (a *automationTasks) resolveNewTask(ctx context.Context, req automation.New
 	return boardID, resolveAssignments(a.s.boards, boardID, req.TypeID, templates, request), nil
 }
 
-// Must agree with the agent createTask picks: the engine checks the recipe's budget with it first.
 func (a *automationTasks) PlannedAgent(ctx context.Context, req automation.NewTask) (string, error) {
 	boardID, assigns, err := a.resolveNewTask(ctx, req)
 	if err != nil {
@@ -165,7 +164,6 @@ func (a *automationTasks) CommentTask(ctx context.Context, workspaceID, taskID, 
 	return t.Title, nil
 }
 
-// Another tenant's task gets the same not-found as a missing one, so a recipe cannot probe for ids.
 func (a *automationTasks) taskInWorkspace(ctx context.Context, workspaceID, taskID string) (*task.Task, error) {
 	t, err := a.s.taskStore.Get(ctx, taskID)
 	if err != nil || t == nil || !workspaceVisible(t.WorkspaceID, workspaceID, false) {
@@ -174,8 +172,6 @@ func (a *automationTasks) taskInWorkspace(ctx context.Context, workspaceID, task
 	return t, nil
 }
 
-// Must use the same comment-and-dispatch path as a person's @mention; the prechecks run here so a
-// step never reports waking an agent the dispatcher then refuses.
 func (a *automationTasks) MentionAgent(ctx context.Context, workspaceID, taskID, agent, body string) (string, error) {
 	t, err := a.taskInWorkspace(ctx, workspaceID, taskID)
 	if err != nil {
@@ -322,8 +318,6 @@ func wiredServerNames(urls map[string]string) []string {
 
 type automationScripts struct{ s *Server }
 
-// owner is `auto:<run id>`, not a task id; the sandbox table keys on an opaque string with no
-// foreign key to tasks.
 func (a *automationScripts) RunScript(ctx context.Context, owner string, req automation.ScriptRequest) (automation.ScriptResult, error) {
 	if a.s.sandbox.mgr == nil {
 		return automation.ScriptResult{}, apperr.Unavailable("api.automations.errors.no_sandbox_manager")
@@ -345,7 +339,6 @@ func (a *automationScripts) RunScript(ctx context.Context, owner string, req aut
 		return automation.ScriptResult{}, err
 	}
 	if res == nil {
-		// A nil result with no error means queued at the sandbox cap, not empty output.
 		return automation.ScriptResult{}, apperr.Unavailable("api.automations.errors.sandbox_queue_full", "position", acquire.QueuePosition)
 	}
 	return automation.ScriptResult{Stdout: res.Stdout, Stderr: res.Stderr, ExitCode: res.ExitCode}, nil
@@ -482,8 +475,6 @@ func reduce(values []float64, agg string) float64 {
 
 type automationCreds struct{ s *Server }
 
-// The secret must reach only the outgoing Authorization header, never the recipe, the run context
-// or the history.
 func (a *automationCreds) Secret(ctx context.Context, workspaceID, name string) (string, error) {
 	if a.s.credStore == nil {
 		return "", apperr.Unavailable("api.automations.errors.no_credential_store")
@@ -536,7 +527,6 @@ func (a *automationKeys) MintAutomationKey(ctx context.Context, workspaceID, aut
 	return a.s.authStore.MintRunKey(ctx, auth.RunScope{
 		Agent: "automation:" + automationID + ":" + runID,
 		Stage: automationSandboxStage,
-		// No TaskID: a key that claimed one would carry write access to somebody's card.
 	}, workspaceID, ttl)
 }
 

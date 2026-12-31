@@ -3,5 +3,4 @@ description: How an agent runs in Thulu. What kind of run this is (stage, mentio
 type: knowledge
 enforcement: always
 requires: []
-# Bump on every change: the daemon syncs this skill at boot only when the version increases.
-version: 23
+version: 24

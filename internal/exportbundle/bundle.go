@@ -21,7 +21,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Bump only on incompatible shape changes; Import and Read refuse any other version.
 const Version = 1
 
 const (
@@ -45,7 +44,6 @@ type Bundle struct {
 	Projects []ProjectSection `json:"projects"`
 	Tasks    []TaskSection    `json:"tasks"`
 
-	// Inventory only, never re-imported: the secrets are not in the bundle.
 	Credentials     []credentials.Credential `json:"credentials"`
 	SecretChecklist []SecretItem             `json:"secret_checklist"`
 
@@ -59,11 +57,10 @@ type BoardSection struct {
 }
 
 type ProjectSection struct {
-	Project      project.Project `json:"project"`
-	Environments []EnvSection    `json:"environments"`
-	// Absent from older bundles; that is not a version change.
-	InitScript  *project.InitScript `json:"init_script,omitempty"`
-	CodeTarPath string              `json:"code_tar_path,omitempty"`
+	Project      project.Project     `json:"project"`
+	Environments []EnvSection        `json:"environments"`
+	InitScript   *project.InitScript `json:"init_script,omitempty"`
+	CodeTarPath  string              `json:"code_tar_path,omitempty"`
 }
 
 type EnvSection struct {
@@ -84,9 +81,7 @@ type TaskSection struct {
 	TestCases    []task.TestCase      `json:"test_cases"`
 	Approvals    []task.Approval      `json:"approvals,omitempty"`
 	LockedFiles  []task.LockedFile    `json:"locked_files,omitempty"`
-	// Absent from older bundles; the import then reads the criteria from the body's
-	// acceptance-criteria section.
-	Criteria []task.Criterion `json:"criteria,omitempty"`
+	Criteria     []task.Criterion     `json:"criteria,omitempty"`
 }
 
 type TaskDep struct {
@@ -112,7 +107,6 @@ func (b *Bundle) Retarget(workspaceID string) {
 	if workspaceID == "" || workspaceID == from {
 		return
 	}
-	// A task type with no workspace is shared by all workspaces and must stay unscoped.
 	move := func(ws *string) {
 		if *ws == from {
 			*ws = workspaceID

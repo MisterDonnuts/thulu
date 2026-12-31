@@ -1,16 +1,6 @@
-# MCP servers for local development, next to deploy/docker-compose.daemon.yml (`make up` starts
-# both). Usage from the repo root: docker compose -f tools/docker-compose.yml up -d | ps | down
-#
-# Every service joins the `octopus-agents` network the daemon stack creates; servers reach the
-# daemon at http://octopus:8585. Host ports are published on loopback only.
-#
-# server.js, figma.js, thulu-browser's lib/ and evidence/, i18n.js and locales/ are mounted
-# read-only over the image's copy: an edit needs `docker compose restart <name>`, not a rebuild.
 
 x-mcp-server: &mcp-server
   restart: unless-stopped
-  # thulu-browser reaches sandbox preview URLs at host.docker.internal:<port>,
-  # which some Docker setups only resolve when told to.
   extra_hosts:
     - "host.docker.internal:host-gateway"
   networks:
@@ -32,6 +22,7 @@ services:
       - ./thulu-browser/server.js:/app/server.js:ro
       - ./thulu-browser/lib:/app/lib:ro
       - ./thulu-browser/evidence:/app/evidence:ro
+      - ./thulu-browser/drive:/app/drive:ro
       - ./thulu-browser/i18n.js:/app/i18n.js:ro
       - ./thulu-browser/locales:/app/locales:ro
 
@@ -45,9 +36,6 @@ services:
       - "127.0.0.1:3012:3000"
     environment:
       - OCTOPUS_API=http://octopus:8585
-      # No Thulu credential here: the calling agent's run-scoped key arrives
-      # on the MCP handshake and this server uses that one.
-      # GitHub Enterprise Server; empty = api.github.com.
       - GITHUB_API_URL=${OCTOPUS_GITHUB_API_URL:-}
     volumes:
       - ./thulu-github/server.js:/app/server.js:ro
@@ -64,19 +52,20 @@ services:
     ports:
       - "127.0.0.1:3013:3000"
     environment:
-      # Forwarded as X-API-Key on every daemon call: the calling agent's own
-      # run key, delivered on the MCP handshake.
       - OCTOPUS_API=http://octopus:8585
     volumes:
       - ./octopus-api/server.js:/app/server.js:ro
       - ./octopus-api/i18n.js:/app/i18n.js:ro
       - ./octopus-api/boards.js:/app/boards.js:ro
       - ./octopus-api/decisions.js:/app/decisions.js:ro
+      - ./octopus-api/assistant.js:/app/assistant.js:ro
+      - ./octopus-api/catalog.js:/app/catalog.js:ro
       - ./octopus-api/task-tools.js:/app/task-tools.js:ro
+      - ./octopus-api/library.js:/app/library.js:ro
+      - ./octopus-api/map.js:/app/map.js:ro
+      - ./octopus-api/learning.js:/app/learning.js:ro
       - ./octopus-api/locales:/app/locales:ro
 
-  # Read-only window onto your deployed infrastructure. Resolves
-  # cloud credentials server-side so no key ever reaches an agent's context.
   thulu-cloud:
     <<: *mcp-server
     image: thulu-cloud
@@ -86,16 +75,12 @@ services:
     ports:
       - "127.0.0.1:3015:3000"
     environment:
-      # Needed for /internal/environments/{id}/credential and the per-task authorization lookup;
-      # without the run key every tool answers 401.
       - OCTOPUS_API=http://octopus:8585
     volumes:
       - ./thulu-cloud/server.js:/app/server.js:ro
       - ./thulu-cloud/i18n.js:/app/i18n.js:ro
       - ./thulu-cloud/locales:/app/locales:ro
 
-  # Read-only Figma over its REST API. The token comes from the workspace's
-  # Figma credential, resolved through the daemon with the run key.
   thulu-figma:
     <<: *mcp-server
     image: thulu-figma

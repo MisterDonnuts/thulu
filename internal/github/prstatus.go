@@ -19,15 +19,12 @@ const maxPages = 3
 const maxWorkflowRuns = 20
 
 type PullRequest struct {
-	Number int `json:"number"`
-	// The GraphQL id; marking a draft ready has no REST endpoint.
-	NodeID string `json:"node_id"`
-	Title  string `json:"title"`
-	State  string `json:"state"`
-	Draft  bool   `json:"draft"`
-	Merged bool   `json:"merged"`
-	// The commit the merge left on the base branch: with squash, the squashed commit; with
-	// rebase, the last rebased one.
+	Number         int        `json:"number"`
+	NodeID         string     `json:"node_id"`
+	Title          string     `json:"title"`
+	State          string     `json:"state"`
+	Draft          bool       `json:"draft"`
+	Merged         bool       `json:"merged"`
 	MergeCommitSHA string     `json:"merge_commit_sha"`
 	MergedAt       *time.Time `json:"merged_at"`
 	MergedBy       *struct {
@@ -86,7 +83,6 @@ func StateOf(pr *PullRequest) string {
 	return PRStateOpen
 }
 
-// GitHub fills merge_commit_sha on open PRs too (its test merge); only a merged PR's is real.
 func MergeSHAOf(pr *PullRequest) string {
 	if !pr.Merged {
 		return ""
@@ -109,8 +105,6 @@ const (
 	MergeableUnknown   = "unknown"
 )
 
-// GitHub still merges "unstable" and "has_hooks", so they map to ready. mergeable_state is
-// computed lazily and reads "unknown" until then.
 func MergeableOf(pr *PullRequest) string {
 	if pr.Merged || pr.State == "closed" {
 		return MergeableUnknown
@@ -272,7 +266,6 @@ func CheckRunsCI(ctx context.Context, token, owner, repo, sha string) (CIStatus,
 	return ci, nil
 }
 
-// A run with no jobs yet counts as one running job, so a queued workflow does not read as no CI.
 func ActionsCI(ctx context.Context, token, owner, repo, sha string) (CIStatus, error) {
 	ci := CIStatus{Source: CISourceActions}
 	var runs struct {
@@ -376,8 +369,6 @@ func readCI(ctx context.Context, token, owner, repo, sha string, checks bool) CI
 		if err == nil {
 			return ci
 		}
-		// 403, or 404 on some GHES versions, means the token may not read check runs; other errors
-		// would not be fixed by the fallback.
 		if k := apperr.KindOf(err); k != apperr.KindForbidden && k != apperr.KindNotFound {
 			logx.Warn(err, "github.log.check_runs_read_failed", "repo", owner+"/"+repo)
 			return CIStatus{State: CIStateNone}

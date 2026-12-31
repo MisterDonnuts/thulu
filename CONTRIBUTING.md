@@ -47,6 +47,20 @@ including tests and the built stack, are in
 4. Run security checks before important PRs: `make check-security`
 5. Open a pull request against `main`.
 
+## Web UI: use the component library
+
+Looks live in `web/src/styles/primitives/`, `web/src/lib/ui/` and the
+generic components of `web/src/components/`; `web/src/components/README.md`
+is the catalog. Pages and scripts only lay out: no colours, borders, type or
+padding of their own, and no raw `<button>`, `<input>`, `<select>`,
+`<textarea>`, `<table>`, `<dialog>`, `<details>` or `<svg>`.
+
+`make ui-check` prints each finding with the component to use, and fails when a
+file has more debt than at the merge base. If no component fits, add a variant
+to the closest family, or a new component with its catalog row and a parity
+test. `web/scripts/ui-debt.json` lists the code that predates the rule and
+only shrinks (`npm run ui:shrink`).
+
 ## Quality gates (enforced by CI)
 
 | Check                                                                                         | Command                                         |
@@ -57,6 +71,7 @@ including tests and the built stack, are in
 | Go lint (golangci-lint v2)                                                                    | `make lint-go`                                  |
 | Go format (goimports)                                                                         | `make fmt-check`                                |
 | Frontend lint (ESLint)                                                                        | `make lint-web`                                 |
+| Component library (no new look or control outside it)                                         | `make ui-check`                                 |
 | Frontend type-check                                                                           | `make typecheck`                                |
 | Frontend format (Prettier)                                                                    | `make fmt-check`                                |
 | Helm chart and Kubernetes manifests                                                           | `make helm-lint`, `make k8s-lint`               |

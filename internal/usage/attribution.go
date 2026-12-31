@@ -9,12 +9,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/engine"
 )
 
-// Raise when the algorithm changes: sessions attributed by an older version are recomputed from
-// their logs at startup (ReattributeSessions).
 const AttributionVersion = 2
 
-// Persisted in session_cost_breakdown.category; ByTokenOptimizer's SQL names 'tools' and
-// 'delegation' literally.
 const (
 	CategoryStartup      = "startup"
 	CategoryReasoning    = "reasoning"
@@ -31,17 +27,14 @@ var Categories = []string{
 	CategorySubagents, CategoryCompaction, CategoryDelegation, CategoryUnattributed,
 }
 
-// Must match the stderr line octopus-delegate prints after every call.
 var delegationMarker = regexp.MustCompile(`octopus-delegate: id=(dlg_[0-9a-f]+)`) //i18n:ignore machine-read marker
 
 type PriceLookup func(model string) (Pricing, bool)
 
 type AttributionInput struct {
-	Events  []engine.Event
-	Model   string
-	CostUSD float64
-	// Per-call output figures in the stream are placeholders printed before the model finished
-	// writing; use the result events' total.
+	Events       []engine.Event
+	Model        string
+	CostUSD      float64
 	OutputTokens int
 	Prices       PriceLookup
 }
@@ -225,8 +218,6 @@ func (a *attributor) onToolResult(ev *engine.Event) {
 	}
 }
 
-// Claude Code answers a Skill call with a one-line result followed by the skill's body as a
-// synthetic user message; charge that message to the tool.
 func (a *attributor) userMessageOwner(ev *engine.Event) owner {
 	if ev.Synthetic {
 		for i := len(a.pending) - 1; i >= 0; i-- {

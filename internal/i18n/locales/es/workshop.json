@@ -9,6 +9,7 @@
     "agent_no_such_item": "el Workshop no tiene un agente llamado {name}",
     "agent_write_file": "escribir el agente {name}: {path}",
     "bad_agent_token_optimizer": "agente {name}",
+    "bad_agent_tester": "agente {name}: ejecutor",
     "bad_agent_name": "nombre de agente inválido: {name}",
     "bad_kind": "tipo de ítem desconocido: {kind}",
     "bad_skill_meta": "skill {name}: el skill.yaml no es YAML válido",

@@ -4,7 +4,7 @@ import type { ChatAgent } from "../chat-drawer";
 import { parseMCPEntry } from "../mcp-entry";
 import type { Board, Stage } from "../stages";
 import { taskAnchor } from "../test-cases";
-import { chatInlineTaskHTML, chatTaskChipHTML, esc, type ChatTaskRef } from "../ui";
+import { chatInlineTaskHTML, chatTaskChipHTML, type ChatTaskRef } from "../chat-ui";
 
 export interface ChatAgentInfo extends ChatAgent {
   engine?: string;
@@ -34,6 +34,20 @@ export function loadChatAgents(workspace = "", force = false): Promise<ChatAgent
     .catch(() => [] as ChatAgentInfo[]);
   agentCache.set(workspace, { at: Date.now(), list });
   return list;
+}
+
+const assistantCache = new Map<string, { at: number; agent: Promise<string> }>();
+
+export function loadAssistantAgent(workspace = "", force = false): Promise<string> {
+  const hit = assistantCache.get(workspace);
+  if (hit && !force && Date.now() - hit.at < AGENTS_TTL) return hit.agent;
+  const q = workspace ? `?workspace=${encodeURIComponent(workspace)}` : "";
+  const agent = api
+    .get<{ agent?: string } | null>("/assistant" + q)
+    .then((v) => v?.agent ?? "")
+    .catch(() => "");
+  assistantCache.set(workspace, { at: Date.now(), agent });
+  return agent;
 }
 
 let tasksAt = 0;
@@ -107,40 +121,46 @@ export function rankTasks(picks: readonly TaskPick[], query: string): TaskPick[]
     .sort((a, b) => rank(a) - rank(b));
 }
 
+function replaceHTML(el: Element, html: string): void {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  el.replaceWith(tpl.content);
+}
+
 export function upgradeTaskIDs(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>("a[data-task]").forEach((chip) => {
+    const p = tasksByID.get(chip.dataset.task ?? "");
+    if (p?.id === chip.title) replaceHTML(chip, chatTaskChipHTML(p));
+  });
   root.querySelectorAll("code").forEach((code) => {
     if (code.closest("pre")) return;
     const id = code.textContent.trim();
     if (!/^[0-9a-f]{16}$/.test(id)) return;
     const p = tasksByID.get(id);
     if (!p) return;
-    const tpl = document.createElement("template");
-    tpl.innerHTML = chatInlineTaskHTML(p);
-    code.replaceWith(tpl.content);
+    replaceHTML(code, chatInlineTaskHTML(p));
   });
 }
 
 const THULU_WRITE = ["task_create", "subtask_create", "task_update", "task_create_on_board"];
 
-export function mcpTagsHTML(entries: readonly string[] | null | undefined): string {
-  return (entries ?? [])
-    .map((raw) => {
-      const e = parseMCPEntry(raw.trim());
-      let what = e.server;
-      if (e.server === "thulu-browser") what = t("chat.mcp.browser");
-      else if (e.server === "octopus-api") {
-        const tools = e.tools ?? [];
-        const write =
-          e.scope === "write" || e.scope === "admin" || tools.some((x) => THULU_WRITE.includes(x));
-        what = write
-          ? t("chat.mcp.thulu_write")
-          : tools.includes("task_add_comment")
-            ? t("chat.mcp.thulu_comment")
-            : t("chat.mcp.thulu_read");
-      }
-      return `<span class="cx-tag">${esc(what)}</span>`;
-    })
-    .join("");
+export function mcpNames(entries: readonly string[] | null | undefined): string[] {
+  return (entries ?? []).map((raw) => {
+    const e = parseMCPEntry(raw.trim());
+    let what = e.server;
+    if (e.server === "thulu-browser") what = t("chat.mcp.browser");
+    else if (e.server === "octopus-api") {
+      const tools = e.tools ?? [];
+      const write =
+        e.scope === "write" || e.scope === "admin" || tools.some((x) => THULU_WRITE.includes(x));
+      what = write
+        ? t("chat.mcp.thulu_write")
+        : tools.includes("task_add_comment")
+          ? t("chat.mcp.thulu_comment")
+          : t("chat.mcp.thulu_read");
+    }
+    return what;
+  });
 }
 
 const LAST_AGENT_KEY = "octopus.chat.lastAgent";
@@ -157,7 +177,7 @@ export function rememberAgent(type: string): void {
   try {
     localStorage.setItem(LAST_AGENT_KEY, type);
   } catch {
-    // Private windows refuse storage.
+    return;
   }
 }
 

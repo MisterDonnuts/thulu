@@ -1,5 +1,3 @@
-// Keep in sync with DropZone.astro and styles/primitives/dropzone.css.
-
 import { t } from "../../i18n";
 import { formatBytes, type UploadPlan, type UploadReport } from "../project-upload";
 import { badgeHTML } from "./badge";
@@ -43,8 +41,8 @@ export interface DropZoneOptions {
   sub?: string;
   icon?: string;
   accept?: DropAccept;
-  // The container needs a CSS position for the overlay to cover it.
   overlay?: boolean;
+  pick?: boolean;
   cls?: string;
   attrs?: Attrs;
 }
@@ -59,6 +57,26 @@ export function dropZoneAttrs(id: string, accept: DropAccept = "both"): Attrs {
   };
 }
 
+export interface FileInputOptions {
+  id?: string;
+  accept?: string;
+  multiple?: boolean;
+  folder?: boolean;
+  attrs?: Attrs;
+}
+
+export function fileInputHTML(o: FileInputOptions = {}): string {
+  const own: Attrs = {
+    type: "file",
+    id: o.id,
+    accept: o.accept,
+    webkitdirectory: !!o.folder,
+    multiple: !!o.multiple,
+    hidden: true,
+  };
+  return `<input${attrsHTML(own)}${attrsHTML(o.attrs)}>`;
+}
+
 export function dropZoneHTML(o: DropZoneOptions): string {
   const takes = dropAccepts(o.accept);
   const own: Attrs = {
@@ -68,19 +86,22 @@ export function dropZoneHTML(o: DropZoneOptions): string {
   const glyph = o.icon ? icoSvg(o.icon, { size: "xl", cls: "drop-ico" }) : "";
   const title = `<p class="drop-title" id="${esc(dropTitleId(o.id))}">${esc(o.title)}</p>`;
   const sub = o.sub ? `<p class="drop-sub">${esc(o.sub)}</p>` : "";
-  if (o.overlay) return `<div${attrsHTML(own)}${attrsHTML(o.attrs)}>${glyph}${title}${sub}</div>`;
+  const inputs =
+    (takes.folder
+      ? fileInputHTML({ folder: true, multiple: true, attrs: { "data-drop-input": "folder" } })
+      : "") +
+    (takes.zip ? fileInputHTML({ accept: ZIP_ACCEPT, attrs: { "data-drop-input": "zip" } }) : "") +
+    (takes.json
+      ? fileInputHTML({ accept: JSON_ACCEPT, attrs: { "data-drop-input": "json" } })
+      : "");
+  if (o.overlay)
+    return `<div${attrsHTML(own)}${attrsHTML(o.attrs)}>${glyph}${title}${sub}${o.pick ? inputs : ""}</div>`;
   const pick = (kind: "folder" | "zip" | "json", label: string) =>
     buttonHTML({ label, size: "sm", attrs: { "data-drop-pick": kind } });
   const actions =
     (takes.folder ? pick("folder", t("projects.upload.pick_folder")) : "") +
     (takes.zip ? pick("zip", t("projects.upload.pick_zip")) : "") +
     (takes.json ? pick("json", t("ui.dropzone.pick_json")) : "");
-  const inputs =
-    (takes.folder
-      ? `<input type="file" webkitdirectory multiple hidden data-drop-input="folder">`
-      : "") +
-    (takes.zip ? `<input type="file" accept="${ZIP_ACCEPT}" hidden data-drop-input="zip">` : "") +
-    (takes.json ? `<input type="file" accept="${JSON_ACCEPT}" hidden data-drop-input="json">` : "");
   return `<div${attrsHTML(own)}${attrsHTML(o.attrs)}>${glyph}${title}${sub}<div class="drop-actions">${actions}</div>${inputs}</div>`;
 }
 
@@ -111,20 +132,20 @@ export interface DropZoneHandlers {
   signal?: AbortSignal;
 }
 
-export function bindDropZone(zone: HTMLElement, h: DropZoneHandlers): void {
+function dropInput(zone: HTMLElement, kind: string): HTMLInputElement | null {
+  return zone.querySelector<HTMLInputElement>(`input[data-drop-input="${kind}"]`);
+}
+
+export function openDropPicker(zone: HTMLElement, kind: "folder" | "zip" | "json"): void {
+  const input = dropInput(zone, kind);
+  if (!input) return;
+  input.value = "";
+  input.click();
+}
+
+function bindDropInputs(zone: HTMLElement, h: DropZoneHandlers): void {
   const opts = { signal: h.signal };
-  const accept = (zone.dataset.accept as DropAccept | undefined) ?? "both";
-  const input = (kind: string) =>
-    zone.querySelector<HTMLInputElement>(`input[data-drop-input="${kind}"]`);
-  zone.addEventListener(
-    "click",
-    (e) => {
-      const pick = (e.target as Element).closest<HTMLElement>("[data-drop-pick]");
-      if (pick) input(pick.dataset.dropPick ?? "")?.click();
-    },
-    opts,
-  );
-  input("folder")?.addEventListener(
+  dropInput(zone, "folder")?.addEventListener(
     "change",
     (e) => {
       const files = (e.target as HTMLInputElement).files;
@@ -132,7 +153,7 @@ export function bindDropZone(zone: HTMLElement, h: DropZoneHandlers): void {
     },
     opts,
   );
-  input("zip")?.addEventListener(
+  dropInput(zone, "zip")?.addEventListener(
     "change",
     (e) => {
       const f = (e.target as HTMLInputElement).files?.[0];
@@ -140,7 +161,7 @@ export function bindDropZone(zone: HTMLElement, h: DropZoneHandlers): void {
     },
     opts,
   );
-  input("json")?.addEventListener(
+  dropInput(zone, "json")?.addEventListener(
     "change",
     (e) => {
       const f = (e.target as HTMLInputElement).files?.[0];
@@ -148,6 +169,20 @@ export function bindDropZone(zone: HTMLElement, h: DropZoneHandlers): void {
     },
     opts,
   );
+}
+
+export function bindDropZone(zone: HTMLElement, h: DropZoneHandlers): void {
+  const opts = { signal: h.signal };
+  const accept = (zone.dataset.accept as DropAccept | undefined) ?? "both";
+  zone.addEventListener(
+    "click",
+    (e) => {
+      const pick = (e.target as Element).closest<HTMLElement>("[data-drop-pick]");
+      if (pick) dropInput(zone, pick.dataset.dropPick ?? "")?.click();
+    },
+    opts,
+  );
+  bindDropInputs(zone, h);
   zone.addEventListener(
     "dragover",
     (e) => {
@@ -190,9 +225,6 @@ function carriesFiles(e: DragEvent): boolean {
   return Array.from(e.dataTransfer?.types ?? []).includes("Files");
 }
 
-// Claim every file drag, welcome or not: otherwise the browser opens the dropped file in place of
-// the page.
-// dragenter/dragleave fire for every child, hence the depth count.
 export function bindDropOverlay(
   container: HTMLElement,
   zone: HTMLElement,
@@ -201,6 +233,7 @@ export function bindDropOverlay(
   const opts = { signal: h.signal };
   const accept = (zone.dataset.accept as DropAccept | undefined) ?? "both";
   const welcome = () => h.enabled?.() ?? true;
+  bindDropInputs(zone, h);
   let depth = 0;
   const hide = () => {
     depth = 0;

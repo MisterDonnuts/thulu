@@ -30,8 +30,6 @@ import (
 
 type Stage = types.Stage
 
-// Never taken from a request: the API derives it from the credential (auth.Author), the daemon
-// stamps its own. Only SourceUser launches the agents a comment mentions.
 type Source string
 
 const (
@@ -71,7 +69,6 @@ func (s RunStatus) HasReason() bool {
 	}
 }
 
-// The board's "Needs you" filter (web/src/lib/board-view.ts) must list the same statuses.
 func (s RunStatus) NeedsPerson() bool {
 	switch s {
 	case StatusAwaitingInput, StatusAwaitingApproval:
@@ -106,34 +103,32 @@ type OrphanAgent struct {
 }
 
 type Task struct {
-	ID         string   `json:"id"`
-	ProjectIDs []string `json:"project_ids"`
-	ParentID   string   `json:"parent_id,omitempty"`
-	// Lets a run edit only the tasks it created (api.runMayChangeTask). Stamped from the key's
-	// scope at creation, never from the request body, never changed afterwards.
-	OriginTaskID     string            `json:"origin_task_id,omitempty"`
-	Title            string            `json:"title"`
-	Body             string            `json:"body"`
-	Stage            Stage             `json:"stage"`
-	StageAssignments map[Stage]string  `json:"stage_assignments"`
-	BranchName       string            `json:"branch_name,omitempty"`
-	WorktreePaths    map[string]string `json:"worktree_paths,omitempty"`
-	PRURLs           map[string]string `json:"pr_urls,omitempty"`
-	CurrentRunID     string            `json:"current_run_id,omitempty"`
-	CurrentInstance  string            `json:"current_instance,omitempty"`
-	Status           RunStatus         `json:"status,omitempty"`
-	Tags             []string          `json:"tags,omitempty"`
-	Priority         string            `json:"priority,omitempty"`
-	WorkspaceID      string            `json:"workspace_id,omitempty"`
-	BoardID          string            `json:"board_id,omitempty"`
-	TypeID           string            `json:"type_id,omitempty"`
-	// A session is resumable only by the same agent on the same stage. SessionID is an
-	// engine-internal handle, never serialized.
-	SessionID    string    `json:"-"`
-	SessionAgent string    `json:"session_agent,omitempty"`
-	SessionStage string    `json:"session_stage,omitempty"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID               string                 `json:"id"`
+	ProjectIDs       []string               `json:"project_ids"`
+	ParentID         string                 `json:"parent_id,omitempty"`
+	OriginTaskID     string                 `json:"origin_task_id,omitempty"`
+	Title            string                 `json:"title"`
+	Body             string                 `json:"body"`
+	Versions         map[string]TextVersion `json:"versions,omitempty"`
+	Stage            Stage                  `json:"stage"`
+	StageAssignments map[Stage]string       `json:"stage_assignments"`
+	BranchName       string                 `json:"branch_name,omitempty"`
+	WorktreePaths    map[string]string      `json:"worktree_paths,omitempty"`
+	PRURLs           map[string]string      `json:"pr_urls,omitempty"`
+	BaseBranches     map[string]string      `json:"base_branches,omitempty"`
+	CurrentRunID     string                 `json:"current_run_id,omitempty"`
+	CurrentInstance  string                 `json:"current_instance,omitempty"`
+	Status           RunStatus              `json:"status,omitempty"`
+	Tags             []string               `json:"tags,omitempty"`
+	Priority         string                 `json:"priority,omitempty"`
+	WorkspaceID      string                 `json:"workspace_id,omitempty"`
+	BoardID          string                 `json:"board_id,omitempty"`
+	TypeID           string                 `json:"type_id,omitempty"`
+	SessionID        string                 `json:"-"`
+	SessionAgent     string                 `json:"session_agent,omitempty"`
+	SessionStage     string                 `json:"session_stage,omitempty"`
+	CreatedAt        time.Time              `json:"created_at"`
+	UpdatedAt        time.Time              `json:"updated_at"`
 
 	Comments         []Comment    `json:"comments,omitempty"`
 	Attachments      []Attachment `json:"attachments,omitempty"`
@@ -159,11 +154,9 @@ type Task struct {
 
 	ArchivedAt *time.Time `json:"archived_at,omitempty"`
 
-	MergeSHAs map[string]string `json:"merge_shas,omitempty"`
-	// What the spec says the change touches (ui, perf, …); stages with skip_unless read it. nil
-	// means nobody set them and every stage runs, so it is never omitted: null and [] differ.
-	FlowFlags  []string    `json:"flow_flags"`
-	StageSkips []StageSkip `json:"stage_skips"`
+	MergeSHAs  map[string]string `json:"merge_shas,omitempty"`
+	FlowFlags  []string          `json:"flow_flags"`
+	StageSkips []StageSkip       `json:"stage_skips"`
 
 	IsBlocked      bool     `json:"is_blocked,omitempty"`
 	BlockedByCount int      `json:"blocked_by_count,omitempty"`
@@ -173,8 +166,6 @@ type Task struct {
 
 func (t *Task) IsSubtask() bool { return t.ParentID != "" }
 
-// Every sandbox acquire, worktree mount and group teardown must key off this id so subtasks share
-// one `octopus-sb-<root>` container and working copy.
 func (t *Task) SandboxRootID() string {
 	if t.ParentID != "" {
 		return t.ParentID
@@ -246,19 +237,21 @@ type Patch struct {
 	Status           *RunStatus        `json:"status,omitempty"`
 	Tags             *[]string         `json:"tags,omitempty"`
 	Priority         *string           `json:"priority,omitempty"`
-	// The store does not check the task's stage exists on the destination board; the API handler
-	// must refuse such a move.
-	BoardID      *string `json:"board_id,omitempty"`
-	TypeID       *string `json:"type_id,omitempty"`
-	SessionID    *string `json:"-"`
-	SessionAgent *string `json:"-"`
-	SessionStage *string `json:"-"`
-	Archived     *bool   `json:"archived,omitempty"`
+	BoardID          *string           `json:"board_id,omitempty"`
+	TypeID           *string           `json:"type_id,omitempty"`
+	SessionID        *string           `json:"-"`
+	SessionAgent     *string           `json:"-"`
+	SessionStage     *string           `json:"-"`
+	Archived         *bool             `json:"archived,omitempty"`
 
-	MergeSHAs map[string]string `json:"merge_shas,omitempty"`
-	FlowFlags *[]string         `json:"flow_flags,omitempty"`
+	MergeSHAs    map[string]string `json:"merge_shas,omitempty"`
+	BaseBranches map[string]string `json:"base_branches,omitempty"`
+	FlowFlags    *[]string         `json:"flow_flags,omitempty"`
 
 	By string `json:"-"`
+
+	BaseVersions map[string]string `json:"-"`
+	editBody     func(body string) (string, error)
 }
 
 type Store struct {
@@ -431,7 +424,6 @@ func NewStore(db *sql.DB, attachmentsDir string) (*Store, error) {
 	return s, nil
 }
 
-// Never change: the name keys the migration history, so another one would rerun every migration.
 const MigrationComponent = "task"
 
 func applyTaskMigrations(ctx context.Context, db *sql.DB) error {
@@ -445,8 +437,6 @@ func applyTaskMigrations(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-// A published migration never changes. internal/schema passes migrate.Everything to read every
-// migration for the lock and lint.
 func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 	migrations := []migrate.Migration{
 		{ID: 1, SQL: `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS project_ids TEXT NOT NULL DEFAULT '[]'`},
@@ -541,7 +531,6 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 		migrate.Migration{ID: 29, SQL: `CREATE INDEX IF NOT EXISTS idx_tasks_board_updated ON tasks(board_id, updated_at, id)`},
 		migrate.Migration{ID: 30, SQL: `CREATE INDEX IF NOT EXISTS idx_tasks_updated ON tasks(updated_at, id)`},
 
-		// Existing rows keep '' (not created by a run), so no run can claim them.
 		migrate.Migration{ID: 31, SQL: `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS origin_task_id TEXT NOT NULL DEFAULT ''`},
 	)
 	migrations = append(migrations, testCaseMigrations...)
@@ -562,8 +551,6 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 			ADD COLUMN IF NOT EXISTS body_i18n TEXT NOT NULL DEFAULT ''`},
 		migrate.Migration{ID: 48, SQL: `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ`},
 		migrate.Migration{ID: 49, SQL: `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS test_case_seq INTEGER NOT NULL DEFAULT 0`},
-		// triggered_by decides whose own engine login a run may use; ListEvents must leave it out
-		// so it never reaches an export bundle.
 		migrate.Migration{ID: 50, SQL: `ALTER TABLE workflow_events ADD COLUMN IF NOT EXISTS triggered_by TEXT NOT NULL DEFAULT ''`},
 		flowStateMigration,
 		migrate.Migration{ID: 52, SQL: `ALTER TABLE test_case_runs ADD COLUMN IF NOT EXISTS head_ref TEXT NOT NULL DEFAULT ''`},
@@ -630,8 +617,8 @@ func mustGenerateID() string {
 }
 
 type taskJSON struct {
-	tags, assigns, wt, pr, merge, skips string
-	flowFlags                           any
+	tags, assigns, wt, pr, merge, skips, bases string
+	flowFlags                                  any
 }
 
 func (t *Task) marshalJSONCols() (taskJSON, error) {
@@ -646,6 +633,7 @@ func (t *Task) marshalJSONCols() (taskJSON, error) {
 		{t.WorktreePaths, &out.wt, "worktree_paths"},
 		{t.PRURLs, &out.pr, "pr_urls"},
 		{t.MergeSHAs, &out.merge, "merge_shas"},
+		{t.BaseBranches, &out.bases, "base_branches"},
 	} {
 		b, err := json.Marshal(m.src)
 		if err != nil {
@@ -696,7 +684,6 @@ func (s *Store) writeProjectLinks(ctx context.Context, ex execer, taskID string,
 	return nil
 }
 
-// Never nil: project_ids is serialized to the dashboard, where null and [] differ.
 func (s *Store) loadProjectLinks(ctx context.Context, q rowsQueryer, taskID string) ([]string, error) {
 	ids, err := dbpkg.CollectStrings(ctx, q,
 		`SELECT project_id FROM task_projects WHERE task_id = ? ORDER BY position ASC, project_id ASC`, taskID)
@@ -757,8 +744,6 @@ func (s *Store) ListByProject(ctx context.Context, projectID string) ([]Task, er
 		projectID)
 }
 
-// Empty WorkspaceID is the unstamped row every tenant sees and the Kubernetes launcher turns into
-// namespace "tenant-"; refusing here keeps any new caller from skipping it.
 func (s *Store) Create(ctx context.Context, t *Task) error {
 	if t.WorkspaceID == "" {
 		return apperr.Invalid("task.errors.workspace_required")
@@ -771,8 +756,6 @@ func (s *Store) Create(ctx context.Context, t *Task) error {
 		t.ID = id
 	}
 	if t.BoardID == "" {
-		// Use the task's workspace, not the install: the instance default board is another tenant's
-		// flow.
 		t.BoardID = s.boards.DefaultBoardIDFor(t.WorkspaceID)
 	}
 	if t.Stage == "" {
@@ -790,6 +773,9 @@ func (s *Store) Create(ctx context.Context, t *Task) error {
 	}
 	if t.MergeSHAs == nil {
 		t.MergeSHAs = map[string]string{}
+	}
+	if t.BaseBranches == nil {
+		t.BaseBranches = map[string]string{}
 	}
 	if t.Status == "" {
 		t.Status = StatusIdle
@@ -815,12 +801,12 @@ func (s *Store) Create(ctx context.Context, t *Task) error {
 		`INSERT INTO tasks (id, title, body, stage, stage_assignments,
 		    branch_name, worktree_paths, pr_urls, current_run_id, current_instance,
 		    status, tags, priority, workspace_id, board_id, type_id, parent_id, origin_task_id,
-		    created_at, updated_at, merge_shas, flow_flags, stage_skips)
-		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`),
+		    created_at, updated_at, merge_shas, flow_flags, stage_skips, base_branches)
+		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`),
 		t.ID, t.Title, t.Body, t.Stage, cols.assigns,
 		t.BranchName, cols.wt, cols.pr, t.CurrentRunID, t.CurrentInstance,
 		string(t.Status), cols.tags, t.Priority, t.WorkspaceID, t.BoardID, t.TypeID, t.ParentID,
-		t.OriginTaskID, t.CreatedAt, t.UpdatedAt, cols.merge, cols.flowFlags, cols.skips,
+		t.OriginTaskID, t.CreatedAt, t.UpdatedAt, cols.merge, cols.flowFlags, cols.skips, cols.bases,
 	); err != nil {
 		return err
 	}
@@ -857,6 +843,8 @@ func (s *Store) Get(ctx context.Context, id string) (*Task, error) {
 	t.Questions, err2 = s.ListQuestions(ctx, id)
 	logx.Warn(err2, "task.log.get_questions", "id", id)
 	markProvisional(t.Questions, t.Stage)
+	t.Versions, err2 = s.textVersions(ctx, s.db, t)
+	logx.Warn(err2, "task.log.get_text_edits", "id", id)
 	t.Criteria, err2 = s.ListCriteria(ctx, id)
 	logx.Warn(err2, "task.log.get_criteria", "id", id)
 	t.Round = s.TaskRound(ctx, id)
@@ -901,16 +889,13 @@ func (s *Store) Titles(ctx context.Context, ids []string) (map[string]string, er
 	return out, rows.Err()
 }
 
-// Column order must match scanTask's Scan destinations.
 const taskCols = `id, title, body, stage, stage_assignments,
 	        branch_name, worktree_paths, pr_urls, current_run_id, current_instance,
 	        status, tags, priority, workspace_id, board_id, type_id, parent_id,
 	        origin_task_id, session_id, session_agent, session_stage, created_at, updated_at,
-	        sort_order, archived_at, merge_shas, flow_flags, stage_skips`
+	        sort_order, archived_at, merge_shas, flow_flags, stage_skips, base_branches`
 
-// Selects an empty body so scanTask stays aligned with one column list. Never use for
-// ListByWorkspace (export re-imports whole rows; a blank body would erase descriptions) or
-// ListChildren.
+// Body comes back empty: never use for ListByWorkspace, or an export/import erases every description.
 var taskCardCols = strings.Replace(taskCols, ", body,", ", '' AS body,", 1)
 
 var ErrNotFound error = apperr.NotFound("task.errors.not_found")
@@ -923,14 +908,14 @@ var ErrInvalid error = apperr.Invalid("task.errors.invalid")
 
 func scanTask(r rowScanner) (*Task, error) {
 	t := &Task{}
-	var tagsJSON, assignsJSON, wtJSON, prJSON, mergeJSON, skipsJSON, status string
+	var tagsJSON, assignsJSON, wtJSON, prJSON, mergeJSON, skipsJSON, basesJSON, status string
 	var flowFlags sql.NullString
 	var archived sql.NullTime
 	if err := r.Scan(&t.ID, &t.Title, &t.Body, &t.Stage, &assignsJSON,
 		&t.BranchName, &wtJSON, &prJSON, &t.CurrentRunID, &t.CurrentInstance,
 		&status, &tagsJSON, &t.Priority, &t.WorkspaceID, &t.BoardID, &t.TypeID, &t.ParentID,
 		&t.OriginTaskID, &t.SessionID, &t.SessionAgent, &t.SessionStage,
-		&t.CreatedAt, &t.UpdatedAt, &t.SortOrder, &archived, &mergeJSON, &flowFlags, &skipsJSON); err != nil {
+		&t.CreatedAt, &t.UpdatedAt, &t.SortOrder, &archived, &mergeJSON, &flowFlags, &skipsJSON, &basesJSON); err != nil {
 		return nil, apperr.Wrap(err, "task.errors.scan_row")
 	}
 	t.Status = RunStatus(status)
@@ -951,6 +936,7 @@ func scanTask(r rowScanner) (*Task, error) {
 		{wtJSON, &t.WorktreePaths, "worktree_paths"},
 		{prJSON, &t.PRURLs, "pr_urls"},
 		{mergeJSON, &t.MergeSHAs, "merge_shas"},
+		{basesJSON, &t.BaseBranches, "base_branches"},
 		{skipsJSON, &t.StageSkips, "stage_skips"},
 	} {
 		if err := json.Unmarshal([]byte(u.raw), u.dst); err != nil {
@@ -978,6 +964,9 @@ func scanTask(r rowScanner) (*Task, error) {
 	}
 	if t.MergeSHAs == nil {
 		t.MergeSHAs = map[string]string{}
+	}
+	if t.BaseBranches == nil {
+		t.BaseBranches = map[string]string{}
 	}
 	if t.StageSkips == nil {
 		t.StageSkips = []StageSkip{}
@@ -1025,7 +1014,6 @@ func (s *Store) getRawFrom(ctx context.Context, q rowQueryer, id string, forUpda
 	return t, err
 }
 
-// where must be a compile-time constant; values travel in args.
 func (s *Store) listWhere(ctx context.Context, where string, args ...any) ([]Task, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(
 		`SELECT `+taskCols+` FROM tasks `+where), args...,
@@ -1039,7 +1027,6 @@ func (s *Store) listWhere(ctx context.Context, where string, args ...any) ([]Tas
 
 const cardOrder = ` ORDER BY updated_at DESC, id DESC`
 
-// cond must be a compile-time constant; values travel in args.
 func (s *Store) listCards(ctx context.Context, cond string, args []any, p listpage.Request) ([]Task, string, error) {
 	conds, binds := []string{}, append([]any(nil), args...)
 	if cond != "" {
@@ -1110,8 +1097,6 @@ type CardFilter struct {
 	Archived  bool
 }
 
-// Every filter must be in the SQL before the LIMIT: filtering afterwards lets the cursor page into
-// other tenants' rows.
 func (s *Store) ListPage(ctx context.Context, f CardFilter, p listpage.Request) ([]Task, string, error) {
 	var conds []string
 	var args []any
@@ -1182,6 +1167,26 @@ func (s *Store) ListChildren(ctx context.Context, parentID string) ([]Task, erro
 	return s.listWhere(ctx, `WHERE parent_id = ? ORDER BY (sort_order = 0) ASC, sort_order ASC, created_at ASC, id ASC`, parentID)
 }
 
+const maxTreeTasks = 500
+
+func (s *Store) ListTree(ctx context.Context, workspaceID string, ids []string) ([]Task, error) {
+	if len(ids) == 0 {
+		return []Task{}, nil
+	}
+	args := []any{workspaceID}
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	args = append(args, workspaceID, maxTreeTasks)
+	return s.listWhere(ctx, `WHERE id IN (
+		WITH RECURSIVE tree AS (
+			SELECT id FROM tasks WHERE workspace_id = ? AND id IN (`+placeholderList(len(ids))+`)
+			UNION
+			SELECT t.id FROM tasks t JOIN tree ON t.parent_id = tree.id OR t.origin_task_id = tree.id
+			 WHERE t.workspace_id = ?)
+		SELECT id FROM tree) ORDER BY created_at ASC, id ASC LIMIT ?`, args...)
+}
+
 func (s *Store) SetChildOrder(ctx context.Context, parentID string, ids []string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -1207,6 +1212,12 @@ func (s *Store) AllInGroupDone(ctx context.Context, rootID string) (bool, error)
 
 func (s *Store) AllInGroupReleased(ctx context.Context, rootID string) (bool, error) {
 	return s.allInGroup(ctx, rootID, s.notReleasedFrag)
+}
+
+func (s *Store) forgetWorktrees(ctx context.Context, rootID string) error {
+	_, err := s.db.ExecContext(ctx, s.rb(
+		`UPDATE tasks SET worktree_paths = '{}' WHERE (id = ? OR parent_id = ?) AND worktree_paths <> '{}'`), rootID, rootID)
+	return err
 }
 
 func (s *Store) InReleaseStage(t *Task) bool {
@@ -1480,6 +1491,9 @@ func (p Patch) applyTo(t *Task) {
 	if p.MergeSHAs != nil {
 		t.MergeSHAs = p.MergeSHAs
 	}
+	if p.BaseBranches != nil {
+		t.BaseBranches = p.BaseBranches
+	}
 	if p.FlowFlags != nil {
 		t.FlowFlags = copyFlowFlags(p.FlowFlags)
 	}
@@ -1495,9 +1509,6 @@ func (p Patch) applyTo(t *Task) {
 	patch.Set(&t.SessionStage, p.SessionStage)
 }
 
-// Names only the patched columns: the dispatcher writes status from a post-run goroutine while a
-// user edits other fields. Presence is nil-ness: a *string to "" or a non-nil empty map is a value
-// that clears the column.
 func (p Patch) assignments(now time.Time) (cols []string, args []any, err error) {
 	str := func(name string, v *string) {
 		if v != nil {
@@ -1532,6 +1543,9 @@ func (p Patch) assignments(now time.Time) (cols []string, args []any, err error)
 		return nil, nil, err
 	}
 	if err := jsonCol("merge_shas", p.MergeSHAs != nil, p.MergeSHAs); err != nil {
+		return nil, nil, err
+	}
+	if err := jsonCol("base_branches", p.BaseBranches != nil, p.BaseBranches); err != nil {
 		return nil, nil, err
 	}
 	if err := jsonCol("flow_flags", p.FlowFlags != nil, copyFlowFlags(p.FlowFlags)); err != nil {
@@ -1587,7 +1601,11 @@ func (s *Store) update(ctx context.Context, id string, p Patch, expect *Stage) (
 	if expect != nil && t.Stage != *expect {
 		return nil, apperr.Wrap(ErrStageChanged, "task.errors.stage_changed", "id", id, "stage", t.Stage)
 	}
-	prevStage, prevBoard, prevBody := t.Stage, t.BoardID, t.Body
+	p.Body, err = s.nextBody(ctx, tx, t, p)
+	if err != nil {
+		return nil, err
+	}
+	prevStage, prevBoard, prevTexts := t.Stage, t.BoardID, t.texts()
 	p.applyTo(t)
 	droppedSkips, skipCause := skipsLeftByMove(prevStage, prevBoard, t)
 	t.UpdatedAt = time.Now().UTC()
@@ -1614,12 +1632,15 @@ func (s *Store) update(ctx context.Context, id string, p Patch, expect *Stage) (
 	for i, c := range cols {
 		set[i] = c + "=?"
 	}
-	// set holds only the constant column names from assignments; values travel as bind arguments.
 	q := `UPDATE tasks SET ` + strings.Join(set, ", ") + ` WHERE id=?`
 	if _, err = tx.ExecContext(ctx, s.rb(q), append(args, id)...); err != nil {
 		return nil, err
 	}
-	criteria, err := s.writePatchedRows(ctx, tx, id, p, prevBody, t)
+	criteria, err := s.writePatchedRows(ctx, tx, id, p, prevTexts[TextBody], t)
+	if err != nil {
+		return nil, err
+	}
+	err = s.recordTextEdits(ctx, tx, t, prevTexts, p.By)
 	if err != nil {
 		return nil, err
 	}
@@ -1895,8 +1916,6 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// Read before deleting: the change notification must carry the workspace, or it is broadcast to
-	// every tenant as an unstamped ("") row.
 	gone, _ := s.getRawTx(ctx, tx, id) //nolint:errcheck // notification detail only; absence is handled by the nil check in notify
 
 	for _, tbl := range []string{

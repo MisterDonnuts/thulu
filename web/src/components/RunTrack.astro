@@ -1,0 +1,24 @@
+---
+import Icon from "./Icon.astro";
+import { runTrackAttrs, runTrackIcon, type RunTrackStep } from "../lib/ui/run-steps";
+
+interface Props {
+  steps: readonly RunTrackStep[];
+  label: string;
+  class?: string;
+  [key: string]: unknown;
+}
+const { steps, label, class: cls, ...rest } = Astro.props;
+---
+
+<ol class:list={["run-track", cls]} aria-label={label} {...rest}>
+  {
+    steps.map((s) => (
+      <li class={s.check ? "run-track-item run-track-check" : "run-track-item"}>
+        <button {...runTrackAttrs(s)} {...s.attrs}>
+          {s.check && <Icon name={runTrackIcon(s)} size="sm" />}
+        </button>
+      </li>
+    ))
+  }
+</ol>

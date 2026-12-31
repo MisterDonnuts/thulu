@@ -57,8 +57,6 @@ func TestAuthorship_CommentSignatureComesFromTheCredential(t *testing.T) {
 	}
 }
 
-// No assertions: a zero Server panics past the mention gate, so returning cleanly proves these
-// sources launch nobody.
 func TestAuthorship_DaemonCommentsLaunchNobody(t *testing.T) {
 	for _, src := range []task.Source{task.SourceAuditor, task.SourceSystem, task.SourceAutomation} {
 		(&Server{}).dispatchMentions(context.Background(), "t1", &task.Comment{Source: src, Body: "@developer @manager go"})

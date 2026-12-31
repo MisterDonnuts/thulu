@@ -6,6 +6,7 @@ import {
   modalCancelButton,
   modalClasses,
   modalIds,
+  modalNameAttrs,
   modalPrimaryButton,
   overlayClasses,
   type ModalAction,
@@ -56,13 +57,13 @@ const hasFoot =
     class={modalClasses({ size, variant, cls: extra })}
     role="dialog"
     aria-modal="true"
-    aria-labelledby={ids.title}
+    {...modalNameAttrs({ id, title, variant })}
     aria-describedby={lede ? ids.lede : undefined}
     tabindex="-1"
   >
     <div class="modal-head">
       {icon && <Icon name={icon} size="lg" />}
-      <h3 id={ids.title}>{title}</h3>
+      {variant !== "search" && <h3 id={ids.title}>{title}</h3>}
       <slot name="head" />
       {
         closable && (

@@ -586,7 +586,7 @@ allowed.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `OCTOPUS_LLM_ALLOW_HTTP_HOSTS` | unset | Comma-separated hosts (exact, or `*.suffix` for subdomains) a profile `base_url` may reach over plain http, e.g. `*.svc.cluster.local`. Loopback is always allowed. |
+| `OCTOPUS_LLM_ALLOW_HTTP_HOSTS` | unset | Comma-separated hosts (exact, or `*.suffix` for subdomains) a profile `base_url` may reach over plain http, e.g. `*.svc.cluster.local`. With the LLM gateway on, `localhost` and `127.0.0.1` need to be listed too: they mean the machine the daemon runs on, not yours. |
 | `OCTOPUS_AGENT_HTTP_PROXY`, `OCTOPUS_AGENT_HTTPS_PROXY`, `OCTOPUS_AGENT_NO_PROXY` | the daemon's own `HTTP(S)_PROXY` / `NO_PROXY` | Proxy settings passed to agents, in both cases. When a proxy is set, `NO_PROXY` also gets `localhost`, `127.0.0.1`, `::1`, `host.docker.internal`, `.svc`, `.cluster.local` and the daemon's and gateway's hosts. |
 | `OCTOPUS_AGENT_PROXY_INHERIT` | `1` | `0` stops agents from inheriting the daemon's proxy variables; only the `OCTOPUS_AGENT_*` ones apply. |
 | `OCTOPUS_EXTRA_CA_BUNDLE` | unset | When set, agents get `NODE_EXTRA_CA_CERTS=/etc/octopus/ca.crt`. The runtime must mount the bundle at that path. |
@@ -617,7 +617,7 @@ Every security-relevant action is recorded in the `audit_log` table. Query it fr
 **Settings → Audit** view in the dashboard, or via the API (`admin` role):
 
 ```bash
-GET /audit?limit=100&offset=0
+GET /audit?limit=100
 ```
 
 Supported query parameters:
@@ -628,7 +628,7 @@ Supported query parameters:
 | `actor_id` | Filter by the acting user/principal. |
 | `resource_id` | Filter by affected resource. |
 | `since` / `until` | RFC3339 timestamps for a time window. |
-| `limit` / `offset` | Pagination. |
+| `limit` / `cursor` | Pagination: send back the `X-Next-Cursor` header of one page to get the next. `offset` still works, but skips or repeats rows when new ones arrive. |
 
 Audit results are scoped to the caller's workspace. Notable event kinds include
 `user.logged_in`, `user.registered` (account provisioned on first sign-in),
@@ -636,7 +636,11 @@ Audit results are scoped to the caller's workspace. Notable event kinds include
 for delegated chats, `chat.delegation_started/ended`, `chat.action_held`,
 `chat.action_confirmed/canceled` and `chat.github_granted`, and
 `engine_login.connected/disconnected` when a person connects or drops their own
-engine login ([personal-login.md](personal-login.md)). A Prometheus
+engine login ([personal-login.md](personal-login.md)). Test accounts leave
+`test_account.created/updated/deleted`, learning proposals
+`learning.proposal_approved/rejected`, the workspace assistant
+`assistant.settings_changed` and `assistant.goal_changed`, and an engine version
+chosen in Settings `system.engine_version`. A Prometheus
 counter `octopus_auth_events_total{kind,result}` tracks the same events for
 alerting.
 
@@ -733,7 +737,7 @@ simultaneous agent and sandbox containers you expect.
 | `sandbox.idle_evict_seconds` | `1800` | A sandbox unused this long is removed by the next GC pass, even when no other task is waiting for its slot. A sandbox with a command running is never removed. The task's files stay; its next command starts a fresh sandbox. `0` turns the sweep off. |
 
 Each workspace's admins and owners can set the workspace's own run limit in
-**Settings → AI engines → Run time limit**, or with
+**Settings → AI engines → Limits → Time per run**, or with
 `PUT /workspace-settings/agent.max_run_minutes` (whole minutes, `null` to go
 back to the install default; see the [API reference](api-reference.md#workspace-settings)).
 The value goes from 1 minute to the ceiling: a workspace cannot choose
@@ -754,6 +758,15 @@ Each chat runs in its own container, capped by these settings (Docker):
 | `chat.memory_bytes` | `2147483648` (2 GiB) | Memory per chat container. `0` removes the cap. |
 | `chat.nano_cpus` | `2000000000` (2 CPUs) | CPU per chat container, in billionths of a CPU. `0` removes the cap. |
 | `chat.pids_limit` | `1024` | Processes per chat container. `0` removes the cap. |
+
+Two more settings limit a chat turn on every runtime. The first counts silence
+and the second counts the whole turn, so a turn that keeps working is not cut at
+five minutes:
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| `chat.turn_timeout_seconds` | `300` | Seconds a turn may go without any output before it is stopped. |
+| `chat.turn_max_seconds` | `1800` | The longest a turn may last, however busy it is. |
 
 When the host is full, a new chat first removes chats nobody has used past
 the idle cutoff, then the caller's own workspace's least recently used chat.
@@ -842,10 +855,12 @@ Agent pods (chart values or env):
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `OCTOPUS_KUBE_AGENT_CPU_REQUEST`, `OCTOPUS_KUBE_AGENT_CPU_LIMIT` | `250m`, `2` | Agent pod CPU. |
+| `OCTOPUS_KUBE_AGENT_CPU_REQUEST`, `OCTOPUS_KUBE_AGENT_CPU_LIMIT` | `100m`, `4` | Agent pod CPU. The daemon refuses to start if the limit is over `OCTOPUS_TENANT_LIMIT_MAX_CPU` (`4` by default). |
 | `OCTOPUS_KUBE_AGENT_MEMORY_REQUEST`, `OCTOPUS_KUBE_AGENT_MEMORY_LIMIT` | `512Mi`, `6Gi` | Agent pod memory. |
 | `OCTOPUS_KUBE_AGENT_EPHEMERAL_REQUEST`, `OCTOPUS_KUBE_AGENT_EPHEMERAL_LIMIT` | `1Gi`, `20Gi` | Agent pod ephemeral storage. A pod past its limit is evicted alone instead of filling the node's disk. |
 | `OCTOPUS_KUBE_EMPTYDIR_SIZE_LIMIT` | `10Gi` | `sizeLimit` of the worktree `emptyDir` in agent pods. |
+| `OCTOPUS_SANDBOX_CPU_REQUEST`, `OCTOPUS_SANDBOX_CPU_LIMIT` | `250m`, `4` | Sandbox pod CPU. |
+| `OCTOPUS_SANDBOX_MEMORY_REQUEST` | `2Gi` | Sandbox pod memory request. |
 | `OCTOPUS_SANDBOX_EPHEMERAL_REQUEST`, `OCTOPUS_SANDBOX_EPHEMERAL_LIMIT` | `1Gi`, `20Gi` | Sandbox pod ephemeral storage. |
 | `OCTOPUS_SANDBOX_CACHE_SIZE` | `20Gi` | The workspace's dependency cache claim (`octopus-cache`), mounted at `/cache` in every sandbox of the workspace. It is added on top of `OCTOPUS_TENANT_QUOTA_STORAGE`. `off` turns the cache off, in Docker mode too. |
 
@@ -865,8 +880,11 @@ for a ceiling. Memory limits are summed against `OCTOPUS_TENANT_QUOTA_MEMORY`
 (default `128Gi`), because memory a pod cannot get is killed, not throttled.
 
 A pod counts its sidecars and Kata's overhead. With the defaults, an agent
-with its per-run browser reserves 1 CPU and about 1.7 GiB (250m agent, 500m
-browser, 250m microVM), and a sandbox 0.5 CPU and about 0.7 GiB.
+with its per-run browser reserves 0.3 CPU and about 1.25 GiB (100m agent, 100m
+browser, 100m and 512Mi for the microVM), and a sandbox 0.35 CPU and about
+2.5 GiB. Requests follow what pods were measured to use; limits are high (4 CPU
+for an agent or a sandbox) so a build takes the node's idle cores. A chat with
+no room waits up to 3 minutes for one before it fails.
 
 When the quota has no room for a pod, the run is not failed:
 
@@ -886,7 +904,7 @@ When the quota has no room for a pod, the run is not failed:
 - A sandbox the quota refuses waits inside the agent's tool call, retrying
   every 5 seconds for up to 3 minutes, and fails with the quota's reason after
   that. Size `requests.cpu` so each running agent of the workspace also fits
-  its sandbox (1.5 CPU per task with the defaults), or agents can hold the room
+  its sandbox (0.65 CPU per task with the defaults), or agents can hold the room
   their own sandboxes need.
 
 A pod that asks for more than the whole quota (one CPU-hungry pod against a

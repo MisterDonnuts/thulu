@@ -1,5 +1,3 @@
-// Install hints match the version pins in the Thulu Makefile; the rest use a <version> placeholder
-// because a gate must never install `latest`.
 
 import { localBin } from "./exec.js";
 import { firstLine } from "./util.js";
@@ -41,8 +39,6 @@ export const TOOLS = {
   mutmut: { stacks: ["python"], version: ["--version"], install: "add mutmut to the project's dev dependencies", checks: ["mutation"] },
 
   cargo: { stacks: ["rust"], version: ["--version"], install: `mise use rust@${V}`, checks: ["tests", "typecheck", "lint"] },
-  // cargo-llvm-cov and cargo-mutants run as cargo-<name> still expect their subcommand name first and
-  // refuse a bare --version.
   "cargo-llvm-cov": { stacks: ["rust"], version: ["llvm-cov", "--version"], install: `mise use -g cargo:cargo-llvm-cov@${V}`, checks: ["coverage_new"] },
   "cargo-mutants": { stacks: ["rust"], version: ["mutants", "--version"], install: `mise use -g cargo:cargo-mutants@${V}`, checks: ["mutation"] },
   "cargo-audit": { stacks: ["rust"], version: ["--version"], install: `mise use -g cargo:cargo-audit@${V}`, checks: ["deps"] },

@@ -4,6 +4,7 @@ import {
   orphansHTML,
   parseStageRef,
   stageEditorHTML,
+  stageFileText,
   stageSetsHTML,
   type StageFiles,
 } from "./stage-files";
@@ -128,5 +129,24 @@ describe("HOOK_TEMPLATE", () => {
     expect(HOOK_TEMPLATE).toContain("#!/usr/bin/env bash");
     expect(HOOK_TEMPLATE).toContain("/workspace/projects/");
     expect(HOOK_TEMPLATE).toContain("set -e");
+  });
+});
+
+describe("stageFileText", () => {
+  const entry = { stage: "dev", label: "Dev", path: "prompts/dev.md", exists: true };
+
+  it("starts an existing file from its text and a new one from its template", async () => {
+    const read = () => Promise.resolve("text");
+    expect(await stageFileText("prompts", entry, read)).toEqual({
+      initial: "text",
+      original: "text",
+    });
+    const hook = await stageFileText("hooks", { ...entry, exists: false }, read);
+    expect(hook).toEqual({ initial: HOOK_TEMPLATE, original: "" });
+  });
+
+  it("fails when the file did not load, so no empty editor can save over it", async () => {
+    const read = () => Promise.reject(new Error("HTTP 500"));
+    await expect(stageFileText("prompts", entry, read)).rejects.toThrow("HTTP 500");
   });
 });

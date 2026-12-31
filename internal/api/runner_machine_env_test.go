@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// Without a fake `claude` on PATH, its own config dir and a git identity, a test passes only where
-// the host has Claude Code and git can guess an identity.
 func machineEnv(t *testing.T) {
 	t.Helper()
 	tmp := t.TempDir()

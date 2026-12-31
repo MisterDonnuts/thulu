@@ -26,7 +26,6 @@ const (
 	maxErrorLen  = 500
 )
 
-// Notes comes from the unsigned listing: the UI must render it as untrusted markdown.
 type Release struct {
 	Version     string    `json:"version"`
 	Channel     string    `json:"channel"`
@@ -113,8 +112,6 @@ func FromEnv(getenv func(string) string, current string) (*Checker, error) {
 	if err != nil {
 		return nil, apperr.Wrap(err, "updatecheck.errors.release_key")
 	}
-	// Keep the default transport: it honors HTTPS_PROXY, which enterprise networks need to reach
-	// the source.
 	src, srcErr := release.SourceFromEnv(getenv, &http.Client{Timeout: 60 * time.Second})
 	return New(Config{
 		Source:    src,
@@ -173,7 +170,6 @@ func (c *Checker) State() State {
 	return st
 }
 
-// Only releases the last check verified: never fetch a manifest for a version a caller typed.
 func (c *Checker) Release(version string) (Release, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -283,8 +279,6 @@ func (c *Checker) offer(ctx context.Context, l release.Listing) (Release, *Rejec
 		if ctx.Err() != nil {
 			return Release{}, nil, fetched, ctx.Err()
 		}
-		// Previews are signed keylessly and the daemon image has no cosign: list them unverified and read
-		// nothing from the manifest. `thulu update` verifies before installing.
 		if errors.Is(err, release.ErrNoCosign) && l.Channel == release.ChannelPreview && release.IsPreview(l.Version) {
 			return Release{
 				Version:     l.Version,
@@ -295,8 +289,6 @@ func (c *Checker) offer(ctx context.Context, l release.Listing) (Release, *Rejec
 		}
 		return Release{}, &Rejection{Version: l.Version, Reason: truncate(apperr.Text(err))}, fetched, nil
 	}
-	// The listing's channel is the source's word, the manifest's is the release key's: trust only
-	// the manifest.
 	if !c.cfg.Channels[m.Channel] {
 		return Release{}, &Rejection{
 			Version: l.Version,

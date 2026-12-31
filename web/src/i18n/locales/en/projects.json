@@ -103,6 +103,8 @@
     "link_task_failed": "The project was created but could not be linked to the task: {error}"
   },
   "errors": {
+    "load_failed": "Couldn't load the projects",
+    "form_failed": "Couldn't open the form: {error}",
     "unknown": "unknown",
     "no_install_url": "no install URL returned",
     "credential_save_failed": "Couldn't save the credential: {error}",

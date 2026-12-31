@@ -17,8 +17,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/engine"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 
-	// Registers the default engine so engine.MustGet("") resolves.
-	_ "github.com/MisterDonnuts/thulu/internal/engine/claudecode"
+	_ "github.com/MisterDonnuts/thulu/internal/engine/claudecode" // registers the default engine
 	"github.com/MisterDonnuts/thulu/internal/logx"
 	"github.com/MisterDonnuts/thulu/internal/metrics"
 )
@@ -45,10 +44,7 @@ func (c *Collector) Collect(ctx context.Context, a *agent.Agent) {
 	c.RecordRun(ctx, a, fullLogs)
 }
 
-// Must not touch c.docker: the K8s daemon builds the Collector with a nil Docker client.
 func (c *Collector) RecordRun(ctx context.Context, a *agent.Agent, fullLogs string) {
-	// Use the full run id, never a prefix: K8s pod names share their first 8 chars per agent.
-	// containerIDFromLogName relies on run ids never containing '_'.
 	logFileName := fmt.Sprintf("%s_%s_%s.log",
 		a.Name,
 		a.StartedAt.Format("2006-01-02_15-04-05"),
@@ -97,8 +93,6 @@ func (c *Collector) recordSessionFromLogs(ctx context.Context, a *agent.Agent, f
 		case engine.EventInit:
 			model = ev.Model
 		case engine.EventAssistant:
-			// Claude Code prints one assistant line per content block; blocks of one API call share
-			// the message id.
 			if ev.MessageID == "" || ev.MessageID != lastMessage {
 				turnIndex++
 				lastMessage = ev.MessageID
@@ -111,8 +105,6 @@ func (c *Collector) recordSessionFromLogs(ctx context.Context, a *agent.Agent, f
 		case engine.EventRateLimit:
 			lastRateLimit = ev.RateLimit
 		case engine.EventResult:
-			// One result per user message: a steered run answers each one. Merge them; stopping at
-			// the first bills only the opening turn.
 			turn := sessionFromResult(a, ev, model, logPath)
 			turn.ServiceTier = serviceTier
 			total = mergeSession(total, turn)
@@ -146,8 +138,6 @@ func (c *Collector) persistRun(ctx context.Context, a *agent.Agent, sess Session
 	metrics.RecordTokenUsage(sess.Model,
 		int64(sess.InputTokens), int64(sess.OutputTokens),
 		int64(sess.CacheRead), int64(sess.CacheCreation), sess.CostUSD)
-	// SaveAttribution writes the tool events itself; plain rows are only the fallback, so never
-	// write both.
 	attributed := false
 	if added == nil {
 		if err := c.store.SaveAttribution(ctx, sess.ID, events, TokenOptimizerLevel(fullLogs)); err != nil {

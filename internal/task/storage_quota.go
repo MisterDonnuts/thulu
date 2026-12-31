@@ -102,8 +102,6 @@ func storageQuotaExceeded(u StorageUsage) error {
 		"quota", binaryBytes(u.QuotaBytes), "remaining", binaryBytes(u.RemainingBytes))
 }
 
-// Writes for a workspace are serialized from Reserve to Done, so parallel uploads can't share the
-// same remaining space. Always call Done, or the workspace's uploads block.
 type AttachmentWriter struct {
 	usage StorageUsage
 	held  *sync.Mutex

@@ -10,26 +10,20 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// The dispatcher mints the key and the pod only presents it, so a prompt-injected agent cannot
-// claim another agent's scope.
 type RunScope struct {
-	TaskID string
-	ChatID string
-	Agent  string
-	Stage  string
-	// A key that carries it may write any task in its workspace and, when the person is an admin or
-	// owner, administer the workspace's boards. Mint it only for a delegated chat, and never let it
-	// outlive the delegation.
+	TaskID      string
+	ChatID      string
+	Agent       string
+	Stage       string
 	DelegatedBy string
-	// An auditor's key names the auditor, which is not in the catalog. LLMAgent is the agent it
-	// audits: the run bundle comes from it, and so does the model credential unless LLMEngine names
-	// the auditor's engine. Neither comes from the pod.
-	LLMAgent  string
-	LLMEngine string
-	// The sandbox stamps it on every command the run starts there, so the run's end can find and
-	// kill what those commands left, even after a restart.
-	Instance string
+	LLMAgent    string
+	LLMEngine   string
+	Instance    string
+	Assistant   bool
+	RoleCap     Role
 }
+
+func (s RunScope) IsAssistant() bool { return s.Assistant && s.Delegated() }
 
 func (s RunScope) Delegated() bool { return s.DelegatedBy != "" && s.ChatID != "" }
 
@@ -40,7 +34,6 @@ func (s RunScope) RoleCeiling() Role {
 	return RoleDeveloper
 }
 
-// Every run bound depends on this. It also counts rows minted without Agent.
 func (s RunScope) IsRun() bool {
 	return s.Agent != "" || s.TaskID != "" || s.ChatID != ""
 }
@@ -65,6 +58,9 @@ func runKeyName(s RunScope) string {
 	if s.DelegatedBy != "" {
 		b.WriteString(" for:" + s.DelegatedBy)
 	}
+	if s.Assistant {
+		b.WriteString(" assistant")
+	}
 	return b.String()
 }
 
@@ -83,6 +79,12 @@ func runKeyLLMMigrations() []migrate.Migration {
 		{ID: 33, SQL: `
 			ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS scope_llm_agent  TEXT NOT NULL DEFAULT '';
 			ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS scope_llm_engine TEXT NOT NULL DEFAULT ''`},
+	}
+}
+
+func runKeyAssistantMigrations() []migrate.Migration {
+	return []migrate.Migration{
+		{ID: 35, SQL: `ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS scope_assistant BOOLEAN NOT NULL DEFAULT FALSE`},
 	}
 }
 
@@ -117,16 +119,20 @@ func (s *UserStore) CreateRunScopedAPIKey(ctx context.Context,
 		if err != nil {
 			return "", nil, err
 		}
+		if scope.RoleCap != "" && roleAtLeast(grant.Role, scope.RoleCap) {
+			grant.Role = scope.RoleCap
+		}
 		if grant.Role == RoleAdmin {
 			grant.Permissions = append(grant.Permissions, PermFlowsWrite)
+			if scope.IsAssistant() {
+				grant.Permissions = append(grant.Permissions, PermAgentsWrite, PermProjectsWrite)
+			}
 		}
 		grant.Permissions = permissionsWithin(grant.Permissions, grant.Role)
 	}
 	return s.createAPIKey(ctx, runKeyName(scope), "dispatcher", scope, grant, &exp)
 }
 
-// The person's role in the workspace, capped at admin: an owner's chat administers the workspace
-// but never acts as its owner. Someone no longer a member gets viewer.
 func (s *UserStore) delegatedKeyRole(ctx context.Context, workspaceID, person string) (Role, error) {
 	role, err := s.personRole(ctx, workspaceID, person)
 	if err != nil {
@@ -174,7 +180,6 @@ func permissionsWithin(perms []Permission, role Role) []Permission {
 
 func (s *UserStore) DeleteTaskRunKeys(ctx context.Context, taskID string) (int64, error) {
 	if taskID == "" {
-		// '' would match every operator key.
 		return 0, nil
 	}
 	res, err := s.db.ExecContext(ctx, s.rb(`DELETE FROM api_keys WHERE scope_task_id = ?`), taskID)
@@ -186,7 +191,6 @@ func (s *UserStore) DeleteTaskRunKeys(ctx context.Context, taskID string) (int64
 
 func (s *UserStore) RevokeChatRunKeys(ctx context.Context, chatID string) error {
 	if chatID == "" {
-		// '' would match every key that is not a chat's.
 		return nil
 	}
 	_, err := s.db.ExecContext(ctx, s.rb(

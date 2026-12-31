@@ -51,7 +51,7 @@ func (s *Store) MigrateLegacyStageCmds(ctx context.Context) (int, error) {
 			if firstErr == nil {
 				firstErr = err
 			}
-			continue // leave the columns set so the next boot retries
+			continue
 		}
 		if _, err := s.db.ExecContext(ctx, s.rb(
 			`UPDATE projects SET ai_review_cmd = '', testing_cmd = '' WHERE id = ?`), p.id); err != nil {

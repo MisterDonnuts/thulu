@@ -75,11 +75,11 @@ export const AUDIT_TABLE: TableLook = { top: true, stack: true };
 
 export function auditColumns(): TableColumn[] {
   return [
-    { label: t("settings.audit.columns.time"), width: "shrink", mono: true, cls: "audit-time" },
+    { label: t("settings.audit.columns.time"), width: "shrink", mono: true, quiet: true },
     { label: t("settings.audit.columns.event"), width: "shrink" },
-    { label: t("settings.audit.columns.actor"), cls: "audit-actor" },
-    { label: t("settings.audit.columns.resource"), cls: "audit-resource" },
-    { label: t("settings.audit.columns.summary"), width: "fill", cls: "audit-summary" },
+    { label: t("settings.audit.columns.actor"), quiet: true },
+    { label: t("settings.audit.columns.resource"), quiet: true },
+    { label: t("settings.audit.columns.summary"), width: "fill" },
   ];
 }
 
@@ -102,7 +102,6 @@ export function auditRowHTML(e: AuditRow & { created_at: string }): string {
   );
 }
 
-// Older rows store "" for unknown, so "" must count as unset.
 function firstSet(...values: Array<string | undefined>): string | undefined {
   return values.find((v) => v !== undefined && v !== "");
 }

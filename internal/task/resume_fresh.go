@@ -14,9 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// Resuming a session resends its whole context, and the provider caches a prompt for an hour at
-// most. Only a recent, small session resumes; otherwise the stage runs fresh with the message after
-// its brief (the entrypoint composes RESUME_MESSAGE).
 const (
 	resumeMaxIdle          = time.Hour
 	resumeMaxContextTokens = 150_000

@@ -1,7 +1,5 @@
 ## Summary
 
-<!-- What does this PR do? 1-3 sentences. -->
-
 ## Type of change
 
 - [ ] Bug fix
@@ -20,5 +18,3 @@
 - [ ] Every commit is signed off (`git commit -s`, see CONTRIBUTING.md)
 
 ## Testing
-
-<!-- Describe how you tested this change. -->

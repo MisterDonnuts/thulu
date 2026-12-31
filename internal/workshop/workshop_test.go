@@ -185,8 +185,6 @@ func TestEditedInstallIsAConflictThatKeepsByDefault(t *testing.T) {
 	set, _ := v1.Select([]Ref{{Kind: KindSkill, Name: "style"}})
 	apply(t, ctx, st, set, plan(t, ctx, st, set, SourceWorkshop, nil))
 
-	// Origin and edit timestamps can share a microsecond on a fast machine; the edit must land
-	// after the install.
 	time.Sleep(5 * time.Millisecond)
 	if _, err := st.Store.PutFile(ctx, tenant, agentstore.KindSkill, "style", "prompt.md", []byte("mine"), "person"); err != nil {
 		t.Fatal(err)

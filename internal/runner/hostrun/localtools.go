@@ -41,7 +41,6 @@ func (c *Config) LocalMCPFile() string {
 	return c.LocalMCPConfig
 }
 
-// A runner.json without local_tools but with a local MCP file means selected.
 func (c *Config) Mode() string {
 	if ValidLocalTools(c.LocalTools) {
 		return c.LocalTools
@@ -116,7 +115,6 @@ func readMCPFile(path string) (map[string]json.RawMessage, error) {
 	return f.MCPServers, nil
 }
 
-// 0600: a definition can carry a token in its env or headers.
 func writeMCPFile(path string, servers map[string]json.RawMessage) error {
 	b, err := json.MarshalIndent(mcpFile{MCPServers: servers}, "", "  ")
 	if err != nil {
@@ -148,9 +146,6 @@ func ClaudeJSONPath() (string, error) {
 	return filepath.Join(home, ".claude.json"), nil
 }
 
-// FindLocalMCPs lists the servers in claudeJSON's user scope, and with project set, the ones in its
-// local scope for that folder and in the folder's .mcp.json. A name defined twice keeps the first:
-// project, then local, then user, the order claude prefers them in.
 func FindLocalMCPs(claudeJSON, project string) ([]FoundMCP, error) {
 	var global struct {
 		MCPServers map[string]json.RawMessage `json:"mcpServers"`
@@ -266,8 +261,6 @@ func changeMCPs(configPath string, add map[string]json.RawMessage, list, drop []
 		return MCPChange{}, err
 	}
 	ch := MCPChange{Names: append(slices.Clone(list), drop...)}
-	// Adding to a runner on "thulu" means the person wants the server in runs: switch to
-	// "selected", decided before the file below makes an unset mode read as selected.
 	if len(list) > 0 && cfg.Mode() == LocalToolsThulu {
 		cfg.LocalTools, ch.Switched = LocalToolsSelected, true
 	}
@@ -280,7 +273,6 @@ func changeMCPs(configPath string, add map[string]json.RawMessage, list, drop []
 	if err != nil {
 		return MCPChange{}, err
 	}
-	// An empty list means every server in the file; spell that out before adding a first entry.
 	if len(cfg.LocalMCP) == 0 {
 		cfg.LocalMCP = slices.Collect(maps.Keys(defs))
 	}
@@ -381,8 +373,6 @@ func (c *Config) ToolsState(ctx context.Context) *runner.LocalToolsState {
 
 var toolNameUnsafe = regexp.MustCompile(`[^A-Za-z0-9_-]`)
 
-// ToolRule is the permission rule that covers every tool of an MCP server, named the way claude
-// names its tools: "claude.ai Slack" becomes mcp__claude_ai_Slack__*.
 func ToolRule(server string) string {
 	return "mcp__" + toolNameUnsafe.ReplaceAllString(server, "_") + "__*"
 }

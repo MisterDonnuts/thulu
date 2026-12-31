@@ -1,5 +1,3 @@
-// Each *HTML() here must write the same markup as its .astro component.
-
 import { t } from "../../i18n";
 import { dotHTML } from "./badge";
 import { buttonHTML, type ButtonOptions } from "./button";
@@ -10,9 +8,21 @@ export type CatalogSide = "md" | "sm";
 
 const SIDES = new Set<string>(["md", "sm"]);
 
-export function catalogLayoutClasses(side: CatalogSide = "md", cls?: string): string {
+export function catalogLayoutClasses(
+  side: CatalogSide = "md",
+  cls?: string,
+  flush = false,
+): string {
   if (!SIDES.has(side)) throw new Error(`catalog: no side "${side}"`); // i18n-ignore a programming error
-  return ["catalog", side === "sm" && "catalog-side-sm", cls].filter(Boolean).join(" ");
+  return ["catalog", side === "sm" && "catalog-side-sm", flush && "catalog-flush", cls]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export type CatalogView = "list" | "detail";
+
+export function setCatalogView(layout: HTMLElement, view: CatalogView): void {
+  layout.dataset.view = view;
 }
 
 export interface CatalogLayoutOptions {
@@ -22,22 +32,27 @@ export interface CatalogLayoutOptions {
   listHTML?: string;
   listId?: string;
   footHTML?: string;
+  footAttrs?: Attrs;
   mainHTML?: string;
   mainId?: string;
+  flush?: boolean;
+  navHTML?: string;
   id?: string;
   cls?: string;
   attrs?: Attrs;
 }
 
-// The page's <main> needs `.catalog-page` for the full-height column.
 export function catalogLayoutHTML(o: CatalogLayoutOptions = {}): string {
-  const own: Attrs = { id: o.id, class: catalogLayoutClasses(o.side, o.cls) };
+  const own: Attrs = { id: o.id, class: catalogLayoutClasses(o.side, o.cls, o.flush) };
   return (
     `<div${attrsHTML(own)}${attrsHTML(o.attrs)}>` +
+    (o.navHTML ? `<div class="catalog-nav">${o.navHTML}</div>` : "") +
     `<aside${attrsHTML({ class: "catalog-side", "aria-label": o.label })}>` +
     (o.toolbarHTML ? `<div class="catalog-side-toolbar">${o.toolbarHTML}</div>` : "") +
     `<div${attrsHTML({ id: o.listId, class: "catalog-side-list" })}>${o.listHTML ?? ""}</div>` +
-    (o.footHTML ? `<div class="catalog-side-foot">${o.footHTML}</div>` : "") +
+    (o.footHTML || o.footAttrs
+      ? `<div class="catalog-side-foot"${attrsHTML(o.footAttrs)}>${o.footHTML ?? ""}</div>`
+      : "") +
     `</aside>` +
     `<section${attrsHTML({ id: o.mainId, class: "catalog-main" })}>${o.mainHTML ?? ""}</section>` +
     `</div>`
@@ -94,8 +109,6 @@ export interface ItemListOptions {
   onPick?: (item: HTMLElement) => void;
 }
 
-// Handlers sit on the list so it can be redrawn; arrow keys stop propagating so
-// page-wide shortcuts on the same keys do not move twice.
 export function bindItemList(list: HTMLElement, o: ItemListOptions = {}): () => void {
   const items = () => [...list.querySelectorAll<HTMLElement>(ITEM)];
   const onClick = (e: Event) => {
@@ -171,6 +184,28 @@ export function entityHeadHTML(o: EntityHeadOptions): string {
     (actions ? `<div class="entity-head-actions">${actions}</div>` : "") +
     `</div>`
   );
+}
+
+export type CatalogPaneKind = "pane" | "band" | "foot";
+
+const PANE_KINDS = new Set<string>(["pane", "band", "foot"]);
+
+export function catalogPaneClasses(kind: CatalogPaneKind = "pane", cls?: string): string {
+  if (!PANE_KINDS.has(kind)) throw new Error(`catalog: no pane "${kind}"`); // i18n-ignore a programming error
+  return [`catalog-${kind}`, cls].filter(Boolean).join(" ");
+}
+
+export interface CatalogPaneOptions {
+  kind?: CatalogPaneKind;
+  html?: string;
+  id?: string;
+  cls?: string;
+  attrs?: Attrs;
+}
+
+export function catalogPaneHTML(o: CatalogPaneOptions = {}): string {
+  const own: Attrs = { id: o.id, class: catalogPaneClasses(o.kind, o.cls) };
+  return `<div${attrsHTML(own)}${attrsHTML(o.attrs)}>${o.html ?? ""}</div>`;
 }
 
 export function saveStateText(dirty: boolean): string {

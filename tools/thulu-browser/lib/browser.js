@@ -1,5 +1,3 @@
-// Every caller must use its own BrowserContext on this shared browser, so cookies and storage never
-// cross.
 
 import { chromium } from "playwright";
 

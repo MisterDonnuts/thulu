@@ -15,20 +15,16 @@ const (
 	maxDescriptionLen = 280
 )
 
-// Ids travel as a Prometheus label, a query parameter and a JSON key; do not loosen this shape.
 var boardIDRe = regexp.MustCompile(`^[a-z0-9_]{1,32}$`)
 
 func ValidBoardID(s string) bool { return boardIDRe.MatchString(s) }
 
 type BoardInfo struct {
-	ID          string `json:"id"`
-	Label       string `json:"label"`
-	Description string `json:"description,omitempty"`
-	// Empty means "visible to every tenant" to the visibility rule; only SingleBoard (no database) may
-	// leave it empty.
-	WorkspaceID string `json:"workspace_id,omitempty"`
-	Position    int    `json:"position"`
-	// Exactly one per workspace; an install-wide default would hand other tenants a flow they do not own.
+	ID           string     `json:"id"`
+	Label        string     `json:"label"`
+	Description  string     `json:"description,omitempty"`
+	WorkspaceID  string     `json:"workspace_id,omitempty"`
+	Position     int        `json:"position"`
 	Default      bool       `json:"default,omitempty"`
 	StageCount   int        `json:"stage_count,omitempty"`
 	TaskCount    int        `json:"task_count,omitempty"`
@@ -102,14 +98,11 @@ func BoardInfoOf(b Boards, id string) (BoardInfo, bool) {
 
 type Boards interface {
 	Board(id string) Registry
-	// Every flow question about a specific task must go through BoardFor, not Board.
 	BoardFor(boardID, typeID string) Registry
 	BoardList() []BoardInfo
 	BoardTypes(boardID string) []TaskTypeInfo
 	TypeCatalog() []TaskTypeInfo
 	DefaultBoardID() string
-	// Callers that know the workspace must use this, not DefaultBoardID, or the task lands on a board its
-	// workspace cannot see.
 	DefaultBoardIDFor(workspaceID string) string
 	Catalog() []types.StageInfo
 }

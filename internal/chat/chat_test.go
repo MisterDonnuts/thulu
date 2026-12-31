@@ -269,6 +269,39 @@ func TestChat_MessagesPagination(t *testing.T) {
 	}
 }
 
+func TestChat_PagingKeepsMessagesOfTheSameInstant(t *testing.T) {
+	store := newStore(t)
+	c := mustCreate(t, store, &chat.Chat{WorkspaceID: "ws-1", AgentType: "manager"})
+	at := time.Now().Add(-time.Hour)
+	want := map[string]bool{}
+	for range 5 {
+		m, err := store.AddMessage(t.Context(), &chat.Message{
+			ChatID: c.ID, Role: chat.RoleUser, Text: "m", CreatedAt: at,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want[m.ID] = true
+	}
+	got, before := map[string]bool{}, ""
+	for range 3 {
+		page, err := store.ListMessages(t.Context(), c.ID, 2, before)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range page {
+			if got[m.ID] {
+				t.Errorf("message %s came twice", m.ID)
+			}
+			got[m.ID] = true
+		}
+		before = page[0].ID
+	}
+	if len(got) != len(want) {
+		t.Errorf("paged %d of %d messages", len(got), len(want))
+	}
+}
+
 func TestChat_MessagesCascadeOnDelete(t *testing.T) {
 	store := newStore(t)
 

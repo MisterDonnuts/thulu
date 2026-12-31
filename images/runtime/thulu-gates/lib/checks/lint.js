@@ -1,4 +1,3 @@
-// lint: the repo's own linters and formatters, filtered to lines this diff added,
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -289,8 +288,6 @@ async function clippy(ctx, res, p, dir) {
   return { ran: true };
 }
 
-// With --all-targets cargo prints each diagnostic once per target (lib and test harness), so they
-// are deduplicated. Paths are relative to the crate.
 function parseClippy(r) {
   const findings = [];
   const seen = new Set();
@@ -306,8 +303,6 @@ function parseClippy(r) {
     seen.add(key);
     findings.push({ rule: m.code?.code || "clippy", severity: m.level === "error" ? "high" : "medium", file: span.file_name, line: span.line_start, message: m.message, blocking: m.level === "error" });
   }
-  // cargo exits 101 when clippy is missing or the build breaks; with no error diagnostic that is
-  // a tool failure, not a clean lint.
   if (r.code !== 0 && !findings.some((f) => f.blocking)) return { error: `cargo clippy: ${firstLine(r.stderr) || `exit ${r.code}`}` };
   return { findings };
 }
@@ -363,7 +358,6 @@ export function parseCheckstyle(text, failed) {
   return out;
 }
 
-// lizard --csv columns: NLOC,CCN,token,PARAM,length,location,file,function,long_name,start,end.
 export function parseLizardCsv(text) {
   const out = [];
   for (const line of text.split("\n")) {

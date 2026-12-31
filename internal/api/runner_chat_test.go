@@ -41,7 +41,7 @@ type chatMachine struct {
 	cfg *hostrun.Config
 }
 
-func startChatMachine(t *testing.T, script string) *chatMachine {
+func startChatMachine(t *testing.T, script string, tune ...func(*hostrun.Config)) *chatMachine {
 	t.Helper()
 	m := newMachineRig(t)
 	daemon := httptest.NewServer(m.h)
@@ -57,6 +57,9 @@ func startChatMachine(t *testing.T, script string) *chatMachine {
 	}
 	cfg := &hostrun.Config{DaemonURL: daemon.URL, RunnerID: m.reg.RunnerID, Credential: m.reg.Credential,
 		WorkDir: filepath.Join(tmp, "work"), Concurrency: 1, ChatConcurrency: 1, Entrypoint: entry}
+	for _, f := range tune {
+		f(cfg)
+	}
 	ctx := runHostRunner(t, cfg)
 	l := m.srv.runnerRoute.runner
 	go func() {
@@ -189,6 +192,19 @@ func TestChatTurnThatTimesOutIsCanceled(t *testing.T) {
 	}
 	if spec.DeadlineSeconds < 1 || spec.DeadlineSeconds > 3 {
 		t.Errorf("the turn's deadline_seconds = %d, want what was left of the waiter's 3 s", spec.DeadlineSeconds)
+	}
+}
+
+func TestChatTurnOverItsMemoryLimitSaysSo(t *testing.T) {
+	c := startChatMachine(t, "sleep 30\n", func(cfg *hostrun.Config) { cfg.RunMemoryLimitMB = 1 })
+	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+	defer cancel()
+	out, err := c.l.RunTurn(ctx, c.turn("chat-heavy", "", "hola"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.ExitCode == 0 || out.StopReason != runner.StopMemoryLimit || !strings.Contains(out.StopDetail, "memory limit (1 MB)") {
+		t.Errorf("exit %d, stop %q: %q; want the memory limit named", out.ExitCode, out.StopReason, out.StopDetail)
 	}
 }
 

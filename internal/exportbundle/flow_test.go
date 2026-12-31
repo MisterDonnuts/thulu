@@ -42,7 +42,8 @@ func TestRoundTripFlowFields(t *testing.T) {
 
 	flags := []string{"ui"}
 	tk := &task.Task{ID: "task_f", WorkspaceID: ws, BoardID: "flow", Title: "F", ProjectIDs: []string{"proj_f"},
-		MergeSHAs: map[string]string{"proj_f": "1234567890123456789012345678901234567890"}, FlowFlags: flags}
+		MergeSHAs: map[string]string{"proj_f": "1234567890123456789012345678901234567890"}, FlowFlags: flags,
+		BaseBranches: map[string]string{"proj_f": "release/1.3"}}
 	must(t, src.task.Create(ctx, tk), "create task")
 	none := &task.Task{ID: "task_n", WorkspaceID: ws, BoardID: "flow", Title: "N", FlowFlags: []string{}}
 	must(t, src.task.Create(ctx, none), "create task with no flags")
@@ -86,6 +87,9 @@ func TestRoundTripFlowFields(t *testing.T) {
 	must(t, err, "get task")
 	if gotTask.MergeSHAs["proj_f"] != tk.MergeSHAs["proj_f"] || !slices.Equal(gotTask.FlowFlags, flags) {
 		t.Errorf("task merge_shas %v flow_flags %v", gotTask.MergeSHAs, gotTask.FlowFlags)
+	}
+	if gotTask.BaseBranches["proj_f"] != "release/1.3" {
+		t.Errorf("task base_branches = %v, want the exported base", gotTask.BaseBranches)
 	}
 	gotNone, err := dst.task.Get(ctx, "task_n")
 	must(t, err, "get task with no flags")

@@ -1,4 +1,5 @@
 import { replaceURL } from "../page";
+import { avatarHTML, type AvatarOptions } from "./avatar";
 import { badgeHTML, dotHTML, type BadgeTone, type DotTone } from "./badge";
 import { countHTML } from "./count";
 import { attrsHTML, esc, type Attrs } from "./dom";
@@ -14,6 +15,7 @@ export interface TabItem {
   label: string;
   labelId?: string;
   icon?: string;
+  avatar?: Omit<AvatarOptions, "cls" | "attrs">;
   dot?: boolean | DotTone;
   dotColor?: string;
   badge?: TabBadge;
@@ -99,7 +101,8 @@ export function tabDot(item: TabItem): { tone: DotTone; style?: string } {
 export function tabInnerHTML(item: TabItem, o: TabsOptions): string {
   const ids = tabIds(item, o);
   let lead = "";
-  if (item.dot) {
+  if (item.avatar) lead = avatarHTML({ ...item.avatar, size: "xs" });
+  else if (item.dot) {
     const d = tabDot(item);
     lead = dotHTML(d.tone, { attrs: { style: d.style } });
   } else if (item.icon) lead = icoSvg(item.icon, { size: "sm" });

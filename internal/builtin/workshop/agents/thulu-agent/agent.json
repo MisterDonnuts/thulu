@@ -1,5 +1,5 @@
 {
-  "revision": 2,
+  "revision": 3,
   "tags": ["flow", "code"],
   "descriptions": {
     "es": "Un agente de programación general para la columna En curso: entiende la tarea, hace el cambio en su rama, corre los tests y el lint del proyecto sobre lo que tocó y commitea. No pushea ni abre el PR: eso lo decide una persona en Revisión."
@@ -12,7 +12,7 @@
     "turns_by_stage": {"in_progress": "120"},
     "mcp_by_stage": {
       "in_progress": [
-        "octopus-api@read+task_ask+task_checklist_check+task_attach",
+        "octopus-api@read+task_ask+task_checklist_check+task_attach+learning_mark",
         "thulu-sandbox",
         "thulu-github@read+commit"
       ]

@@ -1,0 +1,70 @@
+.note {
+  margin: 0;
+  color: var(--fg-3);
+  font-size: var(--t-sm);
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+.note-xs {
+  font-size: var(--t-xs);
+}
+.note-mono {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+}
+.note-strong {
+  color: var(--fg-2);
+  font-weight: 500;
+}
+.note-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.note[data-tone="neutral"] {
+  color: var(--fg-2);
+}
+.note[data-tone="ok"] {
+  color: var(--ok);
+}
+.note[data-tone="warn"] {
+  color: var(--warn);
+}
+.note[data-tone="danger"] {
+  color: var(--color-danger-strong);
+}
+.note > .ico {
+  vertical-align: text-bottom;
+}
+.note a {
+  color: var(--accent);
+}
+.note a:hover {
+  text-decoration: none;
+}
+.note-links-inherit a {
+  color: inherit;
+  text-decoration: none;
+}
+.note-links-inherit a:hover {
+  color: var(--fg);
+  text-decoration: underline;
+}
+.note a[aria-current="page"] {
+  color: inherit;
+  text-decoration: none;
+}
+.note a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+@media (pointer: coarse) {
+  .note > a:only-child {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-min);
+  }
+}

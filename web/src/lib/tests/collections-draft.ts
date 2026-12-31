@@ -191,7 +191,6 @@ export function whereLabel(envIds: readonly string[], envs: readonly EnvRef[]): 
   return picked.length ? envList(picked) : t("tests.collections.where.none");
 }
 
-// Weekday names, Sunday first as in cron, as a table of literal keys (the i18n guard reads them).
 const CRON_DAY: ReadonlyArray<() => string> = [
   () => t("tests.common.schedule.days.sun"),
   () => t("tests.common.schedule.days.mon"),

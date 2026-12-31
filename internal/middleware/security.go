@@ -5,9 +5,6 @@ import (
 	"strings"
 )
 
-// script-src 'self' relies on web/astro.config.mjs refusing inline <script> and on*= handlers.
-// style-src keeps 'unsafe-inline' for JS-set style attributes; style-src-elem 'self' still refuses
-// injected <style>.
 const (
 	CSPStrict = "default-src 'none'; frame-ancestors 'none'"
 	CSPWebApp = "default-src 'self'; " +
@@ -37,8 +34,6 @@ func SecurityHeaders(next http.Handler) http.Handler {
 
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 
-		// HSTS only when the daemon terminated TLS itself; behind a proxy the proxy owns it, and
-		// X-Forwarded-Proto alone is not enough.
 		if r.TLS != nil {
 			h.Set("Strict-Transport-Security", "max-age=31536000")
 		}
@@ -50,9 +45,8 @@ func SecurityHeaders(next http.Handler) http.Handler {
 }
 
 const (
-	maxJSONBody   int64 = 4 * 1024 * 1024
-	maxUploadBody int64 = 50 * 1024 * 1024
-	// project.MaxUploadArchiveBytes (200 MB) plus multipart framing; change together.
+	maxJSONBody          int64 = 4 * 1024 * 1024
+	maxUploadBody        int64 = 50 * 1024 * 1024
 	maxProjectUploadBody int64 = 201 * 1024 * 1024
 )
 
@@ -64,6 +58,11 @@ func RequestBodyLimit(next http.Handler) http.Handler {
 		}
 		limit := maxJSONBody
 		switch p := r.URL.Path; {
+		case strings.HasPrefix(p, "/evidence/jobs/") && strings.HasSuffix(p, "/live"):
+			next.ServeHTTP(w, r)
+			return
+		case strings.HasPrefix(p, "/evidence/jobs/") && strings.HasSuffix(p, "/artifacts"):
+			limit = maxUploadBody
 		case strings.HasPrefix(p, "/projects/") && strings.HasSuffix(p, "/upload"):
 			limit = maxProjectUploadBody
 		case strings.Contains(p, "/attachments") || strings.Contains(p, "/files"):

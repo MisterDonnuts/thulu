@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -18,7 +19,6 @@ import (
 
 const (
 	newCaseWhatMax        = 4000
-	newCaseWhatInBrief    = 1000
 	newCaseTitleMax       = 120
 	newCaseAccountMax     = 80
 	newCaseFeatureNameMax = 60
@@ -37,6 +37,7 @@ func (s *Server) registerTestsNewCaseRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /evidence/recordings", rr(auth.RoleDeveloper, s.handleCreateNewCase))
 	mux.HandleFunc("GET /evidence/recordings", rr(auth.RoleViewer, s.handleListNewCases))
 	mux.HandleFunc("GET /evidence/recordings/{id}", rr(auth.RoleViewer, s.handleGetNewCase))
+	mux.HandleFunc("PUT /evidence/recordings/{id}/executor", rr(auth.RoleDeveloper, s.handleSwitchExecutor))
 	mux.HandleFunc("POST /evidence/recordings/{id}/save", rr(auth.RoleDeveloper, s.handleSaveNewCase))
 	mux.HandleFunc("DELETE /evidence/recordings/{id}", rr(auth.RoleDeveloper, s.handleDiscardNewCase))
 }
@@ -55,7 +56,9 @@ type newCaseRequest struct {
 		TaskID     string `json:"task_id"`
 		TestCaseID string `json:"test_case_id"`
 	} `json:"from"`
-	FeatureID string `json:"feature_id"`
+	FeatureID string          `json:"feature_id"`
+	Agent     string          `json:"agent"`
+	Executor  *types.Executor `json:"executor"`
 }
 
 type newCasePlan struct {
@@ -71,6 +74,7 @@ type newCasePlan struct {
 	fromTask  string
 	agentType string
 	agentName string
+	executor  types.Executor
 }
 
 func (s *Server) handleCreateNewCase(w http.ResponseWriter, r *http.Request) {
@@ -115,12 +119,39 @@ func (s *Server) checkNewCase(w http.ResponseWriter, r *http.Request) (*newCaseP
 	if body.From != nil && body.From.TestCaseID != "" && !s.newCaseFrom(w, r, plan, body.From.TaskID, body.From.TestCaseID) {
 		return nil, false
 	}
-	at, ok := s.newCaseAgent(w, r, ws)
-	if !ok {
+	if !s.newCaseCrew(w, r, plan, &body) {
 		return nil, false
 	}
-	plan.agentType, plan.agentName = at.typ, at.name
 	return plan, true
+}
+
+func (s *Server) newCaseCrew(w http.ResponseWriter, r *http.Request, plan *newCasePlan, body *newCaseRequest) bool {
+	at, ok := s.newCaseAgent(w, r, plan.ws, strings.TrimSpace(body.Agent))
+	if !ok {
+		return false
+	}
+	plan.agentType, plan.agentName = at.typ, at.name
+	ctx := r.Context()
+	if body.Executor != nil {
+		plan.executor = body.Executor.Normalize()
+	} else if at.agent != nil {
+		plan.executor = at.agent.Tester.Executor.OrSame(engineKnown(ctx))
+	}
+	if plan.executor.Same() {
+		return true
+	}
+	tester := at.agent
+	if tester == nil {
+		tester = &types.AgentType{Name: at.name, Type: at.typ}
+	}
+	if err := s.executorReady(ctx, plan.ws, tester, plan.executor); err != nil {
+		if body.Executor != nil {
+			writeEvidenceErr(w, r, err)
+			return false
+		}
+		plan.executor = types.Executor{}
+	}
+	return true
 }
 
 func (s *Server) validateNewCasePlan(ctx context.Context, plan *newCasePlan, account *newCaseAccount) error {
@@ -190,21 +221,22 @@ func (s *Server) startNewCase(w http.ResponseWriter, r *http.Request, plan *newC
 	}
 	chatID = ch.ID
 	rec, err := s.evidenceStore.CreateNewCaseRecording(ctx, plan.ws, c.ID, plan.env.ID, ch.ID, plan.author.Name,
-		evidence.RecordingMeta{What: plan.what, AccountLabel: plan.acct.Label, AccountSecrets: plan.acct.Secrets})
+		evidence.RecordingMeta{What: plan.what, AccountLabel: plan.acct.Label, AccountSecrets: plan.acct.Secrets,
+			Executor: plan.executor})
 	if err != nil {
 		fail(err)
 		return
 	}
-	msg := newCaseInstructions(r, plan.env, plan.what, plan.acct, plan.from, plan.fromTask)
+	msg := newCaseInstructions(r, plan.env, plan.what, plan.acct, plan.from, plan.fromTask, plan.executor)
 	brief := map[string]string{"brief": "evidence_new_case", "env": plan.env.Label(),
-		"what": cutRunes(plan.what, newCaseWhatInBrief)}
+		"what": plan.what, "tester": plan.agentName, "executor": executorLabel(ctx, plan.executor)}
 	if _, err := s.chatSvc.PostMessageWith(ctx, ch.ID, plan.author.Name, msg, brief); err != nil {
 		fail(err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{
-		"recording": map[string]string{"id": rec.ID, "chat_id": ch.ID, "status": rec.Status,
-			"mode": evidence.RecordingModeNew, "environment_id": plan.env.ID},
+		"recording": map[string]any{"id": rec.ID, "chat_id": ch.ID, "status": rec.Status,
+			"mode": evidence.RecordingModeNew, "environment_id": plan.env.ID, "executor": plan.executor},
 		"case":  map[string]string{"id": c.ID, "key": c.Key},
 		"agent": map[string]string{"type": plan.agentType, "name": plan.agentName},
 	})
@@ -240,11 +272,22 @@ func validateNewCase(what string, in *newCaseAccount, env *evidence.Environment)
 	return acct, nil
 }
 
-type pickedAgent struct{ typ, name string }
+type pickedAgent struct {
+	typ, name string
+	agent     *types.AgentType
+}
 
-func (s *Server) newCaseAgent(w http.ResponseWriter, r *http.Request, ws string) (pickedAgent, bool) {
+func (s *Server) newCaseAgent(w http.ResponseWriter, r *http.Request, ws, want string) (pickedAgent, bool) {
 	ctx := r.Context()
-	_, agentType := s.recordingAgents(ctx, ws)
+	agents, agentType := s.recordingAgents(ctx, ws)
+	if want != "" {
+		i := slices.IndexFunc(agents, func(a recordingAgent) bool { return a.Name == want })
+		if i < 0 {
+			writeErrKey(w, r, http.StatusPreconditionFailed, "api.evidence_new_case.errors.not_a_tester", "agent", want)
+			return pickedAgent{}, false
+		}
+		agentType = agents[i].Type
+	}
 	if agentType == "" {
 		writeErrKey(w, r, http.StatusPreconditionFailed, "api.evidence.errors.no_agent")
 		return pickedAgent{}, false
@@ -268,7 +311,7 @@ func (s *Server) newCaseAgent(w http.ResponseWriter, r *http.Request, ws string)
 	if name == "" {
 		name = agentType
 	}
-	return pickedAgent{typ: agentType, name: name}, true
+	return pickedAgent{typ: agentType, name: name, agent: at}, true
 }
 
 func (s *Server) activeFeatureOf(ctx context.Context, ws, projectID, id string) bool {
@@ -301,7 +344,8 @@ func cutRunes(s string, n int) string {
 	return string([]rune(s)[:n])
 }
 
-func newCaseInstructions(r *http.Request, env *evidence.Environment, what string, acct newCaseAccount, from *task.TestCase, fromTask string) string {
+func newCaseInstructions(r *http.Request, env *evidence.Environment, what string, acct newCaseAccount,
+	from *task.TestCase, fromTask string, clicks types.Executor) string {
 	ctx := r.Context()
 	var b strings.Builder
 	b.WriteString(i18n.TCtx(ctx, "api.evidence_new_case.brief.intro", "env", env.Label(), "url", env.BaseURL))
@@ -328,7 +372,11 @@ func newCaseInstructions(r *http.Request, env *evidence.Environment, what string
 		}
 		b.WriteString("\n\n")
 	}
-	b.WriteString(i18n.TCtx(ctx, "api.evidence_new_case.brief.howto"))
+	if clicks.Same() {
+		b.WriteString(i18n.TCtx(ctx, "api.evidence_new_case.brief.howto"))
+	} else {
+		b.WriteString(i18n.TCtx(ctx, "api.evidence_new_case.brief.howto_executor", "executor", executorLabel(ctx, clicks)))
+	}
 	return b.String()
 }
 
@@ -565,7 +613,10 @@ func (s *Server) handleGetNewCase(w http.ResponseWriter, r *http.Request) {
 	}
 	st := s.newCaseState(ctx, ws, rec, meta, c)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"recording": map[string]any{"id": rec.ID, "status": rec.Status, "mode": meta.Mode, "chat_id": rec.ChatID,
+		"recording": map[string]any{"id": rec.ID, "status": rec.Status, "mode": meta.Mode,
+			"executor": meta.Executor, "clicks": executorLabel(ctx, meta.Executor),
+			"what": meta.What, "tester": s.recordingTesterName(ctx, ws, rec.ChatID),
+			"chat_id":     rec.ChatID,
 			"environment": s.newCaseEnvRef(ctx, ws, rec.EnvironmentID), "account_label": meta.AccountLabel,
 			"created_by": rec.CreatedBy, "created_at": rec.CreatedAt},
 		"case": map[string]any{"id": c.ID, "key": c.Key, "title": c.Title, "state": c.State, "has_take": c.HasTake,
@@ -574,6 +625,17 @@ func (s *Server) handleGetNewCase(w http.ResponseWriter, r *http.Request) {
 		"proposal": st.Proposal,
 		"can_save": st.CanSave,
 	})
+}
+
+func (s *Server) recordingTesterName(ctx context.Context, ws, chatID string) string {
+	c, err := s.chatSvc.Store().GetChat(ctx, chatID)
+	if err != nil || c == nil {
+		return ""
+	}
+	if at, aerr := s.chatSvc.AgentType(ws, c.AgentType); aerr == nil && at != nil {
+		return at.Name
+	}
+	return c.AgentType
 }
 
 type newCaseSave struct {

@@ -1,0 +1,11 @@
+{
+  "title": "Respuestas seguidas entre agentes",
+  "label": "Respuestas por hilo",
+  "help": "Al llegar, Thulu deja de llamar a los agentes en ese hilo y lo avisa ahí. La cuenta vuelve a cero cuando escribe una persona. Hasta {max}.",
+  "now_default": "{count} por hilo, el predeterminado",
+  "now_own": "{count} por hilo, elegido para este espacio",
+  "use_default": "Volver a {count}",
+  "out_of_range": "Poné un número entero de 1 a {max}.",
+  "saved": "Límite guardado: {count} por hilo",
+  "cleared": "Vuelve a {count} respuestas por hilo"
+}

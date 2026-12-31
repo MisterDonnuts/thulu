@@ -10,9 +10,12 @@
     "untyped": "Sin tipo"
   },
   "stats": {
-    "open": "abiertas",
-    "in_progress": "en curso",
-    "to_review": "para revisar"
+    "open": {
+      "one": "{count} abierta",
+      "other": "{count} abiertas"
+    },
+    "in_progress": "{count} en curso",
+    "to_review": "{count} para revisar"
   },
   "columns": {
     "fold": "Plegar {column}",

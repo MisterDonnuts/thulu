@@ -32,7 +32,7 @@ describe("Corridas", () => {
 
   it("names deleted and missing collections", () => {
     expect(collectionCell(batch({ collection_name: "" }))).toEqual({
-      html: '<span class="tp-muted">deleted collection</span>',
+      html: '<span class="note">deleted collection</span>',
     });
     expect(collectionCell(batch({ collection_id: "" }))).toEqual({ text: "—" });
   });
@@ -83,7 +83,7 @@ describe("Corridas", () => {
   it("draws the table and the duration", () => {
     const html = runsTableHTML([batch()], NOW);
     expect(html).toContain("table-wrap");
-    expect(html).toMatch(/^<div class="panel[^"]*tp-runs-card"/);
+    expect(html).toMatch(/^<div class="panel/);
     expect(html).toContain("4 min 50 s");
   });
 

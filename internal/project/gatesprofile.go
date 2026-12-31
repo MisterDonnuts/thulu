@@ -11,8 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// A branch cannot change the gate profile, so it may relax the repo's .thulu/gates.json and is the
-// only place that can accept an unverifiable check. Empty means no profile.
 var gatesProfileMigration = migrate.Migration{ID: 34, SQL: `ALTER TABLE projects
 	ADD COLUMN IF NOT EXISTS gates_profile TEXT NOT NULL DEFAULT ''`}
 
@@ -21,16 +19,12 @@ const (
 	maxAcceptReasonRunes = 500
 )
 
-// The keys thulu-gates reads: defaults() in images/runtime/thulu-gates/lib/config.js plus
-// accept_unverified. TestGatesProfileKeysMatchThuluGates keeps the two lists together.
 var gatesProfileKeys = []string{
 	"coverage_min", "coverage_warn", "coverage_min_lines", "dup_max", "dup_min_tokens",
 	"complexity_max", "mutation_min_efficacy", "new_package_days", "critical", "licenses_allow",
 	"semgrep", "perf", "timeouts", "commands", "coverage_files", "workers", "accept_unverified",
 }
 
-// The check ids of images/runtime/thulu-gates/lib/checks/index.js, the only names
-// accept_unverified takes. TestGatesProfileKeysMatchThuluGates keeps them in step.
 var gatesCheckIDs = []string{
 	"tests", "coverage_new", "duplication", "lint", "typecheck", "sast", "secrets", "deps",
 	"licenses", "phantom_deps", "suppressions", "mutation", "perf",
@@ -86,8 +80,6 @@ func checkGatesProfileKey(key string, val json.RawMessage) error {
 			}
 		}
 	case key == "workers":
-		// thulu-gates takes a whole number of at least 1 and falls back to 2 otherwise; refusing
-		// the rest here tells the person instead of running with 2 without a word.
 		var n float64
 		if err := json.Unmarshal(val, &n); err != nil || n < 1 || n != math.Trunc(n) {
 			return apperr.Invalid("project.errors.gates_profile_bad_value", "key", key)

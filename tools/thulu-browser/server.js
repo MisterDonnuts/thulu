@@ -11,13 +11,14 @@ import { randomUUID } from "crypto";
 
 import { t, tLog, withLocale } from "./i18n.js";
 import { closeBrowser, getBrowser } from "./lib/browser.js";
-import { accessibleElements, captureElementInfo, getElementAt, serializeDOM } from "./lib/dom.js";
+import { accessibleElements, captureElementInfo, getElementAt, scrollMain, serializeDOM } from "./lib/dom.js";
 import { HOST_GATEWAY, callerHostLoopback, closeHostProxy, hostContextOptions } from "./lib/host-proxy.js";
+import { elementAt } from "./lib/point.js";
 import { callerKey, keyFromRequest, uploadAttachment, withExtension } from "./lib/octopus.js";
 import { admitHandshake, admitLive, admitMessage, grantedTools, sameKey } from "./lib/session-auth.js";
 import { FrameGate, busFor, dropBus, notifyKey, watchKey } from "./lib/live-bus.js";
-import { installLiveRedaction, markSecretField } from "./lib/live-redact.js";
-import { requestsFor } from "./lib/requests.js";
+import { installLiveRedaction, isPasswordField, markSecretField } from "./lib/live-redact.js";
+import { requestsFor, watchTouches } from "./lib/requests.js";
 import { hubFor, runningScreencasts } from "./lib/screencast-hub.js";
 import { countByKind, describeFinding, findingsFor, groupFindings, ignorePatterns } from "./lib/page-findings.js";
 import { VITALS, describeAction, describeVitals, formatMetric, perfFor } from "./lib/perf.js";
@@ -30,11 +31,12 @@ import {
   recordAction,
   typedText,
 } from "./evidence/tools.js";
+import { DRIVE_TOOLS, answerDrive, driveHandlers, holdDrive, stopDrive } from "./drive/tools.js";
+import { FLOW_TOOLS, flowHandlers } from "./evidence/flows.js";
+import { REPLAY_TOOLS, replayHandlers } from "./evidence/replay.js";
 
-const VERSION = "2.3.0";
+const VERSION = "2.4.0";
 const PORT = Number(process.env.PORT || 3000);
-// A per-run browser shares its agent's network namespace and binds 127.0.0.1 so only that agent
-// reaches it.
 const LISTEN_HOST = process.env.LISTEN_HOST || "0.0.0.0";
 const REQUIRED_KEY = (process.env.MCP_REQUIRED_KEY || "").trim();
 const CATALOG_ONLY = ["1", "true"].includes(String(process.env.MCP_CATALOG_ONLY || "").trim().toLowerCase());
@@ -55,8 +57,6 @@ const sessionKeys = new Map();
 
 const sessions = new Map();
 
-// A session belongs to the key that opened it. On a shared server another key gets the same answer as
-// for a session that does not exist, so a key cannot probe or drive another key's browser.
 function ownsSession(s) {
   return Boolean(s) && (!s.owner || sameKey(s.owner, callerKey.getStore() || ""));
 }
@@ -78,7 +78,29 @@ function ownedSessions() {
   return [...sessions.values()].filter(ownsSession).sort((a, b) => b.createdAt - a.createdAt);
 }
 
+const films = new Map();
+
+function filmWatcher() {
+  const id = randomUUID();
+  const owner = callerKey.getStore() || "";
+  return {
+    page(page) {
+      films.set(id, { id, owner, page, film: true, createdAt: Date.now(), viewers: 0, meta: {} });
+      notifyKey(owner, "opened", id);
+    },
+    event(name, data) {
+      if (name !== "session") busFor(id).emit(name, data);
+    },
+    close() {
+      films.delete(id);
+      notifyKey(owner, "closed", id);
+      dropBus(id);
+    },
+  };
+}
+
 function sessionEnded(id, s) {
+  stopDrive(id);
   busFor(id).emit("session", { state: "closed", session_id: id });
   notifyKey(s.owner, "closed", id);
   dropBus(id);
@@ -270,6 +292,7 @@ async function handleNewSession(args) {
   findings.ignore(ignore_errors);
   findings.protect(callerKey.getStore());
   requestsFor(page);
+  await watchTouches(page);
   await perfFor(page).ready;
   const id = randomUUID();
   const owner = callerKey.getStore() || "";
@@ -434,7 +457,6 @@ async function handleCloseSession(args) {
   }
   const unfinished = s.take?.title;
   await discardSessionTake(s);
-  // Closing the context finalizes the .webm; it must happen before the video is read.
   try { await s.context.close(); } catch {}
   sessions.delete(session_id);
   sessionEnded(session_id, s);
@@ -490,7 +512,9 @@ async function recorded(s, tool, kind, args) {
     : [st.kind, st.target || st.url || st.key || st.direction || ""].join(" ").trim());
   const said = s.meta.blind ? t("text.recorded_blind", { what, title: await s.page.title() })
     : t("text.recorded", { what, url: s.page.url() });
-  return { content: [{ type: "text", text: said + stepLines(step) }] };
+  const stray = s.take.strayHost(s.page.url());
+  const away = stray ? t("text.recorded_outside_hosts", { host: stray }) : "";
+  return { content: [{ type: "text", text: said + away + stepLines(step) }] };
 }
 
 async function handleNavigate(args) {
@@ -574,8 +598,6 @@ async function handleGoBack(args) {
   const { out, step } = await act(s, "browser_go_back", async () => {
     const from = s.page.url();
     const res = await s.page.goBack({ waitUntil: "load", timeout: DEFAULT_TIMEOUT_MS });
-    // Back from the session's first page lands on the blank tab it opened with (and answers null, as
-    // a same-document back does): return to the page, or a blind tester is left with nothing.
     if (s.page.url() === "about:blank" && from !== "about:blank") {
       await s.page.goForward({ waitUntil: "load", timeout: DEFAULT_TIMEOUT_MS });
       return { what: s.page.url(), moved: false };
@@ -673,7 +695,11 @@ function elementWhat(info, selector) {
 async function handleType(input) {
   const s = ownedSession(input.session_id);
   const args = await typedText(input);
-  const { index, selector, text, clear_first = true, secret } = args;
+  const { index, selector, text, clear_first = true, secret, made_up } = args;
+  if (!secret && !made_up && (index !== undefined || selector)) {
+    const field = index !== undefined ? await getElementAt(s.page, index) : s.page.locator(selector).first();
+    if (await isPasswordField(field)) throw new Error(t("errors.password_needs_secret"));
+  }
   if (s.take) return recorded(s, "browser_type", "type", args);
   if (index === undefined && !selector) throw new Error(t("errors.index_or_selector"));
   if (secret) findingsFor(s.page).protect(text);
@@ -683,7 +709,6 @@ async function handleType(input) {
     if (index !== undefined) {
       info = await captureElementInfo(s.page, index);
       const el = await getElementAt(s.page, index);
-      // Marked before the first key: the live view, screenshots and videos blur the field.
       if (secret) await markSecretField(el);
       if (clear_first) await el.fill("");
       await el.type(text);
@@ -744,16 +769,9 @@ async function handleScroll(args) {
   const { session_id, direction, amount = 500 } = args;
   const s = ownedSession(session_id);
   if (s.take) return recorded(s, "browser_scroll", "scroll", args);
-  const scrollMap = {
-    down: `window.scrollBy(0, ${amount})`,
-    up: `window.scrollBy(0, -${amount})`,
-    top: "window.scrollTo(0, 0)",
-    bottom: "window.scrollTo(0, document.body.scrollHeight)",
-  };
-  const expr = scrollMap[direction];
-  if (!expr) throw new Error(t("errors.scroll_direction"));
+  if (!["down", "up", "top", "bottom"].includes(direction)) throw new Error(t("errors.scroll_direction"));
   const { step } = await act(s, "browser_scroll", async () => {
-    await s.page.evaluate(expr);
+    await s.page.evaluate(scrollMain, { direction, amount: Number(amount) || 500, smooth: false });
     return { what: direction };
   }, { what: direction });
   s.log.push({ t: Date.now(), tool: "browser_scroll", args: { direction, amount }, ...stepFields(step) });
@@ -1251,6 +1269,7 @@ const TOOLS = [
           type: "string",
           description: t("tools.browser_type.params.secret"),
         },
+        made_up: { type: "boolean", description: t("tools.browser_type.params.made_up") },
         label: { type: "string", description: t("tools.browser_type.params.label") },
       },
       required: ["session_id"],
@@ -1420,6 +1439,9 @@ const TOOLS = [
     },
   },
   ...EVIDENCE_TOOLS,
+  ...FLOW_TOOLS,
+  ...REPLAY_TOOLS,
+  ...DRIVE_TOOLS,
 ];
 
 const HANDLERS = {
@@ -1445,7 +1467,22 @@ const HANDLERS = {
   browser_metrics: handleMetrics,
   browser_findings: handleFindings,
   browser_export_script: handleExportScript,
-  ...evidenceHandlers({ requireSession: ownedSession, ownedSessions }),
+  ...evidenceHandlers({ requireSession: ownedSession, ownedSessions, filmWatcher }),
+  ...flowHandlers({ requireSession: ownedSession }),
+  ...replayHandlers({ requireSession: ownedSession, describePage: async (s) => ({
+    title: await s.page.title(), url: s.page.url(), elements: await serializeDOM(s.page) }) }),
+  ...driveHandlers({
+    requireSession: ownedSession,
+    actions: (s) => ({
+      click: (selector, label, opts) => handleClick({ session_id: s.id, selector, label, recovers: opts?.recovers, dialog: opts?.dialog }),
+      fill: (selector, v, label) => handleType({ session_id: s.id, selector, ...v, label }),
+      select: (selector, value, label) => handleSelect({ session_id: s.id, selector, value, label }),
+      press: (key, label, selector, opts) => handlePressKey({ session_id: s.id, key, label, selector, dialog: opts?.dialog }),
+      wait: (ms, label) => handleWait({ session_id: s.id, ms, label }),
+      scroll: (label) => handleScroll({ session_id: s.id, direction: "down", amount: 650, label }),
+      navigate: (url, label) => handleNavigate({ session_id: s.id, url, label }),
+    }),
+  }),
 };
 
 function buildServer({ allowedTools, listOnly = false } = {}) {
@@ -1490,8 +1527,6 @@ function buildServer({ allowedTools, listOnly = false } = {}) {
   return server;
 }
 
-// Accept "+" and commas as separators: stale agent images still send "+", which query parsing
-// decodes as a space.
 const TOOL_LIST_SEP = /[\s,+]+/;
 
 function splitToolList(raw) {
@@ -1500,7 +1535,6 @@ function splitToolList(raw) {
 }
 
 const app = express();
-// Do not use express.json(): SSEServerTransport.handlePostMessage reads the raw request stream.
 
 const transports = new Map();
 const sessionLocales = new Map();
@@ -1548,8 +1582,6 @@ app.post("/messages", async (req, res) => {
     res.status(404).send(t("errors.mcp_session_not_found"));
     return;
   }
-  // Every POST must repeat the handshake's key: knowing a session id does not grant ownership of
-  // it.
   const key = sessionKeys.get(sessionId) || "";
   if (!admitMessage(key, keyFromRequest(req))) {
     res.status(401).json({ error: t("errors.message_key_mismatch") });
@@ -1564,6 +1596,10 @@ app.post("/messages", async (req, res) => {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const liveOpen = new Map();
+
+function newestOf(list, key) {
+  return list.filter((s) => sameKey(s.owner, key)).sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
+}
 
 class LiveStream {
   #res;
@@ -1600,13 +1636,12 @@ class LiveStream {
   }
 
   #owned(id) {
-    const s = sessions.get(id);
+    const s = sessions.get(id) ?? films.get(id);
     return s && sameKey(s.owner, this.#key) ? s : null;
   }
 
   #newest() {
-    return [...sessions.values()].filter((s) => sameKey(s.owner, this.#key))
-      .sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
+    return newestOf([...sessions.values(), ...films.values()], this.#key);
   }
 
   start() {
@@ -1616,7 +1651,6 @@ class LiveStream {
     else this.send("session", { state: "waiting" });
   }
 
-  // Serialized: a session opened while another attach is in flight waits its turn.
   attach(s) {
     this.#attaching = this.#attaching.then(() => this.#attach(s)).catch(() => {});
     return this.#attaching;
@@ -1625,16 +1659,17 @@ class LiveStream {
   async #attach(s) {
     if (this.#closed || this.#session === s) return;
     await this.#detach();
-    if (!sessions.has(s.id)) return;
+    if (!sessions.has(s.id) && !films.has(s.id)) return;
     this.#session = s;
     s.viewers += 1;
     const bus = busFor(s.id);
     this.#unbus = bus.subscribe((event, data) => this.#onBus(s, event, data));
-    await installLiveRedaction(s.page, s.take?.redactCss ?? []).catch(() => {});
+    if (!s.film) await installLiveRedaction(s.page, s.take?.redactCss ?? []).catch(() => {});
     const vp = s.page.viewportSize() || { width: s.meta.viewport_width, height: s.meta.viewport_height };
     const title = await s.page.title().catch(() => "");
     this.send("session", { state: "attached", session_id: s.id, viewport: vp, url: s.page.url(), title });
-    this.send("snapshot", { session_id: s.id, take: s.take?.snapshot() ?? null, activity: bus.last("activity") ?? null });
+    if (s.film) for (const event of ["film", "film_step", "film_result"]) { if (bus.last(event)) this.send(event, bus.last(event)); }
+    else this.send("snapshot", { session_id: s.id, take: s.take?.snapshot() ?? null, activity: bus.last("activity") ?? null });
     const hub = hubFor(s.page);
     if (hub.latest) this.#frame(hub.latest);
     try {
@@ -1730,6 +1765,42 @@ app.get("/live", (req, res) => {
   };
   res.on("close", finish);
   stream.start();
+});
+
+const LIVE_BODY = express.json({ limit: "8kb" });
+
+function liveSession(req, res) {
+  const key = keyFromRequest(req);
+  const admitted = admitLive({ key, requiredKey: REQUIRED_KEY, catalogOnly: CATALOG_ONLY });
+  const s = admitted.ok ? newestOf([...sessions.values()], key) : null;
+  if (s) return s;
+  const status = admitted.ok ? 409 : admitted.status;
+  res.status(status).json({ error: admitted.ok ? t("errors.live_no_session") : admitted.error });
+  return null;
+}
+
+app.post("/live/answer", LIVE_BODY, (req, res) => {
+  const s = liveSession(req, res);
+  if (!s) return;
+  const answered = answerDrive(s.id, { pick: String(req.body?.pick ?? "").slice(0, 20), hint: String(req.body?.hint ?? "").trim().slice(0, 1000) });
+  res.status(answered ? 200 : 409).json(answered ? { ok: true } : { error: t("errors.live_not_waiting") });
+});
+
+app.post("/live/hold", LIVE_BODY, (req, res) => {
+  const s = liveSession(req, res);
+  if (s) res.json({ held: holdDrive(s.id) });
+});
+
+app.post("/live/point", LIVE_BODY, async (req, res) => {
+  const s = liveSession(req, res);
+  if (!s) return;
+  const at = { x: Number(req.body?.x), y: Number(req.body?.y) };
+  if (!Number.isFinite(at.x) || !Number.isFinite(at.y)) {
+    res.status(400).json({ error: t("errors.live_bad_point") });
+    return;
+  }
+  const element = await elementAt(s.page, at).catch(() => null);
+  res.json({ element });
 });
 
 app.listen(PORT, LISTEN_HOST, () => {

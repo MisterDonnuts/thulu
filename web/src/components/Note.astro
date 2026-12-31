@@ -1,0 +1,19 @@
+---
+import { noteAttrs, noteTag, type NoteSize, type NoteTag, type NoteTone } from "../lib/ui/note";
+
+interface Props {
+  size?: NoteSize;
+  tone?: NoteTone;
+  mono?: boolean;
+  strong?: boolean;
+  clamp?: boolean;
+  links?: "accent" | "inherit";
+  tag?: NoteTag;
+  class?: string;
+  [key: string]: unknown;
+}
+const { size, tone, mono, strong, clamp, links, tag, class: cls, ...rest } = Astro.props;
+const Tag = noteTag(tag);
+---
+
+<Tag {...rest} {...noteAttrs({ size, tone, mono, strong, clamp, links, cls })}><slot /></Tag>

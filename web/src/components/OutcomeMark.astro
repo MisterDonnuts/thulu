@@ -1,0 +1,27 @@
+---
+import Icon from "./Icon.astro";
+import { outcomeMarkAttrs, type OutcomeMarkSize, type ResultTone } from "../lib/ui/outcome";
+
+interface Props {
+  tone: ResultTone;
+  icon?: string;
+  glyph?: string;
+  size?: OutcomeMarkSize;
+  label?: string;
+  class?: string;
+  [key: string]: unknown;
+}
+const { tone, icon, glyph, size, label, class: cls, ...rest } = Astro.props;
+---
+
+<span {...rest} {...outcomeMarkAttrs({ tone, icon, glyph, size, label, cls })}
+  >{
+    icon ? (
+      <Icon name={icon} />
+    ) : (
+      <span class="outcome-glyph" aria-hidden="true">
+        {glyph}
+      </span>
+    )
+  }</span
+>

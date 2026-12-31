@@ -1,8 +1,5 @@
 package sandbox
 
-// Measurements use the runtime's exec on an existing sandbox, never Manager.Exec (which could start
-// one), and must never fail or slow the run.
-
 import (
 	"bufio"
 	"context"

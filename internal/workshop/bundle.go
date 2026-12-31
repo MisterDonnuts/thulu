@@ -19,8 +19,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Bump FormatVersion only when an older reader would misread the new shape; Parse refuses any other
-// version.
 const (
 	Format        = "octopus-workshop"
 	FormatVersion = 1
@@ -48,7 +46,6 @@ type Agent struct {
 	Files      []File          `json:"files,omitempty"`
 }
 
-// dir is a path on the exporting install's disk and must not leave in a bundle.
 func (a Agent) MarshalJSON() ([]byte, error) {
 	def, err := json.Marshal(a.Definition)
 	if err != nil {
@@ -284,6 +281,10 @@ func newAgentItem(def types.AgentType, rev int, tags []string, files map[string]
 	if err := def.TokenOptimizer.Validate(engineRegistered); err != nil {
 		return AgentItem{}, apperr.Wrap(err, "workshop.errors.bad_agent_token_optimizer", "name", def.Name)
 	}
+	def.Tester = def.Tester.Normalize().Portable()
+	if err := def.Tester.Executor.Validate(engineRegistered); err != nil {
+		return AgentItem{}, apperr.Wrap(err, "workshop.errors.bad_agent_tester", "name", def.Name)
+	}
 	return AgentItem{Def: def, Revision: rev, Tags: tags, Files: files}, nil
 }
 
@@ -344,8 +345,6 @@ func (s *Set) checkUnique() error {
 	return nil
 }
 
-// MCP manuals are install-wide and shared by every workspace; a workspace import must never write
-// them.
 func fromPack(p agentstore.Pack) (*Set, error) {
 	if p.Version != agentstore.PackVersion {
 		return nil, apperr.Invalid("workshop.errors.version_unsupported", "version", p.Version, "want", agentstore.PackVersion)
@@ -432,8 +431,6 @@ func filesHash(files map[string][]byte) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// The store returns empty maps and lists where a bundle has none; drop empties before hashing or an
-// untouched install reads as edited.
 func defHash(def types.AgentType) string {
 	def.Dir = ""
 	def.SystemSkills = nil
@@ -568,7 +565,6 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// Edit the YAML node tree, not a struct, to keep the author's comments and key order.
 func renameSkillMeta(body []byte, name string, renames map[string]string) ([]byte, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(body, &doc); err != nil {
@@ -615,7 +611,6 @@ func encodeSkillMeta(doc *yaml.Node, name string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// With nothing to localize, return body byte for byte: install hashes depend on it.
 func localizeSkillMeta(body []byte, name, locale string) ([]byte, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(body, &doc); err != nil {

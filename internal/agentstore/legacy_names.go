@@ -19,8 +19,6 @@ var legacyNames = []struct {
 	{regexp.MustCompile(`\.argus\b`), []byte(".thulu")},
 }
 
-// Rewrites pre-1.0 names in imported bundles (argus-<x> MCP servers, argus.* labels, .argus) the
-// same way rename_migration.go rewrites stored rows. Non-UTF-8 bytes come back unchanged.
 func RenameLegacy(b []byte) []byte {
 	if !utf8.Valid(b) {
 		return b
@@ -38,7 +36,7 @@ func renameLegacyPack(p *Pack) error {
 		f.Owner = string(RenameLegacy([]byte(f.Owner)))
 		body, err := base64.StdEncoding.DecodeString(f.Body)
 		if err != nil {
-			continue // ImportPack reports it
+			continue
 		}
 		f.Body = base64.StdEncoding.EncodeToString(RenameLegacy(body))
 	}

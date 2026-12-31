@@ -25,7 +25,6 @@ func perRunBrowserConfig(t *testing.T) browserrun.Config {
 	return cfg
 }
 
-// Lives in an untagged file because the foss build's tests use it too (mcpenv_test.go is !foss).
 func credentialForwarder() *mcp.Forwarder {
 	fwd := mcp.NewForwarder()
 	fwd.SetMany(map[string]string{

@@ -28,8 +28,6 @@ const (
 )
 
 type OAuthConnection struct {
-	// Resource is the RFC 8707 audience the tokens were issued for; the proxy must send the token
-	// only to this URL.
 	Server   string
 	Resource string
 
@@ -149,6 +147,4 @@ func (p *oauthProvider) Introspect(_ context.Context, kind string, payload map[s
 	return ParseOAuthConnection(payload).Introspection(), nil
 }
 
-// OAuth connection payloads must never leave the daemon; the internal resolve route refuses this
-// provider.
 func IsOAuth(provider string) bool { return strings.TrimSpace(provider) == OAuthProviderID }

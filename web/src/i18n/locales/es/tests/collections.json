@@ -38,7 +38,7 @@
   "name_required": "Poné un nombre.",
   "name_taken": "Ya hay una colección llamada {name} en este proyecto. Elegí otro nombre.",
   "when_heading": "Cuándo corre",
-  "when_hint": "tocá una opción para cambiarla",
+  "when_hint": "Tocá una opción para cambiarla.",
   "before": "Antes: {value}",
   "sentence": {
     "deploy": "Corre {when} en {where}. Si falla, {fail}.",

@@ -9,7 +9,6 @@ function write(line) {
   try {
     appendFileSync(out, JSON.stringify(line) + "\n");
   } catch {
-    // The gate reads what it can.
   }
 }
 
@@ -19,7 +18,6 @@ export default async function* progress(source) {
     const d = ev.data;
     if (!d || typeof d.name !== "string" || !["test:dequeue", "test:complete", "test:pass", "test:fail"].includes(ev.type)) continue;
     const file = d.file || "";
-    // With process isolation the runner wraps each file in a test named after its path.
     if (file && relative(process.cwd(), file) === d.name) continue;
     let stack = open.get(file);
     if (!stack) open.set(file, (stack = []));

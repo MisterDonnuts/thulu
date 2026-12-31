@@ -2,7 +2,6 @@
   "board": {
     "edit": "Edit board",
     "done": "Done editing",
-    "done_short": "Done",
     "edit_title": "Reorder, rename and add columns",
     "editing_hint": "Drag a column by its handle to reorder it. Double-click a name to rename it, or use ⋯ for color, behavior and delete. Changes save right away."
   },
@@ -10,8 +9,7 @@
     "move": "Move column {column}",
     "options": "Options for column {column}",
     "options_title": "Column options",
-    "rename": "Rename column {column}",
-    "rename_title": "Double-click or press Enter to rename",
+    "rename_title": "Double-click to rename",
     "grip_hint": "Press Space to pick the column up, the arrow keys to move it and Space again to drop it. Escape puts it back. {alt} with the left or right arrow moves it one step."
   },
   "menu": {

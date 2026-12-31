@@ -1,8 +1,5 @@
 package sandbox
 
-// The source reaches the sandbox as a plain tree with no .git, so the project's token never leaves
-// the daemon.
-
 import (
 	"bufio"
 	"context"
@@ -41,8 +38,6 @@ var (
 )
 
 const (
-	// Its base64 stays under the Kubernetes exec agent's 1 MiB request limit with room for the JSON
-	// around it.
 	prewarmChunk      = 512 << 10
 	prewarmMaxArchive = 2 << 30
 )
@@ -70,7 +65,6 @@ type PrewarmResult struct {
 	ToolsFailed      bool
 }
 
-// Must match the return codes of octopus_prewarm in initSetupLib (setup.go).
 const (
 	prewarmExitNoCache   = 10
 	prewarmExitReadOnly  = 11
@@ -229,8 +223,6 @@ func (m *Manager) prewarmSendSource(ctx context.Context, t *initTarget, archive 
 			return apperr.Wrap(rerr, "sandbox.errors.prewarm_archive")
 		}
 	}
-	// Close reports git archive's exit, i.e. whether the whole tree was produced; check it before
-	// unpacking.
 	if err := src.Close(); err != nil {
 		return err
 	}

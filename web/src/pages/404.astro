@@ -1,0 +1,17 @@
+---
+import Button from "../components/Button.astro";
+import EmptyState from "../components/EmptyState.astro";
+import PageHead from "../components/PageHead.astro";
+import { t } from "../i18n";
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout title={t("layout.not_found.title")}>
+  <main class="page">
+    <PageHead title={t("layout.not_found.title")} />
+    <EmptyState icon="search">
+      {t("layout.not_found.body")}
+      <Button slot="action" variant="primary" href="/">{t("layout.not_found.home")}</Button>
+    </EmptyState>
+  </main>
+</Layout>

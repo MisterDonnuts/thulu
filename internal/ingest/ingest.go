@@ -20,11 +20,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// Published prefix that secret scanners match; never change it, and keep it distinct from the API
-// keys' oct_.
 const TokenPrefix = "octel_"
 
-// Stored in the clear; keep it too short to weaken the secret.
 const prefixLen = len(TokenPrefix) + 8
 
 const (
@@ -90,10 +87,8 @@ func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
 func (s *Store) DB() *sql.DB { return s.db }
 
-// Never change: the name keys the migration history.
 const MigrationComponent = "ingest"
 
-// Append only: a published migration never changes.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: `CREATE TABLE IF NOT EXISTS ingest_tokens (
@@ -152,8 +147,6 @@ func genID() string {
 	return hex.EncodeToString(b)
 }
 
-// Several active tokens per environment are intended: rotation mints the new token before revoking
-// the old one.
 func (s *Store) CreateToken(ctx context.Context, envID, name, createdBy string, allowCIDRs []string) (string, *Token, error) {
 	if strings.TrimSpace(envID) == "" {
 		return "", nil, apperr.Invalid("ingest.errors.environment_required")
@@ -221,7 +214,6 @@ func (s *Store) ListTokens(ctx context.Context, envID string) ([]Token, error) {
 	return out, rows.Err()
 }
 
-// Revoked tokens stay in the table so the audit rows that reference them keep resolving.
 func (s *Store) RevokeToken(ctx context.Context, envID, tokenID string) error {
 	now := time.Now().UTC()
 	res, err := s.db.ExecContext(ctx, s.rb(
@@ -264,8 +256,6 @@ type Auth struct {
 	EnvironmentID string
 }
 
-// The environment comes only from the token; never accept it from the caller, or a staging token
-// could write into production.
 func (s *Store) Authenticate(ctx context.Context, rawToken, clientIP string) Auth {
 	raw := strings.TrimSpace(rawToken)
 	if raw == "" {
@@ -285,8 +275,6 @@ func (s *Store) Authenticate(ctx context.Context, rawToken, clientIP string) Aut
 	if err != nil {
 		return Auth{Reason: RejectBadToken}
 	}
-	// Redundant after the hash lookup; kept so hashes are never compared with a short-circuiting
-	// operator.
 	if subtle.ConstantTimeCompare([]byte(storedHash), []byte(hashToken(raw))) != 1 {
 		return Auth{Reason: RejectBadToken}
 	}
@@ -296,7 +284,6 @@ func (s *Store) Authenticate(ctx context.Context, rawToken, clientIP string) Aut
 		return Auth{Reason: RejectRevoked, TokenID: id, EnvironmentID: envID}
 	}
 
-	// An unreadable allowlist must fail closed, not allow every address.
 	var cidrs []string
 	if err := json.Unmarshal([]byte(cidrJSON), &cidrs); err != nil {
 		s.recordSource(id, envID, clientIP, RejectIPBlocked)
@@ -360,8 +347,6 @@ func normalizeCIDRs(in []string) []string {
 	return out
 }
 
-// Buffered in memory: a DB write per request, forged ones included, would make auth itself a cheap
-// DoS.
 func (s *Store) recordSource(tokenID, envID, ip string, reason RejectReason) {
 	if tokenID == "" || ip == "" {
 		return

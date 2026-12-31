@@ -2,8 +2,6 @@ package syncx
 
 import "sync"
 
-// Publish never blocks and drops events for full subscribers; consumers must treat events as
-// notifications and resync over REST after a gap. In-process only: other replicas never see them.
 type Bus[T any] struct {
 	mu   sync.RWMutex
 	subs map[int]chan T

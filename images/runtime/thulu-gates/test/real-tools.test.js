@@ -1,5 +1,3 @@
-// Fixtures under fixtures/real/ are captured tool output; captured Python files end in .txt so
-// linters and scanners skip them.
 
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

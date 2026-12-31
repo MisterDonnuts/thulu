@@ -31,8 +31,6 @@ func resolveAssignments(b stagepkg.Boards, boardID, typeID string, templates, re
 	return out
 }
 
-// First project wins on a stage both name. The second result names a project the caller cannot see,
-// reported exactly like a missing one.
 func (s *Server) projectStageTemplates(r *http.Request, projectIDs []string) (map[task.Stage]string, string) {
 	wid, unrestricted := s.callerWorkspace(r)
 	out := map[task.Stage]string{}

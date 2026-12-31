@@ -2,9 +2,6 @@
   "title": "Settings",
   "subtitle": "Webhooks, audit log, API access, and system health.",
   "document_title": "{section} — Settings — Thulu",
-  "buttons": {
-    "make_default": "Make default"
-  },
   "labels": {
     "role": "Role"
   },

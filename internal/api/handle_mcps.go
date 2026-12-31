@@ -97,8 +97,6 @@ func envMCPServices(env map[string]string, forward map[string]bool) []mcp.Servic
 	return out
 }
 
-// Precedence env < runtime < registered mirrors the forwarding table (SetMCPRegistry seeds after
-// env; writes go through SetMCPURL).
 func mergeMCPList(env, runtime []mcp.Service, regs []mcp.Registration) []mcp.Service {
 	byName := make(map[string]int, len(runtime)+len(env))
 	out := make([]mcp.Service, 0, len(runtime)+len(env)+len(regs))
@@ -164,8 +162,6 @@ func (s *Server) pingMCPs(ctx context.Context, list []mcp.Service) {
 		if sv.URL == "" || (sv.Status != mcpStatusConfigured && sv.Status != mcpStatusExternal) {
 			continue
 		}
-		// The prober opens an unauthenticated SSE session; Streamable HTTP or credentialed servers
-		// would falsely read as down, so they stay unchecked.
 		if sv.Transport == mcp.TransportHTTP || sv.Auth == mcp.AuthCredential {
 			continue
 		}
@@ -211,8 +207,6 @@ func (s *Server) requireMCPOperator(w http.ResponseWriter, r *http.Request) bool
 	return s.requireOperator(w, r, "api.scope.operator_surfaces.mcp_registry", "api.scope.operator_verbs.change")
 }
 
-// Forwarded keys travel in handshake headers: require https, or plain http only to
-// loopback/private/link-local IPs, single-label names or cluster suffixes.
 func credentialForwardingURLError(rawURL string) string {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || u.Hostname() == "" {

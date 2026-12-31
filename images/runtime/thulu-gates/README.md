@@ -147,6 +147,8 @@ The file holds one profile, or one per project of the run, picked by the repo di
 { "schema": 1, "projects": { "app": { "coverage_min": 60 }, "api": {} } }
 ```
 
+When a task starts from a branch other than the project's default, Thulu adds `base_branch` to that project's entry, and `run` compares with `origin/<base_branch>` instead of the default branch. Only Thulu writes it: a project's profile cannot hold it, `.thulu/gates.json` is not read for it, and an entry named like another repo does not apply it.
+
 A missing or unreadable profile is a warning and the run goes on without it, which only makes the gates stricter. `report.json` names the profile it applied in `config.profile`.
 
 Where Thulu puts it: in the sandbox, `/tmp/.thulu/gates-profile.json`, rewritten before a command whenever the profile changed (the sandbox's `/cache` already holds the cache dir). On a runner's machine, `<job folder>/thulu-gates/profile.json`, and `THULU_GATES_CACHE` points at `<runner work dir>/cache/thulu-gates`, which outlives each job, so base results, the quarantine and stored reports carry over between runs. A value the command sets itself wins for the cache; the profile always comes from Thulu.

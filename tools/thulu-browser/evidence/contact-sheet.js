@@ -14,11 +14,6 @@ export function pickChapters(chapters) {
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-/**
- * @param {{ title: string, cells: { frames: string[], label: string, at: number }[] }} input
- *        frames are JPEG paths; two per cell for a before/after sheet.
- * @returns {Promise<Buffer>} JPEG
- */
 export async function contactSheet({ title, cells }) {
   const pairs = cells.some((c) => c.frames.length > 1);
   const cols = pairs ? 2 : 3;

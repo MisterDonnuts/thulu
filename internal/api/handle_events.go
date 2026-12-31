@@ -17,9 +17,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Frames are SSE `msg` events with {"topic","type","data"}; `lag` is its own event name. The first
-// event is `hello` (not `open`, which EventSource already dispatches) carrying the stream id.
-
 const (
 	topicChat    = "chat"
 	topicTasks   = "tasks"
@@ -46,8 +43,6 @@ func (s *Server) hubScope(r *http.Request) eventhub.Scope {
 	return eventhub.Scope{WorkspaceID: wid, Unrestricted: unrestricted}
 }
 
-// Each API key is its own owner: workspace keys carry no run scope, so keying by run scope would
-// merge every tenant's keys.
 func hubOwner(r *http.Request) string {
 	return callerPrincipal(r)
 }
@@ -61,8 +56,6 @@ func (s *Server) resolveTopic(ctx context.Context, topic string, sc eventhub.Sco
 		if auth.APIKeyRunScope(ctx).IsRun() {
 			return nil, eventhub.ErrUnknownTopic
 		}
-		// The key must include scope, reader and locale: two tenants or members must never share a
-		// source, and frames are localized per reader.
 		loc := i18n.FromContext(ctx)
 		viewer := chatViewerOf(ctx)
 		key := strings.Join([]string{topicChat, sc.Key(), viewer.Owner, viewer.Author, loc}, "|")
@@ -95,8 +88,6 @@ func (s *Server) resolveTopic(ctx context.Context, topic string, sc eventhub.Sco
 		if scope := auth.APIKeyRunScope(ctx); scope.IsRun() && !s.runMayReadRun(ctx, scope, id) {
 			return nil, eventhub.ErrUnknownTopic
 		}
-		// Not scoped by caller on purpose: access is checked above and every viewer of a run shares
-		// one upstream tail.
 		return &eventhub.Source{
 			Key:         topicLogsPfx + id,
 			Replay:      logsReplayMax,
@@ -107,8 +98,6 @@ func (s *Server) resolveTopic(ctx context.Context, topic string, sc eventhub.Sco
 	return nil, eventhub.ErrUnknownTopic
 }
 
-// Subscribe here, not inside Run: the bus drops undeliverable events, so a late subscribe loses
-// events under load.
 func busSource[T any](
 	key string,
 	subscribe func() (<-chan T, func()),

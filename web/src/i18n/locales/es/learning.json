@@ -1,0 +1,73 @@
+{
+  "title": "Aprendizaje",
+  "subtitle": "Lecciones que el curador sacó de tareas cerradas. Nada llega a los agentes hasta que una persona lo aprueba.",
+  "off": {
+    "title": "El aprendizaje está apagado en este workspace",
+    "body": "Los agentes pueden marcar lecciones, pero nadie revisa las tareas cerradas hasta que un admin lo prende.",
+    "link": "Prendelo en Configuración › Aprendizaje"
+  },
+  "task": {
+    "title": "Señales de la tarea",
+    "signals": "Señales",
+    "reviews": "Revisiones",
+    "lede": "Tarea {task}: puntaje {score}. La revisión corre cuando el puntaje llega al umbral o un agente marcó una lección."
+  },
+  "list": {
+    "title": "Propuestas",
+    "filter": "Mostrar"
+  },
+  "detail": {
+    "title": "Propuesta",
+    "pick": "Elegí una propuesta para leerla.",
+    "text": "Texto a aplicar",
+    "tasks": {
+      "one": "de {count} tarea",
+      "other": "de {count} tareas"
+    },
+    "decided": "{status} por {by} el {at}",
+    "recurred": {
+      "one": "El problema volvió en {count} tarea desde entonces.",
+      "other": "El problema volvió en {count} tareas desde entonces."
+    },
+    "manual": "Aprobar deja registrado que lo pasás a mano: Thulu no cambia este destino.",
+    "approve": "Aprobar y aplicar",
+    "approve_manual": "Marcar como hecha",
+    "reject": "Rechazar",
+    "why": "Por qué",
+    "evidence": "Evidencia",
+    "recurred_none": "El problema no volvió desde entonces."
+  },
+  "reject": {
+    "title": "¿Rechazar esta propuesta?",
+    "body": "El curador lee tu motivo y deja de proponer la misma lección.",
+    "reason": "Motivo"
+  },
+  "toasts": {
+    "applied": "Aprobada y aplicada",
+    "approved": "Marcada como hecha",
+    "rejected": "Rechazada",
+    "held": "Esperando que la persona confirme en el chat"
+  },
+  "stats": {
+    "pending": "pendientes",
+    "title": "Cómo viene",
+    "intro": "La aceptación dice qué lecciones vale la pena revisar. Una señal con tasa baja trae ruido en este workspace.",
+    "by_target": "Por destino",
+    "by_signal": "Por señal",
+    "acceptance": "{pct} aceptadas de {count} decididas",
+    "month_cost": "{cost} este mes",
+    "conventions": {
+      "one": "{count} propuesta es una convención del equipo: conviene escribirla donde la lea la gente.",
+      "other": "{count} propuestas son convenciones del equipo: conviene escribirlas donde las lea la gente."
+    },
+    "col": {
+      "where": "Destino",
+      "signal": "Señal"
+    }
+  },
+  "errors": {
+    "proposals_failed": "No se pudieron cargar las propuestas.",
+    "stats_failed": "No se pudieron cargar los números.",
+    "task_failed": "No se pudieron cargar las señales de la tarea."
+  }
+}

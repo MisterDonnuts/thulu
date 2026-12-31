@@ -10,7 +10,6 @@ function sameDay(a: Date, b: Date): boolean {
   );
 }
 
-// ICU writes Spanish 2-digit days as "2/12", so the day and the month are padded here.
 function dayDigits(d: Date, now: Date): string {
   return new Intl.DateTimeFormat(locale, {
     day: "2-digit",
@@ -54,9 +53,6 @@ function wallClock(tz: string, d: Date): string {
   }).format(d);
 }
 
-// Two zone names that tell the same time: an IANA alias ("America/Buenos_Aires" for
-// "America/Argentina/Buenos_Aires") is not a different zone. Checked now and at both solstices so
-// zones that only differ in summer time do not match.
 export function sameZone(a: string, b: string, now: Date = new Date()): boolean {
   if (a === b) return true;
   const y = now.getUTCFullYear();
@@ -68,7 +64,6 @@ export function sameZone(a: string, b: string, now: Date = new Date()): boolean 
   }
 }
 
-// Index 0 is Sunday, as in cron. Literal keys so the i18n guard can read them.
 const DAY_NAME: ReadonlyArray<() => string> = [
   () => t("tests.common.schedule.days.sun"),
   () => t("tests.common.schedule.days.mon"),

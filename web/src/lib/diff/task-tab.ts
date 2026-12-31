@@ -1,6 +1,13 @@
 import { t } from "../../i18n";
 import { ApiError } from "../api";
-import { attrsHTML, confirmDialog, fieldHTML, makeToast } from "../ui";
+import {
+  confirmDialog,
+  fieldHTML,
+  flashEl,
+  makeToast,
+  setFileTreeCurrent,
+  textareaHTML,
+} from "../ui";
 import { DiffCache, type DiffQuery } from "./fetch";
 import {
   buildTree,
@@ -64,7 +71,6 @@ export interface TaskDiffHost<T extends DiffTask> {
 
 const STAT_EVERY_MS = 10_000;
 const WIDE_PANE_PX = 1200;
-const FLASH_MS = 1200;
 
 const toast = makeToast();
 
@@ -255,7 +261,7 @@ export class TaskDiffTab<T extends DiffTask> {
         else this.paintTopRow();
       }
     } catch {
-      // The count stays unknown; the tab says why when opened.
+      return;
     } finally {
       if (gen === this.gen) this.statBusy = false;
     }
@@ -403,9 +409,22 @@ export class TaskDiffTab<T extends DiffTask> {
     root.toggleAttribute("data-phone", this.phone());
     root.toggleAttribute("data-wide", this.wide);
     root.innerHTML = this.bodyHTML();
+    const held = this.heldControl();
     this.host.pane.replaceChildren(root);
     this.wireView(root);
+    if (held) root.querySelector<HTMLElement>(held)?.focus({ preventScroll: true });
     if (keepScroll) scroller.scrollTop = top;
+  }
+
+  private heldControl(): string {
+    const el = document.activeElement;
+    if (!(el instanceof HTMLElement) || !this.host.pane.contains(el)) return "";
+    if (el instanceof HTMLInputElement && el.type === "radio")
+      return `input[name="${el.name}"][value="${CSS.escape(el.value)}"]`;
+    if (el.id) return `#${CSS.escape(el.id)}`;
+    if (el.dataset.dfProject !== undefined)
+      return `[data-df-project="${CSS.escape(el.dataset.dfProject)}"]`;
+    return el.dataset.dfFoldall === undefined ? "" : "[data-df-foldall]";
   }
 
   private bodyHTML(): string {
@@ -505,8 +524,13 @@ export class TaskDiffTab<T extends DiffTask> {
     const root = this.root();
     if (!root) return;
     const inner = this.treeInner();
+    const focused = document.activeElement;
+    const folder = focused instanceof HTMLElement ? focused.dataset.dfDir : undefined;
     root.querySelectorAll<HTMLElement>("[data-df-tlist]").forEach((el) => {
+      const held = el.contains(focused);
       el.innerHTML = inner;
+      if (held && folder !== undefined)
+        el.querySelector<HTMLElement>(`[data-df-dir="${CSS.escape(folder)}"]`)?.focus();
     });
   }
 
@@ -518,10 +542,7 @@ export class TaskDiffTab<T extends DiffTask> {
   }
 
   private cardEl(path: string): HTMLElement | null {
-    return (
-      this.root()?.querySelector<HTMLElement>(`.df-card[data-df-path="${CSS.escape(path)}"]`) ??
-      null
-    );
+    return this.root()?.querySelector<HTMLElement>(`[data-df-path="${CSS.escape(path)}"]`) ?? null;
   }
 
   private updateCard(path: string): void {
@@ -584,7 +605,7 @@ export class TaskDiffTab<T extends DiffTask> {
     const root = this.root();
     if (!root) return;
     this.painted.clear();
-    root.querySelectorAll<HTMLElement>(".df-card[data-df-path]").forEach((el) => {
+    root.querySelectorAll<HTMLElement>("[data-df-path]").forEach((el) => {
       if (el.querySelector("[data-df-holder] > *")) void this.paintCard(el);
     });
   }
@@ -596,7 +617,6 @@ export class TaskDiffTab<T extends DiffTask> {
   }
 
   private onPaneResize(): void {
-    // A client-side navigation removes the page under a live observer.
     if (!this.host.pane.isConnected) return;
     this.measurePane();
     if (!this.visible || !this.style) return;
@@ -629,6 +649,7 @@ export class TaskDiffTab<T extends DiffTask> {
       const cs = getComputedStyle(scroller);
       root.style.setProperty("--df-pad-t", cs.paddingTop);
       root.style.setProperty("--df-pad-b", cs.paddingBottom);
+      root.style.setProperty("--df-pad-x", cs.paddingLeft);
       root.style.setProperty("--df-bar-h", `${bh}px`);
       root.style.setProperty("--df-fh-top", `${bh + ph}px`);
       root.style.setProperty("--df-view-h", `${scroller.clientHeight}px`);
@@ -660,7 +681,7 @@ export class TaskDiffTab<T extends DiffTask> {
       },
       { root: scroller, rootMargin: "-60px 0px -70% 0px" },
     );
-    root.querySelectorAll<HTMLElement>(".df-card[data-df-path]").forEach((el) => {
+    root.querySelectorAll<HTMLElement>("[data-df-path]").forEach((el) => {
       this.io?.observe(el);
       this.spy?.observe(el);
     });
@@ -676,10 +697,7 @@ export class TaskDiffTab<T extends DiffTask> {
     this.cur = path;
     const root = this.root();
     if (!root) return;
-    root.querySelectorAll(".df-tn.is-cur").forEach((x) => x.classList.remove("is-cur"));
-    root
-      .querySelectorAll(`.df-tn[data-df-file="${CSS.escape(path)}"]`)
-      .forEach((x) => x.classList.add("is-cur"));
+    setFileTreeCurrent(root, (row) => row.dataset.dfFile === path);
   }
 
   private jump(path: string): void {
@@ -699,8 +717,7 @@ export class TaskDiffTab<T extends DiffTask> {
       scroller.scrollTop += leadIn(gap, scroller.clientHeight);
     }
     el.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
-    el.classList.add("is-flash");
-    setTimeout(() => el.classList.remove("is-flash"), FLASH_MS);
+    flashEl(el);
     this.setCur(path);
     this.pinTo(path);
   }
@@ -749,9 +766,7 @@ export class TaskDiffTab<T extends DiffTask> {
     }
     if (d.dfPick !== undefined) {
       this.pickerOpen = !this.pickerOpen;
-      const root = this.root();
-      root?.querySelector(".df-picker")?.classList.toggle("is-open", this.pickerOpen);
-      root?.querySelector(".df-picker .df-sheet")?.toggleAttribute("hidden", !this.pickerOpen);
+      this.root()?.querySelector(".df-sheet")?.toggleAttribute("hidden", !this.pickerOpen);
       el.setAttribute("aria-expanded", String(this.pickerOpen));
       return;
     }
@@ -765,8 +780,7 @@ export class TaskDiffTab<T extends DiffTask> {
       if (this.pickerOpen) {
         this.pickerOpen = false;
         const root = this.root();
-        root?.querySelector(".df-picker")?.classList.remove("is-open");
-        root?.querySelector(".df-picker .df-sheet")?.setAttribute("hidden", "");
+        root?.querySelector(".df-sheet")?.setAttribute("hidden", "");
         root?.querySelector("[data-df-pick]")?.setAttribute("aria-expanded", "false");
       }
       this.jump(d.dfFile);
@@ -791,7 +805,7 @@ export class TaskDiffTab<T extends DiffTask> {
       if (a && !a.checksHold) void this.host.decide(a.id, "approved", "");
       return;
     }
-    const card = el.closest<HTMLElement>(".df-card[data-df-path]");
+    const card = el.closest<HTMLElement>("[data-df-path]");
     const path = card?.dataset.dfPath;
     if (!path) return;
     if (d.dfToggle !== undefined) {
@@ -830,7 +844,7 @@ export class TaskDiffTab<T extends DiffTask> {
       return;
     }
     if (input.matches("[data-df-seen]")) {
-      const path = input.closest<HTMLElement>(".df-card")?.dataset.dfPath ?? "";
+      const path = input.closest<HTMLElement>("[data-df-path]")?.dataset.dfPath ?? "";
       const orig = this.selected()?.files.find((f) => f.path === path);
       if (!orig || !this.seen) return;
       this.seen.set(orig, input.checked);
@@ -856,13 +870,15 @@ export class TaskDiffTab<T extends DiffTask> {
     const field = fieldHTML({
       label: t("tasks.diff.approve.request_label"),
       for: "df-note",
-      control: `<textarea${attrsHTML({
-        id: "df-note",
-        name: "note",
-        rows: 4,
-        required: true,
-        placeholder: t("tasks.diff.approve.request_placeholder"),
-      })}></textarea>`,
+      control: textareaHTML({
+        attrs: {
+          id: "df-note",
+          name: "note",
+          rows: 4,
+          required: true,
+          placeholder: t("tasks.diff.approve.request_placeholder"),
+        },
+      }),
     });
     await confirmDialog({
       title: t("tasks.diff.approve.request_title", { label: a.label }),

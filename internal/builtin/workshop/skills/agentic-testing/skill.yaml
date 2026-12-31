@@ -4,6 +4,6 @@ descriptions:
   es: Cómo probar la UI de una tarea en el navegador como lo haría un equipo de QA, en cinco pasadas. Funcional y exploratoria con charters de SFDIPOT, oráculos FEW HICCUPPS y tours; visual en tres viewports, claro y oscuro, antes y después, y todos los estados; un subagente usuario a ciegas que sólo recibe una persona y un objetivo; heurísticas de Nielsen en tres pasadas con severidad promediada; tiempos en cinco pares intercalados main/rama con slow-4g y CPU 4x; accesibilidad con a11y_scan y un recorrido con teclado. Cubre qué bloquea y qué no, reproducción k/3 con oráculo nombrado, la aprobación ux_review y el reporte. Usala cuando te toca probar la UI de una tarea.
 type: knowledge
 enforcement: on_demand
-version: 7
+version: 12
 tags: [testing, qa, ux, accessibility, flow]
 requires: []

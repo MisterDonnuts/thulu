@@ -22,6 +22,7 @@
     "deploy": "deploy {ref}",
     "schedule": "horario",
     "candidate": "verificación en main",
+    "library": "reproducción de biblioteca antes del tester",
     "agent": "tarea",
     "recording": "grabación",
     "someone": "una persona",

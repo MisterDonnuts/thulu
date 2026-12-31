@@ -139,8 +139,6 @@ func (s *Store) humanCommentsFor(ctx context.Context, ids []string, from, to tim
 		for _, id := range batch {
 			args = append(args, id)
 		}
-		// .UTC() is required: created_at is timestamp without time zone and the driver encodes the
-		// time.Time's local wall clock.
 		args = append(args, string(SourceUser), from.UTC(), to.UTC())
 		row := s.db.QueryRowContext(ctx, s.rb(
 			`SELECT COUNT(*) FROM task_comments
@@ -190,7 +188,6 @@ func (s *Store) tasksForProject(ctx context.Context, projectID string) ([]flowTa
 	return out, rows.Err()
 }
 
-// Stays under the Postgres parameter ceiling and SQLite's variable limit.
 const eventChunk = 400
 
 func (s *Store) flowEventsFor(ctx context.Context, ids []string) (map[string][]flowEvent, error) {

@@ -1,5 +1,3 @@
-// Package gatesprofile is the file and env vars that carry a project's quality-gate profile to
-// thulu-gates; images/runtime/thulu-gates/README.md documents the format the CLI reads.
 package gatesprofile
 
 import "encoding/json"
@@ -9,6 +7,27 @@ const (
 	CacheEnv = "THULU_GATES_CACHE"
 	HomeEnv  = "THULU_GATES_HOME"
 )
+
+const baseBranchKey = "base_branch"
+
+func WithBase(profile []byte, branch string) []byte {
+	doc := map[string]json.RawMessage{}
+	if len(profile) > 0 {
+		if err := json.Unmarshal(profile, &doc); err != nil || doc == nil {
+			return profile
+		}
+	}
+	name, err := json.Marshal(branch)
+	if err != nil {
+		return profile
+	}
+	doc[baseBranchKey] = name
+	out, err := json.Marshal(doc)
+	if err != nil {
+		return profile
+	}
+	return out
+}
 
 func File(byName map[string]string) []byte {
 	entries := map[string]json.RawMessage{}

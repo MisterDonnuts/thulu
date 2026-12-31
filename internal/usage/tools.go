@@ -138,7 +138,6 @@ func ClassifyTool(name string) string {
 	return "other"
 }
 
-// Claude Code versions differ: current uses "skill", older ones "name".
 func SkillFromInput(input map[string]any) string {
 	for _, k := range []string{"skill", "name"} {
 		if v, ok := input[k]; ok {

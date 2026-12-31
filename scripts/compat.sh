@@ -1,5 +1,3 @@
-# Each daemon gets its own docker:dind engine: the janitor and reconcilers act on whatever engine
-# they reach, which on a developer's machine is their real install.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -10,7 +8,6 @@ PORT=${COMPAT_PORT:-18585}
 KEEP=${COMPAT_KEEP:-0}
 ARTIFACTS=${COMPAT_ARTIFACTS:-}
 
-# Pinned by digest; PG_IMAGE must match the go-test service's postgres image.
 PG_IMAGE=postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
 DIND_IMAGE=docker:27.5-dind@sha256:aa3df78ecf320f5fafdce71c659f1629e96e9de0968305fe1de670e0ca9176ce
 READY_TIMEOUT=${COMPAT_READY_TIMEOUT:-120}
@@ -29,8 +26,6 @@ TMP=$(mktemp -d)
 chmod 700 "$TMP"
 current=""
 
-# SECRETBOX_KEY must stay the same across every daemon, or later steps cannot open what earlier ones
-# sealed.
 DEV_TOKEN=$(openssl rand -hex 32)
 JWT_SECRET=$(openssl rand -hex 32)
 SECRETBOX_KEY=$(openssl rand -hex 32)
@@ -86,7 +81,6 @@ docker exec "$PG" pg_isready -U octopus -d octopus >/dev/null 2>&1 || fail "post
 docker exec "$DIND" docker -H unix:///run/dind/docker.sock version >/dev/null 2>&1 \
   || { docker logs "$DIND" 2>&1 | tail -30; fail "the docker engine did not come up"; }
 
-# Loopback only: dev mode refuses a wider bind.
 start_daemon() {
   local image=$1 step=$2
   current=$run_id-$step
@@ -114,8 +108,6 @@ start_daemon() {
   done
 }
 
-# pgx renders every server error as "(SQLSTATE xxxxx)"; Postgres logs each failed statement as
-# "ERROR:".
 stop_daemon() {
   local step=$1 since=$2
   docker stop -t 20 "$current" >/dev/null

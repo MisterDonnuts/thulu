@@ -8,11 +8,6 @@ ENV_FILE="$REPO_ROOT/.env"
 
 # BEGIN i18n: written by `go test ./internal/i18n/shell -update` from
 # internal/i18n/shell/locales. Edit the catalog, then regenerate.
-#
-# msg KEY [NAME VALUE]... prints a message in the reader's language;
-# msg_en prints it in English, for logs and for text kept outside Thulu.
-# A count chooses between a message's plural forms.
-# The language is OCTOPUS_LOCALE, else the terminal's (LC_ALL, LC_MESSAGES, LANG).
 _i18n_locale() {
   for _i18n_v in "${OCTOPUS_LOCALE:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
     case $_i18n_v in
@@ -200,8 +195,6 @@ print("" if o is None else o)' "$1"
   fi
 }
 
-# setup-token draws its own interactive screen, so its output cannot be captured; the user pastes
-# the token.
 ACCESS_TOKEN=""
 if [ -t 0 ]; then
   if ! command -v claude >/dev/null 2>&1; then
@@ -258,13 +251,10 @@ if [ "$PUSH" = 1 ]; then
   echo
   echo "==> $(msg setup_auth.cli.pushing server "$SERVER_URL" engine "$ENGINE" workspace "$WORKSPACE_ID")"
 
-  # API key goes in a curl config file, not -H: argv is readable through `ps` and operator keys are
-  # long-lived.
   CURL_CFG="$(mktemp)"
   trap 'rm -f "$CURL_CFG"' EXIT
   printf 'header = "Authorization: Bearer %s"\n' "$API_KEY" > "$CURL_CFG" # i18n-ignore a curl config line
 
-  # Token goes via stdin so it never appears in argv.
   PUT_BODY="$(mktemp)"
   trap 'rm -f "$CURL_CFG" "$PUT_BODY"' EXIT
   PUT_STATUS=$(
@@ -283,8 +273,6 @@ if [ "$PUSH" = 1 ]; then
     *) echo "ERROR: $(msg setup_auth.errors.put_failed)" >&2; printf '%s\n' "$PUT_RESP" >&2; exit 1 ;;
   esac
 
-  # A key without ?workspace= lands in workspace "default", which no run reads, and still answers
-  # 200; only the response's workspace_id shows where it landed.
   LANDED=$(printf '%s' "$PUT_RESP" | json_get workspace_id)
   if [ "$LANDED" != "$WORKSPACE_ID" ]; then
     echo "ERROR: $(msg setup_auth.errors.workspace_mismatch asked "$WORKSPACE_ID" \

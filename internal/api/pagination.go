@@ -7,11 +7,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/listpage"
 )
 
-// Cursor goes in a header so a paginated response stays the bare JSON array existing clients read.
 const nextCursorHeader = "X-Next-Cursor"
 
-// A bad cursor is a 400, never a restart at page one: a paging client would loop over the first
-// page forever.
 func pageFromQuery(w http.ResponseWriter, r *http.Request) (listpage.Request, bool) {
 	q := r.URL.Query()
 	var p listpage.Request
@@ -30,8 +27,6 @@ func pageFromQuery(w http.ResponseWriter, r *http.Request) (listpage.Request, bo
 	return p, true
 }
 
-// A short or empty page can still have a successor because workspace and subtask filters run in Go
-// after the rows are read; clients page until the header disappears.
 func setNextCursor(w http.ResponseWriter, cursor string) {
 	if cursor != "" {
 		w.Header().Set(nextCursorHeader, cursor)

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { caseHash as evCaseHash, parseCaseHash as evParseCaseHash } from "../evidence-view";
 import {
   caseHash,
   isLibraryKey,
@@ -59,7 +58,7 @@ describe("parseRoute", () => {
     });
   });
 
-  it("reads Nuevo caso, its recording and its params", () => {
+  it("reads New case, its recording and its params", () => {
     const r = route("/tests/?project=p1&from_task=t1&from_tc=tc1#new:rec%201");
     expect(r).toMatchObject({ view: "new", recordingId: "rec 1" });
     expect(r.params.get("from_task")).toBe("t1");
@@ -135,7 +134,7 @@ describe("routeURL", () => {
     );
   });
 
-  it("writes Nuevo caso with only its own params", () => {
+  it("writes New case with only its own params", () => {
     expect(
       routeURL({ project: "p1", view: "new", params: { from_task: "t1", from_tc: "tc1", q: "x" } }),
     ).toBe("/tests/?project=p1&from_task=t1&from_tc=tc1#new");
@@ -155,14 +154,14 @@ describe("routeURL", () => {
 });
 
 describe("case hashes", () => {
-  it("match the format of lib/evidence-view.ts", () => {
-    for (const [key, run] of [
-      ["EV-14", ""],
-      ["EV 1", "r/2"],
-      ["ñ", "x"],
+  it("round-trip the case and the run", () => {
+    for (const [key, run, hash] of [
+      ["EV-14", "", "#case-EV-14"],
+      ["EV 1", "r/2", "#case-EV%201/r%2F2"],
+      ["ñ", "x", "#case-%C3%B1/x"],
     ]) {
-      expect(caseHash(key, run)).toBe(evCaseHash(key, run));
-      expect(parseCaseHash(caseHash(key, run))).toEqual(evParseCaseHash(evCaseHash(key, run)));
+      expect(caseHash(key, run)).toBe(hash);
+      expect(parseCaseHash(hash)).toEqual({ key, runId: run });
     }
     expect(parseCaseHash("#case-")).toBeNull();
     expect(parseCaseHash("#other")).toBeNull();

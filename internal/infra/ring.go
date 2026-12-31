@@ -1,6 +1,5 @@
 package infra
 
-// Not safe for concurrent use; the collector guards it.
 type ring[T any] struct {
 	buf  []T
 	next int

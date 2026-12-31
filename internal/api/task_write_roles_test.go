@@ -15,8 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/auth"
 )
 
-// The task screens choose which buttons to show from these roles; a change here must be mirrored in
-// the UI.
 var taskWriteRoles = map[string]auth.Role{
 	"POST /tasks":                                               auth.RoleDeveloper,
 	"POST /tasks/batch-move":                                    auth.RoleDeveloper,
@@ -71,12 +69,12 @@ var taskWriteRoles = map[string]auth.Role{
 	"POST /tasks/{id}/test-cases/access":                        auth.RoleDeveloper,
 	"PUT /tasks/{id}/criteria":                                  auth.RoleDeveloper,
 	"POST /tasks/{id}/criteria/approve":                         auth.RoleDeveloper,
+	"POST /tasks/{id}/learning/marks":                           auth.RoleDeveloper,
 	"PATCH /tasks/{id}/test-cases/{case}":                       auth.RoleDeveloper,
 	"DELETE /tasks/{id}/test-cases/{case}":                      auth.RoleDeveloper,
 	"POST /tasks/{id}/test-cases/{case}/runs":                   auth.RoleDeveloper,
-	// Developer lets a run key in; the handler holds a person to admin.
-	"PUT /tasks/{id}/deploy-watches":              auth.RoleDeveloper,
-	"DELETE /tasks/{id}/deploy-watches/{watchId}": auth.RoleDeveloper,
+	"PUT /tasks/{id}/deploy-watches":                            auth.RoleDeveloper,
+	"DELETE /tasks/{id}/deploy-watches/{watchId}":               auth.RoleDeveloper,
 }
 
 var taskWriteRoute = regexp.MustCompile(`HandleFunc\("((?:POST|PATCH|PUT|DELETE) /task(?:s|-attachments)(?:[/?][^"]*)?)",\s*rr\(auth\.(Role\w+)`)

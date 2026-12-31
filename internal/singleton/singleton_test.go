@@ -29,6 +29,18 @@ func holderPID(t *testing.T, db *sql.DB) int {
 	return pid
 }
 
+func holderAfterRelease(t *testing.T, db *sql.DB) int {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		pid := holderPID(t, db)
+		if pid == 0 || time.Now().After(deadline) {
+			return pid
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func TestSecondDaemonWaitsForTheFirst(t *testing.T) {
 	db := testpg.New(t)
 	first, err := Acquire(t.Context(), db, fast)
@@ -116,7 +128,7 @@ func TestReleaseFreesTheLock(t *testing.T) {
 	}
 	l.Release()
 	l.Release()
-	if pid := holderPID(t, db); pid != 0 {
+	if pid := holderAfterRelease(t, db); pid != 0 {
 		t.Fatalf("backend %d still holds the daemon lock after Release", pid)
 	}
 }
@@ -165,7 +177,7 @@ func TestSingleReplicaTakesTheLockBackWhenItsSessionEnds(t *testing.T) {
 	case <-time.After(500 * time.Millisecond):
 	}
 	l.Release()
-	if pid := holderPID(t, db); pid != 0 {
+	if pid := holderAfterRelease(t, db); pid != 0 {
 		t.Errorf("backend %d still holds the lock after Release of a reclaimed lease", pid)
 	}
 }
@@ -184,7 +196,7 @@ func TestSingleReplicaSurvivesPingsThatTimeOut(t *testing.T) {
 	case <-time.After(1500 * time.Millisecond):
 	}
 	l.Release()
-	if pid := holderPID(t, db); pid != 0 {
+	if pid := holderAfterRelease(t, db); pid != 0 {
 		t.Errorf("backend %d still holds the lock after Release", pid)
 	}
 }

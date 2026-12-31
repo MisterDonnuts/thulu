@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strconv"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	"github.com/MisterDonnuts/thulu/internal/audit"
@@ -306,13 +305,11 @@ func (s *Server) handleListAutomationRuns(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	limit := 50
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			limit = n
-		}
+	page, ok := pageFromQuery(w, r)
+	if !ok {
+		return
 	}
-	runs, err := s.auto.store.ListRuns(r.Context(), a.ID, s.automationReach(r), limit)
+	runs, next, err := s.auto.store.ListRuns(r.Context(), a.ID, s.automationReach(r), page)
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
@@ -322,6 +319,7 @@ func (s *Server) handleListAutomationRuns(w http.ResponseWriter, r *http.Request
 	for i := range runs {
 		runs[i].Localize(locale)
 	}
+	setNextCursor(w, next)
 	writeJSON(w, http.StatusOK, map[string]any{"runs": runs})
 }
 

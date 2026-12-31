@@ -1,0 +1,21 @@
+{
+  "errors": {
+    "unavailable": "las versiones de los motores no están disponibles en esta instancia",
+    "not_on_machine": "{engine} no está instalado en {runner}",
+    "runner_too_old": "el runner de {runner} no puede actualizar {engine} desde acá: actualizá thulu en esa máquina, o corré ahí `claude update`",
+    "runner_offline": "{runner} no está conectada: arrancá su runner (thulu runner run) y probá de nuevo"
+  },
+  "log": {
+    "settle_failed": "leer las actualizaciones de motores pedidas al runner {runner}"
+  },
+  "audit": {
+    "updated": "{engine} corre ahora la versión {version}",
+    "failed": "No se pudo instalar {engine} {version}; sigue la versión anterior",
+    "reset": "{engine} volvió a la versión que trae Thulu",
+    "machine": "Se pidió actualizar {engine} en el runner {runner}"
+  },
+  "labels": {
+    "operator_subject": "las versiones de los motores",
+    "operator_verb": "cambiar"
+  }
+}

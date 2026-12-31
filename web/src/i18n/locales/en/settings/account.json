@@ -4,7 +4,8 @@
     "email": "Email",
     "name": "Name",
     "workspace": "Workspace",
-    "signed_out": "Not authenticated — log in to manage your account."
+    "signed_out": "Not authenticated — log in to manage your account.",
+    "load_failed": "Could not read your profile."
   },
   "sessions": {
     "title": "Active sessions",
@@ -17,7 +18,8 @@
     "sign_out_failed": "Failed to sign out session",
     "signed_out_state": "Not authenticated — log in to manage your sessions.",
     "revoked_all": "Signed out of all other devices",
-    "revoke_all_failed": "Failed to sign out other devices"
+    "revoke_all_failed": "Failed to sign out other devices",
+    "load_failed": "Could not read your sessions."
   },
   "identity": {
     "signed_in": "Signed in as {email}.",

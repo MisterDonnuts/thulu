@@ -6,7 +6,7 @@ import {
   JOURNEY_MIN_W,
   journeyHTML,
   journeyModel,
-  journeySvgHTML,
+  journeyChartHTML,
   labelLines,
   spanText,
   type JourneyInput,
@@ -144,9 +144,9 @@ describe("journey model", () => {
     expect(empty.hops).toEqual([]);
     expect(empty.nodes.map((n) => n.visits)).toEqual([0, 0, 0, 0]);
     const box = document.createElement("div");
-    box.innerHTML = journeySvgHTML(empty);
-    expect(box.querySelectorAll(".node.unseen")).toHaveLength(4);
-    expect(box.querySelector(".node.now .nv")?.textContent).toBe("");
+    box.innerHTML = journeyChartHTML(empty);
+    expect(box.querySelectorAll(".path-node[data-unseen]")).toHaveLength(4);
+    expect(box.querySelector('.path-node[data-state="now"] .path-value')?.textContent).toBe("");
 
     const one = model(
       input({
@@ -165,24 +165,26 @@ describe("journey svg", () => {
   box.innerHTML = journeyHTML(input());
 
   it("draws a node per column with its visits and a halo on the current one", () => {
-    expect([...box.querySelectorAll(".node .nv")].map((n) => n.textContent)).toEqual([
+    expect([...box.querySelectorAll(".path-value")].map((n) => n.textContent)).toEqual([
       "1",
       "3",
       "1",
       "1",
     ]);
-    expect(box.querySelectorAll(".halo")).toHaveLength(1);
-    expect(box.querySelector(".node.now.waiting .nc")?.getAttribute("style")).toBe("--sc:#f2994a");
+    expect(box.querySelectorAll(".path-halo")).toHaveLength(1);
+    expect(box.querySelector('.path-node[data-state="now"] .path-dot')?.getAttribute("style")).toBe(
+      "--path-color:#f2994a",
+    );
   });
 
   it("draws forward arrows, the skip arc and the return arcs with their round labels", () => {
-    expect(box.querySelectorAll(".hop.fwd:not(.skip) line")).toHaveLength(2);
-    expect(box.querySelector(".hop.skip .cnt")?.textContent).toBe(
+    expect(box.querySelectorAll('[data-hop="forward"] line')).toHaveLength(2);
+    expect(box.querySelector('[data-hop="skip"] .path-count')?.textContent).toBe(
       t("lib.journey.skipped", { count: 1 }),
     );
-    expect(box.querySelector(".hop.back.agent .arc-lbl")?.textContent).toBe("R2");
-    expect(box.querySelector(".hop.back.person .arc-lbl")?.textContent).toBe("R3");
-    expect(box.querySelector(".hop.back.person title")?.textContent).toBe(
+    expect(box.querySelector('[data-hop="agent"] .path-pill-text')?.textContent).toBe("R2");
+    expect(box.querySelector('[data-hop="person"] .path-pill-text')?.textContent).toBe("R3");
+    expect(box.querySelector('[data-hop="person"] title')?.textContent).toBe(
       t("lib.journey.tip.back_person", { to: "Dev", count: 1 }),
     );
   });
@@ -194,17 +196,17 @@ describe("journey svg", () => {
     ];
     const b = document.createElement("div");
     b.innerHTML = journeyHTML(input({ visits: again, current: "qa" }));
-    expect(b.querySelector(".hop.fwd:not(.skip) .cnt")?.textContent).toBe("×2");
+    expect(b.querySelector('[data-hop="forward"] .path-count')?.textContent).toBe("×2");
   });
 
   it("explains each column in its tooltip and labels the chart", () => {
-    const dev = box.querySelectorAll(".node title")[1].textContent;
+    const dev = box.querySelectorAll(".path-node title")[1].textContent;
     expect(dev.split("\n")).toEqual([
       "Dev · dev-agent",
       t("lib.journey.tip.visited", { count: 3, time: spanText(70 * 60000) }),
     ]);
     expect(box.querySelector("svg")?.getAttribute("aria-label")).toBe(t("lib.journey.label"));
-    expect(box.querySelector(".ar-jl")).not.toBeNull();
+    expect(box.querySelector(".path-legend")).not.toBeNull();
   });
 
   it("drops colours that are not hex", () => {
@@ -212,7 +214,7 @@ describe("journey svg", () => {
     b.innerHTML = journeyHTML(
       input({ columns: [{ ...COLS[0], color: "red;x:y" }, ...COLS.slice(1)] }),
     );
-    expect(b.querySelector(".node .nc")?.hasAttribute("style")).toBe(false);
+    expect(b.querySelector(".path-dot")?.hasAttribute("style")).toBe(false);
   });
 });
 

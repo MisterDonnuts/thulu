@@ -37,12 +37,8 @@ func NewHandler(store *Store, decoder Decoder) *Handler {
 	return &Handler{store: store, decoder: decoder, buckets: map[string]*rateBucket{}}
 }
 
-// SDKs with OTEL_EXPORTER_OTLP_ENDPOINT=https://host/ingest append /v1/<kind> themselves; these
-// paths must match.
 var Kinds = []string{"traces", "metrics", "logs"}
 
-// Deliberately outside the normal API auth: these routes take an ingest token, and the API key gate
-// misbehaves on paths overlapping the SPA.
 func (h *Handler) Register(mux *http.ServeMux) {
 	for _, kind := range Kinds {
 		mux.HandleFunc("POST /ingest/v1/"+kind, h.serve(kind))
@@ -58,11 +54,7 @@ func (h *Handler) serve(kind string) http.HandlerFunc {
 		clientIP := middleware.ClientIP(r)
 		raw := bearerToken(r)
 
-		// Rate-limit on the raw token before lookup so forged tokens cannot each cost a database
-		// read.
 		if !h.allow(rateKey(raw, clientIP)) {
-			// 429 is the one distinct refusal: it is keyed before lookup, so it reveals nothing
-			// about the token's validity.
 			w.Header().Set("Retry-After", "60")
 			apperr.WriteJSON(w, r, http.StatusTooManyRequests, apperr.RateLimited("ingest.errors.rate_limited"))
 			return
@@ -70,8 +62,6 @@ func (h *Handler) serve(kind string) http.HandlerFunc {
 
 		res := h.store.Authenticate(r.Context(), raw, clientIP)
 		if !res.OK {
-			// Every rejection must answer identically; "IP not allowed" would tell a prober the
-			// token is valid. The reason goes to the audit view only.
 			deny(w)
 			return
 		}
@@ -84,7 +74,6 @@ func (h *Handler) serve(kind string) http.HandlerFunc {
 
 		if h.decoder != nil {
 			if err := h.decoder.Decode(res.EnvironmentID, kind, r.Header.Get("Content-Type"), body); err != nil {
-				// 503, not 4xx: OTLP clients retry 5xx and permanently drop data on 4xx.
 				logx.Warn(err, "ingest.log.decode_failed", "kind", kind, "env", logx.Safe(res.EnvironmentID))
 				apperr.WriteJSON(w, r, http.StatusServiceUnavailable, apperr.Unavailable("ingest.errors.process_failed"))
 				return
@@ -95,8 +84,6 @@ func (h *Handler) serve(kind string) http.HandlerFunc {
 	}
 }
 
-// Also used by instances with ingest disabled, so scanners cannot tell which deployments have the
-// feature.
 func Deny(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusForbidden)

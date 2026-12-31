@@ -1,0 +1,32 @@
+---
+import Icon from "./Icon.astro";
+import { thumbAttrs, thumbImageAttrs, thumbVideoAttrs, type ThumbSize } from "../lib/ui/thumb";
+
+interface Props {
+  src: string;
+  video?: boolean;
+  label: string;
+  href?: string;
+  title?: string;
+  size?: ThumbSize;
+  class?: string;
+  [key: string]: unknown;
+}
+const { src, video, label, href, title, size, class: cls, ...rest } = Astro.props;
+const Tag = href === undefined ? "button" : "a";
+---
+
+<Tag {...rest} {...thumbAttrs({ src, label, href, title, size, cls })}
+  >{
+    video ? (
+      <>
+        <video {...thumbVideoAttrs(src)} />
+        <span class="thumb-play" aria-hidden="true">
+          <Icon name="play" />
+        </span>
+      </>
+    ) : (
+      <img {...thumbImageAttrs(src)} />
+    )
+  }</Tag
+>

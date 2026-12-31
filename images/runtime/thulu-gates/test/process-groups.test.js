@@ -36,7 +36,6 @@ function reaper(t) {
       try {
         process.kill(pid, "SIGKILL");
       } catch {
-        // Already gone.
       }
     }
   });

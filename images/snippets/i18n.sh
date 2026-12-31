@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
-# Generated from internal/i18n/shell/locales: edit the catalog, not this file.
 
 # BEGIN i18n: written by `go test ./internal/i18n/shell -update` from
 # internal/i18n/shell/locales. Edit the catalog, then regenerate.
-#
-# msg KEY [NAME VALUE]... prints a message in the reader's language;
-# msg_en prints it in English, for logs and for text kept outside Thulu.
-# A count chooses between a message's plural forms.
-# The language is OCTOPUS_LOCALE, which the daemon passes to the container.
 _i18n_locale() {
   # shellcheck disable=SC2066 # one source here; the terminal variant loops over four
   for _i18n_v in "${OCTOPUS_LOCALE:-}"; do
@@ -22,6 +16,7 @@ _i18n_locale() {
 # shellcheck disable=SC2016 # literal text: a $ or ` in a message is for the reader to type
 _i18n_tmpl() {
   case $1 in
+  'en:agent.errors.adapter_no_engine_answer') _i18n_t='engine {engine} cannot answer as an executor: its adapter defines no engine_answer' ;;
   'en:agent.errors.adapter_no_engine_run') _i18n_t='adapter {path} did not define engine_run' ;;
   'en:agent.errors.agent_name_required') _i18n_t='AGENT_NAME env is required in kube mode' ;;
   'en:agent.errors.bundle_contents') _i18n_t='contents: {files}' ;;
@@ -31,13 +26,13 @@ _i18n_tmpl() {
   'en:agent.errors.bundle_no_identity') _i18n_t='run bundle carries no prompts/{stage}.md nor prompts/main.md — the agent has no identity' ;;
   'en:agent.errors.bundle_refusing') _i18n_t='The agent would run without its prompts, rules and skills — refusing to start.' ;;
   'en:agent.errors.bundle_unreadable') _i18n_t='run bundle is not a readable tar.gz (truncated download?)' ;;
-  'en:agent.errors.claude_install_busy') _i18n_t='waited {seconds} s for another container to finish installing Claude Code {version} in {dir}; giving up' ;;
-  'en:agent.errors.claude_install_failed') _i18n_t='could not install Claude Code {version} from the npm registry. This agent image installs it on first use, so it needs to reach registry.npmjs.org (or the registry in NPM_CONFIG_REGISTRY). Without network access, build the agent image with --build-arg CLAUDE_CODE_INSTALL=build (see "Claude Code in the agent images" in docs/enterprise-setup.md)' ;;
   'en:agent.errors.claude_no_auth') _i18n_t='claude-code has no credentials. Set up an LLM profile for the workspace in Settings (or, on your own daemon, OCTOPUS_ALLOW_HOST_LLM_CREDENTIAL=1 and ./setup-auth.sh)' ;;
   'en:agent.errors.claude_no_personal_login') _i18n_t='claude-code runs on a personal login, but its volume holds none. Connect your Claude account again in Settings → AI engines' ;;
   'en:agent.errors.codex_no_auth') _i18n_t='codex has no credentials (OPENAI_API_KEY). Set up a codex LLM profile for the workspace in Settings' ;;
   'en:agent.errors.empty_message') _i18n_t='empty message' ;;
   'en:agent.errors.engine_cli_missing') _i18n_t='engine {engine} selected but its CLI ({bin}) is not in this image — rebuild the agent images (make agent-images)' ;;
+  'en:agent.errors.engine_install_busy') _i18n_t='waited {seconds} s for another container to finish installing {engine} {version} in {dir}; giving up' ;;
+  'en:agent.errors.engine_install_failed') _i18n_t='could not install {engine} {version} from the npm registry. This agent image installs it on first use, so it needs to reach registry.npmjs.org (or the registry in NPM_CONFIG_REGISTRY). Without network access, build the agent image with --build-arg CLAUDE_CODE_INSTALL=build (see "Claude Code in the agent images" in docs/enterprise-setup.md)' ;;
   'en:agent.errors.engine_no_adapter') _i18n_t='engine '\''{engine}'\'' has no adapter at {path}' ;;
   'en:agent.errors.identity_token_write_failed') _i18n_t='could not write the identity token to {file}' ;;
   'en:agent.errors.no_gosu') _i18n_t='gosu is missing from the image; refusing to run the agent as root' ;;
@@ -71,14 +66,15 @@ _i18n_tmpl() {
   MCP args:  {args}' ;;
   'en:agent.log.chat_serving_execagent') _i18n_t='Serving chat turns via in-pod exec agent on {addr} (Kubernetes)…' ;;
   'en:agent.log.chat_waiting') _i18n_t='Waiting for chat turns via '\''docker exec -i ... /workspace/snippets/chat-turn.sh'\''…' ;;
-  'en:agent.log.claude_installed') _i18n_t='Claude Code {version} installed in {seconds} s' ;;
-  'en:agent.log.claude_installing') _i18n_t='Installing Claude Code {version} from the npm registry (first use; later runs reuse it)' ;;
   'en:agent.log.codex_no_mcp_remote') _i18n_t='mcp-remote is not in the image, so the SSE MCP servers are left out — rebuild (make agent-images)' ;;
   'en:agent.log.default') _i18n_t='default' ;;
   'en:agent.log.dns_needs_root') _i18n_t='OCTOPUS_FALLBACK_DNS needs a root start to edit resolv.conf; ignored' ;;
   'en:agent.log.dns_not_ip') _i18n_t='ignoring fallback DNS entry '\''{entry}'\'' (not an IP)' ;;
   'en:agent.log.docker_socket_denied') _i18n_t='could not grant node the docker socket'\''s group (gid {gid})' ;;
   'en:agent.log.docker_socket_joined') _i18n_t='Docker socket: node joined group {group} (gid {gid})' ;;
+  'en:agent.log.engine_installed') _i18n_t='{engine} {version} installed in {seconds} s' ;;
+  'en:agent.log.engine_installing') _i18n_t='Installing {engine} {version} from the npm registry (first use; later runs reuse it)' ;;
+  'en:agent.log.engine_version_fallback') _i18n_t='{engine} {version}, the version chosen in Settings → AI engines, could not be installed; running {pinned}, the one this image ships with' ;;
   'en:agent.log.feedback_upload_failed') _i18n_t='could not upload feedback.md — the auditor verdict will not be applied' ;;
   'en:agent.log.flags_upload_failed') _i18n_t='could not upload flags.yaml — the review gate will not see these findings' ;;
   'en:agent.log.hook_running') _i18n_t='running hook {project}/{stage}.sh (in parallel)' ;;
@@ -229,6 +225,7 @@ Read one when the instructions above point to it.' ;;
   'en:agent.prompts.skill_heading') _i18n_t='# Skill: {name}' ;;
   'en:agent.prompts.skill_scripts') _i18n_t='### Available scripts ({name})' ;;
   'en:agent.prompts.tool_heading') _i18n_t='## Tool: {name}' ;;
+  'es:agent.errors.adapter_no_engine_answer') _i18n_t='el motor {engine} no puede contestar como ejecutor: su adapter no define engine_answer' ;;
   'es:agent.errors.adapter_no_engine_run') _i18n_t='el adapter {path} no definió engine_run' ;;
   'es:agent.errors.agent_name_required') _i18n_t='la variable AGENT_NAME es obligatoria en modo kube' ;;
   'es:agent.errors.bundle_contents') _i18n_t='contenido: {files}' ;;
@@ -238,13 +235,13 @@ Read one when the instructions above point to it.' ;;
   'es:agent.errors.bundle_no_identity') _i18n_t='el bundle de la corrida no trae prompts/{stage}.md ni prompts/main.md — el agente no tiene identidad' ;;
   'es:agent.errors.bundle_refusing') _i18n_t='El agente correría sin sus prompts, reglas y skills — no arranca.' ;;
   'es:agent.errors.bundle_unreadable') _i18n_t='el bundle de la corrida no es un tar.gz legible (¿descarga cortada?)' ;;
-  'es:agent.errors.claude_install_busy') _i18n_t='esperé {seconds} s a que otro contenedor terminara de instalar Claude Code {version} en {dir}; me rindo' ;;
-  'es:agent.errors.claude_install_failed') _i18n_t='no se pudo instalar Claude Code {version} desde el registro de npm. Esta imagen de agente lo instala la primera vez que se usa, así que necesita llegar a registry.npmjs.org (o al registro de NPM_CONFIG_REGISTRY). Sin acceso a la red, construí la imagen del agente con --build-arg CLAUDE_CODE_INSTALL=build (ver "Claude Code in the agent images" en docs/enterprise-setup.md)' ;;
   'es:agent.errors.claude_no_auth') _i18n_t='claude-code sin autenticación. Configurá un perfil LLM para el workspace en Settings (o, en un daemon propio, OCTOPUS_ALLOW_HOST_LLM_CREDENTIAL=1 y ./setup-auth.sh)' ;;
   'es:agent.errors.claude_no_personal_login') _i18n_t='claude-code corre con una sesión personal, pero su volumen no tiene ninguna. Volvé a conectar tu cuenta de Claude en Settings → Motores de IA' ;;
   'es:agent.errors.codex_no_auth') _i18n_t='codex sin autenticación (OPENAI_API_KEY). Configurá un perfil LLM de codex para el workspace en Settings' ;;
   'es:agent.errors.empty_message') _i18n_t='mensaje vacío' ;;
   'es:agent.errors.engine_cli_missing') _i18n_t='se eligió el engine {engine} pero su CLI ({bin}) no está en esta imagen — reconstruí las imágenes de agentes (make agent-images)' ;;
+  'es:agent.errors.engine_install_busy') _i18n_t='esperé {seconds} s a que otro contenedor terminara de instalar {engine} {version} en {dir}; me rindo' ;;
+  'es:agent.errors.engine_install_failed') _i18n_t='no se pudo instalar {engine} {version} desde el registro de npm. Esta imagen de agente lo instala la primera vez que se usa, así que necesita llegar a registry.npmjs.org (o al registro de NPM_CONFIG_REGISTRY). Sin acceso a la red, construí la imagen del agente con --build-arg CLAUDE_CODE_INSTALL=build (ver "Claude Code in the agent images" en docs/enterprise-setup.md)' ;;
   'es:agent.errors.engine_no_adapter') _i18n_t='engine '\''{engine}'\'' sin adapter en {path}' ;;
   'es:agent.errors.identity_token_write_failed') _i18n_t='no pude escribir el token de identidad en {file}' ;;
   'es:agent.errors.no_gosu') _i18n_t='falta gosu en la imagen; no se corre el agente como root' ;;
@@ -278,14 +275,15 @@ Read one when the instructions above point to it.' ;;
   Args MCP:  {args}' ;;
   'es:agent.log.chat_serving_execagent') _i18n_t='Atendiendo turnos de chat con el exec agent del pod en {addr} (Kubernetes)…' ;;
   'es:agent.log.chat_waiting') _i18n_t='Esperando turnos de chat por '\''docker exec -i ... /workspace/snippets/chat-turn.sh'\''…' ;;
-  'es:agent.log.claude_installed') _i18n_t='Claude Code {version} instalado en {seconds} s' ;;
-  'es:agent.log.claude_installing') _i18n_t='Instalando Claude Code {version} desde el registro de npm (primer uso; las corridas siguientes lo reutilizan)' ;;
   'es:agent.log.codex_no_mcp_remote') _i18n_t='mcp-remote no está en la imagen, así que quedan afuera los servidores MCP por SSE — reconstruila (make agent-images)' ;;
   'es:agent.log.default') _i18n_t='por defecto' ;;
   'es:agent.log.dns_needs_root') _i18n_t='OCTOPUS_FALLBACK_DNS necesita arrancar como root para editar resolv.conf; se ignora' ;;
   'es:agent.log.dns_not_ip') _i18n_t='se ignora la entrada de DNS de respaldo '\''{entry}'\'' (no es una IP)' ;;
   'es:agent.log.docker_socket_denied') _i18n_t='no se pudo dar a node el grupo del socket de Docker (gid {gid})' ;;
   'es:agent.log.docker_socket_joined') _i18n_t='Socket de Docker: node se sumó al grupo {group} (gid {gid})' ;;
+  'es:agent.log.engine_installed') _i18n_t='{engine} {version} instalado en {seconds} s' ;;
+  'es:agent.log.engine_installing') _i18n_t='Instalando {engine} {version} desde el registro de npm (primer uso; las corridas siguientes lo reutilizan)' ;;
+  'es:agent.log.engine_version_fallback') _i18n_t='no se pudo instalar {engine} {version}, la versión elegida en Configuración → Motores de IA; corre {pinned}, la que trae esta imagen' ;;
   'es:agent.log.feedback_upload_failed') _i18n_t='no se pudo subir feedback.md — el veredicto del auditor no se va a aplicar' ;;
   'es:agent.log.flags_upload_failed') _i18n_t='no se pudo subir flags.yaml — el gate de revisión no va a ver estos hallazgos' ;;
   'es:agent.log.hook_running') _i18n_t='ejecutando hook {project}/{stage}.sh (paralelo)' ;;

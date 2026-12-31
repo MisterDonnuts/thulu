@@ -1,5 +1,3 @@
-// Keep in sync with Drawer.astro and styles/primitives/drawer.css.
-
 import { t } from "../../i18n";
 import { attrsHTML, esc, type Attrs } from "./dom";
 import { buttonHTML, type IconButtonOptions } from "./button";
@@ -27,20 +25,36 @@ export interface DrawerLook {
   side?: DrawerSide;
   size?: DrawerSize;
   modal?: boolean;
+  compact?: boolean;
   cls?: string;
 }
 
 export function drawerClasses(look: DrawerLook = {}): string {
-  const { side = "right", size, modal = true, cls } = look;
+  const { side = "right", size, modal = true, compact, cls } = look;
   if (!SIDES.has(side)) throw new Error(`drawer: no side "${side}"`); // i18n-ignore a programming error
   if (size !== undefined && !SIZES.has(size)) throw new Error(`drawer: no size "${size}"`); // i18n-ignore a programming error
   if (side === "bottom" && size !== undefined) {
     throw new Error("drawer: a bottom sheet has no size"); // i18n-ignore a programming error
   }
   const width = side === "bottom" ? undefined : `drawer-${size ?? "md"}`;
-  return ["drawer", `drawer-${side}`, width, !modal && "drawer-docked", cls]
+  return [
+    "drawer",
+    `drawer-${side}`,
+    width,
+    !modal && "drawer-docked",
+    compact && "drawer-compact",
+    cls,
+  ]
     .filter(Boolean)
     .join(" ");
+}
+
+export function setDrawerCompact(drawer: Element, on: boolean): void {
+  drawer.classList.toggle("drawer-compact", on);
+}
+
+export function isDrawerCompact(drawer: Element): boolean {
+  return drawer.classList.contains("drawer-compact");
 }
 
 export function drawerOverlayClasses(side: DrawerSide = "right"): string {
@@ -60,7 +74,6 @@ export function drawerIds(id: string, titleId?: string): { title: string; sub: s
   return { title: titleId ?? `${id}-title`, sub: `${id}-sub` };
 }
 
-// data-modal-close is the hook bindDrawer (lib/drawer.ts) wires for modal and docked drawers.
 export function drawerCloseButton(): IconButtonOptions {
   return {
     iconOnly: true,
@@ -97,9 +110,21 @@ export function checkResizable(side: DrawerSide, resizable: boolean | undefined)
   }
 }
 
+export function drawerTitleAttrs(placeholder?: string): Attrs {
+  if (placeholder === undefined) return { class: "drawer-title" };
+  return {
+    class: "drawer-title drawer-title-edit",
+    contenteditable: "plaintext-only",
+    spellcheck: "false",
+    "data-placeholder": placeholder,
+  };
+}
+
 export interface DrawerHeadOptions {
   title: string;
   titleId: string;
+  titleAction?: boolean;
+  titlePlaceholder?: string;
   titleAttrs?: Attrs;
   sub?: string;
   subHTML?: string;
@@ -119,7 +144,9 @@ export function drawerHeadHTML(o: DrawerHeadOptions): string {
     subInner !== undefined
       ? `<p class="drawer-sub"${attrsHTML({ id: o.subId })}>${subInner}</p>`
       : "";
-  const h2 = `<h2 class="drawer-title" id="${esc(o.titleId)}"${attrsHTML(o.titleAttrs)}>${esc(o.title)}</h2>`;
+  const h2 = o.titleAction
+    ? `<h2 class="drawer-title"><button type="button" class="drawer-title-action" id="${esc(o.titleId)}"${attrsHTML(o.titleAttrs)}>${esc(o.title)}</button></h2>`
+    : `<h2${attrsHTML(drawerTitleAttrs(o.titlePlaceholder))} id="${esc(o.titleId)}"${attrsHTML(o.titleAttrs)}>${esc(o.title)}</h2>`;
   const heading = `<div class="drawer-heading">${eyebrow}${h2}${sub}</div>`;
   const actions = o.actionsHTML ? `<div class="drawer-actions">${o.actionsHTML}</div>` : "";
   const close = (o.closable ?? true) ? buttonHTML(drawerCloseButton()) : "";
@@ -130,6 +157,7 @@ export interface DrawerOptions extends DrawerLook {
   id: string;
   title: string;
   titleId?: string;
+  titlePlaceholder?: string;
   titleAttrs?: Attrs;
   sub?: string;
   closable?: boolean;
@@ -154,7 +182,7 @@ export function drawerHTML(o: DrawerOptions): string {
   const ids = drawerIds(o.id, o.titleId);
   const box: Attrs = {
     id: modal ? undefined : o.id,
-    class: drawerClasses({ side, size: o.size, modal, cls: o.cls }),
+    class: drawerClasses({ side, size: o.size, modal, compact: o.compact, cls: o.cls }),
     role: "dialog",
     "aria-modal": modal ? "true" : undefined,
     "aria-labelledby": ids.title,
@@ -166,6 +194,7 @@ export function drawerHTML(o: DrawerOptions): string {
   const head = drawerHeadHTML({
     title: o.title,
     titleId: ids.title,
+    titlePlaceholder: o.titlePlaceholder,
     titleAttrs: o.titleAttrs,
     sub: o.sub,
     subId: o.sub !== undefined ? ids.sub : undefined,

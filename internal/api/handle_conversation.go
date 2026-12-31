@@ -78,7 +78,6 @@ func liveRun(current string, runs []usage.Session) string {
 }
 
 func runItem(sess *usage.Session, live bool) conversationItem {
-	// Prefer AgentType: Agent is the container name (e.g. developer-mention-<task>-<hash>-<epoch>).
 	it := conversationItem{
 		Kind: "run", At: sess.StartedAt, RunID: sess.ID,
 		Agent: sess.AgentType, Stage: sess.Stage,

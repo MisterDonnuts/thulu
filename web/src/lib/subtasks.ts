@@ -1,11 +1,12 @@
 import { t } from "../i18n";
 import {
   esc,
-  icoSvg,
+  glyphHTML,
+  noteHTML,
   progressBarHTML,
   progressHTML,
-  statusGlyph,
   type Attrs,
+  type GlyphTone,
   type ProgressSegment,
   type ProgressSize,
 } from "./ui";
@@ -57,6 +58,16 @@ const STATE_ICON: Record<SubtaskState, string> = {
   active: "i-circle-half",
 };
 
+const STATE_TONE: Record<SubtaskState, GlyphTone> = {
+  done: "ok",
+  running: "info",
+  question: "warn",
+  failed: "danger",
+  blocked: "warn",
+  todo: "quiet",
+  active: "info",
+};
+
 const STATE_LABEL: Record<SubtaskState, string> = {
   done: "lib.subtasks.state.done",
   running: "lib.subtasks.state.running",
@@ -79,7 +90,7 @@ export function subtaskRowName(title: string, stateLabel: string, stageLabel: st
 
 export function subtaskStateIconHTML(s: SubtaskState): string {
   const icon = STATE_ICON[s];
-  return `<span class="st-icon st-${s}" aria-hidden="true">${statusGlyph(icon, "info")}</span>`;
+  return glyphHTML({ icon, live: !icon, tone: STATE_TONE[s] });
 }
 
 export interface SubtaskProgress {
@@ -180,11 +191,10 @@ export interface WaitsLine {
 export function waitsLineHTML(state: SubtaskState, w: WaitsLine): string {
   const out: string[] = [];
   if (state === "blocked") {
-    if (w.blockers.length === 0)
-      out.push(`<span class="st-wait">${esc(t("lib.subtasks.waits_unknown"))}</span>`);
+    if (w.blockers.length === 0) out.push(`<span>${esc(t("lib.subtasks.waits_unknown"))}</span>`);
     else
       out.push(
-        `<span class="st-wait">${icoSvg("lock")}${esc(
+        `<span class="st-wait">${glyphHTML({ icon: "lock", tone: "warn", size: "sm" })}${esc(
           w.blockers.length === 1
             ? t("lib.subtasks.waits_for", { title: w.blockers[0] })
             : t("lib.subtasks.waits_for_more", {
@@ -194,14 +204,22 @@ export function waitsLineHTML(state: SubtaskState, w: WaitsLine): string {
         )}</span>`,
       );
   } else if (state === "todo" && w.ready) {
-    out.push(`<span class="st-ready">${esc(t("lib.subtasks.ready"))}</span>`);
+    out.push(
+      noteHTML({
+        tag: "span",
+        size: "xs",
+        tone: "ok",
+        strong: true,
+        text: t("lib.subtasks.ready"),
+      }),
+    );
   }
   if (state !== "done" && w.soft.length > 0) {
     const text =
       w.soft.length === 1
         ? t("lib.subtasks.after", { title: w.soft[0] })
         : t("lib.subtasks.after_more", { title: w.soft[0], count: w.soft.length - 1 });
-    out.push(`<span class="st-after">${esc(text)}</span>`);
+    out.push(`<span>${esc(text)}</span>`);
   }
   return out.join("");
 }

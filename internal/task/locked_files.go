@@ -127,7 +127,6 @@ func (s *Store) ImportLockedFile(ctx context.Context, f LockedFile) error {
 	return s.putLockedFile(ctx, f, `DO NOTHING`)
 }
 
-// onConflict is one of the two constant clauses above; values travel as bind arguments.
 func (s *Store) putLockedFile(ctx context.Context, f LockedFile, onConflict string) error {
 	if f.TaskID == "" || f.ProjectID == "" || f.Path == "" {
 		return apperr.Invalid("task.errors.locked_file_ids")

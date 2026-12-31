@@ -73,6 +73,7 @@ const (
 	KindRunnerTokenCreated EventKind = "runner.token_created"
 	KindRunnerRegistered   EventKind = "runner.registered"
 	KindRunnerRevoked      EventKind = "runner.revoked"
+	KindRunnerEngineUpdate EventKind = "runner.engine_update"
 
 	KindCredentialCreated       EventKind = "credential.created"        //nolint:gosec // G101: event name
 	KindCredentialUpdated       EventKind = "credential.updated"        //nolint:gosec // G101: event name
@@ -80,6 +81,17 @@ const (
 	KindCredentialGrantsChanged EventKind = "credential.grants_changed" //nolint:gosec // G101: event name
 	KindCredentialToolsChanged  EventKind = "credential.tools_changed"  //nolint:gosec // G101: event name
 	KindCredentialStateChanged  EventKind = "credential.state_changed"  //nolint:gosec // G101: event name
+
+	KindTestAccountCreated EventKind = "test_account.created"
+	KindTestAccountUpdated EventKind = "test_account.updated"
+	KindTestAccountDeleted EventKind = "test_account.deleted"
+
+	KindJevSettingsUpdated EventKind = "jev.settings_updated"
+	KindJevSettingsDeleted EventKind = "jev.settings_deleted"
+
+	KindLearningSettingsUpdated  EventKind = "learning.settings_updated"
+	KindLearningProposalApproved EventKind = "learning.proposal_approved"
+	KindLearningProposalRejected EventKind = "learning.proposal_rejected"
 
 	KindLLMProfileCreated EventKind = "llm_profile.created"
 	KindLLMProfileUpdated EventKind = "llm_profile.updated"
@@ -99,6 +111,8 @@ const (
 	KindChatActionConfirmed   EventKind = "chat.action_confirmed"
 	KindChatActionCanceled    EventKind = "chat.action_canceled"
 	KindChatDelegationPolicy  EventKind = "chat.delegation_policy_changed"
+	KindAssistantSettings     EventKind = "assistant.settings_changed"
+	KindAssistantGoal         EventKind = "assistant.goal_changed"
 	KindChatGithubGrant       EventKind = "chat.github_granted"
 
 	KindEngineLoginConnected    EventKind = "engine_login.connected"
@@ -137,7 +151,6 @@ type Store struct {
 
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
-// Never change: the name keys the migration history, so another one would rerun every migration.
 const MigrationComponent = "audit"
 
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
@@ -167,8 +180,6 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 			CREATE INDEX IF NOT EXISTS idx_audit_created_id ON audit_log(created_at, id);
 			CREATE INDEX IF NOT EXISTS idx_audit_workspace_created_id ON audit_log(workspace_id, created_at, id);`},
 
-		// seq orders the hash chain: created_at is truncated to the second and ids are random. Rows
-		// without hashes predate the chain, which starts after them.
 		{ID: 3, SQL: `
 			ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS actor_type  TEXT NOT NULL DEFAULT '';
 			ALTER TABLE audit_log ADD COLUMN IF NOT EXISTS actor_label TEXT NOT NULL DEFAULT '';
@@ -198,7 +209,6 @@ func NewStore(db *sql.DB) (*Store, error) {
 
 func (s *Store) DB() *sql.DB { return s.db }
 
-// The row hash covers created_at in this format; it must match what the column returns on read.
 const auditTimeFormat = "2006-01-02 15:04:05"
 
 func (s *Store) Log(e Entry) {
@@ -208,7 +218,6 @@ func (s *Store) Log(e Entry) {
 	if e.CreatedAt.IsZero() {
 		e.CreatedAt = time.Now().UTC()
 	}
-	// Truncate to the column's precision so the stored row and its hash agree.
 	e.CreatedAt = e.CreatedAt.UTC().Truncate(time.Second)
 
 	meta, err := json.Marshal(e.Metadata)
@@ -220,8 +229,6 @@ func (s *Store) Log(e Entry) {
 	s.sink.write(e)
 }
 
-// The advisory lock serializes appends across every daemon sharing the database, so two inserts
-// never read the same predecessor and fork the chain.
 func (s *Store) insertChained(e *Entry, meta string) error {
 	ctx := context.Background()
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -366,8 +373,6 @@ func buildAuditQuery(opts ListOptions) (string, []any) {
 	return q, args
 }
 
-// The id tie-break is required: created_at is truncated to the second and one call can append many
-// rows within it, so pages would skip entries.
 const auditOrder = " ORDER BY created_at DESC, id DESC"
 
 func (s *Store) List(opts ListOptions) ([]Entry, error) {
@@ -503,8 +508,6 @@ func (s *Store) PurgeOlderThan(cutoff time.Time) (int64, error) {
 	return n, nil
 }
 
-// Trusted-proxy-aware: a forged X-Forwarded-For must not plant arbitrary strings in the audit
-// trail.
 func clientIP(r *http.Request) string {
 	return middleware.ClientIP(r)
 }

@@ -2,9 +2,6 @@
   "title": "Configuración",
   "subtitle": "Webhooks, registro de auditoría, acceso a la API y salud del sistema.",
   "document_title": "{section} — Configuración — Thulu",
-  "buttons": {
-    "make_default": "Hacer predeterminado"
-  },
   "labels": {
     "role": "Rol"
   },

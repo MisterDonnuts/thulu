@@ -12,14 +12,13 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/api"
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	"github.com/MisterDonnuts/thulu/internal/edition"
+	"github.com/MisterDonnuts/thulu/internal/engineversion"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 	"github.com/MisterDonnuts/thulu/internal/infra"
 	"github.com/MisterDonnuts/thulu/internal/kubert"
 	"github.com/MisterDonnuts/thulu/internal/sandbox"
 )
 
-// Asked for without kubernetes in the license, the daemon refuses to start: running the agents in
-// Docker instead would put them somewhere the operator did not choose.
 func buildKubeRuntime() (*kubert.Runtime, error) {
 	if !kubeRuntimeRequested() {
 		return nil, nil
@@ -36,8 +35,6 @@ func buildKubeRuntime() (*kubert.Runtime, error) {
 	if err != nil {
 		return nil, apperr.Wrap(err, "daemon.errors.build_kube_runtime")
 	}
-	// Before the first launch: netguard needs the node addresses to refuse them for webhooks and
-	// automations.
 	rt.RefreshNodeAddrs(context.Background())
 	if host, herr := os.Hostname(); herr == nil {
 		rt.CheckOwnPodSelector(context.Background(), host)
@@ -77,8 +74,19 @@ func kubeInfraSource(kubeRT *kubert.Runtime) *infra.KubeSource {
 	}
 }
 
-// The daemon holds the singleton lease by now, so only one replica ever starts a build.
-func startImageBuild(ctx context.Context, kubeRT *kubert.Runtime) { kubeRT.StartImageBuild(ctx) }
+func startImageBuild(ctx context.Context, kubeRT *kubert.Runtime, versions map[string]string) {
+	kubeRT.StartImageBuild(ctx, versions)
+}
+
+type kubeEngines struct{ rt *kubert.Runtime }
+
+func (k kubeEngines) Install(ctx context.Context, name string, versions map[string]string, _ string) error {
+	return k.rt.InstallEngine(ctx, name, versions)
+}
+
+func kubeEngineInstaller(kubeRT *kubert.Runtime) (engineversion.Installer, func(map[string]string)) {
+	return kubeEngines{rt: kubeRT}, kubeRT.UseEngineVersions
+}
 
 func startRoomWatch(ctx context.Context, kubeRT *kubert.Runtime, srv *api.Server) {
 	d := srv.Dispatcher()

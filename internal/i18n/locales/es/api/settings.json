@@ -2,6 +2,7 @@
   "errors": {
     "not_found": "no existe",
     "unknown_setting": "no existe el ajuste: {setting}",
+    "base_versions_shape": "base_versions lleva la versión de cada ajuste que leíste, como texto",
     "priorities_shape": "sandbox.priorities tiene que ser un mapa {stage: int}",
     "sandbox_max_positive": "sandbox.max tiene que ser un entero positivo",
     "non_negative_int": "{setting} tiene que ser un entero no negativo",

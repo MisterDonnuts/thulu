@@ -6,6 +6,7 @@
     "read_config": "read the runner config {path}",
     "write_config": "write the runner config {path}",
     "git": "git {args}: {output}",
+    "base_branch_missing": "the branch {branch} does not exist in {repo}, neither on origin nor on this machine",
     "bad_ref": "the daemon sent a branch git does not accept: {ref}",
     "worktree": "create the worktree {path}",
     "run_dir": "prepare the run directory {path}",
@@ -69,7 +70,7 @@
     "track_save": "write the run's process record {path}",
     "run_cli": "run {command}",
     "record_read": "read the run record {path}",
-    "memory_limit": "run went over its memory limit ({limit}): {command} used {used}, the whole run {total}",
+    "memory_limit": "run went over its memory limit ({limit}): {command} used {used}, the whole run {total}. By program: {programs}",
     "memory_limit_kernel": "run went over its memory limit ({limit}): the kernel stopped one of its processes for it, so the runner stopped the whole run",
     "machine_low_memory": "the machine had {available} available, under its floor of {floor}, so the runner stopped this run, the largest on it ({used})",
     "memory_probe": "read the machine's available memory",
@@ -87,7 +88,8 @@
     "machine_low_disk": "the disk had {free} free, under its floor of {floor}, so the runner stopped this run along with every other run on the machine: with the disk full no run can write its commit or its log",
     "disk_probe": "read the free disk at {path}",
     "diff_snapshot_too_big": "even the list of changed files is over {max} bytes",
-    "diff_snapshot_pack": "pack the changes for Thulu"
+    "diff_snapshot_pack": "pack the changes for Thulu",
+    "engine_update_unsupported": "this runner cannot update {engine}: update it by hand on this machine"
   },
   "log": {
     "job_started": "run {job}: task {task}, stage {stage}, agent {agent}",
@@ -178,7 +180,9 @@
     "disk_probe_failed": "could not read the free disk, so the runner takes runs without checking it",
     "build_cache_pruned_during": "run {job}: removed the build cache {path} ({size}) while the run ran, over build_cache_max_mb ({max} MB)",
     "admission_paused_disk": "not taking runs: {free} of disk free, below the {min} minimum",
-    "admission_resumed_disk": "taking runs again: the disk has room"
+    "admission_resumed_disk": "taking runs again: the disk has room",
+    "engine_update_started": "updating {engine}, asked for from the daemon",
+    "engine_update_finished": "update of {engine}: {state} {detail}"
   },
   "warnings": {
     "checkout_changed": "The checkout at {path} changed while the agent ran (its HEAD or its files). If nobody worked in it, check what the agent did there.",

@@ -23,8 +23,6 @@ func (s *Server) handleSubmitStageVerdict(w http.ResponseWriter, r *http.Request
 		writeErrKey(w, r, http.StatusForbidden, "api.tasks.errors.stage_verdict_agent_only")
 		return
 	}
-	// The key's run must be the stage's current run: a verdict for an older run or another stage's
-	// run would decide a run it did not see.
 	scope := auth.APIKeyRunScope(r.Context())
 	if scope.TaskID != t.ID || scope.Stage != string(t.Stage) ||
 		!task.IsStageInstanceFor(t.CurrentInstance, t.ID, scope.Stage) ||

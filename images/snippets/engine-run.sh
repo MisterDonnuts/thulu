@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Adapter contract for engines/<engine>.sh; its Go half is in docs/engines.md and
-# internal/engine/conformance_test.go checks both.
 
 : "${OCTOPUS_ROOT:=/workspace}"
 
@@ -32,10 +30,32 @@ if [ -n "${ENGINE_BIN:-}" ] && ! command -v "$ENGINE_BIN" >/dev/null 2>&1; then
   exit 3
 fi
 
-# The daemon reads the octopus.token_optimizer log line; token-optimizer-hook.js reads the failures
-# file. The worker host never writes to stdout/stderr, so it cannot hold the engine's pipes open.
 _TOKOPT_HOST_DIR=""
 _TOKOPT_HOST_PID=""
+
+_EXECUTOR_HOST_PID=""
+_EXECUTOR_HOST_LOG=""
+
+_executor_host_start() {
+  _EXECUTOR_HOST_LOG=$(mktemp "${TMPDIR:-/tmp}/octopus-executor.XXXXXX") || return 0
+  trap _hosts_stop EXIT
+  node "$(dirname "${BASH_SOURCE[0]}")/executor-host.js" "$$" </dev/null >/dev/null 2>"$_EXECUTOR_HOST_LOG" &
+  _EXECUTOR_HOST_PID=$!
+}
+
+_executor_host_stop() {
+  [ -n "$_EXECUTOR_HOST_PID" ] || return 0
+  kill "$_EXECUTOR_HOST_PID" 2>/dev/null || true
+  wait "$_EXECUTOR_HOST_PID" 2>/dev/null || true
+  [ -s "$_EXECUTOR_HOST_LOG" ] && cat "$_EXECUTOR_HOST_LOG" >&2
+  rm -f "$_EXECUTOR_HOST_LOG"
+  _EXECUTOR_HOST_PID=""
+}
+
+_hosts_stop() {
+  _tokopt_host_stop
+  _executor_host_stop
+}
 
 _tokopt_host_stop() {
   [ -n "$_TOKOPT_HOST_DIR" ] || return 0
@@ -55,7 +75,7 @@ _tokopt_host_start() {
   chmod 700 "$dir"
   sock="$dir/worker.sock"
   _TOKOPT_HOST_DIR="$dir"
-  trap _tokopt_host_stop EXIT
+  trap _hosts_stop EXIT
   node "$(dirname "${BASH_SOURCE[0]}")/token-optimizer-worker-host.js" "$sock" "$$" \
     </dev/null >/dev/null 2>"$dir/host.log" &
   _TOKOPT_HOST_PID=$!
@@ -94,8 +114,9 @@ suggest | enforce)
   unset OCTOPUS_TOKEN_OPTIMIZER OCTOPUS_TOKEN_OPTIMIZER_THRESHOLD_BYTES
   ;;
 esac
-# The worker's token stays with the host: the engine and the agent's tools must never see it.
 unset OCTOPUS_TOKEN_OPTIMIZER_WORKER_OAUTH_TOKEN
 
-# Not exec'd: the EXIT trap stops the worker host once the engine is done.
+[ "${OCTOPUS_EXECUTOR:-}" = cli ] && _executor_host_start
+unset OCTOPUS_EXECUTOR OCTOPUS_EXECUTOR_OAUTH_TOKEN
+
 engine_run

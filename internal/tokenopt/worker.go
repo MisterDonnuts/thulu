@@ -95,21 +95,15 @@ func ValidKind(kind string) error {
 	return apperr.Invalid("tokenopt.errors.invalid_kind", "kind", kind)
 }
 
-// Built by the API layer with the LLM gateway's rules (upstream, credential header, internal
-// hosts); keep them in step.
 type Target struct {
-	Provider   string
-	BaseURL    string
-	Credential string
-	Bearer     bool
-	Headers    map[string]string
-	// Lets the upstream resolve to an internal address; only for upstreams the operator vouched
-	// for.
+	Provider     string
+	BaseURL      string
+	Credential   string
+	Bearer       bool
+	Headers      map[string]string
 	AllowPrivate bool
 }
 
-// The daemon's Sender must go through the LLM gateway's guarded transport, which refuses internal
-// addresses unless allowPrivate.
 type Sender func(ctx context.Context, req *http.Request, allowPrivate bool) (*http.Response, error)
 
 type Answer struct {
@@ -127,7 +121,23 @@ type Worker struct {
 	Timeout time.Duration
 }
 
+type Prompt struct {
+	System, User string
+	Image        *Image
+	MaxOut       int
+	Temperature  *float64
+}
+
+type Image struct {
+	MediaType, Base64 string
+}
+
 func (w Worker) Call(ctx context.Context, t Target, model string, req Request) (Answer, error) {
+	temp := temperature
+	return w.Ask(ctx, t, model, Prompt{System: Instructions(), User: UserMessage(req), MaxOut: MaxOutputTokens, Temperature: &temp})
+}
+
+func (w Worker) Ask(ctx context.Context, t Target, model string, prompt Prompt) (Answer, error) {
 	timeout := w.Timeout
 	if timeout <= 0 {
 		timeout = Timeout
@@ -135,7 +145,7 @@ func (w Worker) Call(ctx context.Context, t Target, model string, req Request) (
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	body, url, err := buildBody(t, model, req)
+	body, url, err := buildBody(t, model, prompt)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -154,8 +164,9 @@ func (w Worker) Call(ctx context.Context, t Target, model string, req Request) (
 		return Answer{}, sendError(ctx, err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return Answer{}, apperr.Unavailable("tokenopt.errors.upstream_status",
-			"status", resp.StatusCode, "message", providerMessage(raw))
+		msg := providerMessage(raw)
+		return Answer{}, &UpstreamError{Status: resp.StatusCode, Message: msg,
+			err: apperr.Unavailable("tokenopt.errors.upstream_status", "status", resp.StatusCode, "message", msg)}
 	}
 	ans, err := parseAnswer(t.Provider, raw)
 	if err != nil {
@@ -169,6 +180,15 @@ func (w Worker) Call(ctx context.Context, t Target, model string, req Request) (
 	return ans, nil
 }
 
+type UpstreamError struct {
+	Status  int
+	Message string
+	err     error
+}
+
+func (e *UpstreamError) Error() string { return e.err.Error() }
+func (e *UpstreamError) Unwrap() error { return e.err }
+
 func sendError(ctx context.Context, err error) error {
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) {
 		return ErrTimeout
@@ -176,9 +196,7 @@ func sendError(ctx context.Context, err error) error {
 	return apperr.WrapKind(apperr.KindUnavailable, err, "tokenopt.errors.upstream_unreachable")
 }
 
-func buildBody(t Target, model string, req Request) ([]byte, string, error) {
-	maxOut := MaxOutputTokens
-	system, user := Instructions(), UserMessage(req)
+func buildBody(t Target, model string, prompt Prompt) ([]byte, string, error) {
 	base := strings.TrimRight(t.BaseURL, "/")
 	var payload map[string]any
 	var url string
@@ -186,31 +204,33 @@ func buildBody(t Target, model string, req Request) ([]byte, string, error) {
 	case ProviderAnthropic:
 		url = base + "/v1/messages"
 		payload = map[string]any{
-			"model":       model,
-			"max_tokens":  maxOut,
-			"temperature": temperature,
-			"system":      system,
-			"messages":    []map[string]string{{"role": "user", "content": user}},
+			"model":      model,
+			"max_tokens": prompt.MaxOut,
+			"system":     prompt.System,
+			"messages":   []map[string]any{{"role": "user", "content": anthropicContent(prompt)}},
+		}
+		if prompt.Temperature != nil {
+			payload["temperature"] = *prompt.Temperature
 		}
 	case ProviderOpenAI, ProviderOpenAICompatible:
 		url = base + "/chat/completions"
 		payload = map[string]any{
 			"model": model,
-			"messages": []map[string]string{
-				{"role": "system", "content": system},
-				{"role": "user", "content": user},
+			"messages": []map[string]any{
+				{"role": "system", "content": prompt.System},
+				{"role": "user", "content": openAIContent(prompt)},
 			},
 		}
 		if t.Provider == ProviderOpenAI {
-			// OpenAI's newer models refuse max_tokens and need max_completion_tokens; its reasoning
-			// models refuse any temperature but 1.
-			payload["max_completion_tokens"] = maxOut
-			if !openAIReasoningModel(model) {
-				payload["temperature"] = temperature
+			payload["max_completion_tokens"] = prompt.MaxOut
+			if prompt.Temperature != nil && !openAIReasoningModel(model) {
+				payload["temperature"] = *prompt.Temperature
 			}
 		} else {
-			payload["max_tokens"] = maxOut
-			payload["temperature"] = temperature
+			payload["max_tokens"] = prompt.MaxOut
+			if prompt.Temperature != nil {
+				payload["temperature"] = *prompt.Temperature
+			}
 		}
 	default:
 		return nil, "", apperr.Wrap(ErrProviderUnsupported, "tokenopt.errors.provider_named", "provider", t.Provider)
@@ -220,6 +240,26 @@ func buildBody(t Target, model string, req Request) ([]byte, string, error) {
 		return nil, "", apperr.Wrap(err, "tokenopt.errors.encode_request")
 	}
 	return body, url, nil
+}
+
+func anthropicContent(p Prompt) any {
+	if p.Image == nil {
+		return p.User
+	}
+	return []map[string]any{
+		{"type": "image", "source": map[string]string{"type": "base64", "media_type": p.Image.MediaType, "data": p.Image.Base64}},
+		{"type": "text", "text": p.User},
+	}
+}
+
+func openAIContent(p Prompt) any {
+	if p.Image == nil {
+		return p.User
+	}
+	return []map[string]any{
+		{"type": "image_url", "image_url": map[string]string{"url": "data:" + p.Image.MediaType + ";base64," + p.Image.Base64}},
+		{"type": "text", "text": p.User},
+	}
 }
 
 func openAIReasoningModel(model string) bool {
@@ -307,7 +347,6 @@ func parseAnswer(provider string, raw []byte) (Answer, error) {
 	return ans, nil
 }
 
-// Safe to surface: the provider's error.message describes the request, never echoes it.
 func providerMessage(raw []byte) string {
 	var m struct {
 		Error struct {

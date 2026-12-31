@@ -108,7 +108,6 @@ func printRunnerStatus(out io.Writer, st service.Status, log string) {
 		fmt.Fprintln(out, i18n.Text("cli.runner_service.status_none"))
 		return
 	case !st.Installed:
-		// launchd keeps an agent whose plist was deleted until logout.
 		fmt.Fprintln(out, i18n.Text("cli.runner_service.status_orphan", "file", st.File))
 		return
 	case st.Running:

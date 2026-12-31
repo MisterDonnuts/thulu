@@ -39,7 +39,7 @@ describe("GET /live with a real browser", { skip }, () => {
     assert.equal(live.status, 200);
     assert.ok(live.comments.includes("connected") || (await live.waitFor((e) => e.event === "hello")));
     const hello = await live.waitFor((e) => e.event === "hello");
-    assert.equal(hello.data.version, "2.3.0");
+    assert.equal(hello.data.version, "2.4.0");
     assert.deepEqual((await live.waitFor((e) => e.event === "session")).data, { state: "waiting" });
     id = sessionIdOf(await call(client, "browser_new_session", { viewport_width: 640, viewport_height: 400 }));
     const attached = await live.waitFor((e) => e.event === "session" && e.data.state === "attached");
@@ -122,5 +122,36 @@ describe("GET /live with a real browser", { skip }, () => {
     const h = await health();
     assert.equal(h.screencasts, 0);
     assert.equal(h.live, 0);
+  });
+});
+
+describe("GET /live while the agent replays a take", { skip }, () => {
+  test("the stream shows the replay and then the agent's browser again", async () => {
+    const site = await startSite();
+    const srv = await startServer({ LIVE_MAX_FPS: "4" });
+    const client = await connect(srv.base, KEY);
+    const id = sessionIdOf(await call(client, "browser_new_session", { viewport_width: 640, viewport_height: 400 }));
+    const live = await openLive(srv.base, KEY);
+    const other = await openLive(srv.base, "oct_someone_else");
+    try {
+      await live.waitFor((e) => e.event === "session" && e.data.session_id === id);
+      await call(client, "evidence_render", { take: { version: 1, title: "Settings", base_url: site.origin,
+        viewport: { width: 640, height: 400 }, steps: [{ kind: "goto", url: "/", label: "Open home" },
+          { kind: "click", target: "#go", label: "Open settings" }] } });
+      const started = await live.waitFor((e) => e.event === "film" && e.data.state === "started");
+      assert.equal(started.data.total, 2);
+      const step = await live.waitFor((e) => e.event === "film_step" && e.data.index === 2);
+      assert.equal(step.data.label, "Open settings");
+      const at = live.events.indexOf(started);
+      assert.ok(live.events.slice(at).some((e) => e.event === "frame"));
+      await live.waitFor((e) => e.event === "session" && e.data.session_id === id && live.events.indexOf(e) > at);
+      assert.deepEqual(other.events.filter((e) => ["film", "frame"].includes(e.event)), []);
+    } finally {
+      live.close();
+      other.close();
+      await client.close();
+      srv.child.kill("SIGKILL");
+      site.close();
+    }
   });
 });

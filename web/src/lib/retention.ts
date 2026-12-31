@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { fmtDate } from "./time";
-import { esc } from "./ui";
+import { esc, inputHTML } from "./ui";
 
 export interface RetentionSetting {
   key: string;
@@ -115,8 +115,23 @@ export function diskLow(v: RetentionView): boolean {
 
 function rowHTML(s: RetentionSetting, label: string, unit: string): string {
   const id = `ret-${s.key.replace(/[^a-z0-9]/gi, "-")}`;
-  const max = s.key === DISK_FLOOR_KEY ? ' max="100"' : "";
-  return `<div class="ret-row"><label for="${esc(id)}">${esc(label)}</label><span class="ret-field"><input id="${esc(id)}" class="ret-input" type="number" min="0"${max} step="1" inputmode="numeric" value="${s.value}" data-key="${esc(s.key)}" data-default="${s.default}" data-value="${s.value}" aria-describedby="${esc(id)}-error" /> <span class="muted">${esc(unit)}</span></span><span class="muted ret-default">${esc(s.key === DISK_FLOOR_KEY ? t("lib.retention.default", { value: s.default > 0 ? `${s.default}%` : t("lib.retention.disk.off_short") }) : defaultText(s))}</span><span id="${esc(id)}-error" class="field-error ret-row-error" hidden></span></div>`;
+  const input = inputHTML({
+    type: "number",
+    cls: "ret-input",
+    attrs: {
+      id,
+      min: 0,
+      max: s.key === DISK_FLOOR_KEY ? 100 : undefined,
+      step: 1,
+      inputmode: "numeric",
+      value: s.value,
+      "data-key": s.key,
+      "data-default": s.default,
+      "data-value": s.value,
+      "aria-describedby": `${id}-error`,
+    },
+  });
+  return `<div class="ret-row"><label for="${esc(id)}">${esc(label)}</label><span class="ret-field">${input} <span class="muted">${esc(unit)}</span></span><span class="note ret-default">${esc(s.key === DISK_FLOOR_KEY ? t("lib.retention.default", { value: s.default > 0 ? `${s.default}%` : t("lib.retention.disk.off_short") }) : defaultText(s))}</span><span id="${esc(id)}-error" class="field-error ret-row-error" hidden></span></div>`;
 }
 
 export function retentionRowsHTML(v: RetentionView): string {

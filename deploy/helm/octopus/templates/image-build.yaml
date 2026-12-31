@@ -1,10 +1,3 @@
-{{- /*
-BuildKit needs seccomp and AppArmor unconfined, so this namespace is PSA
-privileged; admission-policy.yaml holds every Job the daemon writes here to one shape.
-Port 5001 serves the registry read-only without auth because registry:2's
-pull-through can only log in to token upstreams; `registry-mirror` caches it on
-each node's 127.0.0.1:<hostPort>, which containerd pulls over plain HTTP.
-*/ -}}
 {{- if include "octopus.imageBuild.enabled" . -}}
 {{- $ib := .Values.agentRuntime.imageBuild -}}
 {{- $ns := include "octopus.imageBuild.namespace" . -}}
@@ -69,7 +62,6 @@ subjects:
 {{- $htpasswd := "" -}}
 {{- if and $old $old.data -}}
 {{- $pass = index $old.data "password" | b64dec -}}
-{{- /* The htpasswd was made for the stored user, so it stays. */ -}}
 {{- with index $old.data "username" }}{{ $user = b64dec . }}{{ end -}}
 {{- $htpasswd = index $old.data "htpasswd" | b64dec -}}
 {{- else -}}
@@ -102,8 +94,7 @@ type: kubernetes.io/dockerconfigjson
 data:
   .dockerconfigjson: {{ dict "auths" (dict $host (dict "username" $user "password" $pass "auth" (printf "%s:%s" $user $pass | b64enc))) | toJson | b64enc }}
 ---
-# A file, not REGISTRY_STORAGE_MAINTENANCE_READONLY: registry:2 ignores a map given through the
-# environment and would take pushes on this unauthenticated port.
+# Must be a file: registry:2 ignores the readonly env var and would take pushes on this unauthenticated port.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -203,8 +194,6 @@ spec:
               value: thulu-agent-images
             - name: REGISTRY_AUTH_HTPASSWD_PATH
               value: /auth/htpasswd
-            # Lets an operator delete old images and run garbage-collect in this
-            # container.
             - name: REGISTRY_STORAGE_DELETE_ENABLED
               value: "true"
           ports:
@@ -280,7 +269,6 @@ spec:
         app.kubernetes.io/name: agent-image-registry-mirror
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
-      # 127.0.0.1 of the node, where containerd looks for localhost:<hostPort>.
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       automountServiceAccountToken: false
@@ -294,8 +282,6 @@ spec:
         fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
-      # The proxy dials the registry once at start and exits if it is not up yet: on a fresh
-      # install that is a crash loop with growing back-off.
       initContainers:
         - name: wait-for-registry
           image: {{ $ib.localRegistry.image | quote }}

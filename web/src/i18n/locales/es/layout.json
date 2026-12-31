@@ -50,5 +50,10 @@
       "one": "Hay una actualización disponible que corrige {count} aviso de seguridad.",
       "other": "Hay una actualización disponible que corrige {count} avisos de seguridad."
     }
+  },
+  "not_found": {
+    "title": "Página no encontrada",
+    "body": "No hay nada en esta dirección. El enlace puede ser viejo o estar mal escrito.",
+    "home": "Ir al inicio"
   }
 }

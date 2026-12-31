@@ -10,8 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/listpage"
 )
 
-// SetMergeSHA reads and writes the map inside one transaction: the webhooks of a two-repo task can
-// land together, and a plain Update of the whole map would drop one of them.
 func (s *Store) SetMergeSHA(ctx context.Context, id, projectID, sha string) (t *Task, changed bool, err error) {
 	if projectID == "" || sha == "" {
 		return nil, false, apperr.Invalid("task.errors.merge_sha_fields")
@@ -40,7 +38,6 @@ func (s *Store) SetMergeSHA(ctx context.Context, id, projectID, sha string) (t *
 	for i, c := range cols {
 		set[i] = c + "=?"
 	}
-	// set holds only the constant column names from assignments; values travel as bind arguments.
 	if _, err = tx.ExecContext(ctx, s.rb(`UPDATE tasks SET `+strings.Join(set, ", ")+` WHERE id=?`), append(args, id)...); err != nil {
 		return nil, false, err
 	}
@@ -51,8 +48,6 @@ func (s *Store) SetMergeSHA(ctx context.Context, id, projectID, sha string) (t *
 	return t, true, nil
 }
 
-// Only workspaceID's tasks: pr_urls is written by agents, so a URL on another tenant's card proves
-// nothing.
 func (s *Store) FindByPRURL(ctx context.Context, workspaceID, url string) (*Task, error) {
 	if workspaceID == "" || url == "" {
 		return nil, nil

@@ -25,8 +25,6 @@ type Prompter struct {
 
 	NonInteractive bool
 
-	// Once input ends every prompt returns its default, so a step that refuses it must stop instead
-	// of re-asking forever.
 	inputClosed bool
 
 	readSecret func(prompt string) (string, error)
@@ -57,8 +55,6 @@ func NewTestPrompter(in io.Reader, out io.Writer) *Prompter {
 	return p
 }
 
-// Without a TTY, reuse p.in: a second buffered reader on the same pipe would swallow the scripted
-// answers.
 func (p *Prompter) secretFromTTY(prompt string) (string, error) {
 	fmt.Fprint(p.out, prompt)
 	fd := int(os.Stdin.Fd())
@@ -344,7 +340,6 @@ func applyChecklistAnswer(answer string, checked []bool) bool {
 	return true
 }
 
-// Never nil: nil means the step was never asked (see Config.MCPServers).
 func checkedValues(opts []Option, checked []bool) []string {
 	out := []string{}
 	for i, o := range opts {
@@ -371,7 +366,6 @@ func parseIndexes(answer string, n int) ([]int, bool) {
 	return out, true
 }
 
-// Redacts a URL's password so a DSN default or answer never lands in the scrollback.
 func shown(v string) string {
 	u, err := url.Parse(v)
 	if err != nil || u.User == nil {

@@ -18,7 +18,7 @@ export interface MdEditorOpts {
   ta: HTMLTextAreaElement;
   saveBtn: HTMLButtonElement;
   stateEl?: HTMLElement;
-  backBtn: HTMLElement;
+  backBtn?: HTMLElement;
   isCreate: boolean;
   saveLabel?: string;
   getOriginal: () => string;
@@ -27,7 +27,7 @@ export interface MdEditorOpts {
   onSaveError: (err: unknown) => void;
   onSaved: (text: string) => void | Promise<void>;
   discardMessage: string;
-  onBack: () => Promise<void>;
+  onBack?: () => Promise<void>;
 }
 
 export function wireMdEditor(o: MdEditorOpts): void {
@@ -65,13 +65,13 @@ export function wireMdEditor(o: MdEditorOpts): void {
       if (!o.saveBtn.disabled) o.saveBtn.click();
     }
   });
-  o.backBtn.addEventListener("click", () => {
+  o.backBtn?.addEventListener("click", () => {
     void (async () => {
       if (o.ta.value !== o.getOriginal()) {
         const ok = await confirmDiscard(o.discardMessage);
         if (!ok) return;
       }
-      await o.onBack();
+      await o.onBack?.();
     })();
   });
 }

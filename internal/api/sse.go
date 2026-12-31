@@ -30,8 +30,6 @@ func writeSSELine(w io.Writer, line string) bool {
 	return err == nil
 }
 
-// The heartbeat writes from its own goroutine; without the mutex frames interleave and the client
-// cannot parse them.
 type sseConn struct {
 	mu      sync.Mutex
 	w       http.ResponseWriter

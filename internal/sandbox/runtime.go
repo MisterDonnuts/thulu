@@ -13,8 +13,6 @@ type Runtime interface {
 	Remove(ctx context.Context, containerID string) error
 }
 
-// The Kubernetes worktree claim is also mounted by the task's agent pods, so it survives Remove; only
-// Release drops it, never an idle eviction.
 type StorageReleaser interface {
 	ReleaseStorage(ctx context.Context, taskID string) error
 }

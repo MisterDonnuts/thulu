@@ -25,13 +25,10 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Must match the sandbox execagent and the EXPOSE in images/kube-agent/Dockerfile.
 const chatExecPort = 8587
 
 const chatPodStartTimeout = 120 * time.Second
 
-// Turns go over HTTP to the in-pod exec agent, not pods/exec: the daemon's ClusterRole withholds
-// that verb.
 type kubeBackend struct {
 	rt         *kuberuntime.Runtime
 	httpc      *http.Client
@@ -39,15 +36,17 @@ type kubeBackend struct {
 
 	mu     sync.Mutex
 	tokens map[string]string
+
+	roomWait, roomRetry time.Duration
+	launchPod           func(context.Context, kuberuntime.LaunchSpec) (string, error)
 }
 
 func newKubeBackend(rt *kuberuntime.Runtime, gitBaseURL string) *kubeBackend {
 	return &kubeBackend{
 		rt:         rt,
 		gitBaseURL: strings.TrimRight(gitBaseURL, "/"),
-		// Must outlast a full LLM turn; matches the sandbox client.
-		httpc:  &http.Client{Timeout: 15 * time.Minute},
-		tokens: map[string]string{},
+		httpc:      &http.Client{Timeout: 15 * time.Minute},
+		tokens:     map[string]string{},
 	}
 }
 
@@ -71,13 +70,11 @@ func (b *kubeBackend) Create(ctx context.Context, spec CreateSpec) (string, erro
 	if err != nil {
 		return "", err
 	}
-	// The exec agent refuses to start without OCTOPUS_EXEC_TOKEN, and its presence makes the chat
-	// entrypoint run the agent instead of parking (images/entrypoint-base.sh chat mode).
 	env := spec.Env
 	env["OCTOPUS_EXEC_TOKEN"] = token
 	env["OCTOPUS_EXEC_ADDR"] = fmt.Sprintf(":%d", chatExecPort)
 
-	podName, err := b.rt.LaunchPod(ctx, kuberuntime.LaunchSpec{
+	podName, err := b.launchWithRoom(ctx, c.ID, kuberuntime.LaunchSpec{
 		WorkspaceID: workspaceID,
 		TaskID:      c.ID,
 		Stage:       spec.Stage,
@@ -96,7 +93,6 @@ func (b *kubeBackend) Create(ctx context.Context, spec CreateSpec) (string, erro
 	if err != nil {
 		return "", err
 	}
-	// Store the token before anything can try a turn.
 	b.mu.Lock()
 	b.tokens[podName] = token
 	b.mu.Unlock()
@@ -113,6 +109,42 @@ func (b *kubeBackend) Create(ctx context.Context, spec CreateSpec) (string, erro
 }
 
 const chatPodDeadlineSeconds = 24 * 60 * 60
+
+const (
+	chatRoomWait  = 3 * time.Minute
+	chatRoomRetry = 10 * time.Second
+)
+
+func (b *kubeBackend) launchWithRoom(ctx context.Context, chatID string, spec kuberuntime.LaunchSpec) (string, error) {
+	wait, retry := b.roomWait, b.roomRetry
+	if wait == 0 {
+		wait, retry = chatRoomWait, chatRoomRetry
+	}
+	deadline := time.Now().Add(wait)
+	logged := false
+	for {
+		name, err := b.launch(ctx, spec)
+		if err == nil || !kuberuntime.IsQuotaFull(err) || time.Now().Add(retry).After(deadline) {
+			return name, err
+		}
+		if !logged {
+			log.Printf("[chat] %s", i18n.Log("chatruntime.log.kube_quota_wait", "chat", chatID, "err", apperr.Text(err)))
+			logged = true
+		}
+		select {
+		case <-ctx.Done():
+			return "", err
+		case <-time.After(retry):
+		}
+	}
+}
+
+func (b *kubeBackend) launch(ctx context.Context, spec kuberuntime.LaunchSpec) (string, error) {
+	if b.launchPod != nil {
+		return b.launchPod(ctx, spec)
+	}
+	return b.rt.LaunchPod(ctx, spec)
+}
 
 func (b *kubeBackend) codeMounts(c *chat.Chat, code map[string]types.CodeView, env map[string]string) []kuberuntime.WorktreeMount {
 	if b.gitBaseURL == "" || c.TaskID == "" || env[runKeyEnv] == "" || len(code) == 0 {
@@ -145,15 +177,11 @@ func (b *kubeBackend) Exec(ctx context.Context, spec ExecSpec) (ExecOutput, erro
 	token := b.tokens[spec.ContainerID]
 	b.mu.Unlock()
 	if token == "" {
-		// Tokens live only in memory; after a daemon restart the pod cannot be driven, so recreate
-		// it.
 		b.teardown(ctx, spec.ContainerID, ns)
 		return ExecOutput{}, errChatPodNeedsRecreate
 	}
 
 	url := chatExecURL(spec.ContainerID, ns)
-	// The exec agent kills the turn's process group only on timeout or cancel; background processes
-	// carry the marker and die after the turn, however it ended.
 	marker := newTurnMarker()
 	env := kvSliceToMap(spec.Env)
 	env[envChatTurn] = marker
@@ -186,8 +214,6 @@ func chatExecURL(podName, ns string) string {
 	return fmt.Sprintf("http://%s.%s.svc:%d", podName, ns, chatExecPort)
 }
 
-// Exec tokens live only in memory, so a pod this daemon holds no token for cannot be driven or
-// reaped: it goes now. It reports whether the pod stays.
 func (b *kubeBackend) SweepStaleTurns(ctx context.Context, podName string) bool {
 	ns, err := b.rt.FindPodNamespace(ctx, podName)
 	if err != nil || ns == "" {
@@ -265,8 +291,6 @@ func (b *kubeBackend) ListManaged(ctx context.Context) ([]string, error) {
 }
 
 func (b *kubeBackend) teardown(ctx context.Context, podName, ns string) {
-	// Owner-reference GC would remove it, but an explicit delete frees the name at once for a
-	// recreate.
 	if err := b.rt.DeleteService(ctx, podName, ns); err != nil {
 		log.Printf("[chat] %s", i18n.Log("chatruntime.log.delete_exec_service_failed", "ns", ns, "pod", podName, "err", err))
 	}

@@ -68,6 +68,7 @@ type ExitedTaskAgent struct {
 }
 
 type Dispatcher struct {
+	bootedAt time.Time
 	store    *Store
 	launcher AgentLauncher
 	projects *project.Store
@@ -83,6 +84,7 @@ type Dispatcher struct {
 
 	convSlots      *agentSlots
 	personalLogins PersonalLogins
+	engineVersions func() map[string]string
 	mentions       *mentionLane
 	chatMentions   ChatMentionRunner
 	agentComments  AgentCommentHook
@@ -92,6 +94,8 @@ type Dispatcher struct {
 	llmAudit     LLMResolveAudit
 	llmRefusal   LLMProfileRefusal
 	tokenOpt     TokenOptimizerWorker
+	executorEnv  ExecutorEnv
+	launchGate   LaunchGate
 	llm          llmRouting
 
 	agentBaseURL string
@@ -116,6 +120,7 @@ type Dispatcher struct {
 
 	room         *roomLine
 	fence        launchFence
+	code         codeLocks
 	queueMinutes func() int
 	slotWaits    sync.Map
 	stoppedBy    sync.Map
@@ -139,8 +144,6 @@ type BranchPusher func(ctx context.Context, t *Task, projectID string) (bool, er
 
 const branchPushTimeout = 15 * time.Minute
 
-// host.docker.internal works on Docker Desktop and Colima; on Linux with network_mode: host it
-// resolves to the host gateway.
 const defaultAgentBaseURL = "http://host.docker.internal:8585"
 
 func (d *Dispatcher) WithTaskKeys(m KeyMinter) *Dispatcher {
@@ -184,6 +187,7 @@ func NewDispatcher(store *Store, launcher AgentLauncher, projects *project.Store
 		boards:       stagepkg.StaticBoards(),
 		agentBaseURL: defaultAgentBaseURL,
 		mcpFwd:       mcp.NewForwarder(),
+		bootedAt:     time.Now(),
 	}
 }
 
@@ -201,8 +205,6 @@ func (d *Dispatcher) WithBoards(b stagepkg.Boards) *Dispatcher {
 	return d
 }
 
-// Ask every flow question through stagesFor: tasks on different boards, or of different types,
-// disagree on what a stage means.
 func (d *Dispatcher) stagesFor(t *Task) stagepkg.Registry {
 	if t == nil {
 		return d.boards.Board(d.boards.DefaultBoardID())
@@ -350,6 +352,9 @@ func (d *Dispatcher) launchAssignedAgent(ctx context.Context, t *Task) {
 	if len(agentType.ValidStages) > 0 && !agentType.SupportsStage(t.Stage) {
 		d.stageWithoutAgent(ctx, t, agentName, CauseAgentInvalid, NoteOf("task.comments.agent_invalid_for_stage",
 			"agent", agentName, "stage", stageName, "valid", d.stageNames(t, agentType.ValidStages)))
+		return
+	}
+	if d.launchGate != nil && d.launchGate(ctx, t, agentType) {
 		return
 	}
 
@@ -520,14 +525,18 @@ func (d *Dispatcher) notifyDependentsUnblocked(ctx context.Context, doneTaskID s
 }
 
 func (d *Dispatcher) setStatus(ctx context.Context, taskID string, status RunStatus) {
+	if updated := d.writeStatus(ctx, taskID, status); updated != nil && d.onStatus != nil {
+		d.onStatus(updated, status)
+	}
+}
+
+func (d *Dispatcher) writeStatus(ctx context.Context, taskID string, status RunStatus) *Task {
 	updated, err := d.store.Update(ctx, taskID, Patch{Status: &status})
 	if err != nil {
 		log.Printf("[task] %s", i18n.Log("task.log.set_status_failed", "task", taskID, "status", status, "err", err))
-		return
+		return nil
 	}
-	if d.onStatus != nil {
-		d.onStatus(updated, status)
-	}
+	return updated
 }
 
 func (d *Dispatcher) WithDoneHook(fn func(t *Task)) *Dispatcher {
@@ -557,8 +566,6 @@ func (d *Dispatcher) systemComment(ctx context.Context, taskID string, n Note) {
 	}
 }
 
-// Call before stopping the run so its exit reads as stopped, not failed. In memory only: a stop
-// across a daemon restart reads as a failure.
 func (d *Dispatcher) MarkStopped(runID, who string) {
 	if runID != "" {
 		d.stoppedBy.Store(runID, who)

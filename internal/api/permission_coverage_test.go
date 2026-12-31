@@ -73,7 +73,9 @@ func TestPermissionVerbs(t *testing.T) {
 		{"POST", "/evidence/recordings/r1/save", auth.PermTasksWrite},
 		{"DELETE", "/evidence/recordings/r1", auth.PermTasksWrite},
 		{"PUT", "/evidence/recording/take", auth.PermRunsWrite},
+		{"PUT", "/evidence/recordings/r1/executor", auth.PermTasksWrite},
 		{"GET", "/chats/c1/browser/live", auth.PermRunsRead},
+		{"POST", "/chats/c1/browser/answer", auth.PermRunsWrite},
 		{"GET", "/brand-new-thing", ""},
 	}
 	for _, c := range cases {

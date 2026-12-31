@@ -1,0 +1,27 @@
+---
+import { paneBarA11y, paneBarClasses, type PaneBarEdge } from "../lib/ui/pane-bar";
+
+interface Props {
+  edge?: PaneBarEdge;
+  label?: string;
+  title?: string;
+  text?: string;
+  class?: string;
+  [key: string]: unknown;
+}
+const { edge, label, title, text, class: cls, ...rest } = Astro.props;
+---
+
+<div class={paneBarClasses(edge, cls)} {...paneBarA11y(label)} {...rest}>
+  <slot name="lead" />
+  {title && <strong class="pane-bar-title">{title}</strong>}
+  {text && <span class="pane-bar-text">{text}</span>}
+  <slot />
+  {
+    Astro.slots.has("end") && (
+      <div class="pane-bar-end">
+        <slot name="end" />
+      </div>
+    )
+  }
+</div>

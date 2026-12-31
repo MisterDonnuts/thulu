@@ -79,8 +79,6 @@ func (c *Catalog) fingerprint() string {
 	return string(b)
 }
 
-// A new slice or map field on AgentType or its Auditor must be copied here, or callers mutate the
-// cache.
 func cloneAgentTypes(in []AgentType) []AgentType {
 	out := make([]AgentType, len(in))
 	copy(out, in)

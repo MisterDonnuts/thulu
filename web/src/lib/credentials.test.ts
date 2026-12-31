@@ -5,7 +5,6 @@ import {
   checkTone,
   connectableServers,
   credentialColumns,
-  decisionColumns,
   fieldInputs,
   groupTools,
   helpHTML,
@@ -209,7 +208,7 @@ describe("fieldInputs", () => {
     const html = fieldInputs(kind, "f-");
     expect(html).toContain('<label class="field-label" for="f-token">Token</label>');
     expect(html).toContain(
-      '<input type="password" autocomplete="off" id="f-token" placeholder="ghp_…" spellcheck="false" aria-describedby="f-token-help">',
+      '<input autocomplete="off" id="f-token" placeholder="ghp_…" spellcheck="false" aria-describedby="f-token-help" type="password">',
     );
     expect(html).toContain(
       '<p class="field-help" id="f-token-help">Scope <code class="code-inline">repo</code>.</p>',
@@ -220,7 +219,7 @@ describe("fieldInputs", () => {
     const html = fieldInputs(kind, "r-");
     expect(html).toContain('for="r-note">Note <span class="field-optional">');
     expect(html).toContain(
-      '<textarea class="mono" rows="4" id="r-note" placeholder="" spellcheck="false">',
+      '<textarea spellcheck="false" id="r-note" placeholder="" rows="4" class="mono">',
     );
     expect(html.match(/class="field"/g)).toHaveLength(2);
   });
@@ -271,7 +270,6 @@ describe("reachableByGitHub", () => {
 describe("credential tables", () => {
   it("give every table its own column count, the actions header hidden", () => {
     expect(credentialColumns()).toHaveLength(6);
-    expect(decisionColumns()).toHaveLength(6);
     expect(installColumns()).toHaveLength(4);
     for (const cols of [credentialColumns(), installColumns()])
       expect(cols[cols.length - 1].hideLabel).toBe(true);
@@ -279,17 +277,6 @@ describe("credential tables", () => {
 
   it("name the re-check cell, the hook a phone uses to leave it out", () => {
     expect(credentialColumns()[5].cls).toBe("cred-check");
-  });
-
-  it("shrinks only the decision's time and verdict, leaving the ids room", () => {
-    expect(decisionColumns().map((c) => c.width)).toEqual([
-      "shrink",
-      "shrink",
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
   });
 });
 

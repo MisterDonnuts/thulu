@@ -1,15 +1,14 @@
 ---
-// Fonts are bundled and served by the daemon: a font CDN would leak viewers' IPs and fails on
-// air-gapped networks.
 import "@fontsource-variable/inter";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import { ClientRouter } from "astro:transitions";
 import Avatar from "../components/Avatar.astro";
 import Badge from "../components/Badge.astro";
+import Brand from "../components/Brand.astro";
 import Button from "../components/Button.astro";
-import ChatDrawer from "../components/ChatDrawer.astro";
-import CommandPalette from "../components/CommandPalette.astro";
+import ChatDrawer from "../features/ChatDrawer.astro";
+import CommandPalette from "../features/CommandPalette.astro";
 import Count from "../components/Count.astro";
 import Dot from "../components/Dot.astro";
 import Icon from "../components/Icon.astro";
@@ -17,10 +16,11 @@ import IconSprite from "../components/IconSprite.astro";
 import Kbd from "../components/Kbd.astro";
 import KbdHelp from "../components/KbdHelp.astro";
 import Menu from "../components/Menu.astro";
+import Note from "../components/Note.astro";
 import Segmented from "../components/Segmented.astro";
-import Sidebar from "../components/Sidebar.astro";
+import Sidebar from "../features/Sidebar.astro";
 import ToastStack from "../components/ToastStack.astro";
-import WorkspaceCreate from "../components/WorkspaceCreate.astro";
+import WorkspaceCreate from "../features/WorkspaceCreate.astro";
 import { locale, t } from "../i18n";
 import { MOD_KEY } from "../lib/shortcuts";
 
@@ -57,8 +57,6 @@ const THEME_OPTIONS = [
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="color-scheme" content="light dark" />
 
-    <!-- Must run before first paint and before any module script. Files under public/, not inline,
-         so the CSP needs no 'unsafe-inline'. -->
     <script is:inline src="/boot/theme.js"></script>
     <script is:inline src="/boot/fetch-credentials.js"></script>
     <script is:inline src="/boot/sidebar-state.js"></script>
@@ -66,116 +64,17 @@ const THEME_OPTIONS = [
     <title>{t("layout.page_title", { page: title })}</title>
     <ClientRouter />
     <style is:global>
-      /* Layers because Astro may emit a page's CSS before the layout's: a layered rule loses to an
-         unlayered one whatever the order, so pages' is:global styles and scoped component styles
-         win over these. */
       @layer octopus.tokens, octopus.base, octopus.primitives, octopus.page;
       @import "../styles/tokens.css" layer(octopus.tokens);
       @import "../styles/base.css" layer(octopus.base);
       @import "../styles/primitives.css" layer(octopus.primitives);
       @import "../styles/page.css" layer(octopus.page);
 
-      .header {
-        position: sticky;
-        top: 0;
-        z-index: var(--z-sticky);
-        display: flex;
-        align-items: center;
-        gap: var(--s-3);
-        padding: var(--s-2) var(--s-4);
-        min-height: var(--header-h);
-        background: var(--color-surface-glass);
-        border-bottom: 1px solid var(--line);
-        backdrop-filter: blur(14px) saturate(140%);
-      }
-
-      .header-brand {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--s-3);
-        color: var(--fg);
-        text-decoration: none;
-        font-size: var(--t-md);
-        font-weight: 600;
-        letter-spacing: var(--tracking-tight);
-      }
-      .header-brand-logo {
-        display: block;
-        height: 32px;
-        width: auto;
-      }
-
-      .header-spacer {
+      .hdr-spacer {
         flex: 1;
       }
-
-      .hdr-menu {
-        display: none;
-      }
-      @media (max-width: 900px) {
-        .hdr-menu {
-          display: inline-flex;
-        }
-      }
-
-      .hdr-search {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--s-2);
-        min-width: 200px;
-        padding: 4px 6px 4px 10px;
-        border: 1px solid var(--line);
-        border-radius: var(--r-md);
-        background: var(--surface-2);
-        color: var(--fg-3);
-        font: inherit;
-        font-size: var(--t-xs);
-        cursor: pointer;
-      }
-      .hdr-search:hover {
-        color: var(--fg-2);
-        border-color: var(--line-strong);
-      }
-      .hdr-search kbd {
-        margin-left: auto;
-      }
-      @media (max-width: 900px) {
-        .hdr-search {
-          min-width: 0;
-        }
-        .hdr-search kbd {
-          display: none;
-        }
-      }
-
-      .hdr-setup {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--s-2);
-        padding: 4px 6px 4px 10px;
-        border: 1px solid var(--accent-line, var(--line));
-        border-radius: var(--r-pill);
-        color: var(--fg-2);
-        font-size: var(--t-xs);
-        font-weight: 500;
-        text-decoration: none;
-      }
-      .hdr-setup:hover {
-        color: var(--fg);
-        background: var(--surface-2);
-      }
-      @media (max-width: 600px) {
-        .header .hdr-label,
-        .header .hdr-caret {
-          display: none;
-        }
-      }
-
       .hdr-menu-wrap {
         position: relative;
-      }
-      .hdr-new .hdr-caret {
-        opacity: 0.7;
       }
       .user-menu {
         min-width: min(var(--menu-w-rich), calc(100vw - var(--s-8)));
@@ -183,61 +82,44 @@ const THEME_OPTIONS = [
       .user-who {
         display: flex;
         flex-direction: column;
-        gap: calc(var(--s-1) / 2);
-      }
-      .user-sub {
-        font-size: var(--t-xs);
-        color: var(--fg-3);
-      }
-
-      .user-btn {
-        display: inline-flex;
-        padding: 2px;
-        border: 1px solid var(--line);
-        border-radius: 50%;
-        background: transparent;
-        cursor: pointer;
-        transition: border-color var(--dur-fast) var(--ease-out);
-      }
-      .user-btn:hover,
-      .user-btn[aria-expanded="true"] {
-        border-color: var(--line-strong);
+        gap: var(--s-1);
       }
       .user-email {
-        font-size: var(--t-sm);
-        font-weight: 500;
-        color: var(--fg);
         max-width: 220px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
       }
-
-      .header-status {
-        display: inline-flex;
-        align-items: center;
+      .hdr-status-box {
+        display: flex;
       }
-      .header-status-line {
+      .hdr-label,
+      .hdr-status {
         display: inline-flex;
         align-items: center;
         gap: var(--s-2);
-        padding: 0 var(--s-2);
-        color: var(--fg-3);
-        font-size: var(--t-xs);
       }
-      .header-status[data-state="ok"] #daemon-label {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
+      .hdr-status {
+        margin-inline: var(--s-2);
+      }
+      @media (min-width: 901px) {
+        .hdr-menu {
+          display: none;
+        }
+      }
+      @media (max-width: 900px) {
+        .hdr-search .hdr-label {
+          display: none;
+        }
+      }
+      @media (max-width: 600px) {
+        .hdr-label {
+          display: none;
+        }
       }
     </style>
   </head>
-  <body>
+  <body class="shell">
     <IconSprite />
 
-    <header class="header" role="banner" transition:persist="header">
+    <header class="shell-bar" role="banner" transition:persist="header">
       <Button
         id="hdr-menu"
         class="hdr-menu"
@@ -248,52 +130,50 @@ const THEME_OPTIONS = [
         aria-controls="sidebar"
         aria-expanded="false"
       />
-      <a class="header-brand" href="/" aria-label={t("layout.header.home")}>
-        <svg class="header-brand-logo" viewBox="0 0 1636 512" aria-hidden="true"
-          ><use href="#i-thulu"></use></svg
-        >
+      <Brand href="/" label={t("layout.header.home")}>
         <Badge id="ee-badge" tone="accent" size="sm" mono hidden>{t("layout.brand.ee")}</Badge>
-      </a>
+      </Brand>
 
-      <div class="header-spacer"></div>
+      <div class="hdr-spacer"></div>
 
-      <button
+      <Button
         id="hdr-search"
         class="hdr-search"
-        type="button"
+        icon="search"
+        aria-label={t("layout.header.search")}
         aria-haspopup="dialog"
         aria-controls="cmdk"
         title={t("layout.header.search_hint")}
+        ><span class="hdr-label">{t("layout.header.search")} <Kbd keys={[MOD_KEY, "K"]} /></span
+        ></Button
       >
-        <Icon name="search" size="sm" /><span class="hdr-label">{t("layout.header.search")}</span
-        ><Kbd keys={[MOD_KEY, "K"]} />
-      </button>
 
-      <a href="/onboarding/" id="nav-setup" class="hdr-setup" hidden
-        ><Icon name="list" size="sm" /><span class="hdr-label">{t("layout.header.setup")}</span
-        ><Count pill size="sm" tone="accent" n={0} id="nav-setup-badge" /></a
+      <Button id="nav-setup" href="/onboarding/" icon="list" title={t("layout.header.setup")} hidden
+        ><span class="hdr-label">{t("layout.header.setup")}</span><Count
+          pill
+          size="sm"
+          tone="accent"
+          n={0}
+          id="nav-setup-badge"
+        /></Button
       >
 
       <div class="hdr-menu-wrap">
         <Button
           id="new-menu-btn"
-          class="hdr-new"
           variant="primary"
           icon="plus"
           aria-label={t("layout.new.button")}
           aria-haspopup="menu"
           aria-expanded="false"
           aria-controls="new-menu"
-          ><span class="hdr-label">{t("layout.new.button")}</span><Icon
-            name="chevron-down"
-            size="sm"
-            class="hdr-caret"
-          /></Button
+          ><span class="hdr-label"
+            >{t("layout.new.button")} <Icon name="chevron-down" size="sm" /></span
+          ></Button
         >
         <Menu
           id="new-menu"
           labelledBy="new-menu-btn"
-          align="start"
           items={[
             { icon: "board", title: t("layout.new.task"), attrs: { "data-create": "task" } },
             { icon: "message", title: t("layout.new.chat"), attrs: { "data-create": "chat" } },
@@ -308,25 +188,24 @@ const THEME_OPTIONS = [
       </div>
 
       <div
-        class="header-status"
         id="daemon-status"
+        class="hdr-status-box"
         data-state="checking"
         role="status"
         aria-live="polite"
         aria-label={t("layout.daemon.health")}
         title={t("layout.daemon.title", { state: t("layout.daemon.checking") })}
       >
-        <span id="daemon-pill" class="header-status-line">
+        <span id="daemon-pill" class="hdr-status">
           <Dot id="daemon-dot" />
-          <span id="daemon-label">{t("layout.daemon.checking")}</span>
+          <Note tag="span" size="xs" id="daemon-label">{t("layout.daemon.checking")}</Note>
         </span>
       </div>
 
       <div class="hdr-menu-wrap">
-        <button
+        <Button
           id="user-btn"
-          class="user-btn"
-          type="button"
+          variant="ghost"
           aria-haspopup="menu"
           aria-expanded="false"
           aria-controls="user-menu"
@@ -334,7 +213,7 @@ const THEME_OPTIONS = [
           title={t("layout.account.account")}
         >
           <Avatar icon="tt-users" id="user-avatar" />
-        </button>
+        </Button>
         <Menu
           id="user-menu"
           labelledBy="user-btn"
@@ -359,8 +238,10 @@ const THEME_OPTIONS = [
           ]}
         >
           <div slot="who" class="user-who">
-            <span class="user-email" id="user-email">{t("layout.account.local_mode")}</span>
-            <span class="user-sub" id="user-sub">{t("layout.account.no_login")}</span>
+            <Note tag="span" strong class="user-email truncate" id="user-email"
+              >{t("layout.account.local_mode")}</Note
+            >
+            <Note tag="span" size="xs" id="user-sub">{t("layout.account.no_login")}</Note>
           </div>
           <Segmented
             slot="theme"
@@ -381,7 +262,14 @@ const THEME_OPTIONS = [
       import { applyPlatformKeys } from "../lib/shortcuts";
       import { openPalette, togglePalette } from "../lib/palette-ui";
       import { bindThemeControl } from "../lib/theme";
-      import { bindCodeCopy, bindDateInputs, bindMenu, type MenuHandle } from "../lib/ui";
+      import {
+        bindCodeCopy,
+        bindDateInputs,
+        bindFolds,
+        bindLogs,
+        bindMenu,
+        type MenuHandle,
+      } from "../lib/ui";
 
       (function () {
         const menus: MenuHandle[] = [];
@@ -415,6 +303,8 @@ const THEME_OPTIONS = [
         });
         document.addEventListener("astro:before-swap", () => closeAll());
         bindCodeCopy(document);
+        bindFolds(document);
+        bindLogs(document);
         bindDateInputs(document);
       })();
     </script>
@@ -427,6 +317,7 @@ const THEME_OPTIONS = [
 
     <script>
       import "../lib/persist-scroll";
+      import "../lib/build-reload";
     </script>
 
     <script>
@@ -453,9 +344,7 @@ const THEME_OPTIONS = [
             accountLink.hidden = false;
             logoutBtn.hidden = false;
           }
-        } catch {
-          /* not authenticated or daemon offline */
-        }
+        } catch {}
 
         logoutBtn?.addEventListener("click", async () => {
           window.location.href = await logout();
@@ -485,9 +374,12 @@ const THEME_OPTIONS = [
       import { api } from "../lib/api";
       import { roleWithin } from "../lib/api-keys";
       import { sectionDenial } from "../lib/settings-sections";
+      import { startPoller } from "../lib/reactive";
       import { sourceLink } from "../lib/source";
       import { badgeClasses, dotClasses, setCount } from "../lib/ui";
       import { t } from "../i18n";
+
+      const PING_MS = 10_000;
 
       async function ping(): Promise<void> {
         const wrap = document.getElementById("daemon-status");
@@ -495,8 +387,9 @@ const THEME_OPTIONS = [
         const dot = document.getElementById("daemon-dot");
         if (!wrap || !lbl) return;
         try {
-          // /health/live, not /health: some ingresses block /health and /health/ready at the edge.
-          const r = await fetch(`${apiBase()}/health/live`);
+          const r = await fetch(`${apiBase()}/health/live`, {
+            signal: AbortSignal.timeout(PING_MS),
+          });
           if (r.ok) {
             wrap.setAttribute("data-state", "ok");
             lbl.textContent = t("layout.daemon.online");
@@ -516,12 +409,12 @@ const THEME_OPTIONS = [
           pill.className =
             state === "down"
               ? badgeClasses({ tone: "danger", shape: "pill", edge: "solid" })
-              : "header-status-line";
+              : "hdr-status";
         }
+        lbl.className = ok ? "visually-hidden" : "";
         wrap.title = t("layout.daemon.title", { state: lbl.textContent ?? "" });
       }
-      ping();
-      setInterval(ping, 10000);
+      startPoller({ interval: PING_MS, fetch: ping, signal: new AbortController().signal });
 
       async function fetchInfo(): Promise<void> {
         try {
@@ -545,13 +438,10 @@ const THEME_OPTIONS = [
             link.hidden = false;
             void fetchUpdateDot(link);
           }
-        } catch {
-          /* non-critical */
-        }
+        } catch {}
       }
       fetchInfo();
 
-      // /updates/status is operator-only; others must not ask or every page logs a 403.
       async function fetchUpdateDot(link: HTMLElement): Promise<void> {
         if (sectionDenial("updates", await sessionInfo())) return;
         try {
@@ -567,9 +457,7 @@ const THEME_OPTIONS = [
               ? t("layout.version.update_fixes_advisories", { count: advisories })
               : t("layout.version.update_available");
           link.title = `${link.title} ${notice}`;
-        } catch {
-          /* non-critical */
-        }
+        } catch {}
       }
 
       async function fetchSetup(): Promise<void> {
@@ -583,9 +471,7 @@ const THEME_OPTIONS = [
           const pending = status.steps.filter((s) => !s.done).length;
           if (badge) setCount(badge, pending, { pill: true, size: "sm", tone: "accent" });
           if (link) link.hidden = status.complete || pending === 0;
-        } catch {
-          /* not an admin, or not logged in yet */
-        }
+        } catch {}
       }
       fetchSetup();
       let firstSetupLoad = true;

@@ -10,9 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Workspace values live apart from the settings table, which GET /settings serves whole, so one
-// tenant's write never reaches what another reads.
-
 var workspaceKeys = map[string]bool{
 	AgentMaxRunMinutesKey:  true,
 	AgentTurnsPerThreadKey: true,

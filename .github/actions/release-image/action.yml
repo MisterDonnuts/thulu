@@ -4,8 +4,6 @@ description: >
   sign is false) sign it, attach the SBOM as an attestation and, where GitHub
   offers it, SLSA build provenance (.github/actions/sign-image).
 
-# Composite action, not a reusable workflow: keyless signing certifies the
-# calling workflow, the identity the Kyverno policy and install.sh pin.
 inputs:
   name:
     description: Image name under ghcr.io/<owner>/ (e.g. octopus-sandbox)
@@ -59,14 +57,12 @@ outputs:
 runs:
   using: composite
   steps:
-    # Hosted runners lack the disk for the thulu-browser build, scan copy and SBOM.
     - name: Free disk space
       shell: bash
       run: |
         sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
         df -h / | tail -1
 
-    # Before the first build: images FROM octopus-agent-base pull it from the registry.
     - name: Log in to GitHub Container Registry
       uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
       with:
@@ -99,9 +95,6 @@ runs:
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
-    # Same prerelease predicate as the GitHub Release step in octopus-release.yml.
-    # Previews (a tag input) keep their own build cache: a branch must not fill the cache a release
-    # build restores.
     - name: Compute image name and tags
       id: meta
       shell: bash
@@ -116,7 +109,7 @@ runs:
         PLATFORMS: ${{ inputs.platforms }}
         REPO: ${{ github.repository }}
       run: |
-        owner="$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')"  # ghcr requires lowercase
+        owner="$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')"
         image="ghcr.io/${owner}/${NAME}"
         version="${VERSION:-${REF_NAME#v}}"
         if [ -n "$TAG" ]; then
@@ -133,8 +126,6 @@ runs:
           echo "version=${version}"
           echo "tags=${tags}"
           if [ -n "$TAG" ]; then echo "cache=preview-${NAME}"; else echo "cache=${NAME}"; fi
-          # OCI annotations on what is pushed (the registry links the package to the repository by
-          # them). Not image labels: dockergc reads a source label as "the daemon's own image".
           levels=manifest
           case "$PLATFORMS" in *,*) levels="index manifest" ;; esac
           echo "annotations<<ANN"
@@ -151,9 +142,6 @@ runs:
           echo "ARGS"
         } >> "$GITHUB_OUTPUT"
 
-    # Builds into the local daemon only to scan before anything reaches the
-    # registry; the push below reuses its cache. build-push-action cannot push what
-    # `load: true` loaded, and a `docker push` would change the signed digest.
     - name: Build for scanning (linux/amd64)
       uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
       with:
@@ -168,8 +156,6 @@ runs:
         cache-from: type=gha,scope=${{ steps.meta.outputs.cache }}
         cache-to: type=gha,mode=max,scope=${{ steps.meta.outputs.cache }}
 
-    # Release gate: no image with a fixable CRITICAL vulnerability is pushed.
-    # Same trivy flags as `make scan-image`. Only amd64 is scanned.
     - name: Scan (CRITICAL with a fix available fails the release)
       shell: bash
       env:
@@ -190,14 +176,10 @@ runs:
         tags: ${{ steps.meta.outputs.tags }}
         build-args: ${{ steps.meta.outputs.build-args }}
         annotations: ${{ steps.meta.outputs.annotations }}
-        # Provenance comes from the signed GitHub attestation, not an
-        # unsigned BuildKit one inside the index.
         provenance: false
         cache-from: type=gha,scope=${{ steps.meta.outputs.cache }}
         cache-to: type=gha,mode=max,scope=${{ steps.meta.outputs.cache }}
 
-    # sign: false (a release before its CI gate): push by digest, untagged and
-    # unsigned; the release workflow tags it after signing, once CI passes.
     - name: Build and push by digest, untagged (${{ inputs.platforms }})
       id: push-digest
       if: inputs.sign != 'true'
@@ -241,9 +223,6 @@ runs:
         name: sbom-${{ inputs.name }}
         path: ${{ inputs.name }}-${{ steps.meta.outputs.version }}.spdx.json
 
-    # The release manifest lists every image by this exact reference; the
-    # manifest job collects one <name>.ref per image, and the release's
-    # sign-images job signs what it names.
     - name: Record the pushed reference
       shell: bash
       env:

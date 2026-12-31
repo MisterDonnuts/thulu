@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { rulesOf } from "./css-rules.mjs";
 
 export const PENDING_PRIMITIVES = ["tabs", "tab", "popover"];
@@ -50,6 +52,12 @@ export function primitiveClasses(sheets) {
     }
   }
   return out;
+}
+
+export function libraryClasses(src) {
+  const dir = join(src, "styles", "primitives");
+  const sheet = (name) => ({ path: name, text: readFileSync(join(dir, name), "utf8") });
+  return primitiveClasses(readdirSync(dir).map(sheet));
 }
 
 export function redefinitions(path, text, primitives) {

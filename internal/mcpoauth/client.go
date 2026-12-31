@@ -118,8 +118,6 @@ func (s *Service) registerDynamic(ctx context.Context, serverURL string, meta Se
 	return c, nil
 }
 
-// Slack answers errors with 200 and ok:false, and oauth.v2.access puts the user token under
-// authed_user.
 type tokenResponse struct {
 	AccessToken      string  `json:"access_token"`
 	RefreshToken     string  `json:"refresh_token"`
@@ -136,7 +134,6 @@ type tokenResponse struct {
 	} `json:"authed_user"`
 }
 
-// Some servers send expires_in as a numeric string.
 type seconds int64
 
 func (s *seconds) UnmarshalJSON(b []byte) error {

@@ -4,12 +4,10 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/MisterDonnuts/thulu/internal/apperr"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
-
-// sectionsMu serializes the read-modify-write of the body: the store's Update is last-write-wins on
-// the full row.
 
 type sectionsResponse struct {
 	Preamble string         `json:"preamble"`
@@ -45,20 +43,14 @@ func (s *Server) handleSetSection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.sectionsMu.Lock()
-	defer s.sectionsMu.Unlock()
-	t, ok := s.taskForCaller(w, r, id)
-	if !ok {
+	if _, ok := s.taskRowForCaller(w, r, id); !ok {
 		return
 	}
-	newBody, err := task.SetSection(t.Body, slug, body.Title, body.Content)
+	updated, err := s.taskStore.EditBody(r.Context(), id, author.Label(), func(stored string) (string, error) {
+		return task.SetSection(stored, slug, body.Title, body.Content)
+	})
 	if err != nil {
-		writeError(w, r, http.StatusBadRequest, err)
-		return
-	}
-	updated, err := s.taskStore.Update(r.Context(), id, task.Patch{Body: &newBody})
-	if err != nil {
-		writeError(w, r, http.StatusInternalServerError, err)
+		writeError(w, r, 0, err)
 		return
 	}
 	title := body.Title
@@ -78,27 +70,25 @@ func (s *Server) handleDeleteSection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.sectionsMu.Lock()
-	defer s.sectionsMu.Unlock()
-	t, ok := s.taskForCaller(w, r, id)
-	if !ok {
+	if _, ok := s.taskRowForCaller(w, r, id); !ok {
 		return
 	}
 	title := slug
-	_, secs := task.ParseSections(t.Body)
-	for _, sec := range secs {
-		if sec.Slug == slug {
-			title = sec.Title
+	updated, err := s.taskStore.EditBody(r.Context(), id, author.Label(), func(stored string) (string, error) {
+		_, secs := task.ParseSections(stored)
+		for _, sec := range secs {
+			if sec.Slug == slug {
+				title = sec.Title
+			}
 		}
-	}
-	newBody, found := task.RemoveSection(t.Body, slug)
-	if !found {
-		writeErrKey(w, r, http.StatusNotFound, "api.tasks.errors.section_not_found", "section", slug)
-		return
-	}
-	updated, err := s.taskStore.Update(r.Context(), id, task.Patch{Body: &newBody})
+		next, found := task.RemoveSection(stored, slug)
+		if !found {
+			return "", apperr.NotFound("api.tasks.errors.section_not_found", "section", slug)
+		}
+		return next, nil
+	})
 	if err != nil {
-		writeError(w, r, http.StatusInternalServerError, err)
+		writeError(w, r, 0, err)
 		return
 	}
 	s.recordEvent(r.Context(), id, task.EventSectionUpdated, slug, author.Name,
@@ -130,20 +120,14 @@ func (s *Server) handleCheckSectionItem(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	s.sectionsMu.Lock()
-	defer s.sectionsMu.Unlock()
-	t, ok := s.taskForCaller(w, r, id)
-	if !ok {
+	if _, ok := s.taskRowForCaller(w, r, id); !ok {
 		return
 	}
-	newBody, err := task.SetChecklistItem(t.Body, slug, index, *body.Checked, body.Note)
+	updated, err := s.taskStore.EditBody(r.Context(), id, author.Label(), func(stored string) (string, error) {
+		return task.SetChecklistItem(stored, slug, index, *body.Checked, body.Note)
+	})
 	if err != nil {
 		writeError(w, r, 0, err)
-		return
-	}
-	updated, err := s.taskStore.Update(r.Context(), id, task.Patch{Body: &newBody})
-	if err != nil {
-		writeError(w, r, http.StatusInternalServerError, err)
 		return
 	}
 	summary := i18n.Text("api.tasks.timeline.item_unchecked", "index", index, "section", slug)

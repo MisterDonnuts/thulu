@@ -1,6 +1,3 @@
-/* Button.astro and buttonHTML() both take classes from buttonClasses() in lib/ui/button.ts:
-   a variant exists in all three or none. */
-
 .btn,
 .icon-btn {
   display: inline-flex;
@@ -27,8 +24,6 @@
   min-height: var(--control-h-lg);
   padding: var(--s-2) var(--control-pad-x);
 }
-/* Popup triggers only: a disclosure like the sidebar toggle is usually expanded and would
-   look stuck down. */
 .btn:hover,
 .icon-btn:hover,
 .btn:where([aria-haspopup][aria-expanded="true"]),
@@ -64,6 +59,18 @@
   font-size: var(--t-md);
 }
 
+.btn-drop {
+  width: 100%;
+  justify-content: flex-start;
+}
+.btn-drop > .btn-caret {
+  margin-left: auto;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.btn-drop[aria-expanded="true"] > .btn-caret {
+  transform: rotate(180deg);
+}
+
 .icon-btn {
   width: var(--control-h);
   height: var(--control-h);
@@ -79,7 +86,6 @@
   height: var(--control-h-sm);
   border-radius: var(--r-sm);
 }
-/* The ::before keeps a 24px target around the 20px box (WCAG 2.5.8). */
 .icon-btn-xs {
   position: relative;
   width: var(--control-h-xs);
@@ -108,8 +114,6 @@
   border-color: var(--danger-line);
 }
 
-/* Variants must come after the icon-only block so .btn-primary also paints an icon-only
-   primary. */
 .btn-primary {
   background: var(--accent);
   color: var(--on-brand);
@@ -146,6 +150,7 @@
 
 .btn-link {
   display: inline;
+  text-align: start;
   min-height: 0;
   padding: 0;
   border: 0;
@@ -199,4 +204,10 @@ a.icon-btn[aria-disabled="true"] {
   border-color: var(--line);
   color: var(--fg-3);
   opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-drop > .btn-caret {
+    transition: none;
+  }
 }

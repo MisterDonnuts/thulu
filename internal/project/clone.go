@@ -12,7 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// The empty default means the clone is on disk.
 var cloneMigrations = []migrate.Migration{
 	{ID: 27, SQL: `ALTER TABLE projects ADD COLUMN IF NOT EXISTS clone_status TEXT NOT NULL DEFAULT ''`},
 	{ID: 28, SQL: `ALTER TABLE projects ADD COLUMN IF NOT EXISTS clone_error TEXT NOT NULL DEFAULT ''`},

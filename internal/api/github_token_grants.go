@@ -16,13 +16,8 @@ import (
 	"github.com/MisterDonnuts/thulu/tools"
 )
 
-// Run keys can call the token endpoints and the proxy without the MCP, so the daemon re-checks the
-// stage grant. These tables mirror tools/thulu-github/server.js (TOOL_PERMISSIONS, SCOPE_IMPLIES).
-
 const githubMCPServer = "thulu-github"
 
-// workflows:write has no tool on purpose: only the daemon's own branch push (pushPermissions)
-// carries it. contents:write belongs to pr_merge alone.
 var githubPermissionTools = map[string][]string{
 	"actions:write":     {"run_rerun", "run_cancel", "run_dispatch"}, //i18n:ignore GitHub permission token
 	"contents:write":    {"pr_merge"},                                //i18n:ignore GitHub permission token
@@ -31,12 +26,10 @@ var githubPermissionTools = map[string][]string{
 	"checks:read":       {"pr_checks"},                               //i18n:ignore GitHub permission token
 }
 
-// Read from the tool.yaml built into the binary, never from a workspace's editable catalog. No
-// scope implies "deploy": those tools must be named.
-var githubToolScopes = mustGithubToolScopes()
+var githubToolScopes = mustToolScopes(githubMCPServer)
 
-func mustGithubToolScopes() map[string]string {
-	raw, err := fs.ReadFile(tools.Native(), githubMCPServer+"/tool.yaml")
+func mustToolScopes(server string) map[string]string {
+	raw, err := fs.ReadFile(tools.Native(), server+"/tool.yaml")
 	if err == nil {
 		var y struct {
 			Tools []struct {
@@ -52,11 +45,9 @@ func mustGithubToolScopes() map[string]string {
 			return scopes
 		}
 	}
-	panic(apperr.Wrap(err, "api.github.errors.tool_yaml_unreadable", "server", githubMCPServer))
+	panic(apperr.Wrap(err, "api.github.errors.tool_yaml_unreadable", "server", server))
 }
 
-// A token cannot tell one Actions call from another, so once a stage grants a gated tool, its
-// approval holds every tool sharing that permission.
 var githubToolApprovals = map[string]string{
 	"run_dispatch": "deploy_prod",
 }
@@ -69,7 +60,6 @@ var githubScopeImplies = map[string][]string{
 
 const githubDefaultScope = "write"
 
-// Must parse entries the same way images/snippets/mcp-config.sh and the thulu-github server do.
 func githubToolGranted(entries []string, tool string) bool {
 	for _, raw := range entries {
 		server, suffix, _ := strings.Cut(strings.TrimSpace(raw), "@")

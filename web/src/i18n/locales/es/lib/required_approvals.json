@@ -5,6 +5,8 @@
   },
   "intro": "Cada tarea que entra a esta etapa recibe una aprobación por fila, y no puede avanzar hasta que cada una esté aprobada o salteada. Decide cualquier Developer; la etiqueta dice a quién le toca.",
   "label_placeholder": "Etiqueta, por ejemplo Diseño",
+  "label_name": "Nombre de la aprobación",
+  "key_name": "Clave de la aprobación",
   "key_placeholder": "clave",
   "key_title": "Identificador, minúsculas [a-z0-9_]. Si lo dejás vacío, sale de la etiqueta",
   "reset": "Reiniciar con commits nuevos",

@@ -1,15 +1,16 @@
 import { t } from "../i18n";
-import { personName } from "./person";
-import { fmtDate } from "./time";
-import { agentChipHTML } from "./chips";
+import { namesSecret } from "./secret-text";
 import {
-  badgeHTML,
+  attrsHTML,
   buttonHTML,
   checkHTML,
   esc,
   fieldErrorHTML,
+  formSectionHTML,
+  inputHTML,
+  noteHTML,
   tagHTML,
-  type BadgeTone,
+  textareaHTML,
 } from "./ui";
 
 export interface QuestionOption {
@@ -22,7 +23,6 @@ export interface QuestionItem {
   question: string;
   options?: QuestionOption[];
   multi_select?: boolean;
-  // Absent means true: the task_ask MCP tool defaults it on.
   allow_other?: boolean;
 }
 
@@ -56,8 +56,6 @@ export interface TaskQuestion {
   blocking?: boolean;
   payload?: QuestionPayload | null;
   status: string;
-  // The daemon may store either the answers array or the whole AnswerBody; recordedAnswer reads
-  // both.
   answers?: QuestionAnswer[] | AnswerBody | null;
   note?: string;
   answered_by?: string;
@@ -65,25 +63,6 @@ export interface TaskQuestion {
   delivery?: string;
   created_at?: string;
   provisional_default?: string;
-}
-
-const DELIVERY_KEY: Record<string, string> = {
-  steered: "lib.questions.delivery.steered",
-  resumed: "lib.questions.delivery.resumed",
-  thread: "lib.questions.delivery.thread",
-  default: "lib.questions.delivery.default",
-};
-
-export function deliveryText(
-  q: Pick<TaskQuestion, "status" | "delivery">,
-  resumeFailed = false,
-): string {
-  if (q.status !== "answered") return "";
-  const d = q.delivery ?? "";
-  if (d in DELIVERY_KEY) return t(DELIVERY_KEY[d]);
-  return resumeFailed
-    ? t("lib.questions.delivery.resume_failed")
-    : t("lib.questions.delivery.pending");
 }
 
 export interface QuestionDraft {
@@ -122,6 +101,38 @@ export function emptyDraft(q: TaskQuestion): QuestionDraft {
     other: Array.from({ length: n }, () => ""),
     note: "",
   };
+}
+
+export function packDraft(d: QuestionDraft): string {
+  const empty =
+    !d.noteOpen && !d.note && !d.other.some(Boolean) && !d.selected.some((s) => s.length);
+  return empty ? "" : JSON.stringify(d);
+}
+
+const isTexts = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((x) => typeof x === "string");
+
+export function unpackDraft(q: TaskQuestion, text: string): QuestionDraft {
+  const none = emptyDraft(q);
+  if (!text) return none;
+  let kept: Partial<Record<keyof QuestionDraft, unknown>> | null;
+  try {
+    kept = JSON.parse(text) as typeof kept;
+  } catch {
+    return none;
+  }
+  const n = none.other.length;
+  const { selected, other, note, noteOpen } = kept ?? {};
+  if (!Array.isArray(selected) || selected.length !== n || !selected.every(isTexts)) return none;
+  if (!isTexts(other) || other.length !== n || typeof note !== "string") return none;
+  return { selected, other, note, ...(noteOpen === true ? { noteOpen } : {}) };
+}
+
+export function asksForSecret(q: TaskQuestion): boolean {
+  return (
+    q.payload?.needs_credential === true ||
+    questionItems(q).some((item) => namesSecret(`${item.header ?? ""} ${item.question}`))
+  );
 }
 
 export function toggleOption(
@@ -188,148 +199,89 @@ export function questionSig(q: TaskQuestion): string {
   return `${q.id}:${q.status}:${q.answered_at ?? ""}:${q.delivery ?? ""}:${q.provisional_default ? "p" : ""}`;
 }
 
-const STATUS_KEY: Record<string, string> = {
-  open: "lib.questions.status.open",
-  answered: "lib.questions.status.answered",
-  canceled: "lib.questions.status.canceled",
-};
-
-function statusLabel(status: string): string {
-  return status in STATUS_KEY ? t(STATUS_KEY[status]) : status;
-}
-
-const STATUS_TONE: Record<string, BadgeTone> = {
-  open: "warn",
-  answered: "ok",
-  canceled: "muted",
-};
-
-export function questionStatusBadgeHTML(status: string): string {
-  return badgeHTML(statusLabel(status), STATUS_TONE[status] ?? "neutral", {
-    size: "sm",
-    cls: "q-state",
-    attrs: { "data-status": status },
-  });
-}
-
-export function questionHTML(
-  q: TaskQuestion,
-  draft: QuestionDraft,
-  opts: { pinned?: boolean; resumeFailed?: boolean } = {},
-): string {
-  const open = q.status === "open";
-  const blocker = isBlocker(q);
-  const items = questionItems(q);
-  const recorded = open ? null : recordedAnswer(q);
-  const id = esc(q.id);
-
-  const kind = blocker ? t("lib.questions.kind.blocker") : t("lib.questions.kind.question");
-  const chips = [
-    `<span class="q-kind">${esc(kind)}</span>`,
-    q.agent && !opts.pinned ? agentChipHTML(q.agent, { inline: true, size: "sm" }) : "",
-    isBlocking(q) ? "" : tagHTML(t("lib.questions.non_blocking"), { size: "sm" }),
-    opts.pinned ? "" : questionStatusBadgeHTML(q.status),
-  ].join("");
-  const context = q.payload?.context
-    ? `<div class="q-context">${esc(q.payload.context)}</div>`
-    : "";
-
+export function questionFormHTML(q: TaskQuestion, draft: QuestionDraft): string {
   const itemHTML = (item: QuestionItem, i: number) => {
     const multi = !!item.multi_select;
-    const given = recorded?.answers.find((a) => a.question_index === i);
-    const picked = open ? (draft.selected[i] ?? []) : (given?.selected ?? []);
-    const opts = (item.options ?? [])
+    const options = item.options ?? [];
+    const picked = draft.selected[i] ?? [];
+    const cards = options
       .map((o) =>
         checkHTML({
           type: multi ? "checkbox" : "radio",
-          card: open,
-          name: `q-${id}-${i}`,
+          card: true,
+          name: `q-${q.id}-${i}`,
           value: o.label,
           label: o.label,
           ...(o.description ? { hint: o.description } : {}),
           checked: picked.includes(o.label),
-          disabled: !open,
-          cls: "q-opt",
           inputAttrs: { "data-q-opt": String(i) },
         }),
       )
       .join("");
-    let other = "";
-    if (open && allowsOther(item)) {
-      const ph =
-        (item.options ?? []).length === 0
-          ? t("lib.questions.answer_placeholder")
-          : t("lib.questions.other_placeholder");
-      other = `<input class="q-other" type="text" data-q-other="${i}" placeholder="${esc(ph)}"
-               value="${esc(draft.other[i] ?? "")}" />`;
-    } else if (!open && given?.other) {
-      other = `<div class="q-answer-other"><span class="q-answer-k">${esc(t("lib.questions.other"))}</span> ${esc(given.other)}</div>`;
-    }
-    const header = item.header ? tagHTML(item.header, { size: "sm" }) : "";
-    const hint =
-      open && multi ? `<span class="q-hint">${esc(t("lib.questions.pick_many"))}</span>` : "";
-    return `<fieldset class="q-item">
-        <legend class="q-question">${header}<span>${esc(item.question)}</span>${hint}</legend>
-        ${opts ? `<div class="q-opts">${opts}</div>` : ""}${other}
-      </fieldset>`;
+    const other = allowsOther(item)
+      ? inputHTML({
+          attrs: {
+            "data-q-other": i,
+            "aria-label": options.length ? t("lib.questions.other_placeholder") : item.question,
+            placeholder: options.length
+              ? t("lib.questions.other_placeholder")
+              : t("lib.questions.answer_placeholder"),
+            value: draft.other[i] ?? "",
+          },
+        })
+      : "";
+    const header = item.header ? `${tagHTML(item.header, { size: "sm" })} ` : "";
+    const hint = multi
+      ? ` ${noteHTML({ tag: "span", size: "xs", text: t("lib.questions.pick_many") })}`
+      : "";
+    return formSectionHTML({
+      legendHTML: `${header}${esc(item.question)}${hint}`,
+      bodyHTML: cards + other,
+    });
   };
 
+  const said = (label: string, text: string) =>
+    noteHTML({ html: `${esc(label)} <b>${esc(text)}</b>` });
   const fallback = q.provisional_default
-    ? `<div class="q-default q-provisional"><span class="q-answer-k">${esc(t("lib.questions.provisional_label"))}</span> ${esc(q.provisional_default)}</div>`
+    ? said(t("lib.questions.provisional_label"), q.provisional_default)
     : !isBlocking(q) && q.payload?.default
-      ? `<div class="q-default"><span class="q-answer-k">${esc(t("lib.questions.default_label"))}</span> ${esc(q.payload.default)}</div>`
+      ? said(t("lib.questions.default_label"), q.payload.default)
       : "";
-
-  let foot: string;
-  if (open) {
-    const noteShown = !!draft.noteOpen || draft.note.trim() !== "";
-    const addNote = buttonHTML({
-      label: t("lib.questions.note_add"),
-      variant: "link",
-      cls: "q-note-add",
-      attrs: { "data-q-note-add": q.id, hidden: noteShown },
-    });
-    // The thread is visible to everyone on the task, so needs_credential points secrets to
-    // Credentials.
-    const secret = q.payload?.needs_credential
-      ? `<p class="q-secret">${esc(t("lib.questions.secret_warning"))} <a href="/credentials/">${esc(t("lib.questions.secret_link"))}</a></p>`
-      : "";
-    foot = `${secret}${addNote}<textarea class="q-note" data-q-note rows="2" placeholder="${esc(t("lib.questions.note_placeholder"))}"${noteShown ? "" : " hidden"}>${esc(draft.note)}</textarea>
-      ${fieldErrorHTML({ cls: "q-error" })}
-      <div class="q-actions">
-        ${buttonHTML({ label: t("lib.questions.submit"), size: "sm", variant: "primary", attrs: { "data-q-submit": q.id } })}
-        ${buttonHTML({ label: t("lib.questions.cancel"), size: "sm", variant: "ghost", cls: "q-cancel", attrs: { "data-q-cancel": q.id } })}
-      </div>`;
-  } else {
-    const note = recorded?.note
-      ? `<div class="q-answer-note"><span class="q-answer-k">${esc(t("lib.questions.note"))}</span> ${esc(recorded.note)}</div>`
-      : "";
-    let who = "";
-    if (q.status === "answered") {
-      who = q.answered_by
-        ? t("lib.questions.answered_by", {
-            who: personName(q.answered_by),
-            when: fmtDate(q.answered_at ?? ""),
-          })
-        : t("lib.questions.answered_at", { when: fmtDate(q.answered_at ?? "") });
-    } else if (q.status === "canceled") {
-      who = q.answered_by
-        ? t("lib.questions.canceled_by", { who: personName(q.answered_by) })
-        : t("lib.questions.canceled");
-    }
-    const went = deliveryText(q, opts.resumeFailed);
-    foot = `${note}${who ? `<div class="q-who">${esc(who)}</div>` : ""}${
-      went
-        ? `<div class="q-delivery" data-delivery="${esc(q.delivery ?? "")}">${esc(went)}</div>`
-        : ""
-    }`;
-  }
-
-  return `<div class="q-card${blocker ? " q-blocker" : ""} q-${esc(q.status)}" data-question="${id}">
-      <div class="q-head">${chips}</div>
+  const secret = q.payload?.needs_credential
+    ? noteHTML({
+        tone: "warn",
+        html: `${esc(t("lib.questions.secret_warning"))} <a href="/credentials/">${esc(t("lib.questions.secret_link"))}</a>`,
+        attrs: { "data-q-secret": true },
+      })
+    : "";
+  const noteShown = !!draft.noteOpen || draft.note.trim() !== "";
+  const addNote = `<div${attrsHTML({ hidden: noteShown })}>${buttonHTML({
+    label: t("lib.questions.note_add"),
+    variant: "link",
+    attrs: { "data-q-note-add": q.id },
+  })}</div>`;
+  const note = textareaHTML({
+    value: draft.note,
+    attrs: {
+      "data-q-note": true,
+      rows: 2,
+      "aria-label": t("lib.questions.note_placeholder"),
+      placeholder: t("lib.questions.note_placeholder"),
+      hidden: !noteShown,
+    },
+  });
+  const context = q.payload?.context
+    ? noteHTML({ tag: "div", tone: "neutral", cls: "q-context", text: q.payload.context })
+    : "";
+  return `<div class="q-form form-stack" data-question="${esc(q.id)}">
       ${context}
-      ${items.map(itemHTML).join("")}
+      ${questionItems(q).map(itemHTML).join("")}
       ${fallback}
-      ${foot}
+      ${secret}${addNote}${note}
+      ${fieldErrorHTML({ cls: "q-error" })}
+      <div class="form-actions">
+        ${buttonHTML({ label: t("lib.questions.submit"), size: "sm", variant: "primary", attrs: { "data-q-submit": q.id } })}
+        ${buttonHTML({ label: t("lib.questions.cancel"), size: "sm", variant: "ghost", attrs: { "data-q-cancel": q.id } })}
+      </div>
     </div>`;
 }

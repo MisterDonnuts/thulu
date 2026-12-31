@@ -6,6 +6,7 @@ import {
   catalogItemHTML,
   catalogLayoutClasses,
   catalogLayoutHTML,
+  catalogPaneClasses,
   entityHeadHTML,
   fileRowClasses,
   fileRowHTML,
@@ -31,6 +32,8 @@ describe("catalogLayoutHTML", () => {
   it("is the list column beside the editor, md by default", () => {
     expect(catalogLayoutClasses()).toBe("catalog");
     expect(catalogLayoutClasses("sm", "x")).toBe("catalog catalog-side-sm x");
+    expect(catalogLayoutClasses("md", undefined, true)).toBe("catalog catalog-flush");
+    expect(catalogPaneClasses("foot")).toBe("catalog-foot");
     expect(() => catalogLayoutClasses("lg" as never)).toThrow(/no side "lg"/);
   });
 

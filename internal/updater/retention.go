@@ -11,9 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Same rule as deploy/backup.sh (keep in sync): keep the newest N regardless of age, so a rarely
-// updated install always has a snapshot. Covers octopus_<YYYYMMDD_HHMMSS>.tar.gz and .sql
-// snapshots.
 const (
 	EnvBackupKeep     = "OCTOPUS_BACKUP_KEEP"
 	DefaultBackupKeep = 5
@@ -52,7 +49,6 @@ func BackupsBeyondRetention(dir string, keep int, pinned ...string) ([]BackupFil
 		}
 		all = append(all, BackupFile{Path: filepath.Join(dir, e.Name()), Size: info.Size(), ModTime: info.ModTime()})
 	}
-	// Sort by the timestamp in the name, not mtime: mtime does not survive a copy to another disk.
 	sort.Slice(all, func(i, j int) bool { return filepath.Base(all[i].Path) > filepath.Base(all[j].Path) })
 	pinned = append(pinned, keptSnapshotPaths(dir)...)
 	if len(all) <= keep {

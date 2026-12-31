@@ -1,8 +1,5 @@
 package mcp
 
-// Reads pods, not Deployments: the daemon's ClusterRole (deploy/helm/octopus/templates/rbac.yaml)
-// grants pods get/list/watch/delete but no apps/deployments or scale.
-
 import (
 	"context"
 	"sort"
@@ -15,7 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Mirrors octopus.mcpLabels in deploy/helm/octopus/templates/_mcp.tpl.
 const MCPPartOfLabel = "app.kubernetes.io/part-of=octopus-mcp"
 
 const mcpNameLabel = "app.kubernetes.io/name"

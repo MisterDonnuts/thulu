@@ -1,8 +1,5 @@
 package sandbox
 
-// octopus_setup_key is the shell twin of project/setupkey.go; TestSetupKeyGoMatchesShell keeps them
-// in sync. setup.result's key=value lines are read back by parseInitProbe.
-
 import (
 	"strconv"
 	"strings"
@@ -161,8 +158,6 @@ func setupPrepareScript(spec setupSpec) string {
 	return b.String()
 }
 
-// Don't add `set -u`: empty arrays here must expand to nothing.
-//
 //i18n:ignore shell library run in the sandbox
 const initSetupLib = `
 OCTOPUS_MX=()

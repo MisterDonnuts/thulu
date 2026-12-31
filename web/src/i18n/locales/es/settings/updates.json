@@ -35,20 +35,18 @@
     "title": "Volver atrás",
     "lede_known": "Las versiones que guarda este host, con el comando que vuelve a cada una.",
     "lede_unknown": "Las versiones que guarda este host. No se leyó el manifiesto de la versión en uso, así que cada comando restaura la base de datos.",
-    "lede_kubernetes": "En Kubernetes, el registry guarda las imágenes y Helm guarda las revisiones. Corré thulu update -to <version> para volver a cualquier versión del historial de abajo."
+    "lede_kubernetes": "En Kubernetes, el registry guarda las imágenes y Helm guarda las revisiones. Corré thulu update -to <version> para volver a cualquier versión del historial de abajo.",
+    "load_failed": "No se pudieron leer las versiones guardadas."
   },
   "columns": {
     "version": "Versión",
     "ran": "Corrió",
-    "command": "Comando",
-    "time": "Hora",
-    "event": "Evento",
-    "versions": "Versiones",
-    "by": "Por"
+    "command": "Comando"
   },
   "history": {
     "title": "Historial",
-    "empty": "Todavía no hay cambios de versión registrados."
+    "empty": "Todavía no hay cambios de versión registrados.",
+    "load_failed": "No se pudo leer el historial."
   },
   "backups": {
     "title": "Backups",
@@ -59,5 +57,6 @@
     "still_checking": "Todavía buscando. Volvé a abrir esta sección en un minuto.",
     "checked": "Se buscaron actualizaciones",
     "check_failed": "Falló la búsqueda"
-  }
+  },
+  "status_failed": "No se pudo leer la versión."
 }

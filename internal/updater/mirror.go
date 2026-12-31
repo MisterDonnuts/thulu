@@ -27,8 +27,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/semver"
 )
 
-// Unsigned and informational only: apply must never trust it; references come from the signed
-// manifest plus OCTOPUS_IMAGE_REGISTRY.
 const MirrorFile = "octopus-release.mirror.json"
 
 var cosignSuffixes = []string{".sig", ".att", ".sbom"}
@@ -194,7 +192,6 @@ func mirrorImages(ctx context.Context, m *release.Manifest, opts MirrorOptions, 
 	return nil
 }
 
-// chartRef (helm.go) must resolve the same repository name when installing.
 func mirrorChartRepo(chartRegistry, registry, ref string) string {
 	n := repoName(repository(ref))
 	if chartRegistry != "" {
@@ -234,8 +231,6 @@ func copyTo(ctx context.Context, ref, repo, tag string, signed bool) (string, er
 	return dst.Digest(src.DigestStr()).String(), nil
 }
 
-// The manifest is written byte-for-byte so the digest the release pins (and its cosign signature)
-// stays valid.
 func copyManifest(ctx context.Context, src, dst name.Reference) error {
 	opts := release.RemoteOptions(ctx)
 	desc, err := remote.Get(src, opts...)
@@ -278,8 +273,6 @@ func tagOf(ref string) string {
 	return ""
 }
 
-// Write <version>/ before adding it to releases.json, so a mirror never lists a release it does not
-// hold in full.
 func mirrorFiles(ctx context.Context, src release.Source, m *release.Manifest, body []byte, dir string,
 	rec *MirrorRecord, p printer,
 ) error {

@@ -686,7 +686,7 @@ func TestSignIn_GroupRoleNeverFollowsTheLastWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.addMember(carl.ws, ana, RoleViewer)
-	time.Sleep(10 * time.Millisecond) // invited_at orders the memberships
+	time.Sleep(10 * time.Millisecond)
 	f.addMember(bob.ws, ana, RoleViewer)
 	if err := f.store.SetLastWorkspace(ctx, ana.user.ID, bob.ws.ID); err != nil {
 		t.Fatal(err)

@@ -10,13 +10,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib" // register the "pgx" driver
+	_ "github.com/jackc/pgx/v5/stdlib" // registers the pgx driver
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Values in ms. lockTimeout bounds waits on task.Store.Update's row lock: a stalled holder would
-// otherwise hang every writer of that row with no error.
 const (
 	statementTimeout = "30000"
 	lockTimeout      = "10000"
@@ -66,7 +64,6 @@ var (
 	rebindStored atomic.Int64
 )
 
-// Rewrites every `?`: never apply to a query with a literal `?` or to user data.
 func Rebind(query string) string {
 	if !strings.ContainsRune(query, '?') {
 		return query

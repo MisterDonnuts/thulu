@@ -21,7 +21,6 @@ const (
 	batchMoveNoteMax = 2000
 )
 
-// Part of the API: the release agent reads them.
 const (
 	moveSkipNotFound       = "not_found"
 	moveSkipOtherBoard     = "other_board"
@@ -89,8 +88,6 @@ type batchMove struct {
 	proj    *project.Project
 }
 
-// Under /tasks, not /boards/{id}, because it writes tasks: a run's key holds tasks:write, never
-// flows:write.
 func (s *Server) handleBatchMoveTasks(w http.ResponseWriter, r *http.Request) {
 	var req batchMoveReq
 	if !decodeBody(w, r, &req) {
@@ -104,8 +101,6 @@ func (s *Server) handleBatchMoveTasks(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.boardForCaller(w, r, boardID); !ok {
 		return
 	}
-	// A delegated chat acts for its person on any board of the workspace (boardForCaller checked
-	// it); another run moves only on its own task's board.
 	if scope := auth.APIKeyRunScope(r.Context()); scope.IsRun() && !scope.Delegated() && s.runOwnBoard(r.Context(), scope) != boardID {
 		writeErrKey(w, r, http.StatusForbidden, "api.scope.errors.run_own_board_only")
 		return
@@ -196,8 +191,6 @@ func forwardMoveError(reg stagepkg.Registry, from, to task.Stage) (string, []any
 	return "", nil
 }
 
-// A run's batch starts at the merge_target stage or after it: earlier columns hold the agents and
-// verdicts that check the work. A board without a merge_target lets a run move nothing.
 func fromMergeTargetOn(reg stagepkg.Registry, from task.Stage) bool {
 	target, ok := mergeTargetOf(reg)
 	if !ok {
@@ -330,7 +323,6 @@ func (s *Server) moveOneOfBatch(ctx context.Context, m batchMove, t *task.Task, 
 	})
 	switch {
 	case task.IsStageChanged(err):
-		// Another mover got there first; the batch is optimistic and never moves twice.
 		resp.skip(t.ID, moveSkipWrongStage, "")
 	case err != nil:
 		logx.Warn(err, "api.release_batch.log.move", "task", t.ID)

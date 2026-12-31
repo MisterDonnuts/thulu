@@ -13,8 +13,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Outside contributions sign off every commit (CONTRIBUTING.md); maintainers'
-  # PRs come from branches of this repository, so the job skips them.
   dco:
     name: DCO sign-off
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork
@@ -40,8 +38,6 @@ jobs:
           done
           exit $missing
 
-  # The matrix must list every shard `scripts/ci/go-test-shard.sh shards` prints; the coverage merge
-  # fails on a missing one.
   go-test-shard:
     name: Go test (${{ matrix.shard }})
     runs-on: ubuntu-latest
@@ -73,9 +69,6 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      # web/embed.go uses //go:embed all:dist, so Go compilation fails unless
-      # web/dist/ exists; it is gitignored, so build the frontend first like
-      # deploy/Dockerfile does.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
@@ -99,7 +92,6 @@ jobs:
           path: coverage-${{ matrix.shard }}.out
           if-no-files-found: error
 
-  # always() so a failed shard turns this red; a skipped required check counts as passing.
   go-test:
     name: Go test
     runs-on: ubuntu-latest
@@ -143,8 +135,6 @@ jobs:
           name: go-coverage
           path: coverage.out
 
-  # .golangci.yml disables govet for _test.go, so this is the only vet over tests, run with
-  # CGO_ENABLED=0 like the release binaries.
   go-vet:
     name: Go vet
     runs-on: ubuntu-latest
@@ -190,8 +180,6 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      # golangci-lint's typecheck pass compiles the tree; without web/dist/
-      # the //go:embed in web/embed.go fails. Same setup as the Go test shards.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
@@ -213,10 +201,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0  # full history — gitleaks scans all commits
+          fetch-depth: 0
           persist-credentials: false
 
-      # Not gitleaks-action: it ignores regex [[allowlists]] blocks in .gitleaks.toml.
       - name: gitleaks
         run: make secrets
 
@@ -225,20 +212,15 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      security-events: write  # upload SARIF to Code Scanning
-      actions: read           # upload-sarif reads workflow-run metadata
+      security-events: write
+      actions: read
     container:
-      # Keep SEMGREP_VERSION in the Makefile in step with this digest.
       image: semgrep/semgrep:1.163.0@sha256:7cad2bc2d1e44f87f0bf4be6d1fa23aa90fb72015bebc89fb91385d813987a03
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Flags match the Makefile `semgrep` target; change both together.
-      # Exclusions: octopus_csrf must be JS-readable (double-submit), OIDC redirects
-      # are allowlisted, root images drop privileges in their entrypoints, Secure is
-      # set per request so http dev logins work.
       - name: Semgrep scan
         run: |
           semgrep scan \
@@ -256,8 +238,6 @@ jobs:
             --sarif --output semgrep.sarif \
             --error
 
-      # continue-on-error: the upload fails on repos without Code Scanning enabled; the scan step is
-      # the gate.
       - name: Upload SARIF
         uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         if: always()
@@ -296,8 +276,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      security-events: write  # upload SARIF to Code Scanning
-      actions: read           # upload-sarif reads workflow-run metadata
+      security-events: write
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -330,6 +310,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -339,6 +320,12 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - run: npm ci
+
+      - name: Component library (no new debt, guard changes announced)
+        working-directory: .
+        env:
+          UI_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: make ui-check
 
       - name: ESLint (zero warnings)
         run: npm run lint
@@ -422,27 +409,24 @@ jobs:
       - name: Expand/contract lint
         run: make migrations-lint
 
-  # Always runs so it can be a required check; octopus-release.yml's ci-gate tells PR runs that did
-  # the work from ones that skipped it.
   compat:
     name: Compat (previous release ⇄ HEAD)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
-      packages: read   # pull the previous release's image from ghcr.io
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0   # tags: the previous release is the latest v* tag before HEAD
+          fetch-depth: 0
 
       - name: Does this change touch the daemon?
         id: scope
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
-        # Same rule as the Makefile's compat target: no v* tag yet means no previous release.
         run: |
           if [ -z "$(git tag -l 'v*')" ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -453,7 +437,7 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if git diff --name-only "$BASE"...HEAD \
-              | grep -qE '^(internal/|main\.go$|go\.(mod|sum)$|deploy/|test/compat/|scripts/compat\.sh$|cmd/migrations/|\.github/workflows/octopus-ci\.yml$|Makefile$)'; then
+              | grep -qE '^(internal/|main\.go$|go\.(mod|sum)$|deploy/|test/compat/|scripts/(compat|previous-release)\.sh$|cmd/migrations/|\.github/workflows/octopus-ci\.yml$|Makefile$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -473,9 +457,6 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
 
-      # The daemons get their own dind engine so the janitor and reconcilers never touch the
-      # runner's Docker.
-      # octopus-release.yml finds this step by name (COMPAT_STEP); rename both together.
       - name: prev → HEAD → prev → HEAD
         if: steps.scope.outputs.run == 'true'
         env:

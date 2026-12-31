@@ -77,33 +77,42 @@ describe("pathSteps", () => {
 });
 
 describe("stagePathHTML", () => {
-  it("draws the current step as the stage picker button, blue while it runs", () => {
-    const html = stagePathHTML({ stages: STAGES, current: "build", running: true });
+  const draw = (o: Parameters<typeof stagePathHTML>[0]) => {
     const box = document.createElement("div");
-    box.innerHTML = html;
-    const now = box.querySelector<HTMLButtonElement>("#dr-stage");
-    if (!now) throw new Error("no current step");
-    expect(now.tagName).toBe("BUTTON");
-    expect(now.className).toBe("tv-step now tone-run");
-    expect(now.getAttribute("aria-current")).toBe("step");
-    expect(box.querySelectorAll(".tv-step.done")).toHaveLength(1);
-    expect(box.querySelector(".tv-path.compact")).toBeNull();
+    box.innerHTML = stagePathHTML(o);
+    return box;
+  };
+
+  it("draws the current step as the stage picker button, in progress while it runs", () => {
+    const box = draw({ stages: STAGES, current: "build", running: true });
+    const now = box.querySelector<HTMLButtonElement>("button#dr-stage");
+    const step = now?.closest("li");
+    expect(step?.className).toBe("step-item step-item-now");
+    expect(step?.getAttribute("aria-current")).toBe("step");
+    expect(box.querySelectorAll(".step-item-done")).toHaveLength(1);
   });
 
-  it("numbers the steps for the compact path and escapes labels", () => {
+  it("draws the current step as waiting when nothing runs in it", () => {
+    const step = draw({ stages: STAGES, current: "build" }).querySelector("[aria-current]");
+    expect(step?.className).toBe("step-item step-item-paused");
+    expect(step?.querySelector("#dr-stage")?.textContent).toBe("Build");
+  });
+
+  it("escapes the labels", () => {
+    expect(stagePathHTML({ stages: [{ id: "a", label: "<b>A</b>" }], current: "a" })).toContain(
+      "&lt;b&gt;A&lt;/b&gt;",
+    );
+  });
+
+  it("names the agent of each column in its tooltip and the approval that locks it", () => {
     const html = stagePathHTML({
-      stages: [{ id: "a", label: "<b>A</b>" }],
-      current: "a",
-      compact: true,
+      stages: STAGES,
+      current: "spec",
+      agents: { build: "dev-agent" },
+      locks: [{ stage: "review", label: "Push and PR" }],
     });
-    expect(html).toContain("tv-path compact");
-    expect(html).toContain("&lt;b&gt;A&lt;/b&gt;");
-    expect(html).toContain('<span class="tv-step-n" aria-hidden="true">1</span>');
-  });
-
-  it("names the agent of each column in its tooltip", () => {
-    const html = stagePathHTML({ stages: STAGES, current: "spec", agents: { build: "dev-agent" } });
     expect(html).toContain('title="Build, dev-agent"');
+    expect(html).toContain('class="step-lock" title="Needs your approval: Push and PR"');
   });
 
   it("strikes a skipped column, says why in its tooltip and names it for screen readers", () => {
@@ -118,15 +127,12 @@ describe("stagePathHTML", () => {
       "",
       "Review is skipped (by thulu-refiner): docs only",
     ]);
-    const box = document.createElement("div");
-    box.innerHTML = stagePathHTML({ stages, current: "build" });
-    const skipped = box.querySelectorAll<HTMLElement>(".tv-step.skipped");
-    expect([...skipped].map((el) => el.className)).toEqual([
-      "tv-step done skipped",
-      "tv-step skipped",
-    ]);
+    const skipped = draw({ stages, current: "build" }).querySelectorAll<HTMLElement>(
+      ".step-item-skipped",
+    );
+    expect(skipped).toHaveLength(2);
     expect(skipped[1].title).toBe("Review is skipped (by thulu-refiner): docs only");
-    expect(skipped[1].querySelector(".visually-hidden")?.textContent).toBe("(skipped)");
+    expect(skipped[1].querySelector(".step-mark")?.getAttribute("aria-label")).toBe("Skipped");
   });
 
   it("never marks the current step skipped", () => {

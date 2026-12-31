@@ -38,7 +38,7 @@
   "subtask_creating": "Creando…",
   "subtask_created": "Subtarea creada: {title}",
   "subtask_failed": "No se pudo crear la subtarea: {error}",
-  "run_log_missing": "El log de esta corrida todavía no está en el Timeline",
+  "run_log_missing": "El log de esta corrida todavía no está en Actividad",
   "stop_title": "¿Frenar la corrida {number}?",
   "stop_message": "El agente se frena donde está. Lo que hizo hasta ahora queda en la rama y la tarea sigue en su etapa.",
   "stop_button": "Frenar corrida",

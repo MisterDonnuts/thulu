@@ -10,13 +10,10 @@ const EnvOverride = "OCTOPUS_AGENT_IMAGE"
 
 const Combined = "octopus-agent"
 
-// Mirrors the engines internal/engine registers (TestEnginesAreTheRegisteredOnes); literal so the
-// updater and the janitor need not import every engine.
 var Engines = []string{"claude-code", "codex", "opencode"}
 
 func Name(eng string) string { return Combined + "-" + eng }
 
-// The updater's kept list collects variables with the _IMAGE suffix from the managed block.
 func Env(eng string) string {
 	return "OCTOPUS_AGENT_" + strings.ToUpper(strings.ReplaceAll(eng, "-", "_")) + "_IMAGE"
 }

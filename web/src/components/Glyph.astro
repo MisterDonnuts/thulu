@@ -1,0 +1,31 @@
+---
+import Dot from "./Dot.astro";
+import Icon from "./Icon.astro";
+import { glyphAttrs, type GlyphTone } from "../lib/ui/glyph";
+import type { IconSize } from "../lib/ui/icon";
+
+interface Props {
+  icon?: string;
+  live?: boolean;
+  size?: IconSize;
+  color?: string;
+  tone?: GlyphTone;
+  label?: string;
+  class?: string;
+  [key: string]: unknown;
+}
+const { icon, live, size, color, tone, label, class: extra, ...rest } = Astro.props;
+const cls = [live && "glyph-live", extra].filter(Boolean).join(" ");
+---
+
+<span {...glyphAttrs({ color, tone, label, cls })} {...rest}
+  >{
+    live ? (
+      <Dot tone="info" pulse />
+    ) : icon ? (
+      <Icon name={icon} size={size} />
+    ) : (
+      <span class="glyph-dot" />
+    )
+  }</span
+>

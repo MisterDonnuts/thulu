@@ -10,17 +10,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// The proxy enforces the MCP_TOOLS a run launched with, not a recomputation: chat agents are
-// augmented at launch
-// and mid-run agent edits must not change a running grant (which also matches its .mcp.json).
-
 type RunGrant struct {
 	Tools    string
 	Locale   string
 	OnRunner bool
 }
 
-// Run and chat keys live a day at most; a week covers them with room.
 const runGrantRetention = 7 * 24 * time.Hour
 
 func (r *Registry) RecordRunGrant(ctx context.Context, ref, agent, stage string, g RunGrant) error {

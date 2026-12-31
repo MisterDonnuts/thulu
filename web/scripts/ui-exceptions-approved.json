@@ -1,0 +1,7 @@
+[
+  {
+    "id": "309fb86fa4e18c1d",
+    "file": "lib/diff/host-theme.ts",
+    "finding": "sheet: new CSSStyleSheet"
+  }
+]

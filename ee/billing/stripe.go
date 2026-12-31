@@ -28,7 +28,6 @@ func (Stripe) ResolvePlanChange(payload []byte) (entitlements.PlanChange, bool, 
 	return ResolvePlanChange(payload)
 }
 
-// Replay protection for captured signed payloads; matches Stripe's 5-minute default.
 const signatureTolerance = 5 * time.Minute
 
 func VerifySignature(payload []byte, sigHeader, secret string, now time.Time) error {
@@ -50,7 +49,6 @@ func VerifySignature(payload []byte, sigHeader, secret string, now time.Time) er
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(tsStr + "." + string(payload)))
 	expected := hex.EncodeToString(mac.Sum(nil))
-	// Stripe sends several v1 signatures during secret rotation; accept any.
 	for _, v1 := range v1s {
 		if hmac.Equal([]byte(expected), []byte(v1)) {
 			return nil
@@ -91,8 +89,7 @@ type Subscription struct {
 
 type PlanChange = entitlements.PlanChange
 
-// ResolvePlanChange maps a Stripe event to a plan change without verifying it: call VerifySignature
-// first.
+// ResolvePlanChange does not verify the event: call VerifySignature first.
 func ResolvePlanChange(payload []byte) (PlanChange, bool, error) {
 	var e Event
 	if err := json.Unmarshal(payload, &e); err != nil {
@@ -113,8 +110,6 @@ func ResolvePlanChange(payload []byte) (PlanChange, bool, error) {
 			return inactive, true, nil
 		}
 		if sub.Status == "incomplete" {
-			// The first payment has not gone through: the paid plan waits for Stripe's next
-			// update, or incomplete_expired.
 			return PlanChange{}, false, nil
 		}
 		return PlanChange{
@@ -129,8 +124,6 @@ func ResolvePlanChange(payload []byte) (PlanChange, bool, error) {
 	}
 }
 
-// A count Stripe sends badly reads as 0, the plan's default, rather than failing the webhook: Stripe
-// would retry a 4xx forever.
 func countFromMetadata(v string) int {
 	n, err := strconv.Atoi(strings.TrimSpace(v))
 	if err != nil || n < 0 || n > maxCount {
@@ -141,8 +134,6 @@ func countFromMetadata(v string) int {
 
 const maxCount = 10000
 
-// past_due is not inactive: Stripe retries a failed renewal and keeps the plan
-// meanwhile; when retries run out it moves the subscription to unpaid or canceled.
 func isInactiveStatus(status string) bool {
 	switch status {
 	case "canceled", "unpaid", "incomplete_expired":

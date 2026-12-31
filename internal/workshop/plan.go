@@ -64,7 +64,6 @@ const (
 	SeverityError   = "error"
 )
 
-// Notice codes are keys the dashboard translates; renaming one needs the dashboard changed too.
 const (
 	NoticeMissingSkill = "missing_skill"
 	NoticeMissingMCP   = "missing_mcp"
@@ -125,11 +124,8 @@ type Choices struct {
 	Names       map[string]string
 }
 
-// A missing or invalid choice falls back to Options[0], which must never overwrite a workspace
-// edit.
 func MakePlan(ctx context.Context, st State, set *Set, source string, choices Choices, env Env) (*Plan, error) {
 	p := &Plan{Source: source, Items: []Item{}, Notices: []Notice{}, locale: env.Locale}
-	// Agents first: the skill copies they keep decide what each skill is compared with.
 	agents := make([]Item, 0, len(set.Agents))
 	for i := range set.Agents {
 		it, err := classifyAgent(ctx, st, &set.Agents[i], source)
@@ -262,16 +258,12 @@ func classifyAgent(ctx context.Context, st State, a *AgentItem, source string) (
 		it.SkillRenames = origin.SkillRenames
 		want = renamedAgent(a.Def, a.Def.Name, origin.SkillRenames)
 	}
-	// Compare against what Apply would write, or an identical file that names an image always reads
-	// as an update.
 	want = writtenDef(want, source)
 	drop, err := unprovidedReserved(ctx, st, SkillRefs(want))
 	if err != nil {
 		return it, err
 	}
 	want = dropSkillRefs(want, drop)
-	// The installed description is in the installer's locale; hash the source one so reading the
-	// catalog in another locale does not look like an edit.
 	cur := agentHash(sourceDescription(ag.AgentType, a), have)
 	return classify(ctx, st, it, origin, found, cur == agentHash(want, a.Files), cur, source)
 }
@@ -356,8 +348,6 @@ func sourceDescription(def types.AgentType, a *AgentItem) types.AgentType {
 	return def
 }
 
-// An agent written still naming an unprovided octopus- skill would silently pick up whatever system
-// skill Thulu ships under that name later.
 func unprovidedReserved(ctx context.Context, st State, refs []string) ([]string, error) {
 	var out []string
 	for _, ref := range refs {
@@ -742,8 +732,6 @@ func (p *Plan) checkStages(def *types.AgentType, env Env) {
 	}
 }
 
-// The image is what the daemon starts on its own Docker host and no HTTP route lets a workspace set
-// it, so imports drop it (writtenDef). Catalog images are refused in SaaS.
 func (p *Plan) checkImage(def *types.AgentType, env Env) {
 	if def.Image == "" {
 		return
@@ -954,8 +942,6 @@ func recordOrigin(tx *agentstore.Tx, tenant, kind string, it Item, source, hash 
 	if it.Resolution == ResolveCopy || it.AsCopy {
 		return tx.ForgetOrigin(tenant, kind, it.Target)
 	}
-	// Stamped after the writes so their revisions fall at or before CopiedAt (ChangedSince relies
-	// on it).
 	return tx.SetOrigin(tenant, kind, it.Target, agentstore.Origin{
 		Origin: source, Revision: it.Revision, CopiedAt: time.Now().UTC(),
 		Hash: hash, SkillRenames: renames,

@@ -1,6 +1,5 @@
 const FILE_PATH_KINDS = new Set(["file", "design", "proto", "board", "slides", "deck"]);
 
-// Validating the key shape keeps path fragments or query strings from being spliced into API paths.
 const KEY_RE = /^[A-Za-z0-9]{8,128}$/;
 
 export function normalizeNodeId(id) {

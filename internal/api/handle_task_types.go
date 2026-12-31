@@ -88,8 +88,6 @@ func (s *Server) handleSetBoardTypes(w http.ResponseWriter, r *http.Request) {
 		req.Types[i].WorkspaceID = board.WorkspaceID
 	}
 
-	// Validate before any relocation runs; the store's later validation would come after tasks were
-	// already re-typed.
 	if err := stagepkg.ValidateBoardTypes(s.boards.Board(id).List(), req.Types); err != nil {
 		writeError(w, r, http.StatusBadRequest, err)
 		return
@@ -240,8 +238,6 @@ func (s *Server) planSkipRelocations(ctx context.Context,
 	return 0, nil, plan, true
 }
 
-// No agent dispatch here. A failed move aborts: the caller must not save a type list that no longer
-// matches where tasks are.
 func (s *Server) applyTypeRelocations(ctx context.Context, boardID string, plan []typeRelocation) (int, error) {
 	moved := 0
 	idle := task.StatusIdle

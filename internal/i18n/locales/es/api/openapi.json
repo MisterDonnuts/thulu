@@ -17,7 +17,9 @@
     "agents": "Agentes",
     "usage": "Uso",
     "chats": "Chats",
-    "events": "Eventos"
+    "events": "Eventos",
+    "assistant": "Asistente",
+    "credentials": "Credenciales"
   },
   "params": {
     "case": "Id o clave del caso (TC-3)",
@@ -25,14 +27,30 @@
     "aid": "Id de la aprobación",
     "delivery_id": "Id de la entrega",
     "run_id": "Id de la corrida de la automatización",
-    "setting_key": "el ajuste; por ahora sólo agent.max_run_minutes"
+    "setting_key": "el ajuste; por ahora sólo agent.max_run_minutes",
+    "workspace": "El workspace sobre el que actuar, para quien no tiene uno propio (modo dev). Nombrar el de otro responde 403.",
+    "goal": "Id del objetivo",
+    "credential": "Id de la credencial"
   },
   "responses": {
     "created": "Creado",
     "no_content": "Sin contenido",
     "deleted": "Borrado",
     "topic_list": "Lista actual de tópicos",
-    "unknown_stream": "Stream desconocido, o de otro cliente"
+    "unknown_stream": "Stream desconocido, o de otro cliente",
+    "bad_body": "El cuerpo no es JSON válido",
+    "bad_cursor": "El cursor no es uno que haya enviado este servidor",
+    "other_workspace": "Quien llama pertenece a otro workspace, o a ninguno",
+    "person_only": "Quien llama es una API key, o pertenece a otro workspace",
+    "assistant_unavailable": "El servidor corre sin chats, así que no tiene asistente",
+    "assistant_only": "Quien llama no es el asistente, o está hablando con alguien que no es su destinatario",
+    "assistant_or_admin": "Quien llama no es un admin ni el asistente en un chat con su destinatario",
+    "assistant_not_configured": "El workspace todavía no tiene configuración del asistente",
+    "bad_goal": "Falta el título o es muy largo, otro texto es muy largo, el estado no existe, o el tablero o una tarea no son del workspace",
+    "credentials_unavailable": "El servidor no tiene configurado el almacén de secretos",
+    "oauth_unavailable": "El servidor no tiene configurado el almacén de secretos o el registro de servidores MCP",
+    "credential_not_found": "El workspace no tiene una credencial con ese id",
+    "credential_name_taken": "Otra credencial del workspace ya tiene ese nombre"
   },
   "schemas": {
     "workspace_agent_turns": {
@@ -62,9 +80,20 @@
       "reason": "{route}: por qué cambia la columna. Obligatorio si una persona mueve la tarea hacia atrás; opcional en los demás casos. Se publica como comentario de tipo decision, en respuesta al freno abierto",
       "body": "Descripción en Markdown. Sólo la trae {route}: los listados la devuelven vacía para que el sondeo del tablero no cargue todas las descripciones.",
       "attention": "Sólo {route}: lo que la tarea necesita de una persona {kind, headline, stage, run_id, verdict_lost, items, options, approval_id, question_id, thread_id}, o null",
+      "base_branches": "Id de proyecto → rama de la que parte la tarea, con la que se compara y a la que se mergea, en los proyectos que no usan su rama por defecto",
       "upcoming_approvals": "Sólo {route}: aprobaciones de etapas siguientes y aprobaciones dadas sobre un HEAD anterior (stale)",
       "criteria": "Filas de criterios de aceptación; sólo las trae {route}",
-      "round": "1, más uno cada vez que la tarea volvió a una etapa anterior; sólo lo trae {route}"
+      "round": "1, más uno cada vez que la tarea volvió a una etapa anterior; sólo lo trae {route}",
+      "versions": "La versión de cada texto; sólo la trae {route}",
+      "base_versions": "Sólo en {route}: las versiones de las que partió la edición. Si un texto cambió desde entonces, se rechaza con 409"
+    },
+    "text_version": {
+      "by": "Quién escribió el texto; falta si nadie lo editó desde que se creó"
+    },
+    "text_conflict": {
+      "field": "title o body",
+      "current": "El texto guardado",
+      "version": "Mandala en base_versions para guardar encima del texto guardado"
     },
     "test_case": {
       "key": "TC-<n> si no se indica otra; única por tarea. {param} en una ruta acepta la clave o el id",
@@ -96,6 +125,14 @@
     "webhook": {
       "secret": "Secreto de firma; se devuelve sólo al crearlo y al rotarlo",
       "legacy_signing": "Firmado con HMAC con clave hex(sha256(secret)) hasta que se rote el secreto"
+    },
+    "assistant": {
+      "status": "no_agent, no_recipient o ready",
+      "wakes": "Las últimas 20 despertadas, de la más nueva a la más vieja",
+      "wakes_more": "Si hay despertadas anteriores; se piden a GET /assistant/wakes",
+      "agent": "Nombre del agente que es el asistente; vacío si no hay ninguno",
+      "log_chat_id": "El chat donde corren sus despertadas",
+      "started_last_24h": "Despertadas empezadas en las últimas 24 horas, las que cuenta runs_per_day"
     },
     "audit_chain_report": {
       "checked": "Filas cuyo hash se recalculó y coincidió",
@@ -148,6 +185,93 @@
       "actions": "Lo que puede hacer una persona: access, by_hand, skip, rerun, review_video",
       "order": "Orden, menor primero",
       "secrets": "Si este tipo pide secretos"
+    },
+    "assistant_recipient": {
+      "you": "Si es quien llama"
+    },
+    "assistant_config": {
+      "recipient_owner": "A quién le reporta el asistente, como user:<id>",
+      "recipient_name": "El nombre que firma lo que el destinatario confirma: su email si tiene",
+      "max_role": "Limita el rol del asistente; vacío es el rol de quien habla con él",
+      "runs_per_day": "Despertadas en 24 horas antes de que se salteen las demás",
+      "msgs_per_hour": "Mensajes que puede enviarle a su destinatario en una hora",
+      "answers_per_task": "Preguntas de una tarea que puede responder mientras la tarea sigue en una etapa",
+      "quiet_start": "HH:MM en timezone; vacío junto con quiet_end es sin horario de silencio",
+      "quiet_end": "HH:MM en timezone",
+      "timezone": "Nombre IANA, como America/Bogota; obligatorio con horario de silencio",
+      "auto_confirm": "Si lo que el asistente le pide confirmar a su destinatario corre sin preguntar",
+      "notes": "Lo que el asistente anotó para sus próximas despertadas",
+      "wake_at": "La despertada agendada",
+      "wake_firm": "Si la despertada agendada se le prometió a una persona: ocurre aunque no haya cambiado nada",
+      "pending_events": "Lo que pasó desde la última despertada",
+      "dropped_events": "Eventos que quedaron afuera porque había más de {max} esperando",
+      "failing_since": "Desde cuándo fallan sus despertadas; falta si la última funcionó",
+      "failure_noticed": "Si se le avisó al destinatario de las fallas"
+    },
+    "assistant_settings": {
+      "limit": "De 0 a {max}; 0 es el valor por defecto, {default}",
+      "recipient_user_id": "El miembro al que le reporta el asistente; si falta queda el actual, o quien llama si no hay ninguno",
+      "auto_confirm": "Si falta, queda el valor actual. Sólo el destinatario puede prenderlo; un destinatario nuevo empieza con esto apagado."
+    },
+    "assistant_wake": {
+      "cause": "events: pasó algo; requested: la agendó el asistente; heartbeat: el control periódico; manual: la pidió un admin",
+      "detail": "Por qué se salteó o falló",
+      "chat_id": "El chat donde corrió",
+      "events": "Cuántos eventos tomó"
+    },
+    "assistant_talk": {
+      "messages": "Del más viejo al más nuevo",
+      "actions": "Las últimas {max} acciones que le pidió confirmar al destinatario, de la más vieja a la más nueva",
+      "from": "thulu es un aviso del servidor",
+      "text": "Se corta en {max} caracteres",
+      "error": "Por qué falló la acción confirmada",
+      "awaiting_person": "Si la última palabra fue del asistente y el destinatario no respondió, confirmó ni canceló nada desde entonces"
+    },
+    "assistant_goal": {
+      "plan": "Markdown",
+      "board_id": "El tablero donde corren sus tareas",
+      "summary": "Cómo terminó",
+      "closed_at": "Cuándo se terminó o se descartó",
+      "tasks": "Sus tareas y las subtareas de ellas",
+      "done": "Cuántas de sus tareas terminaron",
+      "total": "Cuántas tareas tiene",
+      "moving": "Tareas sin terminar que corren o esperan en la cola",
+      "waiting": "Tareas sin terminar que esperan a una persona",
+      "task_status": "El estado de la tarea, como en Task",
+      "task_done": "Si llegó a una etapa final o se archivó",
+      "title_limit": "200 bytes como máximo",
+      "plan_limit": "Markdown, {max} bytes como máximo",
+      "summary_limit": "Cómo terminó, 4000 bytes como máximo",
+      "add_task_ids": "Tareas del workspace para sumar; las que tiene quedan"
+    },
+    "credential": {
+      "name": "Único en el workspace",
+      "provider": "Un id de proveedor de GET /credential-providers, como github o aws",
+      "kind": "Uno de los kind del proveedor, como github_pat",
+      "payload": "El secreto: un texto por cada campo del kind, como los lista GET /credential-providers. Nunca se devuelve.",
+      "hint": "Una parte que se puede mostrar, como el id de una access key",
+      "identity": "La cuenta a la que pertenece según el proveedor",
+      "state": "unknown no es una falla: algunos proveedores no lo dicen. expiring es a 7 días o menos de vencer.",
+      "capabilities": "Lo que el proveedor dice que puede hacer; falta si no lo dice",
+      "introspect_error": "Por qué falló la última comprobación",
+      "disabled": "Apagada por un admin",
+      "grants": "Qué puede usarla",
+      "subject_id": "Id del proyecto o del entorno; vacío para todo el workspace",
+      "tools": "Cada herramienta de su proveedor y si puede manejarla",
+      "server": "El servidor MCP que tiene la herramienta",
+      "requires": "Capacidades que necesita la herramienta",
+      "missing": "Capacidades que le faltan a la credencial",
+      "detail": "El motivo en palabras",
+      "task_title": "Falta, igual que la etapa y el tablero, si la tarea ya no existe"
+    },
+    "oauth": {
+      "credential_ref": "Nombre de la credencial que usa el servidor",
+      "url": "Sólo para el operador de la instalación",
+      "server": "Nombre del servidor MCP; puede faltar si credential_id es una conexión OAuth",
+      "credential_id": "La conexión que se renueva",
+      "client_id": "Sólo para un servidor de autorización que no registra clientes por su cuenta",
+      "scope": "Si falta, se usa el de la conexión que se renueva, o el que anuncia el servidor",
+      "return": "La página a la que vuelve el navegador; credentials por defecto"
     }
   },
   "ops": {
@@ -209,7 +333,10 @@
       "summary": "Ver una tarea"
     },
     "update_task": {
-      "summary": "Modificar una tarea"
+      "summary": "Modificar una tarea",
+      "responses": {
+        "conflict": "El título o el cuerpo cambió después de la versión de base_versions; no se escribió nada"
+      }
     },
     "delete_task": {
       "summary": "Borrar una tarea"
@@ -439,6 +566,16 @@
     "list_sessions": {
       "summary": "Listar las sesiones de agentes"
     },
+    "get_assistant": {
+      "summary": "Leer el asistente del workspace: su configuración, su estado y sus últimas despertadas"
+    },
+    "list_assistant_wakes": {
+      "summary": "Listar las despertadas del asistente, de la más nueva a la más vieja",
+      "params": {
+        "limit": "Cuántas enviar: 20 por defecto, 100 como máximo",
+        "before": "Id de una despertada: envía las anteriores a ella"
+      }
+    },
     "list_chats": {
       "summary": "Listar los chats con agentes"
     },
@@ -543,6 +680,181 @@
     "set_criteria": {
       "summary": "Reemplazar criterios de aceptación",
       "description": "Reemplaza la lista entera y reescribe la sección acceptance-criteria del brief, una línea AC-n por criterio. Las claves tienen la forma AC-1, no se repiten y llevan texto."
+    },
+    "put_assistant": {
+      "summary": "Reemplazar la configuración del asistente",
+      "description": "Se reemplazan todos los campos: un límite que falta vuelve a su valor por defecto y un horario de silencio que falta se apaga. Sólo recipient_user_id y auto_confirm conservan su valor si faltan. Se revocan las keys de los chats del asistente, así el cambio vale desde su próximo turno.",
+      "responses": {
+        "invalid": "Un límite está fuera de rango, el horario de silencio o la zona horaria no son válidos, max_role no existe, o el destinatario no es un miembro con rol developer o superior",
+        "forbidden": "Quien llama es una API key, pertenece a otro workspace, o prende auto_confirm sin ser el destinatario"
+      }
+    },
+    "wake_assistant": {
+      "summary": "Despertar al asistente ahora",
+      "description": "Se saltea el límite diario y el control de novedades. La despertada corre en segundo plano: la respuesta es su registro, con status failed si no pudo empezar.",
+      "responses": {
+        "busy": "El asistente ya está en un turno",
+        "not_ready": "Ningún agente del workspace es su asistente, o el asistente no tiene destinatario"
+      }
+    },
+    "get_assistant_notes": {
+      "summary": "Leer las notas del asistente",
+      "updated_at": "null si las notas nunca se escribieron"
+    },
+    "put_assistant_notes": {
+      "summary": "Reemplazar las notas del asistente",
+      "notes": "El texto entero, {max} bytes como máximo. Lo lee en cada despertada.",
+      "responses": {
+        "too_long": "Las notas son muy largas, o el cuerpo no es JSON válido"
+      }
+    },
+    "schedule_assistant_wake": {
+      "summary": "Agendar la próxima despertada del asistente",
+      "description": "Hay una sola despertada agendada: una nueva la reemplaza. Pedida en un chat con su destinatario es una promesa y ocurre aunque no haya cambiado nada.",
+      "in_minutes": "Minutos desde ahora, llevados al valor más cercano entre {min} y {max}",
+      "reason": "Para qué es la despertada; se corta en 500 bytes",
+      "in_minutes_used": "Los minutos que se usaron",
+      "even_if_unchanged": "Si ocurre aunque no haya cambiado nada",
+      "quiet_until": "Si la despertada cae en el horario de silencio, cuándo termina: hasta entonces el asistente no puede escribirle a su destinatario",
+      "responses": {
+        "promised": "Ya hay agendada una despertada prometida al destinatario, y una despertada en curso no la reemplaza"
+      }
+    },
+    "list_assistant_messages": {
+      "summary": "Leer la conversación del asistente con su destinatario",
+      "limit": "Cuántos de los últimos mensajes enviar: {default} por defecto, {max} como máximo"
+    },
+    "send_assistant_message": {
+      "summary": "Escribirle al destinatario del asistente",
+      "text": "{max} bytes como máximo",
+      "created": "Si el chat se creó para este mensaje",
+      "responses": {
+        "bad_text": "El texto está vacío o es muy largo, o el cuerpo no es JSON válido",
+        "quiet_hours": "Es horario de silencio. El mensaje no se envía; queda agendada una despertada para cuando termine.",
+        "message_cap": "El asistente gastó sus mensajes de la última hora (msgs_per_hour)"
+      }
+    },
+    "list_assistant_chats": {
+      "summary": "Listar los chats donde el asistente le escribe a su destinatario"
+    },
+    "list_assistant_goals": {
+      "summary": "Listar los objetivos del asistente con el avance de sus tareas",
+      "description": "Primero los abiertos y después del más nuevo al más viejo; 50 como máximo.",
+      "status": "Sólo los objetivos con este estado"
+    },
+    "create_assistant_goal": {
+      "summary": "Crear un objetivo",
+      "description": "Pide un título. El objetivo empieza abierto: status y summary se ignoran.",
+      "responses": {
+        "too_many": "El workspace ya tiene {max} objetivos abiertos"
+      }
+    },
+    "update_assistant_goal": {
+      "summary": "Cambiar un objetivo, cerrarlo o sumarle tareas",
+      "description": "Cambia sólo los campos que se envían.",
+      "responses": {
+        "not_found": "El workspace no tiene un objetivo con ese id, o no tiene configuración del asistente"
+      }
+    },
+    "list_credentials": {
+      "summary": "Listar las credenciales del workspace",
+      "description": "Ninguna ruta de /credentials responde con un secreto guardado."
+    },
+    "create_credential": {
+      "summary": "Guardar una credencial y comprobarla con su proveedor",
+      "description": "Un secreto que el proveedor rechaza se guarda igual, con state invalid. Una conexión OAuth no se crea acá: usá POST /credentials/oauth/start.",
+      "responses": {
+        "invalid": "Falta un campo, el proveedor o el kind no existen, al payload le falta un campo de su kind, un permiso de uso no es válido, o el proveedor es OAuth"
+      }
+    },
+    "list_credential_decisions": {
+      "summary": "Listar las decisiones de autorización sobre credenciales, de la más nueva a la más vieja",
+      "description": "Qué pidieron usar los agentes y si pudieron. La página trae 100 decisiones por defecto, 500 como máximo.",
+      "refused": "true envía sólo las rechazadas"
+    },
+    "get_credential": {
+      "summary": "Leer una credencial y qué herramientas puede manejar"
+    },
+    "update_credential": {
+      "summary": "Renombrar una credencial o reemplazar su secreto",
+      "description": "Un payload nuevo reemplaza el secreto entero y se vuelve a comprobar con el proveedor. El secreto de una conexión OAuth no se reemplaza acá: hay que reconectarla.",
+      "name": "Si falta o está vacío, queda el actual",
+      "kind": "Sólo se lee junto con un payload; si falta, queda el actual",
+      "responses": {
+        "invalid": "Al payload le falta un campo de su kind, el kind no existe, o la credencial es una conexión OAuth"
+      }
+    },
+    "delete_credential": {
+      "summary": "Borrar una credencial, sus permisos de uso y su política de herramientas"
+    },
+    "validate_credential": {
+      "summary": "Volver a comprobar una credencial con su proveedor",
+      "description": "Vuelve a leer su identidad, sus capacidades y su vencimiento. Si no se puede llegar al proveedor, queda el último resultado e introspect_error dice provider_unreachable."
+    },
+    "set_credential_disabled": {
+      "summary": "Apagar o prender una credencial",
+      "description": "Apagada, ningún agente puede usarla. Sus permisos de uso y su política de herramientas quedan."
+    },
+    "set_credential_grants": {
+      "summary": "Reemplazar qué proyectos y entornos pueden usar una credencial",
+      "description": "La lista reemplaza a la guardada; una lista vacía deja la credencial fuera de alcance.",
+      "responses": {
+        "invalid": "Un permiso de uso tiene un subject_type que no existe, le falta su subject_id, o nombra uno siendo de todo el workspace"
+      }
+    },
+    "set_credential_tools": {
+      "summary": "Reemplazar qué herramientas puede manejar una credencial",
+      "description": "La lista reemplaza a la guardada. Una herramienta que no figura queda habilitada.",
+      "responses": {
+        "invalid": "A una herramienta deshabilitada le falta su servidor o su nombre"
+      }
+    },
+    "disconnect_credential_oauth": {
+      "summary": "Desconectar una conexión OAuth",
+      "description": "Le pide al servidor de autorización que revoque los tokens y los borra acá. La credencial queda, para reconectarla después.",
+      "responses": {
+        "not_oauth": "La credencial no es una conexión OAuth"
+      }
+    },
+    "list_oauth_servers": {
+      "summary": "Listar los servidores MCP que usan una credencial, con la que tiene cada uno",
+      "redirect_uri": "La URL que tiene que permitir un cliente registrado a mano",
+      "client_metadata_url": "El documento de cliente de este servidor; vacío si no se accede por https"
+    },
+    "start_oauth": {
+      "summary": "Empezar a conectar un servidor MCP con OAuth",
+      "description": "Abrí authorize_url en el mismo navegador antes de {minutes} minutos: la respuesta deja la cookie que revisa el callback. Si el servidor ya tiene una credencial, la reconecta.",
+      "authorize_url": "Donde la persona da su consentimiento",
+      "registration": "Cómo se obtuvo el cliente: dado a mano, registrado en el servidor de autorización (dcr) o nombrado por su documento (cimd)",
+      "responses": {
+        "invalid": "Un permiso de uso no es válido, el servidor MCP no usa una credencial, la credencial no es una conexión OAuth, o no se pudo encontrar, alcanzar o usar el servidor de autorización",
+        "unknown_server": "Ningún servidor MCP tiene ese nombre, o el workspace no tiene esa credencial"
+      }
+    },
+    "oauth_callback": {
+      "summary": "Adonde el servidor de autorización devuelve el navegador",
+      "description": "Sólo funciona en el navegador que empezó la conexión, y una vez.",
+      "state": "El de authorize_url",
+      "code": "El código de autorización",
+      "error": "Viene en lugar de code si la persona o el servidor se negó",
+      "responses": {
+        "redirect": "A /credentials/ o /mcps/, con mcp_oauth=connected y credential=<id>, o con mcp_oauth=error, reason (unavailable, state, denied, token o failed) y, si lo hay, detail"
+      }
+    },
+    "oauth_client_metadata": {
+      "summary": "El documento que identifica a este servidor como cliente OAuth",
+      "description": "Lo leen los servidores de autorización que aceptan una URL como client_id.",
+      "client_id": "La URL de este mismo documento",
+      "responses": {
+        "https_only": "El pedido no llegó por https"
+      }
     }
+  },
+  "access": {
+    "public": "Pública: no pide credenciales.",
+    "role": "Pide el rol {role}; una API key necesita además el permiso {permission}.",
+    "person": "Pide el rol {role} y una persona con sesión iniciada: una API key recibe 403.",
+    "assistant": "Sólo para el propio asistente: la key de un chat que tiene con su destinatario.",
+    "assistant_or_admin": "Sólo para el propio asistente (la key de un chat que tiene con su destinatario) o un admin."
   }
 }

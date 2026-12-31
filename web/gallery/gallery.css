@@ -1,0 +1,70 @@
+@layer octopus.tokens, octopus.base, octopus.primitives, octopus.page;
+@import "../src/styles/tokens.css" layer(octopus.tokens);
+@import "../src/styles/base.css" layer(octopus.base);
+@import "../src/styles/primitives.css" layer(octopus.primitives);
+
+html,
+body {
+  height: auto;
+  overflow: auto;
+}
+.g-page {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: var(--s-6);
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--s-6);
+}
+.g-nav {
+  position: sticky;
+  top: var(--s-6);
+  align-self: start;
+  max-height: calc(100vh - 2 * var(--s-6));
+  overflow: auto;
+  display: grid;
+  gap: var(--s-2);
+}
+.g-family {
+  scroll-margin-top: var(--s-6);
+  margin-bottom: var(--s-9);
+}
+.g-example {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  margin: var(--s-2) 0 var(--s-5);
+}
+.g-example.is-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  max-width: 720px;
+}
+@media (max-width: 700px) {
+  .g-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .g-nav {
+    position: static;
+    max-height: 30vh;
+  }
+}
+.g-example > .menu {
+  position: static;
+}
+.g-example > .task-card {
+  width: 280px;
+}
+.g-example:not(.is-column) > .picker {
+  width: 260px;
+}
+.g-spark svg {
+  width: 68px;
+  height: 18px;
+}
+.g-example > .vv-frame {
+  width: 320px;
+  height: 180px;
+}

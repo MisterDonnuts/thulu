@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/MisterDonnuts/thulu/internal/agentstore"
+	"github.com/MisterDonnuts/thulu/internal/assistant"
 	"github.com/MisterDonnuts/thulu/internal/audit"
 	"github.com/MisterDonnuts/thulu/internal/auth"
 	"github.com/MisterDonnuts/thulu/internal/automation"
@@ -23,6 +24,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/githubapp"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 	"github.com/MisterDonnuts/thulu/internal/ingest"
+	"github.com/MisterDonnuts/thulu/internal/learning"
 	"github.com/MisterDonnuts/thulu/internal/mcp"
 	"github.com/MisterDonnuts/thulu/internal/mcpoauth"
 	"github.com/MisterDonnuts/thulu/internal/migrate"
@@ -42,8 +44,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/webhook"
 )
 
-// Must match internal/daemon openStores: some migrations inspect another component's columns. Every
-// component must be listed.
 var bootOrder = []string{
 	usage.MigrationComponent,
 	project.MigrationComponent,
@@ -67,12 +67,13 @@ var bootOrder = []string{
 	ingest.MigrationComponent,
 	automation.MigrationComponent,
 	evidence.MigrationComponent,
+	assistant.MigrationComponent,
+	learning.MigrationComponent,
 	runner.MigrationComponent,
 	tokenopt.MigrationComponent,
 	registry.MigrationComponent,
 }
 
-// Bump when build changes how it applies the schema, so old templates stop being used.
 const builderVersion = 1
 
 func NewDB(t *testing.T) *sql.DB {
@@ -100,7 +101,6 @@ func NewBootedDB(t *testing.T, board []types.StageInfo) *sql.DB {
 	}})
 }
 
-// Bump when seed changes which constructors it runs or what it writes besides their seeds.
 const seedVersion = 1
 
 func bootedFingerprint(board []types.StageInfo) (string, error) {

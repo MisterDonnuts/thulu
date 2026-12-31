@@ -15,21 +15,14 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// "octodmon" in ASCII; every daemon version must use the same key or two can run at once. Advisory
-// locks are per database, so installs sharing a Postgres server do not block each other.
 const lockKey int64 = 0x6f63746f646d6f6e
 
 type Options struct {
-	Poll      time.Duration
-	Notice    time.Duration
-	Heartbeat time.Duration
-	// Deadline plus Heartbeat must stay below IdleTimeout so the old holder gives up before Postgres
-	// frees the lock for a new one.
-	Deadline    time.Duration
-	IdleTimeout time.Duration
-	// SingleReplica is an install with one daemon and nobody to take over: past Deadline the lease asks
-	// Postgres who holds the lock, takes it back on a new session when nobody does, and is lost only
-	// when another daemon holds it.
+	Poll          time.Duration
+	Notice        time.Duration
+	Heartbeat     time.Duration
+	Deadline      time.Duration
+	IdleTimeout   time.Duration
 	SingleReplica bool
 	MaxBackoff    time.Duration
 }
@@ -97,14 +90,10 @@ func Acquire(ctx context.Context, db *sql.DB, opts Options) (*Lease, error) {
 	}
 	l := &Lease{db: db, conn: conn, pid: pid, opts: opts,
 		lost: make(chan struct{}), stop: make(chan struct{}), done: make(chan struct{})}
-	// Uncanceled on purpose: the lease is held through orderly shutdown until Release, not until the
-	// signal that starts it.
 	go l.heartbeat(context.WithoutCancel(ctx))
 	return l, nil
 }
 
-// Try the lock instead of waiting in Postgres: the pool's lock_timeout (internal/db) would end the
-// wait.
 func waitForLock(ctx context.Context, conn *sql.Conn, opts Options) error {
 	if err := configure(ctx, conn, opts); err != nil {
 		return err
@@ -275,11 +264,7 @@ func (l *Lease) Release() {
 	})
 }
 
-// Close the session instead of pooling it: ending it frees the lock even if unlock fails, and its
-// idle_session_timeout must not reach a pooled connection.
 func discard(conn *sql.Conn) {
-	// Returning driver.ErrBadConn from Raw makes database/sql drop the connection. A connection
-	// database/sql already dropped (a canceled ping closes it) has nothing left to close.
 	err := conn.Raw(func(any) error { return driver.ErrBadConn })
 	if errors.Is(err, sql.ErrConnDone) {
 		return
