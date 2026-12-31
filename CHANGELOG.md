@@ -8,6 +8,98 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-30
+
+A workspace assistant that takes an idea from start to finish, project knowledge that grows from finished tasks, tests that reuse the library before a tester runs, engines you update from Settings, and a dashboard built on one component library.
+
+### Before upgrading
+
+- **Update every image together with the daemon.** `thulu update` and the Helm chart do. An install that builds its own images rebuilds the agent images (Docker and Kubernetes), sandbox, runtime, thulu-browser and octopus-api. thulu-github, thulu-cloud and thulu-figma change only their lockfiles (hono 4.13.28). An old or custom agent image without the new engine launcher ignores the engine version chosen in Settings.
+- **34 migrations** (`agentstore` 19-22, `assistant` 1-5, `auth` 35, `chats` 7-8, `credentials` 2, `evidence` 9-17, `learning` 1-5, `runner` 4, `task` 62-65, `usage` 42-43). All of them are additive, so a 1.3.1 binary still starts on the upgraded database. `agentstore` 21 also marks as Tester the agents that chat with thulu-browser connected.
+- **Claude Code goes from 2.1.280 to 2.1.355, and the model aliases move.** `sonnet` now points to Sonnet 5.6, `opus` to Opus 5.6 and `haiku` to Haiku 5.5. An agent that uses an alias changes model, and price, with the upgrade. To stay on the model you have, put its full id in the agent or in its LLM profile before upgrading.
+- **Runners.** Run `thulu update` on every runner machine. An older runner keeps taking runs, but Settings can't update Claude Code on that machine and tasks can't use a base branch of their own on projects whose code lives there.
+- **Kubernetes CPU limits.** An agent pod and a sandbox pod may now use 4 CPUs (2 before). If you set `OCTOPUS_TENANT_LIMIT_MAX_CPU` to `2`, the value `values-saas.example.yaml` had, the daemon refuses to start: raise it to `4`, or set `OCTOPUS_KUBE_AGENT_CPU_LIMIT` and `OCTOPUS_SANDBOX_CPU_LIMIT` to `2`.
+- **Kubernetes reservations.** An agent reserves 100m of CPU (250m before), its browser 100m and 256Mi (500m and 1Gi before), and a sandbox 2Gi of memory (512Mi before). If you set your own `OCTOPUS_TENANT_QUOTA_MEMORY_REQUESTS`, check that it fits your sandboxes. The example SaaS values now allow 16 pods, 4 CPUs and 20Gi of requests per workspace and no longer sum memory limits. With Kata, apply `deploy/k8s-data-plane/runtimeclass-kata.yaml` again: it now accounts 100m and 512Mi for each microVM.
+- **`chat.turn_timeout_seconds` now counts silence.** A chat turn stops after that many seconds without output (300 by default). `chat.turn_max_seconds` (1800) caps the whole turn.
+- **An unknown dashboard address answers 404.** Before, the daemon sent the home page with 200. A health check that points at a made-up path needs a real one.
+- **With the LLM gateway on, a profile whose `base_url` is `localhost` or `127.0.0.1` is refused when you save it**, unless its host is in `OCTOPUS_LLM_ALLOW_HTTP_HOSTS`. Before, it was saved and the first run failed.
+- **A list limit over the maximum returns the maximum.** Before, it fell back to the default: an automation `query` step with `limit: 500` read 50 tasks and now reads 200.
+- Workshop agents and skills you installed keep their version until you update them from the Workshop. Until then the tester doesn't look in the library first and agents don't mark lessons. The Thulu flow stays at revision 8.
+
+### Workspace assistant
+
+- **A new kind of agent, one per workspace.** Tell it an idea in its chat: it picks or builds the board, creates and adjusts agents and skills, installs what it needs from the Workshop, splits the work into tasks with their dependencies, follows them and checks the result. Each idea keeps its plan, board and progress in the Assistant tab of `/agents`. Install `thulu-assistant` from the Workshop to start.
+- It wakes when an agent asks something, a task needs an approval or gets stuck, an agent finishes, a task of one of its ideas moves or gets done, when it asked to come back, and every 4 hours. The daemon compares what's open with what the assistant saw last time, and a wake-up with nothing new doesn't reach the model.
+- **It acts for the person it talks to**, and takes on ideas only from the one it reports to. It sets up boards, columns, automations, agents, skills and projects by itself. Deletions, approvals, merges, changes to itself or to an agent that deploys, and repository access wait for that person's Confirm. It can't touch MCP servers, engines or environments. "Confirm automatically for me" is off by default, only the person it reports to can turn it on, and every action still shows in the chat and in the audit log.
+- Limits you can change: 40 wake-ups a day, 6 messages an hour, 3 answers per task in each column, a role cap and quiet hours.
+- Automations gain three events: `question.asked`, `approval.requested` and `task.stalled`.
+
+### Project knowledge and learning
+
+- **Each project has a Knowledge tab**: rules of up to 4,000 characters that every agent of the project gets in its brief, and documents an agent loads when its work needs them. Both keep a history and export as `AGENTS.md`.
+- **Learning** (Settings → Learning, off by default) weighs what happened when a task closes: lessons agents marked with the new `learning_mark` tool, errors and their fixes, people's answers and corrections, and send-backs. Past a threshold, a curator model writes up to 5 proposals for the rules, a document, a skill or, as a suggestion, an agent's prompt.
+- An admin approves each proposal, with the text editable, or rejects it with a reason on `/learning/`. Pending ones expire after 30 days. Spending stops at a monthly budget (10 USD by default). Automatic application stays locked until 50 decisions with more than 80% accepted.
+- The curator uses an API key profile or the `thulu-curator` agent from the Workshop, which can run on a subscription through a runner.
+
+### Tests
+
+- **Test accounts** belong to the workspace and are linked to the environments where they work. Their fields are encrypted and never shown again, and a run gets each one as `<PREFIX>_<FIELD>`. Changing one takes the test-login permission of every environment it reaches. Task runs read the accounts linked to their project's Sandbox; staging and production still need Give access.
+- **The library first.** Test design searches the project's library before writing a case, and a task's case can replay a library case, extend it or be new. When a task reaches its tester's column, Thulu replays the library cases on the Sandbox at the task's branch, without a model. If they all pass and nothing else is left to test, the tester doesn't run.
+- **Shared flows.** Steps several cases repeat, such as signing in, are stored once per project, and each case calls them by name. Thulu proposes them by rule when two or more cases share at least two steps in a row, and a person approves. An edit saves a new version and reaches every case that uses the flow. On a page where a flow doesn't apply, the case counts as "not run" instead of failed.
+- **Project map.** Replays record the pages they go through. Tests → Map shows them with their variants, cases, environments and accounts, finds the way from one page to another, and lists pages nobody saw in 30 days or that a single case reaches.
+- **Who thinks and who clicks.** A recording has a tester, an agent marked Tester in `/agents`, and an executor that picks each click: the tester itself, a model from any connected credential, or Jev, TypeSafe's decision model. You can change the executor in the middle of a recording. The recording screen is now the browser with one bar: it asks when the executor is unsure, and you can point at something on the page to ask for a change.
+- The decision model takes its own key in Settings → AI engines, with a daily call limit (2,000 by default). It gets no screenshots unless you turn them on. `GET /evidence/recordings/{id}/decisions` lists what it answered.
+- **Steadier replays.** A replay stops at the first action that fails. Each step keeps up to two other ways to find its element and the address it expects, and browser dialogs get the answer they got while recording. A request that hangs for more than 3 seconds no longer holds the replay. The step in progress shows live in New case and on the case page.
+
+### Tasks and runs
+
+- **A base branch per task**, for a hotfix on a release branch or work on top of an unmerged one. Pick it per project in New task or in the task's properties, until the project has code from the task. Changes, quality gates and rebases compare against it, and the PR goes there. If that branch is merged and deleted, the task continues on the default branch and says so. The API takes `base_branches`.
+- **A reopened task gets its code back**: from its pushed branch if the PR isn't merged, from the base branch if it is.
+- A daemon restart right after an agent finished no longer leaves the task "in progress" for good. The daemon picks up the pending step at startup, for tasks already stuck that way too.
+- When a runner cuts a run for memory, time or disk, the next run of that agent in that column reads why and how to avoid it.
+- Two people, or a person and an agent, who edit a task's title or description at once no longer overwrite each other: the second one sees the other version and picks. `GET /tasks/{id}` returns `versions`, `GET /settings?versions=1` does the same for settings, and their `PATCH` takes `base_versions`, with 409 when the value changed.
+
+### AI engines
+
+- **Settings → AI engines** shows the version of Claude Code, Codex and OpenCode your agents use and the newest one published, with a button to update without waiting for a Thulu release. The new version is installed and started once before any agent uses it; if that fails, agents keep the one they had. Another button goes back to the version Thulu ships. An admin of `OCTOPUS_OPERATOR_WORKSPACE` changes it, for the whole install.
+- On machines with a runner, the same screen shows the installed Claude Code and updates it.
+- To know the newest versions, the daemon asks the npm registry every 12 hours. `OCTOPUS_UPDATE_SOURCE=off` turns that off too, unless `NPM_CONFIG_REGISTRY` points to your own registry.
+- A run that fails because its engine is old or doesn't know the model says where to update it.
+- The personal login accepts the short sign-in link Claude Code 2.1.355 prints.
+
+### Chat
+
+- A chat opens with its last 30 messages and loads earlier ones as you scroll up.
+- A turn that keeps working is no longer cut at 5 minutes: it stops after 5 minutes of silence, or 30 in total.
+- Confirmation requests that come together share one card. Resolved ones fold into a line; failed ones stay in view with the reason.
+- A message that couldn't be sent stays in the box with the reason, also after a reload. `POST /chats/{id}/messages` and `POST /tasks/{id}/converse` accept `Idempotency-Key`.
+- On Kubernetes, a chat with no room in its workspace waits up to 3 minutes for it before it fails.
+
+### Dashboard and API
+
+- **One component library.** Every screen draws its buttons, lists, cards, forms and notices with the same pieces, in light, dark and on a phone. `web/src/components/README.md` is the catalog, and `npm run ui:check` rejects HTML or CSS that remakes one.
+- **Agent categories.** Group the `/agents` list in categories of your own. Moving an agent doesn't count as an edit in the Workshop.
+- A task comment's actions move to a menu in its corner.
+- The daemon compresses the dashboard's files and browsers keep the ones that didn't change. The Tasks page went from 792 KB to 204 KB.
+- Automation runs, webhook deliveries and credential decisions page to the end with `limit` and `cursor`; `X-Next-Cursor` carries the next page.
+- `/openapi.json` describes every `/assistant` and `/credentials` route, with the role and permission each one asks for in `x-min-role` and `x-permission`.
+- octopus-api goes from 125 to 153 tools: the library, the project map, project knowledge, learning, and two groups granted by name, `assistant` and `catalog`.
+
+### Security
+
+- thulu-browser refuses plain text typed into a password field, so a password doesn't end up in a recording. It takes the value from a test account, or `made_up: true` for an invented one. The page listing agents read hides what password fields hold.
+
+### Fixed
+
+- The Helm chart asked for the MCP images as `octopus-mcp-thulu-github`, `-thulu-browser`, `-thulu-cloud` and `-thulu-figma`, which don't exist (the published ones are `octopus-mcp-github` and so on), so the four pods stayed in ImagePullBackOff. It now asks for the published names.
+- On Kubernetes, opening a task whose last run had ended could take 3 to 10 seconds. The daemon's own watchers used up its client's limit of 5 requests a second; it now allows 50, and it remembers runs that ended instead of looking for their pods every time.
+- Opening a task after switching boards no longer reloads the whole board.
+- Sandboxes settings save only the fields you changed, so two people no longer undo each other's edits.
+- Times read the same across the dashboard, from 00:00 to 23:59. Time fields still accept AM and PM.
+- A task's event list names every event instead of showing codes such as `pr_ready`.
+- Evidence run videos over 4 MB are kept.
+- Estimated costs use the current Claude prices. Opus, Sonnet and Haiku counted at older, higher ones. A cost the engine reports itself was already right, and saved estimates don't change.
+
 ## [1.3.1] - 2026-12-11
 
 A cleanup of the published code, with no behavior changes and no migrations.

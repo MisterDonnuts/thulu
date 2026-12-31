@@ -17,21 +17,17 @@ import {
   writeDateInput,
 } from "./datetime";
 
-// Intl puts a narrow no-break space before AM/PM in English.
-const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, " ");
-
 describe("formatDateValue", () => {
   it("writes the moment the way each language does", () => {
     expect(formatDateValue("2026-09-17T17:04", "datetime", "es")).toBe("17/09/2026, 17:04");
-    expect(plain(formatDateValue("2026-09-17T17:04", "datetime", "en"))).toBe(
-      "09/17/2026, 05:04 PM",
-    );
+    expect(formatDateValue("2026-09-17T17:04", "datetime", "en")).toBe("09/17/2026, 17:04");
   });
 
   it("writes a day and a time of day alone", () => {
     expect(formatDateValue("2026-09-17", "date", "es")).toBe("17/09/2026");
     expect(formatDateValue("09:00", "time", "es")).toBe("09:00");
-    expect(plain(formatDateValue("21:30", "time", "en"))).toBe("09:30 PM");
+    expect(formatDateValue("21:30", "time", "en")).toBe("21:30");
+    expect(formatDateValue("00:05", "time", "en")).toBe("00:05");
   });
 
   it("leaves an empty or malformed value empty", () => {
@@ -90,10 +86,10 @@ describe("datePlaceholder", () => {
     expect(datePlaceholder("time", "es")).toBe(`${t("ui.date.hour")}:${t("ui.date.minute")}`);
   });
 
-  it("names both periods of a 12-hour clock, not the sample's", () => {
+  it("asks for a 24-hour clock in both languages", () => {
     const hm = `${t("ui.date.hour")}:${t("ui.date.minute")}`;
-    expect(plain(datePlaceholder("time", "en"))).toBe(`${hm} AM/PM`);
-    expect(plain(datePlaceholder("datetime", "en")).endsWith(`, ${hm} AM/PM`)).toBe(true);
+    expect(datePlaceholder("time", "en")).toBe(hm);
+    expect(datePlaceholder("datetime", "en").endsWith(`, ${hm}`)).toBe(true);
     const dmy = `${t("ui.date.day")}/${t("ui.date.month")}/${t("ui.date.year")}`;
     expect(datePlaceholder("datetime", "es")).toBe(`${dmy}, ${hm}`);
   });

@@ -15,7 +15,8 @@
     "saved": "Dirección de telemetría guardada",
     "cleared": "Dirección de telemetría borrada",
     "save_failed": "No se pudo guardar la dirección",
-    "label": "Dirección"
+    "label": "Dirección",
+    "load_failed": "No se pudo leer la dirección guardada."
   },
   "keys": {
     "title": "Clave de API",

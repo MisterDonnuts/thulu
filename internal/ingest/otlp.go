@@ -73,14 +73,11 @@ func (d *OTLPDecoder) Decode(envID, kind, contentType string, body []byte) error
 	case "metrics":
 		return d.decodeMetrics(envID, contentType, body)
 	case "logs":
-		// Accept and drop: rejecting logs would make the sender's collector retry forever.
 		return nil
 	}
 	return apperr.Invalid("ingest.errors.unknown_signal", "kind", kind)
 }
 
-// JSON must go through protojson: encoding/json silently yields an empty message.
-// DiscardUnknown so fields added by newer SDKs do not fail the request.
 func unmarshal(contentType string, body []byte, msg proto.Message) error {
 	if strings.Contains(contentType, "json") {
 		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(body, msg); err != nil {
@@ -110,8 +107,6 @@ func (d *OTLPDecoder) decodeTraces(envID, contentType string, body []byte) error
 	return nil
 }
 
-// Only SERVER and CONSUMER spans: client spans are the same work seen from the caller and would
-// double throughput.
 func (d *OTLPDecoder) observeSpan(envID, service string, span *otlptrace.Span) {
 	kind := span.GetKind()
 	if kind != otlptrace.Span_SPAN_KIND_SERVER && kind != otlptrace.Span_SPAN_KIND_CONSUMER {
@@ -136,8 +131,6 @@ func (d *OTLPDecoder) observeSpan(envID, service string, span *otlptrace.Span) {
 	}
 }
 
-// Fall back to the HTTP status when the span status is UNSET: a handler that catches its exception
-// and returns 500 leaves it UNSET.
 func isError(span *otlptrace.Span) bool {
 	switch span.GetStatus().GetCode() {
 	case otlptrace.Status_STATUS_CODE_ERROR:
@@ -178,8 +171,6 @@ func (d *OTLPDecoder) bucketLocked(envID, service string, ts time.Time) *agg {
 	return a
 }
 
-// Lists current and older semconv names, since SDKs emit either. Utilization arrives as a 0..1
-// ratio; scale is to percent.
 var gaugeInstruments = map[string]struct {
 	signal envmetrics.Signal
 	scale  float64
@@ -201,7 +192,6 @@ func (d *OTLPDecoder) decodeMetrics(envID, contentType string, body []byte) erro
 		service := serviceName(rm.GetResource().GetAttributes())
 		for _, sm := range rm.GetScopeMetrics() {
 			for _, m := range sm.GetMetrics() {
-				// Known instruments must not also register as custom metrics, or CPU shows twice.
 				if spec, ok := gaugeInstruments[m.GetName()]; ok {
 					d.observeGauge(envID, service, m, spec.signal, spec.scale)
 					continue
@@ -243,8 +233,6 @@ func (d *OTLPDecoder) observeGauge(envID, service string, m *otlpmetrics.Metric,
 	}
 }
 
-// Hold back the open bucket: flushing it early writes a partial count that a later flush
-// overwrites.
 func (d *OTLPDecoder) Flush(ctx context.Context) error {
 	cutoff := envmetrics.TruncateBucket(time.Now().UTC())
 
@@ -332,7 +320,6 @@ func (d *OTLPDecoder) RunFlusher(ctx context.Context, every time.Duration) {
 	}
 }
 
-// Ignores the cutoff; only correct at shutdown.
 func (d *OTLPDecoder) flushAll(ctx context.Context) error {
 	d.mu.Lock()
 	ready := d.aggs

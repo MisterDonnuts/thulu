@@ -1,5 +1,3 @@
-// pageHeadHTML() and crumbsHTML() must emit the same markup as PageHead.astro and Crumbs.astro.
-
 import { t } from "../../i18n";
 import { attrsHTML, esc, type Attrs } from "./dom";
 import { icoSvg } from "./icon";
@@ -11,19 +9,54 @@ const LEVELS = new Set<string>(["page", "section"]);
 export interface PageHeadLook {
   level?: PageHeadLevel;
   flush?: boolean;
+  line?: boolean;
+  bar?: boolean;
+  hero?: boolean;
   cls?: string;
 }
 
 export function pageHeadClasses(look: PageHeadLook = {}): string {
-  const { level = "page", flush = false, cls } = look;
+  const { level = "page", flush = false, line = false, bar = false, hero = false, cls } = look;
   if (!LEVELS.has(level)) throw new Error(`page head: no level "${level}"`); // i18n-ignore a programming error
-  return ["page-head", level === "section" && "page-head-section", flush && "page-head-flush", cls]
+  if (hero && (bar || line || level !== "page"))
+    throw new Error("page head: a hero is a page of its own"); // i18n-ignore a programming error
+  return [
+    "page-head",
+    level === "section" && "page-head-section",
+    flush && "page-head-flush",
+    line && "page-head-line",
+    bar && "page-head-bar",
+    hero && "page-head-hero",
+    cls,
+  ]
     .filter(Boolean)
     .join(" ");
 }
 
 export function pageHeadHeading(level: PageHeadLevel = "page"): "h1" | "h2" {
   return level === "section" ? "h2" : "h1";
+}
+
+export interface PageTitleEdit {
+  placeholder: string;
+  hint?: string;
+}
+
+export function pageTitleAttrs(id?: string, edit?: PageTitleEdit): Attrs {
+  if (!edit) return { class: "page-title", id };
+  return {
+    class: "page-title page-title-edit",
+    id,
+    contenteditable: "plaintext-only",
+    spellcheck: "false",
+    "data-placeholder": edit.placeholder,
+    title: edit.hint,
+  };
+}
+
+export function setPageTitleSaving(title: HTMLElement, saving: boolean): void {
+  if (saving) title.setAttribute("aria-busy", "true");
+  else title.removeAttribute("aria-busy");
 }
 
 export interface Crumb {
@@ -90,17 +123,22 @@ export function crumbsHTML(crumbs: Crumb[], o: CrumbsOptions = {}): string {
 }
 
 export interface PageBack {
-  href: string;
   label: string;
+  href?: string;
+  attrs?: Attrs;
 }
 
 export function pageBackHTML(b: PageBack): string {
-  return `<a class="page-back" href="${esc(b.href)}">${icoSvg("chevron-right", { cls: "page-back-ico" })}${esc(b.label)}</a>`;
+  const tag = b.href ? "a" : "button";
+  const own: Attrs = { class: "page-back", href: b.href, type: b.href ? undefined : "button" };
+  return `<${tag}${attrsHTML(own)}${attrsHTML(b.attrs)}>${icoSvg("chevron-right", { cls: "page-back-ico" })}${esc(b.label)}</${tag}>`;
 }
 
 export interface PageHeadOptions extends PageHeadLook {
   title: string;
   titleId?: string;
+  titleEdit?: PageTitleEdit;
+  titleAttrs?: Attrs;
   subtitle?: string;
   subHTML?: string;
   subMax?: number;
@@ -119,7 +157,7 @@ export function pageHeadHTML(o: PageHeadOptions): string {
   const h = pageHeadHeading(o.level);
   const back = o.back ? pageBackHTML(o.back) : "";
   const crumbs = o.crumbs ? crumbsHTML(o.crumbs, { label: o.crumbsLabel, id: o.crumbsId }) : "";
-  const heading = `<${h}${attrsHTML({ class: "page-title", id: o.titleId })}>${esc(o.title)}</${h}>`;
+  const heading = `<${h}${attrsHTML(pageTitleAttrs(o.titleId, o.titleEdit))}${attrsHTML(o.titleAttrs)}>${esc(o.title)}</${h}>`;
   const titleRow = o.statusHTML
     ? `<div class="page-title-row">${heading}<div class="page-head-status">${o.statusHTML}</div></div>`
     : heading;

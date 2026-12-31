@@ -1,0 +1,35 @@
+---
+import {
+  metaLineClasses,
+  metaPieceClasses,
+  metaPieces,
+  metaTag,
+  type MetaText,
+  type MetaTag,
+} from "../lib/ui/meta";
+
+interface Props {
+  parts: readonly (MetaText | false | null | undefined)[];
+  tag?: MetaTag;
+  oneLine?: boolean;
+  inline?: boolean;
+  inherit?: boolean;
+  class?: string;
+  [key: string]: unknown;
+}
+const { parts, tag, oneLine, inline, inherit, class: cls, ...rest } = Astro.props;
+const Tag = metaTag(tag);
+const items = metaPieces(parts);
+---
+
+{
+  items.length > 0 && (
+    <Tag class={metaLineClasses({ oneLine, inline, inherit, cls })} {...rest}>
+      {items.map((p) => (
+        <span class={metaPieceClasses(p)} {...p.attrs}>
+          {p.href ? <a href={p.href}>{p.text}</a> : p.text}
+        </span>
+      ))}
+    </Tag>
+  )
+}

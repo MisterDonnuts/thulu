@@ -32,18 +32,19 @@ encrypted in the secrets store (table `workload_identity_keys`, rotated by
 
 1. Register an issuer with the URL above. If Anthropic can reach the daemon
    over the internet (443, public DNS), discovery is enough. If not, choose
-   inline JWKS and paste the key set that Settings → AI engines shows when you
-   edit a federated profile.
+   inline JWKS and paste the key set the profile form shows under "More
+   options" (Settings → AI engines, "How it connects": "Identity federation").
 2. Create a service account and a federation rule that uses it. In the rule:
    - audience: `https://api.anthropic.com`;
    - subject: the prefix the form shows, `octopus:workspace:<id>:`, so that
      the rule admits only that workspace's runs;
    - maximum lifetime of the issuer's token: at least the daemon's run
      timeout (see below).
-3. In Thulu, Settings → AI engines → new Claude Code profile, credential
-   "Workload identity federation", and fill in the rule ID (`fdrl_…`), the
-   organization ID (UUID), the service account ID (`svac_…`) and, only if the
-   rule spans several Anthropic workspaces, the workspace ID (`wrkspc_…`).
+3. In Thulu, Settings → AI engines → Claude Code, click "Add profile" ("Set
+   up" if the engine has no default yet) and choose "Identity federation" under
+   "How it connects". Fill in the rule ID (`fdrl_…`), the service account ID
+   (`svac_…`), the organization ID (UUID) and, only if the rule spans several
+   Anthropic workspaces, the workspace ID (`wrkspc_…`) under "More options".
 
 ## What each token carries
 

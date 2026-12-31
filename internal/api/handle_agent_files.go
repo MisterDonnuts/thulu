@@ -158,8 +158,6 @@ func (s *Server) handleReadAgentFile(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// Read through os.Root (safepath): resolveAgentFile's prefix check does not see symlinks
-	// escaping dir.
 	data, err := safepath.ReadFile(dir, rel)
 	if err != nil {
 		writeError(w, r, http.StatusNotFound, err)
@@ -254,6 +252,9 @@ func (s *Server) handleCreateAgent(w http.ResponseWriter, r *http.Request) {
 			"api.agents.log.drop_stale_binding", "agent", body.Name)
 		s.invalidateCatalog(tenant)
 		s.auditAgentDef(r, tenant, body.Name, "api.agents.audit.agent_created")
+		if created.IsAssistant() {
+			s.ensureAssistantConfig(r, tenant)
+		}
 		writeJSON(w, http.StatusCreated, created)
 		return
 	}
@@ -386,9 +387,13 @@ func (s *Server) handleDeleteAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	name := r.PathValue("name")
 
-	// Disable, don't delete: tasks reference the agent per stage, and in-flight runs still read it
-	// through /run/bundle.
 	if store != nil {
+		var assistantType string
+		if s.chatSvc != nil {
+			if at, err := s.chatSvc.Assistant(tenant); err == nil && at.Name == name {
+				assistantType = at.Type
+			}
+		}
 		if err := store.SetDisabled(r.Context(), tenant, name, true); err != nil {
 			writeError(w, r, statusForStoreErr(err), err)
 			return
@@ -398,6 +403,9 @@ func (s *Server) handleDeleteAgent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.invalidateCatalog(tenant)
+		if assistantType != "" {
+			s.endAgentChatKeys(r.Context(), tenant, assistantType)
+		}
 		s.auditAgentDef(r, tenant, name, "api.agents.audit.agent_deleted")
 		writeStatus(w, "disabled")
 		return

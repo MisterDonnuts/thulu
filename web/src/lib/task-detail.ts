@@ -2,7 +2,6 @@ import { t } from "../i18n";
 import { estimatedCost, fmtDecimal, fmtUsd } from "./format";
 import { agoLabel } from "./task-card";
 import {
-  attrsHTML,
   badgeHTML,
   buttonHTML,
   calloutHTML,
@@ -12,6 +11,7 @@ import {
   type BadgeTone,
   type CalloutTone,
   type PriorityTagOptions,
+  noteHTML,
 } from "./ui";
 
 export type Tone = "info" | "muted" | "warning" | "danger" | "success";
@@ -217,8 +217,6 @@ export function runPillHTML(w: RunWord | null, reason = "", opts: RunPillOptions
   });
 }
 
-// Daemon notes put the failure on the last line, except refused launches, which list
-// each item and end with the fix.
 export function reasonLine(note: string | undefined, max = 200): string {
   const lines = (note ?? "")
     .split("\n")
@@ -303,17 +301,16 @@ const ATTENTION_TONE: Record<AttentionItem["tone"], CalloutTone> = {
 };
 
 export function attentionRowHTML(i: AttentionItem, extraHTML = ""): string {
-  const age = i.age ? ` <span class="attn-age">${esc(i.age)}</span>` : "";
+  const age = i.age ? ` ${noteHTML({ tag: "span", size: "xs", text: i.age })}` : "";
   return calloutHTML({
     tone: ATTENTION_TONE[i.tone],
     band: true,
     icon: i.icon,
-    bodyHTML: `<span class="attn-text">${esc(i.text)}</span>${age}`,
+    bodyHTML: `<span>${esc(i.text)}</span>${age}`,
     actionsHTML:
       buttonHTML({
         label: i.action,
         size: "sm",
-        cls: "attn-btn",
         attrs: { "data-attn": i.kind, "data-target": i.target },
       }) + extraHTML,
     attrs: { "data-attn-row": i.kind },
@@ -745,6 +742,10 @@ function compactTokens(n: number): string {
   return t("lib.task_detail.tokens", { count: n });
 }
 
+export function propLineHTML(text: string): string {
+  return noteHTML({ tag: "div", size: "xs", tone: "neutral", text, cls: "prop-line" });
+}
+
 export interface OrphanAgent {
   container_id: string;
   name: string;
@@ -762,15 +763,18 @@ export function orphanAgentsHTML(orphans: OrphanAgent[] | undefined): string {
         ? t("tasks.drawer.props.orphan_line", { agent, time: agoLabel(o.started_at) })
         : t("tasks.drawer.props.orphan_line_untimed", { agent });
       return (
-        `<span class="sbx-line">${badgeHTML(t("tasks.drawer.props.orphan_badge"), "warn", {
+        `<div class="sbx-line">${badgeHTML(t("tasks.drawer.props.orphan_badge"), "warn", {
           title: t("tasks.drawer.props.orphan_hint"),
-        })}<span class="prop-line">${esc(line)}</span>` +
-        `<button${attrsHTML({
-          class: "link-btn sbx-kill write-only",
-          type: "button",
-          "data-orphan-remove": o.container_id,
-          "aria-label": t("tasks.drawer.props.orphan_remove_named", { name: o.name }),
-        })}>${esc(t("tasks.drawer.props.orphan_remove"))}</button></span>`
+        })}${propLineHTML(line)}` +
+        `${buttonHTML({
+          label: t("tasks.drawer.props.orphan_remove"),
+          variant: "link",
+          cls: "write-only",
+          attrs: {
+            "data-orphan-remove": o.container_id,
+            "aria-label": t("tasks.drawer.props.orphan_remove_named", { name: o.name }),
+          },
+        })}</div>`
       );
     })
     .join("");

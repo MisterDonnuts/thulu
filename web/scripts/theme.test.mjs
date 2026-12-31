@@ -8,6 +8,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tokensCSS = readFileSync(join(web, "src/styles/tokens.css"), "utf8");
 const bootJS = readFileSync(join(web, "public/boot/theme.js"), "utf8");
+const logCSS = readFileSync(join(web, "src/styles/primitives/log.css"), "utf8");
+const listRowCSS = readFileSync(join(web, "src/styles/primitives/list-row.css"), "utf8");
 const boardEditorTS = readFileSync(join(web, "src/lib/board-editor.ts"), "utf8");
 const boardTypesTS = readFileSync(join(web, "src/lib/board-types.ts"), "utf8");
 
@@ -350,5 +352,43 @@ describe("public/boot/theme.js", () => {
     localStorage.setItem("octopus.theme", "dark");
     window.octopusTheme.apply();
     expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+});
+
+describe("a log inside a row's detail", () => {
+  const aliases = decls(blockAfter(tokensCSS, ":root {\n  --surface-0"));
+  const own = logCSS.includes(".row-detail .log {")
+    ? decls(blockAfter(logCSS, ".row-detail .log {"))
+    : new Map();
+
+  it("reads its times and details at AA, also under the pointer", () => {
+    expect(blockAfter(listRowCSS, ".row-detail {")).toContain("background: var(--surface-2)");
+    for (const [name, theme] of [
+      ["dark", dark],
+      ["light", light],
+    ]) {
+      const scope = new Map([...theme, ...aliases, ...own]);
+      expectPairs(
+        scope,
+        [
+          ["--fg-3", ["--surface-2"], 4.5],
+          ["--fg-3", ["--surface-2", "--color-tint-1"], 4.5],
+        ],
+        name,
+      );
+    }
+  });
+});
+
+describe("rows a finger opens", () => {
+  it.each([
+    [".log-row", logCSS],
+    ["button.row-title", listRowCSS],
+  ])("%s reaches the minimum size under a coarse pointer", (selector, css) => {
+    const coarse = css.includes("@media (pointer: coarse)")
+      ? blockAfter(css, "@media (pointer: coarse)")
+      : "";
+    expect(coarse).toContain(selector);
+    expect(blockAfter(coarse, selector)).toContain("min-height: var(--tap-min)");
   });
 });

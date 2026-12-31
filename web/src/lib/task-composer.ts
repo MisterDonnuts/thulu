@@ -1,33 +1,22 @@
-interface Composer {
-  draft: string;
-  interrupt: boolean;
+export function unsentText(now: string, sent: string): string {
+  const text = now.trimStart();
+  return text.startsWith(sent) ? text.slice(sent.length).trimStart() : now;
 }
 
-export class TaskComposers {
-  private byTask = new Map<string, Composer>();
+export class PendingFiles<F extends { id: string }> {
+  private byTask = new Map<string, F[]>();
 
-  private get(taskID: string): Composer {
-    return this.byTask.get(taskID) ?? { draft: "", interrupt: false };
+  of(taskID: string): F[] {
+    return this.byTask.get(taskID) ?? [];
   }
 
-  private set(taskID: string, c: Composer): void {
-    if (!c.draft && !c.interrupt) this.byTask.delete(taskID);
-    else this.byTask.set(taskID, c);
+  add(taskID: string, file: F): void {
+    this.byTask.set(taskID, [...this.of(taskID), file]);
   }
 
-  draft(taskID: string): string {
-    return this.get(taskID).draft;
-  }
-
-  setDraft(taskID: string, text: string): void {
-    this.set(taskID, { ...this.get(taskID), draft: text });
-  }
-
-  interrupt(taskID: string): boolean {
-    return this.get(taskID).interrupt;
-  }
-
-  setInterrupt(taskID: string, on: boolean): void {
-    this.set(taskID, { ...this.get(taskID), interrupt: on });
+  drop(taskID: string, ids: string[]): void {
+    const left = this.of(taskID).filter((f) => !ids.includes(f.id));
+    if (left.length) this.byTask.set(taskID, left);
+    else this.byTask.delete(taskID);
   }
 }

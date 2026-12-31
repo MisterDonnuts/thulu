@@ -1,4 +1,5 @@
 ---
+import Badge from "./Badge.astro";
 import Button from "./Button.astro";
 import Dot from "./Dot.astro";
 import Icon from "./Icon.astro";
@@ -17,6 +18,7 @@ import {
   pickerGroups,
   pickerHasHead,
   pickerInputAttrs,
+  pickerItemIsRich,
   pickerKindAttrs,
   pickerLead,
   pickerListAttrs,
@@ -151,8 +153,23 @@ if (
                   {lead === "dot" && <Dot style={menuDotStyle(item.dot)} />}
                 </span>
               )}
-              <span class="nselect-label">{item.label}</span>
+              {pickerItemIsRich(item) ? (
+                <span class="nselect-main">
+                  <span class="nselect-label">{item.label}</span>
+                  {item.sub && <span class="nselect-sub">{item.sub}</span>}
+                  {item.tags?.length && (
+                    <span class="nselect-tags">
+                      {item.tags.map((name) => (
+                        <Tag label={name} size="sm" />
+                      ))}
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span class="nselect-label">{item.label}</span>
+              )}
               {item.hint && <span class="nselect-item-hint">{item.hint}</span>}
+              {item.badge && <Badge tone={item.badge.tone}>{item.badge.label}</Badge>}
               {item.selected && <Icon name="check" class="nselect-check" />}
             </div>
           );

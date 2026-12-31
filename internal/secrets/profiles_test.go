@@ -7,7 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/secretbox"
 )
 
-// Low-entropy descriptive literal on purpose so gitleaks does not flag it as generic-api-key.
 const testJWTSecret = "octopus-profiles-tests-jwt-secret-do-not-rotate"
 
 func TestLLMProfile_CRUDAndEncryption(t *testing.T) {

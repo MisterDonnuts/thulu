@@ -17,8 +17,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// Claude Code runs every Bash command as a new session leader, so a background server leaves the
-// run's process group at once; the tracker keeps it by its parent.
 var trackEvery = 500 * time.Millisecond
 
 const trackSaveEvery = time.Second
@@ -308,7 +306,6 @@ func (t *runTracker) prune(procs []procInfo) {
 		case seen[k] && !m.Zombie:
 			t.alive[k] = m
 		case k == t.leader.key() || groups[k.PID]:
-			// Its pid still names a live group or session whose processes are still to be adopted.
 		default:
 			delete(t.members, k)
 			t.dirty = true

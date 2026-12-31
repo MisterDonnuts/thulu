@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   extraCapEditable,
-  extraCapNow,
   hourQuota,
   parseExtraCap,
   planFacts,
@@ -112,11 +111,6 @@ describe("extra hours cap", () => {
       hours: { ...hours, trial: true, included_hours: 50, used_hours: 30, ratio: 0.6, cap_usd: 0 },
     };
     expect(hourQuota(trial)?.sub).toBe("Hours for the whole trial");
-  });
-
-  it("explains the cap in hours", () => {
-    expect(extraCapNow(starter)).toBe("Up to $10 of extra hours a month (200 h at $0.05).");
-    expect(extraCapNow({ ...starter, hours: { ...hours, cap_usd: 0 } })).toMatch(/^No extra hours/);
   });
 
   it("parses dollars and refuses what the API would", () => {

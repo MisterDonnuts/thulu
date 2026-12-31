@@ -1,8 +1,6 @@
 package types
 
 type AgentSource interface {
-	// The returned slice is the caller's to mutate; implementations must not hand out cached state
-	// that leaks into the next caller.
 	All() ([]AgentType, error)
 
 	Invalidate()

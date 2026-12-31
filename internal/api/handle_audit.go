@@ -62,7 +62,6 @@ func (s *Server) handleListAudit(w http.ResponseWriter, r *http.Request) {
 	}
 	opts := auditOptsFromQuery(q, callerWID)
 	opts.Cursor = page.Cursor
-	// Not page.Limit: callers rely on this endpoint's 1000 ceiling, which the store enforces.
 	if l := q.Get("limit"); l != "" {
 		if n, err := strconv.Atoi(l); err == nil {
 			opts.Limit = n
@@ -85,8 +84,6 @@ func (s *Server) handleListAudit(w http.ResponseWriter, r *http.Request) {
 
 type auditEntryView struct {
 	audit.Entry
-	// Summary is part of the hashed row and exported verbatim: never rewrite it, translate into
-	// SummaryText only.
 	SummaryText string `json:"summary_text"`
 }
 
@@ -182,8 +179,6 @@ func (f *flowLabels) boardLabel(locale, id string) string {
 func (f *flowLabels) stageLabel(locale, boardID, id string) string {
 	var stages []types.StageInfo
 	if _, ok := f.board(boardID); ok {
-		// Boards.Board falls back to the default board for an unknown id, so call it only for
-		// listed ids.
 		if stages, ok = f.stages[boardID]; !ok {
 			stages = f.boards.Board(boardID).List()
 			f.stages[boardID] = stages

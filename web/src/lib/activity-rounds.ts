@@ -20,14 +20,24 @@ import type { VerdictMark, Visit } from "./rounds";
 import { refsText } from "./needs-you";
 import { fmtClock, fmtDayClock, fmtDate } from "./time";
 import {
-  attrsHTML,
   badgeHTML,
   buttonHTML,
   checkHTML,
+  commentHTML,
+  commentNoteHTML,
+  disclosureHTML,
   emptyStateHTML,
   esc,
-  icoSvg,
+  glyphHTML,
+  groupHeadHTML,
+  noteHTML,
+  rowGroupBoxedHTML,
   sectionHeadHTML,
+  selectHTML,
+  statGroupHTML,
+  statTileHTML,
+  type GlyphTone,
+  type SelectOption,
 } from "./ui";
 
 export const ROUND_STEP = 3;
@@ -184,7 +194,6 @@ function visitItems(
   const stopped = items.filter((x) => x.kind === "stop").map((x) => Date.parse(x.at));
   for (const e of input.events) {
     if (!inVisit(v, e.created_at)) continue;
-    // Older tasks have a stop event with no typed comment: the event stands in.
     if (e.kind === "task_blocked") {
       const at = Date.parse(e.created_at);
       if (!stopped.some((x) => Math.abs(x - at) <= NEAR_MS))
@@ -345,7 +354,7 @@ function agentName(who: string): string {
 }
 
 function boldHTML(parts: readonly string[], who: string): string {
-  return parts.map((p, i) => (i % 2 ? `<b>${esc(who)}</b>` : esc(p))).join("");
+  return parts.map((p, i) => (i % 2 ? `<strong>${esc(who)}</strong>` : esc(p))).join("");
 }
 
 function plainParts(parts: readonly string[], who: string): string {
@@ -380,16 +389,16 @@ export function visitEndText(
   }
 }
 
-const END_LOOK: Record<EndKind, { icon: string; st: string }> = {
-  passed: { icon: "check", st: "pass" },
-  agent_back: { icon: "back", st: "blocked" },
-  person_back: { icon: "back", st: "violet" },
-  person_moved: { icon: "user", st: "violet" },
-  stopped_back: { icon: "back", st: "violet" },
-  stopped_moved: { icon: "user", st: "violet" },
-  running: { icon: "play", st: "run" },
-  waiting: { icon: "user", st: "blocked" },
-  idle: { icon: "circle", st: "waived" },
+const END_LOOK: Record<EndKind, { icon: string; tone: GlyphTone }> = {
+  passed: { icon: "check", tone: "ok" },
+  agent_back: { icon: "back", tone: "warn" },
+  person_back: { icon: "back", tone: "special" },
+  person_moved: { icon: "user", tone: "special" },
+  stopped_back: { icon: "back", tone: "special" },
+  stopped_moved: { icon: "user", tone: "special" },
+  running: { icon: "play", tone: "info" },
+  waiting: { icon: "user", tone: "warn" },
+  idle: { icon: "circle", tone: "quiet" },
 };
 
 function roundAgent(r: RoundCard, view: Pick<RoundsView, "stageLabel">): string {
@@ -471,11 +480,18 @@ function reasonLinkHTML(id: string, label = t("lib.activity_rounds.reason")): st
 }
 
 function clockHTML(at: string): string {
-  return at ? `<span class="t" title="${esc(fmtDate(at))}">${esc(fmtClock(at))}</span>` : "";
+  return at
+    ? `<time class="comment-time" datetime="${esc(at)}" title="${esc(fmtDate(at))}">${esc(fmtClock(at))}</time>`
+    : "";
 }
 
-function evHTML(tone: string, icon: string, textHTML: string, at: string, link = "", cls = "") {
-  return `<div class="ar-ev${cls ? ` ${cls}` : ""}"><span class="ar-bdg-i ${tone}">${icoSvg(icon, { size: "sm" })}</span><span>${textHTML}</span>${clockHTML(at)}${link}</div>`;
+function evHTML(tone: GlyphTone, icon: string, textHTML: string, at: string, link = ""): string {
+  return commentNoteHTML({
+    icon,
+    tone,
+    html: `${textHTML} ${link}`.trim(),
+    timeHTML: clockHTML(at),
+  });
 }
 
 const VERDICT_SLACK_MS = 5 * 60 * 1000;
@@ -533,7 +549,7 @@ function runItemHTML(
     : "";
   const verdict = runVerdict(run, visit);
   const said = verdictText(verdict);
-  const noteHTML = note?.body
+  const leftHTML = note?.body
     ? (view.noteHTML?.(note.body) ?? esc(note.body))
     : said
       ? esc(said)
@@ -557,11 +573,15 @@ function runItemHTML(
       ? linkHTML(t("lib.activity.run.stop"), { "data-run-stop": run.id, "data-run-n": run.number })
       : "",
   ].join("");
-  return `<div class="ar-vr" data-run="${esc(run.id)}">
-      <div class="ar-cl-meta">${cmAvatarHTML("agent", agent, color)}<b>${esc(agent)}</b>${runOutcomeHTML(run, v, verdict, view)}${when ? `<span class="ar-faint">${esc(when)}</span>` : ""}</div>
-      ${runNoticesHTML(run, view.ctx).join("")}${noteHTML ? `<div class="ar-vr-note">${noteHTML}</div>` : ""}
-      ${links ? `<div class="ar-foot">${links}</div>` : ""}
-    </div>`;
+  return commentHTML({
+    author: agent,
+    avatarHTML: cmAvatarHTML("agent", agent, color),
+    tagsHTML: runOutcomeHTML(run, v, verdict, view),
+    time: when ? { iso: start, text: when } : undefined,
+    bodyHTML: runNoticesHTML(run, view.ctx).join("") + leftHTML,
+    afterHTML: links ? `<div class="act-links">${links}</div>` : "",
+    attrs: { "data-run": run.id },
+  });
 }
 
 function itemHTML(x: ActivityItem, v: VisitCard, view: RoundsView): string {
@@ -582,14 +602,14 @@ function itemHTML(x: ActivityItem, v: VisitCard, view: RoundsView): string {
             agent,
           )
         : boldHTML(tParts("lib.activity_rounds.item.question", { agent: SLOT }), agent);
-      return evHTML("q", "help", text, x.at, thread(c.id));
+      return evHTML("special", "help", text, x.at, thread(c.id));
     }
     case "stop": {
       if (!c) {
         const p = x.event?.payload ?? {};
         const agent = agentName(str(p.agent));
         return evHTML(
-          "blk",
+          "warn",
           "stop",
           boldHTML(tParts("lib.activity_rounds.item.stop", { agent: SLOT }), agent),
           x.at,
@@ -614,14 +634,14 @@ function itemHTML(x: ActivityItem, v: VisitCard, view: RoundsView): string {
             )
           : boldHTML(tParts("lib.activity_rounds.item.stop_answered", { agent: SLOT, who }), agent)
         : boldHTML(tParts("lib.activity_rounds.item.stop", { agent: SLOT }), agent);
-      return evHTML("blk", "stop", text, x.at, thread(c.id));
+      return evHTML("warn", "stop", text, x.at, thread(c.id));
     }
     case "decision": {
       if (!c) return "";
       const d = decisionLabel(c.meta, view.stageLabel);
       const who = personName(c.author ?? "", c.source ?? "user", view.viewer);
       return evHTML(
-        "vio",
+        "special",
         d.icon.replace(/^i-/, ""),
         boldHTML(tParts("lib.activity_rounds.item.decision", { who: SLOT, decision: d.text }), who),
         x.at,
@@ -632,7 +652,7 @@ function itemHTML(x: ActivityItem, v: VisitCard, view: RoundsView): string {
       if (!c) return "";
       const who = personName(c.author ?? "", c.source ?? "user", view.viewer);
       return evHTML(
-        "vio",
+        "special",
         "user",
         boldHTML(
           tParts("lib.activity_rounds.item.comment", {
@@ -656,7 +676,7 @@ function itemHTML(x: ActivityItem, v: VisitCard, view: RoundsView): string {
         ? tParts("lib.activity_rounds.item.relaunch_turns", { who: SLOT, stage, turns })
         : tParts("lib.activity_rounds.item.relaunch", { who: SLOT, stage });
       return evHTML(
-        "vio",
+        "special",
         "play",
         boldHTML(parts, who),
         x.at,
@@ -672,7 +692,7 @@ function itemHTML(x: ActivityItem, v: VisitCard, view: RoundsView): string {
         : [];
       const who = personName(e.actor ?? "", "user", view.viewer);
       return evHTML(
-        "vio",
+        "special",
         "lock",
         boldHTML(
           tParts("lib.activity_rounds.item.access", { who: SLOT, cases: refsText(cases) || "—" }),
@@ -693,53 +713,88 @@ function itemHTML(x: ActivityItem, v: VisitCard, view: RoundsView): string {
         };
       else if (c) entry = { id: c.id, at: x.at, kind: "note", note: c };
       if (!entry) return "";
-      return `<div class="ar-ev sys">${clockHTML(x.at)}<span>${systemTextHTML(entry, view.ctx)}</span></div>`;
+      return commentNoteHTML({
+        icon: "circle",
+        html: systemTextHTML(entry, view.ctx),
+        timeHTML: clockHTML(x.at),
+      });
     }
   }
 }
 
-function chipHTML(tone: string, icon: string, label: string): string {
-  return `<span class="ar-bdg-i ${tone}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${icoSvg(icon, { size: "sm" })}</span>`;
-}
-
 function visitRowHTML(v: VisitCard, view: RoundsView): string {
   const look = END_LOOK[v.end.kind];
-  const badges = [
+  const marks = [
     v.questions
-      ? chipHTML("q", "help", t("lib.activity_rounds.badge.questions", { count: v.questions }))
+      ? glyphHTML({
+          tone: "special",
+          icon: "help",
+          size: "sm",
+          label: t("lib.activity_rounds.badge.questions", { count: v.questions }),
+        })
       : "",
-    v.stops ? chipHTML("blk", "stop", t("lib.activity_rounds.badge.stopped")) : "",
+    v.stops
+      ? glyphHTML({
+          tone: "warn",
+          icon: "stop",
+          size: "sm",
+          label: t("lib.activity_rounds.badge.stopped"),
+        })
+      : "",
     v.failed
-      ? chipHTML("fail", "x", t("lib.activity_rounds.badge.failed", { count: v.failed }))
-      : "",
-    v.runs.length > 1
-      ? `<span class="ar-faint">${esc(t("lib.activity_rounds.badge.runs", { count: v.runs.length }))}</span>`
+      ? glyphHTML({
+          tone: "danger",
+          icon: "x",
+          size: "sm",
+          label: t("lib.activity_rounds.badge.failed", { count: v.failed }),
+        })
       : "",
   ].join("");
+  const runs =
+    v.runs.length > 1
+      ? `${esc(t("lib.activity_rounds.badge.runs", { count: v.runs.length }))} · `
+      : "";
   const until = v.visit.until ? Date.parse(v.visit.until) : view.ctx.now;
   const when = `${fmtClock(v.visit.at)} · ${spanText(until - Date.parse(v.visit.at))}`;
   const entered =
     v.visit.byPerson && v.visit.from
       ? evHTML(
-          "vio",
+          "special",
           "user",
           esc(t("lib.activity_rounds.item.moved_here")),
           "",
           reasonLinkHTML(v.visit.commentID ?? "", t("lib.activity_rounds.reason_short")),
-          "entered",
         )
       : "";
   const items = v.items.map((x) => itemHTML(x, v, view)).join("");
-  const body =
-    entered + items || `<p class="ar-muted">${esc(t("lib.activity_rounds.no_items"))}</p>`;
-  const open = view.open.has(v.key);
-  return `<details${attrsHTML({ class: "ar-cl", open, "data-ar-visit": v.key })}><summary class="ar-cl-row"><span class="ar-st ${look.st}">${icoSvg(look.icon, { size: "sm" })}</span><span class="ar-cl-stage">${esc(view.stageLabel(v.visit.stage))}</span><span class="ar-cl-title">${esc(visitEndText(v.end, view))}</span><span class="ar-cl-when">${badges}<span title="${esc(fmtDate(v.visit.at))}">${esc(when)}</span></span><span class="ar-chev">${icoSvg("chevron-right", { size: "sm" })}</span></summary><div class="ar-cl-body">${body}</div></details>`;
+  const body = entered + items || noteHTML({ text: t("lib.activity_rounds.no_items") });
+  return disclosureHTML({
+    variant: "row",
+    inset: true,
+    open: view.open.has(v.key),
+    summaryHTML:
+      `<span class="rounds-visit">${glyphHTML({ icon: look.icon, tone: look.tone })}` +
+      `<span class="disclosure-title"><strong>${esc(view.stageLabel(v.visit.stage))}</strong> · ${esc(visitEndText(v.end, view))}</span></span>`,
+    metaHTML: `<span class="rounds-visit-when">${marks}<span title="${esc(fmtDate(v.visit.at))}">${runs}${esc(when)}</span></span>`,
+    bodyHTML: `<div class="rounds-items">${body}</div>`,
+    attrs: { "data-ar-visit": v.key },
+  });
 }
 
 function roundCardHTML(r: RoundCard, view: RoundsView): string {
   const title = t("lib.activity_rounds.round", { n: r.n });
   const link = r.opener.byPerson ? reasonLinkHTML(r.opener.commentID ?? "") : "";
-  return `<section class="ar-card ar-round-card" id="ar-round-${r.n}" aria-label="${esc(title)}"><div class="ar-round-hd"><span class="n">${esc(title)}</span><span class="ar-faint" title="${esc(fmtDate(r.at))}">${esc(fmtDayClock(r.at))}</span><span class="why">${roundWhy(r, view, true)}</span>${link}</div>${r.visits.map((v) => visitRowHTML(v, view)).join("")}</section>`;
+  return rowGroupBoxedHTML(
+    groupHeadHTML({
+      title,
+      meta: fmtDayClock(r.at),
+      extraHTML: link,
+      attrs: { title: fmtDate(r.at) },
+    }) +
+      noteHTML({ html: roundWhy(r, view, true), cls: "rounds-why" }) +
+      `<div class="row-list">${r.visits.map((v) => visitRowHTML(v, view)).join("")}</div>`,
+    { id: `ar-round-${r.n}`, attrs: { role: "group", "aria-label": title } },
+  );
 }
 
 export interface RoundsControls {
@@ -752,34 +807,35 @@ export interface RoundsControls {
 }
 
 export function roundsToolbarHTML(c: RoundsControls, stageLabel: (id: string) => string): string {
-  const opt = (value: string, label: string, on: boolean) =>
-    `<option${attrsHTML({ value, selected: on })}>${esc(label)}</option>`;
-  const select = (name: string, label: string, options: string) =>
-    `<select${attrsHTML({ class: "select-sm ar-sel", "data-ar-filter": name, "aria-label": label })}>${options}</select>`;
-  const stage = select(
-    "stage",
-    t("lib.activity_rounds.filter.stage"),
-    opt("", t("lib.activity_rounds.filter.all_stages"), !c.filter.stage) +
-      c.stages.map((s) => opt(s, stageLabel(s), c.filter.stage === s)).join(""),
-  );
+  const select = (name: string, label: string, value: string, options: SelectOption[]) =>
+    selectHTML({
+      size: "sm",
+      value,
+      options,
+      attrs: { "data-ar-filter": name, "aria-label": label },
+    });
+  const stage = select("stage", t("lib.activity_rounds.filter.stage"), c.filter.stage, [
+    { value: "", label: t("lib.activity_rounds.filter.all_stages") },
+    ...c.stages.map((s) => ({ value: s, label: stageLabel(s) })),
+  ]);
   const agent = c.agents.length
-    ? select(
-        "agent",
-        t("lib.activity_rounds.filter.agent"),
-        opt("", t("lib.activity_rounds.filter.all_agents"), !c.filter.agent) +
-          c.agents.map((a) => opt(a, a, c.filter.agent === a)).join(""),
-      )
+    ? select("agent", t("lib.activity_rounds.filter.agent"), c.filter.agent, [
+        { value: "", label: t("lib.activity_rounds.filter.all_agents") },
+        ...c.agents.map((a) => ({ value: a, label: a })),
+      ])
     : "";
   const order = select(
     "order",
     t("lib.activity_rounds.filter.order"),
-    opt("new", t("lib.activity_rounds.filter.newest"), c.newestFirst) +
-      opt("old", t("lib.activity_rounds.filter.oldest"), !c.newestFirst),
+    c.newestFirst ? "new" : "old",
+    [
+      { value: "new", label: t("lib.activity_rounds.filter.newest") },
+      { value: "old", label: t("lib.activity_rounds.filter.oldest") },
+    ],
   );
   const sys = checkHTML({
     label: t("lib.activity_rounds.filter.system"),
     checked: c.system,
-    cls: "ar-chk",
     inputAttrs: { "data-ar-filter": "system" },
   });
   const clear =
@@ -790,7 +846,7 @@ export function roundsToolbarHTML(c: RoundsControls, stageLabel: (id: string) =>
           attrs: { "data-ar-clear": true },
         })
       : "";
-  return `<div class="ar-tools">${stage}${agent}${order}${sys}${clear}</div>`;
+  return `<div class="rounds-tools">${stage}${agent}${order}${sys}${clear}</div>`;
 }
 
 export function roundsHTML(
@@ -802,13 +858,13 @@ export function roundsHTML(
   const { cards, hidden } = pageRounds(filtered, c.shown, c.newestFirst);
   const more =
     hidden || c.shown > ROUND_STEP
-      ? `<div class="ar-more">${
+      ? `<div class="rounds-more">${
           hidden
             ? buttonHTML({
                 label: t("lib.activity_rounds.more", { count: hidden }),
                 attrs: { "data-ar-more": true },
               })
-            : `<span class="ar-faint">${esc(t("lib.activity_rounds.every_round"))}</span>`
+            : noteHTML({ tag: "span", text: t("lib.activity_rounds.every_round") })
         }${c.shown > ROUND_STEP ? buttonHTML({ label: t("lib.activity_rounds.less"), variant: "link", attrs: { "data-ar-less": true } }) : ""}</div>`
       : "";
   const list = cards.length
@@ -817,15 +873,15 @@ export function roundsHTML(
         size: "inline",
         body: rounds.length ? t("lib.activity_rounds.no_match") : t("lib.activity_rounds.empty"),
       });
-  return `<div>${sectionHeadHTML({ title: t("lib.activity_rounds.title"), level: 4, asideHTML: `<span class="tv-sec-r">${esc(t("lib.activity_rounds.hint"))}</span>` })}
+  return `<div>${sectionHeadHTML({ title: t("lib.activity_rounds.title"), level: 4, asideHTML: noteHTML({ tag: "span", text: t("lib.activity_rounds.hint") }) })}
     ${roundsToolbarHTML(c, view.stageLabel)}
-    <div class="ar-feed">${c.newestFirst ? "" : more}${list}${c.newestFirst ? more : ""}</div></div>`;
+    <div class="rounds-feed">${c.newestFirst ? "" : more}${list}${c.newestFirst ? more : ""}</div></div>`;
 }
 
 export function roundsLegendHTML(): string {
-  const st = (cls: string, icon: string) =>
-    `<span class="ar-st ${cls}">${icoSvg(icon, { size: "sm" })}</span>`;
-  return `<div class="ar-legend"><span>${st("pass", "check")} ${esc(t("lib.activity_rounds.legend.passed"))}</span><span>${st("blocked", "back")} ${esc(t("lib.activity_rounds.legend.agent_back"))}</span><span>${st("violet", "user")} ${esc(t("lib.activity_rounds.legend.person"))}</span></div>`;
+  const entry = (tone: GlyphTone, icon: string, label: string) =>
+    `<span class="rounds-legend-item">${glyphHTML({ icon, tone, size: "sm" })}${noteHTML({ tag: "span", text: label })}</span>`;
+  return `<div class="rounds-legend">${entry("ok", "check", t("lib.activity_rounds.legend.passed"))}${entry("warn", "back", t("lib.activity_rounds.legend.agent_back"))}${entry("special", "user", t("lib.activity_rounds.legend.person"))}</div>`;
 }
 
 export interface CostFacts {
@@ -836,7 +892,11 @@ export interface CostFacts {
 }
 
 export function costCardsHTML(c: CostFacts): string {
-  const card = (v: string, l: string) =>
-    `<div class="ar-card ar-cost-c"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`;
-  return `${sectionHeadHTML({ title: t("lib.activity_rounds.cost.title"), level: 4 })}<div class="ar-cost">${card(c.cost, t("lib.activity_rounds.cost.spent"))}${card(String(c.runs), t("lib.activity_rounds.cost.runs"))}${card(c.tokens, t("lib.activity_rounds.cost.tokens"))}${card(c.span, t("lib.activity_rounds.cost.span"))}</div>`;
+  const tiles = [
+    statTileHTML({ size: "sm", value: c.cost, label: t("lib.activity_rounds.cost.spent") }),
+    statTileHTML({ size: "sm", value: c.runs, label: t("lib.activity_rounds.cost.runs") }),
+    statTileHTML({ size: "sm", value: c.tokens, label: t("lib.activity_rounds.cost.tokens") }),
+    statTileHTML({ size: "sm", value: c.span, label: t("lib.activity_rounds.cost.span") }),
+  ];
+  return `${sectionHeadHTML({ title: t("lib.activity_rounds.cost.title"), level: 4 })}${statGroupHTML(tiles, { label: t("lib.activity_rounds.cost.title") })}`;
 }

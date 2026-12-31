@@ -46,7 +46,9 @@
     "language": "Language",
     "account": "Account",
     "settings": "Settings",
-    "runners": "Runners"
+    "runners": "Runners",
+    "learning": "Learning",
+    "learning_settings": "Learning"
   },
   "version": {
     "update_available": "Update available"
@@ -58,6 +60,10 @@
     "inbox": {
       "one": "{count} task across the workspace waits on a person: a question, an approval or a run that stopped or did not start",
       "other": "{count} tasks across the workspace wait on a person: questions, approvals and runs that stopped or did not start"
+    },
+    "learning": {
+      "one": "{count} lesson waits for review",
+      "other": "{count} lessons wait for review"
     }
   }
 }

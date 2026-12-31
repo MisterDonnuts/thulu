@@ -17,15 +17,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/project"
 )
 
-// deployments:write is deliberately absent: approving a deployment waits for the person
-// (github_held.go).
 var delegatedTokenExtras = map[string]bool{
 	"actions:write": true, //i18n:ignore GitHub permission token
 	"checks:read":   true, //i18n:ignore GitHub permission token
 }
 
-// Kept apart from requireProjectScopeQuiet so the delegated-chat widening covers GitHub tokens only,
-// not cloud-credential routes.
 func (s *Server) runReachesGithubProject(r *http.Request, projectID string) bool {
 	if scope := auth.APIKeyRunScope(r.Context()); scope.Delegated() && scope.TaskID == "" {
 		return true
@@ -93,9 +89,6 @@ func repoRef(raw string) (string, bool) {
 	return strings.ToLower(owner + "/" + name), true
 }
 
-// A project on another git host can share owner/name with a GitHub repo and still resolve the
-// GitHub credential; SSH URLs may use host aliases, so only http(s) URLs pass, as in
-// evidence.GitHubRepo.
 func onGithubHost(repoURL string) bool {
 	u, err := url.Parse(strings.TrimSpace(repoURL))
 	if err != nil || u.Host == "" {
@@ -201,8 +194,6 @@ func (s *Server) writeProjectGithubToken(w http.ResponseWriter, r *http.Request,
 	})
 }
 
-// A stored PAT cannot be narrowed to the stage's grant, so a run key gets only App installation
-// tokens and goes through the GitHub proxy. thulu-github switches to the proxy on 409 with this code.
 func refuseStoredGithubToken(w http.ResponseWriter, r *http.Request, rec *githubapp.Token) bool {
 	if rec.Source == githubapp.SourceApp || !auth.APIKeyRunScope(r.Context()).IsRun() {
 		return false

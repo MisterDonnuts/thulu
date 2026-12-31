@@ -38,8 +38,6 @@ func (r *Runtime) MeteredPods(ctx context.Context) ([]entitlements.PodSample, er
 	return out, nil
 }
 
-// Init containers (the worktree clone) and the time before the first container starts (scheduling,
-// image pull) are not billed.
 func podSample(pod *corev1.Pod, tenant string) (entitlements.PodSample, bool) {
 	ws := pod.Labels[LabelWorkspace]
 	if ws == "" {

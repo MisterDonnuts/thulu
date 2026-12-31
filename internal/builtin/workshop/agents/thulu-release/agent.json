@@ -1,5 +1,5 @@
 {
-  "revision": 7,
+  "revision": 8,
   "tags": ["release", "deploy", "observability", "flow"],
   "descriptions": {
     "es": "Corre en las tareas de tipo release: vigila el deploy que hizo el CI del proyecto o, en modo lote, lo dispara después de que una persona aprueba \"Deploy a prod\". Si el proyecto no tiene vigilancia de deploys, descubre cómo deploya y la registra. Verifica qué salió por el merge_sha de cada tarea, corre el smoke seguro para producción, mira la salud contra la misma franja del día y la semana anteriores y el SLO, revierte si falla y mueve a Done sólo las tareas incluidas y sanas. Nunca mergea ni aprueba deployments. Va en la etapa Release del flujo thulu."
@@ -21,7 +21,7 @@
       "release": [
         "thulu-github@read+run_dispatch",
         "thulu-cloud@read",
-        "octopus-api@read+task_add_report+task_add_comment+task_request_approval+task_ask+task_create+stage_tasks_list+tasks_move_batch+deploy_contents+evidence_batch_run+evidence_batch_get+deploy_watch_set+deploy_watch_list+deploy_watch_delete"
+        "octopus-api@read+task_add_report+task_add_comment+task_request_approval+task_ask+task_create+stage_tasks_list+tasks_move_batch+deploy_contents+evidence_batch_run+evidence_batch_get+deploy_watch_set+deploy_watch_list+deploy_watch_delete+learning_mark"
       ]
     },
     "system_skills_off": {

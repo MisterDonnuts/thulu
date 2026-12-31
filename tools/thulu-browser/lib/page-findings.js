@@ -8,9 +8,7 @@ export const PER_STEP = 50;
 export const PER_RUN = 200;
 const MAX_RAW = 1_000;
 
-// Chromium repeats every 4xx/5xx as a console error; the response entry already says it.
 const RESOURCE_ECHO = /^Failed to load resource:/;
-// The replay's host guard aborts with blockedbyclient; aborted requests are navigations away.
 const NOISE_FAILURES = /net::ERR_(ABORTED|BLOCKED_BY_CLIENT)\b/;
 
 const instances = new WeakMap();
@@ -20,7 +18,6 @@ function clip(text) {
   return s.length > MAX_TEXT ? `${s.slice(0, MAX_TEXT - 1)}…` : s;
 }
 
-/** URL without query or fragment: they often carry tokens. */
 export function bareUrl(url) {
   try {
     const u = new URL(url);
@@ -45,10 +42,6 @@ export function ignorePatterns(list = []) {
   });
 }
 
-/**
- * @param {{ kind: string, text?: string, url?: string, status?: number, method?: string, resource?: string }} raw
- * @param {{ ignore?: RegExp[], scrub?: (s: string) => string }} opts
- */
 export function shapeFinding(raw, { ignore = [], scrub = (s) => s } = {}) {
   if (raw.kind === "console" && RESOURCE_ECHO.test(raw.text ?? "")) return null;
   if (raw.kind === "failed" && NOISE_FAILURES.test(raw.text ?? "")) return null;
@@ -74,11 +67,6 @@ function firstLines(err) {
 const sameAs = (a, b) => a.kind === b.kind && a.text === b.text && a.url === b.url && a.status === b.status &&
   a.method === b.method;
 
-/**
- * @param {{ at: number }[]} entries in arrival order
- * @param {{ step: number, start: number }[]} windows in start order
- * @returns {{ findings: object[], dropped: number }}  findings carry step and count
- */
 export function groupFindings(entries, windows, { perStep = PER_STEP, perRun = PER_RUN } = {}) {
   const findings = [];
   const perStepCount = new Map();
@@ -120,7 +108,6 @@ export class PageFindings {
   #ignore = [];
   #secrets = new Set();
 
-  /** @param {import('playwright').Page} page */
   constructor(page) {
     page.on("console", (m) => {
       if (m.type() !== "error") return;

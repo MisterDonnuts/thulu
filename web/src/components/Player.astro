@@ -1,0 +1,51 @@
+---
+import Button from "./Button.astro";
+import { t } from "../i18n";
+import type { Attrs } from "../lib/ui/dom";
+import { playerClasses, playerTickAttrs, type PlayerTick } from "../lib/ui/player";
+
+interface Props {
+  time: string;
+  ticks?: readonly PlayerTick[];
+  caption?: string;
+  wide?: boolean;
+  playAttrs?: Attrs;
+  timeAttrs?: Attrs;
+  fillAttrs?: Attrs;
+  captionAttrs?: Attrs;
+  class?: string;
+  [key: string]: unknown;
+}
+const {
+  time,
+  ticks = [],
+  caption,
+  wide,
+  playAttrs,
+  timeAttrs,
+  fillAttrs,
+  captionAttrs,
+  class: cls,
+  ...rest
+} = Astro.props;
+---
+
+<div class={playerClasses({ wide, cls })} {...rest}>
+  <div class="player-screen"><slot /></div>
+  <div class="player-controls">
+    <Button
+      iconOnly
+      icon="play"
+      label={t("ui.player.play")}
+      size="sm"
+      class="player-play"
+      {...playAttrs}
+    />
+    <span class="player-time" {...timeAttrs}>{time}</span>
+    <div class="player-track">
+      <span class="player-fill" style="--at: 0%" {...fillAttrs}></span>
+      {ticks.map((k) => <button {...playerTickAttrs(k)} {...k.attrs} />)}
+    </div>
+  </div>
+  <p class="player-caption" aria-live="polite" {...captionAttrs}>{caption}</p>
+</div>

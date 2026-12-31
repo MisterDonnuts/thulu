@@ -61,7 +61,7 @@ func (s *Server) checkRunnerDiff(ctx context.Context, j *runner.Job, snap *proje
 	if jp.Branch != project.TaskBranchName(root) {
 		return project.DiffSnapshotMeta{}, apperr.Invalid("api.runners.errors.diff_wrong_range", "project", jp.Name)
 	}
-	snap.BaseBranch = proj.DefaultBranch
+	snap.BaseBranch = jp.DefaultBranch
 	return project.DiffSnapshotMeta{WorkspaceID: j.WorkspaceID, TaskID: root, JobID: j.ID,
 		InstanceID: j.InstanceID, CreatedAt: time.Now().UTC()}, nil
 }

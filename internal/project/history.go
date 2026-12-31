@@ -41,8 +41,6 @@ func (s *Store) History(ctx context.Context, projectID, ghToken string) (History
 	return OpenHistory(proj.Path), nil
 }
 
-// IsAncestor runs git merge-base --is-ancestor: exit 0 is true, 1 is false, anything else (a commit
-// the clone does not have) is an error.
 func (h History) IsAncestor(ctx context.Context, base, head string) (bool, error) {
 	if !historySHARe.MatchString(base) || !historySHARe.MatchString(head) {
 		return false, apperr.Invalid("project.errors.history_sha_invalid", "base", base, "head", head)

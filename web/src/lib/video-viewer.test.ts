@@ -93,7 +93,7 @@ function viewer() {
     overlay,
     video: must(overlay.querySelector<HTMLVideoElement>(".vv-video")),
     title: must(overlay.querySelector("#video-viewer-title")).textContent,
-    steps: [...overlay.querySelectorAll<HTMLElement>(".vv-step")],
+    steps: [...overlay.querySelectorAll<HTMLElement>("[data-vv-i]")],
   };
 }
 
@@ -256,15 +256,15 @@ describe("the viewer", () => {
     const v = viewer();
     expect(v.steps.map((s) => s.textContent)).toEqual(["0:00Open the app", "0:09Type 100"]);
     expect(must(v.overlay.querySelector(".vv-body")).classList.contains("vv-has-steps")).toBe(true);
-    expect(v.steps[0].classList.contains("vv-step-on")).toBe(true);
+    expect(v.steps[0].getAttribute("aria-current")).toBe("step");
     fake(v.video).ready = 1;
     v.steps[1].click();
     expect(v.video.currentTime).toBe(9);
     expect(v.steps[1].getAttribute("aria-current")).toBe("step");
     v.video.currentTime = 2;
     v.video.dispatchEvent(new Event("timeupdate"));
-    expect(v.steps[0].classList.contains("vv-step-on")).toBe(true);
-    expect(v.steps[1].classList.contains("vv-step-on")).toBe(false);
+    expect(v.steps[0].getAttribute("aria-current")).toBe("step");
+    expect(v.steps[1].hasAttribute("aria-current")).toBe(false);
   });
 
   it("shows no list for a video with no steps", () => {

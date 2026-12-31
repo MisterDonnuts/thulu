@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Each upload writes a .posted marker on 2xx so the daemon, which reads the same dir in Docker mode,
-# does not post it again.
 
 _thulu_post() {
   local -a auth_hdr=()
@@ -62,8 +60,6 @@ _thulu_post_flags() {
   fi
 }
 
-# In a pod verdict.md reaches the daemon only through this upload. The route takes the stage
-# agent's own run key, never the auditor's.
 _thulu_post_stage_verdict() {
   local file="$OUTPUT_DIR/verdict.md"
   local marker="$OUTPUT_DIR/verdict.posted"

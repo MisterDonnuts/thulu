@@ -214,7 +214,7 @@ func TestRunBrowserIsolation(t *testing.T) {
 	if host.Memory != 1536<<20 || host.MemorySwap != host.Memory {
 		t.Errorf("memory %d swap %d", host.Memory, host.MemorySwap)
 	}
-	if host.NanoCPUs != 1_000_000_000 {
+	if host.NanoCPUs != 2_000_000_000 {
 		t.Errorf("cpus %d", host.NanoCPUs)
 	}
 	if host.PidsLimit == nil || *host.PidsLimit <= 0 {

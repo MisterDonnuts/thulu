@@ -10,11 +10,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// A dot-name, so no project directory can collide with it.
 const appSourceDirName = ".apps"
 
-// The explicit refspec updates the tracking ref even in a clone that only tracks its default
-// branch.
 func (s *Store) FetchBranch(ctx context.Context, projectID, branch, ghToken string) error {
 	if err := ValidateBranchName(branch); err != nil {
 		return err
@@ -48,7 +45,6 @@ func (s *Store) BranchCommit(ctx context.Context, projectID, branch string) (str
 	return "", apperr.NotFound("project.errors.branch_not_found", "branch", branch)
 }
 
-// commit must come from BranchCommit or DefaultBranchCommit.
 func (s *Store) OpenCommitArchive(ctx context.Context, projectID, commit string) (io.ReadCloser, error) {
 	return s.OpenDefaultBranchArchive(ctx, projectID, commit)
 }

@@ -26,7 +26,6 @@ func TestEventStreamClosesWhenTheMemberIsRemoved(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The token_version bump must run last: the token is dead afterwards.
 	cases := []struct {
 		path   string
 		revoke func() error

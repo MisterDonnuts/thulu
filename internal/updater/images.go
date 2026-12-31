@@ -16,7 +16,6 @@ import (
 
 type ImageOps interface {
 	Pull(ctx context.Context, ref string) error
-	// The repo:version tag is what the janitor orders versions by.
 	Tag(ctx context.Context, ref, tag string) error
 }
 
@@ -41,7 +40,6 @@ func (d *Deps) imageVerifier(m *release.Manifest) func(context.Context, string) 
 	return func(ctx context.Context, ref string) error { return keys.VerifyImage(ctx, ref) }
 }
 
-// Keeps only the last path component; `octopus mirror` copies to exactly these names.
 func MirrorRef(registry, ref string) (string, error) {
 	registry = strings.TrimRight(strings.TrimSpace(registry), "/")
 	base, digest, ok := strings.Cut(ref, "@")

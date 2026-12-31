@@ -35,7 +35,6 @@ type backend interface {
 
 	Running(ctx context.Context, id string) bool
 
-	// Must be idempotent; a missing target is not an error.
 	Remove(ctx context.Context, id string)
 
 	ListManaged(ctx context.Context) ([]string, error)
@@ -61,7 +60,9 @@ type ExecSpec struct {
 }
 
 type ExecOutput struct {
-	Stdout   []byte
-	Stderr   []byte
-	ExitCode int
+	Stdout     []byte
+	Stderr     []byte
+	ExitCode   int
+	StopReason string
+	StopDetail string
 }

@@ -5,6 +5,8 @@
     "out_of_order": "{url} was merged ({sha}) while the task was still in {stage}, before any stage that opens a PR; it stays where it is",
     "deferred": "{url} was merged ({sha}) while an agent was working on the task; it moves to {stage} when the run ends",
     "other_branch": "{url} was merged into {base}, not {default}: nothing was recorded for the release",
+    "not_in_default": "The change is in {base}. {default}, the project's default branch, does not have it: open another task or a PR if it has to get there too.",
+    "base_retired": "{branch}, the branch this task started from in {project}, is merged or deleted. The task now follows {default}.",
     "other_head": "{url} was merged from {head}, not from the task branch {branch}: nothing was recorded and the task stays where it is",
     "closed_unmerged": "{by} closed {url} without merging it"
   },

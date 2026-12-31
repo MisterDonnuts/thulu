@@ -18,8 +18,6 @@ const (
 
 var diskEvery = 30 * time.Second
 
-// A cache written more recently than this is in use: a build may be writing it, and removing it
-// under the build breaks that build. Only a disk under min_free_disk_mb removes it anyway.
 var cacheQuietFor = 2 * time.Minute
 
 func (c *Config) minFreeDiskMB() int64 { return orDefault(c.MinFreeDiskMB, DefaultMinFreeDiskMB) }
@@ -62,7 +60,6 @@ func (r *Runner) checkDisk() {
 	}
 	var started []*job
 	for _, j := range r.runningJobs() {
-		// memRef is set once the run's command started, after prepare filled j.wts.
 		if j.memRef.Load() != nil {
 			started = append(started, j)
 		}

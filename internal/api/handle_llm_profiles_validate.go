@@ -75,8 +75,6 @@ func validateProfileShape(desc engineDescriptor, s profileShape) error {
 		case !desc.AuthHeader:
 			return apperr.Invalid("api.llm.errors.auth_header_fixed", "engine", desc.Label)
 		case s.baseURL == "":
-			// The provider's own API takes its key in its own header; a bearer key there is a 401
-			// on every call.
 			return apperr.Invalid("api.llm.errors.auth_header_needs_base_url")
 		}
 	}
@@ -183,7 +181,6 @@ func vertexCredential(sec profileSecretFields) (profileCredential, error) {
 	return profileCredential{raw: raw, hint: sa.ClientEmail, set: true}, nil
 }
 
-// URL credentials are refused: base_url is stored and returned in the clear.
 func validateProfileBaseURL(raw string) error {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -209,6 +206,17 @@ func validateProfileBaseURL(raw string) error {
 	}
 }
 
+func (s *Server) refuseGatewayLoopback(raw string) error {
+	if s.taskDispatcher == nil || s.taskDispatcher.LLMGatewayURL() == "" {
+		return nil
+	}
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || !isLoopbackHost(u.Hostname()) || llmHostListed(u.Hostname()) {
+		return nil
+	}
+	return apperr.Invalid("api.llm.errors.base_url_loopback", "host", u.Hostname())
+}
+
 func isLoopbackHost(host string) bool {
 	if strings.EqualFold(host, "localhost") {
 		return true
@@ -217,7 +225,6 @@ func isLoopbackHost(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// Read per call, not cached: the gateway re-checks this env on every request and both must agree.
 func llmHostListed(host string) bool {
 	host = strings.ToLower(strings.TrimSuffix(host, "."))
 	if host == "" {

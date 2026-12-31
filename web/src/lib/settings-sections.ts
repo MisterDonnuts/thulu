@@ -25,6 +25,10 @@ export const SETTINGS_SECTIONS: Record<string, SettingsSection> = {
     title: t("lib.settings_sections.llm.title"),
     subtitle: t("lib.settings_sections.llm.subtitle"),
   },
+  learning: {
+    title: t("lib.settings_sections.learning.title"),
+    subtitle: t("lib.settings_sections.learning.subtitle"),
+  },
   runners: {
     title: t("lib.settings_sections.runners.title"),
     subtitle: t("lib.settings_sections.runners.subtitle"),
@@ -76,7 +80,6 @@ export function isPolledSection(name: string | null): name is PolledSection {
 
 export function resolveSection(hash: string, loginDisabled: boolean): string {
   const name = hash.startsWith("#") ? hash.slice(1) : hash;
-  // hasOwn, not a truthy lookup: `#toString` would match Object.prototype and pass for a section.
   if (!Object.hasOwn(SETTINGS_SECTIONS, name)) return DEFAULT_SECTION;
   if (SETTINGS_SECTIONS[name].needsLogin && loginDisabled) return DEFAULT_SECTION;
   return name;
@@ -84,7 +87,6 @@ export function resolveSection(hash: string, loginDisabled: boolean): string {
 
 export type SectionDenial = "role" | "operator";
 
-// A session without role/operator (no-login install) is let in; the server enforces every read.
 export function sectionDenial(
   name: string,
   session: { role?: string; operator?: boolean } | null | undefined,

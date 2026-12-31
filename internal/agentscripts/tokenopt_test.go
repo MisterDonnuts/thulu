@@ -208,7 +208,6 @@ func TestEngineRun_WorkerHostOnlyForCLIWorkers(t *testing.T) {
 		t.Skip("node not on PATH")
 	}
 	dir := engineRunCopy(t)
-	// A unix socket path must fit in ~104 bytes; t.TempDir() can be longer.
 	tmp, err := os.MkdirTemp("/tmp", "eh")
 	if err != nil {
 		t.Fatal(err)

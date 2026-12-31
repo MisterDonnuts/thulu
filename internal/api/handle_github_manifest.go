@@ -10,7 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// Distinct from githubInstallBinder: both flows can be open at once in one browser.
 const githubManifestBinder = "octopus_gh_manifest"
 
 type githubManifestResp struct {

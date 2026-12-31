@@ -62,6 +62,8 @@
   "steps": {
     "done": "Hecho",
     "now": "En curso",
+    "paused": "En espera",
+    "skipped": "Salteado",
     "pending": "Pendiente",
     "blocked": "Bloqueado",
     "unknown": "Sin verificar"
@@ -80,5 +82,54 @@
   },
   "dropzone": {
     "pick_json": "Elegir un archivo .json"
+  },
+  "log": {
+    "more": {
+      "one": "Ver {count} más",
+      "other": "Ver {count} más"
+    },
+    "more_server": "Ver anteriores",
+    "less": "Ver menos",
+    "failed": "No se pudo cargar más. Probá de nuevo.",
+    "repeats": {
+      "one": "{count} vez seguida",
+      "other": "{count} veces seguidas"
+    },
+    "cut": {
+      "one": "Se muestra sólo la última",
+      "other": "Se muestran sólo las últimas {count}"
+    }
+  },
+  "conflict": {
+    "by": "{who} cambió este texto después de que empezaste a editarlo",
+    "by_you": "Cambiaste este texto en otra ventana",
+    "by_unknown": "Este texto cambió después de que empezaste a editarlo",
+    "kept": "Tu versión queda acá, sin guardar.",
+    "kept_at": "Cambió hace {when}. Tu versión queda acá, sin guardar.",
+    "see": "Ver la otra versión",
+    "go": "Ver qué cambió",
+    "empty": "(vacío)",
+    "mine": "Dejar la mía",
+    "theirs": "Usar la otra versión",
+    "elsewhere": "«{title}» cambió antes de que se guardara tu edición. Tu versión queda en la tarea.",
+    "open": "Abrir la tarea",
+    "replaced": "Queda la otra versión",
+    "undo": "Recuperar la mía"
+  },
+  "leave": {
+    "title": "¿Salir sin guardar?",
+    "message": "Lo que cambiaste acá no está guardado.",
+    "discard": "Salir sin guardar",
+    "stay": "Seguir editando"
+  },
+  "run_steps": {
+    "ok": "Pasó:",
+    "bad": "Falló:",
+    "show_all": "Ver todo",
+    "show_less": "Ver menos"
+  },
+  "player": {
+    "play": "Reproducir",
+    "pause": "Pausar"
   }
 }

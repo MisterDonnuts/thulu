@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# A runner also executes these scripts on its own host, with OCTOPUS_ROOT and OCTOPUS_TMP set to a
-# per-run dir: never hardcode /workspace or /tmp.
 : "${OCTOPUS_ROOT:=/workspace}"
 : "${OCTOPUS_TMP:=/tmp}"
-# Prompts and skills send scratch files to "$TMPDIR": the run's own dir on a runner, /tmp here.
 : "${TMPDIR:=$OCTOPUS_TMP}"
 export OCTOPUS_ROOT OCTOPUS_TMP TMPDIR
 
@@ -16,15 +13,7 @@ MODEL="${MODEL:-}"
 # shellcheck source=/dev/null
 source "${OCTOPUS_ROOT}/snippets/i18n.sh"
 
-# Docker mode starts as root: the prologue does only root work, then re-execs as
-# node via gosu, so nothing from an agent definition or repo runs as root.
-# Kubernetes mode starts unprivileged and skips the prologue (fsGroup handles volumes).
-# The CA trust below runs before the drop: as root the CA goes into the system store,
-# and exported variables survive the re-exec.
 
-# A host run (OCTOPUS_HOST_RUN=1) runs as an ordinary user on a machine Thulu does not own:
-# skip the privilege drop, the system CA store and resolv.conf, and leave the host's trust and DNS
-# alone.
 _octopus_host_run=""
 [ "${OCTOPUS_HOST_RUN:-}" = "1" ] && _octopus_host_run=1
 
@@ -34,7 +23,6 @@ if [ -z "$_octopus_host_run" ] && [ -z "${OCTOPUS_PRIVS_DROPPED:-}" ] && [ -f "$
 fi
 
 _octopus_root_prologue() {
-  # /workspace is chowned non-recursively so its read-only assets stay root's.
   mkdir -p "${OCTOPUS_ROOT}/runs"
   chown node:node "${OCTOPUS_ROOT}" 2>/dev/null || true
   chown -R node:node "${OCTOPUS_ROOT}/runs"
@@ -48,8 +36,6 @@ _octopus_root_prologue() {
     mkdir -p /home/node/.claude
     chown -R node:node /home/node/.claude 2>/dev/null || true
   fi
-  # The engine volume Docker mounts for the workspace (internal/enginecache): node installs the
-  # engines there on first use. Top level only: what is inside node already owns.
   if [ -n "${OCTOPUS_ENGINE_DIR:-}" ] && [ -d "$OCTOPUS_ENGINE_DIR" ]; then
     chown node:node "$OCTOPUS_ENGINE_DIR" 2>/dev/null || true
   fi
@@ -57,7 +43,6 @@ _octopus_root_prologue() {
     chown -R node:node "$CLAUDE_CONFIG_DIR" 2>/dev/null || true
   fi
 
-  # Access goes through the socket's group, never a world-writable socket.
   if [ -S /var/run/docker.sock ]; then
     local sock_gid sock_group
     sock_gid=$(stat -c %g /var/run/docker.sock 2>/dev/null || echo "")
@@ -66,8 +51,6 @@ _octopus_root_prologue() {
       if [ -z "$sock_group" ]; then
         groupadd -g "$sock_gid" octopus-docker 2>/dev/null && sock_group=octopus-docker
       fi
-      # gid 0 (Docker Desktop) joins the root group; the operator accepted that with
-      # OCTOPUS_ALLOW_AGENT_DOCKER_SOCKET.
       if [ -n "$sock_group" ] && usermod -aG "$sock_group" node 2>/dev/null; then
         msg_en agent.log.docker_socket_joined group "$sock_group" gid "$sock_gid"
       else
@@ -76,8 +59,6 @@ _octopus_root_prologue() {
     fi
   fi
 
-  # Append, never overwrite: Docker's embedded resolver (container names, host.docker.internal) must
-  # stay first.
   if [ -n "${OCTOPUS_FALLBACK_DNS:-}" ]; then
     local ns
     for ns in ${OCTOPUS_FALLBACK_DNS//,/ }; do
@@ -137,8 +118,6 @@ fi
 
 OUTPUT_DIR="${OCTOPUS_ROOT}/runs/$INSTANCE_ID"
 mkdir -p "$OUTPUT_DIR"
-# Prompts name this short path: a model copying the instance id by hand can
-# misspell it, and files written elsewhere never reach the daemon.
 PROMPT_OUTPUT_DIR="$OUTPUT_DIR"
 if ln -sfn "$OUTPUT_DIR" "${OCTOPUS_ROOT}/output" 2>/dev/null; then
   PROMPT_OUTPUT_DIR="${OCTOPUS_ROOT}/output"
@@ -159,7 +138,6 @@ if [ "${STAGE:-}" = "chat" ]; then
   msg_en agent.log.chat_banner agent "$AGENT_NAME" chat "${CHAT_ID:-?}" model "${MODEL:-$(msg_en agent.log.default)}" \
     tools "${MCP_TOOLS:-$(msg_en agent.log.none)}" args "$MCP_CONFIG_ARGS"
   echo "============================================"
-  # A runner's machine runs one job per turn: the turn runs now, with the message the runner wrote.
   if [ -n "$_octopus_host_run" ]; then
     exec "${OCTOPUS_ROOT}/snippets/chat-turn.sh" < "${CHAT_INPUT_FILE:-/dev/null}"
   fi
@@ -178,7 +156,6 @@ if [ "${AUDIT_ONLY:-}" = "1" ]; then
   source "${OCTOPUS_ROOT}/snippets/auditor.sh"
   _thulu_post_auditor_feedback
   _thulu_post_comment "$OUTPUT_DIR/auditor-comment.md"
-  # A verdict counts whatever the CLI exited with; without one the task should show the real code.
   [ -f "$OUTPUT_DIR/feedback.md" ] && exit 0
   exit "${AUDITOR_EXIT:-0}"
 fi
@@ -258,7 +235,6 @@ msg_en agent.log.run_info engine "$ENGINE" instance "$INSTANCE_ID" model "${MODE
   prompt "$PROMPT_FILE" output "$OUTPUT_DIR"
 echo ""
 
-# max_turns exits 1 and the session_id must still be saved.
 set +eo pipefail
 
 RESUME_BASE_PROMPT=""
@@ -280,12 +256,8 @@ if [ -n "${SESSION_ID:-}" ] || [ -n "${RESUME_MESSAGE:-}" ]; then
   fi
 fi
 
-# The daemon reads .thulu-prompt.md for the agent_prompt timeline event; keep the name.
 cp "$PROMPT_FILE" "$OUTPUT_DIR/.thulu-prompt.md" 2>/dev/null || true
 
-# Created before the engine starts so steer-driver.js never watches a missing file; the daemon
-# appends to it via docker exec (a runner, from its steer loop). Never truncated: the run is armed at
-# launch, so a message can land before this line.
 STEER_QUEUE="${STEER_QUEUE:-${OCTOPUS_ROOT}/.steer/queue.jsonl}"
 if [ "${STEER_ENABLED:-0}" = "1" ]; then
   mkdir -p "$(dirname "$STEER_QUEUE")"
@@ -295,8 +267,6 @@ if [ "${STEER_ENABLED:-0}" = "1" ]; then
   msg_en agent.log.steering_on queue "$STEER_QUEUE"
 fi
 
-# The engine runs in a process group of its own, and what it leaves there dies with it: a server it
-# started in the background no longer keeps the pipe to session.log, and so the run, alive.
 # shellcheck source=/dev/null
 source "${OCTOPUS_ROOT}/snippets/engine-pipe.sh"
 # i18n-ignore a shell script, not a message
@@ -310,9 +280,6 @@ _thulu_engine_pipe "$OUTPUT_DIR/session.log" bash -c "
 "
 EXIT_CODE=$?
 
-# Seal the queue so a message arriving during upload fails in the daemon (which resumes the stage)
-# instead of being lost.
-# steer-driver.js seals it itself; this covers a driver that died.
 if [ "${STEER_ENABLED:-0}" = "1" ]; then
   : > "$(dirname "$STEER_QUEUE")/closed" 2>/dev/null || true
 fi
@@ -331,8 +298,6 @@ echo "============================================"
 _thulu_post_flags
 _thulu_post_stage_verdict
 _thulu_post_locked_tests
-# comment.md is a reply to a person: a mention's answer or a continuation's. A stage run hands off
-# through verdict.md and _index.md, and comments with task_add_comment only to address a person.
 if [ "${STAGE:-}" = "mention" ] || [ "${OCTOPUS_LAUNCH_KIND:-}" = "continuation" ]; then
   _thulu_post_comment "$OUTPUT_DIR/comment.md"
 fi

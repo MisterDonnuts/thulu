@@ -135,5 +135,15 @@ func (s *Server) handleTestsTaskLibrary(w http.ResponseWriter, r *http.Request) 
 		writeEvidenceErr(w, r, err)
 		return
 	}
+	cases, err := s.taskStore.ListTestCases(r.Context(), t.ID)
+	if err != nil {
+		writeTestCaseErr(w, r, err)
+		return
+	}
+	for i := range cases {
+		if c := &cases[i]; c.LibraryCaseID != "" {
+			s.evidenceStore.LinkReused(r.Context(), links, c.ID, c.LibraryCaseID, c.Reuse)
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"links": links})
 }

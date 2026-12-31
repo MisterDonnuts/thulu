@@ -18,10 +18,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	"github.com/MisterDonnuts/thulu/internal/buildinfo"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
+	"github.com/MisterDonnuts/thulu/internal/jev"
 
 	"github.com/docker/docker/client"
 
 	"github.com/MisterDonnuts/thulu/internal/agentstore"
+	"github.com/MisterDonnuts/thulu/internal/assistant"
 	"github.com/MisterDonnuts/thulu/internal/audit"
 	"github.com/MisterDonnuts/thulu/internal/auth"
 	"github.com/MisterDonnuts/thulu/internal/automation"
@@ -34,11 +36,13 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/envmetrics"
 	"github.com/MisterDonnuts/thulu/internal/eventhub"
 	"github.com/MisterDonnuts/thulu/internal/evidence"
+	"github.com/MisterDonnuts/thulu/internal/executor"
 	"github.com/MisterDonnuts/thulu/internal/githubapp"
 	"github.com/MisterDonnuts/thulu/internal/health"
 	"github.com/MisterDonnuts/thulu/internal/infra"
 	"github.com/MisterDonnuts/thulu/internal/ingest"
 	"github.com/MisterDonnuts/thulu/internal/kubert"
+	"github.com/MisterDonnuts/thulu/internal/learning"
 	"github.com/MisterDonnuts/thulu/internal/mcp"
 	"github.com/MisterDonnuts/thulu/internal/mcpoauth"
 	"github.com/MisterDonnuts/thulu/internal/metrics"
@@ -71,6 +75,7 @@ type Server struct {
 	runsDir             string
 	agentCatalog        *types.Catalog
 	agentStore          *agentstore.Store
+	learning            *learning.Service
 	catalogs            sync.Map
 	systemSkills        *systemSkillCache
 	agentSource         types.AgentSource
@@ -90,40 +95,49 @@ type Server struct {
 	llmUsage     profileUsage
 	tokenOpt     tokenOptDeps
 
-	credStore     *credentials.Store
-	credRegistry  *credentials.Registry
-	credAuth      *credentials.Authorizer
-	mcpOAuth      *mcpoauth.Service
-	chatSvc       *chatruntime.Service
-	chatBus       *chat.Bus
-	evidenceStore *evidence.Store
-	evidenceSvc   *evidence.Service
-	runnerStore   *runner.Store
-	runners       runnerReader
-	runnerRoute   *routedLauncher
-	authStore     *auth.UserStore
-	auditStore    *audit.Store
-	webhookStore  *webhook.Store
-	webhookDisp   *webhook.Dispatcher
-	entitlements  *entitlements.Store
-	envMetrics    *envmetrics.Store
-	envCollector  *envmetrics.Collector
-	ingest        ingestDeps
-	gh            ghDeps
-	mcp           mcpDeps
-	auto          autoDeps
-	updates       updateDeps
-	housekeeping  Housekeeping
-	kube          *kubert.Runtime
-	agentGit      agentGitState
-	infra         *infra.Collector
-	browser       browserrun.Config
-	hub           *eventhub.Hub
-	taskChanges   *task.ChangeBus
-	healthChecker *health.Checker
-	streamRecheck time.Duration
-	spa           *spaHandler
-	srv           *http.Server
+	credStore      *credentials.Store
+	credRegistry   *credentials.Registry
+	credAuth       *credentials.Authorizer
+	mcpOAuth       *mcpoauth.Service
+	chatSvc        *chatruntime.Service
+	assistantStore *assistant.Store
+	chatBus        *chat.Bus
+	evidenceStore  *evidence.Store
+	evidenceSvc    *evidence.Service
+	replays        replayHub
+	jevClient      *jev.Client
+	jevOnce        sync.Once
+	execQueue      *executor.Queue
+	execOnce       sync.Once
+	execBlind      sync.Map
+	executorModels sync.Map
+	runnerStore    *runner.Store
+	runners        runnerReader
+	runnerRoute    *routedLauncher
+	authStore      *auth.UserStore
+	auditStore     *audit.Store
+	webhookStore   *webhook.Store
+	webhookDisp    *webhook.Dispatcher
+	entitlements   *entitlements.Store
+	envMetrics     *envmetrics.Store
+	envCollector   *envmetrics.Collector
+	ingest         ingestDeps
+	gh             ghDeps
+	mcp            mcpDeps
+	auto           autoDeps
+	updates        updateDeps
+	engineVersions engineVersionDeps
+	housekeeping   Housekeeping
+	kube           *kubert.Runtime
+	agentGit       agentGitState
+	infra          *infra.Collector
+	browser        browserrun.Config
+	hub            *eventhub.Hub
+	taskChanges    *task.ChangeBus
+	healthChecker  *health.Checker
+	streamRecheck  time.Duration
+	spa            *spaHandler
+	srv            *http.Server
 
 	bgCancel context.CancelFunc
 
@@ -133,15 +147,11 @@ type Server struct {
 
 	prMerges prMergeState
 
-	// Store.Update is last-write-wins on the full row; without this lock concurrent
-	// section/checklist ops clobber each other.
-	sectionsMu sync.Mutex
+	sends sendGate
 
 	diffCache     *taskDiffCache
 	diffCacheOnce sync.Once
 
-	// Task ids whose teardown began: an exit callback that fires after its container was removed
-	// must not copy outputs back for a task being deleted.
 	tornDown sync.Map
 }
 
@@ -220,7 +230,6 @@ func (s *Server) SetCredentials(store *credentials.Store) {
 	s.rewireGithubResolver()
 }
 
-// Reads s.credAuth per call so wireDispatcher can install it before SetCredentials runs.
 func (s *Server) credentialGate(ctx context.Context, t *task.Task) ([]credentials.Fault, error) {
 	if s.credAuth == nil || t == nil {
 		return nil, nil
@@ -298,8 +307,7 @@ func (s *Server) stagesFor(t *task.Task) stagepkg.Registry {
 	return s.boards.BoardFor(t.BoardID, t.TypeID)
 }
 
-// Unscoped on purpose: narrowing to the caller's boards makes other workspaces' stages look
-// orphaned and the prune endpoints delete config in use.
+// Unscoped on purpose: scoped to the caller, the prune endpoints delete stage config other boards use.
 func (s *Server) catalogStages() []types.StageInfo {
 	return append(s.boards.Catalog(), stagepkg.Virtuals()...)
 }
@@ -403,7 +411,7 @@ func New(ctx context.Context, cfg Config) *Server {
 	s.wireDispatcher(ctx, cfg.Kube, cfg.MCPForwarder)
 	s.wireApprovals()
 	if s.chatSvc != nil {
-		s.chatSvc.WithAgentSource(serverAgents{s}).WithPromptCheck(s.agentHasPrompt).WithAgentAugment(s.evidenceAugment)
+		s.chatSvc.WithAgentSource(serverAgents{s}).WithPromptCheck(s.agentHasPrompt).WithAgentAugment(s.testerView)
 	}
 	s.healthChecker = health.New(cfg.Docker, nil)
 	s.healthChecker.SetDetailGate(s.healthDetailAllowed)
@@ -415,8 +423,7 @@ func New(ctx context.Context, cfg Config) *Server {
 	s.srv = &http.Server{
 		Addr:    cfg.Addr,
 		Handler: s.buildHandler(mux),
-		// Only the header timeout: ReadTimeout/WriteTimeout would cut SSE streams and large
-		// uploads.
+		// No ReadTimeout or WriteTimeout: they would cut SSE streams and large uploads.
 		ReadHeaderTimeout: 15 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
@@ -432,7 +439,6 @@ type mcpController interface {
 
 type roleGate = func(auth.Role, http.HandlerFunc) http.HandlerFunc
 
-// confineRunKey must sit inside the role gate so it sees the authenticated key.
 func (s *Server) registerRoutes(mux *http.ServeMux) {
 	s.mux = mux
 	rr := func(role auth.Role, h http.HandlerFunc) http.HandlerFunc {
@@ -444,6 +450,7 @@ func (s *Server) registerRoutes(mux *http.ServeMux) {
 	s.registerWorkshopRoutes(mux, rr)
 	s.registerAgentRoutes(mux, rr)
 	s.registerProjectRoutes(mux, rr)
+	s.registerLearningRoutes(mux, rr)
 	s.registerUploadProjectRoutes(mux, rr)
 	s.registerTaskRoutes(mux, rr)
 	s.registerReleaseRoutes(mux, rr)
@@ -463,15 +470,11 @@ func (s *Server) registerSystemRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /info", s.handleInfo)
 	metrics.Init()
 	mux.HandleFunc("GET /metrics", s.gateMetrics(s.withHubStats(metrics.Handler())))
-	// Public on purpose: authenticated by the Stripe signature inside the handler.
 	mux.HandleFunc("POST /billing/stripe/webhook", s.handleStripeWebhook)
-	// Public on purpose: the webhook checks X-Hub-Signature-256, the redirects verify the state
-	// token or re-fetch from GitHub.
 	mux.HandleFunc("POST /github/webhook", s.handleGithubWebhook)
 	mux.HandleFunc("GET /github/setup", s.handleGithubSetup)
 	mux.HandleFunc("GET /github/oauth/callback", s.handleGithubOAuthCallback)
 	mux.HandleFunc("GET /github/manifest/callback", s.handleGithubManifestCallback)
-	// Public on purpose: the model provider fetches these to verify run tokens. Public keys only.
 	mux.HandleFunc("GET "+workloadid.DiscoveryPath,
 		gated(s.workloadIdentity != nil, "api.server.errors.secrets_store_unavailable", s.handleOIDCDiscovery))
 	mux.HandleFunc("GET "+workloadid.JWKSPath,
@@ -507,7 +510,6 @@ func (s *Server) registerAuthRoutes(mux *http.ServeMux) {
 		})
 	})
 	authHandler := auth.NewHandler(s.authStore).WithAudit(authAuditFn).WithEventCounter(metrics.RecordAuthEvent)
-	// The resolver reads s.entitlements at call time because SetEntitlements runs after New.
 	authHandler = authHandler.WithSeatLimit(s.seatLimitForWorkspace)
 	authHandler = authHandler.WithWorkspacePurge(s.purgeWorkspace)
 	authHandler = authHandler.WithTaskTitles(s.taskTitles).WithStageLabels(s.runStageLabel)
@@ -565,6 +567,12 @@ func (s *Server) registerCatalogRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /types/{name}/definition-revisions/{id}/restore", rr(auth.RoleAdmin, s.handleRestoreAgentDefRevision))
 	mux.HandleFunc("GET /types/{name}/settings", rr(auth.RoleViewer, s.handleGetAgentSettings))
 	mux.HandleFunc("PUT /types/{name}/settings", rr(auth.RoleAdmin, s.handlePutAgentSettings))
+	mux.HandleFunc("GET /agent-categories", rr(auth.RoleViewer, s.handleListAgentCategories))
+	mux.HandleFunc("POST /agent-categories", rr(auth.RoleAdmin, s.handleCreateAgentCategory))
+	mux.HandleFunc("PUT /agent-categories/order", rr(auth.RoleAdmin, s.handleReorderAgentCategories))
+	mux.HandleFunc("PATCH /agent-categories/{id}", rr(auth.RoleAdmin, s.handleRenameAgentCategory))
+	mux.HandleFunc("DELETE /agent-categories/{id}", rr(auth.RoleAdmin, s.handleDeleteAgentCategory))
+	mux.HandleFunc("PUT /agent-categories/agents/{name}", rr(auth.RoleAdmin, s.handleSetAgentCategory))
 	mux.HandleFunc("POST /types/{name}/settings/prune-stages", rr(auth.RoleAdmin, s.handlePruneAgentStages))
 	mux.HandleFunc("GET /types/{name}/prompts", rr(auth.RoleViewer, s.handleListAgentPrompts))
 	mux.HandleFunc("GET /types/{name}/usage", rr(auth.RoleViewer, s.handleAgentUsage))
@@ -663,6 +671,28 @@ func (s *Server) registerGithubAppRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("PUT /github/installations/{id}/workspace", rr(auth.RoleOwner, s.handleReassignGithubInstallation))
 }
 
+func (s *Server) registerLearningRoutes(mux *http.ServeMux, rr roleGate) {
+	mux.HandleFunc("GET /projects/{id}/knowledge", rr(auth.RoleViewer, s.handleGetProjectKnowledge))
+	mux.HandleFunc("PUT /projects/{id}/knowledge/rules", rr(auth.RoleAdmin, s.handlePutProjectRules))
+	mux.HandleFunc("GET /projects/{id}/knowledge/docs/{name}", rr(auth.RoleViewer, s.handleGetProjectDoc))
+	mux.HandleFunc("PUT /projects/{id}/knowledge/docs/{name}", rr(auth.RoleAdmin, s.handlePutProjectDoc))
+	mux.HandleFunc("DELETE /projects/{id}/knowledge/docs/{name}", rr(auth.RoleAdmin, s.handleDeleteProjectDoc))
+	mux.HandleFunc("GET /projects/{id}/knowledge/revisions", rr(auth.RoleViewer, s.handleProjectKnowledgeRevisions))
+	mux.HandleFunc("GET /projects/{id}/knowledge/revisions/{rid}/body", rr(auth.RoleViewer, s.handleProjectKnowledgeRevisionBody))
+	mux.HandleFunc("POST /projects/{id}/knowledge/revisions/{rid}/restore", rr(auth.RoleAdmin, s.handleRestoreProjectKnowledgeRevision))
+	mux.HandleFunc("GET /projects/{id}/knowledge/agents-md", rr(auth.RoleViewer, s.handleExportAgentsMD))
+	mux.HandleFunc("POST /tasks/{id}/learning/marks", rr(auth.RoleDeveloper, s.handleAddLearningMark))
+	mux.HandleFunc("GET /learning/signals", rr(auth.RoleDeveloper, s.handleLearningSignals))
+	mux.HandleFunc("GET /learning/proposals", rr(auth.RoleDeveloper, s.handleListProposals))
+	mux.HandleFunc("GET /learning/proposals/count", rr(auth.RoleDeveloper, s.handleCountProposals))
+	mux.HandleFunc("GET /learning/proposals/{id}", rr(auth.RoleDeveloper, s.handleGetProposal))
+	mux.HandleFunc("POST /learning/proposals/{id}/approve", rr(auth.RoleAdmin, s.handleApproveProposal))
+	mux.HandleFunc("POST /learning/proposals/{id}/reject", rr(auth.RoleAdmin, s.handleRejectProposal))
+	mux.HandleFunc("GET /learning/settings", rr(auth.RoleViewer, s.handleGetLearningSettings))
+	mux.HandleFunc("PUT /learning/settings", rr(auth.RoleAdmin, s.handlePutLearningSettings))
+	mux.HandleFunc("GET /learning/stats", rr(auth.RoleDeveloper, s.handleLearningStats))
+}
+
 func (s *Server) registerProjectRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("GET /projects", rr(auth.RoleViewer, s.handleListProjects))
 	mux.HandleFunc("POST /projects", rr(auth.RoleAdmin, s.handleCreateProject))
@@ -692,8 +722,6 @@ func (s *Server) registerProjectRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("PATCH /projects/{id}/environments/{envId}/ingest-tokens/{tokenId}", rr(auth.RoleAdmin, s.handleUpdateIngestToken))
 	mux.HandleFunc("DELETE /projects/{id}/environments/{envId}/ingest-tokens/{tokenId}", rr(auth.RoleAdmin, s.handleRevokeIngestToken))
 	mux.HandleFunc("GET /projects/{id}/environments/{envId}/ingest-sources", rr(auth.RoleViewer, s.handleListIngestSources))
-	// Outside the role wrapper (own credential, listed in isPublic). Bound at request time because
-	// SetIngest runs after route registration.
 	for _, kind := range ingest.Kinds {
 		mux.HandleFunc("POST /ingest/v1/"+kind, s.ingestRoute(kind))
 	}
@@ -717,8 +745,6 @@ func (s *Server) registerProjectRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("PUT /projects/{id}/github-credential", rr(auth.RoleAdmin, s.handleSetProjectGithubCredential))
 
 	s.registerGithubAppRoutes(mux, rr)
-	// The role gate is required: the env-key gate passes everything when OCTOPUS_API_KEY is unset.
-	// Handlers also enforce requireTaskScope.
 	mux.HandleFunc("GET /internal/projects/{id}/github-token", rr(auth.RoleDeveloper, s.handleInternalProjectGithubToken))
 	mux.HandleFunc("GET /internal/github-token", rr(auth.RoleDeveloper, s.handleInternalRepoGithubToken))
 	for _, method := range githubProxyMethods {
@@ -817,7 +843,7 @@ func (s *Server) registerTaskRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /tasks/{id}/comments", rr(auth.RoleDeveloper, s.handleAddComment))
 	mux.HandleFunc("POST /tasks/{id}/threads/{threadId}/apply", rr(auth.RoleDeveloper, s.handleApplyThread))
 	mux.HandleFunc("POST /tasks/{id}/threads/{threadId}/resolve", rr(auth.RoleDeveloper, s.handleResolveThread))
-	mux.HandleFunc("POST /tasks/{id}/converse", rr(auth.RoleDeveloper, s.handleConverse))
+	mux.HandleFunc("POST /tasks/{id}/converse", rr(auth.RoleDeveloper, s.sends.once(s.handleConverse)))
 	mux.HandleFunc("GET /tasks/{id}/conversation", rr(auth.RoleViewer, s.handleConversation))
 	mux.HandleFunc("POST /tasks/{id}/conversation/{msg}/to-comment", rr(auth.RoleDeveloper, s.handleMessageToComment))
 	mux.HandleFunc("PUT /tasks/{id}/session-snapshot", rr(auth.RoleDeveloper, s.handlePutSessionSnapshot))
@@ -827,8 +853,6 @@ func (s *Server) registerTaskRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /tasks/{id}/attachments", rr(auth.RoleDeveloper, s.handleUploadAttachment))
 	mux.HandleFunc("GET /tasks/{id}/brief", rr(auth.RoleViewer, s.handleGetTaskBrief))
 	mux.HandleFunc("GET /tasks/{id}/updates", rr(auth.RoleViewer, s.handleTaskUpdates))
-	// Takes no id on purpose: the run is identified by its task-scoped key, so a pod cannot fetch
-	// another agent's bundle.
 	mux.HandleFunc("GET /run/bundle", rr(auth.RoleViewer, s.handleRunBundle))
 	mux.HandleFunc("GET /tasks/{id}/reports", rr(auth.RoleViewer, s.handleListReports))
 	mux.HandleFunc("POST /tasks/{id}/reports", rr(auth.RoleDeveloper, s.handleAddReport))
@@ -856,7 +880,6 @@ func (s *Server) registerTaskRoutes(mux *http.ServeMux, rr roleGate) {
 	s.registerRunnerRoutes(mux, rr)
 	s.registerTaskContainerRoutes(mux, rr)
 
-	// Admin only: the list exposes each server's SSE URL, a map of the operator's private network.
 	mux.HandleFunc("GET /mcps", rr(auth.RoleAdmin, s.handleListMCPs))
 	mux.HandleFunc("POST /mcps/register", rr(auth.RoleAdmin, s.handleRegisterMCP))
 	mux.HandleFunc("PATCH /mcps/{name}", rr(auth.RoleAdmin, s.handleUpdateMCP))
@@ -906,8 +929,6 @@ func (s *Server) registerTestCaseRoutes(mux *http.ServeMux, rr roleGate) {
 func (s *Server) registerAutomationRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("GET /automations", rr(auth.RoleDeveloper, s.handleListAutomations))
 	mux.HandleFunc("POST /automations", rr(auth.RoleAdmin, s.handleCreateAutomation))
-	// Admin even though it stores nothing: it is a POST carrying flows:write, so a lower gate puts
-	// that permission in a developer key's reach.
 	mux.HandleFunc("POST /automations/validate", rr(auth.RoleAdmin, s.handleValidateAutomation))
 	mux.HandleFunc("GET /automations/{id}", rr(auth.RoleDeveloper, s.handleGetAutomation))
 	mux.HandleFunc("PUT /automations/{id}", rr(auth.RoleAdmin, s.handleUpdateAutomation))
@@ -963,6 +984,7 @@ func (s *Server) registerOpsRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("GET /audit/verify", rr(auth.RoleAdmin, s.handleVerifyAudit))
 
 	mux.HandleFunc("GET /engines", rr(auth.RoleAdmin, s.handleListEngines))
+	s.registerEngineVersionRoutes(mux, rr)
 	mux.HandleFunc("GET /llm-key", rr(auth.RoleAdmin,
 		gated(s.secretsStore != nil, "api.server.errors.secrets_store_unavailable", s.handleGetLLMKey)))
 	mux.HandleFunc("PUT /llm-key", rr(auth.RoleAdmin,
@@ -1007,8 +1029,6 @@ func (s *Server) registerOpsRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("PUT /credentials/{id}/disabled", rr(auth.RoleAdmin, s.handleSetCredentialDisabled))
 	mux.HandleFunc("PUT /credentials/{id}/grants", rr(auth.RoleAdmin, s.handleSetCredentialGrants))
 	mux.HandleFunc("PUT /credentials/{id}/tools", rr(auth.RoleAdmin, s.handleSetCredentialTools))
-	// Callback and client document are reached without Thulu credentials; they must stay listed in
-	// isPublic in buildHandler.
 	mux.HandleFunc("GET /credentials/oauth/servers", rr(auth.RoleAdmin, s.handleListOAuthServers))
 	mux.HandleFunc("POST /credentials/oauth/start", rr(auth.RoleAdmin, s.handleStartOAuth))
 	mux.HandleFunc("POST /credentials/{id}/oauth/disconnect", rr(auth.RoleAdmin, s.handleDisconnectOAuth))
@@ -1046,13 +1066,13 @@ func (s *Server) registerChatRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("DELETE /chats/{id}", rr(auth.RoleDeveloper, s.handleDeleteChat))
 	mux.HandleFunc("POST /chats/{id}/reset", rr(auth.RoleDeveloper, s.handleResetChat))
 	mux.HandleFunc("GET /chats/{id}/messages", rr(auth.RoleViewer, s.handleListChatMessages))
-	mux.HandleFunc("POST /chats/{id}/messages", rr(auth.RoleDeveloper, s.handlePostChatMessage))
+	mux.HandleFunc("POST /chats/{id}/messages", rr(auth.RoleDeveloper, s.sends.once(s.handlePostChatMessage)))
 	mux.HandleFunc("POST /chats/{id}/delegation", rr(auth.RoleDeveloper, s.handleChatDelegation))
 	mux.HandleFunc("POST /chats/{id}/turn/cancel", rr(auth.RoleDeveloper, s.handleCancelChatTurn))
 	mux.HandleFunc("DELETE /chats/{id}/queue/{queueId}", rr(auth.RoleDeveloper, s.handleUnqueueChatMessage))
 	mux.HandleFunc("GET /chats/{id}/turns/{turnId}/transcript", rr(auth.RoleViewer, s.handleChatTurnTranscript))
 	mux.HandleFunc("GET /chats/{id}/actions", rr(auth.RoleViewer, s.handleListChatActions))
-	mux.HandleFunc("GET /chats/{id}/browser/live", rr(auth.RoleViewer, s.handleChatBrowserLive))
+	s.registerChatBrowserRoutes(mux, rr)
 	mux.HandleFunc("POST /chats/{id}/actions/{actionId}/confirm", rr(auth.RoleDeveloper, s.handleConfirmChatAction))
 	mux.HandleFunc("POST /chats/{id}/actions/{actionId}/cancel", rr(auth.RoleDeveloper, s.handleCancelChatAction))
 	mux.HandleFunc("GET /chat-delegation", rr(auth.RoleViewer, s.handleGetDelegationPolicy))
@@ -1066,10 +1086,25 @@ func (s *Server) registerChatRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /me/engine-logins/{engine}/code", rr(auth.RoleDeveloper, s.handleCompleteEngineLogin))
 	mux.HandleFunc("POST /me/engine-logins/{engine}/cancel", rr(auth.RoleDeveloper, s.handleCancelEngineLogin))
 	mux.HandleFunc("DELETE /me/engine-logins/{engine}", rr(auth.RoleDeveloper, s.handleDisconnectEngineLogin))
+	s.registerAssistantRoutes(mux, rr)
 }
 
-// The exec channel runs arbitrary commands in task containers: never anonymous. The role gate is
-// only the floor; sandboxAuthorizer decides which task per session.
+func (s *Server) registerAssistantRoutes(mux *http.ServeMux, rr roleGate) {
+	mux.HandleFunc("GET /assistant", rr(auth.RoleViewer, s.handleGetAssistant))
+	mux.HandleFunc("PUT /assistant", rr(auth.RoleAdmin, s.handlePutAssistant))
+	mux.HandleFunc("GET /assistant/wakes", rr(auth.RoleViewer, s.handleListWakes))
+	mux.HandleFunc("POST /assistant/wake", rr(auth.RoleAdmin, s.handleAssistantWakeNow))
+	mux.HandleFunc("GET /assistant/notes", rr(auth.RoleViewer, s.handleGetAssistantNotes))
+	mux.HandleFunc("PUT /assistant/notes", rr(auth.RoleDeveloper, s.handlePutAssistantNotes))
+	mux.HandleFunc("POST /assistant/wake-at", rr(auth.RoleDeveloper, s.handleAssistantWakeAt))
+	mux.HandleFunc("POST /assistant/messages", rr(auth.RoleDeveloper, s.handleAssistantMessage))
+	mux.HandleFunc("GET /assistant/messages", rr(auth.RoleViewer, s.handleAssistantHistory))
+	mux.HandleFunc("GET /assistant/goals", rr(auth.RoleViewer, s.handleListGoals))
+	mux.HandleFunc("POST /assistant/goals", rr(auth.RoleDeveloper, s.handleCreateGoal))
+	mux.HandleFunc("PATCH /assistant/goals/{goal}", rr(auth.RoleDeveloper, s.handleUpdateGoal))
+	mux.HandleFunc("GET /assistant/chats", rr(auth.RoleViewer, s.handleAssistantChats))
+}
+
 func (s *Server) registerSandboxMCPRoutes(mux *http.ServeMux, rr roleGate) {
 	if s.sandbox.mcp == nil {
 		return
@@ -1078,8 +1113,6 @@ func (s *Server) registerSandboxMCPRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /sandbox/messages", rr(auth.RoleDeveloper, s.sandbox.mcp.HandleMessages))
 }
 
-// Install-wide series (every tenant's traffic and spend): only the OCTOPUS_METRICS_TOKEN holder or
-// an operator-workspace admin may read them.
 func (s *Server) gateMetrics(next http.Handler) http.HandlerFunc {
 	operatorOnly := func(w http.ResponseWriter, r *http.Request) {
 		if !s.requireOperator(w, r, "api.scope.operator_surfaces.metrics", "api.scope.operator_verbs.read") {
@@ -1103,7 +1136,6 @@ func (s *Server) gateMetrics(next http.Handler) http.HandlerFunc {
 	}
 }
 
-// Must admit the same callers as gateMetrics.
 func (s *Server) healthDetailAllowed(r *http.Request) bool {
 	if token := strings.TrimSpace(os.Getenv("OCTOPUS_METRICS_TOKEN")); token != "" {
 		//i18n:ignore HTTP auth scheme, not a message
@@ -1141,7 +1173,7 @@ func isUnboundedRoute(r *http.Request) bool {
 			(r.Method == http.MethodGet && strings.HasSuffix(p, "/archive"))) {
 		return true
 	}
-	if isFileTransfer(r.Method, p) {
+	if isFileTransfer(r.Method, p) || isReplayLive(r.Method, p) {
 		return true
 	}
 	if strings.HasSuffix(p, "/logs") || strings.HasSuffix(p, "/logs/stream") {
@@ -1166,15 +1198,11 @@ func (s *Server) buildHandler(mux *http.ServeMux) http.Handler {
 	handler = middleware.RequestBodyLimit(handler)
 	handler = middleware.SecurityHeaders(handler)
 	handler = middleware.CORS(handler)
-	// The env-key gate reads ClaimsFromContext, so JWTMiddleware must run first, i.e. be wrapped
-	// after this.
-	// SPA assets bypass the gate; overlapping API routes are still gated by RequireRole.
 	var spaIsAsset func(string) bool
 	if s.spa != nil {
 		spaIsAsset = s.spa.IsAsset
 	}
-	// Every path here skips the env-key gate and must authenticate in its own handler (git
-	// Basic-auth, HMAC/state token, OAuth state + binder cookie, ingest token).
+	// Every path here skips the env-key gate: its own handler must authenticate the caller.
 	isPublic := func(p string) bool {
 		return strings.HasPrefix(p, "/git/") ||
 			strings.HasPrefix(p, "/ingest/") ||
@@ -1187,11 +1215,8 @@ func (s *Server) buildHandler(mux *http.ServeMux) http.Handler {
 	}
 	handler = auth.MiddlewareWithStoreAndPublic(s.authStore, isPublic, handler)
 	handler = auth.JWTMiddlewareWithStore(s.authStore, handler)
-	// Must wrap outside the auth gates so they can read the dev session.
 	handler = auth.DevSessionMiddleware(handler)
 	handler = rl.Handler(handler)
-	// Outside the rate limiter and auth so the deadline covers their DB reads; inside
-	// RequestID/Logger so timeouts are logged with an id.
 	handler = middleware.Timeout(middleware.RequestTimeout(), isUnboundedRoute, handler)
 	handler = metrics.Middleware(handler)
 	handler = middleware.RequestID(handler)
@@ -1224,17 +1249,13 @@ func (s *Server) Start() error {
 
 func (s *Server) Dispatcher() *task.Dispatcher { return s.taskDispatcher }
 
-// Call once at startup, after the watcher has synced existing containers into the registry.
 func (s *Server) ReconcileOrphans(ctx context.Context) {
 	s.taskDispatcher.Reconcile(ctx)
-	// After Reconcile: it finishes the runs that exited while the daemon was down; RearmLiveRuns
-	// arms the ones still running.
 	s.taskDispatcher.RearmLiveRuns(ctx)
 	s.taskDispatcher.ReconcileDone(ctx)
-	// Before ReconcileQuestions: a queued resume must get its awaiting_input back.
 	s.taskDispatcher.ResumeQueued(ctx)
-	// After the replayed exits: they may have parked a task on its questions.
 	s.taskDispatcher.ReconcileQuestions(ctx)
+	s.taskDispatcher.ResumeEndedRuns(ctx)
 }
 
 func (s *Server) Shutdown(ctx context.Context) error {
@@ -1244,8 +1265,6 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	return s.srv.Shutdown(ctx)
 }
 
-// DefaultSourceURL is where the dashboard's "Source code" link points; OCTOPUS_SOURCE_URL overrides
-// it because AGPL section 13 requires a modified copy to offer its own source.
 const DefaultSourceURL = "https://github.com/MisterDonnuts/thulu"
 
 func sourceURL() string {
@@ -1255,8 +1274,6 @@ func sourceURL() string {
 	return DefaultSourceURL
 }
 
-// Anonymous callers get the edition and source link only: the version reveals which advisories
-// apply and the licensee names the organization.
 func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if !auth.IsAPIKeyAuthed(ctx) && auth.ClaimsFromContext(ctx) == nil && !auth.DevSession(ctx) {
@@ -1291,9 +1308,6 @@ func writeErrKey(w http.ResponseWriter, r *http.Request, status int, key string,
 	apperr.WriteJSON(w, r, status, apperr.New(key, args...))
 }
 
-// present is computed by the caller: an interface holding a nil pointer is not == nil.
-// Only for deps set in New; Set*-wired deps are still nil at registration and must be checked per
-// request.
 func gated(present bool, errKey string, h http.HandlerFunc) http.HandlerFunc {
 	if present {
 		return h
@@ -1316,7 +1330,6 @@ func writeStatus(w http.ResponseWriter, verb string) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": verb})
 }
 
-// nil marshals to null and the dashboard calls .length on list fields.
 func nonNil[T any](s []T) []T {
 	if s == nil {
 		return []T{}

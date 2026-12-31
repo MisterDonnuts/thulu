@@ -4,6 +4,7 @@ package chatruntime
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -88,5 +89,36 @@ func TestKubeChatWaitHealthyStopsOnAnExitedPod(t *testing.T) {
 
 	if err := b.waitHealthy(ctx, "chat-gone", ns); err == nil || !strings.Contains(err.Error(), "NotFound") {
 		t.Errorf("vanished pod: err = %v, want NotFound", err)
+	}
+}
+
+func TestKubeChatWaitsForRoom(t *testing.T) {
+	full := kuberuntime.ErrQuotaFull
+	calls := 0
+	b := &kubeBackend{roomWait: time.Second, roomRetry: 10 * time.Millisecond,
+		launchPod: func(context.Context, kuberuntime.LaunchSpec) (string, error) {
+			calls++
+			if calls < 3 {
+				return "", full
+			}
+			return "chat-1", nil
+		}}
+	name, err := b.launchWithRoom(t.Context(), "c1", kuberuntime.LaunchSpec{})
+	if err != nil || name != "chat-1" || calls != 3 {
+		t.Fatalf("launchWithRoom = %q, %v after %d calls; want the pod once room appeared", name, err, calls)
+	}
+
+	calls = 0
+	b.roomWait = 50 * time.Millisecond
+	b.launchPod = func(context.Context, kuberuntime.LaunchSpec) (string, error) { calls++; return "", full }
+	if _, err := b.launchWithRoom(t.Context(), "c1", kuberuntime.LaunchSpec{}); !kuberuntime.IsQuotaFull(err) || calls < 2 {
+		t.Errorf("launchWithRoom = %v after %d calls; want the quota error once the wait is over", err, calls)
+	}
+
+	calls = 0
+	other := errors.New("image missing")
+	b.launchPod = func(context.Context, kuberuntime.LaunchSpec) (string, error) { calls++; return "", other }
+	if _, err := b.launchWithRoom(t.Context(), "c1", kuberuntime.LaunchSpec{}); !errors.Is(err, other) || calls != 1 {
+		t.Errorf("launchWithRoom = %v after %d calls; want any other error at once", err, calls)
 	}
 }

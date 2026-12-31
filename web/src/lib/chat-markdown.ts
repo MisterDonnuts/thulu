@@ -1,6 +1,5 @@
 import { md, type MdOptions } from "./markdown";
 
-// Private-use character that md() passes through untouched.
 const BR = "\uE000";
 
 function isParagraphLine(line: string): boolean {

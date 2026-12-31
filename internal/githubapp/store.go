@@ -16,8 +16,7 @@ var ErrNotConfigured error = apperr.Precondition("githubapp.errors.not_configure
 
 var ErrInstallationNotFound error = apperr.NotFound("githubapp.errors.installation_not_found")
 
-// Changing this label makes stored App secrets undecryptable; it must differ from the ghtoken/byok
-// labels.
+// Never change: stored GitHub App secrets cannot be decrypted under another label.
 const ghAppInfo = "octopus-ghapp-v1"
 
 type AppConfig struct {
@@ -48,10 +47,8 @@ type Store struct {
 
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
-// Never change: the name keys the migration history.
 const MigrationComponent = "githubapp"
 
-// Append only: a published migration never changes.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: `CREATE TABLE IF NOT EXISTS github_app_config (
@@ -161,14 +158,11 @@ func (s *Store) GetConfig(ctx context.Context) (*AppConfig, error) {
 	return &out, nil
 }
 
-// Installation rows are kept: deleting them would silently unlink projects.
 func (s *Store) DeleteConfig(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM github_app_config WHERE id = 1`)
 	return err
 }
 
-// Empty incoming fields keep the stored value, and the workspace is set only while unclaimed: no
-// upsert moves a claim.
 const installationUpsert = `INSERT INTO github_installations(installation_id, workspace_id, account_login, account_type,
 	   repository_selection, installed_by, suspended_at, created_at, updated_at)
 	 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -186,8 +180,6 @@ const installationUpsert = `INSERT INTO github_installations(installation_id, wo
 	   suspended_at = COALESCE(excluded.suspended_at, github_installations.suspended_at),
 	   updated_at   = excluded.updated_at`
 
-// Webhook payloads such as installation_target carry an abbreviated installation; a partial
-// delivery must not blank the row.
 func (s *Store) UpsertInstallation(ctx context.Context, inst Installation) error {
 	if inst.InstallationID <= 0 {
 		return apperr.Invalid("githubapp.errors.installation_id_required")
@@ -200,8 +192,6 @@ func (s *Store) UpsertInstallation(ctx context.Context, inst Installation) error
 	return err
 }
 
-// Check and write are one statement so two workspaces racing for an unclaimed installation cannot
-// both win.
 func (s *Store) ClaimInstallation(ctx context.Context, inst Installation) error {
 	if inst.InstallationID <= 0 {
 		return apperr.Invalid("githubapp.errors.installation_id_required")
@@ -226,7 +216,6 @@ func (s *Store) ClaimInstallation(ctx context.Context, inst Installation) error 
 	return nil
 }
 
-// Operator-only: no install flow may reach this.
 func (s *Store) ReassignInstallation(ctx context.Context, id int64, workspaceID string) (string, error) {
 	var prev string
 	err := s.db.QueryRowContext(ctx, s.rb(
@@ -250,8 +239,6 @@ func (s *Store) GetInstallation(ctx context.Context, id int64) (*Installation, e
 	return scanInstallation(row)
 }
 
-// Installation IDs are low-entropy; restricted callers must never see other tenants' or unclaimed
-// rows.
 func (s *Store) ListInstallations(ctx context.Context, workspaceID string, unrestricted bool) ([]Installation, error) {
 	q := `SELECT installation_id, workspace_id, account_login, account_type,
 	        repository_selection, installed_by, suspended_at, created_at, updated_at

@@ -69,4 +69,21 @@ describe("browser_type with a secret", { skip }, () => {
     await call(c, "browser_close_session", { session_id: id });
     await c.close();
   });
+
+  test("refuses a password typed as text unless it is marked made up", async () => {
+    const c = await connect(srv.base, "oct_redact");
+    const id = sessionIdOf(await call(c, "browser_new_session", { viewport_width: 600, viewport_height: 400 }));
+    await call(c, "browser_navigate", { session_id: id, url: `${site.origin}/settings`, wait_until: "load" });
+    await call(c, "evidence_start", { session_id: id, title: "t", base_url: site.origin });
+    await assert.rejects(call(c, "browser_type", { session_id: id, selector: "#password", text: "real-one" }),
+      /password field/);
+    await call(c, "browser_type", { session_id: id, selector: "#password", text: "wrong-on-purpose", made_up: true });
+    await call(c, "browser_type", { session_id: id, selector: "#pw", text: "not a password field" });
+    const state = await call(c, "browser_get_state", { session_id: id });
+    assert.doesNotMatch(state, /wrong-on-purpose/);
+    assert.match(state, /id="password"[^\n]*value="•••"/);
+    await call(c, "evidence_finish", { session_id: id, discard: true });
+    await call(c, "browser_close_session", { session_id: id });
+    await c.close();
+  });
 });

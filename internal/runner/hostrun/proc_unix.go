@@ -86,7 +86,6 @@ func procDetails(ctx context.Context) (map[int]procDetail, map[int][]string) {
 	} else {
 		logx.Warn(apperr.Wrap(err, "hostrun.errors.ps_all"), "hostrun.log.details_failed")
 	}
-	// lsof exits 1 when nothing matches, and may be missing.
 	out, err = exec.CommandContext(ctx, "lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn").Output()
 	if err != nil && len(out) == 0 {
 		return details, nil

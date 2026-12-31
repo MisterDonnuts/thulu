@@ -1,0 +1,32 @@
+---
+import Icon from "./Icon.astro";
+import { runStepAttrs, runStepsClasses, type RunStep } from "../lib/ui/run-steps";
+
+interface Props {
+  steps: readonly Omit<RunStep, "belowHTML">[];
+  ruled?: boolean;
+  timed?: boolean;
+  size?: "sm" | "md";
+  label?: string;
+  class?: string;
+  [key: string]: unknown;
+}
+const { steps, ruled, timed, size, label, class: cls, ...rest } = Astro.props;
+---
+
+<ol class={runStepsClasses({ ruled, timed, size, cls })} aria-label={label} {...rest}>
+  {
+    steps.map((s) => (
+      <li class="run-step-item">
+        <button {...runStepAttrs(s)} {...s.attrs}>
+          <span class="run-step-lead">
+            {s.leadIcon ? <Icon name={s.leadIcon} size="sm" /> : s.lead}
+          </span>
+          <span class="run-step-label">{s.label}</span>
+          {s.said && <span class="visually-hidden"> ({s.said})</span>}
+          {s.time && <span class="run-step-time">{s.time}</span>}
+        </button>
+      </li>
+    ))
+  }
+</ol>

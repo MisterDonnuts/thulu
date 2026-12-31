@@ -4,6 +4,7 @@ import { fmtDate } from "./time";
 import {
   badgeHTML,
   buttonHTML,
+  calloutHTML,
   checkHTML,
   codeBlockHTML,
   disclosureHTML,
@@ -11,8 +12,12 @@ import {
   esc,
   fieldHTML,
   historyPreviewHTML,
+  inputHTML,
+  noteHTML,
   sectionHeadHTML,
+  textareaHTML,
   type HistoryRowOptions,
+  type InputOptions,
 } from "./ui";
 
 export interface InitParam {
@@ -112,7 +117,6 @@ export interface InitForm {
   note: string;
 }
 
-// Mirrors the server's limits in project/initscript.go; change together. The server checks again.
 export const MAX_SCRIPT_BYTES = 64 * 1024;
 export const DEFAULT_TIMEOUT = 300;
 export const MAX_TIMEOUT = 900;
@@ -297,7 +301,6 @@ export function formToInput(f: InitForm): { input?: InitScriptInput; error?: str
   return { input: { script: f.script, manifest, note: f.note.trim() } };
 }
 
-// Matches the signature format the daemon writes: "agent <name> · task <id> · stage <id>".
 export function parseAgentLabel(
   label?: string,
 ): { agent: string; task: string; stage: string } | null {
@@ -360,7 +363,17 @@ function authorBadge(kind?: string): string {
 }
 
 export function paramRowHTML(p: InitParam, i: number, readOnly: boolean): string {
-  const dis = readOnly ? " disabled" : "";
+  const input = (name: string, label: string, value: string, placeholder = label) =>
+    inputHTML({
+      mono: name === "name",
+      attrs: {
+        "data-p": name,
+        value,
+        placeholder,
+        "aria-label": label,
+        disabled: readOnly,
+      },
+    });
   const del = buttonHTML({
     iconOnly: true,
     icon: "trash",
@@ -369,16 +382,15 @@ export function paramRowHTML(p: InitParam, i: number, readOnly: boolean): string
     attrs: { "data-param-del": i },
   });
   return `<div class="is-param" data-param-row="${i}">
-    <input data-p="name" class="mono" value="${esc(p.name)}" placeholder="${esc(t("lib.init_script.params.name_placeholder"))}" aria-label="${esc(t("lib.init_script.params.name"))}"${dis} />
-    <input data-p="default" value="${esc(p.default ?? "")}" placeholder="${esc(t("lib.init_script.params.default"))}" aria-label="${esc(t("lib.init_script.params.default"))}"${dis} />
-    <input data-p="description" value="${esc(p.description ?? "")}" placeholder="${esc(t("lib.init_script.params.description"))}" aria-label="${esc(t("lib.init_script.params.description"))}"${dis} />
+    ${input("name", t("lib.init_script.params.name"), p.name, t("lib.init_script.params.name_placeholder"))}
+    ${input("default", t("lib.init_script.params.default"), p.default ?? "")}
+    ${input("description", t("lib.init_script.params.description"), p.description ?? "")}
     ${checkHTML({ label: t("lib.init_script.params.required"), checked: !!p.required, disabled: readOnly, cls: "is-req", inputAttrs: { "data-p": "required" } })}
     ${readOnly ? "" : del}
   </div>`;
 }
 
 export function fileRowHTML(f: InitFileRow, i: number, readOnly: boolean): string {
-  const dis = readOnly ? " disabled" : "";
   const del = buttonHTML({
     iconOnly: true,
     icon: "trash",
@@ -386,14 +398,30 @@ export function fileRowHTML(f: InitFileRow, i: number, readOnly: boolean): strin
     label: t("lib.init_script.files.remove"),
     attrs: { "data-file-del": i },
   });
-  // The HTML parser eats the newline right after <textarea>; this one is there so a file's own
-  // leading newline survives, since any changed byte changes the setup key.
   return `<div class="is-file" data-file-row="${i}">
     <div class="is-file-head">
-      <input data-f="path" class="mono" value="${esc(f.path)}" placeholder="${esc(t("lib.init_script.files.path_placeholder"))}" aria-label="${esc(t("lib.init_script.files.path"))}"${dis} />
+      ${inputHTML({
+        mono: true,
+        attrs: {
+          "data-f": "path",
+          value: f.path,
+          placeholder: t("lib.init_script.files.path_placeholder"),
+          "aria-label": t("lib.init_script.files.path"),
+          disabled: readOnly,
+        },
+      })}
       ${readOnly ? "" : del}
     </div>
-    <textarea data-f="content" class="is-script is-file-content mono" rows="6" spellcheck="false" aria-label="${esc(t("lib.init_script.files.content"))}"${dis}>\n${esc(f.content)}</textarea>
+    ${textareaHTML({
+      code: true,
+      value: f.content,
+      attrs: {
+        "data-f": "content",
+        rows: 6,
+        "aria-label": t("lib.init_script.files.content"),
+        disabled: readOnly,
+      },
+    })}
   </div>`;
 }
 
@@ -413,7 +441,6 @@ export function fileRowEl(f: InitFileRow, i: number, readOnly: boolean): HTMLEle
 
 export function editorHTML(sc: InitScript, readOnly: boolean): string {
   const m = sc.manifest;
-  const dis = readOnly ? " disabled" : "";
   const params = m.params.map((p, i) => paramRowHTML(p, i, readOnly)).join("");
   const timeout = m.ready.timeout_seconds ?? DEFAULT_TIMEOUT;
   const files = filePaths(m.files)
@@ -425,15 +452,19 @@ export function editorHTML(sc: InitScript, readOnly: boolean): string {
     Object.keys(m.tools ?? {}).length > 0 ||
     files !== "";
   return `<div class="is-editor form-stack">
-    <div class="is-status muted">${statusHTML(sc)}</div>
-    ${sc.note ? `<p class="is-last-note muted">${esc(t("lib.init_script.status.note", { note: sc.note }))}</p>` : ""}
+    ${noteHTML({ tag: "div", cls: "is-status", html: statusHTML(sc) })}
+    ${sc.note ? noteHTML({ size: "xs", text: t("lib.init_script.status.note", { note: sc.note }) }) : ""}
     ${sc.revision || readOnly ? "" : `<div data-starter-slot></div>`}
 
     ${fieldHTML({
       label: t("lib.init_script.fields.script"),
       for: "is-script",
       hint: t("lib.init_script.fields.script_hint"),
-      control: `<textarea id="is-script" class="is-script mono" rows="14" spellcheck="false"${dis}>${esc(sc.script || (readOnly ? "" : SCRIPT_TEMPLATE))}</textarea>`,
+      control: textareaHTML({
+        code: true,
+        value: sc.script || (readOnly ? "" : SCRIPT_TEMPLATE),
+        attrs: { id: "is-script", rows: 14, disabled: readOnly },
+      }),
     })}
 
     <div class="is-grid">
@@ -448,24 +479,45 @@ export function editorHTML(sc: InitScript, readOnly: boolean): string {
           label: t("lib.init_script.fields.ports"),
           id: "is-ports",
           hint: t("lib.init_script.fields.ports_hint"),
-          input: `value="${esc(m.ports.join(", "))}" inputmode="numeric" placeholder="3000, 5173"${dis}`,
+          input: {
+            attrs: {
+              value: m.ports.join(", "),
+              inputmode: "numeric",
+              placeholder: "3000, 5173",
+              disabled: readOnly,
+            },
+          },
         })}
         ${fieldHTML({
           label: t("lib.init_script.fields.ready"),
           for: "is-ready",
           hint: t("lib.init_script.fields.ready_hint"),
-          control: `<input id="is-ready" class="mono" value="${esc(m.ready.command ?? "")}" placeholder="${esc(t("lib.init_script.fields.ready_placeholder"))}"${dis} />`,
+          control: inputHTML({
+            mono: true,
+            attrs: {
+              id: "is-ready",
+              value: m.ready.command ?? "",
+              placeholder: t("lib.init_script.fields.ready_placeholder"),
+              disabled: readOnly,
+            },
+          }),
         })}
         <div class="is-pair">
           ${checkedFieldHTML({
             label: t("lib.init_script.fields.timeout"),
             id: "is-timeout",
-            input: `type="number" min="1" max="${MAX_TIMEOUT}" value="${timeout}"${dis}`,
+            input: {
+              type: "number",
+              attrs: { min: 1, max: MAX_TIMEOUT, value: timeout, disabled: readOnly },
+            },
           })}
           ${checkedFieldHTML({
             label: t("lib.init_script.fields.workdir"),
             id: "is-workdir",
-            input: `class="mono" value="${esc(m.workdir || ".")}" placeholder="."${dis}`,
+            input: {
+              mono: true,
+              attrs: { value: m.workdir || ".", placeholder: ".", disabled: readOnly },
+            },
           })}
         </div>
       </div>
@@ -483,26 +535,56 @@ export function editorHTML(sc: InitScript, readOnly: boolean): string {
           label: t("lib.init_script.fields.setup"),
           for: "is-setup",
           hint: t("lib.init_script.fields.setup_hint"),
-          control: `<textarea id="is-setup" class="is-script is-setup mono" rows="5" spellcheck="false" placeholder="${esc(t("lib.init_script.fields.setup_placeholder"))}"${dis}>${esc(m.setup ?? "")}</textarea>`,
+          control: textareaHTML({
+            code: true,
+            value: m.setup,
+            attrs: {
+              id: "is-setup",
+              rows: 5,
+              placeholder: t("lib.init_script.fields.setup_placeholder"),
+              disabled: readOnly,
+            },
+          }),
         })}
         <div class="is-pair is-triple">
           ${checkedFieldHTML({
             label: t("lib.init_script.fields.tools"),
             id: "is-tools",
             hint: t("lib.init_script.fields.tools_hint"),
-            input: `class="mono" value="${esc(toolsText(m.tools))}" placeholder="${esc(t("lib.init_script.fields.tools_placeholder"))}"${dis}`,
+            input: {
+              mono: true,
+              attrs: {
+                value: toolsText(m.tools),
+                placeholder: t("lib.init_script.fields.tools_placeholder"),
+                disabled: readOnly,
+              },
+            },
           })}
           ${checkedFieldHTML({
             label: t("lib.init_script.fields.cache_key"),
             id: "is-cache-key",
             hint: t("lib.init_script.fields.cache_key_hint"),
-            input: `class="mono" value="${esc((m.cache?.key ?? []).join(", "))}" placeholder="${esc(t("lib.init_script.fields.cache_key_placeholder"))}"${dis}`,
+            input: {
+              mono: true,
+              attrs: {
+                value: (m.cache?.key ?? []).join(", "),
+                placeholder: t("lib.init_script.fields.cache_key_placeholder"),
+                disabled: readOnly,
+              },
+            },
           })}
           ${checkedFieldHTML({
             label: t("lib.init_script.fields.cache_paths"),
             id: "is-cache-paths",
             hint: t("lib.init_script.fields.cache_paths_hint"),
-            input: `class="mono" value="${esc((m.cache?.paths ?? []).join(", "))}" placeholder="${esc(t("lib.init_script.fields.cache_paths_placeholder"))}"${dis}`,
+            input: {
+              mono: true,
+              attrs: {
+                value: (m.cache?.paths ?? []).join(", "),
+                placeholder: t("lib.init_script.fields.cache_paths_placeholder"),
+                disabled: readOnly,
+              },
+            },
           })}
         </div>
         ${fieldHTML({
@@ -512,7 +594,7 @@ export function editorHTML(sc: InitScript, readOnly: boolean): string {
           ${readOnly ? "" : buttonHTML({ label: t("lib.init_script.files.add"), size: "sm", icon: "plus", attrs: { "data-file-add": true } })}`,
         })}
       </div>
-      <div class="is-prewarm" data-prewarm></div>`,
+      <div class="is-prewarm form-section-ruled" data-prewarm></div>`,
     })}
 
     ${
@@ -523,7 +605,13 @@ export function editorHTML(sc: InitScript, readOnly: boolean): string {
             for: "is-note",
             optional: true,
             hint: t("lib.init_script.fields.note_hint"),
-            control: `<input id="is-note" maxlength="500" placeholder="${esc(t("lib.init_script.fields.note_placeholder"))}" />`,
+            control: inputHTML({
+              attrs: {
+                id: "is-note",
+                maxlength: 500,
+                placeholder: t("lib.init_script.fields.note_placeholder"),
+              },
+            }),
           })
     }
   </div>`;
@@ -604,10 +692,8 @@ export function shortKey(k?: string): string {
 }
 
 export function prewarmHTML(st: PrewarmStatus, canRun: boolean): string {
-  if (!st.available)
-    return `<p class="muted is-prewarm-line">${esc(t("lib.init_script.prewarm.unavailable"))}</p>`;
-  if (!st.eligible)
-    return `<p class="muted is-prewarm-line">${esc(t("lib.init_script.prewarm.not_eligible"))}</p>`;
+  if (!st.available) return noteHTML({ text: t("lib.init_script.prewarm.unavailable") });
+  if (!st.eligible) return noteHTML({ text: t("lib.init_script.prewarm.not_eligible") });
   const lastOK = st.prewarms.find((p) => p.status === "ok");
   const last = st.prewarms.at(0);
   const lines: string[] = [];
@@ -644,10 +730,10 @@ export function prewarmHTML(st: PrewarmStatus, canRun: boolean): string {
     asideHTML: `<span class="field-hint">${esc(t("lib.init_script.prewarm.hint"))}</span>`,
     actionsHTML: btn,
   })}
-    ${lines.map((l) => `<p class="is-prewarm-line">${esc(l)}</p>`).join("")}
+    ${lines.map((l) => noteHTML({ text: l })).join("")}
     ${
       err
-        ? `<p class="is-prewarm-reason">${esc(prewarmReason(err))}</p>
+        ? `${noteHTML({ tone: "danger", cls: "is-prewarm-reason", text: prewarmReason(err) })}
     ${disclosureHTML({
       variant: "code",
       summary: t("lib.init_script.prewarm.detail"),
@@ -657,8 +743,6 @@ export function prewarmHTML(st: PrewarmStatus, canRun: boolean): string {
     }`;
 }
 
-// Matches the daemon's error text in both languages (internal/i18n: sandbox, imageref); change
-// together.
 const PREWARM_REASONS: Array<{ test: RegExp; key: string }> = [
   {
     test: /is not present on the Docker host|no está en el host de Docker|ErrImagePull|ImagePullBackOff|no such image|pull image|descargar la imagen/i,
@@ -764,7 +848,7 @@ function checkedFieldHTML(o: {
   label: string;
   id: CheckedField;
   hint?: string;
-  input: string;
+  input: InputOptions;
 }): string {
   return fieldHTML({
     label: o.label,
@@ -772,7 +856,7 @@ function checkedFieldHTML(o: {
     hint: o.hint,
     warnId: fieldWarnID(o.id),
     errorId: `${o.id}-error`,
-    control: `<input id="${o.id}" ${o.input} />`,
+    control: inputHTML({ ...o.input, attrs: { id: o.id, ...o.input.attrs } }),
   });
 }
 
@@ -785,7 +869,6 @@ export interface InitStarter {
   cachePaths: string[];
 }
 
-// GOMODCACHE defaults outside the repo, and snapshots only keep paths inside the workdir.
 // i18n-ignore a shell command
 const GO_CACHE_ENV = 'export GOMODCACHE="$PWD/.cache/go-mod"';
 
@@ -864,8 +947,15 @@ export function applyStarter(sc: InitScript, st: InitStarter): InitScript {
 }
 
 export function starterHTML(st: InitStarter): string {
-  return `<div class="is-starter" data-starter>
-    <span>${esc(t("lib.init_script.starter.found", { stack: st.stack, file: st.marker }))}</span>
-    ${buttonHTML({ label: t("lib.init_script.starter.use"), size: "sm", attrs: { "data-starter-use": true } })}
-  </div>`;
+  return calloutHTML({
+    tone: "accent",
+    icon: "terminal",
+    body: t("lib.init_script.starter.found", { stack: st.stack, file: st.marker }),
+    actionsHTML: buttonHTML({
+      label: t("lib.init_script.starter.use"),
+      size: "sm",
+      attrs: { "data-starter-use": true },
+    }),
+    attrs: { "data-starter": true },
+  });
 }

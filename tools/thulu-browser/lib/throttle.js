@@ -17,10 +17,6 @@ export const CPU_MAX = 20;
 
 const cdpOf = new WeakMap();
 
-/**
- * @param {{ network?: string, cpu_throttle?: number, color_scheme?: string }} input
- * @returns {{ network?: string, cpu_throttle?: number, color_scheme?: string }}
- */
 export function emulation({ network, cpu_throttle, color_scheme } = {}) {
   const out = {};
   if (network !== undefined && network !== null && network !== "") {
@@ -73,10 +69,6 @@ export function throttled(profile = {}) {
   return Boolean(profile.network || profile.cpu_throttle);
 }
 
-/**
- * @param {import('playwright').Page} page
- * @param {{ network?: string, cpu_throttle?: number }} profile
- */
 export async function applyThrottle(page, profile = {}) {
   if (!throttled(profile) && !cdpOf.has(page)) return null;
   let cdp = cdpOf.get(page);
@@ -90,9 +82,6 @@ export async function applyThrottle(page, profile = {}) {
   return cdp;
 }
 
-/**
- * @param {import('playwright').BrowserContext} context
- */
 export async function throttleContext(context, profile = {}) {
   if (!throttled(profile)) return;
   context.on("page", (p) => { applyThrottle(p, profile).catch(() => {}); });

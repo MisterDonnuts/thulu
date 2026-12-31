@@ -1,7 +1,16 @@
 import { t } from "../i18n";
 import { repoChipHTML } from "./chips";
 import { shortId } from "./task-card";
-import { badgeHTML, buttonHTML, esc, icoSvg, listRowHTML, propEmptyHTML } from "./ui";
+import {
+  badgeHTML,
+  buttonHTML,
+  listRowHTML,
+  propEmptyHTML,
+  type GlyphTone,
+  glyphHTML,
+  noteHTML,
+  tagHTML,
+} from "./ui";
 
 export function emptyValueHTML(text: string): string {
   return propEmptyHTML(text);
@@ -23,6 +32,8 @@ const DEP_ICON: Record<DepLook, string> = {
   plain: "i-arrow-right",
 };
 
+const DEP_TONE: Partial<Record<DepLook, GlyphTone>> = { unmet: "warn", met: "ok" };
+
 function depRowHTML(d: Dep, look: DepLook): string {
   const word =
     look === "unmet"
@@ -33,9 +44,8 @@ function depRowHTML(d: Dep, look: DepLook): string {
   return listRowHTML({
     size: "sm",
     wrap: true,
-    cls: `dep dep-${look}`,
-    attrs: { "data-dep-id": d.task_id },
-    leadHTML: `<span class="dep-ico">${icoSvg(DEP_ICON[look])}</span>`,
+    attrs: { "data-dep-id": d.task_id, "data-dep": look },
+    leadHTML: glyphHTML({ icon: DEP_ICON[look], tone: DEP_TONE[look] }),
     title: (d.title ?? "") || shortId(d.task_id),
     badgesHTML: word || undefined,
   });
@@ -73,10 +83,11 @@ export interface BranchInput {
 
 export function branchHTML(b: BranchInput): string {
   const branch = b.branch
-    ? `<span class="branch-line"><code class="branch-name" title="${esc(b.branch)}">${esc(b.branch)}</code>${buttonHTML({ iconOnly: true, icon: "copy", label: t("lib.task_drawer.branch.copy"), size: "sm", variant: "ghost", cls: "copy-btn", attrs: { "data-copy": b.branch } })}</span>`
+    ? `<span class="branch-line">${noteHTML({ tag: "span", mono: true, tone: "neutral", text: b.branch, cls: "branch-name", attrs: { title: b.branch } })}${buttonHTML({ iconOnly: true, icon: "copy", label: t("lib.task_drawer.branch.copy"), size: "sm", variant: "ghost", cls: "copy-btn", attrs: { "data-copy": b.branch } })}</span>`
     : emptyValueHTML(t("lib.task_drawer.branch.none"));
   const shared = b.shared
-    ? `<span class="shared-tag">${icoSvg("i-corner-up")}${esc(t("lib.task_drawer.branch.shared"))}</span><span class="branch-note">${esc(t("lib.task_drawer.branch.shared_note"))}</span>`
+    ? tagHTML(t("lib.task_drawer.branch.shared"), { size: "sm", icon: "corner-up" }) +
+      noteHTML({ size: "xs", text: t("lib.task_drawer.branch.shared_note"), cls: "branch-note" })
     : "";
   const force =
     !b.shared && b.branch && b.pr && b.prCount === 0

@@ -3,9 +3,8 @@ import { fmtCount, fmtUsdCompact } from "./format";
 import { taskHref } from "./links";
 import { fmtDate, fmtMs } from "./time";
 import { isOptimizerLevel, levelLabel } from "./token-optimizer";
-import { badgeHTML, esc, type BadgeTone, type TableCell } from "./ui";
+import { badgeHTML, cellCodeHTML, cellLinkHTML, esc, type BadgeTone, type TableCell } from "./ui";
 
-// Older daemons send cost_share_usd instead of cost_usd.
 export function attributedCost(r: { cost_usd?: number; cost_share_usd?: number }): number {
   return r.cost_usd ?? r.cost_share_usd ?? 0;
 }
@@ -69,7 +68,7 @@ export interface OptimizerLevelRow {
 }
 
 const count = (n: number) => (n || 0).toLocaleString(locale);
-const id = (s: string) => ({ html: `<span class="key">${esc(s)}</span>` });
+const id = (s: string) => ({ html: cellCodeHTML(s) });
 
 export function mcpServerCells(r: MCPServerRow): TableCell[] {
   return [
@@ -129,7 +128,7 @@ export function delegationStatusTone(status: string): BadgeTone {
 export function delegationRowCells(r: DelegationRow): TableCell[] {
   const run = [r.agent, r.stage].filter(Boolean).join(" · ");
   const task = r.task_id
-    ? `<a class="key" href="${esc(taskHref(r.task_id))}">${esc(r.task_id)}</a>`
+    ? cellLinkHTML({ text: r.task_id, href: taskHref(r.task_id), mono: true })
     : undefined;
   return [
     r.created_at ? fmtDate(r.created_at) : "—",

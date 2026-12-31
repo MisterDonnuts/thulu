@@ -1,15 +1,8 @@
 #!/usr/bin/env bash
-# The secret must never be printed, passed in argv or held in a shell variable:
-# the AWS CLI writes it to a file and only render_keyfile reads it.
 set -euo pipefail
 
 # BEGIN i18n: written by `go test ./internal/i18n/shell -update` from
 # internal/i18n/shell/locales. Edit the catalog, then regenerate.
-#
-# msg KEY [NAME VALUE]... prints a message in the reader's language;
-# msg_en prints it in English, for logs and for text kept outside Thulu.
-# A count chooses between a message's plural forms.
-# The language is OCTOPUS_LOCALE, else the terminal's (LC_ALL, LC_MESSAGES, LANG).
 _i18n_locale() {
   for _i18n_v in "${OCTOPUS_LOCALE:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
     case $_i18n_v in
@@ -206,10 +199,6 @@ fi
 
 aws_() { aws "${AWS_ARGS[@]+"${AWS_ARGS[@]}"}" "$@"; }
 
-# Resource "*": cloudwatch:GetMetricData and logs:GetQueryResults support no resource-level
-# permissions. Actions must be exactly the calls tools/thulu-cloud/server.js makes; apigateway:GET
-# is needed because Lambda's Errors metric misses handled 500s and 4xx rejected before the function
-# runs.
 # i18n-ignore an IAM policy document, not a message
 POLICY_STATEMENTS='
     { "Sid": "OctopusMetrics", "Effect": "Allow",
@@ -235,9 +224,6 @@ POLICY_STATEMENTS='
         "arn:aws:apigateway:*::/restapis/*"
       ] }'
 
-# Capability discovery simulates this key's permissions (internal/credentials/provider_aws.go);
-# without this action nothing is discovered, and an undiscovered credential is treated as capable of
-# everything.
 if [ "$INTROSPECTION" = 1 ]; then
   # i18n-ignore an IAM policy document, not a message
   POLICY_STATEMENTS="${POLICY_STATEMENTS},
@@ -263,7 +249,6 @@ printf '%s' "$POLICY_DOC" > "$TMP_POLICY"
 
 if aws_ iam get-policy --policy-arn "$POLICY_ARN" >/dev/null 2>&1; then
   echo "==> $(msg cloud_credentials.aws.policy_exists policy "$IAM_POLICY")"
-  # AWS caps a managed policy at five versions; delete the oldest non-default first.
   VERSIONS=$(aws_ iam list-policy-versions --policy-arn "$POLICY_ARN" \
     --query 'length(Versions)' --output text 2>/dev/null || echo 0)
   if [ "${VERSIONS:-0}" -ge 5 ]; then
@@ -295,8 +280,6 @@ fi
 aws_ iam attach-user-policy --user-name "$IAM_USER" --policy-arn "$POLICY_ARN"
 echo "==> $(msg cloud_credentials.aws.attached policy "$IAM_POLICY" user "$IAM_USER")"
 
-# umask before creating each file, not chmod after: chmod leaves a window where the secret is
-# world-readable.
 mkdir -p "$(dirname "$KEYFILE")"
 RAW_KEY="${KEYFILE}.aws-raw.json"
 trap 'rm -f "$TMP_POLICY" "$RAW_KEY"' EXIT

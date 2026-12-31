@@ -71,7 +71,6 @@
   gap: var(--s-2);
   margin-left: auto;
 }
-/* Only one auto margin per head; two would split the free space and centre what sits between. */
 .panel-head
   :is(h2, h3, .panel-title, .panel-head-status)
   ~ :is(.panel-head-aside, .panel-head-actions),
@@ -88,6 +87,9 @@
 .panel-body-flush {
   padding: 0;
 }
+.panel-body-ruled {
+  border-bottom: 1px solid var(--line);
+}
 .panel-foot {
   display: flex;
   flex-wrap: wrap;
@@ -102,11 +104,34 @@
 .panel-foot:has(> [hidden]:only-child) {
   display: none;
 }
+.panel-foot-sticky {
+  overflow: clip;
+}
+.panel-foot-sticky > .panel-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky);
+  background: var(--surface-1);
+}
+.panel-raised {
+  border-color: var(--color-border-strong);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-popover-lg);
+}
+.panel-raised > .panel-body {
+  padding: var(--s-5);
+}
 .panel-lede {
   margin: 0 0 var(--s-4);
   font-size: var(--t-sm);
   line-height: var(--lh-loose);
   color: var(--fg-3);
+}
+.panel-lede a {
+  color: var(--accent);
+}
+.panel-lede a:hover {
+  text-decoration: none;
 }
 .panel-lede:last-child {
   margin-bottom: 0;
@@ -134,11 +159,10 @@
   border-bottom: 0;
 }
 .panel-sm > .panel-head :is(h2, h3, .panel-title) {
-  font-family: var(--font-mono);
-  font-size: var(--t-xs);
+  font-size: var(--t-sm);
   font-weight: 500;
   letter-spacing: var(--tracking-normal);
-  color: var(--fg-3);
+  color: var(--fg-2);
 }
 .panel-sm > .panel-head :is(b, strong) {
   font-weight: 600;
@@ -147,7 +171,7 @@
 .panel-sm > .panel-body {
   padding: 0 var(--s-4) var(--s-3);
 }
-.panel-sm > .panel-body:first-child {
+.panel-sm > .panel-body:first-child:not(.panel-body-flush) {
   padding-top: var(--s-3);
 }
 .panel-sm > .panel-body-flush {
@@ -174,6 +198,11 @@
 }
 .panel-pick:has(> .panel-head > .panel-title > .check > .check-input:focus-visible) {
   border-color: var(--accent);
+}
+@media (max-width: 760px) {
+  .panel-pick > .panel-head > .panel-title {
+    flex: 1 1 100%;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .panel-pick {

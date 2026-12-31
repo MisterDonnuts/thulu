@@ -60,6 +60,60 @@ func TestConformance_ShellAdapter(t *testing.T) {
 	}
 }
 
+func TestConformance_Executor(t *testing.T) {
+	enginesDir := filepath.Join(repoRoot(t), "images", "snippets", "engines")
+	for _, name := range registered() {
+		t.Run(name, func(t *testing.T) {
+			caps := engine.MustGet(name).Capabilities()
+			if !priced(caps, caps.ExecutorModel) {
+				t.Errorf("Capabilities.ExecutorModel %q is empty or has no Pricing row", caps.ExecutorModel)
+			}
+			src, err := os.ReadFile(filepath.Join(enginesDir, name+".sh"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if has := regexp.MustCompile(`(?m)^engine_answer\(\)`).Match(src); has != caps.Answers {
+				t.Errorf("Capabilities.Answers = %v but %s.sh defines engine_answer = %v", caps.Answers, name, has)
+			}
+		})
+	}
+}
+
+func priced(caps engine.Capabilities, model string) bool {
+	for _, p := range caps.Pricing {
+		if model != "" && (p.Model == model || (p.Family && strings.Contains(strings.ToLower(model), strings.ToLower(p.Model)))) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestConformance_PinnedVersion(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join(repoRoot(t), "images", "kube-agent", "Dockerfile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range registered() {
+		eng, err := engine.Get(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cli := eng.Capabilities().CLI
+		arg := strings.TrimPrefix(engine.VersionEnv(name), "OCTOPUS_ENGINE_VERSION_") + "_VERSION"
+		m := regexp.MustCompile(`(?m)^ARG ` + arg + `=(\S+)$`).FindSubmatch(src)
+		if m == nil {
+			t.Errorf("%s: images/kube-agent/Dockerfile has no ARG %s", name, arg)
+			continue
+		}
+		if string(m[1]) != cli.Version {
+			t.Errorf("%s: the image installs %s and internal/engine declares %s", name, m[1], cli.Version)
+		}
+		if cli.Package == "" || cli.Binary == "" {
+			t.Errorf("%s declares no npm package or binary: %+v", name, cli)
+		}
+	}
+}
+
 func TestConformance_EveryAdapterHasAnEngine(t *testing.T) {
 	enginesDir := filepath.Join(repoRoot(t), "images", "snippets", "engines")
 	adapters, err := filepath.Glob(filepath.Join(enginesDir, "*.sh"))
@@ -135,15 +189,7 @@ func TestConformance_DefaultModelIsPriced(t *testing.T) {
 			if caps.DefaultModel == "" {
 				t.Fatal("Capabilities.DefaultModel is empty")
 			}
-			priced := false
-			for _, p := range caps.Pricing {
-				if p.Model == caps.DefaultModel ||
-					(p.Family && strings.Contains(strings.ToLower(caps.DefaultModel), strings.ToLower(p.Model))) {
-					priced = true
-					break
-				}
-			}
-			if !priced {
+			if !priced(caps, caps.DefaultModel) {
 				t.Errorf("no Pricing row for the default model %q", caps.DefaultModel)
 			}
 			for _, p := range caps.Pricing {

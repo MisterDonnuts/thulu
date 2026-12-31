@@ -233,7 +233,7 @@ describe("EventChannel", () => {
     last().frame({ topic: "logs:a", type: "line", data: "one" });
 
     last().fail();
-    await new Promise((r) => setTimeout(r, 1100)); // RETRY_MIN backoff
+    await new Promise((r) => setTimeout(r, 1100));
 
     expect(FakeEventSource.instances).toHaveLength(2);
     expect(seen.map((f) => f.type)).toEqual(["line", FRAME_RESET]);
@@ -298,7 +298,7 @@ describe("EventChannel subscribe retries", () => {
     offC();
     posts.length = 0;
 
-    await new Promise((r) => setTimeout(r, 700)); // PUSH_RETRY_BASE_MS
+    await new Promise((r) => setTimeout(r, 700));
     const retried = posts.filter((p) => p.url.includes("/subscribe")).flatMap((p) => p.topics);
     expect(retried).toContain("logs:b");
     expect(retried).not.toContain("logs:c");

@@ -16,7 +16,6 @@
     "system": "Thulu",
     "none": "Todavía no hay skills.",
     "no_matches": "Sin resultados.",
-    "load_failed": "No se pudieron cargar las skills: {error}",
     "deleted": "Eliminadas"
   },
   "empty": {
@@ -59,7 +58,10 @@
   "errors": {
     "save_failed": "No se pudo guardar el archivo.",
     "name_required": "La skill necesita un nombre.",
-    "save_failed_reason": "No se pudo guardar el archivo: {error}"
+    "save_failed_reason": "No se pudo guardar el archivo: {error}",
+    "list_failed": "No se pudieron cargar las skills.",
+    "skill_failed": "No se pudo cargar {name}.",
+    "file_failed": "No se pudo cargar {path}."
   },
   "toasts": {
     "saved": "Se guardó {path}",

@@ -11,8 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Stubs for the Kubernetes code in ee/. s.kube is always nil in this build, so none of them runs.
-
 type kubeEvidenceLauncher struct{ s *Server }
 
 func (kubeEvidenceLauncher) Launch(context.Context, evidence.RunnerSpec, func(string)) (string, error) {

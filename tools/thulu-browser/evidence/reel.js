@@ -1,9 +1,5 @@
 import { t } from "../i18n.js";
 
-/** @typedef {{ file: string, ts: number }} Frame */
-/** @typedef {{ step: number, label: string, start: number, end: number, frames: Frame[] }} Segment */
-/** @typedef {{ file: string, duration: number, step: number }} Entry  duration in ms */
-/** @typedef {{ step: number, ms: number, reason: string, cut: boolean }} Gap  a wait of the app */
 
 export function cutByStep(gaps = []) {
   const out = new Map();
@@ -12,7 +8,6 @@ export function cutByStep(gaps = []) {
 }
 
 export class Reel {
-  /** @param {Segment[]} segments  @param {Gap[]} gaps */
   constructor(segments = [], gaps = []) {
     this.segments = segments.filter((s) => s.frames.length > 0 && s.end > s.start);
     this.gaps = gaps;
@@ -87,10 +82,6 @@ export function frameAt(entries, t) {
   return entries.at(-1)?.file;
 }
 
-/**
- * The last line is repeated because the concat demuxer ignores the duration of the final entry.
- * @param {Entry[]} entries
- */
 export function concatScript(entries) {
   if (!entries.length) throw new Error(t("errors.nothing_filmed"));
   const quote = (f) => `'${f.replaceAll("'", "'\\''")}'`;
@@ -100,9 +91,6 @@ export function concatScript(entries) {
   return lines.join("\n") + "\n";
 }
 
-/**
- * @returns {{ left: Entry[], right: Entry[], chapters: {step:number,label:string,start:number,end:number}[] }}
- */
 export function align(leftReel, rightReel) {
   const left = leftReel.entries();
   const right = rightReel.entries();

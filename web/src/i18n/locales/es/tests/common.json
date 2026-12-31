@@ -124,19 +124,13 @@
   "steps": {
     "seconds": "{n} s",
     "not_reached": "no se llegó",
-    "check_ok": "Pasó:",
-    "check_bad": "Falló:",
     "expected": "Esperaba",
     "observed": "Vio",
-    "show_all": "Ver todo",
-    "show_less": "Ver menos",
     "wait_cut": "{time} de espera cortada",
     "shot": "Captura"
   },
   "player": {
     "step": "Paso {n}",
-    "play": "Reproducir",
-    "pause": "Pausar",
     "note": "Video de esta corrida"
   },
   "tech": {

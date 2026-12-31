@@ -16,6 +16,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/github"
 	"github.com/MisterDonnuts/thulu/internal/githubapp"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
+	"github.com/MisterDonnuts/thulu/internal/knowledge"
 	"github.com/MisterDonnuts/thulu/internal/logx"
 	"github.com/MisterDonnuts/thulu/internal/project"
 )
@@ -66,8 +67,6 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		writeErrKey(w, r, http.StatusBadRequest, "api.projects.errors.name_and_repo_required")
 		return
 	}
-	// repo_url and default_branch become git arguments: validate before any token is minted or
-	// anything is logged. The store re-checks (with DNS) right before cloning.
 	body.RepoURL = project.NormalizeRepoURL(body.RepoURL)
 	if err := validProjectSource(body.RepoURL, body.DefaultBranch); err != nil {
 		writeError(w, r, http.StatusBadRequest, err)
@@ -202,8 +201,6 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request) {
 		writeErrKey(w, r, http.StatusBadRequest, "api.boards.errors.unknown_board", "board", *p.DefaultBoardID)
 		return
 	}
-	// Only a new installation is checked: a GET-then-PATCH round-trip must not fail when the linked
-	// installation was since removed.
 	if p.GithubInstallationID != nil && *p.GithubInstallationID != 0 &&
 		*p.GithubInstallationID != current.GithubInstallationID {
 		if _, ok := s.cloneTokenForInstallation(w, r, *p.GithubInstallationID, current.RepoURL); !ok {
@@ -266,21 +263,23 @@ func (s *Server) auditProjectPatch(r *http.Request, current, proj *project.Proje
 
 func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if _, ok := s.projectForCaller(w, r, id); !ok {
+	proj, ok := s.projectForCaller(w, r, id)
+	if !ok {
 		return
 	}
-	// Must run before the environments are purged: DetachProject copies their names and URLs.
+	if s.agentStore != nil {
+		logx.Warn(knowledge.New(s.agentStore).DeleteProject(r.Context(), s.catalogTenant(r.Context(), proj.WorkspaceID), id),
+			"api.knowledge.log.delete_failed", "project", id)
+	}
+	// Must run before the environments are purged: it copies their names and URLs into the evidence.
 	if s.evidenceStore != nil {
 		paths, err := s.evidenceStore.DetachProject(r.Context(), id)
 		logx.Warn(err, "api.evidence.log.detach_failed", "project", id)
 		removeEvidenceFiles(paths)
 	}
 
-	// Watch automations live in another store and would keep polling a deleted project.
 	s.deleteProjectDeployWatches(r.Context(), id)
 
-	// Purge before the project row goes: a re-created project must not inherit them, and an
-	// orphaned cloud credential is a secret nobody can see to revoke.
 	s.purgeProjectEnvironments(r, id)
 
 	if grantWID, ok := s.requestWorkspace(r); ok && s.credStore != nil {

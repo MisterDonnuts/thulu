@@ -42,8 +42,7 @@ type Janitor struct {
 	retention   *retention
 	agentImages func(ctx context.Context) ([]string, error)
 	runs        runReconciler
-	// Containers created before it belong to flows and runs of a daemon that is gone.
-	bootTime time.Time
+	bootTime    time.Time
 
 	interval             time.Duration
 	runsInterval         time.Duration
@@ -60,7 +59,6 @@ type Janitor struct {
 	pressureExitedTTL time.Duration
 	lastPressure      time.Time
 
-	// Atomic: the operator's Status page reads these from request goroutines.
 	lastSweep         atomic.Int64
 	lastSweepPressure atomic.Bool
 }
@@ -309,8 +307,6 @@ func (j *Janitor) releasedGroupSandbox(ctx context.Context, t *task.Task) bool {
 	return err == nil && sb != nil
 }
 
-// A running task is the dispatcher's, as in isJanitorReleasableStatus: pulling the sandbox from
-// under a release agent mid-run only makes its next call rebuild it.
 func releasedGroupRoot(ctx context.Context, tasks *task.Store, t *task.Task) bool {
 	if t.IsSubtask() || t.Status == task.StatusRunning || !tasks.InReleaseStage(t) {
 		return false
@@ -319,8 +315,6 @@ func releasedGroupRoot(ctx context.Context, tasks *task.Store, t *task.Task) boo
 	return err == nil && done
 }
 
-// Running and Idle are excluded: the dispatcher owns running tasks, the queue's idle eviction owns
-// idle ones.
 func isJanitorReleasableStatus(s task.RunStatus) bool {
 	switch s {
 	case task.StatusFailed, task.StatusOutOfTurns, task.StatusBlocked, task.StatusNeedsMoreTurns,
@@ -349,8 +343,6 @@ func (j *Janitor) pruneOctopusImages(ctx context.Context) uint64 {
 	if j.agentImages != nil {
 		imgs, err := j.agentImages(ctx)
 		if err != nil {
-			// Without the stored agents' images the keep set is incomplete, and a local-only agent
-			// image removed now cannot be pulled back.
 			log.Printf("[janitor] %s", i18n.Log("daemon.log.image_retention_skipped", "err", err))
 			return 0
 		}
@@ -381,8 +373,6 @@ func (j *Janitor) pruneOctopusImages(ctx context.Context) uint64 {
 	return uint64(max(res.ImageBytes, 0))
 }
 
-// No All=true on a regular sweep: it would strip cache the next build wants. Under disk pressure a
-// slow build beats a daemon that cannot write.
 func (j *Janitor) pruneBuildCache(ctx context.Context, pressure bool) uint64 {
 	opts := dtypes.BuildCachePruneOptions{}
 	what := i18n.Log("daemon.log.build_cache_unused")
@@ -410,8 +400,6 @@ func shortID(id string) string {
 	return id
 }
 
-// Handlers hide rows with an empty workspace_id from restricted callers. Stamping is only
-// unambiguous with exactly one workspace; elsewhere such rows stay hidden until assigned manually.
 func startWorkspaceIDBackfill(ctx context.Context, db *sql.DB) {
 	go func() {
 		select {
@@ -438,7 +426,6 @@ func workspaceIDBackfill(ctx context.Context, db *sql.DB) error {
 		return apperr.Wrap(err, "daemon.errors.resolve_workspace")
 	}
 	for _, tbl := range backfilledTables {
-		// A store that is off on this install never created its table.
 		if ok, err := migrate.ColumnExists(ctx, db, tbl, "workspace_id"); err != nil {
 			return apperr.Wrap(err, "daemon.errors.stamp_table", "table", tbl)
 		} else if !ok {
@@ -456,7 +443,6 @@ func workspaceIDBackfill(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-// Constant names only: they are spliced into the UPDATE SQL.
 var backfilledTables = []string{
 	"projects", "tasks", "chats", "chat_runtimes", "task_sandboxes", "automations",
 }

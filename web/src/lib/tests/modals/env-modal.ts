@@ -20,6 +20,7 @@ import type { Environment, Permission } from "../../tests-api";
 import { buttonHTML } from "../../ui/button";
 import { esc } from "../../ui/dom";
 import { clearFormErrors, setFieldError, setFormError } from "../../ui/form";
+import { secretRowHTML } from "../../ui/secret";
 import type { ToastKind } from "../context";
 import { routeURL } from "../router";
 import { errorText } from "../view-state";
@@ -69,34 +70,57 @@ function setOff(btn: HTMLButtonElement, p: Permission): void {
 }
 
 export function loginRowHTML(row: LoginRow, readOnly: boolean): string {
-  const uid = String(row.uid);
   const btn = (act: string, label: string, variant: "ghost" | "danger" = "ghost") =>
     readOnly ? "" : buttonHTML({ label, variant, size: "sm", attrs: { "data-l-act": act } });
+  const attrs = { "data-uid": String(row.uid) };
+  const valueField = {
+    type: "password",
+    value: row.value,
+    attrs: { "data-f": "value" },
+  } as const;
   if (!row.existing)
-    return (
-      `<div class="ev-login" data-uid="${uid}">` +
-      `<input class="mono" data-f="name" value="${esc(row.name)}" placeholder="${esc(t("evidence.env_form.login_name_placeholder"))}" aria-label="${esc(t("evidence.env_form.login_name"))}" autocomplete="off" spellcheck="false" />` +
-      `<input type="password" data-f="value" value="${esc(row.value)}" placeholder="${esc(t("evidence.env_form.login_value_placeholder"))}" aria-label="${esc(t("evidence.env_form.login_value"))}" autocomplete="new-password" />` +
-      `<span class="ev-login-btns">${btn("drop", t("evidence.env_form.login_drop"))}</span></div>`
-    );
-  const name = `<span class="ev-login-name">${esc(row.name)}</span>`;
+    return secretRowHTML({
+      attrs,
+      nameField: {
+        label: t("evidence.env_form.login_name"),
+        value: row.name,
+        placeholder: t("evidence.env_form.login_name_placeholder"),
+        attrs: { "data-f": "name" },
+      },
+      valueField: {
+        ...valueField,
+        label: t("evidence.env_form.login_value"),
+        placeholder: t("evidence.env_form.login_value_placeholder"),
+      },
+      actionsHTML: btn("drop", t("evidence.env_form.login_drop")),
+    });
   if (row.op === "replace")
-    return (
-      `<div class="ev-login" data-uid="${uid}">${name}` +
-      `<input type="password" data-f="value" value="${esc(row.value)}" placeholder="${esc(t("evidence.env_form.login_new_value"))}" aria-label="${esc(t("evidence.env_form.login_new_value_aria", { name: row.name }))}" autocomplete="new-password" />` +
-      `<span class="ev-login-btns">${btn("keep", t("common.buttons.cancel"))}</span></div>`
-    );
+    return secretRowHTML({
+      attrs,
+      name: row.name,
+      valueField: {
+        ...valueField,
+        label: t("evidence.env_form.login_new_value_aria", { name: row.name }),
+        placeholder: t("evidence.env_form.login_new_value"),
+      },
+      actionsHTML: btn("keep", t("common.buttons.cancel")),
+    });
   if (row.op === "remove")
-    return (
-      `<div class="ev-login ev-login-gone" data-uid="${uid}">${name}` +
-      `<span class="ev-login-set">${esc(t("evidence.env_form.login_removing"))}</span>` +
-      `<span class="ev-login-btns">${btn("keep", t("evidence.env_form.login_undo"))}</span></div>`
-    );
-  return (
-    `<div class="ev-login" data-uid="${uid}">${name}` +
-    `<span class="ev-login-set">${esc(t("evidence.env_form.login_set"))}</span>` +
-    `<span class="ev-login-btns">${btn("replace", t("evidence.env_form.login_replace"))}${btn("remove", t("evidence.env_form.login_remove"), "danger")}</span></div>`
-  );
+    return secretRowHTML({
+      attrs,
+      name: row.name,
+      status: t("evidence.env_form.login_removing"),
+      removing: true,
+      actionsHTML: btn("keep", t("evidence.env_form.login_undo")),
+    });
+  return secretRowHTML({
+    attrs,
+    name: row.name,
+    status: t("evidence.env_form.login_set"),
+    actionsHTML:
+      btn("replace", t("evidence.env_form.login_replace")) +
+      btn("remove", t("evidence.env_form.login_remove"), "danger"),
+  });
 }
 
 function renderLogins(b: EnvBinding): void {
@@ -120,7 +144,7 @@ function syncProd(b: EnvBinding): void {
     const href = `/project/?id=${encodeURIComponent(env.project_id)}#environments`;
     if (hint)
       hint.innerHTML = b.ctx?.canAdmin
-        ? `${esc(t("evidence.env_form.production_on_project"))} <a class="ev-link" href="${esc(href)}">${esc(t("evidence.envs.open_project"))}</a>`
+        ? `${esc(t("evidence.env_form.production_on_project"))} <a href="${esc(href)}">${esc(t("evidence.envs.open_project"))}</a>`
         : esc(t("evidence.env_form.production_on_project_ask"));
     return;
   } else p = { allowed: Boolean(b.ctx?.canAdmin), reason: "production" };
@@ -365,13 +389,23 @@ export function openEnvModal(env: Environment | null, ctx: EnvModalCtx): void {
   $<HTMLInputElement>("ef-url").value = env?.base_url ?? "";
   $<HTMLInputElement>("ef-prod").checked = Boolean(env?.is_production);
   $<HTMLTextAreaElement>("ef-hosts").value = (env?.allowed_hosts ?? []).join("\n");
-  b.logins = (env?.secret_names ?? []).map((name) => ({
-    uid: ++b.seq,
-    name,
-    existing: true,
-    op: "keep" as const,
-    value: "",
-  }));
+  const fromAccounts = new Set((env?.accounts ?? []).flatMap((a) => a.secret_names));
+  const linked = $("ef-accounts");
+  linked.hidden = !env?.accounts?.length;
+  linked.textContent = env?.accounts?.length
+    ? t("evidence.env_form.linked_accounts", {
+        accounts: env.accounts.map((a) => `${a.name} (${a.secret_names.join(", ")})`).join(" · "),
+      })
+    : "";
+  b.logins = (env?.secret_names ?? [])
+    .filter((n) => !fromAccounts.has(n))
+    .map((name) => ({
+      uid: ++b.seq,
+      name,
+      existing: true,
+      op: "keep" as const,
+      value: "",
+    }));
   renderLogins(b);
   $<HTMLAnchorElement>("ef-schedules-link").href = routeURL({
     project: ctx.projectId || "none",
@@ -392,7 +426,6 @@ export function openEnvModal(env: Environment | null, ctx: EnvModalCtx): void {
       x.disabled = !b.canEdit;
     });
   for (const r of kindRadios()) r.disabled = false;
-  // A project environment's name is its id in prompts and links: it cannot change after creation.
   $<HTMLInputElement>("ef-slug").disabled = !b.canEdit || Boolean(env);
   setOff($<HTMLButtonElement>("ef-login-add"), {
     allowed: b.canSecrets,

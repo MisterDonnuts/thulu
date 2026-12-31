@@ -1,31 +1,50 @@
 ---
 import Icon from "./Icon.astro";
-import { calloutClasses, checkBare, type CalloutDetail, type CalloutTone } from "../lib/ui/callout";
+import {
+  calloutClasses,
+  calloutTitleTag,
+  checkBare,
+  type CalloutDetail,
+  type CalloutLevel,
+  type CalloutSize,
+  type CalloutTone,
+} from "../lib/ui/callout";
 
 interface Props {
   tone?: CalloutTone;
+  size?: CalloutSize;
   icon?: string;
   title?: string;
+  level?: CalloutLevel;
   band?: boolean;
   bare?: boolean;
+  wide?: boolean;
   detail?: CalloutDetail;
   class?: string;
   [key: string]: unknown;
 }
 const {
   tone = "info",
+  size = "md",
   icon,
   title,
+  level,
   band = false,
   bare = false,
+  wide = false,
   detail,
   class: extra,
   ...rest
 } = Astro.props;
 const hasText = Astro.slots.has("default");
 const hasActions = Astro.slots.has("actions");
-const cls = calloutClasses({ tone, band, bare, cls: extra });
-if (bare) checkBare({ icon, title, detail, actions: hasActions });
+const hasForm = Astro.slots.has("form");
+const cls = calloutClasses({ tone, size, band, bare, wide, cls: extra });
+const Title = calloutTitleTag(level);
+const large = size === "lg";
+const hasMark = Astro.slots.has("mark");
+const hasMeta = Astro.slots.has("meta");
+if (bare) checkBare({ icon, title, detail, actions: hasActions, form: hasForm });
 ---
 
 {
@@ -35,9 +54,16 @@ if (bare) checkBare({ icon, title, detail, actions: hasActions });
     </p>
   ) : (
     <div class={cls} {...rest}>
-      {icon && <Icon name={icon} class="callout-ico" />}
+      {hasMark ? <slot name="mark" /> : icon && <Icon name={icon} class="callout-ico" />}
       <div class="callout-body">
-        {title && <p class="callout-title">{title}</p>}
+        {hasMeta ? (
+          <div class="callout-head">
+            {title && <Title class="callout-title">{title}</Title>}
+            <slot name="meta" />
+          </div>
+        ) : (
+          title && <Title class="callout-title">{title}</Title>
+        )}
         {hasText && (
           <div class="callout-text">
             <slot />
@@ -49,10 +75,20 @@ if (bare) checkBare({ icon, title, detail, actions: hasActions });
             <pre>{detail.text}</pre>
           </details>
         )}
+        {hasActions && large && (
+          <div class="callout-actions">
+            <slot name="actions" />
+          </div>
+        )}
       </div>
-      {hasActions && (
+      {hasActions && !large && (
         <div class="callout-actions">
           <slot name="actions" />
+        </div>
+      )}
+      {hasForm && (
+        <div class="callout-form">
+          <slot name="form" />
         </div>
       )}
     </div>

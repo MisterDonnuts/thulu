@@ -23,8 +23,6 @@ type PromptEntry struct {
 	Orphan   bool   `json:"orphan,omitempty"`
 }
 
-// prompts/{stage|main}.md is read by prompt-init.sh; auditor/{stage|default}.md by auditor.sh.
-// Change them together.
 type PromptSet struct {
 	Kind           string        `json:"kind"`
 	Title          string        `json:"title"`
@@ -153,7 +151,6 @@ func (s *Server) promptSlots(board []types.StageInfo, ws, name string) (agentSlo
 	return agentSlots, auditorSlots
 }
 
-// Must match types.AgentType.AnswersMentions: an agent declaring no stages runs on every stage.
 func agentBoardStages(board []types.StageInfo, declared []types.Stage) []types.StageInfo {
 	if len(declared) == 0 {
 		return board

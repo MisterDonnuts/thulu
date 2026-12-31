@@ -1,0 +1,18 @@
+---
+import type { GlyphTone } from "../lib/ui/glyph";
+import Glyph from "./Glyph.astro";
+
+interface Props {
+  icon?: string;
+  tone?: GlyphTone;
+  id?: string;
+  [key: string]: unknown;
+}
+const { icon = "info", tone, id, ...rest } = Astro.props;
+---
+
+<div {id} class="comment-note" role="note" {...rest}>
+  <Glyph icon={icon} tone={tone} size="sm" />
+  <div class="comment-note-text"><slot /></div>
+  <slot name="time" />
+</div>

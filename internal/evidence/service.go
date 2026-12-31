@@ -12,7 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// Job routes authorize a runner key by its agent, RunnerAgentPrefix plus the batch id.
 const (
 	RunnerStage       = "evidence"
 	RunnerAgentPrefix = "evidence:"
@@ -25,8 +24,6 @@ type RunnerSpec struct {
 	SandboxOwner string
 }
 
-// onExit must be called exactly once, from any goroutine, when the runner is gone (exit, crash,
-// deleted).
 type Launcher interface {
 	Launch(ctx context.Context, spec RunnerSpec, onExit func(reason string)) (string, error)
 	Stop(ctx context.Context, workspaceID, name string)
@@ -40,18 +37,16 @@ type Keys interface {
 type ScheduleFunc func(expr, tz string) (func(time.Time) time.Time, error)
 
 type Service struct {
-	Store         *Store
-	Launcher      Launcher
-	Keys          Keys
-	DaemonURL     func() string
-	Schedule      ScheduleFunc
-	MaxRunners    int
-	BatchDeadline time.Duration
-	Sandbox       SandboxStarter
-	Admit         func(ctx context.Context, workspaceID string) error
-	IsProduction  func(ctx context.Context, e *Environment) bool
-	// OnBatchHandled runs once for every closed batch, after it closed; handled_at carries that across
-	// restarts.
+	Store          *Store
+	Launcher       Launcher
+	Keys           Keys
+	DaemonURL      func() string
+	Schedule       ScheduleFunc
+	MaxRunners     int
+	BatchDeadline  time.Duration
+	Sandbox        SandboxStarter
+	Admit          func(ctx context.Context, workspaceID string) error
+	IsProduction   func(ctx context.Context, e *Environment) bool
 	OnBatchHandled func(ctx context.Context, b *Batch)
 
 	mu          sync.Mutex
@@ -428,9 +423,7 @@ type Deploy struct {
 	Repo        string
 	Environment string
 	SHA         string
-	// Workspaces the repo's App installation belongs to; environments of any other workspace must
-	// never fire.
-	Workspaces []string
+	Workspaces  []string
 }
 
 func DeploySlug(name string) string {

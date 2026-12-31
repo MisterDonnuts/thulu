@@ -5,7 +5,6 @@ import {
   questionCardHTML,
   questionHeadline,
   questionRowBodyId,
-  questionTally,
   type QuestionCardOptions,
 } from "./activity-html";
 import type { TaskQuestion } from "./questions";
@@ -42,7 +41,7 @@ function dom(html: string): HTMLElement {
   return el;
 }
 
-describe("listedQuestions and questionTally", () => {
+describe("listedQuestions", () => {
   const open1 = q({ id: "a", created_at: "2026-11-20T09:00:00Z" });
   const open2 = q({ id: "b", created_at: "2026-11-20T08:00:00Z" });
   const done1 = q({ id: "c", status: "answered", created_at: "2026-11-19T08:00:00Z" });
@@ -56,11 +55,6 @@ describe("listedQuestions and questionTally", () => {
       "d",
       "c",
     ]);
-  });
-
-  it("counts every question with items and the pending ones", () => {
-    expect(questionTally([done1, open1, empty, done2, open2])).toEqual({ total: 4, pending: 2 });
-    expect(questionTally(undefined)).toEqual({ total: 0, pending: 0 });
   });
 });
 
@@ -109,8 +103,8 @@ describe("questionCardHTML", () => {
 
   it("is a row that opens the body it controls", () => {
     const box = dom(questionCardHTML(answered, base));
-    const btn = one<HTMLButtonElement>(box, "button.q-row");
-    const body = one(box, ".q-body");
+    const btn = one<HTMLButtonElement>(box, "button.row");
+    const body = one(box, ".row-detail");
     expect(btn.dataset.qToggle).toBe("q1");
     expect(btn.getAttribute("aria-expanded")).toBe("false");
     expect(btn.getAttribute("aria-controls")).toBe(questionRowBodyId("q1"));
@@ -119,44 +113,48 @@ describe("questionCardHTML", () => {
     expect(box.firstElementChild?.getAttribute("data-question-row")).toBe("q1");
     expect(
       dom(questionCardHTML(answered, { ...base, expanded: true }))
-        .querySelector(".q-body")
+        .querySelector(".row-detail")
         ?.hasAttribute("hidden"),
     ).toBe(false);
   });
 
   it("names the agent, counts the questions, lists their headers and who answered", () => {
     const box = dom(questionCardHTML(answered, base));
-    expect(one(box, ".nm").textContent).toBe("backend");
-    expect(one(box, ".cm-tag").textContent).toBe("2 questions");
-    expect(one(box, ".q-heads").textContent).toBe("Cache · Scope");
-    expect(one(box, ".q-state").textContent).toMatch(/^You answered /);
-    expect(one(box, ".q-state").classList.contains("wait")).toBe(false);
+    expect(one(box, ".row-title").textContent).toBe("backend");
+    expect(one(box, ".tag").textContent).toBe("2 questions");
+    expect(one(box, "[data-q-heads]").textContent).toBe("Cache · Scope");
+    expect(one(box, "[data-q-state]").textContent).toMatch(/^You answered /);
+    expect(one(box, "[data-q-state]").getAttribute("data-tone") === "warn").toBe(false);
     const other = dom(
       questionCardHTML(answered, { ...base, answeredBy: "ana", answeredByViewer: false }),
     );
-    expect(one(other, ".q-state").textContent).toMatch(/^ana answered /);
+    expect(one(other, "[data-q-state]").textContent).toMatch(/^ana answered /);
   });
 
   it("shows each answer in place, the options it offered and the note, escaped", () => {
     const box = dom(questionCardHTML(answered, { ...base, expanded: true }));
-    const answers = [...box.querySelectorAll(".q > .a")].map((a) => a.textContent);
+    const answers = [...box.querySelectorAll(".question-item > [data-q-answer]")].map(
+      (a) => a.textContent,
+    );
     expect(answers).toEqual(["Redis", "Only <login>"]);
     expect(box.innerHTML).toContain("Only &lt;login&gt;");
-    expect(box.querySelectorAll(".q-opts")).toHaveLength(1);
-    expect(one(box, ".a.note").textContent).toBe("Thanks");
-    expect(one(box, ".q-info").textContent).toContain("The agent kept working while it waited");
-    expect(one(box, ".q-info").textContent).toContain("in Development");
+    expect(box.querySelectorAll("details")).toHaveLength(1);
+    expect(one(box, "[data-q-answer=note]").textContent).toBe("Thanks");
+    expect(one(box, "[data-q-info]").textContent).toContain(
+      "The agent kept working while it waited",
+    );
+    expect(one(box, "[data-q-info]").textContent).toContain("in Development");
     expect(one(box, "[data-see-activity]").getAttribute("data-see-activity")).toBe("c1");
   });
 
   it("waits for the person with the answer form when the question is open", () => {
     const box = dom(questionCardHTML(q(), { ...base, expanded: true, formHTML: "<form>f</form>" }));
-    expect(one(box, ".q-state").classList.contains("wait")).toBe(true);
-    expect(one(box, ".q-state").textContent).toBe("Waiting for you");
-    expect(one(box, ".q-info").textContent).toContain(
+    expect(one(box, "[data-q-state]").getAttribute("data-tone") === "warn").toBe(true);
+    expect(one(box, "[data-q-state]").textContent).toBe("Waiting for you");
+    expect(one(box, "[data-q-info]").textContent).toContain(
       "The agent stopped and waited for the answer",
     );
     expect(box.querySelector("form")?.textContent).toBe("f");
-    expect(box.querySelector(".q > .a")).toBeNull();
+    expect(box.querySelector(".question-item > [data-q-answer]")).toBeNull();
   });
 });

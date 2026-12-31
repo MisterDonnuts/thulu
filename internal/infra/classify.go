@@ -38,13 +38,11 @@ var kindOrder = []Kind{
 const (
 	labelComposeService = "com.docker.compose.service"
 	labelComposeProject = "com.docker.compose.project"
-	// Must match the labels internal/mcp/k8s.go puts on the Helm chart's MCP Deployments.
-	labelPartOf  = "app.kubernetes.io/part-of"
-	labelAppName = "app.kubernetes.io/name"
-	partOfMCP    = "octopus-mcp"
+	labelPartOf         = "app.kubernetes.io/part-of"
+	labelAppName        = "app.kubernetes.io/name"
+	partOfMCP           = "octopus-mcp"
 )
 
-// Service names from the dev and production compose files; update when either renames one.
 var serviceKinds = map[string]Kind{
 	"octopus": KindDaemon, "api": KindDaemon, "daemon": KindDaemon,
 	"pg": KindPostgres, "postgres": KindPostgres, "db": KindPostgres,
@@ -89,7 +87,6 @@ func dockerAttribution(c *Container, l map[string]string) {
 	c.Stage = l[agent.LabelStage]
 	c.Service = firstNonEmpty(l[labelComposeService], l["octopus.mcp.service"])
 	if c.Kind == KindAgent {
-		// Containers without the instance label carry the instance only in their name.
 		c.Instance = firstNonEmpty(l[agent.LabelInstance], c.Name)
 	}
 }

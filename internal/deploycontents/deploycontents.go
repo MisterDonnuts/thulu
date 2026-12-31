@@ -33,7 +33,6 @@ type Candidate struct {
 	MergeSHA string
 }
 
-// Unknown means the source could not answer; never read it as false.
 type Included int
 
 const (

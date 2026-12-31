@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/MisterDonnuts/thulu/internal/automation"
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 )
 
 const everyMinuteTicket = `
@@ -110,7 +111,7 @@ steps:
 		t.Fatal(err)
 	}
 
-	runs, err := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), 10)
+	runs, _, err := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), listpage.Request{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +157,7 @@ steps:
 	}
 	h.sched.Wait()
 
-	runs, err := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), 10)
+	runs, _, err := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), listpage.Request{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +186,7 @@ func TestScheduler_StaleFiringIsSkipped(t *testing.T) {
 	if h.tasks.createdCount() != 0 {
 		t.Error("a six-hour-old firing still ran")
 	}
-	runs, _ := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), 5)
+	runs, _, _ := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), listpage.Request{Limit: 5})
 	if len(runs) != 1 || runs[0].Status != automation.RunSkipped {
 		t.Fatalf("runs = %+v, want one skipped", runs)
 	}
@@ -336,7 +337,7 @@ func TestScheduler_EventDebounceCollapsesABurst(t *testing.T) {
 		t.Errorf("mention = %q, want the newest comment", got[0])
 	}
 
-	runs, _ := h.store.ListRuns(ctx, listFirst(t, h).ID, automation.InWorkspace("ws-1"), 10)
+	runs, _, _ := h.store.ListRuns(ctx, listFirst(t, h).ID, automation.InWorkspace("ws-1"), listpage.Request{Limit: 10})
 	if len(runs) != 1 {
 		t.Fatalf("history has %d runs, want 1: nothing is skipped any more", len(runs))
 	}
@@ -394,7 +395,7 @@ func TestScheduler_DebounceWaitsForTheRunningRun(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("after the run ended the window fired %d runs, want 1", n)
 	}
-	runs, _ := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), 10)
+	runs, _, _ := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), listpage.Request{Limit: 10})
 	var fired *automation.Run
 	for i := range runs {
 		switch {
@@ -440,7 +441,7 @@ steps:
 	if n, err := h.sched.ProcessEvents(ctx); err != nil || n != 0 {
 		t.Fatalf("ProcessEvents = %d, %v; want 0 fired", n, err)
 	}
-	runs, _ := h.store.ListRuns(ctx, listFirst(t, h).ID, automation.InWorkspace("ws-1"), 10)
+	runs, _, _ := h.store.ListRuns(ctx, listFirst(t, h).ID, automation.InWorkspace("ws-1"), listpage.Request{Limit: 10})
 	if len(runs) != 1 || runs[0].Status != automation.RunSkipped {
 		t.Fatalf("runs = %+v, want one skipped run", runs)
 	}
@@ -473,7 +474,7 @@ steps:
 		t.Fatalf("an event at the end of the chain fired a run")
 	}
 	h.sched.Wait()
-	runs, _ := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), 10)
+	runs, _, _ := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), listpage.Request{Limit: 10})
 	if len(runs) != 1 || runs[0].Status != automation.RunSkipped {
 		t.Fatalf("runs = %+v, want only the chain skip (the own-task event leaves nothing)", runs)
 	}
@@ -519,7 +520,7 @@ steps:
 	if n := moved("t-deep"); n != 0 {
 		t.Fatalf("an event at the end of the chain fired %d runs", n)
 	}
-	runs, _ := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), 10)
+	runs, _, _ := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), listpage.Request{Limit: 10})
 	skips := 0
 	for _, r := range runs {
 		if r.Status == automation.RunSkipped {
@@ -541,7 +542,7 @@ steps:
 	if n := moved("t-deep"); n != 0 {
 		t.Fatalf("an event at the end of the chain fired %d runs", n)
 	}
-	if runs, _ := h.store.ListRuns(ctx, other.ID, automation.InWorkspace("ws-1"), 10); len(runs) != 0 {
+	if runs, _, _ := h.store.ListRuns(ctx, other.ID, automation.InWorkspace("ws-1"), listpage.Request{Limit: 10}); len(runs) != 0 {
 		t.Errorf("a recipe the filter excluded recorded %+v", runs)
 	}
 	if err := h.store.RecordTaskOrigin(ctx, "t-2", "otra", "ws-1", 1); err != nil {
@@ -769,7 +770,7 @@ func TestStore_EmptyScopeReachesNothing(t *testing.T) {
 	if _, err := h.store.GetRun(ctx, run.ID, automation.InWorkspace("")); err == nil {
 		t.Error("an empty workspace read another tenant's run")
 	}
-	if runs, _ := h.store.ListRuns(ctx, a.ID, automation.InWorkspace(""), 10); len(runs) != 0 {
+	if runs, _, _ := h.store.ListRuns(ctx, a.ID, automation.InWorkspace(""), listpage.Request{Limit: 10}); len(runs) != 0 {
 		t.Errorf("an empty workspace listed %d runs, want 0", len(runs))
 	}
 

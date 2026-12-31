@@ -1,12 +1,7 @@
-// Under the daemon's CSP (internal/middleware/security.go: script-src 'self', no wasm-unsafe-eval,
-// style-src-elem 'self'): shiki's JS regex engine instead of WASM, no blob: worker pool, and theme
-// CSS through host-theme.ts, which astro.config.mjs swaps in. astro dev may pre-bundle the library
-// without the swap; it sends no CSP.
-
 import type * as Diffs from "@pierre/diffs";
 
 import { locale, t } from "../../i18n";
-import { buttonHTML, calloutHTML, esc } from "../ui";
+import { buttonHTML, calloutHTML, codeBlockHTML } from "../ui";
 import type { DiffFile, DiffStyle } from "./model";
 import { hasLanguage } from "./shiki-langs";
 
@@ -29,7 +24,6 @@ export function loadDiffs(): Promise<DiffsModule> {
     return m;
   });
   loading.catch(() => {
-    // A failed chunk load can succeed later (a deploy replaced the chunks): try again next time.
     loading = null;
   });
   return loading;
@@ -40,7 +34,6 @@ export function libFailedHTML(): string {
     tone: "warn",
     icon: "warn",
     body: t("tasks.diff.notices.lib_failed"),
-    cls: "df-libfail",
     actionsHTML: buttonHTML({
       label: t("tasks.diff.notices.reload"),
       size: "sm",
@@ -85,7 +78,6 @@ export class DiffPainter {
       disableFileHeader: true,
       overflow: view.phone || view.style === "split" ? "scroll" : "wrap",
       lineDiffType: "word-alt",
-      // "line-info" writes "N unmodified lines" in fixed English (DiffHunksRenderer.js).
       hunkSeparators: "metadata",
       diffIndicators: "bars",
       preferredHighlighter: "shiki-js",
@@ -96,7 +88,7 @@ export class DiffPainter {
   }
 
   private plain(holder: HTMLElement, patch: string, warn = true): void {
-    holder.innerHTML = (warn ? libFailedHTML() : "") + `<pre class="df-plain">${esc(patch)}</pre>`;
+    holder.innerHTML = `<div class="df-plain">${warn ? libFailedHTML() : ""}${codeBlockHTML({ text: patch, multiline: true, wrap: false, copy: false })}</div>`;
     holder.querySelector(".df-reload")?.addEventListener("click", () => this.reload());
   }
 

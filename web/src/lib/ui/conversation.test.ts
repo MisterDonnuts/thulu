@@ -14,8 +14,14 @@ import {
   composerSubmits,
   composerText,
   growComposer,
+  MD_DETAILS_END,
   mdClasses,
+  mdDetailsStartHTML,
   mdHTML,
+  mdDetailsSource,
+  mdTableHTML,
+  mdTaskEndHTML,
+  mdTaskHTML,
   messageClasses,
   messageEl,
   messageHTML,
@@ -52,6 +58,15 @@ describe("mdClasses / mdHTML", () => {
     expect(node.id).toBe("ov-display");
     expect(node.dataset.sec).toBe("plan");
     expect(node.innerHTML).toBe("<p><strong>hi</strong></p>");
+  });
+});
+
+describe("mdTaskEndHTML", () => {
+  it("closes a checklist item, always there or only when it is pointed at", () => {
+    expect(mdTaskEndHTML("<a>x</a>")).toBe('<span class="md-task-end"><a>x</a></span>');
+    expect(mdTaskEndHTML("", { reveal: true })).toBe(
+      '<span class="md-task-end md-task-end-reveal"></span>',
+    );
   });
 });
 
@@ -393,5 +408,39 @@ describe("growComposer", () => {
     growComposer(ta, 3);
     expect(ta.style.getPropertyValue("--composer-h")).toBe("42px");
     ta.remove();
+  });
+});
+
+describe("the blocks the markdown renderer writes", () => {
+  it("aligns the cells of a column and fills the missing ones", () => {
+    expect(
+      mdTableHTML({ headHTML: ["A", "<b>B</b>"], rowsHTML: [["1"]], align: ["", "right"] }),
+    ).toBe(
+      '<table class="md-table"><thead><tr><th>A</th><th style="text-align:right"><b>B</b></th></tr></thead>' +
+        '<tbody><tr><td>1</td><td style="text-align:right"></td></tr></tbody></table>',
+    );
+  });
+
+  it("turns a checklist item off unless it can be ticked in place", () => {
+    const item = { html: "Tests", sec: "Done", idx: 2, checked: true };
+    expect(mdTaskHTML({ ...item, live: false })).toBe(
+      '<li class="md-task done"><input type="checkbox" class="md-task-check" data-sec="Done" data-idx="2" checked disabled> ' +
+        '<span class="md-task-text">Tests</span></li>',
+    );
+    expect(mdTaskHTML({ ...item, live: true })).not.toContain("disabled");
+  });
+
+  it("opens a fold that MD_DETAILS_END closes", () => {
+    expect(`${mdDetailsStartHTML("More")}x${MD_DETAILS_END}`).toBe(
+      '<details class="md-details"><summary>More</summary>x</details>',
+    );
+  });
+});
+
+describe("mdDetailsSource", () => {
+  it("writes a fold whose body stays markdown", () => {
+    expect(mdDetailsSource("How", "- one")).toBe(
+      "<details><summary>How</summary>\n\n- one\n\n</details>",
+    );
   });
 });

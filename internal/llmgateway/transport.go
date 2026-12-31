@@ -17,8 +17,6 @@ import (
 
 var errPrivateUpstream error = apperr.Forbidden("llmgateway.errors.private_upstream")
 
-// A workspace admin sets base_url, so non-vouched targets are refused at connect time for internal
-// addresses; configured egress proxies may still be dialed.
 type upstreamTransport struct {
 	open    http.RoundTripper
 	guarded http.RoundTripper
@@ -78,8 +76,6 @@ func signOutgoing(r *http.Request, sign func(context.Context, *http.Request, []b
 	return nil
 }
 
-// Runs after DNS resolution, on the address actually dialed, so a public name resolving inward is
-// caught.
 func refuseInternal(_, address string, _ syscall.RawConn) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {
@@ -124,14 +120,27 @@ func Probe(ctx context.Context, t Target, path string) (int, error) {
 	if t.Upstream == nil || t.Upstream.Host == "" || t.Credential == "" || t.Sign != nil {
 		return 0, ErrForbidden
 	}
-	ctx, cancel := context.WithTimeout(context.WithValue(ctx, targetKey{}, t), ProbeTimeout)
+	ctx, cancel := context.WithTimeout(ctx, ProbeTimeout)
 	defer cancel()
+	resp, err := Get(ctx, t, path)
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode, nil
+}
+
+func Get(ctx context.Context, t Target, path string) (*http.Response, error) {
+	if t.Upstream == nil || t.Upstream.Host == "" || t.Credential == "" || t.Sign != nil {
+		return nil, ErrForbidden
+	}
+	ctx = context.WithValue(ctx, targetKey{}, t)
 	u := *t.Upstream
 	u.Path = strings.TrimRight(u.Path, "/") + "/" + strings.TrimLeft(path, "/")
 	u.RawPath = ""
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), http.NoBody)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	if t.AuthStyle == AuthBearer {
 		req.Header.Set("Authorization", "Bearer "+t.Credential) //i18n:ignore HTTP auth scheme
@@ -141,16 +150,9 @@ func Probe(ctx context.Context, t Target, path string) (int, error) {
 	for k, v := range t.Headers {
 		req.Header.Set(k, v)
 	}
-	resp, err := probeTransport.RoundTrip(req)
-	if err != nil {
-		return 0, err
-	}
-	defer resp.Body.Close()
-	return resp.StatusCode, nil
+	return probeTransport.RoundTrip(req)
 }
 
-// RoundTrip does not follow redirects, so a provider cannot bounce the call somewhere the guard
-// would refuse.
 func Send(ctx context.Context, req *http.Request, allowPrivate bool) (*http.Response, error) {
 	return probeTransport.RoundTrip(req.WithContext(context.WithValue(ctx, targetKey{}, Target{AllowPrivate: allowPrivate})))
 }

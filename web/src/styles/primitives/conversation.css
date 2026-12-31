@@ -61,12 +61,12 @@
 .md strong {
   font-weight: 600;
 }
-.md a {
+.md a:where(:not(.tag)) {
   color: var(--accent);
   text-decoration: none;
   border-bottom: 1px solid var(--accent-line);
 }
-.md a:hover {
+.md a:where(:not(.tag)):hover {
   border-bottom-color: var(--accent);
 }
 .md code {
@@ -220,6 +220,14 @@
   text-decoration: line-through;
   color: var(--fg-3);
 }
+.md .md-task-end {
+  flex: none;
+}
+@media (hover: hover) {
+  .md .md-task:not(:hover, :focus-within) > .md-task-end-reveal {
+    opacity: 0;
+  }
+}
 @media (pointer: coarse) {
   .md .md-task-check {
     min-width: var(--check-box-touch);
@@ -231,8 +239,6 @@
   font-style: italic;
 }
 
-/* Must stay last and at least this specific (heading margins use :where()) so first/last
-   child lose their outer margin. */
 .md > :first-child {
   margin-top: 0;
 }
@@ -381,10 +387,15 @@
 }
 
 .composer-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   gap: var(--s-2);
-  align-items: stretch;
+}
+.composer-row .composer-input {
+  flex: 1;
+  min-width: 0;
+}
+.composer-row .composer-send {
+  flex: none;
 }
 .composer-chat .composer-input {
   min-height: var(--tap-min);

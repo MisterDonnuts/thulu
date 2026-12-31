@@ -108,6 +108,11 @@ func (s *Server) handleDecideTestsCandidate(w http.ResponseWriter, r *http.Reque
 		writeEvidenceErr(w, r, err)
 		return
 	}
+	if res.Case != nil {
+		if c, cerr := s.evidenceStore.GetCase(r.Context(), ws, res.Case.ID, false); cerr == nil {
+			s.reinduceFlows(r.Context(), ws, c.ProjectID)
+		}
+	}
 	writeJSON(w, http.StatusOK, res)
 }
 
@@ -132,6 +137,7 @@ func (s *Server) handleBulkDecideTestsCandidates(w http.ResponseWriter, r *http.
 		return
 	}
 	results := []evidence.BulkResult{}
+	grew := map[string]bool{}
 	summary := map[string]int{"added": 0, "merged": 0, "discarded": 0, "skipped": 0}
 	for _, id := range body.IDs {
 		c, err := s.evidenceStore.GetCandidateRow(r.Context(), ws, id)
@@ -153,6 +159,9 @@ func (s *Server) handleBulkDecideTestsCandidates(w http.ResponseWriter, r *http.
 			continue
 		}
 		results = append(results, evidence.BulkResult{ID: id, OK: true, Action: action, Case: res.Case})
+		if res.Case != nil {
+			grew[c.ProjectID] = true
+		}
 		switch action {
 		case evidence.ActionMerge:
 			summary["merged"]++
@@ -161,6 +170,9 @@ func (s *Server) handleBulkDecideTestsCandidates(w http.ResponseWriter, r *http.
 		default:
 			summary["added"]++
 		}
+	}
+	for projectID := range grew {
+		s.reinduceFlows(r.Context(), ws, projectID)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"results": results, "summary": summary})
 }

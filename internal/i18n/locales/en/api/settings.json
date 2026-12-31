@@ -2,6 +2,7 @@
   "errors": {
     "not_found": "not found",
     "unknown_setting": "unknown setting: {setting}",
+    "base_versions_shape": "base_versions takes the version of each setting you read, as text",
     "priorities_shape": "sandbox.priorities must be a {stage: int} map",
     "sandbox_max_positive": "sandbox.max must be a positive integer",
     "non_negative_int": "{setting} must be a non-negative integer",

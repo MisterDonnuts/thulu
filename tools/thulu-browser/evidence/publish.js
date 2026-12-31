@@ -16,14 +16,6 @@ export function slug(text, fallback = "evidence") {
   return s || fallback;
 }
 
-/**
- * @param {Awaited<ReturnType<import('./bundle.js').makeBundle>>} b
- * @param {(file: { kind: "shot"|"clean"|"video"|"chapters"|"take"|"metrics", filename: string, body: Buffer, mime: string })
- *          => Promise<{ id: string, filename: string } | undefined>} upload  undefined leaves the file out
- * @param {{ clean?: boolean }} opts  clean=false skips the unannotated captures
- * @returns {Promise<{ attachments: { video?: any, chapters?: any, take?: any, shots: { annotated?: any, clean?: any }[] },
- *                     captures: string[] }>}  captures: the judged run's annotated capture ids
- */
 export async function uploadBundle(b, upload, { clean = true } = {}) {
   const base = slug(b.title);
   const judged = judgedRun(b.runs);
@@ -74,11 +66,6 @@ export function metricsFile(b) {
   };
 }
 
-/**
- * @param {Awaited<ReturnType<import('./bundle.js').makeBundle>>} b
- * @param {string} taskId
- * @param {{ recordRuns?: boolean }} opts  recordRuns=false leaves the task's test cases alone.
- */
 export async function publishBundle(b, taskId, { recordRuns = true } = {}) {
   if (!taskId) throw new Error(t("errors.publish_task_required"));
   const { attachments, captures } = await uploadBundle(b, async (f) => {

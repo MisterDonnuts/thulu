@@ -15,7 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// GitHub rejects App JWTs with exp more than 10 minutes out; iat is backdated 60s for clock drift.
 func appJWT(appID int64, privateKeyPEM string, now time.Time) (string, error) {
 	key, err := parseRSAPrivateKey(privateKeyPEM)
 	if err != nil {

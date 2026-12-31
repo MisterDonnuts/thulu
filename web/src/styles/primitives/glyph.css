@@ -1,0 +1,45 @@
+.glyph {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  color: var(--fg-3);
+}
+.glyph[data-tone="neutral"] {
+  color: var(--fg-2);
+}
+.glyph[data-tone="ok"] {
+  color: var(--color-success);
+}
+.glyph[data-tone="info"] {
+  color: var(--color-info);
+}
+.glyph[data-tone="special"] {
+  color: var(--color-special);
+}
+.glyph[data-tone="warn"] {
+  color: var(--color-warning);
+}
+.glyph[data-tone="danger"] {
+  color: var(--color-danger-strong);
+}
+.glyph-tint {
+  color: color-mix(in srgb, var(--glyph-color) var(--mix-data-ink), var(--fg));
+}
+.glyph-live {
+  min-width: var(--icon-md);
+}
+.glyph-dot {
+  width: calc(var(--dot-size) + var(--s-1) / 2);
+  height: calc(var(--dot-size) + var(--s-1) / 2);
+  border-radius: var(--r-pill);
+  background: currentColor;
+}
+.glyph-tint > .glyph-dot {
+  background: var(--glyph-color);
+}
+.icon-btn .glyph-dot {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}

@@ -1,5 +1,5 @@
 {
-  "revision": 14,
+  "revision": 15,
   "tags": ["flow", "code"],
   "descriptions": {
     "es": "Implementa una tarea del flujo Thulu hasta que pasan los tests bloqueados, sin tocarlos, y verifica su propio trabajo con thulu-gates: reproduce antes de editar, cambia sólo la superficie de la spec, commitea lo que queda en verde, corre los gates con mutantes, adjunta los reportes y hace el triage de cada falla y hallazgo de seguridad. Si la spec y un test se contradicen, cambia la configuración de un gate o no hay nada que cambiar, frena con un veredicto en vez de adivinar."
@@ -15,7 +15,7 @@
     "skills_by_stage": {"in_progress": ["implementation-discipline", "quality-gates"]},
     "mcp_by_stage": {
       "in_progress": [
-        "octopus-api@read+task_ask+task_checklist_check+task_add_comment+task_add_report+task_attach+task_skip_remove+task_updates+verdict_submit",
+        "octopus-api@read+task_ask+task_checklist_check+task_add_comment+task_add_report+task_attach+task_skip_remove+task_updates+verdict_submit+learning_mark",
         "thulu-sandbox",
         "thulu-github@read+commit+branch_push",
         "thulu-browser@browser_new_session+browser_close_session+browser_navigate+browser_get_state+browser_get_text+browser_screenshot+browser_click+browser_type+browser_select+browser_scroll+browser_press_key+browser_wait+browser_findings+evidence_shot"

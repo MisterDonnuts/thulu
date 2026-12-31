@@ -30,8 +30,6 @@ func (d *Dispatcher) routeResolved(
 	return d.routeProfileCredential(env, engineName, resolved, taskRun)
 }
 
-// The provider SDK gives any API key or auth token, even an empty one, precedence over federation,
-// so every credential var is cleared.
 func (d *Dispatcher) applyFederationEnv(
 	ctx context.Context, env map[string]string, engineName, workspaceID string, resolved secrets.ResolvedLLM, mint bool,
 ) error {

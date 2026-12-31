@@ -45,7 +45,6 @@ export function validateNewType(id: string, label: string, existing: TaskType[])
 
 export const TYPE_AGENT_COLUMN = "*column";
 
-// Must match the daemon, which refuses agents on a skipped, start or finishing column.
 export function typeAgentStages<S extends Pick<Stage, "id" | "initial" | "terminal">>(
   stages: readonly S[],
   tt: Pick<TaskType, "skips">,
@@ -68,7 +67,6 @@ export function withTypeAgent(
   return out;
 }
 
-// Skipping a column also drops the type's agent there, or the daemon refuses the list.
 export function walkStage(tt: TaskType, stageID: string, walks: boolean): TaskType {
   const skips = toggleSkip(tt.skips, stageID, walks);
   if (walks || !tt.agents || !(stageID in tt.agents)) return { ...tt, skips };

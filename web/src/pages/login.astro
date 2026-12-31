@@ -4,7 +4,10 @@ import "@fontsource/jetbrains-mono/400.css";
 import Button from "../components/Button.astro";
 import Callout from "../components/Callout.astro";
 import CodeBlock from "../components/CodeBlock.astro";
+import Gate from "../components/Gate.astro";
 import IconSprite from "../components/IconSprite.astro";
+import Note from "../components/Note.astro";
+import PageHead from "../components/PageHead.astro";
 import { locale, SLOT, t, tParts } from "../i18n";
 
 const devLinkParts = tParts("login.notices.dev_link", { cmd: SLOT });
@@ -34,180 +37,58 @@ const CODE: Record<string, string> = {
     <script is:inline src="/boot/theme.js"></script>
     <title>{t("layout.page_title", { page: t("login.title") })}</title>
     <style is:global>
-      /* This page never loads Layout.astro, so it imports the sheets it needs into Layout's layers,
-         globally because the script builds buttons with no scope attribute. The scoped rules below
-         are unlayered and win over them. */
       @layer octopus.tokens, octopus.base, octopus.primitives;
       @import "../styles/tokens.css" layer(octopus.tokens);
       @import "../styles/base.css" layer(octopus.base);
+      @import "../styles/primitives/brand.css" layer(octopus.primitives);
+      @import "../styles/primitives/gate.css" layer(octopus.primitives);
       @import "../styles/primitives/button.css" layer(octopus.primitives);
+      @import "../styles/primitives/page-head.css" layer(octopus.primitives);
+      @import "../styles/primitives/note.css" layer(octopus.primitives);
       @import "../styles/primitives/callout.css" layer(octopus.primitives);
       @import "../styles/primitives/code.css" layer(octopus.primitives);
     </style>
     <style>
-      body {
-        font-family: var(--font-sans);
-        font-size: var(--t-base);
-        background: var(--surface-0);
-        color: var(--fg);
-        min-height: 100vh;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        -webkit-font-smoothing: antialiased;
-      }
-
-      .login-card {
-        position: relative;
-        width: 380px;
-        max-width: 92vw;
-        background: var(--surface-1);
-        border: 1px solid var(--line-strong);
-        border-radius: var(--r-lg);
-        padding: var(--s-8);
-        box-shadow: var(--shadow-modal);
-      }
-
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: var(--s-3);
-        margin-bottom: var(--s-7);
-      }
-      .brand-logo {
-        display: block;
-        height: 44px;
-        width: auto;
-      }
-      /* The card must not open a stacking context, or z-index: -1 would put this in front of its
-         background. */
-      .card-tentacle {
-        position: absolute;
-        z-index: -1;
-        right: var(--s-7);
-        bottom: 100%;
-        height: 64px;
-        width: auto;
-        margin-bottom: -12px;
-        fill: var(--brand-iris);
-        pointer-events: none;
-      }
-
-      .login-title {
-        font-size: var(--t-xl);
-        font-weight: 600;
-        letter-spacing: var(--tracking-tight);
-        margin-bottom: var(--s-1);
-        color: var(--fg);
-      }
-      .login-sub {
-        font-size: var(--t-sm);
-        color: var(--fg-3);
-        margin-bottom: var(--s-7);
-        line-height: 1.5;
-      }
-
-      .login-callout {
+      .login-line {
         margin-bottom: var(--s-4);
       }
-
-      /* :global because renderSSOProviders builds the provider links in a script, and Astro's
-         scoped CSS only matches elements carrying its data-astro-cid attribute. */
+      .login-screen-note {
+        margin-top: var(--s-5);
+      }
       :global(.login-wide) {
         width: 100%;
       }
-      #sso-buttons {
+      .login-buttons {
         display: flex;
         flex-direction: column;
         gap: var(--s-3);
       }
-
-      .footnote {
-        margin-top: var(--s-5);
-        font-size: var(--t-xs);
-        color: var(--fg-4);
-        text-align: center;
-        line-height: 1.5;
-      }
-
-      .legal-links {
+      .login-foot {
         display: flex;
         justify-content: center;
         gap: var(--s-4);
         margin-top: var(--s-6);
-        font-size: var(--t-xs);
-      }
-      .legal-links a {
-        color: var(--fg-3);
-      }
-      .legal-links a:hover {
-        color: var(--fg-2);
-      }
-
-      .pending-text {
-        font-size: var(--t-sm);
-        color: var(--fg-2);
-        line-height: 1.6;
-        margin-bottom: var(--s-6);
-      }
-      .pending-cmd {
-        margin: calc(-1 * var(--s-4)) 0 var(--s-6);
-      }
-      .screen-actions {
-        display: flex;
-        flex-direction: column;
-        gap: var(--s-3);
-      }
-
-      .invite-note {
-        margin-top: var(--s-1);
-      }
-      .beta-line {
-        margin: calc(-1 * var(--s-5)) 0 var(--s-6);
-      }
-      .beta-line a {
-        margin-left: var(--s-1);
-      }
-      .screen-note {
-        margin-top: var(--s-5);
-        font-size: var(--t-sm);
-        color: var(--fg-2);
-        line-height: 1.6;
-      }
-      .screen-note a {
-        color: var(--accent);
-        margin-left: var(--s-1);
+        text-align: center;
       }
     </style>
   </head>
-  <body>
+  <body class="gate">
     <IconSprite />
-    <div class="login-card" id="card">
-      <svg class="card-tentacle" viewBox="0 0 125 163" aria-hidden="true"
-        ><use href="#i-tentacle"></use></svg
-      >
-      <div class="brand">
-        <svg
-          class="brand-logo"
-          viewBox="0 0 1636 512"
-          role="img"
-          aria-label={t("layout.brand.name")}><use href="#i-thulu"></use></svg
-        >
-      </div>
-
+    <Gate id="card">
       <div id="pending-access" hidden>
-        <h1 class="login-title">{t("login.pending.title")}</h1>
-        <p class="login-sub">{t("login.pending.subtitle")}</p>
-        <p class="pending-text" id="pending-text">
+        <PageHead title={t("login.pending.title")} subtitle={t("login.pending.subtitle")} />
+        <Note tone="neutral" class="login-line" id="pending-text">
           {t("login.pending.text")}
-        </p>
-        <p class="pending-text" id="pending-first-text" hidden>{t("login.pending.first_text")}</p>
-        <p class="pending-text" id="pending-first-workspace" hidden>
+        </Note>
+        <Note tone="neutral" class="login-line" id="pending-first-text" hidden
+          >{t("login.pending.first_text")}</Note
+        >
+        <Note tone="neutral" class="login-line" id="pending-first-workspace" hidden>
           {t("login.pending.first_workspace_hint")}
-        </p>
+        </Note>
         <CodeBlock
           id="pending-first-cmd"
-          class="pending-cmd"
+          class="login-line"
           textId="pending-first-pre"
           multiline
           copy
@@ -220,22 +101,23 @@ const CODE: Record<string, string> = {
       </div>
 
       <div id="not-invited" hidden>
-        <h1 class="login-title">{t("login.not_invited.title")}</h1>
-        <p class="login-sub" id="not-invited-text"></p>
-        <p class="pending-text" id="not-invited-invited" hidden></p>
-        <p class="pending-text" id="not-invited-done" role="status" hidden></p>
+        <PageHead title={t("login.not_invited.title")}
+          ><span slot="sub" id="not-invited-text"></span></PageHead
+        >
+        <Note tone="neutral" class="login-line" id="not-invited-invited" hidden />
+        <Note tone="neutral" class="login-line" id="not-invited-done" role="status" hidden />
         <Callout
           id="not-invited-error"
           tone="danger"
           icon="alert"
-          class="login-callout"
+          class="login-line"
           role="alert"
           hidden><span id="not-invited-error-text"></span></Callout
         >
-        <p class="pending-text" id="not-invited-request-hint" hidden>
+        <Note tone="neutral" class="login-line" id="not-invited-request-hint" hidden>
           {t("login.not_invited.request_hint")}
-        </p>
-        <div class="screen-actions">
+        </Note>
+        <div class="login-buttons">
           <Button id="not-invited-request" size="md" class="login-wide" hidden
             >{t("login.not_invited.request")}</Button
           >
@@ -243,18 +125,17 @@ const CODE: Record<string, string> = {
             >{t("login.not_invited.other_account")}</Button
           >
         </div>
-        <p class="screen-note" id="not-invited-waitlist-line" hidden>
-          {t("login.not_invited.waitlist_hint")}<a id="not-invited-waitlist-link"
+        <Note tone="neutral" class="login-screen-note" id="not-invited-waitlist-line" hidden>
+          {t("login.not_invited.waitlist_hint")}{" "}<a id="not-invited-waitlist-link"
             >{t("login.beta.waitlist")}</a
           >
-        </p>
+        </Note>
       </div>
 
       <div id="sign-in">
-        <h1 class="login-title">{t("login.title")}</h1>
-        <p class="login-sub" id="form-sub">{t("login.subtitle")}</p>
-        <Callout id="beta-line" icon="lock" class="beta-line" hidden>
-          <span id="beta-line-text"></span><a id="beta-line-link" hidden
+        <PageHead title={t("login.title")} subtitle={t("login.subtitle")} />
+        <Callout id="beta-line" icon="lock" class="login-line" hidden>
+          <span id="beta-line-text"></span>{" "}<a id="beta-line-link" hidden
             >{t("login.beta.waitlist")}</a
           >
         </Callout>
@@ -263,24 +144,19 @@ const CODE: Record<string, string> = {
           id="invite-banner"
           tone="accent"
           icon="user-plus"
-          class="login-callout"
+          class="login-line"
           role="status"
           hidden
         >
           <p id="invite-banner-text"></p>
-          <p id="invite-banner-note" class="invite-note" hidden></p>
+          <p id="invite-banner-note" hidden></p>
         </Callout>
 
-        <Callout
-          id="error-banner"
-          tone="danger"
-          icon="alert"
-          class="login-callout"
-          role="alert"
-          hidden><span id="error-text"></span></Callout
+        <Callout id="error-banner" tone="danger" icon="alert" class="login-line" role="alert" hidden
+          ><span id="error-text"></span></Callout
         >
 
-        <div id="sso-buttons"></div>
+        <div id="sso-buttons" class="login-buttons"></div>
 
         <Callout id="dev-link" icon="info" hidden>
           {devLinkParts.map((p, i) => (i % 2 ? <code>{CODE[p]}</code> : p))}
@@ -290,16 +166,18 @@ const CODE: Record<string, string> = {
           {noProviderParts.map((p, i) => (i % 2 ? <code>{CODE[p]}</code> : p))}
         </Callout>
 
-        <p class="footnote" id="first-user-note" hidden>
+        <Note size="xs" class="login-foot" id="first-user-note" hidden>
           {t("login.notices.first_user")}
-        </p>
+        </Note>
       </div>
 
-      <nav class="legal-links" aria-label={t("legal.links.nav")}>
-        <a href="/legal/terms/">{t("legal.links.terms")}</a>
-        <a href="/legal/privacy/">{t("legal.links.privacy")}</a>
+      <nav aria-label={t("legal.links.nav")}>
+        <Note size="xs" links="inherit" class="login-foot">
+          <a href="/legal/terms/">{t("legal.links.terms")}</a>
+          <a href="/legal/privacy/">{t("legal.links.privacy")}</a>
+        </Note>
       </nav>
-    </div>
+    </Gate>
 
     <script>
       import {
@@ -348,8 +226,6 @@ const CODE: Record<string, string> = {
         }
       }
 
-      // Same-origin path only: "/\evil.com" passes startsWith("/") and the browser reads it as
-      // "//evil.com".
       function nextUrl(): string {
         const next = new URLSearchParams(window.location.search).get("next");
         return sameOriginPath(next, window.location.origin);
@@ -376,8 +252,6 @@ const CODE: Record<string, string> = {
         }
       }
 
-      // Must run before the session-cookie check: a stale cookie would send the browser to a
-      // dashboard that 401s straight back here.
       function showPendingAccess(notice: LoginNotice) {
         document.title = t("layout.page_title", { page: t("login.pending.page_title") });
         document.getElementById("sign-in")!.hidden = true;
@@ -494,9 +368,7 @@ const CODE: Record<string, string> = {
             note.hidden = false;
           }
           banner.hidden = false;
-        } catch {
-          // The config fetch in boot() reports an unreachable daemon.
-        }
+        } catch {}
       }
 
       async function boot() {
@@ -524,8 +396,6 @@ const CODE: Record<string, string> = {
           return;
         }
 
-        // Only a session the daemon confirms leaves this page: a leftover cookie would bounce between
-        // here and the dashboard until rate limited.
         let session: SessionCheck = "none";
         if (cfg.dev_mode) session = cfg.dev_session ? "ok" : "none";
         else session = await verifySession();

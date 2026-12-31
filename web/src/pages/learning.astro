@@ -1,0 +1,436 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Callout from "../components/Callout.astro";
+import Count from "../components/Count.astro";
+import PageHead from "../components/PageHead.astro";
+import Panel from "../components/Panel.astro";
+import Segmented from "../components/Segmented.astro";
+import { STATUSES, statusLabel } from "../lib/learning";
+import { t } from "../i18n";
+
+const statusOptions = STATUSES.map((s) => ({ value: s, label: statusLabel(s) }));
+---
+
+<Layout title={t("learning.title")}>
+  <main class="page lp-page" style="--page-max: 1200px">
+    <PageHead title={t("learning.title")}>
+      <Fragment slot="sub">{t("learning.subtitle")}</Fragment>
+      <Fragment slot="actions">
+        <Count n={0} pill id="lp-stat-pending" label={t("learning.stats.pending")} />
+        <span class="muted" id="lp-stat-acceptance"></span>
+        <span class="muted" id="lp-stat-cost"></span>
+      </Fragment>
+    </PageHead>
+
+    <div id="lp-off" hidden>
+      <Callout tone="info" icon="info" title={t("learning.off.title")}>
+        <p>
+          {t("learning.off.body")}
+          <a href="/settings/#learning">{t("learning.off.link")}</a>
+        </p>
+      </Callout>
+    </div>
+
+    <Panel icon="target" title={t("learning.task.title")} id="lp-task-panel" hidden>
+      <div class="lp-task" id="lp-task-body"></div>
+    </Panel>
+
+    <div class="lp-grid">
+      <Panel icon="skills" title={t("learning.list.title")} flush>
+        <Segmented
+          slot="actions"
+          name="lp-status"
+          id="lp-status-picker"
+          size="sm"
+          options={statusOptions}
+          value="pending"
+          label={t("learning.list.filter")}
+        />
+        <div class="list" id="lp-list"></div>
+        <div id="lp-cut"></div>
+      </Panel>
+      <Panel icon="file" title={t("learning.detail.title")}>
+        <div class="lp-detail" id="lp-detail"></div>
+      </Panel>
+    </div>
+
+    <Panel icon="tt-checklist" title={t("learning.stats.title")}>
+      <p class="panel-lede">{t("learning.stats.intro")}</p>
+      <div id="lp-stats"></div>
+    </Panel>
+  </main>
+
+  <style is:global>
+    .lp-page,
+    .lp-detail,
+    .lp-task {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s-4);
+    }
+    .lp-detail {
+      gap: var(--s-3);
+    }
+    .lp-grid {
+      display: grid;
+      grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr);
+      gap: var(--s-4);
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .lp-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    .lp-actions {
+      display: flex;
+      gap: var(--s-2);
+    }
+    .lp-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: var(--s-4);
+    }
+  </style>
+
+  <script>
+    import { requireAuth, sessionInfo } from "../lib/auth";
+    import { api, ApiError } from "../lib/api";
+    import { roleWithin } from "../lib/api-keys";
+    import {
+      $,
+      bindItemList,
+      buttonHTML,
+      codeBlockHTML,
+      confirmDialog,
+      emptyStateHTML,
+      esc,
+      fieldHTML,
+      makeToast,
+      setCount,
+      setSegmentedValue,
+      textareaHTML,
+    } from "../lib/ui";
+    import {
+      applies,
+      changeHTML,
+      pct,
+      proposalRowsHTML,
+      ratesHTML,
+      reviewsHTML,
+      signalLabel,
+      signalsHTML,
+      statusLabel,
+      targetLabel,
+      targetText,
+      usd,
+      warningsHTML,
+      type LearningSettings,
+      type Proposal,
+      type ProposalStatus,
+      type Review,
+      type Signal,
+      type Stats,
+    } from "../lib/learning";
+    import { fmtDate } from "../lib/time";
+    import { t } from "../i18n";
+    import { heldForm } from "../lib/held-form";
+    import { confirmDiscard, guardUnsaved } from "../lib/leave-guard";
+    import { onePlace, paintLoadFailure, paintLoading } from "../lib/one-place";
+    import { onPage } from "../lib/page";
+    import { logFootHTML } from "../lib/ui/log";
+
+    onPage("/learning", (signal) => {
+      requireAuth();
+      const toast = makeToast();
+      const list = $("lp-list");
+      const detail = $("lp-detail");
+      let status: ProposalStatus = "pending";
+      let proposals: Proposal[] = [];
+      let current: string | undefined;
+      let canDecide = false;
+      let projects = new Map<string, string>();
+      let stages = new Map<string, string>();
+      const listPlace = onePlace(signal);
+      const statsPlace = onePlace(signal);
+      const taskPlace = onePlace(signal);
+      const draft = heldForm(["lp-text"]);
+      guardUnsaved(() => draft.changed(), signal);
+
+      const errText = (e: unknown) => (e instanceof ApiError ? e.message : String(e));
+
+      const PROPOSALS_MAX = 200;
+      function renderList() {
+        list.innerHTML = proposalRowsHTML(proposals, projects, current);
+        const cut = proposals.length >= PROPOSALS_MAX ? proposals.length : undefined;
+        $("lp-cut").innerHTML = logFootHTML({ cut });
+      }
+
+      function renderDetail() {
+        const p = proposals.find((x) => x.id === current);
+        if (!p) {
+          detail.innerHTML = emptyStateHTML({
+            size: "inline",
+            icon: "skills",
+            title: t("learning.detail.pick"),
+          });
+          return;
+        }
+        const pending = p.status === "pending" && canDecide;
+        const editable = pending && applies(p) && p.operation !== "delete";
+        const text = editable
+          ? fieldHTML({
+              label: t("learning.detail.text"),
+              for: "lp-text",
+              control: textareaHTML({
+                value: p.new_text,
+                mono: true,
+                attrs: { id: "lp-text", rows: 8, spellcheck: "false" },
+              }),
+            })
+          : p.operation === "delete"
+            ? ""
+            : codeBlockHTML({ text: p.new_text, multiline: true });
+        const decided =
+          p.status === "pending"
+            ? ""
+            : `<p class="muted">${esc(
+                t("learning.detail.decided", {
+                  status: statusLabel(p.status),
+                  by: p.decided_by ?? "",
+                  at: p.decided_at ? fmtDate(p.decided_at) : "",
+                }),
+              )}${p.reason ? ` · ${esc(p.reason)}` : ""}</p>`;
+        const recurred =
+          p.recurred === undefined
+            ? ""
+            : `<p class="muted">${esc(
+                p.recurred
+                  ? t("learning.detail.recurred", { count: p.recurred })
+                  : t("learning.detail.recurred_none"),
+              )}</p>`;
+        const manual =
+          pending && !applies(p) ? `<p class="muted">${esc(t("learning.detail.manual"))}</p>` : "";
+        const actions = pending
+          ? `<div class="lp-actions">` +
+            buttonHTML({
+              label: applies(p)
+                ? t("learning.detail.approve")
+                : t("learning.detail.approve_manual"),
+              variant: "primary",
+              icon: "check",
+              id: "lp-approve",
+            }) +
+            buttonHTML({ label: t("learning.detail.reject"), icon: "x", id: "lp-reject" }) +
+            `</div>`
+          : "";
+        detail.innerHTML =
+          `<h3>${esc(p.title)}</h3>` +
+          `<p class="muted">${esc(targetText(p, projects))} · ${esc(targetLabel(p.target_type))} · ${esc(
+            t("learning.detail.tasks", { count: p.task_ids.length }),
+          )}</p>` +
+          warningsHTML(p) +
+          (p.description ? `<p>${esc(p.description)}</p>` : "") +
+          changeHTML(p) +
+          text +
+          manual +
+          `<h4 class="sub-head">${esc(t("learning.detail.why"))}</h4><p>${esc(p.rationale)}</p>` +
+          `${signalsHTML(p.id, p.signals, t("learning.detail.evidence"), stages)}` +
+          decided +
+          recurred +
+          actions;
+        draft.settle();
+        detail.querySelector("#lp-approve")?.addEventListener("click", () => void approve(p));
+        detail.querySelector("#lp-reject")?.addEventListener("click", () => void reject(p));
+      }
+
+      async function approve(p: Proposal) {
+        const edited = (detail.querySelector<HTMLTextAreaElement>("#lp-text")?.value ?? "").trim();
+        const body = edited && edited !== p.new_text.trim() ? { text: edited } : {};
+        try {
+          const res = await api.post<Proposal | { status: string }>(
+            `/learning/proposals/${encodeURIComponent(p.id)}/approve`,
+            body,
+          );
+          if ("status" in res && res.status === "awaiting_confirmation") {
+            toast(t("learning.toasts.held"), "info");
+            return;
+          }
+          toast(applies(p) ? t("learning.toasts.applied") : t("learning.toasts.approved"), "ok");
+        } catch (e) {
+          toast(errText(e), "err", 6000);
+          return;
+        }
+        if (current === p.id) draft.settle();
+        await load();
+      }
+
+      async function reject(p: Proposal) {
+        const res = await confirmDialog({
+          title: t("learning.reject.title"),
+          message: t("learning.reject.body"),
+          confirmLabel: t("learning.detail.reject"),
+          danger: true,
+          bodyHTML: fieldHTML({
+            label: t("learning.reject.reason"),
+            for: "lp-reason",
+            control: textareaHTML({
+              attrs: { id: "lp-reason", name: "reason", maxlength: 500, rows: 3, required: true },
+            }),
+          }),
+          action: (values) =>
+            api.post(`/learning/proposals/${encodeURIComponent(p.id)}/reject`, {
+              reason: typeof values.reason === "string" ? values.reason : "",
+            }),
+        });
+        if (!res.ok) return;
+        toast(t("learning.toasts.rejected"), "ok");
+        if (current === p.id) draft.settle();
+        await load();
+      }
+
+      async function loadStats() {
+        const host = $("lp-stats");
+        await statsPlace.open({
+          load: (s) => api.get<Stats>("/learning/stats", { signal: s }),
+          loading: () => {
+            if (!host.hasChildNodes()) paintLoading(host);
+          },
+          show: (st) => {
+            const byTarget = t("learning.stats.by_target");
+            const bySignal = t("learning.stats.by_signal");
+            host.innerHTML =
+              `<div class="lp-stats"><section><h3 class="sub-head">${esc(byTarget)}</h3>` +
+              ratesHTML(st.by_target, {
+                label: byTarget,
+                first: t("learning.stats.col.where"),
+                name: targetLabel,
+              }) +
+              `</section><section><h3 class="sub-head">${esc(bySignal)}</h3>` +
+              ratesHTML(st.by_signal, {
+                label: bySignal,
+                first: t("learning.stats.col.signal"),
+                name: signalLabel,
+              }) +
+              `</section></div>` +
+              (st.team_conventions
+                ? `<p class="muted">${esc(t("learning.stats.conventions", { count: st.team_conventions }))}</p>`
+                : "");
+            $("lp-stat-acceptance").textContent = st.decided
+              ? t("learning.stats.acceptance", { pct: pct(st.acceptance), count: st.decided })
+              : "";
+            $("lp-stat-cost").textContent = t("learning.stats.month_cost", {
+              cost: usd(st.month_cost_usd),
+            });
+          },
+          failed: (error, retry) =>
+            paintLoadFailure(host, { title: t("learning.errors.stats_failed"), error, retry }),
+        });
+      }
+
+      async function load({ fresh = false } = {}) {
+        const wanted = status;
+        await listPlace.open({
+          load: (s) =>
+            api.get<{ proposals: Proposal[]; pending: number }>(
+              `/learning/proposals?status=${wanted}&limit=${PROPOSALS_MAX}`,
+              { signal: s },
+            ),
+          loading: () => {
+            if (!fresh) return;
+            detail.replaceChildren();
+            $("lp-cut").replaceChildren();
+            paintLoading(list);
+          },
+          show: (res) => {
+            proposals = res.proposals;
+            setCount($("lp-stat-pending"), res.pending, {
+              pill: true,
+              label: t("learning.stats.pending"),
+            });
+            if (!proposals.some((p) => p.id === current)) current = proposals[0]?.id;
+            renderList();
+            renderDetail();
+            void loadStats();
+          },
+          failed: (error, retry) => {
+            detail.replaceChildren();
+            $("lp-cut").replaceChildren();
+            paintLoadFailure(list, { title: t("learning.errors.proposals_failed"), error, retry });
+          },
+        });
+      }
+
+      async function loadTask(taskID: string) {
+        const host = $("lp-task-body");
+        $("lp-task-panel").hidden = false;
+        await taskPlace.open({
+          load: (s) =>
+            api.get<{ signals: Signal[]; reviews: Review[]; score: number }>(
+              `/learning/signals?task_id=${encodeURIComponent(taskID)}`,
+              { signal: s },
+            ),
+          loading: () => paintLoading(host),
+          show: (res) => {
+            const lede = t("learning.task.lede", { task: taskID, score: res.score });
+            host.innerHTML =
+              `<p class="panel-lede">${esc(lede)}</p>` +
+              signalsHTML(`task:${taskID}`, res.signals, t("learning.task.signals"), stages) +
+              reviewsHTML(taskID, res.reviews, t("learning.task.reviews"));
+          },
+          failed: (error, retry) =>
+            paintLoadFailure(host, { title: t("learning.errors.task_failed"), error, retry }),
+        });
+      }
+
+      const mayDrop = async () => !draft.changed() || (await confirmDiscard());
+
+      bindItemList(list, {
+        onPick: (row) => {
+          const picked = row.dataset.proposal;
+          if (picked === current) return;
+          void mayDrop().then((ok) => {
+            if (ok) current = picked;
+            renderList();
+            if (ok) renderDetail();
+          });
+        },
+      });
+      const statusPicker = $("lp-status-picker");
+      statusPicker.querySelectorAll<HTMLInputElement>("input").forEach((el) =>
+        el.addEventListener(
+          "change",
+          () => {
+            void mayDrop().then((ok) => {
+              if (!ok) {
+                setSegmentedValue(statusPicker, status);
+                return;
+              }
+              status = el.value as ProposalStatus;
+              current = undefined;
+              void load({ fresh: true });
+            });
+          },
+          { signal },
+        ),
+      );
+
+      void (async () => {
+        const [me, settings, projs, cols] = await Promise.all([
+          sessionInfo(),
+          api.get<{ settings: LearningSettings }>("/learning/settings").catch(() => null),
+          api.get<Array<{ id: string; name: string }>>("/projects").catch(() => []),
+          api.get<Array<{ id: string; label: string }>>("/stages").catch(() => []),
+        ]);
+        if (signal.aborted) return;
+        canDecide = roleWithin("admin", me?.role);
+        projects = new Map(projs.map((p) => [p.id, p.name]));
+        stages = new Map(cols.map((c) => [c.id, c.label || c.id]));
+        $("lp-off").hidden = settings?.settings.enabled !== false;
+        const taskID = new URLSearchParams(location.search).get("task");
+        if (taskID) void loadTask(taskID);
+        await load({ fresh: true });
+      })();
+    });
+  </script>
+</Layout>

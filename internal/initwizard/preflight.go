@@ -70,8 +70,6 @@ func composeVersion(ctx context.Context) string {
 	return strings.TrimSpace(string(out))
 }
 
-// macOS lets a listener bind 127.0.0.1:N while another holds *:N, so a successful Listen alone
-// reports a busy port as free; a connection that goes through settles it first.
 func portFree(ctx context.Context, port int) bool {
 	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 	d := net.Dialer{Timeout: 300 * time.Millisecond}

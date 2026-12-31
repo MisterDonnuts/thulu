@@ -14,9 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/netguard"
 )
 
-// With OCTOPUS_SAAS_MODE=1, daemon git calls refuse remotes resolving to private or own addresses,
-// pin curl to the checked addresses and disable redirects. Self-hosted installs skip this: GHES
-// often sits on a private range.
 const (
 	envSaaSMode               = "OCTOPUS_SAAS_MODE"
 	envGitAllowedPrivateHosts = "OCTOPUS_GIT_ALLOWED_PRIVATE_HOSTS"
@@ -103,8 +100,6 @@ func remoteTarget(raw string) (gitRemoteTarget, bool) {
 		}
 		return gitRemoteTarget{}, false
 	}
-	// git reads `[host]:path` (IPv6 literals included) as scp-like ssh; scpLike would split it
-	// wrongly, so it is left unreadable and refused.
 	if m := scpLike.FindStringSubmatch(raw); m != nil && !strings.HasPrefix(raw, "/") && !strings.Contains(m[2], "[") {
 		return gitRemoteTarget{host: m[2]}, true
 	}
@@ -134,8 +129,6 @@ func (g localGitExec) gitEgressArgs(dir string, args []string) ([]string, error)
 	return pins, nil
 }
 
-// Every daemon call must put the remote right after `--`; a network command without one is refused
-// since its destination cannot be checked.
 func networkRemote(args []string) (remote string, network bool, err error) {
 	sub := 0
 	for sub < len(args) && args[sub] == "-c" {
@@ -152,8 +145,6 @@ func networkRemote(args []string) (remote string, network bool, err error) {
 }
 
 func (g localGitExec) remoteURLs(dir, remote string) ([]string, error) {
-	// A remote name never holds a colon; with one it is a URL or scp-like address, checked as
-	// given.
 	if _, ok := remoteTarget(remote); ok || strings.HasPrefix(remote, "/") || strings.Contains(remote, ":") {
 		return []string{remote}, nil
 	}
@@ -176,8 +167,6 @@ func localRemote(raw string) bool {
 	return strings.HasPrefix(raw, "/") || strings.HasPrefix(strings.ToLower(raw), "file://")
 }
 
-// A remote that is neither a readable URL nor a local path is refused: git or curl could parse it
-// differently (`https://a\@b/`, `[fd00::1]:repo`) and reach an unchecked host.
 func checkRemoteURL(raw string) ([]string, error) {
 	t, ok := remoteTarget(raw)
 	if !ok {

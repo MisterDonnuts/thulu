@@ -199,3 +199,16 @@ describe("buttonEl", () => {
     expect(save.textContent).toBe("Save");
   });
 });
+
+describe("a button that drops a panel", () => {
+  it("ends in a caret and fills its box", () => {
+    const html = buttonHTML({ label: "Files", drop: true, attrs: { "aria-expanded": "false" } });
+    expect(html).toContain('class="btn btn-drop"');
+    expect(html).toMatch(/btn-caret[^>]*>.*<\/svg><\/button>$/);
+  });
+
+  it("refuses a glyph alone and a link", () => {
+    expect(() => buttonClasses({ drop: true, iconOnly: true })).toThrow(/only a text button/);
+    expect(() => buttonClasses({ drop: true, variant: "link" })).toThrow(/only a text button/);
+  });
+});

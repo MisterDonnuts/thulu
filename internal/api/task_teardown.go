@@ -24,12 +24,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/usage"
 )
 
-// Containers and files are best-effort; database steps abort and the task row goes last, so a
-// failed teardown can be retried.
 func (s *Server) teardownTask(ctx context.Context, t *task.Task) error {
 	id := t.ID
 	s.tornDown.Store(id, struct{}{})
-	// First: the agents mount the worktree and sandbox about to go.
 	stopped := s.stopTaskAgents(ctx, t)
 	if t.IsSubtask() {
 		s.reapSubtaskSandbox(ctx, t, stopped)
@@ -56,11 +53,14 @@ func (s *Server) teardownTask(ctx context.Context, t *task.Task) error {
 		}
 		s.removeRunFiles(files)
 	}
-	// Needed beyond removeRunFiles: a run that died before reporting usage has no session row, but
-	// its dir exists.
 	s.removeTaskRunOutputs(id)
 	logx.Warn(task.RemoveTaskSessions(s.sessionsRoot(), t.SandboxRootID(), id),
 		"api.sessions.log.remove_task_sessions", "task", id)
+	if s.learning != nil {
+		if err := s.learning.Store.DeleteTask(ctx, id); err != nil {
+			return apperr.Wrap(err, "api.tasks.errors.delete_learning_failed", "task", id)
+		}
+	}
 	if s.authStore != nil {
 		if _, err := s.authStore.DeleteTaskRunKeys(ctx, id); err != nil {
 			return apperr.Wrap(err, "api.tasks.errors.delete_run_keys_failed", "task", id)
@@ -98,9 +98,6 @@ type subtaskReaper interface {
 	ReapRun(ctx context.Context, ownerID, instanceID string) error
 }
 
-// The exit callback of a run stopped here finds the task row gone and reaps nothing, and the
-// janitor never knew the parent. The instance marker also finds runs whose execs do not carry the
-// task.
 func (s *Server) reapSubtaskSandbox(ctx context.Context, t *task.Task, instances []string) {
 	if s.sandbox.mgr == nil {
 		return
@@ -120,7 +117,6 @@ type taskPodDeleter interface {
 	DeleteTaskPods(ctx context.Context, workspaceID, taskID string, stop func(kubeapi.RunningPod) bool) (int, error)
 }
 
-// The label is a sanitized id, so a pod whose instance names another task is left alone.
 func removeTaskPods(ctx context.Context, k taskPodDeleter, t *task.Task, markStopped func(runID, instance string)) int {
 	n, err := k.DeleteTaskPods(ctx, t.WorkspaceID, t.ID, func(p kubeapi.RunningPod) bool {
 		if owner, ok := task.InstanceTaskID(p.InstanceID); ok && owner != t.ID {
@@ -177,8 +173,6 @@ func (s *Server) destroySandbox(ctx context.Context, ownerID string) error {
 	return nil
 }
 
-// Paths come from the database, so each is confined before removal: logs under <data>/logs, output
-// dirs a direct child of runsDir or of a runs/ dir under agentsDir.
 func (s *Server) removeRunFiles(files []usage.RunFiles) {
 	logsDir := ""
 	if s.usageStore != nil && s.usageStore.DataDir() != "" {

@@ -1,9 +1,6 @@
-// badgeHTML() and dotHTML() must write the same markup as Badge.astro and Dot.astro.
-
 import { attrsHTML, esc, type Attrs } from "./dom";
 import { icoSvg } from "./icon";
 
-// "accent" is the violet special family; "primary" is the app's blue --accent.
 export type BadgeTone =
   "neutral" | "ok" | "warn" | "danger" | "muted" | "accent" | "primary" | "info";
 
@@ -144,7 +141,6 @@ export function badgeHTML(
   return `<span${attrsHTML(own)}${attrsHTML(opts.attrs)}>${badgeGlyph(opts)}${esc(label)}</span>`;
 }
 
-// Rewrites the whole class list: placement classes must be passed in opts.cls.
 export function setBadge(
   el: HTMLElement,
   label: string,

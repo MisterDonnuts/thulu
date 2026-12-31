@@ -23,8 +23,6 @@ const dockerSocketPath = "/var/run/docker.sock"
 
 const runsTarget = "/workspace/runs"
 
-// Must match the agent's uid in every image. Tar entries default to uid 0, and the entrypoint's
-// first write to /workspace/runs then fails with EACCES.
 const agentUID = 1000
 
 type copyIn struct {
@@ -207,7 +205,6 @@ func writeTarEntry(tw *tar.Writer, path string, fi os.FileInfo, name string) err
 	return err
 }
 
-// Bounds a hostile agent's decompression bomb.
 const maxCopyOutFile = 256 << 20
 
 func RetrieveOutputs(ctx context.Context, docker *client.Client, containerID, containerPath, dst string) error {
@@ -247,8 +244,6 @@ func untarStripRoot(r io.Reader, dst, root string) error {
 	}
 }
 
-// The agent that wrote this tar is untrusted: extraction must go through safepath so "../" entries
-// cannot escape dst.
 func extractTarEntry(tr *tar.Reader, hdr *tar.Header, dst, rel string) error {
 	switch hdr.Typeflag {
 	case tar.TypeDir:

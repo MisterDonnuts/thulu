@@ -14,9 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Applying and resolving threads are people's calls: runKeyMayProceed keeps agent runs off these
-// routes.
-
 func applyThreadMessage(ctx context.Context, th task.Thread, note string) string {
 	return threadMessage(ctx, "api.threads.prompts.apply_intro", th, note)
 }
@@ -100,8 +97,6 @@ func (s *Server) sendThread(r *http.Request, t *task.Task, th task.Thread, autho
 	return res, nil
 }
 
-// The web hides "Send to" while this note is the thread's last word. Keep in step with
-// web/src/lib/threads.ts.
 const threadAppliedKey = "api.threads.comments.applied"
 
 func (s *Server) handleResolveThread(w http.ResponseWriter, r *http.Request) {
@@ -146,7 +141,6 @@ func (s *Server) handleResolveThread(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, th.Root)
 }
 
-// Checked before the reply posts, so a refused resume leaves no reply behind.
 func (s *Server) mayResumeFromReply(w http.ResponseWriter, r *http.Request, t *task.Task, src task.Source, parentID string) bool {
 	if parentID == "" {
 		writeErrKey(w, r, http.StatusBadRequest, "api.threads.errors.resume_needs_thread")
@@ -163,8 +157,6 @@ func (s *Server) mayResumeFromReply(w http.ResponseWriter, r *http.Request, t *t
 	return s.threadAgentReachable(w, r, t)
 }
 
-// The reply already posted, so a failed hand-off still answers 201. The thread's agent gets the
-// reply in its session, so only other agents the reply names launch.
 func (s *Server) resumeFromReply(w http.ResponseWriter, r *http.Request, t *task.Task, c *task.Comment, author auth.Author) {
 	ctx := context.WithoutCancel(r.Context())
 	type reply struct {

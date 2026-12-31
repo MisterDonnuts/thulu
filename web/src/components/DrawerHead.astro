@@ -1,20 +1,29 @@
 ---
-// Markup must match drawerHeadHTML() in lib/ui/drawer.ts.
 import Button from "./Button.astro";
-import { drawerCloseButton } from "../lib/ui/drawer";
+import { drawerCloseButton, drawerTitleAttrs } from "../lib/ui/drawer";
 
 interface Props {
   title: string;
   titleId: string;
+  titleAction?: boolean;
+  titlePlaceholder?: string;
   titleAttrs?: Record<string, unknown>;
   sub?: string;
   subId?: string;
   closable?: boolean;
 }
-const { title, titleId, titleAttrs, sub, subId, closable = true } = Astro.props;
+const {
+  title,
+  titleId,
+  titleAction = false,
+  titlePlaceholder,
+  titleAttrs,
+  sub,
+  subId,
+  closable = true,
+} = Astro.props;
 const closeBtn = drawerCloseButton();
 
-// A forwarded slot counts as present even when empty; count it only if it renders something.
 const filled = async (name: string) =>
   Astro.slots.has(name) && (await Astro.slots.render(name)).trim() !== "";
 const hasLead = await filled("lead");
@@ -41,7 +50,22 @@ const hasSub = hasSubSlot || sub !== undefined;
           </div>
         )
       }
-      <h2 class="drawer-title" id={titleId} {...titleAttrs}>{title}</h2>
+      {
+        titleAction ? (
+          <h2 class="drawer-title">
+            <button type="button" class="drawer-title-action" id={titleId} {...titleAttrs}>
+              {title}
+            </button>
+          </h2>
+        ) : (
+          <h2
+            {...drawerTitleAttrs(titlePlaceholder)}
+            id={titleId}
+            {...titleAttrs}
+            set:text={title}
+          />
+        )
+      }
       {
         hasSub && (
           <p class="drawer-sub" id={subId}>

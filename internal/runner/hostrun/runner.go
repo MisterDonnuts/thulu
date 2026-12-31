@@ -38,6 +38,7 @@ type Runner struct {
 	adm                  admission
 	diskp                diskProbe
 	pushInv              chan struct{}
+	engUpd               engineUpdates
 	worktreesUnsupported bool
 }
 
@@ -205,7 +206,6 @@ func (r *Runner) claimLoop(ctx, jobCtx context.Context, wg *sync.WaitGroup, p cl
 			continue
 		}
 		j := r.newJob(resp)
-		// Register before any process of the job exists: the janitor kills processes of jobs not running.
 		r.addJob(j)
 		wg.Add(1)
 		go func() {

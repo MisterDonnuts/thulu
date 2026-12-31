@@ -4,7 +4,8 @@
     "email": "Correo",
     "name": "Nombre",
     "workspace": "Espacio de trabajo",
-    "signed_out": "No iniciaste sesión: entrá para administrar tu cuenta."
+    "signed_out": "No iniciaste sesión: entrá para administrar tu cuenta.",
+    "load_failed": "No se pudo leer tu perfil."
   },
   "sessions": {
     "title": "Sesiones activas",
@@ -17,7 +18,8 @@
     "sign_out_failed": "No se pudo cerrar la sesión",
     "signed_out_state": "No iniciaste sesión: entrá para administrar tus sesiones.",
     "revoked_all": "Se cerró la sesión en los demás dispositivos",
-    "revoke_all_failed": "No se pudo cerrar la sesión en los demás dispositivos"
+    "revoke_all_failed": "No se pudo cerrar la sesión en los demás dispositivos",
+    "load_failed": "No se pudieron leer tus sesiones."
   },
   "identity": {
     "signed_in": "Iniciaste sesión como {email}.",

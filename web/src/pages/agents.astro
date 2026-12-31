@@ -8,13 +8,16 @@ import Drawer from "../components/Drawer.astro";
 import EmptyRow from "../components/EmptyRow.astro";
 import EmptyState from "../components/EmptyState.astro";
 import Field from "../components/Field.astro";
+import Input from "../components/Input.astro";
 import Kbd from "../components/Kbd.astro";
 import KbdHelp from "../components/KbdHelp.astro";
 import Modal from "../components/Modal.astro";
 import PageHead from "../components/PageHead.astro";
 import SearchInput from "../components/SearchInput.astro";
-import Workshop from "../components/Workshop.astro";
+import Select from "../components/Select.astro";
+import Workshop from "../features/Workshop.astro";
 import { t } from "../i18n";
+import "../styles/tests/crew.css";
 import { MOD_KEY } from "../lib/shortcuts";
 
 const SPLIT = "\u0000";
@@ -31,7 +34,9 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           title={t("workshop.export_all_agents_hint")}
           hidden>{t("workshop.export_all_agents")}</Button
         >
-        <!-- Must match UPDATES_COUNT in lib/workshop.ts, which repaints it. -->
+        <Button id="cat-btn" icon="folder" title={t("agents.categories.button_hint")}
+          >{t("agents.categories.button")}</Button
+        >
         <Button id="workshop-btn" icon="box"
           >{t("workshop.open")}<Count
             id="workshop-updates"
@@ -88,7 +93,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           for="m-name"
           errorId="m-name-msg"
         >
-          <input
+          <Input
             id="m-name"
             placeholder={t("agents.modal.name_placeholder")}
             autocomplete="off"
@@ -98,15 +103,26 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         <div>
           <Check id="m-clone" label={t("agents.modal.clone")} hint={t("agents.modal.clone_hint")} />
           <div class="check-nested m-tpl-wrap" id="m-tpl-wrap" hidden>
-            <select id="m-tpl" aria-labelledby="m-clone-label"></select>
+            <Select id="m-tpl" aria-labelledby="m-clone-label" />
           </div>
         </div>
+        <Check
+          id="m-assistant"
+          label={t("agents.modal.assistant")}
+          hint={t("agents.modal.assistant_hint")}
+          errorId="m-assistant-msg"
+        />
+        <Check
+          id="m-tester"
+          label={t("agents.modal.tester")}
+          hint={t("agents.modal.tester_hint")}
+        />
         <Field
           label={t("agents.labels.description")}
           hint={t("agents.modal.description_hint")}
           for="m-desc"
         >
-          <input id="m-desc" placeholder={t("agents.modal.description_placeholder")} />
+          <Input id="m-desc" placeholder={t("agents.modal.description_placeholder")} />
         </Field>
         <Field
           id="m-stages-wrap"
@@ -150,19 +166,47 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
   </main>
 
   <style is:global>
+    .ed-cat-name {
+      max-width: 16ch;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cat-manage-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-2);
+      margin-block-end: var(--s-4);
+    }
+    .cat-manage-row {
+      display: flex;
+      align-items: center;
+      gap: var(--s-2);
+    }
+    .cat-manage-row input {
+      flex: 1;
+      min-width: 0;
+    }
+    .cat-manage-count {
+      flex: none;
+      min-width: 9ch;
+      text-align: end;
+    }
+    .cat-manage-add {
+      display: flex;
+      align-items: flex-end;
+      gap: var(--s-2);
+    }
+    .cat-manage-add .field {
+      flex: 1;
+    }
+
     .foot-hint {
       display: inline-flex;
       align-items: center;
       gap: var(--s-1);
     }
 
-    .ed-check {
-      padding: var(--s-2) var(--s-5);
-      border-bottom: 1px solid var(--line);
-    }
-    .ed-check:empty {
-      display: none;
-    }
     #ed-tabs {
       flex-shrink: 0;
     }
@@ -183,14 +227,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       }
     }
 
-    .settings {
-      padding: var(--s-5) var(--s-6);
+    .agent-pane {
       max-width: 720px;
-    }
-    @media (max-width: 760px) {
-      .settings {
-        padding: var(--s-4);
-      }
     }
     .settings-form {
       display: flex;
@@ -215,9 +253,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
       gap: var(--s-3);
     }
-    .llm-eff-label {
-      color: var(--fg-3);
-    }
     .m-tpl-wrap {
       margin-top: var(--s-2);
     }
@@ -226,17 +261,11 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       flex-direction: column;
       gap: var(--s-2);
     }
-    .m-stages-sub {
-      font-size: var(--t-xs);
-      color: var(--fg-2);
-    }
     .stages-groups {
       display: flex;
       flex-direction: column;
     }
     .stages-sub {
-      font-size: var(--t-xs);
-      color: var(--fg-3);
       margin: var(--s-3) 0 var(--s-1);
     }
     .stages-sub:first-of-type {
@@ -257,7 +286,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
     .stage-row .stage-turns {
       width: 80px;
     }
-    /* Hidden rather than removed so the saved values survive switching engines back. */
     .stages-list.no-turn-budget .stage-turns {
       display: none;
     }
@@ -302,6 +330,16 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       flex-direction: column;
       gap: var(--s-3);
     }
+    .tester-needs {
+      display: grid;
+      gap: var(--s-2);
+      margin-block: var(--s-3);
+    }
+    .tester-need {
+      display: flex;
+      align-items: center;
+      gap: var(--s-3);
+    }
     .topt-worker {
       display: grid;
       grid-template-columns: minmax(160px, 1fr) minmax(140px, 1fr);
@@ -313,21 +351,11 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         grid-template-columns: minmax(0, 1fr);
       }
     }
-    .settings > .panel-sm,
     .mcp-servers > .panel-sm + .panel-sm {
       margin-top: var(--s-2);
     }
-    .sys-skills-title {
-      font-size: var(--t-xs);
-      color: var(--fg-3);
-      margin-bottom: var(--s-2);
-      font-family: var(--font-mono);
-      font-weight: 500;
-    }
     .sys-skills {
       margin-top: var(--s-3);
-      padding-top: var(--s-3);
-      border-top: 1px dashed var(--line);
     }
     .sys-skills > .check-group {
       margin-top: var(--s-3);
@@ -339,38 +367,10 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       margin: var(--s-2) 0 0;
     }
 
-    .mcp-server-name {
-      font-size: var(--t-sm);
-      font-weight: 600;
-      color: var(--fg);
-      font-family: var(--font-mono);
-    }
-    .mcp-server-desc {
-      font-size: var(--t-xs);
-      color: var(--fg-4);
-    }
-    .mcp-tools-count {
-      padding-left: var(--s-2);
-      border-left: 1px solid var(--line);
-    }
-    .mcp-default-unknown {
-      cursor: help;
-    }
-    .mcp-tools-none {
-      font-size: var(--t-xs);
-      color: var(--fg-4);
-      font-style: italic;
-      cursor: help;
-    }
-
     .mcp-drawer-list {
       display: flex;
       flex-direction: column;
       gap: var(--s-1);
-    }
-    .mcp-drawer-tool-name {
-      font-family: var(--font-mono);
-      font-size: var(--t-sm);
     }
     .mcp-drawer-group {
       margin-top: var(--s-3);
@@ -382,48 +382,34 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       margin-bottom: var(--s-1);
     }
 
-    .pane-header {
-      padding: var(--s-5) var(--s-6) var(--s-3);
-      border-bottom: 1px solid var(--line);
+    .pane-intro > .panel-lede {
+      margin: var(--s-1) 0 0;
     }
-    .pane-header .sec-head {
-      margin-bottom: var(--s-1);
-    }
-    .pane-header .panel-lede {
-      margin-bottom: 0;
-    }
-
-    .prompts-pane {
-      padding: var(--s-5) var(--s-6);
-      overflow-y: auto;
-    }
-    .pp-set + .pp-set {
-      margin-top: var(--s-8);
-    }
-    .pp-set > .sec-head {
-      margin-bottom: var(--s-1);
-    }
-    .prompts-pane .pp-intro {
-      color: var(--fg-3);
-      font-size: var(--t-sm);
-      line-height: var(--lh-loose);
+    .pp-set {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s-3);
       margin-bottom: var(--s-5);
     }
-    .prompts-pane .pp-section {
-      margin-top: var(--s-5);
-      font-size: var(--t-xs);
-      color: var(--fg-3);
-      margin-bottom: var(--s-3);
-      font-weight: 500;
+
+    .as-limits {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: var(--s-3);
     }
-    .hint {
-      color: var(--fg-3);
-      font-size: var(--t-xs);
+    .as-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-2);
+    }
+    .as-wakeup {
+      display: grid;
+      gap: var(--s-3);
     }
   </style>
 
   <script>
-    import { api } from "../lib/api";
+    import { api, ApiError } from "../lib/api";
     import { requireAuth, sessionInfo } from "../lib/auth";
     import {
       $,
@@ -431,37 +417,55 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       badgeHTML,
       bindDrawer,
       bindItemList,
+      bindMenu,
       bindTabs,
       buttonHTML,
       calloutHTML,
       catalogItemHTML,
+      catalogPaneClasses,
+      catalogPaneHTML,
       checkGroupHTML,
       checkHTML,
       confirmDialog,
       countHTML,
+      dateInputHTML,
+      dateInputsValid,
       emptyRowHTML,
       emptyStateHTML,
       entityHeadHTML,
       esc,
+      factsHTML,
       fieldHTML,
       fileRowHTML,
       groupHeadHTML,
+      inputHTML,
       kbdHTML,
+      listRowsHTML,
+      logHTML,
       makeToast,
       mdEditorHTML,
+      menuHTML,
+      menuItemsHTML,
+      noteHTML,
+      optionsHTML,
       panelHTML,
+      readDateInput,
       saveFootHTML,
       sectionHeadHTML,
       segmentedHTML,
-      stepListHTML,
+      selectHTML,
       setCount,
       setFieldError,
       setFieldWarning,
       setSaveState,
+      stepListHTML,
       tabPanelAttrs,
       tabsHTML,
+      textareaHTML,
       type ButtonOptions,
       type CalloutTone,
+      type SelectChoice,
+      type SelectOption,
       type StepAction,
       type StepItem,
       type TabItem,
@@ -480,9 +484,28 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       workshopUpdates,
     } from "../lib/workshop";
     import { matchesQuery } from "../lib/filter";
+    import {
+      NO_CATEGORIES,
+      categoriesOf,
+      categoryOf,
+      groupAgents,
+      loadFolded,
+      saveFolded,
+      type AgentCategories,
+    } from "../lib/agent-categories";
+    import {
+      categoryHeadHTML,
+      categoryMenuEntries,
+      errorText,
+      fileAgent,
+      mountCategoryManager,
+    } from "../lib/agent-categories-ui";
     import { bindModal, escapeCloses } from "../lib/modal";
     import { initKeyboard } from "../lib/keyboard";
+    import { confirmDiscard, guardUnsaved } from "../lib/leave-guard";
+    import { heldForm, repaintForms } from "../lib/held-form";
     import { wireMdEditor } from "../lib/mdeditor";
+    import { asError, onePlace, paintLoadFailure, paintLoading } from "../lib/one-place";
     import type { BoardsResponse, Stage } from "../lib/stages";
     import {
       boardProjects,
@@ -543,11 +566,11 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
     import { renderHistory } from "../lib/revisions";
     import {
       canEnforce,
-      engineOptionsHTML,
+      engineOptions as workerOptions,
       engineWarning,
       firstAvailableEngine,
       modeNote,
-      modeOptionsHTML,
+      modeOptions,
       normalizeAgentOptimizer,
       optimizerPayload,
       optimizerProblem,
@@ -556,10 +579,42 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       type OptimizerLevel,
       type OptimizerWorker,
     } from "../lib/token-optimizer";
+    import { mountTester, normalizeTester, type AgentTester } from "../lib/agent-tester";
+    import { loadExecutors, type ExecutorChoices } from "../lib/tests-new-case/crew";
     import { agentLink, deepLinkAgent, parseAgentLink } from "../lib/agent-link";
+    import {
+      quietHours,
+      type AssistantGoal,
+      ASSISTANT_BUSY_CODE,
+      ASSISTANT_EXISTS_CODE,
+      DEFAULT_ANSWERS_PER_TASK,
+      DEFAULT_MSGS_PER_HOUR,
+      DEFAULT_RUNS_PER_DAY,
+      MAX_ANSWERS_PER_TASK,
+      MAX_MSGS_PER_HOUR,
+      MAX_RUNS_PER_DAY,
+      NOTES_MAX,
+      errorCode,
+      goalRow,
+      isAssistant,
+      memberLabel,
+      olderWakes,
+      parseLimit,
+      recipientChoices,
+      settingsBody,
+      wakeEntry,
+      whenText,
+      workspaceAssistant,
+      type AssistantView,
+      type RecipientCandidate,
+    } from "../lib/assistant";
+    import { listMembers } from "../lib/account";
     import { renderDefHistory } from "../lib/agent-def-history";
     import { t } from "../i18n";
-    import { onPage, replaceURL } from "../lib/page";
+    import { keepUnseenGrants, keepUnseenValues, onlyKeys, withSaved } from "../lib/keep-unseen";
+    import { loadState } from "../lib/load-state";
+    import { latest, onPage, pushURL, replaceURL } from "../lib/page";
+    import { onAddressChange } from "../lib/page-address";
 
     onPage("/agents", (signal) => {
       requireAuth();
@@ -575,6 +630,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       interface AgentType {
         name: string;
         type: string;
+        kind?: string;
         engine?: string;
         supported_engines?: string[];
         description?: string;
@@ -588,6 +644,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       }
       interface AgentSettings {
         name: string;
+        kind?: string;
         description: string;
         valid_stages: string[];
         model: string;
@@ -603,20 +660,18 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         auditor_model_by_stage: Record<string, string>;
         auditor_engine_by_stage: Record<string, string>;
         auditor_skills_by_stage: Record<string, string[]>;
-        // "always" or "signals"; a 0 budget means the daemon's default.
         auditor_mode?: string;
         auditor_max_diff_lines?: number;
         auditor_max_diff_files?: number;
         system_skills_off: Record<string, string[]>;
-        // Ignored: it goes stale as soon as an MCP toggle changes; the skills pane derives it from
-        // mcp_by_stage.
         system_skills?: SystemSkillInfo[];
         system_skills_by_stage?: Record<string, SystemSkillRow[]>;
         unknown_stages?: string[];
         token_optimizer?: AgentTokenOptimizer;
+        tester?: AgentTester;
       }
 
-      type TabId = "settings" | "skills" | "mcp" | "prompts";
+      type TabId = "assistant" | "settings" | "skills" | "mcp" | "prompts";
 
       const NAME_PROBLEM_KEYS: Record<Exclude<NameProblem, "">, string> = {
         required: "agents.modal.name_errors.required",
@@ -646,6 +701,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         release: "agents.mcp.group.release",
         boards: "agents.mcp.group.boards",
         decisions: "agents.mcp.group.decisions",
+        assistant: "agents.mcp.group.assistant",
+        catalog: "agents.mcp.group.catalog",
         "": "agents.mcp.group.other",
       };
       const OPTIMIZER_PROBLEM_KEYS: Record<"engine" | "model", string> = {
@@ -658,6 +715,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         release: "agents.mcp.group_hint.release",
         boards: "agents.mcp.group_hint.boards",
         decisions: "agents.mcp.group_hint.decisions",
+        assistant: "agents.mcp.group_hint.assistant",
+        catalog: "agents.mcp.group_hint.catalog",
         other: "agents.mcp.group_hint.other",
       };
 
@@ -688,6 +747,10 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       }
 
       let agents: AgentType[] = [];
+      let categories: AgentCategories = NO_CATEGORIES;
+      let folded = new Set<string>();
+      let workspaceID = "";
+      let categoriesOn = false;
       let stages: Stage[] = [];
       let skills: SkillDef[] = [];
       let tools: ToolDef[] = [];
@@ -696,6 +759,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       let edTabs: TabsHandle | null = null;
       let settings: AgentSettings | null = null;
       let originalSettingsJSON = "";
+      const place = onePlace(signal);
+      const promptPlace = onePlace(signal);
       interface EngineLite {
         name: string;
         label: string;
@@ -716,6 +781,9 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       let bindingTarget = "";
       let llmMode: "profile" | "custom" = "profile";
       let optimizerWorkers: OptimizerWorker[] | null = null;
+      let testerChoices: { agent: string; list: ExecutorChoices } | null = null;
+      let testerField: AbortController | null = null;
+      let repaintTester: () => void = () => undefined;
 
       function modelsForEngine(name: string): string[] {
         return engines.find((x) => x.name === name)?.models ?? [];
@@ -726,8 +794,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       function engineOf(name: string): EngineLite | undefined {
         return engines.find((e) => e.name === name);
       }
-      // Mirrors the server's binding rule: the engines the agent's image declares, else only the one
-      // it runs on.
       function agentCanBind(engName: string): boolean {
         const a = agents.find((x) => x.name === activeAgent);
         const declared = a?.supported_engines ?? [];
@@ -738,19 +804,23 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
 
       const toast = makeToast();
 
-      // An unknown role reads as allowed and the daemon enforces roles; no-login installs need this.
-      // Settings, skills, MCP and prompts are admin writes; a developer may only bind a profile.
       let canAdmin = true;
       let canDevelop = true;
       void sessionInfo().then((me) => {
         canAdmin = roleWithin("admin", me?.role);
         canDevelop = roleWithin("developer", me?.role);
+        workspaceID = me?.workspace_id ?? "";
+        folded = loadFolded(safeStorage(), workspaceID);
+        renderSidebar();
+        const cb = $("cat-btn") as HTMLButtonElement;
+        cb.disabled = !canAdmin;
+        cb.title = canAdmin ? t("agents.categories.button_hint") : t("agents.role.new_needs_admin");
         const nb = $("new-btn") as HTMLButtonElement;
         nb.disabled = !canAdmin;
         nb.title = canAdmin ? "" : t("agents.role.new_needs_admin");
         if (activeAgent && settings) {
           applyRole();
-          if (activeTab === "prompts") void renderPromptsPane();
+          if (activeTab === "prompts" && !promptChanged()) void renderPromptsPane();
         }
       });
       const workshop = mountWorkshop(signal, {
@@ -790,24 +860,96 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         toast((e as Error)?.message ?? fallback, "err", 4500);
       }
 
-      async function bootstrap() {
-        const [ag, st, sk, tl] = await Promise.allSettled([
-          api.get<AgentType[]>("/types"),
+      type CatalogRead = "stages" | "skills" | "tools" | "engines" | "profiles";
+      const UNREAD_KEYS: Record<CatalogRead, string> = {
+        stages: "agents.unread.stages",
+        skills: "agents.unread.skills",
+        tools: "agents.unread.tools",
+        engines: "agents.unread.engines",
+        profiles: "agents.unread.profiles",
+      };
+      const unread = new Map<CatalogRead, unknown>();
+
+      async function readCatalogs() {
+        const [st, sk, tl] = await Promise.allSettled([
           api.get<Stage[]>("/stages?include_virtual=1"),
           api.get<SkillDef[]>("/skills"),
           api.get<ToolDef[]>("/tools"),
         ]);
+        if (st.status === "fulfilled") stages = st.value || [];
+        if (sk.status === "fulfilled") skills = (sk.value || []).filter((x) => !x.system);
+        if (tl.status === "fulfilled") tools = tl.value || [];
+        for (const [read, r] of [
+          ["stages", st],
+          ["skills", sk],
+          ["tools", tl],
+        ] as const)
+          if (r.status === "rejected") unread.set(read, r.reason);
+          else unread.delete(read);
+      }
+
+      async function readEngines(s: AbortSignal) {
+        const missed = new Map<CatalogRead, unknown>();
+        const read = <T,>(what: CatalogRead, path: string) =>
+          api.get<T>(path, { signal: s }).catch((e: unknown): null => {
+            if (!notOffered(e)) missed.set(what, e);
+            return null;
+          });
+        const [eng, prof] = await Promise.all([
+          read<{ engines: EngineLite[] }>("engines", "/engines"),
+          read<{ profiles: LLMProfileLite[] | null }>("profiles", "/llm-profiles"),
+        ]);
+        return { eng, prof, missed };
+      }
+
+      function applyEngines({ eng, prof, missed }: Awaited<ReturnType<typeof readEngines>>) {
+        if (eng) engines = eng.engines ?? [];
+        if (prof) llmProfiles = prof.profiles ?? [];
+        unread.delete("engines");
+        unread.delete("profiles");
+        for (const [what, e] of missed) unread.set(what, e);
+      }
+
+      function notOffered(e: unknown): boolean {
+        return e instanceof ApiError && (e.status === 403 || e.status === 503);
+      }
+
+      async function retryReads() {
+        const mine = place.turn();
+        const [read] = await Promise.all([readEngines(mine.signal), readCatalogs()]);
+        if (mine.stale() || !settings) return;
+        applyEngines(read);
+        renderSettingsPane();
+        renderSkillsPane();
+        renderMCPPane();
+        void renderChecklist();
+      }
+
+      function paintUnread(pane: HTMLElement, reads: CatalogRead[]) {
+        const what = reads.find((r) => unread.has(r));
+        const body = pane.querySelector<HTMLElement>(".agent-pane");
+        if (!what || !body) return;
+        loadState(body, { title: t(UNREAD_KEYS[what]), retry: () => void retryReads() }).failed(
+          unread.get(what),
+        );
+      }
+
+      async function bootstrap() {
+        const [ag, cg] = await Promise.allSettled([
+          api.get<AgentType[]>("/types"),
+          api.get<AgentCategories>("/agent-categories"),
+          readCatalogs(),
+        ]);
         agents = ag.status === "fulfilled" ? ag.value || [] : [];
-        stages = st.status === "fulfilled" ? st.value || [] : [];
-        skills = sk.status === "fulfilled" ? (sk.value || []).filter((x) => !x.system) : [];
-        tools = tl.status === "fulfilled" ? tl.value || [] : [];
+        categoriesOn = cg.status === "fulfilled";
+        categories = cg.status === "fulfilled" ? categoriesOf(cg.value) : NO_CATEGORIES;
+        $("cat-btn").hidden = !categoriesOn;
         if (ag.status === "rejected") {
-          $("agent-list").innerHTML = emptyRowHTML(
-            t("agents.sidebar.load_failed", {
-              error: String((ag.reason as Error)?.message ?? ag.reason),
-            }),
-            { as: "div", tone: "danger" },
-          );
+          paintLoadFailure($("agent-list"), {
+            title: t("agents.sidebar.load_failed"),
+            error: asError(ag.reason),
+            retry: () => void bootstrap(),
+          });
           return;
         }
         $("export-all-btn").hidden = agents.length === 0;
@@ -826,27 +968,27 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           link,
           visibleAgents().map((a) => a.name),
         );
-        if (target) void selectAgent(target);
+        if (target) void selectAgent(target, { how: "follow" });
       }
 
       async function followAgentLink() {
         const link = parseAgentLink(location.search, location.hash);
         const target = deepLinkAgent(
           link,
-          visibleAgents().map((a) => a.name),
+          agents.map((a) => a.name),
         );
-        if (!target) return;
-        if (target !== activeAgent) await selectAgent(target, link.tab);
-        else if (link.tab && !document.getElementById(`pane-${link.tab}`)) {
+        if (!target) {
+          if (link.agent || !activeAgent) return;
+          if (await mayLeave()) closeAgent();
+          else syncURL();
+        } else if (target !== activeAgent) {
+          await selectAgent(target, { tab: link.tab, how: "follow" });
+        } else if (link.tab && !document.getElementById(`pane-${link.tab}`)) {
           activeTab = link.tab;
-          await loadSettings();
-          await renderEditor();
+          await openAgent(target);
         } else if (link.tab) await switchTab(link.tab);
       }
-      window.addEventListener("hashchange", () => void followAgentLink(), { signal });
-      // The router treats a link here with another ?agent= as an in-page move: it fires popstate,
-      // and no hashchange when the tab in the hash is the same.
-      window.addEventListener("popstate", () => void followAgentLink(), { signal });
+      onAddressChange("popstate", () => void followAgentLink(), signal);
 
       function visibleAgents(): AgentType[] {
         return agents.filter((a) =>
@@ -877,47 +1019,181 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           return;
         }
         const host = $("agent-list");
-        const focused = host.contains(document.activeElement)
-          ? (document.activeElement as HTMLElement).dataset.name
+        const active = host.contains(document.activeElement)
+          ? (document.activeElement as HTMLElement)
           : undefined;
-        host.innerHTML = list
-          .map((a) => {
-            const stages = a.valid_stages || [];
-            const tags =
-              stages
-                .slice(0, 6)
-                .map((s) => badgeHTML(stageLabelOf(s), "neutral", { size: "sm" }))
-                .join("") +
-              (stages.length > 6
-                ? badgeHTML(`+${stages.length - 6}`, "neutral", { size: "sm" })
-                : "");
-            return catalogItemHTML({
-              name: a.name,
-              description: a.description,
-              badgesHTML: updates.has(a.name) ? updateBadgeHTML() : undefined,
-              tagsHTML: tags || undefined,
-              current: a.name === activeAgent,
-              attrs: { "data-name": a.name },
-            });
+        const focused = active?.dataset.name;
+        const focusedHead = active?.dataset.catToggle;
+        const searching = searchQuery.trim() !== "";
+        const groups = groupAgents(list, categories, t("agents.categories.none"), searching);
+        const heads = categories.categories.length > 0;
+        host.innerHTML = groups
+          .map((g) => {
+            const isFolded = heads && !searching && folded.has(g.id);
+            const rows = isFolded ? "" : g.items.map(agentRowHTML).join("");
+            return heads
+              ? `<div class="cat-group" role="group" aria-label="${esc(g.name)}">${categoryHeadHTML(g, isFolded)}${rows}</div>`
+              : rows;
           })
           .join("");
         if (focused)
           host.querySelector<HTMLElement>(`[data-name="${CSS.escape(focused)}"]`)?.focus();
+        else if (focusedHead !== undefined)
+          host
+            .querySelector<HTMLElement>(`[data-cat-toggle="${CSS.escape(focusedHead)}"]`)
+            ?.focus();
+      }
+
+      function agentRowHTML(a: AgentType): string {
+        const stages = a.valid_stages || [];
+        const tags =
+          stages
+            .slice(0, 6)
+            .map((s) => badgeHTML(stageLabelOf(s), "neutral", { size: "sm" }))
+            .join("") +
+          (stages.length > 6 ? badgeHTML(`+${stages.length - 6}`, "neutral", { size: "sm" }) : "");
+        const badges =
+          (isAssistant(a) ? assistantBadgeHTML() : "") +
+          (updates.has(a.name) ? updateBadgeHTML() : "");
+        return catalogItemHTML({
+          name: a.name,
+          description: a.description,
+          badgesHTML: badges || undefined,
+          tagsHTML: tags || undefined,
+          current: a.name === activeAgent,
+          attrs: { "data-name": a.name },
+        });
       }
       bindItemList($("agent-list"), { onPick: (item) => void selectAgent(item.dataset.name!) });
 
-      async function selectAgent(name: string, tab?: TabId) {
-        if (await confirmDirty({ revert: false })) return renderSidebar();
-        if (tab) activeTab = tab;
-        activeAgent = name;
-        syncURL();
+      function safeStorage(): Storage | undefined {
+        try {
+          return window.localStorage;
+        } catch {
+          return undefined;
+        }
+      }
+
+      function setFolded(id: string, fold: boolean) {
+        if (fold === folded.has(id)) return;
+        if (fold) folded.add(id);
+        else folded.delete(id);
+        saveFolded(safeStorage(), workspaceID, folded);
+      }
+
+      $("agent-list").addEventListener(
+        "click",
+        (e) => {
+          const head = (e.target as HTMLElement).closest<HTMLElement>("[data-cat-toggle]");
+          if (!head || searchQuery.trim() !== "") return;
+          const id = head.dataset.catToggle ?? "";
+          setFolded(id, !folded.has(id));
+          renderSidebar();
+        },
+        { signal },
+      );
+
+      const catManager = mountCategoryManager({
+        current: () => categories,
+        onChange: (next) => {
+          categories = next;
+          renderSidebar();
+          paintCategoryButton();
+        },
+        toast,
+      });
+      $("cat-btn").addEventListener("click", () => catManager.open(), { signal });
+
+      function paintCategoryButton() {
+        const name = document.getElementById("ed-cat-name");
+        if (name && activeAgent) name.textContent = categoryButtonText(activeAgent);
+      }
+
+      function categoryButtonText(agent: string): string {
+        const cat = categoryOf(categories, agent);
+        return cat ? cat.name : t("agents.categories.none");
+      }
+
+      async function moveToCategory(agent: string, id: string) {
+        const before = categories;
+        categories = {
+          categories: categories.categories,
+          agents: { ...categories.agents, [agent]: id },
+        };
+        if (!id) delete categories.agents[agent];
+        setFolded(id, false);
         renderSidebar();
-        await loadSettings();
-        await renderEditor();
+        paintCategoryButton();
+        try {
+          await fileAgent(agent, id);
+        } catch (e) {
+          categories = before;
+          renderSidebar();
+          paintCategoryButton();
+          toast(
+            t("agents.categories.errors.save_failed", {
+              error: errorText(e),
+            }),
+            "err",
+            4500,
+          );
+        }
+      }
+
+      async function selectAgent(
+        name: string,
+        o: { tab?: TabId; how?: "pick" | "pass" | "follow" } = {},
+      ) {
+        if (!(await mayLeave())) {
+          renderSidebar();
+          syncURL();
+          return;
+        }
+        const again = name === activeAgent;
+        if (o.tab) activeTab = o.tab;
+        activeAgent = name;
+        setFolded(categoryOf(categories, name)?.id ?? "", false);
+        if (!again && (o.how ?? "pick") === "pick") pushURL(agentLink(name, activeTab));
+        else syncURL();
+        renderSidebar();
+        await openAgent(name);
+      }
+
+      function closeAgent() {
+        activeAgent = null;
+        settings = null;
+        place.clear();
+        promptPlace.clear();
+        renderSidebar();
+        $("editor").innerHTML = emptyEditorHTML();
+      }
+
+      async function openAgent(name: string): Promise<void> {
+        await place.open({
+          load: (s) => fetchAgent(name, s),
+          loading: () => {
+            settings = null;
+            promptsState = null;
+            promptPlace.clear();
+            paintLoading($("editor"));
+          },
+          show: (data) => {
+            applyAgent(data);
+            renderEditor();
+          },
+          failed: (error, retry) =>
+            paintLoadFailure($("editor"), {
+              title: t("agents.errors.agent_failed", { name }),
+              error,
+              retry,
+            }),
+        });
       }
 
       async function pruneOrphanStages() {
-        if (!activeAgent || !settings?.unknown_stages?.length) return;
+        const agent = activeAgent;
+        const mine = place.turn();
+        if (!agent || !settings?.unknown_stages?.length) return;
         const stages = settings.unknown_stages.join(", ");
         const ok = await confirmDialog({
           title: t("agents.confirm.prune_title"),
@@ -928,11 +1204,10 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         if (!ok) return;
         try {
           const res = await api.post<{ stages: string[]; files: string[] }>(
-            `/types/${activeAgent}/settings/prune-stages`,
+            `/types/${agent}/settings/prune-stages`,
             {},
           );
-          await loadSettings();
-          renderEditor();
+          if (!mine.stale()) await openAgent(agent);
           const cleaned = res.stages.join(", ") || t("agents.toasts.cleaned_nothing");
           toast(
             res.files.length
@@ -945,34 +1220,122 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         }
       }
 
-      async function loadSettings() {
-        if (!activeAgent) return;
-        const agent = activeAgent;
-        const [st, eng, prof, bind, workers] = await Promise.all([
-          api.get<AgentSettings>(`/types/${agent}/settings`),
-          api.get<{ engines: EngineLite[] }>("/engines").catch(() => null),
-          api.get<{ profiles: LLMProfileLite[] | null }>("/llm-profiles").catch(() => null),
+      type LoadedAgent = Awaited<ReturnType<typeof fetchAgent>>;
+
+      async function fetchAgent(agent: string, s: AbortSignal) {
+        const opts = { signal: s };
+        const [own, read, bind, workers] = await Promise.all([
+          api.get<AgentSettings>(`/types/${agent}/settings`, opts),
+          readEngines(s),
           api
-            .get<AgentBindingResp>(`/agents/${agent}/llm-binding`)
-            .catch((): AgentBindingResp => ({ bound: false })),
-          api.get<unknown>("/token-optimizer/workers").catch((): null => null),
+            .get<AgentBindingResp>(`/agents/${agent}/llm-binding`, opts)
+            .catch((e: unknown): AgentBindingResp => {
+              if (!notOffered(e)) throw e;
+              return { bound: false };
+            }),
+          api.get<unknown>("/token-optimizer/workers", opts).catch((): null => null),
         ]);
-        settings = st;
+        return { own, read, bind, workers };
+      }
+
+      function applyAgent({ own, read, bind, workers }: LoadedAgent) {
+        settings = own;
         optimizerWorkers = workers === null ? null : parseWorkers(workers);
-        if (eng) engines = eng.engines ?? [];
-        if (prof) llmProfiles = prof.profiles ?? [];
+        applyEngines(read);
         bindingOriginal = bind?.bound ? (bind.binding?.profile_id ?? "") : "";
         bindingTarget = bindingOriginal;
-        if (settings) {
-          settings.engine = settings.engine ?? "";
-          settings.model = settings.model ?? "";
-          settings.effort = settings.effort ?? "";
-          settings.skills_mode = formSkillsMode(settings.skills_mode);
-          settings.system_skills_off = settings.system_skills_off ?? {};
-          settings.token_optimizer = normalizeAgentOptimizer(settings.token_optimizer);
-          llmMode = !bindingOriginal && (settings.model || settings.effort) ? "custom" : "profile";
-        }
+        settings.engine = settings.engine ?? "";
+        settings.model = settings.model ?? "";
+        settings.effort = settings.effort ?? "";
+        settings.skills_mode = formSkillsMode(settings.skills_mode);
+        settings.system_skills_off = settings.system_skills_off ?? {};
+        settings.token_optimizer = normalizeAgentOptimizer(settings.token_optimizer);
+        settings.tester = normalizeTester(settings.tester);
+        llmMode = !bindingOriginal && (settings.model || settings.effort) ? "custom" : "profile";
         originalSettingsJSON = JSON.stringify(settings);
+      }
+
+      async function reloadSettings(keepTyped = false): Promise<boolean> {
+        const agent = activeAgent;
+        const mine = place.turn();
+        if (!agent) return false;
+        let data: LoadedAgent;
+        try {
+          data = await fetchAgent(agent, mine.signal);
+        } catch (e) {
+          if (!mine.stale())
+            paintLoadFailure($("editor"), {
+              title: t("agents.errors.agent_failed", { name: agent }),
+              error: asError(e),
+              retry: () => void openAgent(agent),
+            });
+          return false;
+        }
+        if (mine.stale() || (keepTyped && settingsChanged())) return false;
+        applyAgent(data);
+        renderSettingsPane();
+        renderSkillsPane();
+        renderMCPPane();
+        markDirty();
+        return true;
+      }
+
+      async function refreshAgents() {
+        try {
+          agents = await api.get<AgentType[]>("/types");
+        } catch (e) {
+          toast(asError(e).message, "err", 4500);
+        }
+        renderSidebar();
+      }
+
+      function mountTesterField() {
+        testerField?.abort();
+        testerField = null;
+        const host = document.getElementById("tester-field");
+        const agent = activeAgent;
+        if (!host || !settings || !agent) return;
+        testerField = new AbortController();
+        repaintTester = mountTester(
+          host,
+          {
+            value: () => settings?.tester ?? normalizeTester(null),
+            needs: () => ({
+              chat: !!settings?.valid_stages?.includes("chat"),
+              kind: settings?.kind === "tester",
+              prompt: chatPromptReady(),
+            }),
+            choices: () => (testerChoices?.agent === activeAgent ? testerChoices.list : null),
+            change: (v) => {
+              if (!settings || !canAdmin) return;
+              settings.tester = v;
+              if (v.on) void fetchTesterChoices();
+              const chat =
+                $("pane-settings").querySelector<HTMLInputElement>('input[data-st="chat"]');
+              if (v.on && chat && !chat.checked) chat.click();
+              markDirty();
+            },
+            openPrompts: () => void switchTab("prompts"),
+          },
+          testerField.signal,
+        );
+        if (settings.tester?.on || settings.kind === "tester") void fetchTesterChoices();
+      }
+
+      async function fetchTesterChoices() {
+        const agent = activeAgent;
+        if (!agent || testerChoices?.agent === agent) return;
+        const list = await loadExecutors(agent).catch(() => null);
+        if (!list || agent !== activeAgent) return;
+        testerChoices = { agent, list };
+        repaintTester();
+        applyRole();
+      }
+
+      function chatPromptReady(): boolean | null {
+        const own = promptsState?.sets.find((x) => x.kind === "agent");
+        if (!own) return null;
+        return own.fallback_exists || own.stages.some((e) => e.stage === "chat" && e.exists);
       }
 
       function optimizerEngines(): OptimizerWorker[] {
@@ -1005,7 +1368,11 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
               helpId: "topt-level-help",
               help: note.tone === "help" ? note.text || " " : " ",
               warnId: "topt-level-warn",
-              control: `<select id="topt-level">${modeOptionsHTML(to.level, agentEngine)}</select>`,
+              control: selectHTML({
+                options: modeOptions(to.level, agentEngine),
+                value: to.level,
+                attrs: { id: "topt-level" },
+              }),
             })}
             <div class="topt-worker" id="topt-worker" ${when(to.level === "off", "hidden")}>
               ${fieldHTML({
@@ -1014,14 +1381,25 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                 helpHTML: someMissing ? t("agents.optimizer.engines_missing_html") : undefined,
                 warnId: "topt-engine-warn",
                 errorId: "topt-engine-error",
-                control: `<select id="topt-engine">${engineOptionsHTML(list, to.engine, engineLabel)}</select>`,
+                control: selectHTML({
+                  options: workerOptions(list, to.engine, engineLabel),
+                  value: to.engine,
+                  attrs: { id: "topt-engine" },
+                }),
               })}
               ${fieldHTML({
                 label: t("agents.optimizer.model"),
                 for: "topt-model",
                 errorId: "topt-model-error",
-                control: `<input id="topt-model" type="text" list="topt-models" autocomplete="off"
-                  spellcheck="false" value="${esc(to.model)}" />
+                control: `${inputHTML({
+                  attrs: {
+                    id: "topt-model",
+                    list: "topt-models",
+                    autocomplete: "off",
+                    spellcheck: "false",
+                    value: to.model,
+                  },
+                })}
                   <datalist id="topt-models">${optimizerModelsHTML(to.engine)}</datalist>`,
               })}
             </div>
@@ -1081,7 +1459,10 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       }
 
       async function showDefHistory(name: string) {
-        if (await confirmDirty()) return;
+        if (!(await mayLeave())) return;
+        place.clear();
+        promptPlace.clear();
+        const mine = place.turn();
         const saved = JSON.parse(originalSettingsJSON || "{}") as Partial<AgentSettings>;
         await renderDefHistory({
           host: $("editor"),
@@ -1099,14 +1480,10 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           },
           readOnly: !canAdmin,
           stageName: (id) => stages.find((s) => s.id === id)?.label || id,
-          onBack: async () => {
-            await loadSettings();
-            await renderEditor();
-          },
+          onBack: () => openAgent(name),
           onRestored: async () => {
             await bootstrap();
-            await loadSettings();
-            await renderEditor();
+            if (!mine.stale()) await openAgent(name);
           },
           toast,
         });
@@ -1120,18 +1497,34 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         });
       }
 
-      async function renderEditor() {
-        if (!activeAgent || !settings) {
-          $("editor").innerHTML = emptyEditorHTML();
-          return;
-        }
+      function renderEditor() {
         const a = agents.find((x) => x.name === activeAgent)!;
+        if (activeTab === "assistant" && !activeIsAssistant()) {
+          activeTab = "settings";
+          syncURL();
+        }
         $("editor").innerHTML = `
           ${entityHeadHTML({
             title: a.name,
             meta: metaLine(),
             metaId: "ed-meta",
+            badgesHTML: activeIsAssistant() ? assistantBadgeHTML() : undefined,
             actions: [
+              ...(categoriesOn
+                ? [
+                    {
+                      label: t("agents.categories.field"),
+                      icon: "folder",
+                      id: "ed-category",
+                      trailingHTML: noteHTML({
+                        tag: "span",
+                        id: "ed-cat-name",
+                        cls: "ed-cat-name",
+                        text: categoryButtonText(a.name),
+                      }),
+                    },
+                  ]
+                : []),
               {
                 label: t("agents.history.button"),
                 icon: "clock",
@@ -1152,8 +1545,9 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
               },
             ],
           })}
+          ${categoriesOn ? menuHTML([], { id: "ed-cat-menu", label: t("agents.categories.menu_label"), floating: true }) : ""}
           ${calloutHTML({ tone: "warn", band: true, icon: "lock", id: "ed-role-note", body: roleNoteText(), attrs: { hidden: canAdmin } })}
-          <div class="ed-check" id="ed-check"></div>
+          ${catalogPaneHTML({ kind: "band", id: "ed-check" })}
           ${tabsHTML({ id: "ed-tabs", label: t("agents.tabs.aria"), idPrefix: "ed-", items: edTabItems(), active: activeTab })}
           <div class="ed-pane-container">
             ${edTabItems()
@@ -1176,7 +1570,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                 disabled: true,
               },
             ],
-            attrs: { hidden: activeTab === "prompts" },
+            attrs: { hidden: ownSaveTab(activeTab) },
           })}`;
 
         edTabs = bindTabs($("ed-tabs"), {
@@ -1185,7 +1579,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
             if (how.user) void showTab(tab as TabId);
           },
         });
-        $("ed-delete").addEventListener("click", deleteAgent);
+        $("ed-delete").addEventListener("click", () => void deleteAgent(a.name));
+        if (categoriesOn) bindCategoryMenu(a.name);
         $("ed-history").addEventListener("click", () => void showDefHistory(a.name));
         $("ed-export").addEventListener("click", () => {
           exportItem("agent", a.name).catch((e: unknown) =>
@@ -1193,8 +1588,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           );
         });
         $("set-revert").addEventListener("click", async () => {
-          await revertSettings();
-          toast(t("agents.toasts.reverted"), "info", 1800);
+          if (await reloadSettings()) toast(t("agents.toasts.reverted"), "info", 1800);
         });
         $("set-save").addEventListener("click", saveSettings);
 
@@ -1202,8 +1596,43 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         renderSkillsPane();
         renderMCPPane();
         applyRole();
-        await renderPromptsPane();
+        if (activeIsAssistant()) void renderAssistantPane();
+        void renderPromptsPane();
         void renderChecklist();
+      }
+
+      function bindCategoryMenu(agent: string) {
+        const menu = $("ed-cat-menu");
+        bindMenu(menu, $("ed-category"), {
+          focus: "checked",
+          signal,
+          onOpen: () => {
+            menu.innerHTML = menuItemsHTML(
+              categoryMenuEntries(categories, categoryOf(categories, agent)?.id ?? "", canAdmin),
+            );
+          },
+          onSelect: (item) => {
+            if (item.hasAttribute("data-cat-manage")) catManager.open();
+            else if (item.dataset.catPick !== undefined)
+              void moveToCategory(agent, item.dataset.catPick);
+          },
+        });
+      }
+
+      function activeIsAssistant(): boolean {
+        return isAssistant(agents.find((x) => x.name === activeAgent));
+      }
+
+      function assistantBadgeHTML(): string {
+        return badgeHTML(t("agents.assistant.badge"), "accent", { size: "sm", icon: "bot" });
+      }
+
+      function ownSaveTab(tab: TabId): boolean {
+        return saveGroup(tab) !== "settings";
+      }
+
+      function saveGroup(tab: TabId): "prompts" | "assistant" | "settings" {
+        return tab === "prompts" || tab === "assistant" ? tab : "settings";
       }
 
       function stageLabelOf(id: string): string {
@@ -1224,16 +1653,11 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           : t("agents.labels.stage_html", { stage: esc(stageLabelOf(id)), id: esc(id) });
       }
 
-      async function revertSettings() {
-        await loadSettings();
-        renderSettingsPane();
-        renderSkillsPane();
-        renderMCPPane();
-        markDirty();
-      }
-
       function edTabItems(): TabItem[] {
         return [
+          ...(activeIsAssistant()
+            ? [{ id: "assistant", label: t("agents.tabs.assistant"), icon: "bot" }]
+            : []),
           { id: "settings", label: t("agents.tabs.settings"), icon: "settings" },
           { id: "skills", label: t("agents.tabs.skills"), icon: "skills" },
           { id: "mcp", label: t("agents.tabs.mcp"), icon: "server" },
@@ -1242,8 +1666,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       }
 
       async function mayLeaveTab(tab: TabId): Promise<boolean> {
-        const crossesPrompts = tab !== activeTab && (tab === "prompts" || activeTab === "prompts");
-        return !(crossesPrompts && (await confirmDirty()));
+        return saveGroup(tab) === saveGroup(activeTab) || (await mayLeave({ revert: true }));
       }
 
       async function switchTab(tab: TabId) {
@@ -1262,8 +1685,9 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         syncURL();
         edTabs?.select(tab);
         const sb = $("ed-save-bar");
-        if (sb) sb.hidden = tab === "prompts";
+        if (sb) sb.hidden = ownSaveTab(tab);
         if (tab === "prompts") await renderPromptsPane();
+        if (tab === "assistant") await renderAssistantPane();
       }
 
       function roleNoteText(): string {
@@ -1286,7 +1710,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
               HTMLInputElement | HTMLSelectElement | HTMLButtonElement | HTMLTextAreaElement
             >("input, select, button, textarea")
             .forEach((el) => {
-              if (el.hasAttribute("data-mcp-tools-btn")) return;
+              if (el.matches("[data-mcp-tools-btn], [data-load-retry]")) return;
               if (canDevelop && (el.id === "llm-profile" || el.dataset.llmMode === "profile"))
                 return;
               el.disabled = true;
@@ -1326,16 +1750,18 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         });
       }
 
+      const nextChecklist = latest(signal);
       async function renderChecklist() {
         const agent = activeAgent;
         const host = document.getElementById("ed-check");
         if (!agent || !host) return;
+        const turn = nextChecklist();
         const [usage, prompts, eff] = await Promise.all([
           api.get<AgentUsage>(`/types/${agent}/usage`).catch(() => null),
           api.get<PromptsResponse>(`/types/${agent}/prompts`).catch(() => null),
           api.get<EffectiveLLMResp>(`/agents/${agent}/effective-llm`).catch(() => null),
         ]);
-        if (agent !== activeAgent || !document.body.contains(host)) return;
+        if (turn.stale() || !host.isConnected) return;
         const saved = JSON.parse(originalSettingsJSON || "{}") as Partial<AgentSettings>;
         const own = prompts?.sets.find((x) => x.kind === "agent");
         const items = agentChecklist({
@@ -1415,11 +1841,19 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         const turns = (settings!.turns_by_stage || {})[id] || "";
         return `<div class="stage-row ${when(virtual, "virtual")}" data-stage="${esc(id)}">
           ${checkHTML({ card: true, label, hint, checked: on, inputAttrs: { "data-st": id } })}
-          <input type="number" min="1" max="50" placeholder="${esc(t("agents.settings.turns_placeholder"))}"
-            value="${esc(turns)}"
-            data-stage-turns="${esc(id)}"
-            aria-label="${esc(t("agents.settings.turns_label", { stage: label }))}"
-            class="stage-turns" ${when(!on, "disabled")} />
+          ${inputHTML({
+            type: "number",
+            cls: "stage-turns",
+            attrs: {
+              min: 1,
+              max: 50,
+              placeholder: t("agents.settings.turns_placeholder"),
+              value: turns,
+              "data-stage-turns": id,
+              "aria-label": t("agents.settings.turns_label", { stage: label }),
+              disabled: !on,
+            },
+          })}
         </div>`;
       }
 
@@ -1437,7 +1871,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           true,
         );
 
-        // Must match AgentType.SupportsChat() in internal/types.
         const chatRow = stageRowHTML(
           "chat",
           t("agents.settings.chat"),
@@ -1458,7 +1891,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                 ",",
               );
               const auditorEngine = (settings!.auditor_engine_by_stage || {})[stageId] || "";
-              const modelOpts = auditorModelOptions(model, auditorEngine);
               const idOf = (part: string) => `aud-${part}-${stageId}`;
               return panelHTML({
                 tag: "div",
@@ -1478,28 +1910,51 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                 label: t("agents.labels.engine"),
                 for: idOf("engine"),
                 cls: "aud-engine-field",
-                control: `<select id="${esc(idOf("engine"))}" data-aud-engine="${esc(stageId)}" class="aud-engine">${auditorEngineOptions(auditorEngine)}</select>`,
+                control: selectHTML({
+                  options: auditorEngineOptions(auditorEngine),
+                  value: auditorEngine,
+                  attrs: { id: idOf("engine"), "data-aud-engine": stageId },
+                }),
               })}
-              <p class="hint aud-engine-note" data-aud-engine-note="${esc(stageId)}">${esc(auditorEngineNote(auditorEngine))}</p>
+              ${noteHTML({ size: "xs", cls: "aud-engine-note", text: auditorEngineNote(auditorEngine), attrs: { "data-aud-engine-note": stageId } })}
               ${fieldHTML({
                 label: t("agents.labels.turns"),
                 for: idOf("turns"),
-                control: `<input type="number" min="1" max="20" placeholder="5" id="${esc(idOf("turns"))}"
-                  value="${esc(turns)}" data-aud-turns="${esc(stageId)}" class="aud-turns" />`,
+                control: inputHTML({
+                  type: "number",
+                  attrs: {
+                    id: idOf("turns"),
+                    min: 1,
+                    max: 20,
+                    placeholder: "5",
+                    value: turns,
+                    "data-aud-turns": stageId,
+                  },
+                }),
               })}
               ${fieldHTML({
                 label: t("agents.labels.model"),
                 for: idOf("model"),
-                control: `<select id="${esc(idOf("model"))}" data-aud-model="${esc(stageId)}" class="aud-model">${modelOpts}</select>`,
+                control: selectHTML({
+                  options: auditorModelOptions(model, auditorEngine),
+                  value: model,
+                  attrs: { id: idOf("model"), "data-aud-model": stageId },
+                }),
               })}
               ${fieldHTML({
                 label: t("agents.labels.skills"),
                 for: idOf("skills"),
                 help: t("agents.auditor.skills_hint"),
                 cls: "aud-skills-field",
-                control: `<input type="text" placeholder="${AUDITOR_SKILLS_SAMPLE}" id="${esc(idOf("skills"))}"
-                  aria-describedby="${esc(idOf("skills"))}-help"
-                  value="${esc(skillsCSV)}" data-aud-skills="${esc(stageId)}" class="aud-skills" />`,
+                control: inputHTML({
+                  attrs: {
+                    id: idOf("skills"),
+                    placeholder: AUDITOR_SKILLS_SAMPLE,
+                    "aria-describedby": `${idOf("skills")}-help`,
+                    value: skillsCSV,
+                    "data-aud-skills": stageId,
+                  },
+                }),
               })}
             </div>`,
               });
@@ -1508,39 +1963,28 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           emptyStateHTML({ size: "inline", dashed: true, title: t("agents.auditor.pick_stage") });
 
         const auditorMode = settings.auditor_mode === "always" ? "always" : "signals";
-        const auditorModeOptsHTML = [
-          { v: "signals", label: t("agents.auditor.mode_signals") },
-          { v: "always", label: t("agents.auditor.mode_always") },
-        ]
-          .map(
-            (o) =>
-              `<option value="${o.v}"${when(auditorMode === o.v, " selected")}>${esc(o.label)}</option>`,
-          )
-          .join("");
+        const auditorModes = [
+          { value: "signals", label: t("agents.auditor.mode_signals") },
+          { value: "always", label: t("agents.auditor.mode_always") },
+        ];
         const budgetValue = (n: number | undefined) => (n && n > 0 ? String(n) : "");
 
-        // "auto" stores no value: a stored one would freeze the behavior when the engine changes.
         const skillsMode = settings!.skills_mode ?? "";
-        const skillsModeOptsHTML = [
-          { v: "", label: t("agents.settings.skills_mode_auto") },
-          { v: "native", label: t("agents.settings.skills_mode_native") },
-          { v: "inline", label: t("agents.settings.skills_mode_inline") },
-        ]
-          .map(
-            (o) =>
-              `<option value="${esc(o.v)}"${when((skillsMode || "") === o.v, " selected")}>${esc(o.label)}</option>`,
-          )
-          .join("");
+        const skillsModes = [
+          { value: "", label: t("agents.settings.skills_mode_auto") },
+          { value: "native", label: t("agents.settings.skills_mode_native") },
+          { value: "inline", label: t("agents.settings.skills_mode_inline") },
+        ];
         const orphaned = settings.unknown_stages?.length
           ? `<div class="text-warn text-warn-hint">${t("agents.settings.orphaned", { stages: settings.unknown_stages.map((u) => esc(u)).join(", ") })}
                ${buttonHTML({ label: t("agents.buttons.clean_up"), variant: "ghost", size: "sm", id: "btn-prune-stages", cls: "hint-action" })}</div>`
           : "";
         $("pane-settings").innerHTML = `
-          <div class="settings settings-form">
+          <div class="${catalogPaneClasses("pane", "agent-pane settings-form")}">
             ${fieldHTML({
               label: t("agents.labels.description"),
               for: "set-desc",
-              control: `<input id="set-desc" type="text" value="${esc(settings.description || "")}" />`,
+              control: inputHTML({ attrs: { id: "set-desc", value: settings.description || "" } }),
             })}
             ${fieldHTML({
               label: t("agents.settings.model_credentials"),
@@ -1551,7 +1995,11 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
               label: t("agents.settings.skills_delivery"),
               for: "set-skills-mode",
               hintHTML: t("agents.settings.skills_delivery_hint_html"),
-              control: `<select id="set-skills-mode">${skillsModeOptsHTML}</select>`,
+              control: selectHTML({
+                options: skillsModes,
+                value: skillsMode,
+                attrs: { id: "set-skills-mode" },
+              }),
             })}
             ${fieldHTML({
               label: t("agents.settings.repo_requirement"),
@@ -1563,13 +2011,14 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                 checked: settings.works_without_repo,
               }),
             })}
+            <div class="settings-form" ${when(settings.kind === "assistant", "hidden")}>
             ${fieldHTML({
               label: t("agents.settings.valid_stages"),
               hintHTML: `<span id="valid-stages-hint">${esc(t("agents.settings.valid_stages_hint"))}</span>`,
               control: `<div class="stages-groups">
-                <div class="stages-sub" id="set-stages-columns">${esc(t("agents.settings.columns"))}</div>
+                ${noteHTML({ tag: "div", size: "xs", strong: true, cls: "stages-sub", id: "set-stages-columns", text: t("agents.settings.columns") })}
                 <div class="stages-list" role="group" aria-labelledby="set-stages-columns">${stagesGrid}</div>
-                <div class="stages-sub" id="set-stages-modes">${esc(t("agents.settings.modes"))} <span class="hint">${esc(t("agents.settings.modes_hint"))}</span></div>
+                ${noteHTML({ tag: "div", size: "xs", cls: "stages-sub", html: `${noteHTML({ tag: "span", size: "xs", strong: true, id: "set-stages-modes", text: t("agents.settings.modes") })} ${esc(t("agents.settings.modes_hint"))}` })}
                 <div class="stages-list" role="group" aria-labelledby="set-stages-modes">${mentionRow}${chatRow}</div>
                 ${orphaned}
               </div>`,
@@ -1583,22 +2032,48 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
               label: t("agents.settings.auditor_mode"),
               for: "set-aud-mode",
               hint: t("agents.settings.auditor_mode_hint"),
-              control: `<select id="set-aud-mode">${auditorModeOptsHTML}</select>`,
+              control: selectHTML({
+                options: auditorModes,
+                value: auditorMode,
+                attrs: { id: "set-aud-mode" },
+              }),
             })}
             <div class="aud-budget" id="aud-budget"${when(auditorMode !== "signals", " hidden")}>
               ${fieldHTML({
                 label: t("agents.auditor.budget_lines"),
                 for: "set-aud-lines",
-                control: `<input type="number" min="0" max="1000000" placeholder="400" id="set-aud-lines"
-                  value="${esc(budgetValue(settings.auditor_max_diff_lines))}" />`,
+                control: inputHTML({
+                  type: "number",
+                  attrs: {
+                    id: "set-aud-lines",
+                    min: 0,
+                    max: 1000000,
+                    placeholder: "400",
+                    value: budgetValue(settings.auditor_max_diff_lines),
+                  },
+                }),
               })}
               ${fieldHTML({
                 label: t("agents.auditor.budget_files"),
                 for: "set-aud-files",
-                control: `<input type="number" min="0" max="1000000" placeholder="20" id="set-aud-files"
-                  value="${esc(budgetValue(settings.auditor_max_diff_files))}" />`,
+                control: inputHTML({
+                  type: "number",
+                  attrs: {
+                    id: "set-aud-files",
+                    min: 0,
+                    max: 1000000,
+                    placeholder: "20",
+                    value: budgetValue(settings.auditor_max_diff_files),
+                  },
+                }),
               })}
-              <p class="hint aud-budget-hint">${esc(t("agents.auditor.budget_hint"))}</p>
+              ${noteHTML({ size: "xs", cls: "aud-budget-hint", text: t("agents.auditor.budget_hint") })}
+            </div>
+            ${fieldHTML({
+              label: t("agents.tester.title"),
+              hint: t("agents.tester.hint"),
+              control: `<div id="tester-field"></div>`,
+            })}
             </div>
             ${optimizerFieldHTML()}
           </div>`;
@@ -1606,38 +2081,35 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         renderLLMBox();
         bindSettingsHandlers();
         bindOptimizerHandlers();
+        mountTesterField();
         syncTurnBudget();
         applyRole();
         paintOptimizer();
+        paintUnread($("pane-settings"), ["stages", "engines", "profiles"]);
       }
 
-      // A saved model from another engine stays listed so a save does not drop it.
-      function auditorModelOptions(model: string, auditorEngine: string): string {
-        const audModels = [
-          "",
-          ...modelsForEngine(auditorEngine || settings?.engine || fallbackEngine()),
+      function auditorModelOptions(model: string, auditorEngine: string): SelectOption[] {
+        const names = modelsForEngine(auditorEngine || settings?.engine || fallbackEngine());
+        if (model && !names.includes(model)) names.push(model);
+        return [
+          { value: "", label: t("agents.auditor.model_default") },
+          ...names.map((m) => ({ value: m, label: m })),
         ];
-        if (model && !audModels.includes(model)) audModels.push(model);
-        return audModels
-          .map(
-            (m) =>
-              `<option value="${esc(m)}" ${when(model === m, "selected")}>${m === "" ? t("agents.auditor.model_default") : esc(m)}</option>`,
-          )
-          .join("");
       }
 
-      function auditorEngineOptions(selected: string): string {
+      function auditorEngineOptions(selected: string): SelectOption[] {
         const agentEngine = engineOf(settings?.engine || fallbackEngine());
         const same = t("agents.auditor.engine_same", {
           engine: agentEngine?.label ?? settings?.engine ?? "",
         });
-        return [
-          `<option value="" ${when(selected === "", "selected")}>${esc(same)}</option>`,
-          ...engines.map(
-            (e) =>
-              `<option value="${esc(e.name)}" ${when(selected === e.name, "selected")}>${esc(e.label)}</option>`,
-          ),
-        ].join("");
+        return [{ value: "", label: same }, ...engineOptions(selected)];
+      }
+
+      function engineOptions(selected: string): SelectOption[] {
+        return withSaved(
+          engines.map((e) => ({ value: e.name, label: e.label })),
+          selected,
+        );
       }
 
       function auditorEngineNote(auditorEngine: string): string {
@@ -1663,8 +2135,13 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           `[data-aud-engine-note="${CSS.escape(stageId)}"]`,
         );
         const auditorEngine = engineSel?.value ?? "";
-        if (engineSel) engineSel.innerHTML = auditorEngineOptions(auditorEngine);
-        if (modelSel) modelSel.innerHTML = auditorModelOptions(modelSel.value, auditorEngine);
+        if (engineSel)
+          engineSel.innerHTML = optionsHTML(auditorEngineOptions(auditorEngine), auditorEngine);
+        if (modelSel)
+          modelSel.innerHTML = optionsHTML(
+            auditorModelOptions(modelSel.value, auditorEngine),
+            modelSel.value,
+          );
         if (note) note.textContent = auditorEngineNote(auditorEngine);
       }
 
@@ -1742,23 +2219,25 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           : t("agents.llm.key_unanswered_short");
       }
 
-      function profileOptionsHTML(selected: string): string {
-        const defaults = engines
-          .map((e) => {
-            const bits = [profileModelText(defaultProfileOf(e.name)?.model, e.fallback_model)];
-            const keyless = !e.default_profile_name;
-            const blocked = keyless && !e.host_fallback;
-            if (keyless)
-              bits.push(blocked ? t("agents.llm.no_key_blocked") : t("agents.llm.no_key_set"));
-            const trouble = keyTroubleBit(defaultProfileOf(e.name));
-            if (trouble) bits.push(trouble);
-            const v = `default:${e.name}`;
-            return `<option value="${esc(v)}" ${when(v === selected, "selected")} ${when(blocked && v !== selected, "disabled")}>${t("agents.llm.default_for", { engine: esc(e.label), details: esc(bits.join(" · ")) })}</option>`;
-          })
-          .join("");
+      function profileOptions(selected: string): SelectChoice[] {
+        const defaults = engines.map((e): SelectOption => {
+          const bits = [profileModelText(defaultProfileOf(e.name)?.model, e.fallback_model)];
+          const keyless = !e.default_profile_name;
+          const blocked = keyless && !e.host_fallback;
+          if (keyless)
+            bits.push(blocked ? t("agents.llm.no_key_blocked") : t("agents.llm.no_key_set"));
+          const trouble = keyTroubleBit(defaultProfileOf(e.name));
+          if (trouble) bits.push(trouble);
+          const value = `default:${e.name}`;
+          return {
+            value,
+            label: t("agents.llm.default_for", { engine: e.label, details: bits.join(" · ") }),
+            disabled: blocked && value !== selected,
+          };
+        });
         const named = llmProfiles
           .filter((p) => !p.is_default || p.id === selected)
-          .map((p) => {
+          .map((p): SelectOption => {
             const bits = [
               engineOf(p.engine)?.label ?? p.engine,
               profileModelText(p.model, engineOf(p.engine)?.fallback_model),
@@ -1768,12 +2247,17 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
             if (trouble) bits.push(trouble);
             const ok = p.id === selected || agentCanBind(p.engine);
             if (!ok) bits.push(t("agents.llm.cannot_run"));
-            return `<option value="${esc(p.id)}" ${when(p.id === selected, "selected")} ${when(!ok, "disabled")}>${esc(p.name)} · ${esc(bits.join(" · "))}</option>`;
-          })
-          .join("");
-        return `<optgroup label="${t("agents.llm.group_defaults")}">${defaults}</optgroup>${
-          named ? `<optgroup label="${t("agents.llm.group_profiles")}">${named}</optgroup>` : ""
-        }`;
+            return { value: p.id, label: `${p.name} · ${bits.join(" · ")}`, disabled: !ok };
+          });
+        const listed = [
+          ...engines.map((e) => ({ value: `default:${e.name}`, label: "" })),
+          ...llmProfiles.map((p) => ({ value: p.id, label: "" })),
+        ];
+        return [
+          ...withSaved(listed, selected).slice(listed.length),
+          { group: t("agents.llm.group_defaults"), options: defaults },
+          ...(named.length ? [{ group: t("agents.llm.group_profiles"), options: named }] : []),
+        ];
       }
 
       function renderLLMBox() {
@@ -1788,29 +2272,26 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
             ? t("agents.llm.from_profile_html", { profile: esc(p.name) })
             : t("agents.llm.follows_default", { engine: esc(engineOf(engName)?.label ?? engName) });
           body = `
-            <select id="llm-profile" aria-label="${esc(t("agents.llm.mode_profile"))}" aria-describedby="llm-profile-help">${profileOptionsHTML(selected)}</select>
+            ${selectHTML({
+              options: profileOptions(selected),
+              value: selected,
+              attrs: {
+                id: "llm-profile",
+                "aria-label": t("agents.llm.mode_profile"),
+                "aria-describedby": "llm-profile-help",
+              },
+            })}
             <p class="field-help" id="llm-profile-help">${help}${p ? "" : `<br>${keyLine(engName)}`}</p>
             ${llmProfiles.some((x) => !x.is_default) ? "" : `<p class="field-help">${t("agents.llm.no_named_profiles_html")}</p>`}`;
         } else {
           const e = engineOf(engName);
           const models = modelsForEngine(engName);
-          const engineOpts = engines
-            .map(
-              (x) =>
-                `<option value="${esc(x.name)}" ${when(x.name === engName, "selected")}>${esc(x.label)}</option>`,
-            )
-            .join("");
-          const effortOpts = [
-            ["", t("agents.llm.cli_default")],
-            ["low", t("agents.llm.effort_low")],
-            ["medium", t("agents.llm.effort_medium")],
-            ["high", t("agents.llm.effort_high")],
-          ]
-            .map(
-              ([v, l]) =>
-                `<option value="${v}" ${when(settings!.effort === v, "selected")}>${l}</option>`,
-            )
-            .join("");
+          const efforts = [
+            { value: "", label: t("agents.llm.cli_default") },
+            { value: "low", label: t("agents.llm.effort_low") },
+            { value: "medium", label: t("agents.llm.effort_medium") },
+            { value: "high", label: t("agents.llm.effort_high") },
+          ];
           const defModel = e?.default_model
             ? t("agents.llm.default_model", { model: e.default_model })
             : t("agents.llm.cli_default");
@@ -1819,13 +2300,24 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
               ${fieldHTML({
                 label: t("agents.labels.engine"),
                 for: "llm-engine",
-                control: `<select id="llm-engine">${engineOpts}</select>`,
+                control: selectHTML({
+                  options: engineOptions(engName),
+                  value: engName,
+                  attrs: { id: "llm-engine" },
+                }),
               })}
               ${fieldHTML({
                 label: t("agents.labels.model"),
                 for: "llm-model",
-                control: `<input id="llm-model" type="text" list="llm-models" autocomplete="off"
-                  placeholder="${esc(defModel)}" value="${esc(settings.model || "")}" />
+                control: `${inputHTML({
+                  attrs: {
+                    id: "llm-model",
+                    list: "llm-models",
+                    autocomplete: "off",
+                    placeholder: defModel,
+                    value: settings.model || "",
+                  },
+                })}
                   <datalist id="llm-models">${models.map((m) => `<option value="${esc(m)}"></option>`).join("")}</datalist>`,
               })}
               ${
@@ -1834,7 +2326,11 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                   : fieldHTML({
                       label: t("agents.labels.effort"),
                       for: "llm-effort",
-                      control: `<select id="llm-effort">${effortOpts}</select>`,
+                      control: selectHTML({
+                        options: efforts,
+                        value: settings.effort ?? "",
+                        attrs: { id: "llm-effort" },
+                      }),
                     })
               }
             </div>
@@ -1888,7 +2384,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         applyRole();
       }
 
-      // Store "" when the agent had no engine, so picking the default does not pin it.
       function setAgentEngine(name: string) {
         if (!settings) return;
         const original = (JSON.parse(originalSettingsJSON || "{}") as AgentSettings).engine ?? "";
@@ -1900,8 +2395,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
 
       function applyProfileChoice(v: string) {
         if (!settings) return;
-        // A developer may change only the binding; the server refuses engine, model and effort from
-        // them, which would leave the save half applied.
         if (!canAdmin) {
           bindingTarget = v.startsWith("default:") ? "" : v;
           return;
@@ -2062,7 +2555,9 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       }
 
       function noSkillsHTML(): string {
-        return emptyStateHTML({ size: "inline", title: t("agents.skills.none") });
+        return unread.has("skills")
+          ? emptyStateHTML({ size: "inline", tone: "danger", title: t("agents.unread.skills") })
+          : emptyStateHTML({ size: "inline", title: t("agents.skills.none") });
       }
 
       function bindTabLinks(host: ParentNode) {
@@ -2074,7 +2569,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       }
 
       function paneHeadHTML(title: string, introHTML: string): string {
-        return `<div class="pane-header">${sectionHeadHTML({ title })}<p class="panel-lede">${introHTML}</p></div>`;
+        return `<div class="pane-intro">${sectionHeadHTML({ title })}<p class="panel-lede">${introHTML}</p></div>`;
       }
 
       function renderSkillsPane() {
@@ -2096,7 +2591,9 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                       inputAttrs: { "data-skill-stage": stageId, "data-skill": sk.name },
                     })),
                   })
-                : noSkillsHTML();
+                : unread.has("skills")
+                  ? ""
+                  : noSkillsHTML();
               const sysRows = systemSkillRows(
                 settings!.system_skills ?? [],
                 (settings!.mcp_by_stage || {})[stageId] || [],
@@ -2114,7 +2611,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
             .join("") || noStageHTML();
 
         $("pane-skills").innerHTML = `
-          <div class="settings">
+          <div class="${catalogPaneClasses("pane", "agent-pane")}">
             ${paneHeadHTML(t("agents.skills.title"), t("agents.skills.intro_html"))}
             ${stagesHTML}
           </div>`;
@@ -2140,6 +2637,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
             });
           });
         applyRole();
+        paintUnread($("pane-skills"), ["skills"]);
       }
 
       function copyButtonHTML(kind: "skills" | "mcp", stageId: string): string {
@@ -2177,8 +2675,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         );
       }
 
-      // A skill whose MCP the stage does not wire is drawn unticked; updateSettings reads its saved
-      // state from data-sys-saved.
       function renderSystemSkills(stageId: string, rows: SystemSkillRow[]): string {
         if (rows.length === 0) return "";
         const runOff = rows.some((r) => r.name === RUN_SKILL && !r.enabled);
@@ -2201,9 +2697,9 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           };
         });
         const titleId = `sys-skills-title-${stageId}`;
-        return `<div class="sys-skills">
-            <div class="sys-skills-title" id="${esc(titleId)}">${t("agents.skills.system_title")}</div>
-            <p class="hint">${t("agents.skills.system_intro")}</p>
+        return `<div class="sys-skills form-section-ruled">
+            ${noteHTML({ tag: "div", size: "xs", strong: true, id: titleId, text: t("agents.skills.system_title") })}
+            ${noteHTML({ size: "xs", html: t("agents.skills.system_intro") })}
             ${checkGroupHTML({ layout: "grid", wide: true, labelledBy: titleId, items })}
             <p class="text-warn text-warn-hint sys-run-warn" data-sys-warn="${esc(stageId)}" ${when(!runOff, "hidden")}>${t("agents.skills.system_run_off_warning")}</p>
           </div>`;
@@ -2215,9 +2711,10 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
 
         if (toolsList.length === 0) {
           $("pane-mcp").innerHTML = `
-            <div class="settings">
-              ${paneHeadHTML(t("agents.mcp.title"), t("agents.mcp.no_tools_html"))}
+            <div class="${catalogPaneClasses("pane", "agent-pane")}">
+              ${paneHeadHTML(t("agents.mcp.title"), unread.has("tools") ? t("agents.mcp.intro_html") : t("agents.mcp.no_tools_html"))}
             </div>`;
+          paintUnread($("pane-mcp"), ["tools"]);
           return;
         }
 
@@ -2239,7 +2736,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                   const granted = grantedTools(srv, entry);
                   const serverTools = srv.tools || [];
 
-                  // The hidden per-tool checkboxes are the source of truth for the save; the drawer is a view.
                   const toolChecks = serverTools
                     .map((tool) =>
                       checkHTML({
@@ -2266,7 +2762,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                     ? `?/${serverTools.length}`
                     : `${nSel}/${serverTools.length}`;
                   const unknownHint = bareUnknown
-                    ? `<span class="text-warn text-warn-hint mcp-default-unknown" data-mcp-unknown-hint title="${esc(t("agents.mcp.default_unknown_title"))}">${t("agents.mcp.default_unknown")}</span>`
+                    ? `<span class="text-warn text-warn-hint" data-mcp-unknown-hint title="${esc(t("agents.mcp.default_unknown_title"))}">${t("agents.mcp.default_unknown")}</span>`
                     : "";
 
                   const toolsBtn =
@@ -2277,7 +2773,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                           icon: "list",
                           title: t("agents.mcp.tools_title", { server: srv.name }),
                           trailingHTML: countHTML(countText, {
-                            cls: "mcp-tools-count",
                             attrs: { "data-mcp-count": true },
                           }),
                           attrs: {
@@ -2286,7 +2781,12 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                             "data-mcp-server": srv.name,
                           },
                         })
-                      : `<span class="mcp-tools-none" title="${esc(t("agents.mcp.tools_unknown_title"))}">${t("agents.mcp.all_tools")}</span>`;
+                      : noteHTML({
+                          tag: "span",
+                          size: "xs",
+                          text: t("agents.mcp.all_tools"),
+                          attrs: { title: t("agents.mcp.tools_unknown_title") },
+                        });
 
                   return panelHTML({
                     tag: "div",
@@ -2301,7 +2801,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                       "data-mcp-bare-unknown": bareUnknown,
                     },
                     titleHTML: checkHTML({
-                      labelHTML: `<span class="mcp-server-name">${esc(srv.name)}</span>${srv.description ? ` <span class="mcp-server-desc">${esc(serverDescription(srv.name, srv.description))}</span>` : ""}`,
+                      labelHTML: `<code>${esc(srv.name)}</code>${srv.description ? ` ${noteHTML({ tag: "span", size: "xs", text: serverDescription(srv.name, srv.description) })}` : ""}`,
                       hintHTML:
                         serverTools.length > 0
                           ? `<span data-mcp-grant>${esc(grantLine(srv, entry))}</span>`
@@ -2338,7 +2838,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
             .join("") || noStageHTML();
 
         $("pane-mcp").innerHTML = `
-          <div class="settings">
+          <div class="${catalogPaneClasses("pane", "agent-pane")}">
             ${paneHeadHTML(t("agents.mcp.title"), t("agents.mcp.intro_html"))}
             ${stagesHTML}
           </div>`;
@@ -2496,7 +2996,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         const n = block.hasAttribute("data-mcp-bare-unknown")
           ? "?"
           : inputs.filter((i) => i.checked).length;
-        setCount(count, `${n}/${inputs.length}`, { cls: "mcp-tools-count" });
+        setCount(count, `${n}/${inputs.length}`);
       }
 
       function refreshMCPGrant(block: HTMLElement, inputs: HTMLInputElement[]) {
@@ -2562,7 +3062,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
               return [
                 {
                   card: true,
-                  labelHTML: `<span class="mcp-drawer-tool-name">${esc(tool.name)}</span>`,
+                  labelHTML: `<code>${esc(tool.name)}</code>`,
                   hint: desc || undefined,
                   checked: input.checked,
                   disabled: !canAdmin,
@@ -2623,8 +3123,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         mcpDrawer.open();
       }
 
-      // Dispatch change instead of only setting .checked: the listener syncs the server toggle and
-      // dirty tracking.
       function setMCPTool(toolName: string, checked: boolean) {
         if (!mcpDrawerCtx) return;
         const block = mcpServerBlock(mcpDrawerCtx.stage, mcpDrawerCtx.server);
@@ -2672,13 +3170,11 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
 
       function updateSettings() {
         if (!settings) return;
-        // A developer's form is read-only; harvesting it would send a settings change the server refuses.
         if (!canAdmin) {
           markDirty();
           return;
         }
         settings.description = ($("set-desc") as HTMLInputElement).value;
-        // Keep stages that have no checkbox here, so an edit does not wipe them.
         const checkedStages = Array.from(
           $("pane-settings").querySelectorAll<HTMLInputElement>("input[data-st]:checked"),
         ).map((c) => c.dataset.st!);
@@ -2688,32 +3184,30 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           ),
         );
         const preserved = (settings.valid_stages || []).filter((s) => !checkedDOMIds.has(s));
-        settings.valid_stages = keepOrder(settings.valid_stages || [], [
-          ...checkedStages,
-          ...preserved,
-        ]);
+        const stagesBefore = settings.valid_stages || [];
+        settings.valid_stages = keepOrder(stagesBefore, [...checkedStages, ...preserved]);
 
-        const turnsByStage: Record<string, string> = {};
         const activeSet = new Set(settings.valid_stages);
+        const gone = stagesBefore.filter((s) => !activeSet.has(s));
+        const shownTurns: Record<string, string | undefined> = Object.fromEntries(
+          gone.map((s) => [s, undefined]),
+        );
         $("pane-settings")
           .querySelectorAll<HTMLInputElement>("input[data-stage-turns]")
           .forEach((el) => {
             const stageId = el.dataset.stageTurns!;
             if (!activeSet.has(stageId)) return;
-            const v = el.value.trim();
-            if (v) turnsByStage[stageId] = v;
+            shownTurns[stageId] = el.value.trim() || undefined;
           });
-        settings.turns_by_stage = turnsByStage;
+        settings.turns_by_stage = keepUnseenValues(settings.turns_by_stage, shownTurns);
 
-        const skillsByStage: Record<string, string[]> = {};
-        $("pane-skills")
-          .querySelectorAll<HTMLInputElement>("input[data-skill]:checked")
-          .forEach((c) => {
-            const st = c.dataset.skillStage!;
-            if (!skillsByStage[st]) skillsByStage[st] = [];
-            skillsByStage[st].push(c.dataset.skill!);
-          });
-        settings.skills_by_stage = skillsByStage;
+        settings.skills_by_stage = keepUnseenGrants(
+          settings.skills_by_stage,
+          Array.from($("pane-skills").querySelectorAll<HTMLInputElement>("input[data-skill]")).map(
+            (c) => ({ stage: c.dataset.skillStage!, name: c.dataset.skill!, on: c.checked }),
+          ),
+          gone,
+        );
 
         const shownSys: ShownToggle[] = Array.from(
           $("pane-skills").querySelectorAll<HTMLInputElement>("input[data-sys-skill]"),
@@ -2722,26 +3216,25 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           name: c.dataset.sysSkill!,
           on: c.dataset.sysSaved === undefined ? c.checked : c.dataset.sysSaved === "1",
         }));
-        settings.system_skills_off = harvestSystemSkillsOff(
-          settings.system_skills_off || {},
-          shownSys,
-          settings.valid_stages,
-        );
+        const sysOff = settings.system_skills_off || {};
+        settings.system_skills_off = harvestSystemSkillsOff(sysOff, shownSys, [
+          ...settings.valid_stages,
+          ...Object.keys(sysOff).filter((s) => !gone.includes(s)),
+        ]);
 
-        // Iterate the server toggles, not the tool checkboxes: a server without a tool list has no
-        // checkboxes. No boxes or all ticked -> bare name; some -> "server@t1,t2"; none -> dropped.
         const mcpByStage: Record<string, string[]> = {};
 
-        // Carry over servers the picker does not render (thulu-sandbox is per task and never in
-        // /tools); dropping them strips the agent's commit/push tools on save.
+        // Keep servers the picker does not render (thulu-sandbox): dropping them strips the agent's commit/push tools.
         const renderedServers = new Set(
           Array.from(
             $("pane-mcp").querySelectorAll<HTMLInputElement>("input[data-mcp-server-toggle]"),
-          ).map((t) => t.dataset.mcpServer!),
+          ).map((t) => `${t.dataset.mcpStage}/${t.dataset.mcpServer}`),
         );
         for (const [st, entries] of Object.entries(settings.mcp_by_stage || {})) {
-          if (!activeSet.has(st)) continue;
-          const preserved = entries.filter((e) => !renderedServers.has(parseMCPEntry(e).server));
+          if (gone.includes(st)) continue;
+          const preserved = entries.filter(
+            (e) => !renderedServers.has(`${st}/${parseMCPEntry(e).server}`),
+          );
           if (preserved.length > 0) mcpByStage[st] = preserved;
         }
 
@@ -2750,14 +3243,13 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           .forEach((toggle) => {
             const st = toggle.dataset.mcpStage!;
             const srv = toggle.dataset.mcpServer!;
+            if (gone.includes(st)) return;
             const block = $("pane-mcp").querySelector<HTMLElement>(
               `[data-mcp-block-stage="${st}"][data-mcp-block-server="${srv}"]`,
             );
             const toolInputs = block
               ? Array.from(block.querySelectorAll<HTMLInputElement>("input[data-mcp-tool]"))
               : [];
-            // Keep the loaded scope keyword unless the selection narrows to a subset; dropping it
-            // downgrades read-default servers such as octopus-api.
             const loaded = block?.dataset.mcpEntry
               ? parseMCPEntry(block.dataset.mcpEntry)
               : undefined;
@@ -2774,11 +3266,19 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           });
         settings.mcp_by_stage = mcpByStage;
 
-        const auditorStages: string[] = [];
-        const auditorTurns: Record<string, string> = {};
-        const auditorModel: Record<string, string> = {};
-        const auditorEngine: Record<string, string> = {};
-        const auditorSkills: Record<string, string[]> = {};
+        const auditedOnScreen = new Set(
+          Array.from(
+            $("pane-settings").querySelectorAll<HTMLInputElement>("input[data-aud-on]"),
+          ).map((c) => c.dataset.audOn!),
+        );
+        const auditedBefore = settings.auditor_stages || [];
+        const auditorStages = auditedBefore.filter(
+          (s) => !auditedOnScreen.has(s) && !gone.includes(s),
+        );
+        const auditorTurns = onlyKeys(settings.auditor_turns_by_stage, auditorStages);
+        const auditorModel = onlyKeys(settings.auditor_model_by_stage, auditorStages);
+        const auditorEngine = onlyKeys(settings.auditor_engine_by_stage, auditorStages);
+        const auditorSkills = onlyKeys(settings.auditor_skills_by_stage, auditorStages);
         const validSet = new Set(settings.valid_stages);
         $("pane-settings")
           .querySelectorAll<HTMLInputElement>("input[data-aud-on]:checked")
@@ -2818,7 +3318,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
               .filter(Boolean);
             if (parts.length) auditorSkills[st] = parts;
           });
-        settings.auditor_stages = auditorStages;
+        settings.auditor_stages = keepOrder(auditedBefore, auditorStages);
         settings.auditor_turns_by_stage = auditorTurns;
         settings.auditor_model_by_stage = auditorModel;
         settings.auditor_engine_by_stage = auditorEngine;
@@ -2841,9 +3341,15 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         markDirty();
       }
 
+      function settingsChanged(): boolean {
+        return (
+          !!settings &&
+          (JSON.stringify(settings) !== originalSettingsJSON || bindingTarget !== bindingOriginal)
+        );
+      }
+
       function markDirty() {
-        const dirty =
-          JSON.stringify(settings) !== originalSettingsJSON || bindingTarget !== bindingOriginal;
+        const dirty = settingsChanged();
         const btn = $("set-save") as HTMLButtonElement | null;
         const revert = document.getElementById("set-revert") as HTMLButtonElement | null;
         const status = $("set-status") as HTMLElement | null;
@@ -2853,74 +3359,501 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
       }
 
       async function saveSettings() {
-        if (!settings || !activeAgent) return;
-        const btn = $("set-save") as HTMLButtonElement;
-        const label = btn.innerHTML;
-        btn.disabled = true;
-        btn.textContent = t("common.status.saving");
         const agent = activeAgent;
+        if (!settings || !agent) return;
+        const mine = place.turn();
+        const problem = settings.token_optimizer ? optimizerProblem(settings.token_optimizer) : "";
+        const sent = JSON.stringify(settings);
+        const edited = sent !== originalSettingsJSON;
+        if (edited && problem) {
+          const field = problem === "engine" ? $("topt-engine") : $("topt-model");
+          setFieldError(field, t(OPTIMIZER_PROBLEM_KEYS[problem]), { focus: true });
+          return;
+        }
+        const body = {
+          ...settings,
+          token_optimizer: settings.token_optimizer
+            ? optimizerPayload(settings.token_optimizer)
+            : undefined,
+        };
+        const [profile, profileBefore] = [bindingTarget, bindingOriginal];
         const putBinding = (id: string) =>
           id
             ? api.put(`/agents/${agent}/llm-binding`, { profile_id: id })
             : api.del(`/agents/${agent}/llm-binding`);
-        const bindingChanged = bindingTarget !== bindingOriginal;
-        const settingsChanged = JSON.stringify(settings) !== originalSettingsJSON;
-        const problem =
-          settingsChanged && settings.token_optimizer
-            ? optimizerProblem(settings.token_optimizer)
-            : "";
-        if (problem) {
-          const field = problem === "engine" ? $("topt-engine") : $("topt-model");
-          setFieldError(field, t(OPTIMIZER_PROBLEM_KEYS[problem]), { focus: true });
+        const btn = $("set-save") as HTMLButtonElement;
+        const label = btn.innerHTML;
+        btn.disabled = true;
+        btn.textContent = t("common.status.saving");
+        try {
+          if (profile !== profileBefore) await putBinding(profile);
+          if (edited) {
+            try {
+              await api.put(`/types/${agent}/settings`, body);
+            } catch (e) {
+              if (profile !== profileBefore) await putBinding(profileBefore).catch(() => undefined);
+              throw e;
+            }
+          }
+        } catch (e) {
+          toast(t("agents.errors.save_failed", { error: asError(e).message }), "err", 4500);
           btn.innerHTML = label;
-          markDirty();
+          if (!mine.stale()) markDirty();
           return;
         }
-        try {
-          try {
-            // Binding first: the server refuses a profile on an engine the agent does not support, and
-            // then nothing else must be saved.
-            if (bindingChanged) await putBinding(bindingTarget);
-            if (settingsChanged) {
-              try {
-                await api.put(`/types/${agent}/settings`, {
-                  ...settings,
-                  token_optimizer: settings.token_optimizer
-                    ? optimizerPayload(settings.token_optimizer)
-                    : undefined,
-                });
-              } catch (e) {
-                if (bindingChanged) await putBinding(bindingOriginal).catch(() => undefined);
-                throw e;
-              }
-            }
-          } catch (e: any) {
-            toast(
-              t("agents.errors.save_failed", { error: e?.message ?? t("agents.errors.unknown") }),
-              "err",
-              4500,
-            );
-            return;
-          }
-          agents = await api.get("/types");
-          await loadSettings();
-          renderSidebar();
-          renderSettingsPane();
-          renderSkillsPane();
-          renderMCPPane();
-          const meta = document.getElementById("ed-meta");
-          if (meta) meta.textContent = metaLine();
-          markDirty();
-          void renderChecklist();
-          toast(t("agents.toasts.settings_saved"), "ok", 1800);
-        } finally {
-          const newBtn = $("set-save") as HTMLButtonElement | null;
-          if (newBtn) newBtn.innerHTML = label;
+        if (!mine.stale()) [originalSettingsJSON, bindingOriginal] = [sent, profile];
+        toast(t("agents.toasts.settings_saved"), "ok", 1800);
+        await refreshAgents();
+        const read = !mine.stale() && (await reloadSettings(true));
+        btn.innerHTML = label;
+        if (!read) {
+          if (!mine.stale()) markDirty();
+          return;
         }
+        const meta = document.getElementById("ed-meta");
+        if (meta) meta.textContent = metaLine();
+        void renderChecklist();
+      }
+
+      const assistantForm = heldForm([
+        "as-recipient",
+        "as-role",
+        "as-auto",
+        "as-runs",
+        "as-msgs",
+        "as-answers",
+        "as-quiet-start",
+        "as-quiet-end",
+      ]);
+      const assistantNotes = heldForm(["as-notes"]);
+      const assistantPlace = onePlace(signal);
+      let assistantConfig: AssistantView["config"];
+
+      async function assistantMembers(view: AssistantView): Promise<RecipientCandidate[] | null> {
+        const ws = view.config?.workspace_id || (await sessionInfo())?.workspace_id || "";
+        if (!ws) return null;
+        return listMembers(ws)
+          .then((list) => recipientChoices(list ?? []))
+          .catch(() => null);
+      }
+
+      function assistantStatusHTML(view: AssistantView): string {
+        if (view.status === "no_agent")
+          return calloutHTML({
+            tone: "warn",
+            icon: "alert",
+            body: t("agents.assistant.status.no_agent"),
+          });
+        if (view.status === "no_recipient")
+          return calloutHTML({
+            tone: "warn",
+            icon: "user",
+            body: canAdmin
+              ? t("agents.assistant.status.no_recipient")
+              : t("agents.assistant.status.no_recipient_viewer"),
+          });
+        return calloutHTML({
+          tone: "ok",
+          icon: "check",
+          body: t("agents.assistant.status.ready", {
+            name: view.recipient?.name || view.config?.recipient_name || "",
+            count: view.started_last_24h,
+            max: view.config?.runs_per_day ?? DEFAULT_RUNS_PER_DAY,
+          }),
+        });
+      }
+
+      function listedRecipient(view: AssistantView, members: RecipientCandidate[] | null): string {
+        const current = view.recipient?.user_id ?? "";
+        return (members ?? []).some((m) => m.user_id === current) ? current : "";
+      }
+
+      function recipientOptions(
+        view: AssistantView,
+        members: RecipientCandidate[] | null,
+      ): SelectOption[] {
+        const people = (members ?? []).map((m) => ({ value: m.user_id, label: memberLabel(m) }));
+        if (!view.recipient)
+          return [{ value: "", label: t("agents.assistant.recipient_me") }, ...people];
+        if (listedRecipient(view, members)) return people;
+        return [{ value: "", label: view.recipient.email || view.recipient.name }, ...people];
+      }
+
+      const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
+      function goalsHTML(goals: AssistantGoal[] | null): string {
+        if (!goals)
+          return calloutHTML({ tone: "danger", body: t("agents.assistant.goals.load_failed") });
+        if (!goals.length)
+          return emptyStateHTML({
+            size: "inline",
+            dashed: true,
+            title: t("agents.assistant.goals.none"),
+          });
+        return listRowsHTML(goals.map(goalRow), { as: "ul" });
+      }
+
+      function assistantFactsHTML(view: AssistantView): string {
+        const cfg = view.config;
+        const next = cfg?.wake_at
+          ? cfg.wake_reason
+            ? t("agents.assistant.facts.next_with_reason", {
+                when: whenText(cfg.wake_at),
+                reason: cfg.wake_reason,
+              })
+            : whenText(cfg.wake_at)
+          : t("agents.assistant.facts.next_none");
+        const pending = cfg?.pending_events?.length ?? 0;
+        return factsHTML([
+          { label: t("agents.assistant.facts.next"), value: next },
+          {
+            label: t("agents.assistant.facts.last"),
+            value: whenText(cfg?.last_wake_at) || t("agents.assistant.facts.never"),
+          },
+          {
+            label: t("agents.assistant.facts.pending"),
+            value: t("agents.assistant.facts.pending_count", { count: pending }),
+          },
+        ]);
+      }
+
+      interface AssistantData {
+        view: AssistantView;
+        members: RecipientCandidate[] | null;
+        goals: AssistantGoal[] | null;
+      }
+
+      async function renderAssistantPane(): Promise<void> {
+        const host = document.getElementById("pane-assistant");
+        if (!host) return;
+        await assistantPlace.open<AssistantData>({
+          load: async (s) => {
+            const view = await api.get<AssistantView>("/assistant", { signal: s });
+            const [members, goals] = await Promise.all([
+              canAdmin ? assistantMembers(view) : null,
+              api.get<AssistantGoal[]>("/assistant/goals", { signal: s }).catch(() => null),
+            ]);
+            return { view, members, goals };
+          },
+          loading: () => {
+            if (!host.hasChildNodes()) paintLoading(host);
+          },
+          show: (data) => {
+            if (!host.isConnected) return;
+            repaintForms([assistantForm, assistantNotes], () => paintAssistant(host, data));
+            paintAssistantSaves();
+          },
+          failed: (error, retry) => {
+            const title = t("agents.assistant.errors.load_failed");
+            if (document.getElementById("as-save"))
+              toast(`${title} ${error.message}`, "err", 4500, null, {
+                label: t("common.buttons.retry"),
+                run: retry,
+              });
+            else paintLoadFailure(host, { title, error, retry });
+          },
+        });
+      }
+
+      function paintAssistant(host: HTMLElement, { view, members, goals }: AssistantData) {
+        const cfg = view.config;
+        assistantConfig = cfg;
+        const off = !canAdmin;
+        const autoOff = off || !cfg || (!view.recipient?.you && !cfg.auto_confirm);
+        const limitHTML = (id: string, max: number, placeholder: number, value?: number) =>
+          inputHTML({
+            type: "number",
+            attrs: { id, min: 0, max, placeholder, value: value ?? "", disabled: off },
+          });
+        const failing = cfg?.failing_since
+          ? calloutHTML({
+              tone: "danger",
+              icon: "alert",
+              body: t("agents.assistant.status.failing", { when: whenText(cfg.failing_since) }),
+            })
+          : "";
+        host.innerHTML = `
+          <div class="${catalogPaneClasses("pane", "agent-pane settings-form")}">
+            ${paneHeadHTML(t("agents.assistant.title"), t("agents.assistant.intro_html"))}
+            ${assistantStatusHTML(view)}
+            ${failing}
+            <div class="settings-form">
+              ${fieldHTML({
+                label: t("agents.assistant.recipient"),
+                for: "as-recipient",
+                hint: t("agents.assistant.recipient_hint"),
+                help:
+                  members === null && canAdmin
+                    ? t("agents.assistant.recipient_no_members")
+                    : undefined,
+                control: selectHTML({
+                  options: recipientOptions(view, members),
+                  value: listedRecipient(view, members),
+                  attrs: { id: "as-recipient", disabled: off },
+                }),
+              })}
+              ${fieldHTML({
+                label: t("agents.assistant.max_role"),
+                for: "as-role",
+                hint: t("agents.assistant.max_role_hint"),
+                control: selectHTML({
+                  options: [
+                    { value: "", label: t("agents.assistant.max_role_same") },
+                    { value: "developer", label: t("agents.assistant.max_role_developer") },
+                  ],
+                  value: cfg?.max_role === "developer" ? "developer" : "",
+                  attrs: { id: "as-role", disabled: off },
+                }),
+              })}
+              ${checkHTML({
+                id: "as-auto",
+                card: true,
+                label: t("agents.assistant.auto_confirm"),
+                hint: t("agents.assistant.auto_confirm_hint"),
+                checked: !!cfg?.auto_confirm,
+                disabled: autoOff,
+                reason:
+                  autoOff && canAdmin && view.recipient && !view.recipient.you
+                    ? t("agents.assistant.auto_confirm_only", { name: view.recipient.name })
+                    : undefined,
+              })}
+              <div class="as-limits">
+                ${fieldHTML({
+                  label: t("agents.assistant.runs_per_day"),
+                  for: "as-runs",
+                  help: t("agents.assistant.runs_per_day_help", { max: MAX_RUNS_PER_DAY }),
+                  errorId: "as-runs-error",
+                  control: limitHTML(
+                    "as-runs",
+                    MAX_RUNS_PER_DAY,
+                    DEFAULT_RUNS_PER_DAY,
+                    cfg?.runs_per_day,
+                  ),
+                })}
+                ${fieldHTML({
+                  label: t("agents.assistant.msgs_per_hour"),
+                  for: "as-msgs",
+                  help: t("agents.assistant.msgs_per_hour_help", { max: MAX_MSGS_PER_HOUR }),
+                  errorId: "as-msgs-error",
+                  control: limitHTML(
+                    "as-msgs",
+                    MAX_MSGS_PER_HOUR,
+                    DEFAULT_MSGS_PER_HOUR,
+                    cfg?.msgs_per_hour,
+                  ),
+                })}
+                ${fieldHTML({
+                  label: t("agents.assistant.answers_per_task"),
+                  for: "as-answers",
+                  help: t("agents.assistant.answers_per_task_help", { max: MAX_ANSWERS_PER_TASK }),
+                  errorId: "as-answers-error",
+                  control: limitHTML(
+                    "as-answers",
+                    MAX_ANSWERS_PER_TASK,
+                    DEFAULT_ANSWERS_PER_TASK,
+                    cfg?.answers_per_task,
+                  ),
+                })}
+              </div>
+              <div class="as-limits">
+                ${fieldHTML({
+                  label: t("agents.assistant.quiet_start"),
+                  for: "as-quiet-start",
+                  help: t("agents.assistant.quiet_help"),
+                  control: dateInputHTML({
+                    id: "as-quiet-start",
+                    mode: "time",
+                    value: cfg?.quiet_start ?? "",
+                    attrs: { disabled: off },
+                  }),
+                })}
+                ${fieldHTML({
+                  label: t("agents.assistant.quiet_end"),
+                  for: "as-quiet-end",
+                  help: t("agents.assistant.quiet_zone", { zone: cfg?.timezone || browserZone() }),
+                  control: dateInputHTML({
+                    id: "as-quiet-end",
+                    mode: "time",
+                    value: cfg?.quiet_end ?? "",
+                    attrs: { disabled: off },
+                  }),
+                })}
+              </div>
+              <div class="as-actions">
+                ${buttonHTML({ label: t("agents.assistant.buttons.save"), variant: "primary", kbd: SAVE_KEY, id: "as-save", disabled: true })}
+              </div>
+            </div>
+            <section>
+              ${sectionHeadHTML({ title: t("agents.assistant.goals.title"), count: goals?.length })}
+              ${goalsHTML(goals)}
+            </section>
+            ${fieldHTML({
+              label: t("agents.assistant.notes"),
+              for: "as-notes",
+              hint: t("agents.assistant.notes_hint"),
+              help: cfg?.notes_updated_at
+                ? t("agents.assistant.notes_updated", { when: whenText(cfg.notes_updated_at) })
+                : undefined,
+              control: textareaHTML({
+                value: cfg?.notes ?? "",
+                mono: true,
+                attrs: { id: "as-notes", rows: 8, maxlength: NOTES_MAX, disabled: off },
+              }),
+            })}
+            <div class="as-actions">
+              ${buttonHTML({ label: t("agents.assistant.buttons.save_notes"), id: "as-notes-save", disabled: true })}
+            </div>
+            <section class="as-wakeup">
+              ${sectionHeadHTML({ title: t("agents.assistant.wake_title") })}
+              ${assistantFactsHTML(view)}
+              <div class="as-actions">
+                ${buttonHTML({ label: t("agents.assistant.buttons.wake"), icon: "zap", id: "as-wake", disabled: off || view.status !== "ready" })}
+                ${view.log_chat_id ? buttonHTML({ label: t("agents.assistant.buttons.open_log"), variant: "ghost", attrs: { "data-as-chat": view.log_chat_id } }) : ""}
+              </div>
+            </section>
+            ${logHTML({
+              key: "assistant-wakes",
+              label: t("agents.assistant.wakes.title"),
+              title: t("agents.assistant.wakes.title"),
+              entries: (view.wakes ?? []).map(wakeEntry),
+              more: view.wakes_more,
+              loadMore: olderWakes,
+              emptyHTML: emptyStateHTML({
+                size: "inline",
+                dashed: true,
+                title: t("agents.assistant.wakes.none"),
+              }),
+            })}
+          </div>`;
+        bindAssistantPane();
+      }
+
+      function paintAssistantSaves() {
+        ($("as-save") as HTMLButtonElement).disabled = !canAdmin || !assistantForm.changed();
+        ($("as-notes-save") as HTMLButtonElement).disabled = !canAdmin || !assistantNotes.changed();
+      }
+
+      function bindAssistantPane() {
+        $("as-save").addEventListener("click", () => void saveAssistant());
+        $("as-notes-save").addEventListener("click", () => void saveAssistantNotes());
+        $("as-wake").addEventListener("click", () => void wakeAssistant());
+      }
+
+      const editor = $("editor");
+      for (const type of ["input", "change"])
+        editor.addEventListener(type, (e) => {
+          if ((e.target as Element).closest("#pane-assistant")) paintAssistantSaves();
+        });
+      editor.addEventListener("click", (e) => {
+        const open = (e.target as Element).closest<HTMLElement>("[data-as-chat]");
+        if (!open) return;
+        document.dispatchEvent(
+          new CustomEvent("octopus:open-chat", { detail: { id: open.dataset.asChat } }),
+        );
+      });
+
+      async function saveAssistant() {
+        const limit = (id: string, max: number, errorKey: string) => {
+          const input = $(id) as HTMLInputElement;
+          const value = parseLimit(input.value, max);
+          setFieldError(input, value === null ? t(errorKey, { max }) : "");
+          return { input, value };
+        };
+        const runs = limit("as-runs", MAX_RUNS_PER_DAY, "agents.assistant.errors.runs_range");
+        const msgs = limit("as-msgs", MAX_MSGS_PER_HOUR, "agents.assistant.errors.msgs_range");
+        const answers = limit(
+          "as-answers",
+          MAX_ANSWERS_PER_TASK,
+          "agents.assistant.errors.answers_range",
+        );
+        if (runs.value === null || msgs.value === null || answers.value === null) {
+          [runs, msgs, answers].find((l) => l.value === null)?.input.focus();
+          return;
+        }
+        const quietStart = $("as-quiet-start") as HTMLInputElement;
+        const quietEnd = $("as-quiet-end") as HTMLInputElement;
+        if (!dateInputsValid([quietStart, quietEnd], { focus: true })) return;
+        const [start, end] = [readDateInput(quietStart), readDateInput(quietEnd)];
+        const quiet = quietHours(start, end, assistantConfig, browserZone());
+        setFieldError(quietStart, quiet ? "" : t("agents.assistant.errors.quiet_both"));
+        if (!quiet) {
+          (start ? quietEnd : quietStart).focus();
+          return;
+        }
+        const btn = $("as-save") as HTMLButtonElement;
+        const sent = assistantForm.read();
+        btn.disabled = true;
+        try {
+          await api.put(
+            "/assistant",
+            settingsBody(
+              ($("as-recipient") as HTMLSelectElement).value,
+              ($("as-role") as HTMLSelectElement).value,
+              { runsPerDay: runs.value, msgsPerHour: msgs.value, answersPerTask: answers.value },
+              quiet,
+              ($("as-auto") as HTMLInputElement).checked,
+            ),
+          );
+        } catch (e) {
+          toast(
+            t("agents.assistant.errors.save_failed", {
+              error: (e as Error)?.message ?? t("agents.errors.unknown"),
+            }),
+            "err",
+            4500,
+          );
+          btn.disabled = false;
+          return;
+        }
+        toast(t("agents.assistant.toasts.saved"), "ok", 1800);
+        if (btn.isConnected) assistantForm.settle(sent);
+        await renderAssistantPane();
+      }
+
+      async function saveAssistantNotes() {
+        const sent = assistantNotes.read();
+        const btn = $("as-notes-save") as HTMLButtonElement;
+        btn.disabled = true;
+        try {
+          await api.put("/assistant/notes", { notes: sent[0] });
+        } catch (e) {
+          toast(
+            t("agents.assistant.errors.save_failed", {
+              error: (e as Error)?.message ?? t("agents.errors.unknown"),
+            }),
+            "err",
+            4500,
+          );
+          btn.disabled = false;
+          return;
+        }
+        toast(t("agents.assistant.toasts.notes_saved"), "ok", 1800);
+        if (btn.isConnected) assistantNotes.settle(sent);
+        await renderAssistantPane();
+      }
+
+      async function wakeAssistant() {
+        const btn = $("as-wake") as HTMLButtonElement;
+        btn.disabled = true;
+        try {
+          await api.post("/assistant/wake", {});
+          toast(t("agents.assistant.toasts.woke"), "ok");
+        } catch (e) {
+          toast(
+            errorCode(e) === ASSISTANT_BUSY_CODE
+              ? t("agents.assistant.errors.busy")
+              : t("agents.assistant.errors.wake_failed", {
+                  error: (e as Error)?.message ?? t("agents.errors.unknown"),
+                }),
+            "err",
+            4500,
+          );
+        }
+        await renderAssistantPane();
       }
 
       let promptsState: PromptsResponse | null = null;
-      let promptsOriginal = "";
+      let promptChanged: () => boolean = () => false;
 
       function editAction(path: string): ButtonOptions {
         return canAdmin
@@ -2942,10 +3875,23 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         return { label, icon: "plus", attrs: { "data-pp-create": path, "data-pp-seed": seed } };
       }
 
-      async function renderPromptsPane() {
-        if (!activeAgent) return;
-        promptsState = await api.get(`/types/${activeAgent}/prompts`);
-        drawPromptsList();
+      async function renderPromptsPane(): Promise<void> {
+        const agent = activeAgent;
+        const host = document.getElementById("pane-prompts");
+        if (!agent || !host) return;
+        await promptPlace.open({
+          load: (s) => api.get<PromptsResponse>(`/types/${agent}/prompts`, { signal: s }),
+          loading: () => {
+            if (!host.querySelector("[data-prompts-list]")) paintLoading(host);
+          },
+          show: (data) => {
+            promptsState = data;
+            repaintTester();
+            drawPromptsList(agent, data);
+          },
+          failed: (error, retry) =>
+            paintLoadFailure(host, { title: t("agents.errors.prompts_failed"), error, retry }),
+        });
       }
 
       function promptStageLabel(e: PromptEntry): string {
@@ -2995,8 +3941,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           .join("");
         const orphans = set.stages.filter((e) => e.orphan);
         const orphanHTML = orphans.length
-          ? `<div class="pp-section">${t("agents.prompts.orphans")}</div>
-            <p class="pp-intro">${t("agents.prompts.orphans_hint")}</p>
+          ? `${noteHTML({ tag: "div", size: "xs", strong: true, text: t("agents.prompts.orphans") })}
+            ${noteHTML({ html: t("agents.prompts.orphans_hint") })}
             ${orphans.map(orphanRow).join("")}`
           : "";
 
@@ -3014,8 +3960,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         return `
           <div class="pp-set" data-set="${esc(set.kind)}">
             ${sectionHeadHTML({ title: set.title })}
-            <p class="pp-intro">${esc(set.description)}</p>
-            <div class="pp-section">${t("agents.prompts.fallback")}</div>
+            ${noteHTML({ text: set.description })}
+            ${noteHTML({ tag: "div", size: "xs", strong: true, text: t("agents.prompts.fallback") })}
             ${fileRowHTML({
               label: set.fallback_name,
               variant: "dashed",
@@ -3024,23 +3970,22 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
                 : { status: t("agents.prompts.status_missing"), statusMono: false }),
               actions: fbActions,
             })}
-            ${rows ? `<div class="pp-section">${t("agents.prompts.overrides")}</div>${rows}` : ""}
+            ${rows ? `${noteHTML({ tag: "div", size: "xs", strong: true, text: t("agents.prompts.overrides") })}${rows}` : ""}
             ${orphanHTML}
           </div>`;
       }
 
-      function drawPromptsList() {
-        if (!promptsState) return;
-        const setsHTML = promptsState.sets.map(renderSet).join("");
+      function drawPromptsList(agent: string, prompts: PromptsResponse) {
+        const setsHTML = prompts.sets.map(renderSet).join("");
 
         const otherHTML =
-          promptsState.other.length === 0
+          prompts.other.length === 0
             ? ""
             : `
           <div class="pp-set">
             ${sectionHeadHTML({ title: t("agents.prompts.other_title") })}
-            <p class="pp-intro">${t("agents.prompts.other_intro_html")}</p>
-            ${promptsState.other
+            ${noteHTML({ html: t("agents.prompts.other_intro_html") })}
+            ${prompts.other
               .map((p) =>
                 fileRowHTML({
                   label: p.split("/").pop()!,
@@ -3052,8 +3997,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           </div>`;
 
         $("pane-prompts").innerHTML = `
-          <div class="prompts-pane">
-            <p class="pp-intro">${t("agents.prompts.intro")}</p>
+          <div class="${catalogPaneClasses()}" data-prompts-list>
+            ${noteHTML({ text: t("agents.prompts.intro") })}
             ${setsHTML}
             ${otherHTML}
           </div>`;
@@ -3061,38 +4006,60 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         $("pane-prompts")
           .querySelectorAll<HTMLElement>("[data-pp-edit]")
           .forEach((b) =>
-            b.addEventListener("click", () => openPromptEditor(b.dataset.ppEdit!, false, "")),
+            b.addEventListener(
+              "click",
+              () => void openPromptEditor(agent, b.dataset.ppEdit!, false),
+            ),
           );
         $("pane-prompts")
           .querySelectorAll<HTMLElement>("[data-pp-create]")
           .forEach((b) =>
-            b.addEventListener("click", () =>
-              openPromptEditor(b.dataset.ppCreate!, true, b.dataset.ppSeed || ""),
+            b.addEventListener(
+              "click",
+              () => void openPromptEditor(agent, b.dataset.ppCreate!, true, b.dataset.ppSeed),
             ),
           );
         $("pane-prompts")
           .querySelectorAll<HTMLElement>("[data-pp-del]")
           .forEach((b) =>
-            b.addEventListener("click", () =>
-              deletePromptFile(b.dataset.ppDel!, b.dataset.ppDelLabel || b.dataset.ppDel!),
+            b.addEventListener(
+              "click",
+              () =>
+                void deletePromptFile(
+                  agent,
+                  b.dataset.ppDel!,
+                  b.dataset.ppDelLabel || b.dataset.ppDel!,
+                ),
             ),
           );
       }
 
-      async function openPromptEditor(path: string, isCreate: boolean, seedFromPath: string) {
-        let initial = "";
-        if (!isCreate) {
-          initial = await api.getText(`/types/${activeAgent}/files/${path}`).catch(() => "");
-        } else if (seedFromPath) {
-          initial = await api
-            .getText(`/types/${activeAgent}/files/${seedFromPath}`)
-            .catch(() => "");
-        }
-        promptsOriginal = isCreate ? "" : initial;
-        renderPromptEditor(path, initial, isCreate);
+      async function openPromptEditor(
+        agent: string,
+        path: string,
+        isCreate: boolean,
+        seedFromPath?: string,
+      ): Promise<void> {
+        const from = isCreate ? seedFromPath : path;
+        await promptPlace.open({
+          load: (s) =>
+            from
+              ? api.getText(`/types/${agent}/files/${from}`, { signal: s })
+              : Promise.resolve(""),
+          show: (text) => renderPromptEditor(agent, path, text, isCreate),
+          failed: (error, retry) =>
+            paintLoadFailure($("pane-prompts"), {
+              title: t("agents.errors.file_failed", { path: from ?? path }),
+              error,
+              retry,
+              back: { label: t("agents.prompts.back"), run: () => void renderPromptsPane() },
+            }),
+        });
       }
 
-      function renderPromptEditor(path: string, initial: string, isCreate: boolean) {
+      function renderPromptEditor(agent: string, path: string, initial: string, isCreate: boolean) {
+        const mine = promptPlace.turn();
+        let original = initial;
         $("pane-prompts").innerHTML = mdEditorHTML({
           path,
           pathId: "pp-path",
@@ -3107,22 +4074,24 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
             : [{ label: t("agents.prompts.history"), icon: "clock", id: "pp-history" }],
           save: { id: "pp-save", kbd: SAVE_KEY, disabled: !isCreate, hidden: !canAdmin },
         });
-        wirePromptHistory(path);
+        wirePromptHistory(agent, path);
         if (!canAdmin) {
           $("pp-back").addEventListener("click", () => void renderPromptsPane());
           return;
         }
+        const ta = $("pp-text") as HTMLTextAreaElement;
+        promptChanged = () => ta.isConnected && ta.value !== original;
         wireMdEditor({
-          ta: $("pp-text") as HTMLTextAreaElement,
+          ta,
           saveBtn: $("pp-save") as HTMLButtonElement,
           stateEl: $("pp-state"),
           backBtn: $("pp-back"),
           isCreate,
-          getOriginal: () => promptsOriginal,
+          getOriginal: () => original,
           setOriginal: (v) => {
-            promptsOriginal = v;
+            original = v;
           },
-          save: (text) => api.putText(`/types/${activeAgent}/files/${path}`, text),
+          save: (text) => api.putText(`/types/${agent}/files/${path}`, text),
           onSaveError: (e) =>
             toast(
               t("agents.errors.save_failed", {
@@ -3133,33 +4102,42 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
             ),
           onSaved: async (text) => {
             toast(t("agents.toasts.saved", { path }), "ok", 1800);
-            promptsState = await api.get(`/types/${activeAgent}/prompts`);
-            if (isCreate) renderPromptEditor(path, text, false);
+            if (mine.stale()) return;
+            if (isCreate) renderPromptEditor(agent, path, text, false);
             void renderChecklist();
+            const fresh = await api
+              .get<PromptsResponse>(`/types/${agent}/prompts`)
+              .catch(() => null);
+            if (agent === activeAgent) promptsState = fresh;
           },
           discardMessage: t("agents.confirm.discard_prompt_edits"),
           onBack: () => renderPromptsPane(),
         });
       }
 
-      function wirePromptHistory(path: string) {
+      function wirePromptHistory(agent: string, path: string) {
         document.getElementById("pp-history")?.addEventListener("click", () => {
           void (async () => {
-            if (await confirmDirty()) return;
-            const reopen = () => openPromptEditor(path, false, "");
+            if (!(await mayLeave())) return;
+            promptPlace.clear();
+            const mine = promptPlace.turn();
+            const reopen = () => openPromptEditor(agent, path, false);
             await renderHistory({
               host: $("pane-prompts"),
-              base: `/types/${activeAgent}`,
+              base: `/types/${agent}`,
               path,
               onBack: reopen,
-              onRestored: reopen,
+              onRestored: async () => {
+                if (!mine.stale()) await reopen();
+              },
               toast,
             });
           })();
         });
       }
 
-      async function deletePromptFile(path: string, label: string) {
+      async function deletePromptFile(agent: string, path: string, label: string) {
+        const mine = promptPlace.turn();
         const ok = await confirmDialog({
           title: t("agents.confirm.delete_file_title", { path }),
           message: label !== path ? `(${label})` : t("agents.confirm.delete_file_message"),
@@ -3168,53 +4146,46 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         });
         if (!ok) return;
         try {
-          await api.del(`/types/${activeAgent}/files/${path}`);
+          await api.del(`/types/${agent}/files/${path}`);
         } catch (e) {
           catalogWriteFailed(e, t("agents.errors.delete_file_failed"));
           return;
         }
         toast(t("agents.toasts.deleted", { name: path }), "ok", 1800);
-        await renderPromptsPane();
+        if (mine.stale()) return;
+        void renderPromptsPane();
         void renderChecklist();
       }
 
-      async function confirmDirty({ revert = true } = {}): Promise<boolean> {
-        const ppTa = document.getElementById("pp-text") as HTMLTextAreaElement | null;
-        if (ppTa && ppTa.value !== promptsOriginal) {
-          const ok = await confirmDialog({
-            title: t("agents.confirm.discard_prompt_title"),
-            message: t("agents.confirm.discard_prompt_message"),
-            confirmLabel: t("common.buttons.discard"),
-            danger: true,
-          });
-          if (!ok) return true;
-          promptsOriginal = ppTa.value;
-          if (revert) await renderPromptsPane();
-          return false;
+      const unsaved = {
+        prompt: () => promptChanged(),
+        settings: () => settingsChanged() && !!document.getElementById("set-save"),
+        assistant: () => assistantForm.changed() || assistantNotes.changed(),
+      };
+      const isDirty = () => Object.values(unsaved).some((changed) => changed());
+      guardUnsaved(isDirty, signal);
+
+      async function mayLeave({ revert = false } = {}): Promise<boolean> {
+        if (!isDirty()) return true;
+        if (!(await confirmDiscard())) return false;
+        if (!revert) return true;
+        if (unsaved.prompt()) void renderPromptsPane();
+        if (unsaved.settings()) await reloadSettings();
+        if (unsaved.assistant()) {
+          assistantForm.settle();
+          assistantNotes.settle();
+          void renderAssistantPane();
         }
-        const saveBtn = document.getElementById("set-save") as HTMLButtonElement | null;
-        if (saveBtn && !saveBtn.disabled) {
-          const ok = await confirmDialog({
-            title: t("agents.confirm.discard_settings_title"),
-            message: t("agents.confirm.discard_settings_message"),
-            confirmLabel: t("common.buttons.discard"),
-            danger: true,
-          });
-          if (!ok) return true;
-          if (revert) await revertSettings();
-          return false;
-        }
-        return false;
+        return true;
       }
 
-      async function deleteAgent() {
-        if (!activeAgent) return;
+      async function deleteAgent(name: string) {
         const usage = await api
-          .get<AgentUsage>(`/types/${activeAgent}/usage`)
+          .get<AgentUsage>(`/types/${name}/usage`)
           .catch((): AgentUsage | null => null);
         const used = usage ? usage.tasks + usage.projects.length : 0;
         const ok = await confirmDialog({
-          title: t("agents.confirm.delete_agent_title", { name: activeAgent }),
+          title: t("agents.confirm.delete_agent_title", { name }),
           message: used
             ? `${t("agents.confirm.delete_agent_message")} ${t("agents.confirm.delete_agent_used", { count: used })}`
             : t("agents.confirm.delete_agent_message"),
@@ -3223,25 +4194,24 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         });
         if (!ok) return;
         try {
-          await api.del(`/types/${activeAgent}`);
+          await api.del(`/types/${name}`);
         } catch (e) {
           catalogWriteFailed(e, t("agents.errors.delete_agent_failed"));
           return;
         }
-        const removed = activeAgent;
-        activeAgent = null;
-        settings = null;
-        agents = await api.get("/types");
-        renderSidebar();
-        $("editor").innerHTML = emptyEditorHTML();
-        toast(t("agents.toasts.deleted", { name: removed }), "ok");
+        toast(t("agents.toasts.deleted", { name }), "ok");
+        if (activeAgent === name) {
+          closeAgent();
+          replaceURL(agentLink());
+        }
+        await refreshAgents();
       }
 
       const newAgent = bindModal($("modal"));
 
       function modalStagesHTML(): string {
         const group = (titleId: string, title: string, list: { id: string; label: string }[]) =>
-          `<div class="m-stages-sub" id="${titleId}">${esc(title)}</div>` +
+          noteHTML({ tag: "div", size: "xs", strong: true, id: titleId, text: title }) +
           checkGroupHTML({
             layout: "grid",
             labelledBy: titleId,
@@ -3267,9 +4237,10 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
 
       function refreshModalSkills() {
         const cloneOn = ($("m-clone") as HTMLInputElement).checked;
+        const assistantOn = ($("m-assistant") as HTMLInputElement).checked;
         const anyStage = pickedModal($("m-stages"), "data-m-stage").length > 0;
-        const open = cloneOn || anyStage;
-        $("m-stages-wrap").hidden = cloneOn;
+        const open = cloneOn || anyStage || assistantOn;
+        $("m-stages-wrap").hidden = cloneOn || assistantOn;
         $("m-skills")
           .querySelectorAll<HTMLInputElement>("input")
           .forEach((c) => {
@@ -3277,7 +4248,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           });
         let hint = t("agents.modal.default_skills_needs_stage");
         if (cloneOn) hint = t("agents.modal.default_skills_hint_clone");
-        else if (anyStage) hint = t("agents.modal.default_skills_hint");
+        else if (anyStage || assistantOn) hint = t("agents.modal.default_skills_hint");
         $("m-skills-hint").textContent = hint;
       }
 
@@ -3328,15 +4299,30 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         const createBtn = $("m-create") as HTMLButtonElement;
         createBtn.disabled = false;
         createBtn.title = "";
-        tplSel.innerHTML = agents
-          .map((a) => `<option value="${esc(a.name)}">${esc(a.name)}</option>`)
-          .join("");
+        tplSel.innerHTML = optionsHTML(agents.map((a) => ({ value: a.name, label: a.name })));
         const noAgents = agents.length === 0;
         cloneToggle.checked = false;
         cloneToggle.disabled = noAgents;
         $("m-tpl-wrap").hidden = true;
         cloneToggle.onchange = () => {
           $("m-tpl-wrap").hidden = !cloneToggle.checked;
+          refreshModalSkills();
+        };
+        const assistantToggle = $("m-assistant") as HTMLInputElement;
+        const existing = workspaceAssistant(agents);
+        assistantToggle.checked = false;
+        assistantToggle.disabled = !!existing;
+        showAssistantProblem(
+          existing ? t("agents.assistant.errors.exists_named", { name: existing.name }) : "",
+        );
+        const testerToggle = $("m-tester") as HTMLInputElement;
+        testerToggle.checked = false;
+        assistantToggle.onchange = () => {
+          if (assistantToggle.checked) testerToggle.checked = false;
+          refreshModalSkills();
+        };
+        testerToggle.onchange = () => {
+          if (testerToggle.checked) assistantToggle.checked = false;
           refreshModalSkills();
         };
         $("m-stages").innerHTML = modalStagesHTML();
@@ -3355,6 +4341,12 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         newAgent.open($("m-name"));
       }
       const closeNewModal = newAgent.close;
+
+      function showAssistantProblem(text: string) {
+        const msg = $("m-assistant-msg");
+        msg.textContent = text;
+        msg.hidden = !text;
+      }
       $("new-btn").addEventListener("click", openNew);
       $("m-name").addEventListener("input", () => checkNewName(), { signal });
       $("m-create").addEventListener("click", async () => {
@@ -3366,6 +4358,8 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           ($("m-name") as HTMLInputElement).focus();
           return;
         }
+        const assistantOn = ($("m-assistant") as HTMLInputElement).checked;
+        const testerOn = !assistantOn && ($("m-tester") as HTMLInputElement).checked;
         const pickedStages = pickedModal($("m-stages"), "data-m-stage");
         const pickedSkills = pickedModal($("m-skills"), "data-skill");
         const createBtn = $("m-create") as HTMLButtonElement;
@@ -3377,10 +4371,16 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
               name,
               template,
               description,
-              ...(cloneOn ? {} : { valid_stages: pickedStages }),
+              ...(assistantOn ? { kind: "assistant" } : testerOn ? { kind: "tester" } : {}),
+              ...(cloneOn || assistantOn ? {} : { valid_stages: pickedStages }),
               skills: pickedSkills,
             });
           } catch (e: any) {
+            if (errorCode(e) === ASSISTANT_EXISTS_CODE) {
+              showAssistantProblem(t("agents.assistant.errors.exists"));
+              toast(t("agents.assistant.errors.exists"), "err", 6000);
+              return;
+            }
             toast(
               t("agents.errors.create_failed", { error: e?.message ?? t("agents.errors.unknown") }),
               "err",
@@ -3390,11 +4390,10 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           }
 
           closeNewModal();
-          agents = await api.get("/types");
-          renderSidebar();
-          await selectAgent(name);
+          await refreshAgents();
+          await selectAgent(name, { tab: assistantOn ? "assistant" : undefined });
           toast(t("agents.toasts.created", { name }), "ok");
-          void offerColumn(name);
+          if (!assistantOn) void offerColumn(name);
         } finally {
           createBtn.disabled = false;
           createBtn.textContent = t("common.buttons.create");
@@ -3451,8 +4450,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
             t("lib.column_agent.saved", { column: col.label, agent: name, count: projects.length }),
             "ok",
           );
-          agents = await api.get("/types");
-          renderSidebar();
+          await refreshAgents();
           await selectAgent(name);
         } catch (e) {
           toast(
@@ -3480,7 +4478,12 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         rawKey: (e) => {
           if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "s") return false;
           e.preventDefault();
-          const id = activeTab === "prompts" ? "pp-save" : "set-save";
+          const id =
+            activeTab === "prompts"
+              ? "pp-save"
+              : activeTab === "assistant"
+                ? "as-save"
+                : "set-save";
           const btn = document.getElementById(id) as HTMLButtonElement | null;
           if (btn && !btn.disabled) btn.click();
           return true;
@@ -3488,7 +4491,6 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
         onEscape: [
           escapeCloses(mcpDrawer),
           escapeCloses(workshop),
-          // Before the search entry, which would clear the box under the dialog.
           escapeCloses(newAgent),
           () => {
             if (!searchInput.value) return false;
@@ -3508,7 +4510,7 @@ const [pressBefore, pressAfter] = t("agents.empty.create_hint", { key: SPLIT }).
           let idx = activeAgent ? list.findIndex((a) => a.name === activeAgent) : -1;
           idx = e.key === "ArrowDown" ? Math.min(list.length - 1, idx + 1) : Math.max(0, idx - 1);
           if (idx < 0) idx = 0;
-          void selectAgent(list[idx].name);
+          void selectAgent(list[idx].name, { how: "pass" });
           return true;
         },
         onSearch: () => {

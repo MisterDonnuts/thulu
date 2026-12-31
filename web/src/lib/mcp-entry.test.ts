@@ -364,6 +364,8 @@ const manager: ToolDef = {
     { name: "column_delete", scope: "boards" },
     { name: "task_merge", scope: "decisions" },
     { name: "task_approval_decide", scope: "decisions" },
+    { name: "assistant_send", scope: "assistant" },
+    { name: "assistant_wake_at", scope: "assistant" },
   ],
 };
 
@@ -387,6 +389,23 @@ describe("group words in a grant", () => {
       "octopus-api@write+boards+decisions+boards_list",
     );
     expect(resaved(manager, "octopus-api@boards")).toBe("octopus-api@boards");
+  });
+
+  it("takes the assistant's group as a word too", () => {
+    expect(ticked(manager, "octopus-api@write+decisions+assistant")).toEqual([
+      "assistant_send",
+      "assistant_wake_at",
+      "task_approval_decide",
+      "task_create",
+      "task_list",
+      "task_merge",
+    ]);
+    expect(resaved(manager, "octopus-api@write+decisions+assistant")).toBe(
+      "octopus-api@write+assistant+decisions",
+    );
+    expect(resaved(manager, "octopus-api@write+assistant+decisions")).toBe(
+      "octopus-api@write+assistant+decisions",
+    );
   });
 
   it("writes a group as its word once all of its tools are ticked", () => {

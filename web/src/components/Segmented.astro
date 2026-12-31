@@ -1,8 +1,10 @@
 ---
+import Count from "./Count.astro";
 import Icon from "./Icon.astro";
 import {
   segmentedCheck,
   segmentedClasses,
+  segmentedCount,
   segmentedLabelClasses,
   type SegmentedOption,
   type SegmentedSize,
@@ -67,6 +69,7 @@ const cls = segmentedClasses({ size, iconOnly, cards, fill, cls: extra });
         />
         {opt.icon && <Icon name={opt.icon} size="sm" class="segmented-ico" />}
         <span class={segmentedLabelClasses(iconOnly)}>{opt.label}</span>
+        {opt.count !== undefined && <Count n={opt.count} {...segmentedCount(opt.countTone)} />}
       </label>
     ))
   }

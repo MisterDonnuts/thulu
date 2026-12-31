@@ -1,0 +1,715 @@
+---
+import Avatar from "../components/Avatar.astro";
+import Button from "../components/Button.astro";
+import Count from "../components/Count.astro";
+import Dot from "../components/Dot.astro";
+import GroupHead from "../components/GroupHead.astro";
+import Icon from "../components/Icon.astro";
+import ListRow from "../components/ListRow.astro";
+import Menu from "../components/Menu.astro";
+import Note from "../components/Note.astro";
+import SearchInput from "../components/SearchInput.astro";
+import { t } from "../i18n";
+import { MOD_KEY } from "../lib/shortcuts";
+
+interface NavLink {
+  label: string;
+  href: string;
+  match: string;
+  icon: string;
+  id?: string;
+  badge?: string;
+  hidden?: boolean;
+  section?: string;
+  needsLogin?: boolean;
+}
+
+const MAIN: NavLink[] = [
+  { label: t("common.nav.dashboard"), href: "/", match: "/", icon: "home" },
+  {
+    label: t("common.nav.projects"),
+    href: "/projects/",
+    match: "/projects /project",
+    icon: "folder",
+  },
+  {
+    label: t("nav.links.inbox"),
+    href: "/inbox/",
+    match: "/inbox",
+    icon: "tt-question",
+    badge: "sb-inbox-badge",
+  },
+  {
+    label: t("nav.links.evidence"),
+    href: "/tests/",
+    match: "/tests /evidence /qa",
+    icon: "play",
+  },
+  { label: t("common.nav.agents"), href: "/agents/", match: "/agents", icon: "bot" },
+  { label: t("nav.links.skills"), href: "/skills/", match: "/skills", icon: "skills" },
+  {
+    label: t("nav.links.learning"),
+    href: "/learning/",
+    match: "/learning",
+    icon: "feather",
+    id: "sb-learning",
+    badge: "sb-learning-badge",
+  },
+  {
+    label: t("nav.links.automations"),
+    href: "/automations/",
+    match: "/automations",
+    icon: "clock",
+  },
+];
+
+const setting = (section: string, label: string, icon: string, gated = false): NavLink => ({
+  label,
+  icon,
+  href: `/settings/#${section}`,
+  match: `/settings#${section}`,
+  section: gated ? section : undefined,
+});
+
+const SETTINGS: { title: string; needsLogin?: boolean; links: NavLink[] }[] = [
+  {
+    title: t("nav.groups.workspace"),
+    links: [
+      { ...setting("team", t("nav.links.members"), "tt-users"), needsLogin: true },
+      setting("boards", t("nav.links.boards"), "columns"),
+      setting("llm", t("nav.links.ai_engines"), "bot"),
+      setting("learning", t("nav.links.learning_settings"), "skills", true),
+      setting("runners", t("nav.links.runners"), "monitor", true),
+    ],
+  },
+  {
+    title: t("nav.groups.integrations"),
+    links: [
+      { label: t("nav.links.mcps"), href: "/mcps/", match: "/mcps", icon: "tt-plug" },
+      {
+        label: t("nav.links.credentials"),
+        href: "/credentials/",
+        match: "/credentials",
+        icon: "tt-shield",
+      },
+      setting("webhooks", t("nav.links.webhooks"), "link", true),
+      setting("api", t("nav.links.api"), "terminal", true),
+    ],
+  },
+  {
+    title: t("nav.groups.operations"),
+    links: [
+      { label: t("nav.links.sandboxes"), href: "/sandboxes/", match: "/sandboxes", icon: "box" },
+      { label: t("nav.links.usage"), href: "/usage/", match: "/usage", icon: "zap" },
+      {
+        label: t("nav.links.infra"),
+        href: "/infra/",
+        match: "/infra",
+        icon: "tt-database",
+        id: "sb-infra",
+        hidden: true,
+      },
+      setting("health", t("nav.links.health"), "server"),
+      setting("updates", t("nav.links.updates"), "refresh", true),
+      setting("audit", t("nav.links.audit_log"), "list", true),
+      setting("language", t("nav.links.language"), "settings"),
+    ],
+  },
+  {
+    title: t("nav.groups.you"),
+    needsLogin: true,
+    links: [{ ...setting("account", t("nav.links.account"), "settings"), needsLogin: true }],
+  },
+];
+
+const linkAttrs = (l: NavLink) => ({
+  id: l.id,
+  title: l.label,
+  hidden: l.hidden,
+  "data-match": l.match,
+  "data-section": l.section,
+  "data-needs-login": l.needsLogin ? "" : undefined,
+});
+---
+
+<aside
+  id="sidebar"
+  class="shell-rail"
+  aria-label={t("nav.aria.navigation")}
+  transition:persist="sidebar"
+>
+  <div class="shell-part sb-head">
+    <div class="shell-open sb-only-app sb-grow">
+      <GroupHead title={t("nav.head.workspace")} id="sb-ws-static" />
+      <div class="sb-ws" id="sb-ws" hidden>
+        <Button
+          id="sb-ws-btn"
+          class="sb-wide"
+          variant="ghost"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-controls="sb-ws-menu"
+          title={t("layout.workspaces.switch")}
+        >
+          <Avatar id="sb-ws-mark" name="" shape="square" size="xs" />
+          <span class="sb-ws-name truncate" id="sb-ws-name"></span>
+          <Icon name="chevrons-v" size="sm" />
+        </Button>
+        <Menu
+          id="sb-ws-menu"
+          class="sb-ws-menu"
+          align="start"
+          label={t("layout.workspaces.heading")}
+          items={[
+            { head: t("layout.workspaces.heading"), id: "sb-ws-head" },
+            { sep: true },
+            {
+              id: "sb-ws-invite",
+              href: "/settings/#team",
+              icon: "user-plus",
+              title: t("layout.workspaces.invite"),
+              hidden: true,
+            },
+            {
+              id: "sb-ws-create",
+              icon: "plus",
+              title: t("layout.workspaces.create"),
+              sub: t("layout.workspaces.create_unavailable"),
+              subId: "sb-ws-create-hint",
+            },
+          ]}
+        />
+      </div>
+    </div>
+    <div class="shell-open sb-only-settings sb-grow">
+      <GroupHead title={t("nav.head.settings")} />
+    </div>
+    <Button
+      id="sb-toggle"
+      class="sb-toggle"
+      iconOnly
+      icon="panel-left"
+      label={t("nav.buttons.collapse")}
+      aria-controls="sidebar"
+      aria-expanded="true"
+    />
+    <Button
+      id="sb-close"
+      class="sb-close"
+      iconOnly
+      icon="x"
+      label={t("nav.buttons.close")}
+      aria-controls="sidebar"
+    />
+  </div>
+
+  <div class="sb-scroll">
+    <nav class="shell-part shell-part-ruled sb-nav sb-only-app" aria-label={t("nav.aria.primary")}>
+      {
+        MAIN.map((l) =>
+          l.badge ? (
+            <ListRow size="sm" href={l.href} {...linkAttrs(l)}>
+              <Icon slot="lead" name={l.icon} />
+              <Fragment slot="title">{l.label}</Fragment>
+              <Count slot="aside" pill size="sm" tone="accent" n={0} hideZero id={l.badge} />
+            </ListRow>
+          ) : (
+            <ListRow size="sm" href={l.href} {...linkAttrs(l)}>
+              <Icon slot="lead" name={l.icon} />
+              <Fragment slot="title">{l.label}</Fragment>
+            </ListRow>
+          ),
+        )
+      }
+    </nav>
+
+    <section class="shell-part shell-part-ruled sb-fixed sb-only-app" data-section="boards">
+      <div class="shell-folded">
+        <Button
+          iconOnly
+          variant="ghost"
+          icon="board"
+          label={t("nav.sections.boards")}
+          data-expand="boards"
+        />
+      </div>
+      <div class="shell-open">
+        <GroupHead icon="board" title={t("nav.sections.boards")} />
+        <div id="sb-boards" class="sb-boards"></div>
+      </div>
+    </section>
+
+    <section class="shell-part shell-part-ruled sb-chats sb-only-app" data-section="chats">
+      <div class="sb-line">
+        <div class="shell-folded">
+          <Button
+            iconOnly
+            variant="ghost"
+            icon="message"
+            label={t("nav.sections.chats")}
+            data-expand="chats"
+          />
+        </div>
+        <div class="shell-open sb-grow">
+          <GroupHead icon="message" title={t("nav.sections.chats")} />
+        </div>
+        <Count pill size="sm" tone="accent" n={0} hideZero id="sb-chat-badge" />
+        <div class="shell-open">
+          <Button
+            iconOnly
+            variant="ghost"
+            size="sm"
+            icon="search"
+            id="chat-search-btn"
+            label={t("chat.rows.search")}
+            aria-expanded="false"
+            aria-controls="chat-search"
+          />
+        </div>
+      </div>
+      <div class="shell-open sb-chats-body">
+        <div id="chat-search-box" hidden>
+          <SearchInput
+            id="chat-search"
+            type="search"
+            kbd={false}
+            placeholder={t("chat.rows.search_placeholder")}
+            label={t("chat.rows.search")}
+          />
+        </div>
+        <Button id="chat-new-btn" icon="plus" kbd={MOD_KEY + "J"} aria-current="false"
+          >{t("nav.buttons.new_chat")}</Button
+        >
+        <div id="chat-rows" class="chat-rows"></div>
+      </div>
+    </section>
+
+    <nav
+      class="shell-part shell-part-ruled sb-nav sb-only-settings"
+      aria-label={t("nav.aria.settings")}
+    >
+      <ListRow size="sm" href="/" id="sb-back" title={t("nav.links.back_to_app")}>
+        <Icon slot="lead" name="chevron-left" />
+        <Fragment slot="title">{t("nav.links.back_to_app")}</Fragment>
+      </ListRow>
+      {
+        SETTINGS.map((g) => (
+          <>
+            <GroupHead
+              class="shell-open sb-group"
+              title={g.title}
+              data-needs-login={g.needsLogin ? "" : undefined}
+            />
+            {g.links.map((l) => (
+              <ListRow size="sm" href={l.href} {...linkAttrs(l)}>
+                <Icon slot="lead" name={l.icon} />
+                <Fragment slot="title">{l.label}</Fragment>
+              </ListRow>
+            ))}
+          </>
+        ))
+      }
+    </nav>
+  </div>
+
+  <div class="shell-part shell-part-ruled">
+    <div class="sb-only-app">
+      <ListRow size="sm" href="/settings/" title={t("nav.links.settings")}>
+        <Icon slot="lead" name="settings" />
+        <Fragment slot="title">{t("nav.links.settings")}</Fragment>
+      </ListRow>
+    </div>
+    <div class="shell-open sb-legal">
+      <Note size="xs" links="inherit">
+        <a class="sb-version" id="sb-version" href="/settings/#updates" hidden
+          ><span id="sb-version-text"></span><Dot
+            tone="accent"
+            id="sb-version-dot"
+            label={t("nav.version.update_available")}
+            hidden
+          /></a
+        >
+      </Note>
+      <nav aria-label={t("legal.links.nav")}>
+        <Note size="xs" links="inherit" class="sb-legal-links">
+          <a href="/legal/terms/">{t("legal.links.terms")}</a>
+          <a href="/legal/privacy/">{t("legal.links.privacy")}</a>
+          <a
+            id="sb-source"
+            href="https://github.com/MisterDonnuts/thulu"
+            target="_blank"
+            rel="noopener noreferrer">{t("legal.links.source")}</a
+          >
+        </Note>
+      </nav>
+    </div>
+  </div>
+</aside>
+
+<style is:global>
+  .sb-head,
+  .sb-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s-1);
+    min-width: 0;
+  }
+  .sb-line {
+    position: relative;
+  }
+  .sb-grow {
+    flex: 1;
+    min-width: 0;
+  }
+  .sb-ws {
+    position: relative;
+  }
+  .sb-wide {
+    width: 100%;
+  }
+  .sb-ws-name {
+    flex: 1;
+    text-align: start;
+  }
+  .sb-ws-menu {
+    width: calc(var(--sb-w) - 2 * var(--s-2));
+    min-width: 0;
+    max-width: calc(100vw - 2 * var(--s-2));
+  }
+  .sb-ws-list {
+    max-height: var(--popover-max-h);
+    overflow-y: auto;
+  }
+
+  .sb-scroll {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .sb-fixed {
+    flex: none;
+  }
+  .sb-nav,
+  .sb-boards {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+  }
+  .sb-boards {
+    gap: var(--s-1);
+    margin-inline-start: calc(var(--icon-md) + var(--s-2));
+  }
+  .sb-group {
+    margin-top: var(--s-2);
+  }
+  .sb-chats,
+  .sb-chats-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .sb-chats {
+    min-height: 11rem;
+  }
+  html[data-sidebar="closed"] .sb-chats {
+    min-height: 0;
+  }
+  .sb-chats-body {
+    gap: var(--s-2);
+  }
+  .sb-legal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-1);
+    margin: var(--s-1) var(--s-2);
+  }
+  .sb-legal-links {
+    display: flex;
+    gap: var(--s-3);
+  }
+  .sb-version {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+  }
+
+  html:not([data-sb-mode="settings"]) .sb-only-settings,
+  html[data-sb-mode="settings"] .sb-only-app {
+    display: none;
+  }
+  .sb-close {
+    display: none;
+  }
+  @media (min-width: 901px) {
+    html[data-sidebar="closed"] #sb-chat-badge {
+      position: absolute;
+      top: 0;
+      right: 0;
+    }
+  }
+  @media (max-width: 900px) {
+    .sb-toggle {
+      display: none;
+    }
+    .sb-close {
+      display: inline-flex;
+    }
+  }
+</style>
+
+<script>
+  import { apiBase, authDisabled, sessionInfo } from "../lib/auth";
+  import { sectionDenial } from "../lib/settings-sections";
+  import { roleWithin } from "../lib/api-keys";
+  import { t } from "../i18n";
+  import type { Board, BoardsResponse } from "../lib/stages";
+  import { initWorkspaceMenu } from "../lib/workspace-menu";
+  import { DEFAULT_SECTION } from "../lib/settings-sections";
+  import { api } from "../lib/api";
+  import { events, TASKS_TOPIC } from "../lib/events";
+  import { inboxBadgeText, inboxTotal, type InboxResponse } from "../lib/inbox";
+  import { focusNewPage } from "../lib/page-focus";
+  import { countHTML, emptyStateHTML, listRowHTML, setCount } from "../lib/ui";
+
+  initWorkspaceMenu();
+
+  (function () {
+    const root = document.documentElement;
+    const aside = document.getElementById("sidebar");
+    const toggle = document.getElementById("sb-toggle") as HTMLButtonElement | null;
+    const listEl = document.getElementById("sb-boards");
+    if (!aside || !toggle || !listEl) return;
+
+    const OPEN_KEY = "octopus.sidebar.open";
+    const BACK_KEY = "octopus.sidebar.back";
+    let boards: Board[] = [];
+    let activeBoard = "";
+
+    const narrow = window.matchMedia("(max-width: 900px)");
+    const menuBtn = document.getElementById("hdr-menu");
+
+    function setOpen(open: boolean) {
+      root.dataset.sidebar = open ? "open" : "closed";
+      toggle!.setAttribute("aria-expanded", String(open));
+      toggle!.title = open ? t("nav.buttons.collapse") : t("nav.buttons.expand");
+      toggle!.setAttribute("aria-label", toggle!.title);
+      menuBtn?.setAttribute("aria-expanded", String(open));
+      if (!narrow.matches) localStorage.setItem(OPEN_KEY, open ? "1" : "0");
+    }
+    const isOpen = () => root.dataset.sidebar !== "closed";
+
+    toggle.addEventListener("click", () => setOpen(!isOpen()));
+    menuBtn?.addEventListener("click", () => setOpen(!isOpen()));
+    document.getElementById("sb-close")?.addEventListener("click", () => {
+      setOpen(false);
+      menuBtn?.focus();
+    });
+    document.addEventListener("click", (e) => {
+      if (!narrow.matches || !isOpen()) return;
+      const target = e.target as Node;
+      if (aside.contains(target) || menuBtn?.contains(target)) return;
+      setOpen(false);
+    });
+
+    const currentPath = () => window.location.pathname.replace(/\/$/, "") || "/";
+    const SETTINGS_PATHS = ["/settings", "/mcps", "/credentials", "/sandboxes", "/usage", "/infra"];
+    const modeFor = (pathname: string) =>
+      SETTINGS_PATHS.includes(pathname.replace(/\/$/, "") || "/") ? "settings" : "app";
+
+    document.addEventListener("astro:before-swap", (e: Event) => {
+      const ev = e as Event & { newDocument: Document; to: URL };
+      const next = ev.newDocument.documentElement;
+      next.dataset.sidebar = root.dataset.sidebar;
+      next.dataset.sbMode = modeFor(ev.to.pathname);
+    });
+
+    function markCurrent() {
+      const path = currentPath();
+      const here =
+        path === "/settings" ? `/settings${window.location.hash || `#${DEFAULT_SECTION}`}` : path;
+      aside!.querySelectorAll<HTMLAnchorElement>("[data-match]").forEach((a) => {
+        const on = a.dataset.match!.split(" ").includes(here);
+        if (on) a.setAttribute("aria-current", "page");
+        else a.removeAttribute("aria-current");
+      });
+    }
+    window.addEventListener("hashchange", markCurrent);
+    document.addEventListener("octopus:settings-section", markCurrent);
+
+    void authDisabled().then((open) => {
+      if (!open) return;
+      aside!.querySelectorAll<HTMLElement>("[data-needs-login]").forEach((el) => {
+        el.hidden = true;
+      });
+    });
+
+    void Promise.all([sessionInfo(), authDisabled()]).then(([me, open]) => {
+      const link = document.getElementById("sb-infra");
+      if (link) link.hidden = !(open || me?.operator === true);
+      const learning = document.getElementById("sb-learning");
+      if (learning) learning.hidden = !(open || roleWithin("developer", me?.role));
+      aside!.querySelectorAll<HTMLElement>("[data-section]").forEach((el) => {
+        el.hidden = sectionDenial(el.dataset.section ?? "", me) !== null;
+      });
+    });
+
+    const withSlash = (p: string) => (p.endsWith("/") ? p : `${p}/`);
+    const back = document.getElementById("sb-back") as HTMLAnchorElement | null;
+    function rememberBack() {
+      try {
+        if (root.dataset.sbMode !== "settings") {
+          const { pathname, search } = window.location;
+          sessionStorage.setItem(BACK_KEY, withSlash(pathname) + search);
+        } else if (back) {
+          const stored = sessionStorage.getItem(BACK_KEY) || "/";
+          const [p, ...rest] = stored.split("?");
+          back.href = withSlash(p) + (rest.length ? `?${rest.join("?")}` : "");
+        }
+      } catch {}
+    }
+
+    aside.querySelectorAll<HTMLElement>("[data-expand]").forEach((head) => {
+      head.addEventListener("click", () => {
+        if (!isOpen()) setOpen(true);
+      });
+    });
+
+    const onTasks = () => window.location.pathname.replace(/\/$/, "") === "/tasks";
+
+    function renderBoards() {
+      if (boards.length === 0) {
+        listEl!.innerHTML = emptyStateHTML({ size: "sm", body: t("nav.empty.no_boards") });
+        return;
+      }
+      listEl!.innerHTML = boards
+        .map((b) =>
+          listRowHTML({
+            size: "xs",
+            href: `/tasks/?board=${encodeURIComponent(b.id)}`,
+            title: b.label || b.id,
+            current: onTasks() && b.id === activeBoard,
+            asideHTML: b.open_count ? countHTML(b.open_count) : "",
+            attrs: { "data-id": b.id },
+          }),
+        )
+        .join("");
+    }
+
+    listEl.addEventListener("click", (e) => {
+      const id = (e.target as HTMLElement).closest<HTMLElement>("[data-id]")?.dataset.id;
+      const inPlace = (window as any).octopusSwitchBoard;
+      if (!id || !onTasks() || typeof inPlace !== "function") return;
+      e.preventDefault();
+      setActiveBoard(id);
+      inPlace(id);
+    });
+
+    function setActiveBoard(id: string) {
+      activeBoard = id;
+      listEl!.querySelectorAll<HTMLElement>("[data-id]").forEach((el) => {
+        if (onTasks() && el.dataset.id === id) el.setAttribute("aria-current", "true");
+        else el.removeAttribute("aria-current");
+      });
+    }
+
+    document.addEventListener("octopus:board-changed", (e: Event) => {
+      const id = (e as CustomEvent<{ id: string }>).detail?.id;
+      if (id) setActiveBoard(id);
+    });
+
+    document.addEventListener("octopus:board-count", (e: Event) => {
+      const d = (e as CustomEvent<{ id: string; open: number }>).detail;
+      const b = d && boards.find((x) => x.id === d.id);
+      if (!b || (b.open_count ?? 0) === d.open) return;
+      b.open_count = d.open;
+      renderBoards();
+    });
+
+    document.addEventListener("octopus:boards-changed", () => void loadBoards());
+
+    async function loadBoards() {
+      try {
+        const r = await fetch(apiBase() + "/boards");
+        if (!r.ok) return;
+        const resp = (await r.json()) as BoardsResponse;
+        boards = resp.boards || [];
+        if (!activeBoard) {
+          const fromURL = new URLSearchParams(window.location.search).get("board");
+          const remembered = localStorage.getItem("octopus.board");
+          const known = (id: string | null) => !!id && boards.some((b) => b.id === id);
+          activeBoard = known(fromURL)
+            ? fromURL!
+            : known(remembered)
+              ? remembered!
+              : resp.default || boards[0]?.id || "";
+        }
+        renderBoards();
+      } catch {}
+    }
+
+    const inboxBadge = document.getElementById("sb-inbox-badge");
+    let inboxTimer: number | undefined;
+    async function loadInboxCount() {
+      if (!inboxBadge) return;
+      try {
+        const n = inboxTotal(await api.get<InboxResponse>("/inbox"));
+        setCount(inboxBadge, inboxBadgeText(n), {
+          pill: true,
+          size: "sm",
+          tone: "accent",
+          hideZero: true,
+          title: t("nav.badges.inbox", { count: n }),
+        });
+      } catch {}
+    }
+    const learningBadge = document.getElementById("sb-learning-badge");
+    async function loadLearningCount() {
+      if (!learningBadge) return;
+      try {
+        const { pending } = await api.get<{ pending: number }>("/learning/proposals/count");
+        setCount(learningBadge, pending, {
+          pill: true,
+          size: "sm",
+          tone: "accent",
+          hideZero: true,
+          title: t("nav.badges.learning", { count: pending }),
+        });
+      } catch {}
+    }
+    const pokeInbox = () => {
+      window.clearTimeout(inboxTimer);
+      inboxTimer = window.setTimeout(() => {
+        void loadInboxCount();
+        void loadLearningCount();
+      }, 1000);
+    };
+    events.subscribe(TASKS_TOPIC, pokeInbox, { replay: false });
+    events.onReconnect(pokeInbox);
+
+    setOpen(!narrow.matches && localStorage.getItem(OPEN_KEY) !== "0");
+    markCurrent();
+    rememberBack();
+    loadBoards();
+    void loadInboxCount();
+
+    let firstLoad = true;
+    document.addEventListener("astro:page-load", () => {
+      if (firstLoad) {
+        firstLoad = false;
+        return;
+      }
+      root.dataset.sbMode = modeFor(window.location.pathname);
+      markCurrent();
+      rememberBack();
+      const fromURL = new URLSearchParams(window.location.search).get("board");
+      if (onTasks() && fromURL) activeBoard = fromURL;
+      if (narrow.matches) setOpen(false);
+      focusNewPage();
+      void loadBoards();
+    });
+  })();
+</script>

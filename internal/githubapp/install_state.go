@@ -18,17 +18,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// The state and installation_id in GitHub's redirect can be typed by anyone. A claim needs an
-// unused state with its browser's binder, an installation unclaimed or already this workspace's,
-// and in SaaS mode the install OAuth code (VerifyInstaller).
-
 const InstallStateTTL = 15 * time.Minute
 
 const maxInstallationPages = 10
 
 const envSaaSMode = "OCTOPUS_SAAS_MODE"
 
-// Unknown, used, expired and wrong-binder states share one error on purpose.
 var ErrStateInvalid error = apperr.Invalid("githubapp.errors.state")
 
 var ErrInstallationClaimed error = apperr.Conflict("githubapp.errors.installation_claimed")
@@ -54,7 +49,6 @@ func randomToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// Only hashes are stored, so reading the table opens no flow.
 func tokenHash(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
@@ -68,8 +62,6 @@ func (s *Store) saveInstallState(ctx context.Context, stateHash, binderHash stri
 	return err
 }
 
-// Delete-and-return in one statement so two racing callbacks cannot both get the state. A wrong
-// binder leaves the row, so a holder of the state alone cannot burn the real browser's flow.
 func (s *Store) consumeInstallState(ctx context.Context, stateHash, binderHash string, now time.Time) (*InstallState, error) {
 	var st InstallState
 	err := s.db.QueryRowContext(ctx, s.rb(

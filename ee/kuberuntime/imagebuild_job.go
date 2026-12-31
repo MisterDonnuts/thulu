@@ -18,37 +18,41 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
+	"github.com/MisterDonnuts/thulu/internal/engine"
 )
 
 const (
 	imageBuildComponent = "agent-image-build"
-	// Not thulu.dev/managed-by: the sweeps that select on it treat those pods as agent runs.
-	labelAppManagedBy = "app.kubernetes.io/managed-by"
-	labelComponent    = "app.kubernetes.io/component"
-	// buildkit's rootless image runs as this user and keeps its state under its home.
-	builderUID = int64(1000)
+	labelAppManagedBy   = "app.kubernetes.io/managed-by"
+	labelComponent      = "app.kubernetes.io/component"
+	builderUID          = int64(1000)
 )
 
-// The name depends only on the image it pushes, so a restarted daemon finds the Job its predecessor
-// started instead of starting a second one.
 func imageBuildJobName(target string) string {
 	sum := sha256.Sum256([]byte(target))
 	return "agent-image-" + hex.EncodeToString(sum[:])[:12]
 }
 
-// Installs Claude Code where the first-run shim looks before it downloads anything
-// (/opt/thulu-engines-image). HOME points away from /home/node so root leaves no files there.
-func imageBuildDockerfile(from string) string {
-	return strings.Join([]string{
-		"FROM " + from,
-		"USER 0:0",
+func imageBuildDockerfile(from string, bake []bakedEngine) string {
+	lines := []string{"FROM " + from, "USER 0:0"}
+	for _, e := range bake {
 		//i18n:ignore Dockerfile instruction
-		"RUN HOME=/tmp/claude-build OCTOPUS_ENGINE_DIR=/opt/thulu-engines-image claude --version \\",
-		"  && rm -rf /tmp/claude-build /opt/thulu-engines-image/.claude-code-*.lock",
-		"LABEL " + LabelClaudeCodeInstall + "=image-build",
+		run := "RUN HOME=/tmp/engine-build OCTOPUS_ENGINE_DIR=/opt/thulu-engines-image "
+		if e.version != "" {
+			run += engine.VersionEnv(e.name) + "=" + e.version + " "
+		}
+		run += e.binary + " --version"
+		if e.version != "" {
+			run += " | grep -F " + e.version
+		}
+		lines = append(lines, run+" \\",
+			"  && rm -rf /tmp/engine-build /opt/thulu-engines-image/."+e.name+"-*.lock")
+	}
+	return strings.Join(append(lines,
+		"LABEL "+LabelClaudeCodeInstall+"=image-build",
 		"USER 1000:1000",
 		"",
-	}, "\n")
+	), "\n")
 }
 
 func (b *imageBuilder) buildArgs(target string) []string {
@@ -71,8 +75,6 @@ func (b *imageBuilder) buildkitdFlags() string {
 	return "--oci-worker-no-process-sandbox"
 }
 
-// A base the bundled registry holds (an air-gapped install that imported the published image there)
-// is pulled over the same plain HTTP the push uses.
 func (b *imageBuilder) buildkitdConfig() string {
 	host, _, _ := strings.Cut(b.cfg.PushRegistry, "/")
 	return fmt.Sprintf("[registry.%q]\n  http = true\n  insecure = true\n", host)
@@ -113,8 +115,7 @@ func (b *imageBuilder) jobSpec(s ImageBuildStatus) *batchv1.Job {
 			TTLSecondsAfterFinished: &ttl,
 			Template: corev1.PodTemplateSpec{
 				ObjectMeta: metav1.ObjectMeta{
-					Labels: labels,
-					// Pre-1.30 nodes read only the annotation; appArmorProfile below is the field.
+					Labels:      labels,
 					Annotations: map[string]string{"container.apparmor.security.beta.kubernetes.io/buildkit": "unconfined"},
 				},
 				Spec: corev1.PodSpec{
@@ -123,9 +124,6 @@ func (b *imageBuilder) jobSpec(s ImageBuildStatus) *batchv1.Job {
 					EnableServiceLinks:           &noToken,
 					SecurityContext: &corev1.PodSecurityContext{
 						RunAsUser: &uid, RunAsGroup: &uid, FSGroup: &uid, RunAsNonRoot: &nonRoot,
-						// Rootless BuildKit makes its own user namespace and mounts, which the default
-						// seccomp and AppArmor profiles refuse. That is why this runs in its own
-						// privileged-PSA namespace, away from tenant pods.
 						SeccompProfile:  &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeUnconfined},
 						AppArmorProfile: &corev1.AppArmorProfile{Type: corev1.AppArmorProfileTypeUnconfined},
 					},
@@ -153,8 +151,6 @@ func (b *imageBuilder) jobSpec(s ImageBuildStatus) *batchv1.Job {
 	}
 }
 
-// A Job left over from an earlier daemon is reused while it runs and replaced
-// once finished, since the registry check already said the image is missing.
 func (b *imageBuilder) build(ctx context.Context, s ImageBuildStatus) error {
 	ctx, cancel := context.WithTimeout(ctx, imageBuildTimeout+5*time.Minute)
 	defer cancel()
@@ -178,8 +174,6 @@ func (b *imageBuilder) build(ctx context.Context, s ImageBuildStatus) error {
 }
 
 func (b *imageBuilder) createJob(ctx context.Context, s ImageBuildStatus) error {
-	// A ConfigMap left by an earlier Job of this name would be collected with that Job, under the
-	// new pod's feet.
 	cms := b.rt.client.CoreV1().ConfigMaps(b.cfg.Namespace)
 	if err := cms.Delete(ctx, s.Job, metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
 		return apperr.Wrap(err, "kuberuntime.image_build.job_create", "job", s.Job)
@@ -188,7 +182,6 @@ func (b *imageBuilder) createJob(ctx context.Context, s ImageBuildStatus) error 
 	if err != nil {
 		return apperr.Wrap(err, "kuberuntime.image_build.job_create", "job", s.Job)
 	}
-	// Owned by the Job, so the Job's TTL removes it too. The pod waits for it to appear.
 	ctrl := true
 	cm := &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
@@ -200,7 +193,7 @@ func (b *imageBuilder) createJob(ctx context.Context, s ImageBuildStatus) error 
 			}},
 		},
 		//i18n:ignore build context file name
-		Data: map[string]string{"Dockerfile": imageBuildDockerfile(s.from)},
+		Data: map[string]string{"Dockerfile": imageBuildDockerfile(s.from, s.bake)},
 	}
 	if b.cfg.Insecure {
 		cm.Data["buildkitd.toml"] = b.buildkitdConfig()
@@ -258,7 +251,6 @@ func (b *imageBuilder) wait(ctx context.Context, s ImageBuildStatus) error {
 	}
 }
 
-// FallbackToLogsOnError puts the build's last lines in the termination message.
 func (b *imageBuilder) failureDetail(ctx context.Context, job string) string {
 	pods, err := b.rt.client.CoreV1().Pods(b.cfg.Namespace).List(ctx, metav1.ListOptions{LabelSelector: "job-name=" + job})
 	if err != nil {

@@ -10,9 +10,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/deployfiles"
 )
 
-// Files is the deploy tree, listed pattern by pattern without `all:` so the
-// gitignored secrets kept in this directory never get embedded; the last pattern
-// adds Helm's _*.tpl files, which a directory pattern skips.
+// Files lists patterns one by one, without `all:`: the secrets kept in this directory must never be embedded.
 //
 //go:embed .env.example
 //go:embed Caddyfile backup.sh Dockerfile Dockerfile.dev
@@ -21,7 +19,7 @@ import (
 //go:embed helm/octopus/.helmignore helm/octopus/templates/_helpers.tpl helm/octopus/templates/_mcp.tpl
 var Files embed.FS
 
-// ReleasePublicKey is the ECDSA P-256 public key the CLI verifies release manifests against.
+// ReleasePublicKey verifies release manifests.
 //
 //go:embed octopus-release.pub
 var ReleasePublicKey []byte
@@ -29,8 +27,7 @@ var ReleasePublicKey []byte
 // Marker is the file whose presence means a directory already holds the deployment tree.
 const Marker = "docker-compose.yml"
 
-// Materialize writes the embedded tree into <root>/deploy, leaving existing files untouched, and
-// returns the paths it created relative to root.
+// Materialize writes the tree into <root>/deploy and never overwrites an existing file.
 func Materialize(root string) ([]string, error) {
 	written, err := materialize(root)
 	if err != nil {
@@ -112,6 +109,4 @@ func materialize(root string) ([]string, error) {
 	return written, nil
 }
 
-// embed.FS drops permission bits; without this backup.sh lands at 0644 and the updater's snapshot
-// silently falls back to a bare pg_dump.
 func modeFor(name string) os.FileMode { return deployfiles.ModeFor(name) }

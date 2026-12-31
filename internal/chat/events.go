@@ -6,7 +6,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/syncx"
 )
 
-// Forwarded verbatim as the SSE `event:` field; names are part of the public wire contract.
 type EventType string
 
 const (
@@ -29,7 +28,6 @@ type QueuedMessage struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// WorkspaceID must always be set: the SSE hub filters per-subscriber visibility on it.
 type Event struct {
 	Type        EventType       `json:"type"`
 	ChatID      string          `json:"chat_id"`
@@ -42,8 +40,6 @@ type Event struct {
 	Action      *Action         `json:"action,omitempty"`
 	Queue       []QueuedMessage `json:"queue,omitempty"`
 
-	// Set only by For; nil reaches no subscriber, so an event published without its chat is dropped
-	// rather than leaked.
 	audience *audience
 }
 

@@ -24,8 +24,6 @@ import (
 )
 
 type baseImage struct {
-	// repository@sha256:..., of the index when the base is multi-platform: BuildKit picks its node's
-	// platform from it.
 	pinned string
 	digest string
 	labels map[string]string

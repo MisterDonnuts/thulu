@@ -1,8 +1,5 @@
 package project
 
-// Must match the shell side in sandbox/setup.go byte for byte (TestSetupKeyGoMatchesShell). No
-// files: line without support files, which keeps existing setup keys stable.
-
 import (
 	"archive/tar"
 	"context"
@@ -21,7 +18,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Bump on any change to the canonical text, so old markers and snapshots stop matching.
 const SetupKeyVersion = "octopus-setup-v1"
 
 var ImplicitSetupKeyFiles = []string{".tool-versions", "mise.toml", ".mise.toml"}
@@ -198,7 +194,6 @@ func (s *Store) SetupKeyAtDefault(ctx context.Context, projectID string, m InitM
 
 const maxSymlinkHops = 8
 
-// Symlinks are followed only inside the repo, to match [ -f ] in the sandbox's shell key.
 func readTreeFile(repo, commit, p string) ([]byte, bool, error) {
 	for range maxSymlinkHops {
 		out, err := gitOutput(repo, "ls-tree", "-z", "--end-of-options", commit, "--", p)
@@ -234,7 +229,6 @@ func readTreeFile(repo, commit, p string) ([]byte, bool, error) {
 	return nil, false, nil
 }
 
-// Close returns git's failure: a caller that read to EOF must still check it.
 func (s *Store) OpenDefaultBranchArchive(ctx context.Context, projectID, commit string) (io.ReadCloser, error) {
 	proj, err := s.Get(ctx, projectID)
 	if err != nil {

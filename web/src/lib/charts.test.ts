@@ -115,7 +115,7 @@ describe("renderPanel", () => {
     );
     expect(html).toContain('class="list-table list-table-compact"');
     expect(html).toContain(
-      '<span class="chart-legend-item"><i class="chart-key chart-key-square" aria-hidden="true" style="background:var(--viz-2)"></i>amex</span>',
+      '<span class="chart-legend-item"><i class="chart-key chart-key-square" aria-hidden="true" style="--key-color:var(--viz-2)"></i>amex</span>',
     );
     expect(html).toContain('<td class="num">1.2k</td>');
   });
@@ -125,7 +125,7 @@ describe("renderPanel", () => {
     const bars = renderPanel(panel({ type: "bar", time_axis: false, series }));
     const table = renderPanel(panel({ type: "table", series }));
     const tones = [...bars.matchAll(/data-tone="(viz-\d)"/g)].map((m) => `var(--${m[1]})`);
-    const keys = [...table.matchAll(/style="background:(var\(--viz-\d\))"/g)].map((m) => m[1]);
+    const keys = [...table.matchAll(/style="--key-color:(var\(--viz-\d\))"/g)].map((m) => m[1]);
     expect(tones.length).toBeGreaterThan(1);
     expect(tones).toEqual(keys.slice(0, tones.length));
   });
@@ -219,7 +219,7 @@ describe("renderPanel", () => {
     expect(two).toContain('class="chart-legend chart-legend-body"');
     expect(two.match(/class="chart-legend-item"/g)?.length).toBe(2);
     expect(two).toContain(
-      '<i class="chart-key" aria-hidden="true" style="background:var(--viz-2)"></i>amex',
+      '<i class="chart-key" aria-hidden="true" style="--key-color:var(--viz-2)"></i>amex',
     );
     expect(two).toContain('<span class="chart-legend-value">6</span>');
   });

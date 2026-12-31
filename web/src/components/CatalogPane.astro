@@ -1,0 +1,12 @@
+---
+import { catalogPaneClasses, type CatalogPaneKind } from "../lib/ui/catalog";
+
+interface Props {
+  kind?: CatalogPaneKind;
+  class?: string;
+  [key: string]: unknown;
+}
+const { kind, class: extra, ...rest } = Astro.props;
+---
+
+<div class={catalogPaneClasses(kind, extra)} {...rest}><slot /></div>

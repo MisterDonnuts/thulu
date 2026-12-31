@@ -15,10 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// The clone's .git is always mounted read-only: the daemon runs git trusting .git/config
-// (project/gitsafe.go), so a writable mount lets a run plant a filter driver or remote URL that the
-// daemon's next git add/push executes.
-
 func WorktreeGitMounts(what string, worktrees map[string]string, copyMode bool, dataRoot string) ([]ExtraMount, []string) {
 	if len(worktrees) == 0 {
 		return nil, nil
@@ -74,8 +70,6 @@ func isPlainClone(dir string) bool {
 	return err == nil && fi.IsDir()
 }
 
-// git ignores safe.directory in repo config, so it goes in GIT_CONFIG_* env, appended after the
-// launch's own GIT_CONFIG_<n> entries.
 func WorktreeGitEnv(lookup func(string) (string, bool), dirs []string) map[string]string {
 	if len(dirs) == 0 {
 		return nil
@@ -106,7 +100,6 @@ func ProjectMountTargets(names []string) []string {
 	return out
 }
 
-// worktrees must be daemon-side absolute paths, taken before any VolumeSubpaths rewrite.
 func (p *LaunchParams) AddWorktreeGit(what string, worktrees map[string]string, dataRoot string) {
 	mounts, names := WorktreeGitMounts(what, worktrees, p.DataVolume != "", dataRoot)
 	if len(mounts) == 0 && len(names) == 0 {
@@ -123,8 +116,6 @@ func (p *LaunchParams) AddWorktreeGit(what string, worktrees map[string]string, 
 	}
 }
 
-// With the clone's .git read-only, a run told to commit copies it and repoints the worktree's .git
-// file at the copy: the commit goes nowhere and git breaks for every later run on the worktree.
 func worktreePointerMounts(worktrees map[string]string, names []string, copyMode bool, dataRoot string) []ExtraMount {
 	var mounts []ExtraMount
 	for _, name := range names {

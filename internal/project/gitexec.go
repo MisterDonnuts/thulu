@@ -12,7 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/githubcfg"
 )
 
-// A hostile remote can advertise anything as HEAD, so an invalid branch name falls through.
 func detectDefaultBranch(repoPath string) string {
 	g := repoGit(repoPath)
 	if out, err := g.Output(repoPath, "symbolic-ref", "refs/remotes/origin/HEAD"); err == nil {
@@ -29,8 +28,6 @@ func detectDefaultBranch(repoPath string) string {
 	return "main"
 }
 
-// With a token, SSH GitHub URLs become HTTPS: the daemon image has no ssh client or keys.
-// The URL is re-validated here because this is the call that hands it to git.
 func gitCloneAuth(ctx context.Context, ghToken, repoURL, dest, branch string) error {
 	if ghToken != "" {
 		repoURL = githubSSHToHTTPS(repoURL)
@@ -57,8 +54,6 @@ func gitCloneAuth(ctx context.Context, ghToken, repoURL, dest, branch string) er
 	return cloneFailure(cloneOutput(e, ghToken, repoURL, dest))
 }
 
-// Must match the key localGitExec.RunContext and Output wrap failures with; its "output" arg is
-// what git printed.
 const gitCommandKey = "project.errors.git_command"
 
 func cloneOutput(e *apperr.Error, ghToken, repoURL, dest string) string {
@@ -82,8 +77,6 @@ func cloneOutput(e *apperr.Error, ghToken, repoURL, dest string) string {
 	return strings.Join(lines, "\n")
 }
 
-// First match wins, so narrower patterns come first ("remote branch … not found" before "not
-// found").
 var cloneFailures = []struct {
 	key      string
 	patterns []string
@@ -134,8 +127,6 @@ func containsAny(s string, subs []string) bool {
 	return false
 }
 
-// The token goes via -c so it is never persisted, and only the configured GitHub host is rewritten
-// so it never reaches another server.
 func authRewriteArgs(ghToken string) []string {
 	if ghToken == "" {
 		return nil
@@ -158,8 +149,6 @@ func redactToken(msg, ghToken string) string {
 	return strings.ReplaceAll(msg, ghToken, "***")
 }
 
-// The clone is daemon-owned, but its working tree holds remote content (.gitattributes, nested
-// repos), so it still uses the hardened executor.
 func gitRun(dir string, args ...string) error { return repoGit(dir).Run(dir, args...) }
 
 func gitOutput(dir string, args ...string) (string, error) { return repoGit(dir).Output(dir, args...) }

@@ -1,6 +1,3 @@
-// Package enginecache holds one engine volume per workspace (and per person for personal-login
-// containers): every agent of a scope runs the binary in it, so a scope that can write it must
-// never reach another scope's runs.
 package enginecache
 
 import (
@@ -18,7 +15,6 @@ import (
 )
 
 const (
-	// dockergc keeps these volumes on every sweep and removes them only on uninstall.
 	VolumeLabel = "octopus.engine-cache"
 	MountPath   = "/opt/thulu-engines"
 	EnvDir      = "OCTOPUS_ENGINE_DIR"
@@ -49,8 +45,6 @@ type API interface {
 	VolumeCreate(ctx context.Context, options volume.CreateOptions) (volume.Volume, error)
 }
 
-// Docker answers a create for an existing name with that volume: one this install did not label for
-// the scope is refused, never adopted, because its contents would run in every agent of the scope.
 func Ensure(ctx context.Context, api API, scope string) (string, error) {
 	if strings.TrimPrefix(strings.TrimPrefix(scope, "ws-"), "user-") == "" {
 		return "", apperr.Precondition("enginecache.errors.no_scope")

@@ -9,8 +9,6 @@ import (
 	stagepkg "github.com/MisterDonnuts/thulu/internal/stage"
 )
 
-// Tasks on a deleted board are judged by the default board's terminals, matching boardState.board();
-// the two must agree or such tasks block dependents and pin the group sandbox forever.
 func (s *Store) notTerminalFrag(alias string) (string, []any) {
 	return s.notInStagesFrag(alias, stagepkg.Registry.Terminals)
 }
@@ -271,7 +269,6 @@ func (s *Store) blockedSummaryFor(ctx context.Context, taskIDs []any) (map[strin
 	return out, nil
 }
 
-// Caller must invoke this after the target task's terminal stage is persisted.
 func (s *Store) JustUnblockedDependents(ctx context.Context, doneTaskID string) ([]string, error) {
 	frag, fragArgs := s.notTerminalFrag("t2")
 	rows, err := s.db.QueryContext(ctx, s.rb(`

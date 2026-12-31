@@ -17,7 +17,9 @@
     "agents": "Agents",
     "usage": "Usage",
     "chats": "Chats",
-    "events": "Events"
+    "events": "Events",
+    "assistant": "Assistant",
+    "credentials": "Credentials"
   },
   "params": {
     "case": "Case id or key (TC-3)",
@@ -25,14 +27,30 @@
     "aid": "Approval id",
     "delivery_id": "Delivery id",
     "run_id": "Automation run id",
-    "setting_key": "the setting; today only agent.max_run_minutes"
+    "setting_key": "the setting; today only agent.max_run_minutes",
+    "workspace": "The workspace to act on, for a caller with none of its own (dev mode). Naming another caller's workspace answers 403.",
+    "goal": "Goal id",
+    "credential": "Credential id"
   },
   "responses": {
     "created": "Created",
     "no_content": "No content",
     "deleted": "Deleted",
     "topic_list": "Current topic list",
-    "unknown_stream": "Unknown stream, or owned by another caller"
+    "unknown_stream": "Unknown stream, or owned by another caller",
+    "bad_body": "The body is not valid JSON",
+    "bad_cursor": "The cursor is not one this server sent",
+    "other_workspace": "The caller belongs to another workspace, or to none",
+    "person_only": "The caller is an API key, or belongs to another workspace",
+    "assistant_unavailable": "The server runs without chats, so it has no assistant",
+    "assistant_only": "The caller is not the assistant, or it is talking with someone who is not its recipient",
+    "assistant_or_admin": "The caller is neither an admin nor the assistant in a chat with its recipient",
+    "assistant_not_configured": "The workspace has no assistant settings yet",
+    "bad_goal": "The title is missing or too long, another text is too long, the status is unknown, or the board or a task is not of the workspace",
+    "credentials_unavailable": "The server has no secrets store configured",
+    "oauth_unavailable": "The server has no secrets store or no MCP server registry configured",
+    "credential_not_found": "The workspace has no credential with that id",
+    "credential_name_taken": "Another credential of the workspace has that name"
   },
   "schemas": {
     "workspace_agent_turns": {
@@ -62,9 +80,20 @@
       "reason": "{route}: why the stage changes. Required from a person moving the task back; optional otherwise. Posted as a comment of kind decision, as a reply to the open stop",
       "body": "Markdown description. Populated by {route} only — the list endpoints return it empty so a board poll does not carry every description.",
       "attention": "{route} only: what the task needs from a person {kind, headline, stage, run_id, verdict_lost, items, options, approval_id, question_id, thread_id}, or null",
+      "base_branches": "Project id → branch the task starts from, compares with and merges into, for the projects that do not use their default branch",
       "upcoming_approvals": "{route} only: approvals of later stages, and approvals given on an older head (stale)",
       "criteria": "Acceptance criteria rows; only {route} carries them",
-      "round": "1, plus one each time the task went back to an earlier stage; only {route} carries it"
+      "round": "1, plus one each time the task went back to an earlier stage; only {route} carries it",
+      "versions": "The version of each text; only {route} carries it",
+      "base_versions": "{route} only: the versions the edit started from. A text that changed since is refused with 409"
+    },
+    "text_version": {
+      "by": "Who wrote the text; missing when nobody edited it since it was created"
+    },
+    "text_conflict": {
+      "field": "title or body",
+      "current": "The stored text",
+      "version": "Send it in base_versions to save over the stored text"
     },
     "test_case": {
       "key": "TC-<n> unless given; unique per task. {param} in a path accepts it or the id",
@@ -96,6 +125,14 @@
     "webhook": {
       "secret": "Signing secret; returned only on creation and rotation",
       "legacy_signing": "Signed with HMAC keyed by hex(sha256(secret)) until the secret is rotated"
+    },
+    "assistant": {
+      "status": "no_agent, no_recipient or ready",
+      "wakes": "The latest 20 wake-ups, newest first",
+      "wakes_more": "Whether there are older wake-ups; ask GET /assistant/wakes for them",
+      "agent": "Name of the agent that is the assistant; empty when there is none",
+      "log_chat_id": "The chat where its wake-ups run",
+      "started_last_24h": "Wake-ups started in the last 24 hours, the ones runs_per_day counts"
     },
     "audit_chain_report": {
       "checked": "Rows whose hash was recomputed and matched",
@@ -148,6 +185,93 @@
       "actions": "What a person can do: access, by_hand, skip, rerun, review_video",
       "order": "Sort order, lower first",
       "secrets": "Whether this kind asks for secrets"
+    },
+    "assistant_recipient": {
+      "you": "Whether it is the caller"
+    },
+    "assistant_config": {
+      "recipient_owner": "Who the assistant reports to, as user:<id>",
+      "recipient_name": "The name that signs what the recipient confirms: their email when they have one",
+      "max_role": "Caps the assistant's role; empty means the role of whoever it talks to",
+      "runs_per_day": "Wake-ups in 24 hours before the rest are skipped",
+      "msgs_per_hour": "Messages it can send its recipient in an hour",
+      "answers_per_task": "Questions of one task it can answer while the task stays in one stage",
+      "quiet_start": "HH:MM in timezone; empty along with quiet_end means no quiet hours",
+      "quiet_end": "HH:MM in timezone",
+      "timezone": "IANA name, such as America/Bogota; required with quiet hours",
+      "auto_confirm": "Whether what the assistant asks its recipient to confirm runs without asking",
+      "notes": "What the assistant wrote down for its next wake-ups",
+      "wake_at": "The scheduled wake-up",
+      "wake_firm": "Whether the scheduled wake-up was promised to a person: it happens even when nothing changed",
+      "pending_events": "What happened since the last wake-up",
+      "dropped_events": "Events left out because more than {max} were waiting",
+      "failing_since": "Since when its wake-ups fail; missing when the last one worked",
+      "failure_noticed": "Whether the recipient was told about the failures"
+    },
+    "assistant_settings": {
+      "limit": "From 0 to {max}; 0 is the default, {default}",
+      "recipient_user_id": "The member the assistant reports to; missing keeps the current one, or takes the caller when there is none",
+      "auto_confirm": "Missing keeps the current value. Only the recipient can turn it on; a new recipient starts with it off."
+    },
+    "assistant_wake": {
+      "cause": "events: something happened; requested: the assistant scheduled it; heartbeat: the periodic check; manual: an admin asked for it",
+      "detail": "Why it was skipped or failed",
+      "chat_id": "The chat where it ran",
+      "events": "How many events it took"
+    },
+    "assistant_talk": {
+      "messages": "Oldest first",
+      "actions": "The latest {max} actions it asked the recipient to confirm, oldest first",
+      "from": "thulu is a notice of the server",
+      "text": "Cut at {max} characters",
+      "error": "Why the confirmed action failed",
+      "awaiting_person": "Whether the last word was the assistant's and the recipient has not answered, confirmed or canceled since"
+    },
+    "assistant_goal": {
+      "plan": "Markdown",
+      "board_id": "The board its tasks run on",
+      "summary": "How it ended",
+      "closed_at": "When it was done or dropped",
+      "tasks": "Its tasks and their subtasks",
+      "done": "How many of its tasks ended",
+      "total": "How many tasks it has",
+      "moving": "Unfinished tasks that run or wait in the queue",
+      "waiting": "Unfinished tasks that wait for a person",
+      "task_status": "The task's status, as in Task",
+      "task_done": "Whether it reached a final stage or was archived",
+      "title_limit": "200 bytes at most",
+      "plan_limit": "Markdown, {max} bytes at most",
+      "summary_limit": "How it ended, 4000 bytes at most",
+      "add_task_ids": "Tasks of the workspace to add; the ones it has stay"
+    },
+    "credential": {
+      "name": "Unique in the workspace",
+      "provider": "A provider id of GET /credential-providers, such as github or aws",
+      "kind": "One of the provider's kinds, such as github_pat",
+      "payload": "The secret: one text per field of the kind, as GET /credential-providers lists them. Never sent back.",
+      "hint": "A part that is safe to show, such as an access key id",
+      "identity": "The account the provider says it belongs to",
+      "state": "unknown is not a failure: some providers do not say. expiring is 7 days or less from its expiry.",
+      "capabilities": "What the provider says it can do; missing when it does not say",
+      "introspect_error": "Why the last check failed",
+      "disabled": "Turned off by an admin",
+      "grants": "What can use it",
+      "subject_id": "Id of the project or the environment; empty for the whole workspace",
+      "tools": "Each tool of its provider and whether it can drive it",
+      "server": "The MCP server that has the tool",
+      "requires": "Capabilities the tool needs",
+      "missing": "Capabilities the credential lacks",
+      "detail": "The reason in words",
+      "task_title": "Missing, like the stage and the board, when the task is gone"
+    },
+    "oauth": {
+      "credential_ref": "Name of the credential the server uses",
+      "url": "Only for the operator of the install",
+      "server": "Name of the MCP server; may be missing when credential_id is an OAuth connection",
+      "credential_id": "The connection to renew",
+      "client_id": "Only for an authorization server that does not register clients by itself",
+      "scope": "Missing takes the one of the connection to renew, or the one the server announces",
+      "return": "The page the browser returns to; credentials by default"
     }
   },
   "ops": {
@@ -209,7 +333,10 @@
       "summary": "Get task"
     },
     "update_task": {
-      "summary": "Update task"
+      "summary": "Update task",
+      "responses": {
+        "conflict": "The title or the body changed after the version in base_versions; nothing was written"
+      }
     },
     "delete_task": {
       "summary": "Delete task"
@@ -439,6 +566,16 @@
     "list_sessions": {
       "summary": "List agent sessions"
     },
+    "get_assistant": {
+      "summary": "Read the workspace assistant: its settings, its status and its latest wake-ups"
+    },
+    "list_assistant_wakes": {
+      "summary": "List the assistant's wake-ups, newest first",
+      "params": {
+        "limit": "How many to send: 20 by default, 100 at most",
+        "before": "Id of a wake-up: sends the ones older than it"
+      }
+    },
     "list_chats": {
       "summary": "List agent chats"
     },
@@ -543,6 +680,181 @@
     "set_criteria": {
       "summary": "Replace acceptance criteria",
       "description": "Replaces the whole list and rewrites the brief's acceptance-criteria section, one AC-n line per criterion. Keys look like AC-1, are unique and carry text."
+    },
+    "put_assistant": {
+      "summary": "Replace the assistant's settings",
+      "description": "Every field is replaced: a missing limit goes back to its default and missing quiet hours turn them off. Only recipient_user_id and auto_confirm keep their value when missing. The keys of the assistant's chats are revoked, so the change counts from its next turn.",
+      "responses": {
+        "invalid": "A limit is out of range, the quiet hours or the time zone are not valid, max_role is unknown, or the recipient is not a member with the developer role or above",
+        "forbidden": "The caller is an API key, belongs to another workspace, or turns on auto_confirm without being the recipient"
+      }
+    },
+    "wake_assistant": {
+      "summary": "Wake the assistant now",
+      "description": "Skips the daily limit and the check for news. The wake-up runs in the background: the answer is its record, with status failed when it could not start.",
+      "responses": {
+        "busy": "The assistant is already in a turn",
+        "not_ready": "No agent of the workspace is its assistant, or the assistant has no recipient"
+      }
+    },
+    "get_assistant_notes": {
+      "summary": "Read the assistant's notes",
+      "updated_at": "null when the notes were never written"
+    },
+    "put_assistant_notes": {
+      "summary": "Replace the assistant's notes",
+      "notes": "The whole text, {max} bytes at most. Every wake-up reads it.",
+      "responses": {
+        "too_long": "The notes are too long, or the body is not valid JSON"
+      }
+    },
+    "schedule_assistant_wake": {
+      "summary": "Schedule the assistant's next wake-up",
+      "description": "There is one scheduled wake-up: a new one replaces it. Asked for in a chat with its recipient it is a promise and happens even when nothing changed.",
+      "in_minutes": "Minutes from now, taken to the nearest value from {min} to {max}",
+      "reason": "What the wake-up is for; cut at 500 bytes",
+      "in_minutes_used": "The minutes that were used",
+      "even_if_unchanged": "Whether it happens when nothing changed",
+      "quiet_until": "When the wake-up falls in the quiet hours, their end: until then the assistant cannot write to its recipient",
+      "responses": {
+        "promised": "A wake-up promised to the recipient is already scheduled, and a wake-up run does not replace it"
+      }
+    },
+    "list_assistant_messages": {
+      "summary": "Read the assistant's conversation with its recipient",
+      "limit": "How many of the latest messages to send: {default} by default, {max} at most"
+    },
+    "send_assistant_message": {
+      "summary": "Write to the assistant's recipient",
+      "text": "{max} bytes at most",
+      "created": "Whether the chat was created for this message",
+      "responses": {
+        "bad_text": "The text is empty or too long, or the body is not valid JSON",
+        "quiet_hours": "It is within the quiet hours. The message is not sent; a wake-up is scheduled for when they end.",
+        "message_cap": "The assistant used up its messages for the last hour (msgs_per_hour)"
+      }
+    },
+    "list_assistant_chats": {
+      "summary": "List the chats where the assistant writes to its recipient"
+    },
+    "list_assistant_goals": {
+      "summary": "List the assistant's goals with the progress of their tasks",
+      "description": "Open goals first, then newest first; 50 at most.",
+      "status": "Only the goals with this status"
+    },
+    "create_assistant_goal": {
+      "summary": "Create a goal",
+      "description": "Needs a title. The goal starts open: status and summary are ignored.",
+      "responses": {
+        "too_many": "The workspace already has {max} open goals"
+      }
+    },
+    "update_assistant_goal": {
+      "summary": "Change a goal, close it or add tasks to it",
+      "description": "Changes only the fields that are sent.",
+      "responses": {
+        "not_found": "The workspace has no goal with that id, or no assistant settings"
+      }
+    },
+    "list_credentials": {
+      "summary": "List the workspace's credentials",
+      "description": "No route under /credentials answers with a stored secret."
+    },
+    "create_credential": {
+      "summary": "Store a credential and check it with its provider",
+      "description": "A secret the provider rejects is stored all the same, with state invalid. An OAuth connection is not created here: use POST /credentials/oauth/start.",
+      "responses": {
+        "invalid": "A field is missing, the provider or the kind is unknown, the payload lacks a field of its kind, a grant is not valid, or the provider is OAuth"
+      }
+    },
+    "list_credential_decisions": {
+      "summary": "List the authorization decisions on credentials, newest first",
+      "description": "What agents asked to use and whether they could. The page has 100 decisions by default, 500 at most.",
+      "refused": "true sends only the refused ones"
+    },
+    "get_credential": {
+      "summary": "Read a credential and which tools it can drive"
+    },
+    "update_credential": {
+      "summary": "Rename a credential or replace its secret",
+      "description": "A new payload replaces the whole secret and is checked with the provider again. The secret of an OAuth connection cannot be replaced here: reconnect it.",
+      "name": "Missing or empty keeps the current one",
+      "kind": "Only read together with a payload; missing keeps the current one",
+      "responses": {
+        "invalid": "The payload lacks a field of its kind, the kind is unknown, or the credential is an OAuth connection"
+      }
+    },
+    "delete_credential": {
+      "summary": "Delete a credential, its grants and its tool policy"
+    },
+    "validate_credential": {
+      "summary": "Check a credential with its provider again",
+      "description": "Reads its identity, capabilities and expiry again. When the provider cannot be reached the last result stays and introspect_error says provider_unreachable."
+    },
+    "set_credential_disabled": {
+      "summary": "Turn a credential off or on",
+      "description": "Turned off, no agent can use it. Its grants and its tool policy stay."
+    },
+    "set_credential_grants": {
+      "summary": "Replace which projects and environments can use a credential",
+      "description": "The list replaces the one stored; an empty list leaves the credential out of reach.",
+      "responses": {
+        "invalid": "A grant has an unknown subject_type, lacks its subject_id, or names one for the whole workspace"
+      }
+    },
+    "set_credential_tools": {
+      "summary": "Replace which tools a credential can drive",
+      "description": "The list replaces the one stored. A tool that is not in it is enabled.",
+      "responses": {
+        "invalid": "A disabled tool lacks its server or its name"
+      }
+    },
+    "disconnect_credential_oauth": {
+      "summary": "Disconnect an OAuth connection",
+      "description": "Asks the authorization server to revoke the tokens and deletes them here. The credential stays, to reconnect it later.",
+      "responses": {
+        "not_oauth": "The credential is not an OAuth connection"
+      }
+    },
+    "list_oauth_servers": {
+      "summary": "List the MCP servers that use a credential, with the one each has",
+      "redirect_uri": "The URL a client registered by hand must allow",
+      "client_metadata_url": "This server's client document; empty when it is not reached over https"
+    },
+    "start_oauth": {
+      "summary": "Start connecting an MCP server with OAuth",
+      "description": "Open authorize_url in the same browser within {minutes} minutes: the answer sets the cookie the callback checks. Reconnects the credential when the server already has one.",
+      "authorize_url": "Where the person gives their consent",
+      "registration": "How the client was obtained: given by hand, registered with the authorization server (dcr) or named by its document (cimd)",
+      "responses": {
+        "invalid": "A grant is not valid, the MCP server does not use a credential, the credential is not an OAuth connection, or the authorization server could not be found, reached or used",
+        "unknown_server": "No MCP server has that name, or the workspace has no such credential"
+      }
+    },
+    "oauth_callback": {
+      "summary": "Where the authorization server sends the browser back",
+      "description": "Only works in the browser that started the connection, once.",
+      "state": "The one of authorize_url",
+      "code": "The authorization code",
+      "error": "Sent instead of code when the person or the server refused",
+      "responses": {
+        "redirect": "To /credentials/ or /mcps/, with mcp_oauth=connected and credential=<id>, or with mcp_oauth=error, reason (unavailable, state, denied, token or failed) and, when there is one, detail"
+      }
+    },
+    "oauth_client_metadata": {
+      "summary": "The document that identifies this server as an OAuth client",
+      "description": "Authorization servers read it when they accept a URL as client_id.",
+      "client_id": "The URL of this same document",
+      "responses": {
+        "https_only": "The request did not come over https"
+      }
     }
+  },
+  "access": {
+    "public": "Public: takes no credentials.",
+    "role": "Needs the {role} role; an API key also needs the {permission} permission.",
+    "person": "Needs the {role} role and a signed-in person: an API key gets 403.",
+    "assistant": "Only for the assistant itself: the key of a chat it has with its recipient.",
+    "assistant_or_admin": "Only for the assistant itself (the key of a chat it has with its recipient) or an admin."
   }
 }

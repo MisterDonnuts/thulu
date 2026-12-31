@@ -10,8 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// LabelTenant and LabelPlane must match deploy/k8s-data-plane/tenant-namespace.template.yaml so
-// both provisioning paths select identically in NetworkPolicies.
 const (
 	LabelTaskID    = "thulu.dev/task-id"
 	LabelWorkspace = "thulu.dev/workspace"
@@ -23,8 +21,6 @@ const (
 
 	ManagedByValue = "octopus"
 
-	// Annotations, not labels: the pod name is a lossy DNS-1123 sanitization, and Reconcile needs
-	// the exact instance id to parse task+stage.
 	AnnotationInstanceID = "thulu.dev/instance-id"
 	AnnotationAgentType  = "thulu.dev/agent-type"
 )
@@ -55,8 +51,6 @@ func SanitizeLabel(s string) string {
 	return out
 }
 
-// The cache claim must never carry a task label or an octopus-wt-* name, or ReleaseWorktreeClaims
-// and the janitor sweep would delete it.
 const (
 	CacheClaimName   = "octopus-cache"
 	EnvCacheSize     = "OCTOPUS_SANDBOX_CACHE_SIZE"

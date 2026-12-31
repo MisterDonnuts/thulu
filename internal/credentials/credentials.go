@@ -10,11 +10,8 @@ import (
 type State string
 
 const (
-	// Not a failure: fine-grained GitHub PATs report no scopes, and blocking on unknown would break
-	// working setups.
-	StateUnknown State = "unknown"
-	StateValid   State = "valid"
-	// StateExpiring and StateExpired are derived at read time (deriveState), never stored.
+	StateUnknown  State = "unknown"
+	StateValid    State = "valid"
 	StateExpiring State = "expiring"
 	StateExpired  State = "expired"
 	StateInvalid  State = "invalid"
@@ -24,7 +21,6 @@ const IntrospectUnreachable = "provider_unreachable"
 
 const ExpiryWarning = 7 * 24 * time.Hour
 
-// Never holds the secret; Store.Payload is the single decrypt path.
 type Credential struct {
 	ID          string `json:"id"`
 	WorkspaceID string `json:"workspace_id"`
@@ -32,7 +28,6 @@ type Credential struct {
 	Provider    string `json:"provider"`
 	Kind        string `json:"kind"`
 
-	// Must be safe to display: an access key id or service-account email, never a secret half.
 	Hint     string `json:"hint,omitempty"`
 	Identity string `json:"identity,omitempty"`
 
@@ -51,7 +46,6 @@ type Credential struct {
 	CreatedBy string    `json:"created_by,omitempty"`
 }
 
-// On update an empty Payload keeps the stored secret.
 type Input struct {
 	Name     string
 	Provider string
@@ -59,8 +53,6 @@ type Input struct {
 	Payload  map[string]string
 }
 
-// Closed set: Reach.Covers switches on it, and an unknown value would be stored and silently never
-// match.
 type SubjectType string
 
 const (
@@ -100,7 +92,7 @@ type Reach struct {
 func (r Reach) Covers(g Grant) bool {
 	switch g.SubjectType {
 	case SubjectWorkspace:
-		return true // Safe because the caller is already confined to one workspace upstream.
+		return true
 	case SubjectProject:
 		return contains(r.ProjectIDs, g.SubjectID)
 	case SubjectEnvironment:
@@ -119,8 +111,6 @@ func contains(haystack []string, needle string) bool {
 	return false
 }
 
-// Only disable overrides are stored; no row means enabled. Grant, capability and stage allowlist do
-// the containment, not this table.
 type ToolPolicy struct {
 	Server  string `json:"server"`
 	Tool    string `json:"tool"`
@@ -144,8 +134,6 @@ func deriveState(stored State, expiresAt, now time.Time) State {
 	return stored
 }
 
-// Expiring is usable on purpose: the warning prompts rotation, it must not break running work
-// early.
 func (c *Credential) Usable() bool {
 	if c.Disabled {
 		return false
@@ -158,9 +146,6 @@ func (c *Credential) Usable() bool {
 	}
 }
 
-// No discovered capabilities answers true for everything: fine-grained GitHub PATs and
-// non-introspectable providers would otherwise break. Grant, policy and stage allowlist still
-// apply.
 func (c *Credential) HasCapability(perm string) bool {
 	if len(c.Capabilities) == 0 {
 		return true

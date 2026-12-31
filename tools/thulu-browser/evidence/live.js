@@ -2,15 +2,29 @@ import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 
 import { t } from "../i18n.js";
-import { requestsFor } from "../lib/requests.js";
+import { dialogsSince, stopDialogs } from "../lib/dialogs.js";
+import { iconOf, turning } from "../lib/icon.js";
+import { openedUrl, requestsFor } from "../lib/requests.js";
 import { makeBundle, workDir } from "./bundle.js";
 import { FrameCapture } from "./capture.js";
 import { Director, autoLabel } from "./director.js";
 import { parseTake } from "./schema.js";
-import { pointAt } from "./selector.js";
+import { identity, pointAt, stableSelectors } from "./selector.js";
 
 const ACTIONS = new Set(["click", "fill", "type", "select", "check", "press"]);
-const LIVE_STEPS = new Set(["goto", "click", "fill", "type", "select", "check", "press", "hover", "scroll"]);
+
+export function movedTo(before, after) {
+  try {
+    const a = new URL(before);
+    const b = new URL(after);
+    if (a.origin !== b.origin) return null;
+    const here = (u) => `${u.pathname}${/^#!?\//.test(u.hash) ? u.hash : ""}`;
+    return here(a) === here(b) ? null : here(b);
+  } catch {
+    return null;
+  }
+}
+const LIVE_STEPS = new Set(["goto", "click", "fill", "type", "select", "check", "press", "hover", "scroll", "use"]);
 const CHECKS = new Set(["verify", "a11y"]);
 const BOX_TIMEOUT_MS = 1_000;
 
@@ -25,6 +39,8 @@ export class LiveTake {
   #onEvent;
   #entries = [];
   #startedAt = Date.now();
+  #hosts = null;
+  #strayed = new Set();
   title;
   baseUrl;
   redactCss;
@@ -47,6 +63,21 @@ export class LiveTake {
     this.#onEvent = onEvent ?? (() => {});
   }
 
+  allowHosts(hosts) {
+    this.#hosts = new Set([new URL(this.baseUrl).host, ...hosts].map((h) => String(h).toLowerCase()));
+  }
+
+  strayHost(url) {
+    if (!this.#hosts) return "";
+    let u;
+    try { u = new URL(url); } catch { return ""; }
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    const host = u.host.toLowerCase();
+    if (this.#hosts.has(host) || this.#hosts.has(u.hostname.toLowerCase()) || this.#strayed.has(host)) return "";
+    this.#strayed.add(host);
+    return u.hostname;
+  }
+
   get steps() {
     return this.#entries.filter((e) => !e.dropped).map((e) => e.step);
   }
@@ -55,11 +86,6 @@ export class LiveTake {
     return this.#director.metrics;
   }
 
-  /**
-   * @param {import('playwright').Page} page
-   * @param {{ profile?: object, ignoreErrors?: string[] }} opts  profile: the session's throttling and
-   *   color scheme, written into the take so a replay runs under the same conditions
-   */
   static async start(page, { title, baseUrl, redactCss = [], changesData = false, profile = {}, ignoreErrors = [],
     cutWaits = true, onEvent }) {
     const origin = baseUrl || safeOrigin(page.url());
@@ -75,9 +101,8 @@ export class LiveTake {
     requestsFor(page);
     const take = new LiveTake({ page, dir, capture, director, secrets, title, baseUrl: origin, redactCss, changesData,
       profile, ignoreErrors, onEvent });
-    // "started" goes out before the opening step: a viewer resets its case on it.
     take.#emit("take", { state: "started", title: take.title });
-    const here = page.url();
+    const here = await openedUrl(page);
     if (safeOrigin(here)) {
       const opening = { kind: "goto", url: here, label: autoLabel({ kind: "goto", url: here }) };
       take.#record(opening, take.#portable(opening), undefined, { opening: true });
@@ -85,14 +110,21 @@ export class LiveTake {
     return take;
   }
 
+  async alternates(selector) {
+    try {
+      const handle = await this.#page.$(selector);
+      if (!handle) return { alt: [] };
+      const alt = (await stableSelectors(this.#page, handle, 3)).filter((s) => s !== selector).slice(0, 2);
+      return { alt, who: await handle.evaluate(identity), shows: turning(await handle.evaluate(iconOf)) };
+    } catch {
+      return { alt: [] };
+    }
+  }
+
   target(ref) {
     return pointAt(this.#page, ref);
   }
 
-  /**
-   * @param {object} step  ready to play; a fill with `secret` names the secret
-   * @param {string} [secretValue]  the secret's value, held only while typing
-   */
   async perform(step, secretValue) {
     if (step.kind === "fill" && step.secret) this.#secrets[step.secret] = secretValue ?? "";
     const index = this.#reopens(step)?.index ?? this.#entries.length + 1;
@@ -102,8 +134,14 @@ export class LiveTake {
         box: await this.#box(step.target), in_take: true });
     }
     try {
+      const before = this.#page.url();
+      const startedAt = Date.now();
       const produced = await this.#director.perform(step, this.#chapter++);
-      this.#record(step, this.#portable(step), produced);
+      const arrived = ["click", "press"].includes(step.kind) ? movedTo(before, this.#page.url()) : null;
+      const [asked] = ["click", "press"].includes(step.kind) ? dialogsSince(this.#page, startedAt) : [];
+      const { dialog: _plan, ...kept } = this.#portable(step);
+      const portable = { ...kept, ...(arrived ? { expect_url: arrived } : {}), ...(asked ? { dialog: { accept: asked.accept, ...(asked.text !== undefined ? { text: asked.text } : {}) } } : {}) };
+      this.#record(step, portable, produced);
       return produced;
     } catch (err) {
       if (live) this.#emit("step_failed", { index, error: String(err?.message ?? err).split("\n")[0] });
@@ -113,9 +151,19 @@ export class LiveTake {
     }
   }
 
-  /**
-   * @returns {{ index: number, label: string }}
-   */
+  async performFlow(use, steps) {
+    const index = this.#entries.length + 1;
+    const label = use.label || autoLabel(use);
+    this.#emit("step_start", { index, kind: "use", label, box: null, in_take: true });
+    try {
+      for (const step of steps) await this.#director.perform(step, this.#chapter++);
+    } catch (err) {
+      this.#emit("step_failed", { index, error: String(err?.message ?? err).split("\n")[0] });
+      throw err;
+    }
+    this.#record(use, this.#portable(use), undefined);
+  }
+
   dropStep(index, reason = "") {
     const entry = this.#entries.find((e) => e.index === Number(index));
     if (!entry) throw new Error(t("errors.drop_step_out_of_range", { index, count: this.#entries.length }));
@@ -189,7 +237,8 @@ export class LiveTake {
       entry.type = "step";
       const valued = !step.secret && ["fill", "type", "select"].includes(step.kind) && step.value !== undefined;
       entry.live = { index, kind: step.kind, label, ...(step.target ? { target: step.target } : {}),
-        ...(step.kind === "goto" ? { url: step.url } : {}), ...(step.secret ? { secret: step.secret } : {}),
+        ...(step.kind === "goto" ? { url: step.url } : {}), ...(step.kind === "use" ? { flow: step.flow } : {}),
+        ...(step.secret ? { secret: step.secret } : {}),
         ...(valued ? { value: String(step.value) } : {}), ...(portable.side_effect ? { side_effect: true } : {}),
         dropped: false, by: "agent", at };
     }
@@ -227,6 +276,7 @@ export class LiveTake {
   }
 
   async finish() {
+    stopDialogs(this.#page);
     const reel = await this.#capture.stop();
     const take = this.steps.length ? parseTake(this.toJSON()) : null;
     const run = {
@@ -239,6 +289,7 @@ export class LiveTake {
   }
 
   async discard() {
+    stopDialogs(this.#page);
     await this.#capture.stop().catch(() => {});
     await rm(this.#dir, { recursive: true, force: true });
   }

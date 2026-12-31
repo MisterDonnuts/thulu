@@ -12,7 +12,6 @@ const (
 	OutcomeError    = "error"
 )
 
-// Printed by the adapters' engine_run (images/snippets/engines/<name>.sh).
 const (
 	SessionNative     = "native"
 	SessionRehydrated = "rehydrated"
@@ -21,8 +20,6 @@ const (
 
 const SessionLineType = "octopus.session"
 
-// preferred can be wrong (a profile may route to another engine); parsers recognize only their own
-// wire format, so the first that finds a result is right.
 func ResultOutcome(stream []byte, preferred string) string {
 	ev, ok := LastResult(stream, preferred)
 	if !ok {

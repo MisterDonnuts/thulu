@@ -40,8 +40,12 @@ the tests that kill them and change nothing else.
 7. Refactor only: mutation on the files the refactor will touch; kill or
    justify each survivor.
 8. TC-n with `task_test_case_add`, one per criterion someone can observe in
-   the product: `covers` its AC-n, literal `preconditions`, short steps, a
-   "Pass if" `expected` with real values. A case that needs a real phone or
+   the product: `covers` its AC-n, literal `preconditions` (a login by its
+   test account's name, never its password), short steps, a
+   "Pass if" `expected` with real values. Search the test library first
+   (`library_search`, skill `octopus-test-cases`, "Before adding"): a case
+   the library has as it is goes in with `reuse: library` and its EV key, one
+   this task changes with `reuse: extend`, the rest with `reuse: new`. A case that needs a real phone or
    a store build gets `[device]` at the start of its title and the device
    in `preconditions`: Evidence will not run it in the browser.
 9. When the spec moves where a value is stored or read, or scopes a global

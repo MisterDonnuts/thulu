@@ -6,7 +6,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Implementations must be safe for concurrent use.
 type Registry interface {
 	List() []types.StageInfo
 	ListWithVirtual() []types.StageInfo
@@ -18,8 +17,6 @@ type Registry interface {
 	KickbackDefault() types.Stage
 }
 
-// Immutable, so it is shared across goroutines without locking; Store swaps in a new one on every
-// write.
 type snapshot struct {
 	board     []types.StageInfo
 	byID      map[types.Stage]types.StageInfo

@@ -25,7 +25,8 @@
     "state_delivered": "Entregada",
     "state_retrying": "Se va a reintentar",
     "state_retried": "Le siguió otro intento",
-    "state_failed": "Falló; no hay más intentos"
+    "state_failed": "Falló; no hay más intentos",
+    "attempt": "intento {number}"
   },
   "errors": {
     "url_required": "La URL es obligatoria.",

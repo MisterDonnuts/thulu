@@ -1,7 +1,3 @@
-// Mirrors the daemon's board rules (internal/stage/validate.go and approvals.go); rule ids are the
-// daemon's error keys. board-rules.fixtures.json holds boards both sides must judge alike (the Go
-// test in internal/stage reads it too).
-
 import { t } from "../i18n";
 import type { Stage } from "./stages";
 

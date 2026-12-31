@@ -8,12 +8,10 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// schema_migrations records this package's history under this name. Never change it.
 const MigrationComponent = "tokenopt"
 
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
-		// Migration 2 drops this table; this one stays because databases that ran it record it.
 		{ID: 1, SQL: `CREATE TABLE IF NOT EXISTS token_optimizer_settings (
 			workspace_id     TEXT PRIMARY KEY,
 			default_level    TEXT NOT NULL DEFAULT 'off',

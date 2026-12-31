@@ -72,8 +72,6 @@ func (f *EnvFile) Render() string {
 	return strings.Join(f.lines, "\n") + "\n"
 }
 
-// 0600: the file holds the JWT secret and OIDC client secret; 0644 would expose them to every
-// account on the host.
 func (f *EnvFile) Save(path string) error {
 	if err := writePrivate(path, []byte(f.Render())); err != nil {
 		return apperr.Wrap(err, "initwizard.errors.write_file", "path", path)
@@ -94,8 +92,6 @@ func parseAssignment(line string) (key, value string, ok bool) {
 	return key, unquoteEnv(strings.TrimSpace(stripInlineComment(value))), true
 }
 
-// .env.example ships `OCTOPUS_JWT_SECRET=   # generate with: ...`; without this the comment becomes
-// the secret. The # must follow whitespace so a DSN password containing one survives.
 func stripInlineComment(value string) string {
 	trimmed := strings.TrimLeft(value, " \t")
 	if strings.HasPrefix(trimmed, `"`) || strings.HasPrefix(trimmed, "'") {
@@ -132,7 +128,6 @@ func commentedKey(line string) string {
 	return key
 }
 
-// Compose reads an unquoted # as a comment and drops trailing spaces.
 func quoteEnv(value string) string {
 	if value == "" {
 		return ""
@@ -174,7 +169,6 @@ func InstallDevTokenFromEnvFile(f *EnvFile) string {
 }
 
 const (
-	// The compose stacks publish pg on this loopback port: OCTOPUS_PG_HOST_PORT, 5433 without it.
 	pgHostPortEnv     = "OCTOPUS_PG_HOST_PORT"
 	defaultPGHostPort = 5433
 )

@@ -9,6 +9,7 @@
     "agent_no_such_item": "the Workshop has no agent called {name}",
     "agent_write_file": "write agent {name}: {path}",
     "bad_agent_token_optimizer": "agent {name}",
+    "bad_agent_tester": "agent {name}: executor",
     "bad_agent_name": "invalid agent name: {name}",
     "bad_kind": "unknown item kind: {kind}",
     "bad_skill_meta": "skill {name}: skill.yaml is not valid YAML",

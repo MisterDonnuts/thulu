@@ -40,11 +40,8 @@ func (s *Server) profileKeyTarget(desc engineDescriptor, p *secrets.LLMProfile, 
 		if p.OrgID != "" {
 			t.Headers = map[string]string{"OpenAI-Organization": p.OrgID}
 		}
-		// The OpenAI upstream base already ends in /v1.
 		return t, "/models", true, nil
 	case engine.ProviderOpenAICompatible:
-		// base_url is the API root that /chat/completions hangs off; compatible servers (DeepSeek,
-		// OpenRouter, vLLM, Ollama) serve /models beside it.
 		t.AuthStyle = llmgateway.AuthBearer
 		return t, "/models", true, nil
 	case engine.ProviderAnthropic:
@@ -143,8 +140,6 @@ func (s *Server) handleCheckLLMProfile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.recordProfileKeyCheck(r.Context(), desc, prof, rawKey))
 }
 
-// A profile not seen since startup counts as maybe-refused: the stored refusal may predate the
-// restart.
 type profileUsage struct {
 	mu      sync.Mutex
 	refused map[string]bool
@@ -173,7 +168,6 @@ func (s *Server) RecordLLMProfileRefusal(ctx context.Context, workspaceID, profi
 	if seen && known == refused {
 		return
 	}
-	// Detached: the run's request may be gone by the time the response finished streaming.
 	if _, err := s.secretsStore.SetLLMProfileRefusal(context.WithoutCancel(ctx), workspaceID, profileID, status); err != nil {
 		logx.Warn(err, "api.llm.log.refusal_store_failed", "profile", profileID)
 		return

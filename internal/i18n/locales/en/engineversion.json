@@ -1,0 +1,25 @@
+{
+  "errors": {
+    "already_installing": "version {version} is being installed; wait for it to finish",
+    "bad_answer": "the npm registry gave no usable version for {package}",
+    "bad_version": "{version} is not a version: write it as three numbers, such as 2.1.355",
+    "container": "the container that installs the engine could not run",
+    "image_ignores_choice": "the agent image {image} always runs its own copy of the engine ({reported}); build it again from this version of Thulu",
+    "install_failed": "version {version} could not be installed and started, so the current one stays in use: {detail}",
+    "lookups_off": "this install does not look up versions on the internet; choose one by number",
+    "no_agent_image": "no agent image to install the engine in: set {env}",
+    "not_newer": "{version} is not newer than {pinned}, the version this Thulu ships with",
+    "registry": "could not ask the npm registry for {package}",
+    "registry_status": "the npm registry answered HTTP {status} for {package}",
+    "save": "the chosen version could not be saved",
+    "unknown_engine": "there is no engine {engine} to update",
+    "no_agent_containers": "this install runs its agents only on runners, so there is no engine to update here: update it on the machine"
+  },
+  "log": {
+    "check_failed": "look up engine versions",
+    "load_failed": "read the chosen engine versions; running the ones this build ships with",
+    "remove_container_failed": "remove engine install container {id}",
+    "update_failed": "update {engine} to {version}",
+    "updated": "{engine} runs {version} from now on"
+  }
+}

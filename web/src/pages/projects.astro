@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Button from "../components/Button.astro";
+import Callout from "../components/Callout.astro";
 import Check from "../components/Check.astro";
 import CheckGroup from "../components/CheckGroup.astro";
 import Count from "../components/Count.astro";
@@ -9,13 +10,16 @@ import DropZone from "../components/DropZone.astro";
 import Field from "../components/Field.astro";
 import FilterBar from "../components/FilterBar.astro";
 import FormError from "../components/FormError.astro";
-import Icon from "../components/Icon.astro";
+import Input from "../components/Input.astro";
 import KbdHelp from "../components/KbdHelp.astro";
 import Meter from "../components/Meter.astro";
 import Modal from "../components/Modal.astro";
+import Note from "../components/Note.astro";
 import PageHead from "../components/PageHead.astro";
 import SearchInput from "../components/SearchInput.astro";
+import Select from "../components/Select.astro";
 import Table from "../components/Table.astro";
+import Textarea from "../components/Textarea.astro";
 import { t } from "../i18n";
 ---
 
@@ -46,7 +50,7 @@ import { t } from "../i18n";
 
     <FilterBar look="ruled" class="proj-toolbar">
       <SearchInput id="search" placeholder={t("projects.toolbar.search")} width={360} />
-      <Count n={t("projects.toolbar.count", { count: 0 })} pill id="count-pill" />
+      <Count n="" pill id="count-pill" hidden />
     </FilterBar>
 
     <div id="list" class="proj-grid"></div>
@@ -54,7 +58,7 @@ import { t } from "../i18n";
     <Modal id="modal" title={t("projects.modal.title")} icon="folder" size="md" closable>
       <div id="m-step-form" class="form-stack">
         <Field label={t("projects.modal.name")} for="m-name" errorId="m-name-error">
-          <input id="m-name" placeholder={t("projects.modal.name_placeholder")} />
+          <Input id="m-name" placeholder={t("projects.modal.name_placeholder")} />
         </Field>
 
         <Field label={t("projects.modal.source")}>
@@ -109,16 +113,17 @@ import { t } from "../i18n";
               <div class="check-nested form-stack" id="m-ghapp" hidden>
                 <div id="m-ghapp-pick" class="form-stack" hidden>
                   <div class="gh-pick-grid">
-                    <select id="m-ghapp-inst" aria-label={t("projects.auth.github_org")}></select>
-                    <select id="m-ghapp-repo" aria-label={t("projects.auth.repository")}>
-                      <option value="">{t("projects.auth.pick_repo")}</option>
-                    </select>
+                    <Select id="m-ghapp-inst" aria-label={t("projects.auth.github_org")} />
+                    <Select
+                      id="m-ghapp-repo"
+                      aria-label={t("projects.auth.repository")}
+                      options={[{ value: "", label: t("projects.auth.pick_repo") }]}
+                    />
                   </div>
-                  <p class="muted gh-info">{t("projects.auth.app_info")}</p>
+                  <Note>{t("projects.auth.app_info")}</Note>
                 </div>
                 <div class="form-actions" id="m-ghapp-connect-row" hidden>
-                  <span class="muted gh-info" id="m-ghapp-install-hint"
-                    >{t("projects.auth.install_hint")}</span
+                  <Note tag="span" id="m-ghapp-install-hint">{t("projects.auth.install_hint")}</Note
                   >
                   <Button id="m-ghapp-connect" icon="github">
                     <span id="m-ghapp-connect-label">{t("projects.buttons.connect_github")}</span>
@@ -139,7 +144,7 @@ import { t } from "../i18n";
                   errorId="m-cred-error"
                 >
                   <div class="cred-pick">
-                    <select id="m-cred"></select>
+                    <Select id="m-cred" />
                     <Button size="sm" id="m-cred-new">{t("projects.buttons.new_credential")}</Button
                     >
                   </div>
@@ -150,7 +155,7 @@ import { t } from "../i18n";
                     for="m-cred-name"
                     errorId="m-cred-name-error"
                   >
-                    <input
+                    <Input
                       id="m-cred-name"
                       placeholder={t("projects.auth.credential_name_placeholder")}
                     />
@@ -161,7 +166,7 @@ import { t } from "../i18n";
                     helpId="m-cred-info"
                     errorId="m-cred-token-error"
                   >
-                    <input
+                    <Input
                       id="m-cred-token"
                       type="password"
                       autocomplete="off"
@@ -192,11 +197,11 @@ import { t } from "../i18n";
 
           <Field label={t("projects.modal.repo_url")} for="m-repo" errorId="m-repo-error">
             <!-- i18n-ignore sample git URL, not a message -->
-            <input id="m-repo" placeholder="git@github.com:org/repo.git" />
+            <Input id="m-repo" placeholder="git@github.com:org/repo.git" />
           </Field>
 
           <Field label={t("projects.modal.default_branch")} for="m-branch">
-            <input id="m-branch" placeholder={t("projects.modal.default_branch_placeholder")} />
+            <Input id="m-branch" placeholder={t("projects.modal.default_branch_placeholder")} />
           </Field>
         </div>
 
@@ -230,8 +235,11 @@ import { t } from "../i18n";
           for="m-desc"
           hint={t("projects.modal.description_hint")}
         >
-          <textarea id="m-desc" rows="2" placeholder={t("projects.modal.description_placeholder")}
-          ></textarea>
+          <Textarea
+            id="m-desc"
+            rows="2"
+            placeholder={t("projects.modal.description_placeholder")}
+          />
         </Field>
 
         <Disclosure variant="fields" ruled summary={t("projects.modal.more_options")} id="m-more">
@@ -241,7 +249,7 @@ import { t } from "../i18n";
               for="m-board"
               help={t("projects.modal.default_board_hint")}
             >
-              <select id="m-board"></select>
+              <Select id="m-board" />
             </Field>
 
             <Field
@@ -264,13 +272,10 @@ import { t } from "../i18n";
       </div>
 
       <div id="m-step-result" hidden>
-        <div class="result-head">
-          <Icon name="check-circle" size="lg" />
-          <div>
-            <p class="result-title" id="m-result-title"></p>
-            <p class="muted" id="m-result-sub"></p>
-          </div>
-        </div>
+        <Callout tone="ok" icon="check-circle">
+          <p><b id="m-result-title"></b></p>
+          <p id="m-result-sub"></p>
+        </Callout>
         <div id="m-result-body" class="upload-plan"></div>
       </div>
       <Fragment slot="foot">
@@ -300,22 +305,6 @@ import { t } from "../i18n";
       grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
       gap: var(--s-4);
     }
-    .proj-repo {
-      font-family: var(--font-mono);
-      font-size: var(--t-xs);
-      color: var(--fg-4);
-      word-break: break-all;
-    }
-    .proj-clone-error {
-      color: var(--danger);
-      font-size: var(--t-xs);
-      line-height: var(--lh-loose);
-      word-break: break-word;
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
     .proj-meta {
       display: flex;
       flex-wrap: wrap;
@@ -342,37 +331,12 @@ import { t } from "../i18n";
       min-width: 0;
     }
 
-    .result-head {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--s-3);
-    }
-    .result-head .ico {
-      width: 22px;
-      height: 22px;
-      color: var(--ok);
-      flex: none;
-    }
-    .result-title {
-      margin: 0;
-      font-weight: 600;
-      font-size: var(--t-md);
-    }
-    .result-head .muted {
-      margin: 2px 0 0;
-      font-size: var(--t-sm);
-    }
     @media (max-width: 520px) {
       .gh-pick-grid {
         grid-template-columns: 1fr;
       }
     }
 
-    .gh-info {
-      margin: 0;
-      font-size: var(--t-sm);
-      line-height: var(--lh-loose);
-    }
     #m-template select {
       width: 100%;
     }
@@ -393,6 +357,7 @@ import { t } from "../i18n";
       emptyStateHTML,
       esc,
       makeToast,
+      noteHTML,
       resetDropZone,
       setCount,
       setFieldError,
@@ -413,6 +378,7 @@ import { t } from "../i18n";
     import type { AgentType } from "../lib/pickers";
     import { t } from "../i18n";
     import { navigate } from "astro:transitions/client";
+    import { loadErrorText, loadState } from "../lib/load-state";
     import { onPage, replaceURL } from "../lib/page";
     import {
       buildTarGz,
@@ -493,17 +459,7 @@ import { t } from "../i18n";
       $("m-cred-info").innerHTML = t("projects.auth.token_info_html");
 
       async function bootstrap() {
-        // The full /stages catalog: the stage template configures stages by id across every board.
-        const [catalog, types, boardsResp] = await Promise.all([
-          api.get<Stage[]>("/stages"),
-          api.get<AgentType[]>("/types"),
-          api.get<BoardsResponse>("/boards"),
-        ]);
-        stages = catalog;
-        agents = types;
-        boards = boardsResp.boards;
-        await Promise.all([refresh(), loadGithubApp()]);
-        workspace = createWorkspace(await sessionInfo(), boards);
+        await Promise.all([refresh(), loadGithubApp(), readCatalogs().catch(() => undefined)]);
         if (handleGithubReturn()) return;
         if (takeNewParam()) {
           const ctx = newProjectContext(window.location.search);
@@ -513,16 +469,39 @@ import { t } from "../i18n";
         }
       }
 
+      let catalogsRead = false;
+      async function readCatalogs() {
+        const [catalog, types, boardsResp, me] = await Promise.all([
+          api.get<Stage[]>("/stages"),
+          api.get<AgentType[]>("/types"),
+          api.get<BoardsResponse>("/boards"),
+          sessionInfo(),
+        ]);
+        stages = catalog;
+        agents = types;
+        boards = boardsResp.boards;
+        workspace = createWorkspace(me, boards);
+        catalogsRead = true;
+      }
+
       let clonePoll: number | null = null;
       signal.addEventListener("abort", () => {
         if (clonePoll !== null) window.clearTimeout(clonePoll);
       });
 
+      let projectsRead = false;
+      const listState = loadState($("list"), {
+        title: t("projects.errors.load_failed"),
+        cls: "proj-empty",
+        retry: () => void refresh(),
+      });
       async function refresh() {
         try {
           projects = await api.get<Project[]>("/projects");
-        } catch {
-          projects = [];
+          projectsRead = true;
+          listState.ok();
+        } catch (e) {
+          listState.failed(e);
         }
         if (projects.some((p) => p.runner_id)) {
           try {
@@ -550,8 +529,6 @@ import { t } from "../i18n";
       }
 
       function branchBadge(p: Project): string {
-        // A failed clone never read the repository, so its stored branch is unconfirmed; do not show
-        // it or guess "main".
         if (p.clone_status === "failed" || (!p.default_branch && p.clone_status)) return "";
         return badgeHTML(p.default_branch || "main", "neutral", { icon: "i-branch", mono: true });
       }
@@ -568,6 +545,7 @@ import { t } from "../i18n";
       }
 
       function render() {
+        if (!projectsRead) return;
         const visible = projects.filter(matchesSearch);
         const total = projects.length;
         setCount(
@@ -615,14 +593,20 @@ import { t } from "../i18n";
                 : p.repo_url;
             const failed =
               p.clone_status === "failed" && p.clone_error
-                ? `<p class="proj-clone-error" title="${esc(p.clone_error)}">${esc(t("projects.labels.clone_failed_reason", { reason: p.clone_error }))}</p>`
+                ? noteHTML({
+                    size: "xs",
+                    tone: "danger",
+                    clamp: true,
+                    text: t("projects.labels.clone_failed_reason", { reason: p.clone_error }),
+                    attrs: { title: p.clone_error },
+                  })
                 : "";
             return cardHTML({
               title: p.name,
               href: projectHref(p.id),
               reveal: "hover",
               bodyHTML:
-                `<p class="proj-repo">${esc(source)}</p>` +
+                noteHTML({ mono: true, text: source }) +
                 (p.description ? `<p>${esc(p.description)}</p>` : "") +
                 failed +
                 `<div class="proj-meta">${runnerBadgeHTML(p.runner_id, runners)}${cloneBadge(p)}${branchBadge(p)}${
@@ -673,9 +657,6 @@ import { t } from "../i18n";
           ghInstalls = [];
         }
       }
-
-      // The form never holds a secret: new tokens go to /credentials, the one place to rotate,
-      // disable or audit them.
 
       let ghCreds: CredentialSummary[] = [];
 
@@ -823,7 +804,6 @@ import { t } from "../i18n";
         pick.hidden = false;
         connectRow.hidden = false;
         const instId = Number(instSel.value);
-        // Reuse the rendered repo list: the GitHub rate limit is shared with the agents' API calls.
         if (repoSel.dataset.loadedFor === String(instId) && repoSel.options.length > 1) {
           repoSel.dataset.installationId = String(instId);
           repoSel.value = "";
@@ -883,8 +863,6 @@ import { t } from "../i18n";
           if (!url) throw new Error(t("projects.errors.no_install_url"));
           const draft = currentDraft();
           if (newProject.isOpen() && draftHasContent(draft)) stashDraft(sessionStore(), draft);
-          // GitHub returns to /github/oauth/callback, which redirects to /projects/?github=…
-          // (handleGithubReturn).
           window.location.href = url;
         } catch (e) {
           toast(
@@ -895,7 +873,6 @@ import { t } from "../i18n";
         }
       }
 
-      // Only these fixed ?reason= values are shown; any other URL text is untrusted and never printed.
       const GITHUB_REASONS = {
         state: "projects.github_reasons.state",
         fetch: "projects.github_reasons.fetch",
@@ -939,6 +916,12 @@ import { t } from "../i18n";
       const newProject = bindModal($("modal"), { onClose: () => runnerPick.close() });
 
       async function openNew(fill: Partial<NewProjectDraft> = {}) {
+        try {
+          if (!catalogsRead) await readCatalogs();
+        } catch (e) {
+          toast(t("projects.errors.form_failed", { error: loadErrorText(e) }), "err");
+          return;
+        }
         ($("m-name") as HTMLInputElement).value = fill.name ?? "";
         ($("m-repo") as HTMLInputElement).value = fill.repo ?? "";
         ($("m-desc") as HTMLTextAreaElement).value = fill.description ?? "";
@@ -1209,7 +1192,6 @@ import { t } from "../i18n";
           name: ($("m-name") as HTMLInputElement).value.trim(),
           repo_url: ($("m-repo") as HTMLInputElement).value.trim(),
           description: ($("m-desc") as HTMLTextAreaElement).value.trim(),
-          // Empty lets the daemon use the repository's HEAD branch; not every repo has "main".
           default_branch: ($("m-branch") as HTMLInputElement).value.trim(),
           default_board_id: ($("m-board") as HTMLSelectElement).value,
           stage_template,

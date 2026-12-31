@@ -98,7 +98,7 @@ func (d *Dispatcher) launchDeferred(ctx context.Context, taskID string) {
 	if _, _, alive := d.liveRun(t); alive {
 		return
 	}
-	d.setStatus(ctx, t.ID, StatusIdle)
+	d.writeStatus(ctx, t.ID, StatusIdle)
 	t.Status = StatusIdle
 	d.launchAssignedAgent(ctx, t)
 }

@@ -1,5 +1,3 @@
-// A person's decisions on a task, all in the `decisions` group outside the read/write ladder: a
-// grant names the group or the tool. The daemon refuses these routes to an agent run.
 
 import { t } from "./i18n.js";
 

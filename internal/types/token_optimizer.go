@@ -12,7 +12,6 @@ const (
 	TokenOptimizerEnforce = "enforce"
 )
 
-// Must match the `when:` value in the token-optimizer system skill's definition.
 const SkillWhenTokenOptimizer = "token_optimizer" //nolint:gosec // G101: a skill condition name, not a credential
 
 type TokenOptimizer struct {

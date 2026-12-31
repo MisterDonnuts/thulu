@@ -1,0 +1,76 @@
+---
+import {
+  commentAttrs,
+  commentBodyClasses,
+  commentClasses,
+  commentTag,
+  type CommentTime,
+} from "../lib/ui/comment";
+
+interface Props {
+  author: string;
+  where?: string;
+  time?: CommentTime;
+  boxed?: boolean;
+  waiting?: boolean;
+  clipped?: boolean;
+  label?: string;
+  bodyId?: string;
+  id?: string;
+  class?: string;
+  [key: string]: unknown;
+}
+const {
+  author,
+  where,
+  time,
+  boxed,
+  waiting,
+  clipped,
+  label,
+  bodyId,
+  id,
+  class: cls,
+  ...rest
+} = Astro.props;
+const Tag = commentTag(boxed);
+---
+
+<Tag
+  {id}
+  class={commentClasses({ boxed, waiting, cls })}
+  {...commentAttrs({ boxed, label })}
+  {...rest}
+>
+  <div class="comment-head">
+    <div class="comment-by">
+      <slot name="avatar" />
+      <span class="comment-author">{author}</span>
+      <slot name="tags" />
+      {where && <span class="comment-where">{where}</span>}
+      {
+        time && (
+          <time class="comment-time" datetime={time.iso} title={time.title}>
+            {time.text}
+          </time>
+        )
+      }
+    </div>
+    <slot name="menu" />
+  </div>
+  {
+    Astro.slots.has("default") && (
+      <div id={bodyId} class={commentBodyClasses(clipped)}>
+        <slot />
+      </div>
+    )
+  }
+  <slot name="after" />
+  {
+    Astro.slots.has("replies") && (
+      <div class="comment-replies">
+        <slot name="replies" />
+      </div>
+    )
+  }
+</Tag>

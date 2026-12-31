@@ -35,7 +35,8 @@ export async function serializeDOM(page) {
       desc += ">";
       if (ariaLabel) desc += ` aria="${ariaLabel}"`;
       if (placeholder) desc += ` placeholder="${placeholder}"`;
-      if (value && tag !== "select") desc += ` value="${value.slice(0, 40)}"`;
+      const hidden = type === "password" || el.hasAttribute("data-thulu-secret");
+      if (value && tag !== "select") desc += ` value="${hidden ? "•••" : value.slice(0, 40)}"`;
       if (href) desc += ` href="${href.slice(0, 60)}"`;
       if (text && tag !== "input" && tag !== "select") desc += ` "${text}"`;
       if (disabled) desc += " [disabled]";
@@ -45,9 +46,6 @@ export async function serializeDOM(page) {
   }, INTERACTIVE_SELECTOR);
 }
 
-/**
- * @returns {Promise<{ n: number, role: string, name: string, value: string, states: string[], host: string }[]>}
- */
 export async function accessibleElements(page) {
   return page.evaluate((sel) => {
     const IMPLICIT = { a: "link", button: "button", select: "combobox", textarea: "textbox", summary: "button" };
@@ -115,4 +113,34 @@ export async function captureElementInfo(page, index) {
     else if (name) selector = `${tag}[name="${name}"]`;
     return { tag, id, name, cls, text, type, placeholder, href, selector };
   }, el);
+}
+
+export function scrollMain({ direction = "down", amount = 500, dry = false, smooth = true } = {}) {
+  const se = document.scrollingElement || document.documentElement;
+  const scrolls = (el) => el.scrollHeight - el.clientHeight > 40;
+  let box = scrolls(se) && se.clientHeight > 0 ? se : null;
+  let best = 0;
+  let inner = null;
+  const walk = (root) => {
+    for (const el of root.querySelectorAll("*")) {
+      if (el.shadowRoot) walk(el.shadowRoot);
+      if (!scrolls(el)) continue;
+      const oy = getComputedStyle(el).overflowY;
+      if (oy !== "auto" && oy !== "scroll") continue;
+      const r = el.getBoundingClientRect();
+      const area = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) * Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0));
+      if (area > best) { best = area; inner = el; }
+    }
+  };
+  walk(document);
+  const range = (el) => el.scrollHeight - el.clientHeight;
+  if (inner && (!box || (best >= innerWidth * innerHeight * 0.4 && range(inner) > range(box)))) box = inner;
+  if (!box) return false;
+  if (dry) return box.scrollHeight - box.clientHeight - box.scrollTop > 40;
+  const before = box.scrollTop;
+  const by = { down: amount, up: -amount }[direction];
+  const behavior = smooth ? "smooth" : "instant";
+  if (by !== undefined) box.scrollBy({ top: by, behavior });
+  else box.scrollTo({ top: direction === "top" ? 0 : box.scrollHeight, behavior });
+  return box.scrollTop !== before || by !== undefined;
 }

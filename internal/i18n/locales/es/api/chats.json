@@ -6,6 +6,7 @@
     "turn_running_retry": "hay un turno en curso; reintentá cuando termine",
     "unknown_before_id": "no existe el mensaje indicado en before",
     "text_required": "text es obligatorio",
+    "send_key_too_long": "el encabezado Idempotency-Key admite hasta {max} caracteres",
     "turn_already_running": "ya hay un turno en curso en este chat",
     "archived": "el chat está archivado",
     "delegated_write_only": "este chat actúa por {person}; sólo esa persona puede escribir en él",
@@ -36,7 +37,10 @@
     "browser_live_no_browser": "Este agente no tiene navegador propio.",
     "browser_live_refused": "El navegador rechazó la key de este chat.",
     "browser_live_busy": "Ya hay demasiadas personas mirando este navegador.",
-    "browser_live_unreachable": "El navegador no responde."
+    "browser_live_unreachable": "El navegador no responde.",
+    "browser_answer_empty": "elegí una opción o escribí una respuesta",
+    "browser_not_waiting": "el agente ya siguió: esta respuesta llegó tarde",
+    "held_raw_token": "No mandes un token de GitHub acá: guardalo como credencial y pasá github_credential_id."
   },
   "audit": {
     "created": "Chat creado con {agent}",
@@ -49,7 +53,8 @@
     "action_confirmed": "{person} confirmó lo que pidió {agent}: {summary} (HTTP {code})",
     "action_canceled": "{person} rechazó lo que pidió {agent}: {summary}",
     "policy_on": "Chats delegados encendidos",
-    "policy_off": "Chats delegados apagados"
+    "policy_off": "Chats delegados apagados",
+    "action_auto_confirmed": "{agent} hizo por {person}, con su confirmación automática: {summary} (HTTP {code})"
   },
   "labels": {
     "nobody": "nadie",
@@ -83,6 +88,8 @@
     "held_flag_reject": "Rechazar «{approval}» en la tarea «{title}»",
     "held_flag_update": "Editar la aprobación «{approval}» de la tarea «{title}»",
     "held_question_answer": "Responder la pregunta que hizo {agent} en la tarea «{title}»",
+    "held_proposal_approve": "Aprobar la lección propuesta «{title}»",
+    "held_proposal_reject": "Rechazar la lección propuesta «{title}»",
     "held_question_cancel": "Cancelar la pregunta que hizo {agent} en la tarea «{title}»",
     "held_thread_apply": "Mandar un hilo al agente de la tarea «{title}» para que lo aplique",
     "held_thread_resolve": "Resolver un hilo de la tarea «{title}»",
@@ -91,7 +98,16 @@
     "held_task_merge_into": "Mergear la tarea «{title}» en {target}",
     "held_criteria_approve": "Aprobar los criterios de aceptación de la tarea «{title}»",
     "held_test_cases_waive": "Dispensar los casos de prueba {cases} en la tarea «{title}»: {reason}",
-    "browser_live": "mirar el navegador del agente"
+    "browser_live": "mirar el navegador del agente",
+    "browser_act": "actuar en el navegador del agente",
+    "held_stage_approvals": "Cambiar las aprobaciones que pide la columna «{stage}» del tablero «{board}»",
+    "held_project_create": "Crear el proyecto «{project}» desde {repo} con una credencial de GitHub guardada",
+    "held_project_update": "Cambiar {fields} del proyecto «{project}»",
+    "held_project_delete": "Eliminar el proyecto «{project}»",
+    "held_workshop": "Instalar del Workshop: {items}",
+    "held_skill_write": "Cambiar la skill «{skill}», que usa un agente que necesita tu confirmación",
+    "held_skill_delete": "Eliminar de la skill «{skill}»",
+    "held_category_delete": "Eliminar una categoría de agentes"
   },
   "hints": {
     "awaiting_confirmation": "{person} tiene que confirmar esto en el chat antes de que corra. No lo reintentes: contale qué pediste y por qué."

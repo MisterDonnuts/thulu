@@ -4,9 +4,11 @@ import Icon from "./Icon.astro";
 import {
   pageHeadClasses,
   pageHeadHeading,
+  pageTitleAttrs,
   type Crumb,
   type PageBack,
   type PageHeadLevel,
+  type PageTitleEdit,
 } from "../lib/ui/page-head";
 
 interface Props {
@@ -14,8 +16,13 @@ interface Props {
   subtitle?: string;
   level?: PageHeadLevel;
   flush?: boolean;
+  line?: boolean;
+  bar?: boolean;
+  hero?: boolean;
   subMax?: number;
   titleId?: string;
+  titleEdit?: PageTitleEdit;
+  titleAttrs?: Record<string, unknown>;
   back?: PageBack;
   crumbs?: Crumb[];
   crumbsLabel?: string;
@@ -28,8 +35,13 @@ const {
   subtitle,
   level = "page",
   flush = false,
+  line = false,
+  bar = false,
+  hero = false,
   subMax,
   titleId,
+  titleEdit,
+  titleAttrs = {},
   back,
   crumbs,
   crumbsLabel,
@@ -37,7 +49,8 @@ const {
   class: extra,
   ...rest
 } = Astro.props;
-const cls = pageHeadClasses({ level, flush, cls: extra });
+const cls = pageHeadClasses({ level, flush, line, bar, hero, cls: extra });
+const Back = back?.href ? "a" : "button";
 const Heading = pageHeadHeading(level);
 const hasSub = Boolean(subtitle) || Astro.slots.has("sub");
 const hasStatus = Astro.slots.has("status");
@@ -47,10 +60,15 @@ const hasStatus = Astro.slots.has("status");
   <div class="page-head-text">
     {
       back && (
-        <a class="page-back" href={back.href}>
+        <Back
+          class="page-back"
+          href={back.href}
+          type={back.href ? undefined : "button"}
+          {...back.attrs}
+        >
           <Icon name="chevron-right" class="page-back-ico" />
           {back.label}
-        </a>
+        </Back>
       )
     }
     {crumbs && <Crumbs crumbs={crumbs} label={crumbsLabel} id={crumbsId} />}
@@ -58,7 +76,7 @@ const hasStatus = Astro.slots.has("status");
     {
       hasStatus ? (
         <div class="page-title-row">
-          <Heading class="page-title" id={titleId}>
+          <Heading {...pageTitleAttrs(titleId, titleEdit)} {...titleAttrs}>
             {title}
           </Heading>
           <div class="page-head-status">
@@ -66,7 +84,7 @@ const hasStatus = Astro.slots.has("status");
           </div>
         </div>
       ) : (
-        <Heading class="page-title" id={titleId}>
+        <Heading {...pageTitleAttrs(titleId, titleEdit)} {...titleAttrs}>
           {title}
         </Heading>
       )

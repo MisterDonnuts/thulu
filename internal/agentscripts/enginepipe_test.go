@@ -107,7 +107,6 @@ func TestEnginePipeKeepsStdoutBlockingWhenNodeOwnsStderr(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "session.log")
 	engine := `node -e 'process.stderr.write(""); setTimeout(() => {}, 4000)' & sleep 0.5; ` +
 		`head -c 300000 /dev/zero | tr '\0' a | cat; echo; kill $! 2>/dev/null; exit 0`
-	// The reader behind tee waits a second, so the fifo fills while cat is still writing.
 	script := `source "$1"; { _thulu_engine_pipe "$2" bash -c "$3"; echo "code=$?"; } | { sleep 1; cat; }`
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

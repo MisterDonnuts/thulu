@@ -18,8 +18,6 @@ type sink struct {
 	w  io.Writer
 }
 
-// An unknown value is an error: an operator who set a sink and got none would believe the log was
-// leaving the box.
 func sinkFromEnv() (*sink, error) {
 	raw := strings.TrimSpace(os.Getenv("OCTOPUS_AUDIT_SINK"))
 	switch {

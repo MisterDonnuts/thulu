@@ -12,7 +12,6 @@ import (
 
 const SourceLocale = "en"
 
-// Must match the cookie name the web dashboard sets.
 const LocaleCookie = "octopus_locale"
 
 //go:embed locales
@@ -61,13 +60,12 @@ func TCtx(ctx context.Context, key string, args ...any) string {
 
 func Text(key string, args ...any) string { return catalog.Render(DaemonLocale(), key, args...) }
 
-// Always English, whatever OCTOPUS_LOCALE says: operators grep logs and alerts match on them.
 func Log(key string, args ...any) string { return catalog.Render(SourceLocale, key, args...) }
 
 func UsesCause(locale, key string) bool {
 	tmpls := catalog.Templates(locale, key)
 	if len(tmpls) == 0 && locale != SourceLocale {
-		tmpls = catalog.Templates(SourceLocale, key) // Must mirror Render's fallback to the source locale.
+		tmpls = catalog.Templates(SourceLocale, key)
 	}
 	for _, t := range tmpls {
 		if strings.Contains(t, "{"+causeVar+"}") {
@@ -77,7 +75,6 @@ func UsesCause(locale, key string) bool {
 	return false
 }
 
-// apperr fills {cause} with the wrapped error's message; keep in sync with apperr.
 const causeVar = "cause"
 
 type ctxKey struct{}

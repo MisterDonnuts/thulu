@@ -5,6 +5,7 @@ import {
   tagColorStyle,
   tagDot,
   tagElement,
+  tagMenuAttrs,
   tagRemoveLabel,
   type TagRemove,
   type TagSize,
@@ -23,6 +24,7 @@ interface Props {
   mono?: boolean;
   href?: string;
   button?: boolean;
+  menu?: boolean;
   pressed?: boolean;
   disabled?: boolean;
   removable?: boolean | TagRemove;
@@ -43,6 +45,7 @@ const {
   mono,
   href,
   button,
+  menu,
   pressed,
   disabled,
   removable,
@@ -51,7 +54,7 @@ const {
   class: extra,
   ...rest
 } = Astro.props;
-const El = tagElement({ href, button, pressed, removable });
+const El = tagElement({ href, button, menu, pressed, removable });
 const cls = tagClasses({
   color,
   tone,
@@ -75,12 +78,14 @@ const remove = removable ? (removable === true ? {} : removable) : null;
   aria-pressed={pressed === undefined ? undefined : pressed ? "true" : "false"}
   {title}
   disabled={El === "button" && disabled ? true : undefined}
+  {...tagMenuAttrs(menu)}
   {...rest}
 >
   {pressed !== undefined && <Icon name="check" class="tag-check" />}
   {d && <span class={d.cls} style={d.style} aria-hidden="true" />}
   {icon && <Icon name={icon} />}
   <span class="tag-label">{label}</span>
+  {menu && <Icon name="chevron-down" class="tag-caret" />}
   {
     remove && (
       <button

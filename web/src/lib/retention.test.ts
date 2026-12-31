@@ -30,6 +30,7 @@ describe("retention rows", () => {
     const html = retentionRowsHTML(view);
     expect(html).toContain("Run logs and transcripts");
     expect(html).toContain('value="14"');
+    expect(html.match(/<input[^>]*class="[^"]*ret-input/g)).toHaveLength(3);
     expect(html).toContain("default: 30 days");
     expect(html).toContain("default: forever");
     expect(html).toContain('data-key="janitor.disk_free_min_percent"');

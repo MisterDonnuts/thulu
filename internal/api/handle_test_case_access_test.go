@@ -19,7 +19,6 @@ import (
 
 const givenValue = "value-that-never-leaks"
 
-// Not parallel: it captures the process log.
 func TestGiveTestCaseAccess(t *testing.T) {
 	var logs bytes.Buffer
 	prevLog := log.Writer()
@@ -365,5 +364,62 @@ func TestTaskRunReadsGivenSecret(t *testing.T) {
 			strings.Contains(w.Body.String(), other) {
 			t.Errorf("%s = %d %s, want 404", name, w.Code, w.Body)
 		}
+	}
+}
+
+func TestTaskRunReadsSandboxAccount(t *testing.T) {
+	srv, h, evStore := evidenceServer(t)
+	token, ws := registerUserInWorkspace(t, h, "sandbox-reader@example.com", "Owner", "")
+	pid := createProject(t, h, token, "shop")
+	other := createProject(t, h, token, "blog")
+	w := postJSONAuth(t, h, "/evidence/environments", token, map[string]any{"project_id": pid, "name": "staging",
+		"base_url": "https://staging.example.com"})
+	if w.Code != http.StatusCreated {
+		t.Fatalf("create environment = %d: %s", w.Code, w.Body)
+	}
+	staging := decode[evidence.Environment](t, w)
+	ctx := t.Context()
+	sandboxOf := func(projectID string) string {
+		env, err := evStore.SandboxEnvironment(ctx, ws, projectID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return env.ID
+	}
+	account := func(name, value string, envs ...string) {
+		if _, err := evStore.CreateAccount(ctx, ws, "owner", evidence.AccountInput{Name: name,
+			Fields: map[string]*string{"password": &value}, EnvironmentIDs: &envs}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const buyer, staff, blogger = "buyer-pass", "staff-pass", "blog-pass"
+	account("Buyer", buyer, sandboxOf(pid), staging.ID)
+	account("Staff", staff, staging.ID)
+	account("Blogger", blogger, sandboxOf(other))
+
+	id := taskIDFor(t, h, token, "checkout")
+	if _, err := srv.taskStore.Update(ctx, id, task.Patch{ProjectIDs: &[]string{pid}}); err != nil {
+		t.Fatal(err)
+	}
+	key, _, err := srv.authStore.CreateRunScopedAPIKey(ctx, auth.RunScope{TaskID: id, Agent: "tester", Stage: "backlog"}, ws, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(name string) *httptest.ResponseRecorder {
+		return keyDo(t, h, http.MethodGet, "/evidence/recording/secrets/"+name, key, nil)
+	}
+	if w := read("BUYER_PASSWORD"); w.Code != http.StatusOK || decode[map[string]string](t, w)["value"] != buyer {
+		t.Fatalf("sandbox account = %d %s, want its value", w.Code, w.Body)
+	}
+	for name, secret := range map[string]string{"staging only": "STAFF_PASSWORD", "other project's sandbox": "BLOGGER_PASSWORD"} {
+		if w := read(secret); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), staff) ||
+			strings.Contains(w.Body.String(), blogger) {
+			t.Errorf("%s = %d %s, want 404", name, w.Code, w.Body)
+		}
+	}
+	w = keyRequest(t, h, http.MethodGet, "/tasks/"+id+"/brief", key, nil, "")
+	if b := w.Body.String(); w.Code != http.StatusOK || !strings.Contains(b, "- Buyer: BUYER_PASSWORD") ||
+		strings.Contains(b, "STAFF_PASSWORD") || strings.Contains(b, buyer) {
+		t.Errorf("run brief = %d, want the Sandbox account by name only: %s", w.Code, b)
 	}
 }

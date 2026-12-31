@@ -150,7 +150,6 @@ func TestIntegration_IngestSourceAuditIsVisible(t *testing.T) {
 	token := registerUser(t, h, "ingestaudit@test.com", "IA", "SecurePassword1")
 	projID := createProjectForMetrics(t, h, token, "AuditProject")
 	envID := createEnvForIngest(t, h, token, projID, "prod")
-	// httptest requests come from 192.0.2.1, so this allowlist blocks them.
 	raw, _ := mintIngestToken(t, h, token, projID, envID, []string{"10.0.0.0/8"})
 
 	if w := postOTLP(t, h, "traces", raw, "x"); w.Code != http.StatusForbidden {

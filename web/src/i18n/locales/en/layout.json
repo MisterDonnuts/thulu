@@ -50,5 +50,10 @@
       "one": "An update is available and fixes {count} security advisory.",
       "other": "An update is available and fixes {count} security advisories."
     }
+  },
+  "not_found": {
+    "title": "Page not found",
+    "body": "There is nothing at this address. The link may be old or mistyped.",
+    "home": "Go to Home"
   }
 }

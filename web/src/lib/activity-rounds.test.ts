@@ -297,11 +297,11 @@ describe("filters and pages", () => {
       },
       { ctx, stageLabel, open: new Set([rounds[0].visits[0].key]) },
     );
-    expect(box.querySelectorAll(".ar-round-card")).toHaveLength(3);
+    expect(box.querySelectorAll(".row-group-boxed")).toHaveLength(3);
     expect(box.querySelector("[data-ar-more]")?.textContent).toContain(
       t("lib.activity_rounds.more", { count: 2 }),
     );
-    expect(box.querySelector<HTMLDetailsElement>("details.ar-cl")?.open).toBe(true);
+    expect(box.querySelector<HTMLDetailsElement>("details[data-ar-visit]")?.open).toBe(true);
   });
 });
 
@@ -350,7 +350,7 @@ describe("badges a screen reader announces", () => {
       },
       { ctx, stageLabel, open: new Set() },
     );
-    const labels = [...box.querySelectorAll(".ar-bdg-i")].map((el) => [
+    const labels = [...box.querySelectorAll(".glyph[role=img]")].map((el) => [
       el.getAttribute("role"),
       el.getAttribute("aria-label"),
     ]);
@@ -432,13 +432,13 @@ describe("what a run left", () => {
   it("lays out the cost cards", () => {
     const box = document.createElement("div");
     box.innerHTML = costCardsHTML({ cost: "$1.20", runs: 3, tokens: "40k", span: "2 h 05" });
-    expect([...box.querySelectorAll(".ar-cost-c .v")].map((e) => e.textContent)).toEqual([
+    expect([...box.querySelectorAll(".stat-value")].map((e) => e.textContent)).toEqual([
       "$1.20",
       "3",
       "40k",
       "2 h 05",
     ]);
-    expect(box.querySelectorAll(".ar-cost-c .l")[1].textContent).toBe(
+    expect(box.querySelectorAll(".stat-label")[1].textContent).toBe(
       t("lib.activity_rounds.cost.runs"),
     );
   });

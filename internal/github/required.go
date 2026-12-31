@@ -11,7 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// The GitHub Actions app id, reported for a job's check run when only the Actions API was readable.
 const actionsAppID = 15368
 
 type CheckResult struct {
@@ -26,7 +25,6 @@ type CommitStatus struct {
 	State   string `json:"state"`
 }
 
-// AppID 0 accepts any app.
 type RequiredContext struct {
 	Context string
 	AppID   int64
@@ -49,7 +47,6 @@ func (r *Requirement) add(c RequiredContext) {
 	r.Contexts = append(r.Contexts, c)
 }
 
-// Only passed and none let a merge through.
 const (
 	RequiredNone    = "none"
 	RequiredPassed  = "passed"
@@ -119,7 +116,6 @@ func BranchRequirement(ctx context.Context, token, owner, repo, branch string) (
 			}
 			req.add(rc)
 		}
-		// contexts repeats checks without their apps: only a name missing from checks adds anything.
 		for _, c := range rsc.Contexts {
 			if !slices.ContainsFunc(req.Contexts, func(r RequiredContext) bool { return r.Context == c }) {
 				req.add(RequiredContext{Context: c})
@@ -157,8 +153,6 @@ func addRulesetChecks(ctx context.Context, token, owner, repo, branch string, re
 	return nil
 }
 
-// A 403 or 404 leaves out unchanged: the token may not read that source, or the repository has
-// none of it.
 func readOptional(ctx context.Context, token, endpoint string, out any) error {
 	err := callLimit(ctx, token, http.MethodGet, endpoint, nil, out, readLimit)
 	if k := apperr.KindOf(err); err != nil && (k == apperr.KindForbidden || k == apperr.KindNotFound) {
@@ -212,8 +206,6 @@ func statusVerdict(s CommitStatus) verdict {
 	return verdictFailing
 }
 
-// The worst verdict wins: a failing run beats a passing rerun of another suite, as GitHub refuses
-// the merge.
 func contextVerdict(c RequiredContext, checks []CheckResult, statuses []CommitStatus) verdict {
 	worst := verdictMissing
 	for i := range checks {
@@ -267,7 +259,6 @@ func needsStatuses(req Requirement, checks []CheckResult) bool {
 	return false
 }
 
-// A requirement that cannot be read comes back unknown, which holds the merge.
 func readRequired(ctx context.Context, token, owner, repo string, pr *PullRequest, ci CIStatus) RequiredStatus {
 	if pr.Merged || pr.State == "closed" || pr.Base.Ref == "" {
 		return RequiredStatus{State: RequiredNone}

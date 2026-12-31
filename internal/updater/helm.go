@@ -73,7 +73,6 @@ func fetchChart(ctx context.Context, ref string) ([]byte, error) {
 	return nil, apperr.NotFound("updater.errors.chart_no_layer", "ref", ref, "type", chartLayerType)
 }
 
-// Must match the chart's values keys for native MCP servers (thulu-github → thuluGithub).
 func mcpValueKey(server string) string {
 	parts := strings.Split(server, "-")
 	for i := 1; i < len(parts); i++ {
@@ -104,8 +103,6 @@ func (u *updateRun) helmArgs(m *release.Manifest, chartPath string) ([]string, e
 	for _, e := range agentimage.Engines {
 		images = append(images, [2]string{"agentRuntime.engineImages." + e, m.Images[agentimage.Name(e)]})
 	}
-	// Releases with one agent image set agentRuntime.agentImage on every upgrade, so --reuse-values
-	// would carry that pin over; clear it. A values file never held the pin.
 	if u.opts.ReuseValues {
 		args = append(args, "--set", "agentRuntime.agentImage=")
 	}
@@ -131,8 +128,6 @@ func (u *updateRun) helmArgs(m *release.Manifest, chartPath string) ([]string, e
 		}
 		r, d, _ := strings.Cut(ref, "@")
 		k := "mcp." + mcpValueKey(server) + ".image."
-		// The chart renders <repository>:<tag>, so tag "<version>@<digest>" pins the digest without
-		// a new values key.
 		args = append(args, "--set", k+"repository="+r, "--set", k+"tag="+tag+"@"+d)
 	}
 	values, valuesErr := u.helmValues()
@@ -142,8 +137,6 @@ func (u *updateRun) helmArgs(m *release.Manifest, chartPath string) ([]string, e
 	return append(args, values...), nil
 }
 
-// Without -values, deploy/values-<release>.yaml or --reuse-values, helm renders chart defaults and
-// drops SSO, the DSN and the RuntimeClass, so refuse.
 func (u *updateRun) helmValues() ([]string, error) {
 	var out []string
 	defaultFile := filepath.Join("deploy", fmt.Sprintf("values-%s.yaml", u.in.Release))

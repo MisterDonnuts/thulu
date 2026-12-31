@@ -9,29 +9,31 @@ import {
   type AccountRequestsResponse,
   type Environment,
 } from "../../tests-api";
+import {
+  accountsOn,
+  listTestAccounts,
+  openAccountModal,
+  type TestAccount,
+} from "../../test-accounts";
 import { badgeHTML } from "../../ui/badge";
 import { buttonHTML } from "../../ui/button";
 import { esc } from "../../ui/dom";
 import { emptyStateHTML } from "../../ui/empty";
+import { flashEl } from "../../ui/flash";
+import { groupHeadHTML, listRowHTML } from "../../ui/list-row";
+import { metaLineHTML, type MetaPart } from "../../ui/meta";
 import { panelHTML } from "../../ui/panel";
 import { tagHTML } from "../../ui/tag";
 import type { Mounted, TabDef, TestsCtx } from "../context";
 import { openEnvModal } from "../modals/env-modal";
-import { metaInlineHTML } from "../steps-view";
 import { loadErrorHTML, loadingHTML, staleHTML } from "../view-state";
 
 export interface EnvsView {
   envs: Environment[];
   accounts: AccountRequestsResponse | null;
+  testAccounts?: TestAccount[] | null;
   canWrite: boolean;
   canAdmin: boolean;
-}
-
-function spans(parts: string[]): string {
-  return parts
-    .filter(Boolean)
-    .map((p) => `<span>${esc(p)}</span>`)
-    .join("");
 }
 
 export function envLineAndBadge(
@@ -57,11 +59,11 @@ export function envLineAndBadge(
       why: "",
     };
   }
-  let host = env.base_url;
+  let host: string;
   try {
     host = new URL(env.base_url).host;
   } catch {
-    // keep the raw value
+    host = env.base_url;
   }
   const parts = [host, t("tests.envs.url_set")];
   if (env.is_production) parts.push(t("tests.envs.prod_only_safe"));
@@ -74,11 +76,7 @@ export function envLineAndBadge(
 
 export function envRowHTML(env: Environment, v: EnvsView): string {
   const { line, badge, why } = envLineAndBadge(env, v.canAdmin);
-  const cols = env.collections.length
-    ? `<span class="tp-erow-cols">${env.collections
-        .map((c) => tagHTML(c.name, { size: "sm", tone: "muted" }))
-        .join("")}</span>`
-    : "";
+  const tags = env.collections.map((c) => tagHTML(c.name, { size: "sm", tone: "muted" })).join("");
   const edit = permission(env, "edit");
   const action = v.canWrite
     ? buttonHTML({
@@ -88,37 +86,87 @@ export function envRowHTML(env: Environment, v: EnvsView): string {
         attrs: { "data-tp-env-edit": env.id },
       })
     : "";
+  const row = listRowHTML({
+    title: envLabel(env),
+    metaHTML: metaLineHTML(line, { tag: "span" }),
+    tagsHTML: tags,
+    asideHTML: badge,
+    actionsHTML: action,
+  });
   return (
-    `<div class="tp-erow" data-tp-env-row="${esc(env.id)}">` +
-    `<div class="tp-erow-main"><b>${esc(envLabel(env))}</b>${metaInlineHTML(line)}${cols}</div>` +
-    `<div class="tp-erow-side">${badge}${action}</div>` +
-    (why ? `<div class="tp-erow-why">${why}</div>` : "") +
-    `</div>`
+    `<div data-tp-env-row="${esc(env.id)}">${row}` +
+    `${why ? `<div class="tp-erow-why">${why}</div>` : ""}</div>`
   );
 }
 
-export function accountRowHTML(r: AccountRequest, envs: Environment[]): string {
+export function accountRowHTML(r: AccountRequest, envs: Environment[], canWrite = false): string {
   const envNames = r.enabled_on
     .map((id) => envs.find((e) => e.id === id))
     .filter((e): e is Environment => Boolean(e))
     .map((e) => envLabel(e));
-  const meta = spans([
+  const meta: MetaPart[] = [
     r.kind === "third_party_account" ? t("tests.envs.third_party") : "",
     ...envNames,
-  ]);
-  const tasks = r.tasks
-    .map(
-      (x) =>
-        `<span><a href="${esc(taskAnchor(x.id, x.board_id, "tests"))}">${esc(x.key)}</a></span>`,
-    )
-    .join("");
+    ...r.tasks.map((x) => ({ text: x.key, href: taskAnchor(x.id, x.board_id, "tests") })),
+  ];
   const badge = r.enabled
     ? badgeHTML(t("tests.envs.enabled"), "ok", { shape: "pill" })
     : badgeHTML(t("tests.envs.asked", { count: r.times }), "warn", { shape: "pill" });
-  return (
-    `<div class="tp-erow"><div class="tp-erow-main"><b>${esc(r.label)}</b>` +
-    `<p class="tp-meta">${meta}${tasks}</p></div><div class="tp-erow-side">${badge}</div></div>`
+  const create =
+    !r.enabled && canWrite
+      ? buttonHTML({
+          label: t("tests.envs.create_account"),
+          size: "sm",
+          variant: "ghost",
+          attrs: { "data-tp-acct-from": r.label },
+        })
+      : "";
+  return listRowHTML({
+    title: r.label,
+    wrap: "all",
+    metaHTML: metaLineHTML(meta, { tag: "span" }),
+    asideHTML: badge,
+    actionsHTML: create,
+  });
+}
+
+export function testAccountRowHTML(a: TestAccount, envs: Environment[], canWrite: boolean): string {
+  const here = envs.filter((e) => a.environment_ids.includes(e.id)).map((e) => envLabel(e));
+  const elsewhere = a.environment_ids.length - here.length;
+  const meta: MetaPart[] = [
+    ...here,
+    elsewhere > 0 ? t("tests.envs.account_elsewhere", { count: elsewhere }) : "",
+    { text: a.secret_names.join(", "), mono: true },
+  ];
+  const badge = a.environment_ids.length
+    ? ""
+    : badgeHTML(t("tests.envs.account_unlinked"), "warn", { shape: "pill" });
+  const action = buttonHTML({
+    label: canWrite ? t("tests.envs.edit") : t("tests.envs.see"),
+    size: "sm",
+    variant: "ghost",
+    attrs: { "data-tp-acct-edit": a.id },
+  });
+  return listRowHTML({
+    title: a.name,
+    metaHTML: metaLineHTML(meta, { tag: "span" }),
+    asideHTML: badge,
+    actionsHTML: action,
+    attrs: { "data-tp-acct-row": a.id },
+  });
+}
+
+export function shownAccounts(
+  accounts: readonly TestAccount[],
+  envs: Environment[],
+): TestAccount[] {
+  const on = new Set(
+    accountsOn(
+      accounts,
+      envs.map((e) => e.id),
+    ).map((a) => a.id),
   );
+  return accounts.filter((a) => on.has(a.id) || !a.environment_ids.length);
 }
 
 export function envsPanelHTML(v: EnvsView): string {
@@ -135,31 +183,42 @@ export function envsPanelHTML(v: EnvsView): string {
     title: t("tests.envs.envs_title"),
     aside: t("tests.envs.envs_aside"),
     bodyHTML: rows
-      ? `<div class="tp-erows">${rows}</div>`
+      ? `<div class="row-list">${rows}</div>`
       : emptyStateHTML({ size: "inline", body: t("tests.envs.no_envs") }),
+    flush: true,
     footHTML: foot,
-    cls: "tp-panel tp-envs-left",
+    cls: "tp-panel",
   });
 }
 
 export function accountsPanelHTML(v: EnvsView): string {
-  const a = v.accounts;
-  const rows = a?.requests.map((r) => accountRowHTML(r, v.envs)).join("") ?? "";
-  const foot = a
+  const mine = shownAccounts(v.testAccounts ?? [], v.envs)
+    .map((a) => testAccountRowHTML(a, v.envs, v.canWrite))
+    .join("");
+  const asked = (v.accounts?.requests ?? [])
+    .map((r) => accountRowHTML(r, v.envs, v.canWrite))
+    .join("");
+  const body =
+    (mine ? `<div class="row-list">${mine}</div>` : "") +
+    (asked
+      ? groupHeadHTML({ title: t("tests.envs.asked_title"), level: 3, band: Boolean(mine) }) +
+        `<div class="row-list">${asked}</div>`
+      : "");
+  const foot = v.canWrite
     ? buttonHTML({
         label: t("tests.envs.new_account"),
+        icon: "plus",
         size: "sm",
-        href: a.credentials_url || "/credentials/",
+        attrs: { "data-tp-acct-new": "" },
       })
     : undefined;
   return panelHTML({
     title: t("tests.envs.accounts_title"),
     aside: t("tests.envs.accounts_aside"),
-    bodyHTML: rows
-      ? `<div class="tp-erows">${rows}</div>`
-      : emptyStateHTML({ size: "inline", body: t("tests.envs.no_accounts") }),
+    bodyHTML: body || emptyStateHTML({ size: "inline", body: t("tests.envs.no_accounts") }),
+    flush: true,
     footHTML: foot,
-    cls: "tp-panel tp-envs-right",
+    cls: "tp-panel",
   });
 }
 
@@ -170,6 +229,7 @@ export function envsHTML(v: EnvsView): string {
 function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   let envs: Environment[] | null = null;
   let accounts: AccountRequestsResponse | null = null;
+  let testAccounts: TestAccount[] | null = null;
   let stale = false;
   let seq = 0;
   let highlight = ctx.route.params.get("env") ?? "";
@@ -179,6 +239,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   const view = (): EnvsView => ({
     envs: envs ?? [],
     accounts,
+    testAccounts,
     canWrite: ctx.canWrite,
     canAdmin: ctx.canAdmin,
   });
@@ -191,10 +252,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       highlight = "";
       if (row) {
         row.scrollIntoView({ block: "center" });
-        row.classList.add("tp-erow-hl");
-        row.addEventListener("animationend", () => row.classList.remove("tp-erow-hl"), {
-          once: true,
-        });
+        flashEl(row);
       }
     }
   }
@@ -203,13 +261,15 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     const mine = ++seq;
     const project = ctx.projectId === "none" ? undefined : ctx.projectId;
     try {
-      const [e, a] = await Promise.all([
+      const [e, a, ta] = await Promise.all([
         listEnvironments(project),
         project ? getAccountRequests(project).catch(() => null) : Promise.resolve(null),
+        listTestAccounts().catch(() => null),
       ]);
       if (mine !== seq || ctx.signal.aborted) return;
       envs = project ? e.environments : e.environments.filter((x) => !x.project_id);
       accounts = a;
+      testAccounts = ta;
       stale = false;
       paint();
     } catch (err) {
@@ -245,7 +305,28 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         if (env) openEnvModal(env, modalCtx());
         return;
       }
-      if (el.closest("[data-tp-env-new]")) openEnvModal(null, modalCtx());
+      if (el.closest("[data-tp-env-new]")) {
+        openEnvModal(null, modalCtx());
+        return;
+      }
+      const accountCtx = {
+        envs: envs ?? [],
+        canWrite: ctx.canWrite,
+        toast: (msg: string) => ctx.toast(msg),
+        onSaved: () => void load(),
+      };
+      const editAcct = el.closest<HTMLElement>("[data-tp-acct-edit]");
+      if (editAcct) {
+        const account = testAccounts?.find((a) => a.id === editAcct.dataset.tpAcctEdit);
+        if (account) openAccountModal({ ...accountCtx, account });
+        return;
+      }
+      const from = el.closest<HTMLElement>("[data-tp-acct-from]");
+      if (from) {
+        openAccountModal({ ...accountCtx, name: from.dataset.tpAcctFrom });
+        return;
+      }
+      if (el.closest("[data-tp-acct-new]")) openAccountModal(accountCtx);
     },
     { signal: ctx.signal },
   );

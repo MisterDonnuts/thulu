@@ -198,6 +198,18 @@ describe("sessionBreakdownHTML", () => {
     expect(tables[1].textContent).toContain("Compaction");
   });
 
+  it("shows 25 calls of each table and says how many are left", () => {
+    const tools = Array.from({ length: 30 }).flatMap(() => session.tools ?? []);
+    const calls = Array.from({ length: 30 }).flatMap(() => session.calls ?? []);
+    document.body.innerHTML = sessionBreakdownHTML({ ...session, tools, calls });
+    const shown = Array.from(document.querySelectorAll("table"), (table) =>
+      Array.from(table.querySelectorAll<HTMLElement>("tbody tr")).filter((r) => !r.hidden),
+    );
+    expect(shown.map((rows) => rows.length)).toEqual([25, 25]);
+    const feet = Array.from(document.querySelectorAll("[data-log-more]"), (b) => b.textContent);
+    expect(feet).toEqual(["Show 5 more", "Show 25 more"]);
+  });
+
   it("says when the run predates attribution", () => {
     expect(sessionBreakdownHTML({ ...session, attribution_version: 0 })).toContain(
       "predates per-call attribution",

@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { metricLabel, type CustomMetric } from "./env-cards";
-import { buttonHTML, esc, fieldHTML, panelHTML } from "./ui";
+import { buttonHTML, esc, fieldHTML, inputHTML, panelHTML, selectHTML } from "./ui";
 
 export interface ChartType {
   type: string;
@@ -62,43 +62,45 @@ export function panelRowHTML(
   const metric = metrics.find((m) => m.name === first?.metric && m.service === first.service);
   const multi = p.series.length > 1;
 
+  const at = (name: string) => ({ "data-dp": i, "data-dp-field": name });
   const typeOpts = catalog.charts
     .filter((c) => c.type === p.type || chartFits(c, metric))
-    .map(
-      (c) =>
-        `<option value="${esc(c.type)}" ${c.type === p.type ? "selected" : ""} title="${esc(c.description)}">${esc(c.title)}</option>`,
-    )
-    .join("");
-  const metricOpts = metrics
-    .map((m, mi) => {
-      const sel = m.name === first?.metric && m.service === first.service ? "selected" : "";
-      return `<option value="${mi}" ${sel}>${esc(m.service)} · ${esc(metricLabel(m))} (${esc(m.kind)})</option>`;
-    })
-    .join("");
-  const aggOpts = (catalog.aggs_by_kind[metric?.kind ?? "counter"] ?? [])
-    .map(
-      (a) => `<option value="${esc(a)}" ${a === first?.agg ? "selected" : ""}>${esc(a)}</option>`,
-    )
-    .join("");
-  const groupOpts = [`<option value="">${esc(t("lib.dash_panels.options.no_group"))}</option>`]
-    .concat(
-      (metric?.labels ?? []).map(
-        (l) => `<option value="${esc(l)}" ${l === p.group_by ? "selected" : ""}>${esc(l)}</option>`,
-      ),
-    )
-    .join("");
+    .map((c) => ({ value: c.type, label: c.title, title: c.description }));
+  const metricOpts = metrics.map((m, mi) => ({
+    value: String(mi),
+    label: `${m.service} · ${metricLabel(m)} (${m.kind})`,
+  }));
+  const aggOpts = (catalog.aggs_by_kind[metric?.kind ?? "counter"] ?? []).map((a) => ({
+    value: a,
+    label: a,
+  }));
+  const groupOpts = [
+    { value: "", label: t("lib.dash_panels.options.no_group") },
+    ...(metric?.labels ?? []).map((l) => ({ value: l, label: l })),
+  ];
 
   const head =
     field(
       t("lib.dash_panels.fields.title"),
       `dp-${i}-title`,
-      `<input id="dp-${i}-title" type="text" value="${esc(p.title)}" placeholder="${esc(t("lib.dash_panels.labels.title_placeholder"))}" data-dp="${i}" data-dp-field="title" />`,
+      inputHTML({
+        attrs: {
+          id: `dp-${i}-title`,
+          value: p.title,
+          placeholder: t("lib.dash_panels.labels.title_placeholder"),
+          ...at("title"),
+        },
+      }),
       true,
     ) +
     field(
       t("lib.dash_panels.fields.type"),
       `dp-${i}-type`,
-      `<select id="dp-${i}-type" data-dp="${i}" data-dp-field="type">${typeOpts}</select>`,
+      selectHTML({
+        options: typeOpts,
+        value: p.type,
+        attrs: { id: `dp-${i}-type`, ...at("type") },
+      }),
     ) +
     buttonHTML({
       iconOnly: true,
@@ -113,33 +115,65 @@ export function panelRowHTML(
     : field(
         t("lib.dash_panels.fields.metric"),
         `dp-${i}-metric`,
-        `<select id="dp-${i}-metric" data-dp="${i}" data-dp-field="metric">${metricOpts}</select>`,
+        selectHTML({
+          options: metricOpts,
+          value: metric ? String(metrics.indexOf(metric)) : undefined,
+          attrs: { id: `dp-${i}-metric`, ...at("metric") },
+        }),
         true,
       ) +
       field(
         t("lib.dash_panels.fields.agg"),
         `dp-${i}-agg`,
-        `<select id="dp-${i}-agg" data-dp="${i}" data-dp-field="agg">${aggOpts}</select>`,
+        selectHTML({
+          options: aggOpts,
+          value: first?.agg,
+          attrs: { id: `dp-${i}-agg`, ...at("agg") },
+        }),
       );
   const how =
     field(
       t("lib.dash_panels.fields.group_by"),
       `dp-${i}-group_by`,
-      `<select id="dp-${i}-group_by" data-dp="${i}" data-dp-field="group_by" ${spec?.group_by === "forbidden" ? "disabled" : ""}
-            title="${esc(spec?.group_by === "required" ? t("lib.dash_panels.hints.group_required") : t("lib.dash_panels.hints.group_optional"))}">${groupOpts}</select>`,
+      selectHTML({
+        options: groupOpts,
+        value: p.group_by ?? "",
+        attrs: {
+          id: `dp-${i}-group_by`,
+          ...at("group_by"),
+          disabled: spec?.group_by === "forbidden",
+          title:
+            spec?.group_by === "required"
+              ? t("lib.dash_panels.hints.group_required")
+              : t("lib.dash_panels.hints.group_optional"),
+        },
+      }),
     ) +
     field(
       t("lib.dash_panels.fields.range"),
       `dp-${i}-range`,
-      `<input id="dp-${i}-range" type="number" min="1" max="2160" value="${p.range_hours ?? 24}" data-dp="${i}" data-dp-field="range_hours" />`,
+      inputHTML({
+        type: "number",
+        attrs: {
+          id: `dp-${i}-range`,
+          min: 1,
+          max: 2160,
+          value: p.range_hours ?? 24,
+          ...at("range_hours"),
+        },
+      }),
     ) +
     field(
       t("lib.dash_panels.fields.width"),
       `dp-${i}-width`,
-      `<select id="dp-${i}-width" data-dp="${i}" data-dp-field="width">
-        <option value="1" ${(p.width ?? 1) === 1 ? "selected" : ""}>${esc(t("lib.dash_panels.options.half_row"))}</option>
-        <option value="2" ${p.width === 2 ? "selected" : ""}>${esc(t("lib.dash_panels.options.full_row"))}</option>
-      </select>`,
+      selectHTML({
+        options: [
+          { value: "1", label: t("lib.dash_panels.options.half_row") },
+          { value: "2", label: t("lib.dash_panels.options.full_row") },
+        ],
+        value: String(p.width ?? 1),
+        attrs: { id: `dp-${i}-width`, ...at("width") },
+      }),
     );
   return panelHTML({
     size: "sm",
@@ -166,8 +200,6 @@ export function applyPanelEdit(
     case "type": {
       p.type = value;
       const spec = catalog.charts.find((c) => c.type === value);
-      // The server rejects group_by on a chart that forbids it and requires one where required, so
-      // keep it in step with the field the form hides or shows.
       if (spec?.group_by === "forbidden") p.group_by = "";
       if (spec?.group_by === "required" && !p.group_by) {
         const first = p.series.at(0);

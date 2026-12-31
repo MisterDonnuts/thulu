@@ -1,5 +1,3 @@
-// Daemon calls use the caller's run-scoped key from the SSE handshake (callerKey), never a
-// server-wide key.
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
@@ -58,7 +56,6 @@ export async function uploadAttachment(taskId, filename, buf, mimeType) {
   return call("POST", `/tasks/${encodeURIComponent(taskId)}/attachments`, { body: fd });
 }
 
-// The daemon caps the markdown body at 256 KB; embedded attachments must already be on the task.
 export async function postReport(taskId, { kind, title, body, instanceId = "" }) {
   return call("POST", `/tasks/${encodeURIComponent(taskId)}/reports`, {
     headers: { "Content-Type": "application/json" },
@@ -81,7 +78,6 @@ export async function getRecording() {
   return call("GET", "/evidence/recording");
 }
 
-// Never log this value or return it to the model.
 export async function getRecordingSecret(name) {
   const r = await call("GET", `/evidence/recording/secrets/${encodeURIComponent(name)}`);
   if (typeof r?.value === "string") return r.value;
@@ -90,9 +86,29 @@ export async function getRecordingSecret(name) {
   throw new Error(t("errors.secret_unreadable", { name }));
 }
 
+export async function askExecutor(body) {
+  return call("POST", "/executor/decide", {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function executorContext() {
+  return call("GET", "/executor/context");
+}
+
 export async function saveRecordingTake(take, { featureName } = {}) {
   return call("PUT", "/evidence/recording/take", {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(featureName ? { take, feature_name: featureName } : { take }),
   });
+}
+
+export async function getTaskFlows(taskId) {
+  return call("GET", `/evidence/tasks/${encodeURIComponent(taskId)}/flows`);
+}
+
+export async function getLibraryCase(key) {
+  const r = await call("GET", `/evidence/cases/${encodeURIComponent(key)}`);
+  return r?.case ?? null;
 }

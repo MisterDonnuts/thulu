@@ -27,6 +27,8 @@
       "one": "Se guardó {count} cambio",
       "other": "Se guardaron {count} cambios"
     },
-    "save_failed": "No se pudo guardar la retención."
-  }
+    "save_failed": "No se pudo guardar la retención.",
+    "load_failed": "No se pudo leer la configuración de retención."
+  },
+  "load_failed": "No se pudo leer el estado del daemon."
 }

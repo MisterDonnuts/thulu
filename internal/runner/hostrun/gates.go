@@ -12,14 +12,10 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/gatesprofile"
 )
 
-// The thulu-gates cache lives in the runner's work dir, never in a client repo or the job's tmp, so
-// every job reuses what earlier jobs measured.
 func (c *Config) gatesCacheDir() string { return filepath.Join(c.WorkDir, "cache", "thulu-gates") }
 
 func (j *job) gatesProfilePath() string { return filepath.Join(j.root, "thulu-gates", "profile.json") }
 
-// The job's copy of the thulu-gates CLI, laid out as the images do under /opt/thulu-gates, and the
-// folder the job puts first on its PATH, with `thulu-gates` in it.
 func (j *job) gatesHome() string { return filepath.Join(j.root, "thulu-gates", "cli") }
 func (j *job) binDir() string    { return filepath.Join(j.root, "bin") }
 
@@ -86,9 +82,6 @@ func (j *job) writeGatesProfile() error {
 	return nil
 }
 
-// A shell that puts another thulu-gates first on PATH (a .zshrc prepending ~/.local/bin) still runs
-// the job's copy: that copy sees $THULU_GATES_HOME and hands over. A profile from the person's
-// shell is dropped.
 func (j *job) gatesEnv(m map[string]string) {
 	m[gatesprofile.HomeEnv] = j.gatesHome()
 	if p := m["PATH"]; p != "" {

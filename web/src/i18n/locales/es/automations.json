@@ -32,13 +32,10 @@
     "name_placeholder": "Poné un nombre a esta automatización",
     "name_aria": "Nombre de la automatización"
   },
-  "columns": {
-    "started": "Inicio",
-    "trigger": "Disparador",
-    "status": "Estado",
-    "agent_runs": "Corridas de agentes",
-    "duration": "Duración",
-    "actions": "Acciones"
+  "errors": {
+    "list": "No se pudieron cargar las automatizaciones",
+    "runs": "No se pudieron cargar las corridas",
+    "run": "No se pudo cargar esta corrida"
   },
   "trigger": {
     "schedule": "programada",
@@ -116,8 +113,13 @@
     "locked": "Arreglá el YAML de abajo para volver a usar el formulario."
   },
   "runs": {
+    "status": "Estado",
+    "step": "Paso",
     "raw_output": "Salida completa (JSON)",
-    "started_ago": "hace {ago}",
+    "agent_runs": {
+      "one": "{count} corrida de agente",
+      "other": "{count} corridas de agente"
+    },
     "no_steps": "No corrió ningún paso.",
     "trigger_data": "Datos del disparador (trigger.payload)",
     "batched": {

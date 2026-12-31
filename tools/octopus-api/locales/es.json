@@ -56,6 +56,7 @@
         "title": "Obligatorio. Título legible.",
         "body": "Descripción en markdown.",
         "project_ids": "Proyectos vinculados. Vacío para tareas sin repo.",
+        "base_branches": "Rama de la que parte cada proyecto, por id de proyecto, p. ej. {\"<id del proyecto>\":\"release/1.3\"}, para un hotfix o para trabajar sobre otra rama. La tarea se compara con esa rama, su pull request va ahí y se da por mergeada ahí. Un proyecto que no nombres usa su rama por defecto. La rama tiene que existir en el remoto.",
         "stage": "Columna inicial; tiene que existir en tu tablero (board_current las lista). Omitilo para usar la primera columna del tablero.",
         "stage_assignments": "Agente por etapa que reemplaza al default, p. ej. {\"in_progress\":\"developer\"}.",
         "type_id": "Id del tipo de tarea (ver los tipos del tablero: feature, bug, chore...). Si se omite, toma el tipo por defecto del tablero. Un tipo puede saltear columnas, así que define el flujo de la tarea."
@@ -68,9 +69,11 @@
         "title": "Obligatorio. Título legible.",
         "body": "Descripción en markdown.",
         "project_ids": "Proyectos vinculados. Vacío para tareas sin repo.",
+        "base_branches": "Rama de la que parte cada proyecto, por id de proyecto, p. ej. {\"<id del proyecto>\":\"release/1.3\"}, para un hotfix o para trabajar sobre otra rama. La tarea se compara con esa rama, su pull request va ahí y se da por mergeada ahí. Un proyecto que no nombres usa su rama por defecto. La rama tiene que existir en el remoto.",
         "stage": "Columna inicial en el tablero de destino. Omitilo para usar su primera columna.",
         "stage_assignments": "Agente por etapa que reemplaza al default, p. ej. {\"in_progress\":\"developer\"}.",
-        "type_id": "Id del tipo de tarea (ver los tipos del tablero: feature, bug, chore...). Si se omite, toma el tipo por defecto del tablero. Un tipo puede saltear columnas, así que define el flujo de la tarea."
+        "type_id": "Id del tipo de tarea (ver los tipos del tablero: feature, bug, chore...). Si se omite, toma el tipo por defecto del tablero. Un tipo puede saltear columnas, así que define el flujo de la tarea.",
+        "goal_id": "La idea a la que pertenece esta tarea, de assistant_goals. Sólo el asistente del workspace tiene ideas."
       }
     },
     "task_move_to_board": {
@@ -156,6 +159,7 @@
     "task_update": {
       "description": "Modifica una tarea. Pasá sólo los campos que querés cambiar. Cambiar `stage` dispara el dispatcher (lanza o relanza el agente de la etapa nueva). Las aprobaciones pendientes de la etapa que la tarea deja frenan todo movimiento hacia adelante. No muevas la tarea de tu propia corrida: Thulu la mueve cuando terminás, si la etapa avanza sola. Esta tool no puede mover una tarea a otro tablero: usá task_move_to_board, así esa capacidad se puede conceder por separado.",
       "params": {
+        "base_branches": "Rama de la que parte cada proyecto, por id de proyecto; \"\" vuelve a la rama por defecto del proyecto. Los que no nombres quedan como están. Se rechaza cuando el proyecto ya tiene código de esta tarea, y en una subtarea.",
         "type_id": "Id de tipo de tarea del tablero de la tarea (board_types_get); vacío para sin tipo. Un tipo que saltea la columna actual se rechaza.",
         "priority": "urgent, high, medium, low, o vacío para sacarla.",
         "archived": "true archiva la tarea (sale del tablero), false la devuelve.",
@@ -167,7 +171,7 @@
       "description": "Borra una tarea y sus worktrees. Irreversible. Confirmalo con el usuario antes de usarla sobre algo que tenga trabajo en curso."
     },
     "task_clone": {
-      "description": "Clona una tarea en la etapa inicial de su tablero con el mismo título/body/proyectos/asignaciones/tags. Sin comentarios, flags, branches ni estado de ejecución. El título lleva el prefijo 'Copy of '."
+      "description": "Clona una tarea en la etapa inicial de su tablero con el mismo título/body/proyectos/ramas base/asignaciones/tags. Sin comentarios, flags, rama propia ni estado de ejecución. El título lleva el prefijo 'Copy of '."
     },
     "task_relaunch": {
       "description": "Vuelve a lanzar el agente de la etapa actual de la tarea. Usala cuando una corrida murió por max_turns. `turns` es opcional: por defecto, el doble del presupuesto por etapa que tiene hoy el agente.",
@@ -260,7 +264,7 @@
       }
     },
     "task_test_case_add": {
-      "description": "Agrega casos de prueba a una tarea, siempre como un array `cases`, uno o varios. Cada caso necesita un `title`; si omitís `key`, se asigna TC-<máx+1>. `covers` lista los criterios de aceptación que prueba (AC-n, ver task_criteria_get) y `preconditions` lo que tiene que estar listo antes del paso 1: usá estos campos, no líneas \"Covers:\" o \"Preconditions:\" en la descripción. `steps` es una lista numerada corta, una acción por paso; `expected` es la línea \"Pass if\", que se chequea de un vistazo y con valores reales. Los casos nuevos arrancan pending, sin cubrir, y van al final. Usala para escribir los casos de prueba del plan, en vez de una sección ## Test Cases en el body. Devuelve los casos creados.",
+      "description": "Agrega casos de prueba a una tarea, siempre como un array `cases`, uno o varios. Cada caso necesita un `title`; si omitís `key`, se asigna TC-<máx+1>. `covers` lista los criterios de aceptación que prueba (AC-n, ver task_criteria_get) y `preconditions` lo que tiene que estar listo antes del paso 1: usá estos campos, no líneas \"Covers:\" o \"Preconditions:\" en la descripción. `steps` es una lista numerada corta, una acción por paso; `expected` es la línea \"Pass if\", que se chequea de un vistazo y con valores reales. Los casos nuevos arrancan pending, sin cubrir, y van al final. Usala para escribir los casos de prueba del plan, en vez de una sección ## Test Cases en el body. Devuelve los casos creados. Cuando un caso se escribe sin `reuse`, su entrada en la respuesta trae `library_matches`, los casos de la biblioteca que se le parecen: elegí reuse library o extend con su key, o poné reuse new.",
       "params": {
         "id": "Id de la tarea.",
         "cases_title": "Obligatorio. 200 caracteres como máximo.",
@@ -269,7 +273,9 @@
         "cases_steps": "Lista numerada corta, una acción por paso (markdown).",
         "cases_expected": "Pass if: una línea que se chequea mirando, con valores reales.",
         "cases_preconditions": "Lo que tiene que estar listo antes del paso 1: usuario, datos, configuración, entorno, con valores literales.",
-        "cases_covers": "Keys de los criterios de aceptación que prueba el caso, p. ej. ['AC-2']. Cuando la tarea tiene criterios, una key desconocida se rechaza con la lista de las válidas."
+        "cases_covers": "Keys de los criterios de aceptación que prueba el caso, p. ej. ['AC-2']. Cuando la tarea tiene criterios, una key desconocida se rechaza con la lista de las válidas.",
+        "cases_library_case_id": "El caso de la biblioteca de donde sale este, por key (EV-12) o id. Con reuse 'library' se reproduce desde la biblioteca sin texto nuevo; con 'extend' la tarea lo cambia.",
+        "cases_reuse": "'library' corre el caso de la biblioteca tal cual, 'extend' lo cambia para esta tarea, 'new' cuando buscaste y nada sirve. Dejalo vacío sólo si no buscaste: la respuesta trae entonces los casos parecidos de la biblioteca (library_matches) y elegís."
       }
     },
     "task_test_case_update": {
@@ -370,7 +376,10 @@
       "description": "Crea un tipo de agente nuevo. Con `template` clona ese agente existente; sin template arranca del esqueleto mínimo incluido, sin etapas válidas hasta que las configures.",
       "params": {
         "name": "Nombre del agente nuevo.",
-        "template": "Agente existente a clonar. Omitilo para arrancar del esqueleto."
+        "template": "Agente existente a clonar. Omitilo para arrancar del esqueleto.",
+        "description": "Qué hace el agente, en una o dos oraciones.",
+        "valid_stages": "Ids de las columnas en las que trabaja, p. ej. [\"in_progress\"].",
+        "skills": "Skills que recibe en todas esas columnas."
       }
     },
     "agent_type_delete": {
@@ -386,7 +395,9 @@
       "description": "Registra un proyecto nuevo. `name` y `repo_url` son obligatorios. `stage_template` es un mapa de agentes por etapa que se aplica por defecto a las tareas nuevas vinculadas a este proyecto.",
       "params": {
         "repo_url": "URL de git o ruta local.",
-        "default_branch": "Por defecto 'main'."
+        "default_branch": "Por defecto 'main'.",
+        "default_board_id": "Tablero al que van sus tareas nuevas.",
+        "github_credential_id": "Id de una credencial de GitHub guardada, para un repo privado. Pedir una espera el Confirmar de la persona."
       }
     },
     "project_update": {
@@ -889,6 +900,183 @@
         "ask": "Con block: lo que necesitás de una persona, en una o dos oraciones.",
         "body": "Las 3 a 15 líneas que lee la etapa siguiente: hallazgos con archivo:línea y qué revisaste."
       }
+    },
+    "assistant_send": {
+      "description": "Escribile a la persona a la que reportás. Todos los mensajes van al mismo chat con ella. Mandá como mucho uno por despertada, con todo lo que la necesita; hay un tope de mensajes por hora.",
+      "params": {
+        "text": "El mensaje, en Markdown: todo lo que necesita a la persona, agrupado por tarea, con los ids de las tareas y qué necesitás de quién."
+      }
+    },
+    "assistant_chats": {
+      "description": "Tu chat con tu persona: cuándo escribiste por última vez, cuándo respondió y si tu último mensaje espera su respuesta."
+    },
+    "assistant_notes_get": {
+      "description": "Leé tus notas: lo que guardás entre despertadas (qué preguntaste y cuándo, qué escalaste, qué esperás)."
+    },
+    "assistant_notes_set": {
+      "description": "Reemplazá tus notas. Cortas y al día: la próxima despertada arranca de ellas y de nada más que recuerdes.",
+      "params": {
+        "notes": "El texto completo de las notas (hasta 8000 caracteres); reemplaza al anterior."
+      }
+    },
+    "assistant_wake_at": {
+      "description": "Pedí tu próxima despertada. Reemplaza a la que hayas pedido antes. Desde la conversación con la persona te despierta siempre: usala para lo que le prometiste. Desde una despertada te despierta sólo si para entonces cambió algo: con todo igual, el daemon la saltea, y los eventos te despiertan solos. La respuesta dice cuál de las dos es en even_if_unchanged, y quiet_until cuando cae en el horario de silencio.",
+      "params": {
+        "in_minutes": "Minutos desde ahora, de 5 a 1440.",
+        "reason": "Qué querés revisar entonces; tu próxima despertada lo muestra."
+      }
+    },
+    "library_search": {
+      "description": "Busca en la biblioteca de pruebas de los proyectos de esta tarea antes de escribir un caso: casos de la biblioteca ordenados por cuántas palabras de la búsqueda tienen en el título (cuenta doble), los pasos y el esperado, con key, feature, estado, pasos y las rutas que visita su grabación. Filtra por feature (id o nombre) y por url (una ruta de página que visita la grabación). Una búsqueda vacía lista todos los casos que pasan los filtros.",
+      "params": {
+        "id": "Id de la tarea.",
+        "query": "Palabras del caso que estás por escribir: qué hace y dónde.",
+        "feature": "Id o nombre de la feature.",
+        "url": "Una ruta o URL de página; sólo los casos cuya grabación la visita."
+      }
+    },
+    "library_case_get": {
+      "description": "Un caso de la biblioteca por key (EV-12) o id: su texto, los pasos de su grabación y sus últimas corridas por entorno. Sirve para decidir si un caso de la tarea lo puede reusar tal cual, extenderlo o tiene que ser nuevo.",
+      "params": {
+        "key": "Key del caso de la biblioteca (p. ej. 'EV-12') o id."
+      }
+    },
+    "map_overview": {
+      "description": "El mapa del proyecto, armado con lo que vieron las repeticiones: una fila por plantilla de página (/orders/:id) con su título, cuántas variantes (formas) tiene, cuántos casos llegan, en qué entornos se vio y cuándo por última vez. Con environment (id de entorno) y, si querés, account (nombre de cuenta de prueba), cada página trae here = verified o not_verified: una página no verificada ahí puede verse o comportarse distinto. places lista los entornos y cuentas que conoce el mapa. Leelo antes de diseñar casos o explorar: muestra hasta dónde llega la biblioteca.",
+      "params": {
+        "id": "Id de la tarea; el mapa es el de su primer proyecto.",
+        "environment": "Id de entorno: las respuestas dicen si cada página se verificó ahí.",
+        "account": "Nombre de cuenta de prueba, para acotar el entorno a una cuenta."
+      }
+    },
+    "map_screen": {
+      "description": "Una página del mapa del proyecto por ruta o URL (leída como su plantilla): sus variantes, cada avistaje (entorno, cuenta de prueba, versión, fecha, caso), los movimientos que salen y entran (el paso y la página), los casos de la biblioteca que llegan y los flujos compartidos que arrancan ahí. Con environment, here dice si se verificó ahí.",
+      "params": {
+        "path": "Una ruta o URL de página, como /orders/42."
+      }
+    },
+    "map_route": {
+      "description": "La cadena más corta de pasos que grabaron las repeticiones de una página a otra (por plantilla): cada paso con la página donde arranca, la acción y la página a la que llega. found=false quiere decir que ninguna repetición fue por ahí todavía.",
+      "params": {
+        "from": "Ruta o URL de la página de partida.",
+        "to": "Ruta o URL de la página a la que llegar."
+      }
+    },
+    "map_coverage": {
+      "description": "Dónde el mapa es flaco: páginas no verificadas en el entorno (y cuenta) dados, páginas que ninguna repetición vio en 30 días y páginas a las que llega un solo caso."
+    },
+    "assistant_history": {
+      "description": "La conversación con tu persona: los últimos mensajes de los dos lados, las acciones que esperan su Confirmar o ya decididas, y si tu último mensaje sigue esperando respuesta. Leela antes de escribir: nunca repitas algo que ya dijiste y no te contestaron.",
+      "params": {
+        "limit": "Cuántos mensajes, de 1 a 50 (20 por defecto)."
+      }
+    },
+    "assistant_goals": {
+      "description": "Las ideas que estás llevando adelante, cada una con su plan, su tablero y sus tareas con la columna en la que están: terminadas sobre el total, cuántas se están moviendo y cuántas esperan a una persona. Empezá por acá para saber en qué está una idea.",
+      "params": {
+        "status": "Sólo las ideas en este estado. Omitilo para todas."
+      }
+    },
+    "assistant_goal_create": {
+      "description": "Abrí una idea: algo que tu persona pidió y que vas a llevar de punta a punta. Sus tareas quedan vinculadas y te despertás cuando se mueven.",
+      "params": {
+        "title": "La idea en una línea, con las palabras de tu persona.",
+        "plan": "Qué va a existir cuando esté terminada, las rebanadas en orden, el tablero y los agentes, y qué supusiste. Hasta 12000 caracteres; reemplaza al plan anterior.",
+        "board_id": "El tablero donde corre el trabajo. Las tareas que crees ahí se suman solas a la idea mientras sea la única abierta de ese tablero."
+      }
+    },
+    "assistant_goal_update": {
+      "description": "Cambiá una idea: su plan a medida que evoluciona, su tablero, más tareas o su estado. Cerrala con status done y un resumen cuando hayas comprobado el resultado, o dropped si la persona la abandona.",
+      "params": {
+        "id": "El id de la idea, de assistant_goals.",
+        "status": "open, done o dropped.",
+        "summary": "Qué salió, para la persona: el resultado y dónde verlo.",
+        "add_task_ids": "Tareas que ya existen y son parte de esta idea."
+      }
+    },
+    "skill_get": {
+      "description": "Leé el texto de una skill del workspace, u otro de sus archivos.",
+      "params": {
+        "name": "Nombre de la skill, de skills_list.",
+        "path": "Archivo dentro de la skill. Omitilo para prompt.md, su texto."
+      }
+    },
+    "skill_create": {
+      "description": "Creá una skill del workspace con su texto. Los agentes la reciben cuando la sumás a su skills_by_stage (agent_type_update_settings).",
+      "params": {
+        "name": "En minúsculas y con guiones, p. ej. reglas-de-precios.",
+        "description": "Qué enseña y cuándo usarla: los agentes deciden si abrirla por esta línea.",
+        "content": "El texto de la skill, en Markdown. Sin tokens ni contraseñas."
+      }
+    },
+    "skill_write": {
+      "description": "Reemplazá un archivo de una skill del workspace con su contenido completo nuevo; la versión anterior queda como revisión. Leelo antes con skill_get. Una skill que lee el asistente o un agente que despliega espera el Confirmar de la persona.",
+      "params": {
+        "content": "Contenido completo nuevo."
+      }
+    },
+    "workshop_list": {
+      "description": "Lo que ofrece el Workshop, listo para instalar: agentes, skills y flujos (un tablero con sus columnas, tipos y agentes), cada uno con su descripción, las columnas donde trabaja y si este workspace ya lo tiene. Mirá acá antes de armar algo de cero."
+    },
+    "workshop_plan": {
+      "description": "Qué haría instalar estos ítems del Workshop, sin cambiar nada: qué es nuevo, qué ya tenés, qué editó alguien y los avisos. Corrélo antes de workshop_install.",
+      "params": {
+        "items": "Ítems de workshop_list, p. ej. [{\"kind\":\"flow\",\"name\":\"thulu\"}]. Un agente trae sus skills y un flujo trae sus agentes.",
+        "resolutions": "Qué hacer con cada ítem, por \"kind/name\", entre las opciones que da el plan: install, keep, update, replace, copy o skip. Omitilo para tomar lo que propone el plan; nunca pisa algo editado.",
+        "names": "Nombre nuevo de cada ítem resuelto como copy, por \"kind/name\"."
+      }
+    },
+    "workshop_install": {
+      "description": "Instalá ítems del Workshop en este workspace, con los mismos parámetros que workshop_plan. Pisar un tablero, o traer un agente que despliega, espera el Confirmar de la persona."
+    },
+    "project_rules_get": {
+      "description": "Leé las reglas de un proyecto: el texto corto que su gente escribió para todo agente que trabaja en él. Sin project_id devuelve las reglas de cada proyecto de tu tarea. Tu brief ya las trae salvo que no hayan entrado.",
+      "params": {
+        "project_id": "Id del proyecto. Dejalo vacío para leer los proyectos de tu tarea."
+      }
+    },
+    "project_docs_list": {
+      "description": "Listá los documentos de un proyecto: nombre, el nombre de skill con el que lo cargan los motores y una descripción que dice cuándo sirve. Sin project_id lista los de cada proyecto de tu tarea.",
+      "params": {
+        "project_id": "Id del proyecto. Dejalo vacío para listar los proyectos de tu tarea."
+      }
+    },
+    "project_doc_get": {
+      "description": "Leé un documento de un proyecto, entero.",
+      "params": {
+        "project_id": "Id del proyecto.",
+        "name": "Nombre del documento, como lo da project_docs_list."
+      }
+    },
+    "learning_mark": {
+      "description": "Marcá una lección de esta corrida que le ahorraría tiempo a otro agente en otra tarea. No cambia nada: cuando la tarea se cierra, un curador lee la marca con lo que hiciste alrededor, y una persona decide si se vuelve regla, documento o skill.\n\nMarcá: un procedimiento que resolviste (la secuencia de comandos que por fin cargó la base), un dato del repo que costó encontrar (el dev server escucha en 4200, no en 3000), una trampa (jest sin --maxWorkers=2 tira la máquina).\n\nNo marques: lo que ya dicen tu brief, el conocimiento del proyecto o tus skills cargadas; lo que sólo sirve para esta tarea (los nombres de campos de este ticket); lo que sabe cualquiera que conoce el lenguaje o el framework (cómo funciona async/await).\n\nComo máximo 3 marcas por corrida. Escribí el resumen como instrucción, con su comando o ruta, y decí en why_useful a qué otras tareas les serviría.",
+      "params": {
+        "kind": "procedure: pasos que funcionan; fact: algo cierto del repo o sus herramientas; pitfall: una trampa y cómo evitarla.",
+        "summary": "Una o dos oraciones, como instrucción, con el comando, archivo o valor concreto.",
+        "why_useful": "Qué otras tareas lo necesitarían y qué les ahorra.",
+        "scope": "project: vale sólo para este repo; general: vale para cualquier repo con este stack.",
+        "evidence": "Comandos, rutas de archivos o URLs internas que lo respaldan."
+      }
+    },
+    "learning_proposals_list": {
+      "description": "Listá las lecciones que propuso el curador a partir de tareas cerradas, con su destino (reglas del proyecto, un documento, una skill), el texto y la evidencia. Las pendientes esperan a una persona.",
+      "params": {
+        "status": "pending (por defecto), approved, rejected o expired."
+      }
+    },
+    "learning_proposal_approve": {
+      "description": "Aprobá una lección propuesta: entra como revisión nueva de su destino, firmada por la propuesta. Pasá text para aprobar una versión editada. Las sugerencias para el prompt de un agente o una convención del equipo sólo abren el editor del agente y se aprueban ahí.",
+      "params": {
+        "id": "Id de la propuesta.",
+        "text": "El texto editado a aplicar en lugar del propuesto."
+      }
+    },
+    "learning_proposal_reject": {
+      "description": "Rechazá una lección propuesta. El motivo es obligatorio: el curador lo lee antes de proponer algo parecido.",
+      "params": {
+        "id": "Id de la propuesta.",
+        "reason": "Una línea: por qué no conviene guardar esta lección."
+      }
     }
   },
   "errors": {
@@ -949,7 +1137,9 @@
     "waive_cases_empty": "cases tiene que nombrar al menos un caso de prueba (key o id).",
     "waive_reason_required": "una dispensa necesita un motivo.",
     "subtasks_order_empty": "ids tiene que listar cada subtarea del padre en el orden nuevo.",
-    "thread_not_found": "No hay un hilo {thread} en esta tarea."
+    "thread_not_found": "No hay un hilo {thread} en esta tarea.",
+    "assistant_text_required": "assistant_send necesita texto",
+    "learning_reason_required": "rechazar una propuesta necesita un motivo: el curador lo lee antes de proponer algo parecido."
   },
   "text": {
     "mappings_proposed_note": "Las propuestas no hacen nada hasta que una persona las aprueba en la página del proyecto. Con task_id, la tarea ya muestra la aprobación de revisión pendiente.",
@@ -967,7 +1157,8 @@
     "attachment_truncated": "[cortado: el archivo tiene {chars} caracteres]",
     "awaiting_confirmation": "Todavía no pasó: la persona por la que actúa este chat tiene que apretar Confirmar en el chat antes de que corra. No vuelvas a llamar la tool ni lo des por hecho. Contale a la persona qué pediste y por qué.",
     "text_tail_cut": "[cortado: se muestran los últimos {shown} de {total} caracteres]",
-    "verdict_filed_note": "Veredicto presentado para esta corrida. Un verdict.md en el directorio de salida lo reemplazaría, así que no escribas uno además."
+    "verdict_filed_note": "Veredicto presentado para esta corrida. Un verdict.md en el directorio de salida lo reemplazaría, así que no escribas uno además.",
+    "learning_mark_noted": "Anotado. Seguí trabajando: nada cambia hasta que la tarea se cierre y una persona apruebe la lección."
   },
   "labels": {
     "none": "(ninguno)"
@@ -976,7 +1167,7 @@
     "unknown_scope": "[octopus-api] scope desconocido '{scope}', se usa 'read'",
     "listening": "servidor MCP octopus-api escuchando en :{port}",
     "octopus_api": "  OCTOPUS_API:  {url}",
-    "tools": "  Tools:        {total} (read: {read}, write: {write}, entre tableros: {cross_board}, release: {release}, boards: {boards}, decisions: {decisions}; todas menos read y write se conceden sólo por nombre)",
+    "tools": "  Tools:        {total} (read: {read}, write: {write}, entre tableros: {cross_board}, release: {release}, boards: {boards}, decisions: {decisions}, assistant: {assistant}, catalog: {catalog}; todas menos read y write se conceden sólo por nombre)",
     "sse_endpoint": "  Endpoint SSE: GET  /sse?scope=read|write[&tools=a,b][&task=<id>][&catalog=1]",
     "health": "  Health:       GET  /health",
     "shutting_down": "\nllegó {signal}, apagando"

@@ -58,22 +58,18 @@ func UnknownEventPatterns(patterns []string) []string {
 }
 
 type Endpoint struct {
-	ID              string `json:"id"`
-	WorkspaceID     string `json:"workspace_id"`
-	URL             string `json:"url"`
-	Secret          string `json:"secret,omitempty"`
-	SecretEncrypted string `json:"-"`
-	// Endpoints with no secret of their own are signed with this hash as the HMAC key until rotated;
-	// their receivers verify with it.
-	SecretHash    string    `json:"-"`
-	Events        []string  `json:"events"`
-	Active        bool      `json:"active"`
-	LegacySigning bool      `json:"legacy_signing"`
-	CreatedAt     time.Time `json:"created_at"`
+	ID              string    `json:"id"`
+	WorkspaceID     string    `json:"workspace_id"`
+	URL             string    `json:"url"`
+	Secret          string    `json:"secret,omitempty"`
+	SecretEncrypted string    `json:"-"`
+	SecretHash      string    `json:"-"`
+	Events          []string  `json:"events"`
+	Active          bool      `json:"active"`
+	LegacySigning   bool      `json:"legacy_signing"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
-// An error means the sealed secret did not open; the delivery must not go out unsigned or signed
-// with anything else.
 func (ep *Endpoint) signingKey() ([]byte, error) {
 	if ep.SecretEncrypted != "" {
 		secret, err := secretbox.Decrypt(secretbox.LabelWebhookSecret, ep.SecretEncrypted)

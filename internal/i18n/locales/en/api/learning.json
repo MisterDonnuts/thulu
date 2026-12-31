@@ -1,0 +1,22 @@
+{
+  "audit": {
+    "approved": "Approved the proposed lesson «{title}»",
+    "rejected": "Rejected the proposed lesson «{title}»",
+    "settings_updated": "Updated the learning settings"
+  },
+  "errors": {
+    "marks_from_runs": "only an agent's run marks lessons, on its own task",
+    "no_curator": "no LLM profile with an API key can write the lessons: add one, or pick one in Settings › Learning",
+    "profile_not_found": "no such LLM profile in this workspace",
+    "reason_required": "say why you reject it, in {max} characters at most: the curator reads it next time",
+    "task_required": "name the task with task_id",
+    "unavailable": "learning is not available on this server"
+  },
+  "log": {
+    "close_failed": "collect the learning signals of closed task {task}",
+    "library": "read the knowledge of task {task}",
+    "recurrence": "count the recurrences of proposal {proposal}",
+    "skill_meta": "read the description of skill {skill}",
+    "tool_events": "read the tool events of run {session}"
+  }
+}

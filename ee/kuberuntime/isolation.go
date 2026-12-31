@@ -28,9 +28,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Mirrors deploy/k8s-data-plane/tenant-namespace.template.yaml; the octopus- name
-// prefix keeps a pipeline applying that template from fighting the daemon.
-
 const (
 	PodSecurityRestricted = "restricted"
 	PodSecurityBaseline   = "baseline"
@@ -50,19 +47,13 @@ const (
 
 const labelMetadataName = "kubernetes.io/metadata.name"
 
-// Always excluded: it holds the cloud metadata endpoint (169.254.169.254), the classic pivot to
-// node credentials.
 const linkLocalCIDR = "169.254.0.0/16"
 
 var (
-	defaultControlPlanePorts = []int32{8585, 8586, 3000}
-	// The in-pod exec agent port of sandbox and chat pods (cmd/sandbox-execagent).
-	defaultIngressPorts = []int32{8587}
-	// The daemon pod's name label in the Helm chart (octopus.selectorLabels); MCP pods carry their
-	// own name there, so they do not match.
+	defaultControlPlanePorts       = []int32{8585, 8586, 3000}
+	defaultIngressPorts            = []int32{8587}
 	defaultControlPlanePodSelector = map[string]string{"app.kubernetes.io/name": "octopus"}
-	// 100.64.0.0/10 (CGNAT) is used for pod ranges by several CNIs and clouds.
-	defaultPrivateCIDRs = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"}
+	defaultPrivateCIDRs            = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"}
 )
 
 const (
@@ -81,9 +72,7 @@ const QuotaOff = "off"
 type TenantIsolation struct {
 	PodSecurity string
 
-	ControlPlaneNamespace string
-	// Defaults: 8585 daemon API + git, 8586 LLM gateway, 3000 MCP servers
-	// (the chart's MCP Services, deploy/helm/octopus/templates/mcp.yaml).
+	ControlPlaneNamespace   string
 	ControlPlanePorts       []int32
 	ControlPlanePodSelector map[string]string
 	IngressPorts            []int32
@@ -111,9 +100,8 @@ type TenantQuota struct {
 	Memory         string
 	Storage        string
 	CacheStorage   string
-	// Must be at least the agent and sandbox container limits, or those pods are rejected.
-	MaxCPU    string
-	MaxMemory string
+	MaxCPU         string
+	MaxMemory      string
 }
 
 func (iso *TenantIsolation) applyDefaults() {
@@ -344,14 +332,11 @@ func splitList(s string) []string {
 	})
 }
 
-// EnsureNamespace applies tenant isolation and fails closed: never launch into a namespace whose
-// isolation could not be applied.
+// EnsureNamespace fails closed: never launch into a namespace it could not isolate.
 func (r *Runtime) EnsureNamespace(ctx context.Context, name, tenant string) error {
 	if err := r.ensureNamespaceObject(ctx, name, tenant); err != nil {
 		return err
 	}
-	// Must run first: the CA ConfigMap and the pod's env Secret can only be written once this
-	// binding exists.
 	if err := r.ensureTenantSecretsBinding(ctx, name); err != nil {
 		return err
 	}
@@ -489,8 +474,6 @@ func (r *Runtime) tenantAllowPolicy() *networkingv1.NetworkPolicy {
 		Ports: []networkingv1.NetworkPolicyPort{port(udp, 53), port(tcp, 53)},
 	}}
 	if iso.ControlPlaneNamespace != "" {
-		// Namespace and pod selector in one peer: only the daemon's pods may dial tenant pods, not
-		// MCP servers or anything else in that namespace.
 		daemon := nsPeer(iso.ControlPlaneNamespace)
 		daemon.PodSelector = &metav1.LabelSelector{MatchLabels: maps.Clone(iso.ControlPlanePodSelector)}
 		inPorts := make([]networkingv1.NetworkPolicyPort, 0, len(iso.IngressPorts))
@@ -539,8 +522,6 @@ func (r *Runtime) tenantAllowPolicy() *networkingv1.NetworkPolicy {
 	}
 }
 
-// IPv4 only: an except must sit inside the rule's CIDR, and no rule admits IPv6 to the world.
-// Sorted so the spec is stable across reconciles.
 func openEgressExcept(private []string, nodes []netip.Addr) []string {
 	set := map[string]bool{linkLocalCIDR: true}
 	var ranges []netip.Prefix
@@ -696,8 +677,7 @@ func validatePodSelector(sel map[string]string) error {
 	return nil
 }
 
-// Isolation returns the tenant isolation config; it shares slices and maps with the runtime, so
-// callers must not mutate them.
+// Isolation shares slices and maps with the runtime: callers must not mutate them.
 func (r *Runtime) Isolation() TenantIsolation {
 	return r.cfg.Isolation
 }

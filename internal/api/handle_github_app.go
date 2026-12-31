@@ -29,10 +29,7 @@ func (s *Server) SetGitHubApp(svc *githubapp.Service, store *githubapp.Store) {
 	s.rewireGithubResolver()
 }
 
-// Called by both SetGitHubApp and SetCredentials so they can be wired in either order.
 func (s *Server) rewireGithubResolver() {
-	// Assign only non-nil pointers: a typed nil in an interface passes `== nil` checks and the
-	// resolver would panic.
 	var installs githubapp.InstallationLookup
 	if s.gh.store != nil {
 		installs = s.gh.store
@@ -76,9 +73,7 @@ var tokenPermissionExtras = map[string]githubapp.Permissions{
 	"contents:write":    {"contents": "write"},          //i18n:ignore GitHub permission token
 	"deployments:write": githubapp.PermDeploymentsWrite, //i18n:ignore GitHub permission token
 	"workflows:write":   githubapp.PermWorkflowsWrite,   //i18n:ignore GitHub permission token
-	// An installation without Checks: read fails the mint and the endpoint answers 404; the MCP's
-	// pr_checks then retries without it.
-	"checks:read": githubapp.PermChecksRead, //i18n:ignore GitHub permission token
+	"checks:read":       githubapp.PermChecksRead,       //i18n:ignore GitHub permission token
 }
 
 func tokenPermissionsParam(r *http.Request) (githubapp.Permissions, error) {
@@ -161,8 +156,6 @@ func (s *Server) handleSetGithubApp(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	// Also drops cached installation tokens: tokens minted under the old credentials must not
-	// outlive them.
 	s.gh.app.InvalidateConfig()
 	s.auditGithubApp(r, "github.app.configured", strconv.FormatInt(cfg.AppID, 10),
 		i18n.Text("api.github.audit.app_configured", "slug", cfg.Slug, "app_id", cfg.AppID))
@@ -248,8 +241,6 @@ func (s *Server) handleListGithubInstallations(w http.ResponseWriter, r *http.Re
 	writeJSON(w, http.StatusOK, list)
 }
 
-// Unlike unstamped rows, an unclaimed installation ("") is not public: only unrestricted operators
-// see it until a state-verified claim.
 func (s *Server) installationForCaller(w http.ResponseWriter, r *http.Request, id int64) (*githubapp.Installation, bool) {
 	return forCaller(s, w, r,
 		func() (*githubapp.Installation, error) { return s.gh.store.GetInstallation(r.Context(), id) },
@@ -304,9 +295,6 @@ func (s *Server) handleUnlinkGithubInstallation(w http.ResponseWriter, r *http.R
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-// The redirect query is attacker-typed: persist only what is fetched back from GitHub with the App
-// JWT.
-
 func githubRedirect(w http.ResponseWriter, r *http.Request, query string) {
 	http.Redirect(w, r, "/projects/?"+query, http.StatusFound)
 }
@@ -342,8 +330,6 @@ func (s *Server) claimInstallation(w http.ResponseWriter, r *http.Request, insta
 		return githubClaimFailed("store")
 	}
 	if prev != nil && prev.WorkspaceID != "" && prev.WorkspaceID != flow.WorkspaceID {
-		// Logged in the asking workspace, so it must not name the workspace that holds the
-		// installation.
 		s.auditGithubClaim(flow, "github.app.installation_claim_refused", id,
 			i18n.Text("api.github.audit.installation_claim_refused", "id", installationID,
 				"account", remote.Account.Login))
@@ -438,8 +424,6 @@ func (s *Server) refreshInstallation(r *http.Request, installationID int64) stri
 	return "github=connected&installation_id=" + strconv.FormatInt(installationID, 10)
 }
 
-// Upserts never clear suspended_at (partial webhook payloads must not unsuspend); a fetch is
-// authoritative, so set it explicitly.
 func (s *Server) syncInstallationSuspension(ctx context.Context, installationID int64, remote *githubapp.RemoteInstallation) {
 	logx.Warn(s.gh.store.SetSuspended(ctx, installationID, remote.SuspendedAt != nil),
 		"api.github.log.setup_sync_suspension_failed", "id", installationID)
@@ -451,8 +435,6 @@ func (s *Server) handleGithubSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	// A non-admin org member only requests the install: GitHub redirects with setup_action=request
-	// and no installation_id.
 	if q.Get("setup_action") == "request" {
 		githubRedirect(w, r, "github=requested")
 		return
@@ -580,7 +562,6 @@ func (s *Server) handleGithubWebhook(w http.ResponseWriter, r *http.Request) {
 		if kind := githubEventKind(event); kind != "" {
 			s.publishGithubAutomationEvent(r.Context(), event, kind, payload, batchIDs)
 		}
-		// Always acknowledge, or GitHub marks deliveries failed and disables the hook.
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -594,7 +575,6 @@ func (s *Server) publishGithubAutomationEvent(ctx context.Context, event, kind s
 	}
 	workspaceID := s.githubEventWorkspace(ctx, ev)
 	if workspaceID == "" {
-		// Log only kind and numeric id: the rest of the payload is sender-controlled text.
 		log.Printf("[github] %s", i18n.Log("api.github.log.webhook_unattributed",
 			"kind", kind, "installation", ev.Installation.ID))
 		return
@@ -606,8 +586,6 @@ func (s *Server) publishGithubAutomationEvent(ctx context.Context, event, kind s
 	s.publishAutomationEvent(ctx, kind, workspaceID, dedupeKey, data)
 }
 
-// Webhooks carry no workspace: these upserts must never claim a row (UpsertInstallation keeps
-// existing claims for empty workspace ids).
 func (s *Server) applyInstallationEvent(ctx context.Context, event string, ev githubWebhookEvent) error {
 	id := ev.Installation.ID
 	if event == "installation" {

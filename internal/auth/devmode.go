@@ -11,13 +11,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Dev mode inside a container can bind all interfaces, since a loopback bind is unreachable through
-// a published port. Safe only because `thulu init` publishes on 127.0.0.1 and inContainer() cannot
-// be faked by env.
 const DevModeContainerEnv = "OCTOPUS_DEV_MODE_CONTAINER"
 
-// Always false in Kubernetes: the pod is reachable cluster-wide through its Service.
-// ValidateStartupConfig refuses too; this covers callers that ask before or without it.
 func DevMode() bool {
 	if !devModeRequested() {
 		return false
@@ -92,8 +87,6 @@ func DevModeContainerBind() bool {
 	return os.Getenv(DevModeContainerEnv) == "1" && inContainer()
 }
 
-// Only runtime-placed signals count, so DevModeContainerEnv can't become a plain "disable the
-// loopback check" switch.
 func inContainer() bool {
 	for _, marker := range []string{"/.dockerenv", "/run/.containerenv"} {
 		if _, err := os.Stat(marker); err == nil {

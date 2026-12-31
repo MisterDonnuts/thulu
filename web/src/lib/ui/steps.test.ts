@@ -24,12 +24,14 @@ describe("stepMark", () => {
     expect(stepMark("pending")).toEqual({ icon: "circle", label: t("ui.steps.pending") });
     expect(stepMark("blocked")).toEqual({ icon: "lock", label: t("ui.steps.blocked") });
     expect(stepMark("now")).toEqual({ icon: "circle-half", label: t("ui.steps.now") });
+    expect(stepMark("paused")).toEqual({ icon: "circle-half", label: t("ui.steps.paused") });
+    expect(stepMark("skipped")).toEqual({ icon: "minus", label: t("ui.steps.skipped") });
     expect(stepMark("unknown")).toEqual({ icon: "help", label: t("ui.steps.unknown") });
   });
 
   it("throws on a state that does not exist", () => {
-    expect(() => stepMark("skipped" as never)).toThrow(/no state "skipped"/);
-    expect(() => stepItemClasses("skipped" as never)).toThrow(/no state "skipped"/);
+    expect(() => stepMark("gone" as never)).toThrow(/no state "gone"/);
+    expect(() => stepItemClasses("gone" as never)).toThrow(/no state "gone"/);
   });
 });
 
@@ -39,10 +41,12 @@ describe("class lists", () => {
     expect(stepListClasses({ compact: true, cls: "fs" })).toBe("step-list step-list-compact fs");
     expect(stepItemClasses("done")).toBe("step-item step-item-done");
     expect(stepListClasses({ inline: true })).toBe("step-list step-list-inline");
+    expect(stepListClasses({ track: true })).toBe("step-list step-list-inline step-list-track");
   });
 
   it("refuses a list both compact and inline", () => {
     expect(() => stepListClasses({ compact: true, inline: true })).toThrow(/not both/);
+    expect(() => stepListClasses({ compact: true, track: true })).toThrow(/not both/);
   });
 });
 
@@ -54,6 +58,24 @@ describe("the step under way", () => {
     expect(now.querySelector("svg.step-mark")?.getAttribute("aria-label")).toBe(t("ui.steps.now"));
     const next = parse(stepItemHTML({ title: "Next", state: "pending" }));
     expect(next.hasAttribute("aria-current")).toBe(false);
+  });
+});
+
+describe("a step that opens a picker or waits for an approval", () => {
+  it("makes the title a named button and says what holds the step", () => {
+    const li = parse(
+      stepItemHTML({
+        title: "Build",
+        state: "paused",
+        pick: { label: "Stage Build. Change it", attrs: { id: "pick" } },
+        lock: "Needs approval",
+      }),
+    );
+    expect(li.getAttribute("aria-current")).toBe("step");
+    const pick = li.querySelector("button#pick.step-pick");
+    expect(pick?.textContent).toBe("Build");
+    expect(pick?.getAttribute("aria-label")).toBe("Stage Build. Change it");
+    expect(li.querySelector(".step-lock")?.getAttribute("title")).toBe("Needs approval");
   });
 });
 

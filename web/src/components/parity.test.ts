@@ -1,6 +1,3 @@
-// Runs in the node environment: under jsdom Vite compiles .astro files for the browser, where a
-// component cannot render.
-
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -76,6 +73,11 @@ describe("Button.astro and buttonHTML()", () => {
       ts: { label: "Save", variant: "primary", size: "sm", icon: "plus", kbd: "N" },
     },
     {
+      name: "a drop",
+      props: { drop: true, icon: "file", "aria-expanded": "false" },
+      ts: { label: "Save", drop: true, icon: "file", attrs: { "aria-expanded": "false" } },
+    },
+    {
       name: "danger md submit",
       props: { variant: "danger", size: "md", type: "submit" },
       ts: { label: "Save", variant: "danger", size: "md", type: "submit" },
@@ -126,6 +128,23 @@ describe("Button.astro and buttonHTML()", () => {
       name: "icon-only lg",
       props: { iconOnly: true, icon: "refresh", label: "Refresh", size: "lg" },
       ts: { iconOnly: true, icon: "refresh", label: "Refresh", size: "lg" },
+    },
+    {
+      name: "icon-only with a glyph in the color of the data",
+      props: {
+        iconOnly: true,
+        glyph: { icon: "tt-bug", color: "#d76b6b" },
+        label: "Icon of Bug",
+        size: "lg",
+        "aria-expanded": "false",
+      },
+      ts: {
+        iconOnly: true,
+        glyph: { icon: "tt-bug", color: "#d76b6b" },
+        label: "Icon of Bug",
+        size: "lg",
+        attrs: { "aria-expanded": "false" },
+      },
     },
     {
       name: "icon-only xs ghost with a title",
@@ -354,6 +373,11 @@ describe("Tag.astro and tagHTML()", () => {
       name: "head button",
       label: "Review",
       opts: { button: true, id: "dr-stage", color: "#a78bfa", dot: true, disabled: true },
+    },
+    {
+      name: "a tag that opens a menu",
+      label: "Review",
+      opts: { menu: true, size: "sm", color: "#a78bfa", dot: true },
     },
     { name: "removable", label: "docs", opts: { color: "red", removable: true } },
     {
@@ -649,6 +673,10 @@ describe("Facts.astro and factsHTML()", () => {
 
 describe("Avatar.astro and avatarHTML()", () => {
   const cases: Array<{ name: string; opts: AvatarOptions }> = [
+    {
+      name: "an agent in the color of its stage",
+      opts: { name: "dev", kind: "agent", letters: true, shape: "square", color: "#27ae60" },
+    },
     { name: "a person", opts: { name: "Ana Díaz" } },
     { name: "an agent, md", opts: { kind: "agent", name: "dev", size: "md" } },
     { name: "the system", opts: { kind: "system" } },

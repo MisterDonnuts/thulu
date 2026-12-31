@@ -33,7 +33,6 @@ func RemoteOptions(ctx context.Context) []remote.Option {
 	}
 }
 
-// docker-reference is not compared: after `octopus mirror` it names the original repository.
 func (k Keys) VerifyImage(ctx context.Context, ref string, opts ...remote.Option) error {
 	d, err := name.NewDigest(ref)
 	if err != nil {
@@ -65,8 +64,6 @@ func (k Keys) VerifyImage(ctx context.Context, ref string, opts ...remote.Option
 		if err != nil {
 			continue
 		}
-		// The registry layer reader verifies content against desc.Digest while reading, so a
-		// swapped payload fails here.
 		payload, err := io.ReadAll(io.LimitReader(rc, maxPayload))
 		_ = rc.Close()
 		if err != nil {

@@ -84,8 +84,6 @@ func testOnExitOnce(ctx context.Context, t *testing.T, l task.AgentLauncher, d D
 }
 
 func testScanReconcile(t *testing.T, l task.AgentLauncher, d Driver, at *types.AgentType) {
-	// No OnExit here: a run whose OnExit fired is reaped and never reported by
-	// ScanExitedTaskAgents.
 	cid, instanceID := launch(t, l, at)
 	d.ForceExit(cid, 5)
 

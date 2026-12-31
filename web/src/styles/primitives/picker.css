@@ -5,7 +5,6 @@
   right: 0;
   z-index: var(--z-popover);
   margin-top: var(--s-1);
-  /* openPicker() sets --nselect-room when the measured space is less than a popover's height. */
   max-height: min(var(--popover-max-h), var(--nselect-room, var(--popover-max-h)));
   overflow-y: auto;
   background: var(--surface-3);
@@ -210,6 +209,36 @@
   white-space: nowrap;
   font-size: var(--t-xs);
   color: var(--fg-3);
+}
+.nselect-item-rich .nselect-lead {
+  width: auto;
+  min-width: var(--icon-md);
+  height: auto;
+}
+.nselect-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(var(--s-1) / 2);
+  min-width: 0;
+}
+.nselect-main > .nselect-label {
+  flex: none;
+}
+.nselect-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-xs);
+  color: var(--fg-3);
+}
+.nselect-item[aria-disabled="true"] .nselect-sub {
+  color: var(--fg-4);
+}
+.nselect-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
 }
 .nselect-check {
   flex: none;

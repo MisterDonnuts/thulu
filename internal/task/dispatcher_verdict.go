@@ -72,11 +72,13 @@ func (d *Dispatcher) takeStageVerdict(ctx context.Context, t *Task, stage Stage,
 			undelivered: d.store.OutputsUndelivered(ctx, t.ID, run.Instance)}, true
 	}
 	v.Agent, v.instance = run.Agent, run.Instance
-	logx.Warn(d.store.RecordEvent(ctx, t.ID, EventStageVerdict, run.Instance, "agent:"+run.Agent,
-		fmt.Sprintf("%s · %s", stage, v.Verdict),
-		map[string]string{"verdict": v.Verdict, "kick_back_to": v.KickBackTo, "reason": v.reasonCode(),
-			"stage": string(stage), "agent": run.Agent}),
-		"task.log.record_stage_verdict", "task", t.ID)
+	if !d.store.hasTaskEvent(ctx, t.ID, EventStageVerdict, run.Instance) {
+		logx.Warn(d.store.RecordEvent(ctx, t.ID, EventStageVerdict, run.Instance, "agent:"+run.Agent,
+			fmt.Sprintf("%s · %s", stage, v.Verdict),
+			map[string]string{"verdict": v.Verdict, "kick_back_to": v.KickBackTo, "reason": v.reasonCode(),
+				"stage": string(stage), "agent": run.Agent}),
+			"task.log.record_stage_verdict", "task", t.ID)
+	}
 	if v.Verdict == verdictContinue {
 		return v, false
 	}
@@ -102,8 +104,6 @@ func (d *Dispatcher) postVerdictArtifact(ctx context.Context, taskID, agentName,
 	}
 }
 
-// The stage-verdict route checks this against the run key's scope so a verdict lands only on the
-// run that key was minted for.
 func IsStageInstanceFor(instanceID, taskID, stage string) bool {
 	gotTask, gotStage, ok := parseTaskInstanceID(instanceID)
 	return ok && gotTask == taskID && string(gotStage) == stage

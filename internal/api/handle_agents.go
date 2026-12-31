@@ -120,8 +120,6 @@ func (s *Server) podForCaller(w http.ResponseWriter, r *http.Request) (kubeapi.R
 	return p, true
 }
 
-// In K8s mode nothing feeds the registry, so list pods. Both sources are install-wide and must be
-// filtered to the caller's tenant.
 func (s *Server) handleListAgents(w http.ResponseWriter, r *http.Request) {
 	wid, unrestricted := s.callerWorkspace(r)
 	if s.kube != nil {
@@ -181,8 +179,6 @@ func (s *Server) handleStopAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	timeout := 5
-	// Mark before stopping: the exit is processed as soon as the container dies and must read as
-	// stopped, not failed.
 	s.markStopped(r, a.ID)
 	if err := s.docker.ContainerStop(r.Context(), a.ID, container.StopOptions{Timeout: &timeout}); err != nil {
 		writeError(w, r, http.StatusInternalServerError, err)

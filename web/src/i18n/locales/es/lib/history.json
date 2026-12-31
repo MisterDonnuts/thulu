@@ -74,5 +74,8 @@
     "no_output": "reporte",
     "person_relaunch": "relanzamiento con motivo",
     "risk_high": "riesgo"
-  }
+  },
+  "agent_verdict": "{stage}: {verdict}",
+  "kick_back_limit": "{from} no pudo devolverla a {to}: van {count} de {max}",
+  "released": "La tarea llegó a {stage}"
 }

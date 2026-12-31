@@ -16,8 +16,6 @@
   border-collapse: collapse;
   font-size: var(--t-sm);
 }
-/* position: relative keeps an absolute .visually-hidden label inside .table-wrap instead of
-   widening the page. */
 .list-table th {
   position: relative;
   text-align: start;
@@ -63,6 +61,46 @@
   font-size: var(--t-xs);
   color: var(--fg-3);
   overflow-wrap: anywhere;
+}
+.list-table .cell-quiet {
+  font-size: var(--t-xs);
+  color: var(--fg-3);
+}
+.list-table .cell-strong {
+  font-weight: 500;
+}
+.cell-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: break-word;
+  cursor: pointer;
+}
+.cell-link-strong {
+  font-weight: 500;
+}
+.cell-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.cell-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+@media (pointer: coarse) {
+  button.cell-link {
+    min-height: var(--tap-min);
+  }
+}
+.cell-code {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  overflow-wrap: break-word;
 }
 .list-table .actions-col,
 .list-table .actions-cell {
@@ -116,6 +154,13 @@
 .list-table tr.list-table-dim > td {
   color: var(--fg-3);
 }
+.list-table tbody tr.list-table-marked,
+.list-table tbody tr.list-table-marked:hover {
+  background: var(--accent-soft);
+}
+.list-table-opens {
+  cursor: pointer;
+}
 .list-table tbody tr[aria-current="true"],
 .list-table tbody tr[aria-current="true"]:hover {
   background: var(--accent-soft);
@@ -125,9 +170,31 @@
   width: 1%;
   padding-inline-end: 0;
 }
+.cell-tree {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+}
+.cell-tree-child {
+  padding-inline-start: var(--s-6);
+}
+.cell-tree-gap {
+  flex: none;
+  width: var(--control-h-xs);
+}
+.cell-tree > :not(.cell-tree-text) {
+  flex: none;
+  min-height: var(--control-h-xs);
+}
+.cell-tree-text {
+  min-width: 0;
+  line-height: var(--control-h-xs);
+}
+.cell-tree > .icon-btn > .ico,
 .list-table .cell-caret .ico {
   transition: transform var(--dur-fast) var(--ease-out);
 }
+.cell-tree > .icon-btn[aria-expanded="true"] > .ico,
 .list-table .cell-caret [aria-expanded="true"] .ico {
   transform: rotate(90deg);
 }

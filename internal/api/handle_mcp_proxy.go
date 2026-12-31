@@ -15,6 +15,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/mcp"
 	"github.com/MisterDonnuts/thulu/internal/mcpproxy"
 	"github.com/MisterDonnuts/thulu/internal/netguard"
+	"github.com/MisterDonnuts/thulu/internal/tester"
 )
 
 type mcpProxyDeps struct {
@@ -22,15 +23,11 @@ type mcpProxyDeps struct {
 	auth  mcpproxy.UpstreamAuth
 }
 
-// Upstreams are operator-registered: internal policy (private addresses allowed, metadata refused).
-// No client timeout: SSE streams live as long as the agent's session; the request context bounds
-// each call.
 func (s *Server) initMCPProxy() {
 	s.mcp.proxy.proxy = mcpproxy.New(&http.Client{Transport: netguard.NewInternal().Transport()})
 	s.rewireMCPProxyAuth()
 }
 
-// Called again from SetCredentials, which may run after New.
 func (s *Server) rewireMCPProxyAuth() {
 	if s.credStore == nil || s.credAuth == nil {
 		s.mcp.proxy.auth = nil
@@ -84,7 +81,6 @@ func (s *Server) handleMCPProxyMessages(w http.ResponseWriter, r *http.Request) 
 	s.mcp.proxy.proxy.PostSSE(w, r, target, run.KeyID, r.URL.Query().Get("session"))
 }
 
-// Identity comes only from the run key; never trust task, agent, stage or workspace from the query.
 func (s *Server) mcpProxyTarget(w http.ResponseWriter, r *http.Request) (mcpproxy.Target, mcpproxy.Run, bool) {
 	ctx := r.Context()
 	scope := auth.APIKeyRunScope(ctx)
@@ -117,8 +113,6 @@ func (s *Server) mcpProxyTarget(w http.ResponseWriter, r *http.Request) (mcpprox
 		}
 		target.Header, target.Renew = h, renew
 	} else {
-		// Only first-party or in-deployment servers get the run query; third-party servers never
-		// see task ids.
 		q := mcp.RunQuery(scope.TaskID, grant.Locale, entry)
 		if grant.OnRunner && name == browserrun.ServerName {
 			q.Set(browserrun.HostLoopbackQuery, "1")
@@ -151,6 +145,7 @@ func (s *Server) mcpProxyGrant(ctx context.Context, scope auth.RunScope, workspa
 	if at == nil {
 		return mcp.ToolEntry{}, mcp.RunGrant{}, false
 	}
+	at = tester.Wire(at, tester.Run{Stage: scope.Stage})
 	e, ok := mcp.FindToolEntry(strings.Join(at.MCPByStage[scope.Stage], ","), server)
 	return e, mcp.RunGrant{Locale: i18n.FromContext(ctx)}, ok
 }

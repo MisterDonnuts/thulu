@@ -25,7 +25,6 @@ const (
 	ProviderVertex           = "vertex"
 )
 
-// The Anthropic API refuses requests over 32 MB; Bedrock and Vertex limits are lower.
 const MaxSignedBody = 32 << 20
 
 const RunKeyHeader = "X-Octopus-Gateway-Token"
@@ -36,16 +35,13 @@ const (
 )
 
 type Target struct {
-	Upstream   *url.URL
-	Credential string
-	AuthStyle  string
-	Headers    map[string]string
-	// Only for upstreams the operator vouched for; otherwise internal addresses are refused (see
-	// upstreamTransport).
+	Upstream     *url.URL
+	Credential   string
+	AuthStyle    string
+	Headers      map[string]string
 	AllowPrivate bool
 	Sign         func(ctx context.Context, out *http.Request, body []byte) error
-	// A cloud credential can usually do more than call the model; the run may only call the model.
-	Permit func(method, path string) error
+	Permit       func(method, path string) error
 
 	WorkspaceID string
 	RunID       string
@@ -58,8 +54,6 @@ var (
 	ErrForbidden    error = apperr.Forbidden("llmgateway.errors.route_forbidden")
 )
 
-// ErrUnauthorized/ErrForbidden error text reaches the client and must never carry a secret; other
-// errors answer 503 and are only logged.
 type Resolver func(ctx context.Context, token, provider string) (Target, error)
 
 type Gateway struct {
@@ -69,8 +63,6 @@ type Gateway struct {
 	outcome func(ctx context.Context, t Target, status int)
 }
 
-// fn runs on the request goroutine after the response is written; it must be quick. Call before
-// serving.
 func (g *Gateway) OnOutcome(fn func(ctx context.Context, t Target, status int)) {
 	g.outcome = fn
 }
@@ -85,8 +77,6 @@ func New(resolve Resolver) (*Gateway, error) {
 			t := targetFrom(pr.In.Context())
 			pr.SetURL(t.Upstream)
 			pr.Out.Host = t.Upstream.Host
-			// Rewrite (unlike Director) adds no X-Forwarded-* headers, so the agent's in-cluster
-			// address never reaches the provider.
 		},
 		Transport:     newUpstreamTransport(),
 		FlushInterval: -1,
@@ -161,8 +151,6 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.Header.Set(k, v)
 	}
 
-	// Keep the client's escaping: a Bedrock model id like anthropic.claude-v2:1 arrives as v2%3A1,
-	// and SigV4 signs the path as sent.
 	_, rawRest, _ := splitProvider(r.URL.EscapedPath())
 	r.URL.Path = rest
 	r.URL.RawPath = ""
@@ -172,7 +160,6 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 	g.proxy.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), targetKey{}, target)))
-	// Never log the body: it is the user's prompt.
 	g.logf("[llm-gateway] %s", i18n.Log("llmgateway.log.call",
 		"workspace", target.WorkspaceID, "run", target.RunID, "agent", target.Agent, "profile", target.ProfileID,
 		"method", r.Method, "host", target.Upstream.Host, "path", logx.Safe(rest),
@@ -212,7 +199,6 @@ func extractToken(r *http.Request) string {
 	return ""
 }
 
-// Must pass Flush through or streaming responses buffer.
 type statusRecorder struct {
 	http.ResponseWriter
 	status int

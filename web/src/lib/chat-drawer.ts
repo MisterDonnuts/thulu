@@ -42,6 +42,17 @@ export function canActOnBoards(entries: readonly string[] | null | undefined): b
   return false;
 }
 
+export function isAssistantChat(
+  c: { agent_type: string; topic?: string },
+  assistantAgent: string,
+): boolean {
+  return !!c.topic || (!!assistantAgent && c.agent_type === assistantAgent);
+}
+
+export function isListedChat(c: { topic?: string; status?: string }): boolean {
+  return c.topic !== "log" || c.status === "needs_you";
+}
+
 export function previewText(text: string): string {
   if (!text.trim()) return "";
   const tpl = document.createElement("template");
@@ -80,6 +91,7 @@ export function actionStateText(
   const mine = decidedHere || isViewer(a.decided_by, viewer);
   switch (a.status) {
     case "confirmed":
+      if (a.decided_by === "auto") return t("chat.actions.confirmed_auto");
       return mine || !a.decided_by
         ? t("chat.actions.confirmed_by_you")
         : t("chat.actions.confirmed_by", { person: a.decided_by });
@@ -130,25 +142,6 @@ export function replyTools(m: ChatMsgLike): { calls: ToolCall[]; omitted: number
     return { calls, omitted };
   } catch {
     return { calls: [], omitted: 0 };
-  }
-}
-
-export class ChatDrafts {
-  private texts = new Map<string, string>();
-
-  stash(id: string, text: string): void {
-    if (text.trim()) this.texts.set(id, text);
-    else this.texts.delete(id);
-  }
-
-  take(id: string): string {
-    const text = this.texts.get(id) ?? "";
-    this.texts.delete(id);
-    return text;
-  }
-
-  restore(id: string, text: string): void {
-    if (!this.texts.get(id)?.trim()) this.texts.set(id, text);
   }
 }
 

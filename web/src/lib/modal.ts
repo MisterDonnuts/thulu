@@ -1,8 +1,3 @@
-// Escape is handled by the single app listener in lib/keyboard.ts, which ends with closeTopModal();
-// a listener here would close two layers per press.
-
-// Links by tag: a bare [href] also matches the <use href> inside icons, which can't take focus and
-// break the Tab trap.
 const FOCUSABLE =
   // i18n-ignore a CSS selector, not a message
   'input, select, textarea, button, a[href], area[href], [tabindex]:not([tabindex="-1"])';
@@ -26,8 +21,6 @@ function dialogOf(overlay: HTMLElement): HTMLElement | null {
   return overlay.querySelector<HTMLElement>(".modal, .drawer");
 }
 
-// Focus is deferred a frame: the overlay is display:none until the class lands, and focus() on a
-// hidden element is a no-op.
 export function openModal(overlay: HTMLElement | null, focus?: HTMLElement | null): void {
   if (!overlay) return;
   const wasOpen = isModalOpen(overlay);

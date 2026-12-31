@@ -11,8 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/settings"
 )
 
-// Every closure reads its source at call time: SetEntitlements may run after New, and settings or
-// plan changes apply on the next launch.
 func (s *Server) wireLimits(ctx context.Context) {
 	saas := entitlements.SaaSMode()
 	cpus := runtime.NumCPU()
@@ -47,7 +45,6 @@ func (s *Server) wireLimits(ctx context.Context) {
 	})
 }
 
-// Fails open: a billing read error must not stall every board.
 func (s *Server) concurrencyLimitForWorkspace(workspaceID string) int {
 	if s.entitlements == nil || workspaceID == "" {
 		return 0
@@ -100,8 +97,6 @@ func (s *Server) runDeadline(workspaceID string) time.Duration {
 	return s.settingsStore.WorkspaceMaxRunDuration(context.Background(), workspaceID, entitlements.SaaSMode())
 }
 
-// The grace lets the dispatcher's own stop, which posts the explanation, fire before the kubelet's
-// backstop.
 const podDeadlineGrace = time.Minute
 
 func podDeadlineSeconds(d time.Duration) int64 {

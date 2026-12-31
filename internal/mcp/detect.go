@@ -31,8 +31,6 @@ type Detector struct {
 	client *http.Client
 }
 
-// Internal network policy: the URL comes from an admin-only form, so private addresses are allowed
-// and metadata endpoints refused.
 func NewDetector() *Detector {
 	tr := netguard.NewInternal().Transport()
 	tr.DisableKeepAlives = true
@@ -90,7 +88,6 @@ func (d *Detector) do(ctx context.Context, method, rawURL string, body io.Reader
 	if err != nil {
 		return answer{}, apperr.Wrap(err, "mcp.errors.detect_unreachable", "url", rawURL)
 	}
-	// Keep-alives are off, so closing the body unread drops the connection, SSE streams included.
 	resp.Body.Close()
 	return answer{status: resp.StatusCode, header: resp.Header}, nil
 }

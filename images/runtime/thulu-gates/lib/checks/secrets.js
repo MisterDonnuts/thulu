@@ -69,9 +69,7 @@ export async function run(ctx) {
     : ["detect", "--source", ".", `--log-opts=${ctx.base}..HEAD`, ...common, "--report-path", histSarif];
   const r = await exec(ctx, res, bin, histArgs);
   if (r.timedOut) return timedOut(res, ctx.timeoutMs(id) / 1000, false);
-  // gitleaks exits 1 for leaks and for its own fatal errors; only the report tells them apart.
   const histDoc = existsSync(histSarif) ? tryJSON(readFileSync(histSarif, "utf8")) : undefined;
-  // A git error inside gitleaks still reports "no leaks found" with exit 0, over zero commits.
   if ((r.code !== 0 && r.code !== 1) || !histDoc || /\[git\] fatal:/.test(r.stderr || "")) return gitleaksFailed(res, r);
   const findings = fromSarif(histDoc, ctx.root);
 

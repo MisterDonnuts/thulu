@@ -12,6 +12,8 @@ export interface TableColumn {
   num?: boolean;
   width?: TableColumnWidth;
   mono?: boolean;
+  quiet?: boolean;
+  strong?: boolean;
   hideLabel?: boolean;
   sort?: TableSort;
   key?: string;
@@ -35,6 +37,8 @@ export interface TableRow {
   cells: TableCell[];
   tone?: TableRowTone;
   dim?: boolean;
+  marked?: boolean;
+  opens?: boolean;
   current?: boolean;
   expanded?: boolean;
   detailHTML?: string;
@@ -70,6 +74,8 @@ export function tableColumnClasses(col: TableColumn, cell = false): string | und
   const cls = [
     col.num && "num",
     cell && col.mono && "mono",
+    cell && col.quiet && "cell-quiet",
+    cell && col.strong && "cell-strong",
     col.width && `cell-${col.width}`,
     col.cls,
   ].filter(Boolean);
@@ -95,6 +101,57 @@ export function tableHeadLabelHTML(col: TableColumn): string {
     ? `<span class="visually-hidden">${esc(col.label)}</span>`
     : esc(col.label);
   return col.sort !== undefined ? `<button type="button">${label}</button>` : label;
+}
+
+export interface CellLinkOptions {
+  text: string;
+  href?: string;
+  strong?: boolean;
+  mono?: boolean;
+  id?: string;
+  cls?: string;
+  attrs?: Attrs;
+}
+
+export function cellLinkHTML(o: CellLinkOptions): string {
+  const tag = o.href === undefined ? "button" : "a";
+  const own: Attrs = {
+    id: o.id,
+    type: tag === "button" ? "button" : undefined,
+    href: o.href,
+    class: ["cell-link", o.strong && "cell-link-strong", o.mono && "cell-code", o.cls]
+      .filter(Boolean)
+      .join(" "),
+  };
+  return `<${tag}${attrsHTML(own)}${attrsHTML(o.attrs)}>${esc(o.text)}</${tag}>`;
+}
+
+export function cellCodeHTML(text: string, cls?: string): string {
+  return `<span${attrsHTML({ class: ["cell-code", cls].filter(Boolean).join(" ") })}>${esc(text)}</span>`;
+}
+
+export interface CellTreeOptions {
+  child?: boolean;
+  toggle?: { label: string; expanded: boolean; attrs?: Attrs };
+  leadHTML?: string;
+  html: string;
+}
+
+export function cellTreeHTML(o: CellTreeOptions): string {
+  const toggle = o.toggle
+    ? buttonHTML({
+        label: o.toggle.label,
+        icon: "chevron-right",
+        iconOnly: true,
+        size: "xs",
+        variant: "ghost",
+        attrs: { "aria-expanded": String(o.toggle.expanded), ...o.toggle.attrs },
+      })
+    : `<span class="cell-tree-gap" aria-hidden="true"></span>`;
+  return (
+    `<div class="${o.child ? "cell-tree cell-tree-child" : "cell-tree"}">${toggle}${o.leadHTML ?? ""}` +
+    `<div class="cell-tree-text">${o.html}</div></div>`
+  );
 }
 
 export function tableDetailLabel(): string {
@@ -135,6 +192,17 @@ export function tableCellHTML(col: TableColumn, cell: TableCell, look: TableLook
   return `<td${attrsHTML(own)}${attrsHTML(o.attrs)}>${value}${sub}${actions}</td>`;
 }
 
+export function tableRowClasses(row: Pick<TableRow, "dim" | "marked" | "opens" | "cls">): string {
+  return [
+    row.dim && "list-table-dim",
+    row.marked && "list-table-marked",
+    row.opens && "list-table-opens",
+    row.cls,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function tableRowHTML(cols: TableColumn[], row: TableRow, look: TableLook = {}): string {
   if (row.cells.length > cols.length) {
     throw new Error(`table: ${row.cells.length} cells for ${cols.length} columns`); // i18n-ignore a programming error
@@ -143,7 +211,7 @@ export function tableRowHTML(cols: TableColumn[], row: TableRow, look: TableLook
     throw new Error("table: a row opens a detail only in an expandable table"); // i18n-ignore a programming error
   }
   const own: Attrs = {
-    class: [row.dim && "list-table-dim", row.cls].filter(Boolean).join(" ") || undefined,
+    class: tableRowClasses(row) || undefined,
     "data-row": row.id,
     "data-tone": row.tone,
     "aria-current": row.current ? "true" : undefined,

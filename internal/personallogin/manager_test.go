@@ -142,7 +142,7 @@ func (d *fakeDocker) ContainerStart(_ context.Context, id string, _ container.St
 		return nil
 	}
 	go func() {
-		_, _ = io.WriteString(c.cli, claudeLoginTerm)
+		_, _ = io.WriteString(c.cli, loginTerm(claudeURL))
 		in := bufio.NewReader(c.cli)
 		for {
 			code, err := in.ReadString('\r')

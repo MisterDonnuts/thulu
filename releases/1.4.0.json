@@ -1,0 +1,9 @@
+{
+  "requires": [],
+  "manual_steps": [
+    "Runners: run `thulu update` on every machine with a runner. An older runner keeps taking runs, but Settings can't update Claude Code on that machine and tasks can't use their own base branch on projects whose code lives there.",
+    "Agents that use the `sonnet`, `opus` or `haiku` alias move to the newer model of Claude Code 2.1.355. To stay on the model you have, put its full id in the agent or in its LLM profile before upgrading.",
+    "Kubernetes: if you set `OCTOPUS_TENANT_LIMIT_MAX_CPU` under 4, raise it to 4 or set `OCTOPUS_KUBE_AGENT_CPU_LIMIT` and `OCTOPUS_SANDBOX_CPU_LIMIT` to your maximum. Under 2, set `OCTOPUS_BROWSER_CPU_LIMIT` too. Otherwise the daemon refuses to start.",
+    "Kubernetes with Kata: apply `deploy/k8s-data-plane/runtimeclass-kata.yaml` again. It now accounts 100m of CPU and 512Mi of memory for each microVM."
+  ]
+}

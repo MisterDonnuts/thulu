@@ -2,6 +2,7 @@ package evidence_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -150,6 +151,9 @@ func TestBuildStepView(t *testing.T) {
 	if len(views) != 3 || views[0].Label != "goto /paper" || views[1].Label != "Buy the book" || len(views[1].Checks) != 1 ||
 		views[1].Checks[0].Pass != nil || views[2].Ran {
 		t.Fatalf("take only: %+v", views)
+	}
+	if got := fmt.Sprint(views[0].TakeSteps, views[1].TakeSteps, views[2].TakeSteps, views[1].Checks[0].TakeStep); got != "[0] [2 3 4] [5 6] 3" {
+		t.Fatalf("each line names the take steps it stands for: %s", got)
 	}
 	step3, step6 := 3, 6
 	run := &evidence.Run{

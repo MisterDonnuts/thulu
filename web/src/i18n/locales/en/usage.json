@@ -125,10 +125,13 @@
     "mark": "≈{amount}",
     "tooltip": "Includes {amount} estimated from the model price table: the engine did not report the cost of those sessions."
   },
+  "errors": {
+    "load": "Couldn't load the usage",
+    "stale": "Couldn't load these filters. The numbers below are from the last read that worked."
+  },
   "toasts": {
     "nothing_to_export": "Nothing to export yet — wait for the data to load.",
-    "filter_options_failed": "Couldn't load filter options",
-    "load_failed": "Couldn't load usage data: {error}"
+    "filter_options_failed": "Couldn't load filter options"
   },
   "unpriced": {
     "none": "no price",

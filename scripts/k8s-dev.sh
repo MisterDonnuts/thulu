@@ -14,8 +14,6 @@ cmd_up() {
     echo "==> cluster ${CLUSTER} already exists"
   else
     echo "==> creating k3d cluster ${CLUSTER} (flannel + built-in netpol disabled for Calico)"
-    # k3s's default CNI does not enforce NetworkPolicy, which tenant isolation depends on; Calico
-    # must own the CNI.
     k3d cluster create "${CLUSTER}" \
       --k3s-arg '--flannel-backend=none@server:*' \
       --k3s-arg '--disable-network-policy@server:*' \

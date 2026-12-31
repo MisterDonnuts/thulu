@@ -95,7 +95,7 @@ describe("approvalsPaneHTML", () => {
       "text/html",
     );
     expect(free.querySelector<HTMLButtonElement>('[data-ap="approved"]')?.disabled).toBe(false);
-    expect(free.querySelector(".ap-checks")).toBeNull();
+    expect(free.querySelector("[data-ap-checks]")).toBeNull();
   });
 
   it("lets Approve go ahead of checks that still run, and says the task waits for them", () => {
@@ -117,7 +117,7 @@ describe("approvalsPaneHTML", () => {
       "text/html",
     );
     expect(held.querySelector<HTMLButtonElement>('[data-ap="approved"]')?.disabled).toBe(true);
-    expect(held.querySelector(".ap-checks")?.textContent).not.toContain("still running");
+    expect(held.querySelector("[data-ap-checks]")?.textContent).not.toContain("still running");
   });
 
   it("ranks a pending row's buttons: Approve primary, Request changes, Waive ghost", () => {
@@ -216,7 +216,7 @@ describe("approvalsPaneHTML", () => {
     );
     const box = document.createElement("div");
     box.innerHTML = html;
-    const line = box.querySelector(".approval-head .author-line");
+    const line = box.querySelector(".panel-head .author-line");
     expect(line?.querySelector(".author-line-name")?.textContent).toBe("developer");
     expect(line?.querySelector(".author-line-kind")?.textContent).toBe("agent");
     expect(line?.querySelector(".avatar")).toBeNull();
@@ -260,8 +260,8 @@ describe("approvalsPaneHTML", () => {
   });
 
   it("keeps the ask form behind a button until asked", () => {
-    expect(approvalsPaneHTML([], null)).toMatch(/id="ap-form" hidden/);
-    expect(approvalsPaneHTML([], null, { askOpen: true })).not.toMatch(/id="ap-form" hidden/);
+    expect(approvalsPaneHTML([], null)).toMatch(/id="ap-form"[^>]* hidden/);
+    expect(approvalsPaneHTML([], null, { askOpen: true })).not.toMatch(/id="ap-form"[^>]* hidden/);
   });
 
   it("escapes the label and reason", () => {

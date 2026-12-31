@@ -1,20 +1,15 @@
 {
   "title": "Nuevo caso",
   "prescreen": {
-    "lead": "Un agente lo prueba en su navegador mientras mirás. Lo podés frenar o corregir en cualquier momento.",
     "from": "Sale de {tc} de {task}.",
     "from_titled": "Sale de {tc} de «{task}».",
-    "what": "¿Qué querés comprobar?",
-    "what_help": "Si ya tenés los pasos, pegalos acá.",
+    "what": "Qué querés probar",
     "what_required": "Contá qué querés comprobar.",
     "what_too_long": "Tiene {count} caracteres y el máximo es {max}.",
     "passes_if": "Pasa si:",
-    "env": "Entorno",
-    "account": "Cuenta de prueba",
     "no_account": "Sin cuenta",
-    "add_account": "Agregar una cuenta",
     "prod_warning": "Es producción: el agente usa la app de verdad. Elegí una cuenta descartable.",
-    "start": "Empezar",
+    "start": "Empezar la prueba",
     "starting": "Empezando…",
     "viewer": "Para crear un caso hace falta rol developer o más.",
     "no_envs": {
@@ -28,25 +23,27 @@
     "go_credentials": "Abrir Motores de IA",
     "no_prompt": "{name} no tiene prompt para la etapa Chat, y la grabación arranca con un chat.",
     "go_prompts": "Cargar el prompt",
-    "unfinished": "Casos sin terminar",
     "untitled": "Sin título",
-    "resume": "Seguir",
-    "discard": "Descartar"
+    "discard": "Descartar",
+    "env": "Entorno",
+    "account": "Cuenta de prueba",
+    "hello": "¿Qué probamos?",
+    "what_ph": "Contalo como se lo contarías a alguien, o pegá los pasos",
+    "in": "en",
+    "with": "con",
+    "other_account": "otra cuenta…",
+    "resume_title": "Seguir con «{title}»",
+    "idea": "Probar {feature}",
+    "idea_hint": "Todavía no tiene pruebas"
   },
   "live": {
     "context": "{env} · {account}",
-    "close": "Cerrar",
-    "panels": "Paneles",
-    "tab_chat": "Chat",
-    "tab_browser": "Navegador",
-    "tab_case": "Caso",
     "screen": "Navegador del agente",
     "connecting": "Conectando con el navegador…",
     "waiting": "Abriendo el navegador…",
     "closed": "El agente cerró el navegador",
     "over": "Esta grabación terminó: el agente ya no tiene un navegador abierto.",
     "open_failed": "No se pudo abrir la vista en vivo de este chat.",
-    "placeholder": "Escribile al agente",
     "unavailable": {
       "not_running": "El agente no está corriendo ahora. El navegador aparece cuando empieza a trabajar.",
       "key_lost": "Thulu se reinició desde que arrancó el agente. El navegador vuelve a aparecer en su próxima respuesta.",
@@ -58,19 +55,49 @@
       "refused": "El navegador rechazó la key de este chat.",
       "busy": "Ya hay demasiadas personas mirando este navegador.",
       "unreachable": "El navegador no responde."
-    }
+    },
+    "back": "Pruebas",
+    "script": "Guion",
+    "talk": "Conversación",
+    "watch": "Ver cómo corrió sola",
+    "pick": "Opción {n}: {name}",
+    "trail": "Pasos grabados",
+    "step": "Paso {n}: {label}",
+    "check": "Comprobación: {label}"
   },
   "bar": {
     "working": "Trabajando",
-    "replaying": "Repitiendo el caso sin agente",
-    "passed": "Pasó sin agente en {s} s",
+    "replaying": "Corriendo el caso sin agente",
+    "replay_starting": "Abriendo un navegador limpio para correr el caso sin agente",
+    "testing": "Corriendo el caso corregido en un navegador limpio",
+    "film_step": "{what} · paso {n} de {total}: {step}",
+    "film_waiting": "{what} · paso {n} de {total}: {step} · esperando que aparezca en la página",
     "reporting": "Pasó sin agente en {s} s. El agente escribe el resumen.",
     "failed": "La repetición sin agente falló: {reason}",
     "failed_plain": "La repetición sin agente falló",
     "paused": "En pausa",
+    "pausing": "Frenando…",
+    "pausing_hint": "Ya no hace más clicks",
+    "pausing_sent": "Tu mensaje sale apenas frene",
+    "paused_hint": "Podés señalar algo o pedir un cambio",
     "idle": "Esperando tu respuesta",
     "pause": "Pausar",
-    "resume": "Seguir"
+    "resume": "Seguir",
+    "ask": "Pedile un cambio o algo más para comprobar",
+    "ask_ref": "¿Qué tiene que pasar con esto?",
+    "ask_doubt": "O decímelo con tus palabras",
+    "send": "Enviar",
+    "pointing": "Tocá algo de la página",
+    "pointing_hint": "La grabación espera",
+    "point": "Pausar y señalar algo de la página",
+    "unpoint": "Quitar lo señalado",
+    "clicks": "Ejecuta {executor}",
+    "alone": "Sin agente",
+    "passed_ask": "Pasó sola en {s} segundos. ¿Cambiamos algo?",
+    "back": "Volver",
+    "drop": "Sacar",
+    "redo": "Regrabar desde acá",
+    "read_all": "Ver la conversación"
   },
   "activity": {
     "browser_navigate": "Abre {what}",
@@ -86,15 +113,13 @@
   },
   "case": {
     "title": "Título",
-    "title_empty": "Lo propone el agente.",
-    "steps": "Pasos",
-    "steps_empty": "Aparecen a medida que se prueba.",
-    "checks": "Pasa si",
-    "checks_empty": "El agente los propone y los comprueba en pantalla.",
     "dropped": "sacado",
     "check_ok": "pasó",
     "check_bad": "falló",
-    "replayed": "Se repitió sin agente y pasó"
+    "steps_empty": "Aparecen a medida que se prueba.",
+    "pending": "todavía no corrió",
+    "not_run": "no corrió",
+    "step_bad": "falló"
   },
   "save": {
     "no_feature": "Sin funcionalidad",
@@ -133,7 +158,7 @@
     "save": "Guardar en la biblioteca",
     "saving": "Guardando…",
     "done": "{key} está en la biblioteca",
-    "done_archived": "{key} est\u00e1 archivado",
+    "done_archived": "{key} está archivado",
     "runs": "Corre {when}.",
     "runs_none": "Corre sólo cuando lo corras a mano.",
     "run_tonight": "esta noche a las {time}",
@@ -157,5 +182,36 @@
     "discard": "Descartar",
     "later": "Dejarlo para después"
   },
-  "resume_text": "Seguí desde donde estabas."
+  "resume_text": "Seguí desde donde estabas.",
+  "point": {
+    "message": "Sobre «{name}»: {text}",
+    "message_within": "Sobre «{name}», en «{within}»: {text}",
+    "nothing": "Ahí no hay nada para señalar.",
+    "at": "el punto que marqué"
+  },
+  "edit": {
+    "drop": "Sacá el paso «{label}» y volvé a probarla.",
+    "redo": "Volvé a grabar desde el paso «{label}»."
+  },
+  "drive": {
+    "choose": "¿Cuál toco?",
+    "ask": "El ejecutor duda y le pregunta a {tester}",
+    "value": "Falta un dato para escribir: {tester} lo busca",
+    "checkpoint": "{tester} revisa: {part}",
+    "checkpoint_bare": "{tester} revisa esta parte",
+    "commit": "{tester} revisa todo antes del click final",
+    "done": "Recorrido listo: falta comprobar el resultado",
+    "stuck": "El ejecutor se trabó: {tester} mira la página",
+    "late": "Ya lo decidió el tester.",
+    "choose_else": "Si no elegís, decide {tester}"
+  },
+  "tally": {
+    "line": {
+      "one": "La única acción la resolvió {who}.",
+      "other": "De {count} acciones, {who}."
+    },
+    "executor": "{count} del ejecutor",
+    "tester": "{count} del tester",
+    "person": "{count} tuyas"
+  }
 }

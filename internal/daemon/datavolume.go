@@ -18,9 +18,6 @@ type containerInspector interface {
 	ContainerInspect(ctx context.Context, containerID string) (dtypes.ContainerJSON, error)
 }
 
-// A daemon in a container hands agents subpaths of the volume behind its data dir; its own paths
-// mean nothing to the Docker host. Compose prefixes the volume with the project name, so the daemon
-// reads the real name from its own container.
 func adoptDataVolume(ctx context.Context, docker containerInspector, dataDir string) {
 	if strings.TrimSpace(os.Getenv(dataVolumeEnv)) != "" {
 		return

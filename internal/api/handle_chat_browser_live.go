@@ -29,7 +29,6 @@ const (
 	liveUnreachable     = "unreachable"
 )
 
-// Literal keys, so the catalog guard sees each one used.
 var liveMessageKeys = map[string]string{
 	liveNotRunning:      "api.chats.errors.browser_live_not_running",
 	liveKeyLost:         "api.chats.errors.browser_live_key_lost",
@@ -45,8 +44,6 @@ var liveMessageKeys = map[string]string{
 
 var liveSessionRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-// Overridden in tests. The client has no timeout: the stream lasts as long as someone watches and
-// the request context bounds it.
 var (
 	chatBrowserLive = func(s *Server, ctx context.Context, chatID string) (chatruntime.LiveTarget, error) {
 		return s.chatSvc.BrowserLive(ctx, chatID)
@@ -191,8 +188,6 @@ func liveUpstreamRefusal(resp *http.Response, viaExec bool) string {
 		if !viaExec {
 			return liveOldBrowser
 		}
-		// The exec agent's own 404 is JSON (no browser in the pod); older images have no such route
-		// at all.
 		if mediaType(resp.Header) == "application/json" {
 			return liveNoBrowser
 		}

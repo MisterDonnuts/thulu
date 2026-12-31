@@ -43,17 +43,16 @@ const (
 
 	AnnotationInstanceID = kubeapi.AnnotationInstanceID
 	AnnotationAgentType  = kubeapi.AnnotationAgentType
-	// AnnotationLaunchKind is the key the Docker launcher uses as a container label; Reconcile reads it in
-	// either runtime.
+	// AnnotationLaunchKind matches the Docker launcher's label.
 	AnnotationLaunchKind = "octopus.launch_kind"
 )
 
 const (
 	defaultNamespaceTemplate = "tenant-%s"
-	defaultMemoryLimit       = "6Gi" // mirrors the sandbox memory cap
+	defaultMemoryLimit       = "6Gi"
 	defaultMemoryRequest     = "512Mi"
-	defaultCPURequest        = "250m"
-	defaultCPULimit          = "2"
+	defaultCPURequest        = "100m"
+	defaultCPULimit          = "4"
 	defaultGracePeriod       = int64(10)
 	defaultPollInterval      = 2 * time.Second
 )
@@ -89,33 +88,28 @@ type Config struct {
 
 	CABundle []byte
 
-	// Travels in the per-pod Secret like the rest of the env: a proxy URL can hold a password.
 	ForwardEnv map[string]string
 
 	TenantSecrets TenantSecrets
 
 	Browser browserrun.Config
 
-	// Off when Namespace is empty (imagebuild.go).
 	ImageBuild ImageBuildConfig
 }
 
-// LaunchSpec describes one pod; Env is its only credential channel and goes into a per-run Secret,
-// never pod-spec literals.
+// LaunchSpec describes one pod. Credentials go only in Env, never in the pod spec.
 type LaunchSpec struct {
-	WorkspaceID string
-	TaskID      string
-	Stage       string
-	InstanceID  string
-	Image       string
-	Engine      string
-	Command     []string
-	Env         map[string]string
-	Labels      map[string]string
-	Annotations map[string]string
-	Worktrees   []WorktreeMount
-	// The same RWO claim the sandbox pod mounts, which co-locates both pods on one node sharing a
-	// live worktree.
+	WorkspaceID           string
+	TaskID                string
+	Stage                 string
+	InstanceID            string
+	Image                 string
+	Engine                string
+	Command               []string
+	Env                   map[string]string
+	Labels                map[string]string
+	Annotations           map[string]string
+	Worktrees             []WorktreeMount
 	WorktreePVC           string
 	WorktreeOwnerID       string
 	SandboxRoot           string
@@ -124,8 +118,7 @@ type LaunchSpec struct {
 	BrowserJob            bool
 }
 
-// WorktreeMount is a worktree cloned into a claim; CloneURL must carry no credentials, which a git
-// helper reads from CredentialEnv at use time.
+// WorktreeMount is a worktree cloned into a claim. CloneURL must carry no credentials.
 type WorktreeMount struct {
 	Name          string
 	CloneURL      string
@@ -228,13 +221,28 @@ func checkRuntimeClass(cfg Config) error {
 
 func (r *Runtime) Clientset() kubernetes.Interface { return r.client }
 
+const (
+	clientQPS   = 50
+	clientBurst = 100
+)
+
+func withClientLimits(rc *rest.Config) *rest.Config {
+	if rc.QPS == 0 {
+		rc.QPS = clientQPS
+	}
+	if rc.Burst == 0 {
+		rc.Burst = clientBurst
+	}
+	return rc
+}
+
 func newRESTConfig(cfg Config) (*rest.Config, error) {
 	if cfg.InCluster {
 		rc, err := rest.InClusterConfig()
 		if err != nil {
 			return nil, apperr.Wrap(err, "kuberuntime.errors.in_cluster_config")
 		}
-		return rc, nil
+		return withClientLimits(rc), nil
 	}
 	rules := clientcmd.NewDefaultClientConfigLoadingRules()
 	if cfg.KubeconfigPath != "" {
@@ -245,7 +253,7 @@ func newRESTConfig(cfg Config) (*rest.Config, error) {
 	if err != nil {
 		return nil, apperr.Wrap(err, "kuberuntime.errors.load_kubeconfig", "context", cfg.Context)
 	}
-	return rc, nil
+	return withClientLimits(rc), nil
 }
 
 func buildResources(cfg Config) (corev1.ResourceRequirements, error) {
@@ -319,8 +327,6 @@ func (r *Runtime) LaunchPod(ctx context.Context, spec LaunchSpec) (string, error
 		}
 	}
 	ns := r.NamespaceFor(spec.WorkspaceID)
-	// The claim must exist before either pod references it: the sandbox is acquired lazily, so
-	// without this the agent pod sits Pending forever.
 	if spec.WorktreePVC != "" {
 		if err := r.ensureWorktreeClaim(ctx, ns, spec); err != nil {
 			return "", err
@@ -329,7 +335,6 @@ func (r *Runtime) LaunchPod(ctx context.Context, spec LaunchSpec) (string, error
 	spec.Env = withForwardEnv(spec.Env, r.cfg.ForwardEnv)
 	spec.Env = withWorktreeSafeDirs(spec)
 	pod := r.buildPod(spec)
-	// The Secret must exist before the pod: the kubelet resolves secretKeyRef at container start.
 	secret, err := r.putEnvSecret(ctx, ns, pod.Name, pod.Labels, spec.Env)
 	if err != nil {
 		return "", err
@@ -360,9 +365,6 @@ func withForwardEnv(env, forward map[string]string) map[string]string {
 	return out
 }
 
-// An emptyDir at the repo path makes the repo root root-owned while git runs as
-// the agent uid; git 2.36+ refuses it without safe.directory. The caller's map is
-// not modified.
 func withWorktreeSafeDirs(spec LaunchSpec) map[string]string {
 	if spec.WorktreePVC != "" || len(spec.Worktrees) == 0 {
 		return spec.Env
@@ -404,7 +406,6 @@ func (r *Runtime) buildPod(spec LaunchSpec) *corev1.Pod {
 	labels[LabelTaskID] = sanitizeDNS1123(spec.TaskID)
 	labels[LabelWorkspace] = sanitizeDNS1123(spec.WorkspaceID)
 	labels[LabelManagedBy] = managedByValue
-	// sandboxpreview.go policies select this label to admit the pod to its sandbox's app ports.
 	sandboxRoot := spec.sandboxRoot()
 	labels[LabelSandboxRoot] = sanitizeDNS1123(sandboxRoot)
 	if spec.Stage != "" {
@@ -447,24 +448,17 @@ func (r *Runtime) buildPod(spec LaunchSpec) *corev1.Pod {
 		volumes = append(volumes, caVolume())
 		mounts = append(mounts, caVolumeMount())
 		for i := range initContainers {
-			// Loaders run no entrypoint to merge CA bundles, so git gets the CA through
-			// GIT_SSL_CAINFO.
 			initContainers[i].VolumeMounts = append(initContainers[i].VolumeMounts, caVolumeMount())
 			initContainers[i].Env = append(initContainers[i].Env, corev1.EnvVar{Name: "GIT_SSL_CAINFO", Value: catrust.ContainerPath})
 		}
 	}
 	if spec.Browser && r.cfg.Browser.PerRun() {
-		// Last, so the worktree clones finish before the browser starts and holds its memory.
 		sidecar, sidecarVolumes := r.browserSidecar(EnvSecretName(podName), spec.Env["MCP_TOOLS"])
 		initContainers = append(initContainers, sidecar)
 		volumes = append(volumes, sidecarVolumes...)
 	}
-	// Must be the first init container: no loader or sidecar may start before the pod's network
-	// reaches the daemon (waitnetwork.go).
 	initContainers = r.withNetworkWait(spec, EnvSecretName(podName), secCtx, initContainers)
 	if len(volumes) > 0 {
-		// Fresh volumes mount root-owned; without fsGroup the non-root agent cannot write its
-		// worktree.
 		fsGroup := int64(agentFSGroup)
 		podSec.FSGroup = &fsGroup
 	}
@@ -515,16 +509,10 @@ func (r *Runtime) buildPod(spec LaunchSpec) *corev1.Pod {
 	}
 }
 
-// Must be explicit: Kubernetes defaults to Always for `:latest`, and agent images may live only in
-// containerd with no registry behind them, where Always turns into a failing pull. IfNotPresent
-// still pulls remote images that are missing.
 const agentPullPolicy = corev1.PullIfNotPresent
 
-// Must match the numeric user the agent images run as.
 const agentFSGroup = 1000
 
-// Must match the Docker launcher's paths. The PVC mounts here, not at /workspace, because the
-// image's runtime lives under /workspace and would be shadowed.
 const worktreeMountRoot = "/workspace/projects"
 
 func (r *Runtime) buildWorktreeVolumes(spec LaunchSpec, env []corev1.EnvVar, secCtx *corev1.SecurityContext) (
@@ -563,8 +551,6 @@ func (r *Runtime) loaderImage(spec LaunchSpec) string {
 	return spec.Image
 }
 
-// The loader image may declare a non-numeric USER, which RunAsNonRoot admission rejects ("cannot
-// verify user is non-root"); pin uid 1000.
 func loaderSecurityContext(base *corev1.SecurityContext) *corev1.SecurityContext {
 	cp := base.DeepCopy()
 	uid := int64(agentFSGroup)
@@ -572,10 +558,6 @@ func loaderSecurityContext(base *corev1.SecurityContext) *corev1.SecurityContext
 	return cp
 }
 
-// The clone is a new pod's first request to the daemon, refused until the
-// NetworkPolicy controller programs the pod IP. The destination is emptied, not
-// removed, since it may be a mount point.
-//
 //i18n:ignore shell function; its lines go to the container log, which stays in English
 const cloneRetryFunc = `clone_with_retry() {
   n=0
@@ -597,8 +579,6 @@ const cloneRetryFunc = `clone_with_retry() {
 }
 `
 
-// Arguments go as positional parameters ($1..$4), never spliced into the script.
-// An existing clone may embed a credential in origin; it is scrubbed.
 func pvcCloneCommand(wt WorktreeMount, dest string) []string {
 	const script = `set -e
 if [ -e "$1/.git" ]; then
@@ -648,8 +628,7 @@ func (r *Runtime) buildWorktreeHydration(spec LaunchSpec, env []corev1.EnvVar, s
 			Env:             env,
 			Resources:       r.resources,
 			SecurityContext: secCtx,
-			// Read-write even when the agent mounts it read-only: this container writes the clone.
-			VolumeMounts: []corev1.VolumeMount{{Name: volName, MountPath: mountPath}},
+			VolumeMounts:    []corev1.VolumeMount{{Name: volName, MountPath: mountPath}},
 		})
 	}
 	return volumes, mounts, initConts
@@ -705,8 +684,6 @@ func terminalExitCode(pod *corev1.Pod) (int, bool) {
 	return 0, false
 }
 
-// The browser sidecar is an init container only to be a native sidecar; its status never decides
-// the run.
 func failedInitExitCode(pod *corev1.Pod) int {
 	for i := range pod.Status.InitContainerStatuses {
 		cs := &pod.Status.InitContainerStatuses[i]
@@ -727,6 +704,19 @@ func (r *Runtime) PodAlive(ctx context.Context, podName, namespace string) bool 
 	}
 	_, done := terminalExitCode(pod)
 	return !done
+}
+
+// PodEnded answers false, false when the pod could not be read.
+func (r *Runtime) PodEnded(ctx context.Context, podName, namespace string) (alive, ended bool) {
+	pod, err := r.client.CoreV1().Pods(namespace).Get(ctx, podName, metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		return false, true
+	}
+	if err != nil {
+		return false, false
+	}
+	_, done := terminalExitCode(pod)
+	return !done, done
 }
 
 type PodExit struct {
@@ -844,6 +834,29 @@ func (r *Runtime) FindPod(ctx context.Context, podName string) (RunningPod, bool
 	return RunningPod{}, false
 }
 
+// FindPodOrGone says gone only when every namespace answered not found.
+func (r *Runtime) FindPodOrGone(ctx context.Context, podName string) (pod RunningPod, found, gone bool) {
+	namespaces, err := r.ListManagedNamespaces(ctx)
+	if err != nil {
+		return RunningPod{}, false, false
+	}
+	gone = true
+	for _, ns := range namespaces {
+		p, gerr := r.client.CoreV1().Pods(ns).Get(ctx, podName, metav1.GetOptions{})
+		if gerr != nil {
+			if !apierrors.IsNotFound(gerr) {
+				gone = false
+			}
+			continue
+		}
+		if p.Labels[LabelManagedBy] != managedByValue {
+			continue
+		}
+		return podInfo(p), true, false
+	}
+	return RunningPod{}, false, gone
+}
+
 func podInfo(pod *corev1.Pod) RunningPod {
 	code, done := terminalExitCode(pod)
 	info := RunningPod{
@@ -929,8 +942,7 @@ func (r *Runtime) PodLogsTail(ctx context.Context, podName, namespace string, fo
 	return r.logs(ctx, podName, namespace, &corev1.PodLogOptions{Follow: follow, Timestamps: true}, tailLines)
 }
 
-// PodLogsSince streams the pod's logs from since; SinceTime has one-second resolution, so the caller
-// skips repeated lines by timestamp.
+// PodLogsSince may repeat lines: SinceTime has one-second resolution.
 func (r *Runtime) PodLogsSince(ctx context.Context, podName, namespace string, since time.Time) (io.ReadCloser, error) {
 	at := metav1.NewTime(since)
 	return r.logs(ctx, podName, namespace, &corev1.PodLogOptions{Follow: true, Timestamps: true, SinceTime: &at}, 0)
@@ -945,8 +957,7 @@ const (
 	LogsDone    = kubeapi.LogsDone
 )
 
-// PodLogReadiness says whether a pod's logs can be followed, since for a pod with no node the log API
-// answers 200 with an empty body.
+// PodLogReadiness says whether a pod's logs can be followed.
 func (r *Runtime) PodLogReadiness(ctx context.Context, podName, namespace string) (LogReadiness, error) {
 	pod, err := r.client.CoreV1().Pods(namespace).Get(ctx, podName, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {

@@ -41,13 +41,14 @@ const (
 )
 
 const (
-	TriggerManual    = "manual"
-	TriggerSchedule  = "schedule"
-	TriggerDeploy    = "deploy"
-	TriggerAPI       = "api"
-	TriggerRecording = "recording"
-	TriggerAgent     = "agent"
-	TriggerCandidate = "candidate"
+	TriggerManual        = "manual"
+	TriggerSchedule      = "schedule"
+	TriggerDeploy        = "deploy"
+	TriggerAPI           = "api"
+	TriggerRecording     = "recording"
+	TriggerAgent         = "agent"
+	TriggerCandidate     = "candidate"
+	TriggerLibraryReplay = "library"
 )
 
 const (
@@ -67,6 +68,11 @@ const (
 )
 
 const CauseAppUnavailable = "app_unavailable"
+
+const (
+	CauseNotApplicable  = "not_applicable"
+	FailurePrecondition = "precondition"
+)
 
 const (
 	SourceAgent  = "agent"
@@ -187,7 +193,6 @@ const (
 	ArtifactMetrics  = "metrics"
 )
 
-// Must match the priorities task test cases use.
 const (
 	PriorityLow      = "low"
 	PriorityMedium   = "medium"
@@ -217,31 +222,30 @@ var (
 )
 
 type Case struct {
-	ID            string              `json:"id"`
-	WorkspaceID   string              `json:"workspace_id"`
-	ProjectID     string              `json:"project_id"`
-	Key           string              `json:"key"`
-	Title         string              `json:"title"`
-	Description   string              `json:"description"`
-	Steps         string              `json:"steps"`
-	Expected      string              `json:"expected"`
-	Priority      string              `json:"priority"`
-	Tags          []string            `json:"tags"`
-	Take          json.RawMessage     `json:"take,omitempty"`
-	HasTake       bool                `json:"has_take"`
-	TakeSource    string              `json:"take_source"`
-	TakeUpdatedAt *time.Time          `json:"take_updated_at"`
-	SourceTaskID  string              `json:"source_task_id"`
-	SourceCaseKey string              `json:"source_case_key"`
-	Status        string              `json:"status"`
-	LastRunAt     *time.Time          `json:"last_run_at"`
-	CreatedBy     string              `json:"created_by"`
-	UpdatedBy     string              `json:"updated_by"`
-	CreatedAt     time.Time           `json:"created_at"`
-	UpdatedAt     time.Time           `json:"updated_at"`
-	Latest        map[string]RunBrief `json:"latest,omitempty"`
-	Runs          []Run               `json:"runs,omitempty"`
-	// Set only by a person, never by an API key: the case is harmless to replay against production.
+	ID               string                `json:"id"`
+	WorkspaceID      string                `json:"workspace_id"`
+	ProjectID        string                `json:"project_id"`
+	Key              string                `json:"key"`
+	Title            string                `json:"title"`
+	Description      string                `json:"description"`
+	Steps            string                `json:"steps"`
+	Expected         string                `json:"expected"`
+	Priority         string                `json:"priority"`
+	Tags             []string              `json:"tags"`
+	Take             json.RawMessage       `json:"take,omitempty"`
+	HasTake          bool                  `json:"has_take"`
+	TakeSource       string                `json:"take_source"`
+	TakeUpdatedAt    *time.Time            `json:"take_updated_at"`
+	SourceTaskID     string                `json:"source_task_id"`
+	SourceCaseKey    string                `json:"source_case_key"`
+	Status           string                `json:"status"`
+	LastRunAt        *time.Time            `json:"last_run_at"`
+	CreatedBy        string                `json:"created_by"`
+	UpdatedBy        string                `json:"updated_by"`
+	CreatedAt        time.Time             `json:"created_at"`
+	UpdatedAt        time.Time             `json:"updated_at"`
+	Latest           map[string]RunBrief   `json:"latest,omitempty"`
+	Runs             []Run                 `json:"runs,omitempty"`
 	SafeForProd      bool                  `json:"safe_for_prod"`
 	FeatureID        string                `json:"feature_id"`
 	State            string                `json:"state"`
@@ -299,7 +303,6 @@ type CaseFilter struct {
 
 const NotRunHere = "not_run"
 
-// Secret values never leave the store except through Store.Secrets.
 type Environment struct {
 	ID                   string                `json:"id"`
 	WorkspaceID          string                `json:"workspace_id"`
@@ -313,6 +316,7 @@ type Environment struct {
 	IsProduction         bool                  `json:"is_production"`
 	AllowedHosts         []string              `json:"allowed_hosts"`
 	SecretNames          []string              `json:"secret_names"`
+	Accounts             []LinkedAccount       `json:"accounts"`
 	Schedule             string                `json:"schedule"`
 	ScheduleTZ           string                `json:"schedule_tz"`
 	OnDeploy             bool                  `json:"on_deploy"`
@@ -561,6 +565,7 @@ type RunResult struct {
 	Findings   []Finding       `json:"findings,omitempty"`
 	Timeline   []TimelineEntry `json:"timeline,omitempty"`
 	Writes     []Write         `json:"writes,omitempty"`
+	Pages      []PageVisit     `json:"pages,omitempty"`
 }
 
 type RunFilter struct {
@@ -604,6 +609,7 @@ type Job struct {
 	Secrets      map[string]string `json:"secrets"`
 	Sandbox      bool              `json:"sandbox"`
 	Environment  JobEnvironment    `json:"environment"`
+	Library      json.RawMessage   `json:"library,omitempty"`
 }
 
 type JobEnvironment struct {

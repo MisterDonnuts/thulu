@@ -30,8 +30,6 @@ const (
 	labelComposeWorkingDir = "com.docker.compose.project.working_dir"
 	labelComposeVolume     = "com.docker.compose.volume"
 
-	// Set by deploy/Dockerfile; it survives on a build that lost its tag, which identifies a dangling
-	// daemon build.
 	labelImageSource  = "org.opencontainers.image.source"
 	sourceRepo        = "github.com/misterdonnuts/thulu"
 	labelImageVersion = "org.opencontainers.image.version"
@@ -106,8 +104,6 @@ const mcpImagePrefix = "octopus-mcp-"
 
 var NativeMCPServers = []string{"octopus-api", "thulu-github", "thulu-browser", "thulu-cloud", "thulu-figma"}
 
-// Data volumes go only with `uninstall -purge-data`; list in cacheVolumes only what the next `up`
-// rebuilds.
 var (
 	dataVolumes = map[string]bool{
 		"octopus-data": true, "octopus-pg": true, "caddy-data": true, "caddy-config": true,
@@ -119,9 +115,8 @@ var (
 )
 
 type classifier struct {
-	registries map[string]bool
-	projects   map[string]bool
-	// Compose names an image built for a service without `image:` as <project>-<service>.
+	registries   map[string]bool
+	projects     map[string]bool
 	composeBuilt map[string]bool
 }
 

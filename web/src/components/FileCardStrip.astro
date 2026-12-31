@@ -1,0 +1,15 @@
+---
+import Icon from "./Icon.astro";
+import { fileCardToneAttr, type FileCardNoteTone } from "../lib/ui/file-card";
+
+interface Props {
+  text: string;
+  tone?: FileCardNoteTone;
+  icon?: string;
+}
+const { text, tone, icon } = Astro.props;
+---
+
+<div class="file-card-strip" data-tone={fileCardToneAttr(tone)}>
+  {icon && <Icon name={icon} size="sm" />}<span>{text}</span><slot />
+</div>

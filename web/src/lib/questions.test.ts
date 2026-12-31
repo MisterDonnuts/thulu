@@ -2,18 +2,19 @@
 import { describe, expect, it } from "vitest";
 import {
   allowsOther,
+  asksForSecret,
   answerBody,
   answerProblem,
   answerProblemMessage,
-  deliveryText,
   emptyDraft,
   isBlocking,
-  questionHTML,
+  packDraft,
+  questionFormHTML,
   questionSig,
-  questionStatusBadgeHTML,
   questionsByComment,
   recordedAnswer,
   toggleOption,
+  unpackDraft,
   type TaskQuestion,
 } from "./questions";
 
@@ -167,11 +168,11 @@ describe("recordedAnswer", () => {
   });
 });
 
-describe("questionHTML", () => {
+describe("questionFormHTML", () => {
   it("draws an open form with radios, checkboxes and the Other field", () => {
-    const html = questionHTML(base, emptyDraft(base));
+    const html = questionFormHTML(base, emptyDraft(base));
     const doc = new DOMParser().parseFromString(html, "text/html");
-    const cards = [...doc.querySelectorAll(".check-card.q-opt")];
+    const cards = [...doc.querySelectorAll(".check-card")];
     expect(cards.length).toBeGreaterThan(0);
     expect(cards.every((c) => c.querySelector("input[data-q-opt]:not(:disabled)"))).toBe(true);
     expect(html).toContain('type="radio"');
@@ -180,81 +181,39 @@ describe("questionHTML", () => {
     expect(html).not.toContain('data-q-other="1"');
     expect(html).toContain("data-q-submit");
     expect(html).toContain("Picking the cache layer");
-    expect(html).toContain('<span class="tag tag-sm tag-special tag-inline">');
     expect(html).toContain('<span class="tag tag-sm"><span class="tag-label">Cache</span></span>');
   });
 
-  it("tags a question that does not block", () => {
-    const html = questionHTML({ ...base, blocking: false }, emptyDraft(base));
-    expect(html).toContain('<span class="tag-label">keeps working meanwhile</span>');
-    expect(questionHTML(base, emptyDraft(base))).not.toContain("keeps working meanwhile");
-  });
-
-  it("marks a blocker without asking for words on top of its options", () => {
-    const html = questionHTML({ ...base, kind: "blocker" }, emptyDraft(base));
-    expect(html).toContain("q-blocker");
+  it("answers a blocker without asking for words on top of its options", () => {
+    const html = questionFormHTML({ ...base, kind: "blocker" }, emptyDraft(base));
     expect(html).not.toContain("(required)");
     expect(html).not.toContain("/credentials/");
-    expect(questionHTML(base, emptyDraft(base))).not.toContain("/credentials/");
+    expect(questionFormHTML(base, emptyDraft(base))).not.toContain("/credentials/");
   });
 
   it("folds the note behind Add a note until it is opened or has text", () => {
-    const folded = questionHTML(base, emptyDraft(base));
-    expect(folded).toMatch(/data-q-note-add="[^"]*"(?! hidden)/);
-    expect(folded).toMatch(/<textarea class="q-note"[^>]* hidden>/);
+    const folded = questionFormHTML(base, emptyDraft(base));
+    expect(folded).toMatch(/<div><button[^>]*data-q-note-add/);
+    expect(folded).toMatch(/<textarea[^>]* data-q-note[^>]* hidden>/);
     for (const d of [
       { ...emptyDraft(base), noteOpen: true },
       { ...emptyDraft(base), note: "use the vault" },
     ]) {
-      const open = questionHTML(base, d);
-      expect(open).toMatch(/data-q-note-add="[^"]*" hidden/);
-      expect(open).not.toMatch(/<textarea class="q-note"[^>]* hidden>/);
+      const open = questionFormHTML(base, d);
+      expect(open).toMatch(/<div hidden><button[^>]*data-q-note-add/);
+      expect(open).not.toMatch(/<textarea[^>]* data-q-note[^>]* hidden>/);
     }
   });
 
   it("points a blocker that needs a credential to Credentials", () => {
     const q = { ...base, kind: "blocker", payload: { ...base.payload, needs_credential: true } };
-    const html = questionHTML(q, emptyDraft(q));
+    const html = questionFormHTML(q, emptyDraft(q));
     expect(html).toContain('href="/credentials/"');
-    expect(html).toContain("q-secret");
-  });
-
-  it("shows an answered question read-only with the choice and who answered", () => {
-    const html = questionHTML(
-      {
-        ...base,
-        status: "answered",
-        answered_by: "ana@example.com",
-        answered_at: "2026-10-01T10:00:00Z",
-        answers: { answers: [{ question_index: 0, selected: ["Redis"], other: "TTL 5m" }] },
-      },
-      emptyDraft(base),
-    );
-    expect(html).not.toContain("data-q-submit");
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    const options = [...doc.querySelectorAll<HTMLInputElement>("[data-q-opt='0']")];
-    expect(options.length).toBeGreaterThan(1);
-    expect(options.every((o) => o.disabled)).toBe(true);
-    expect(options.filter((o) => o.checked).map((o) => o.value)).toEqual(["Redis"]);
-    expect(doc.querySelector(".check-card")).toBeNull();
-    expect(html).toContain("TTL 5m");
-    expect(html).toContain("ana@example.com");
-    expect(html).toContain('data-delivery=""');
-  });
-
-  it("states the question's status as a badge in its tone", () => {
-    expect(questionStatusBadgeHTML("open")).toBe(
-      '<span class="badge badge-warn badge-sm q-state" data-status="open">waiting for an answer</span>',
-    );
-    expect(questionStatusBadgeHTML("answered")).toContain("badge-ok");
-    expect(questionStatusBadgeHTML("canceled")).toContain("badge-muted");
-    expect(questionStatusBadgeHTML("weird")).toContain(">weird</span>");
-    const html = questionHTML({ ...base, status: "answered" }, emptyDraft(base));
-    expect(html).toContain('<span class="badge badge-ok badge-sm q-state" data-status="answered">');
+    expect(html).toContain("data-q-secret");
   });
 
   it("escapes what the agent wrote", () => {
-    const html = questionHTML(
+    const html = questionFormHTML(
       { ...base, payload: { questions: [{ question: "<img src=x onerror=alert(1)>" }] } },
       emptyDraft(base),
     );
@@ -262,12 +221,11 @@ describe("questionHTML", () => {
   });
 
   it("says what happens when nobody answers a non-blocking question", () => {
-    const html = questionHTML(
+    const html = questionFormHTML(
       { ...base, blocking: false, payload: { ...base.payload, default: "use Redis" } },
       emptyDraft(base),
     );
-    expect(html).toContain("use Redis");
-    expect(html).toContain("keeps working meanwhile");
+    expect(html).toContain("If nobody answers: <b>use Redis</b>");
   });
 
   it("calls the default provisional once the task went on with it", () => {
@@ -277,7 +235,7 @@ describe("questionHTML", () => {
       payload: { ...base.payload, default: "use Redis" },
       provisional_default: "use Redis",
     };
-    const html = questionHTML(q, emptyDraft(q));
+    const html = questionFormHTML(q, emptyDraft(q));
     expect(html).toContain("Provisional, until somebody answers:");
     expect(html).not.toContain("If nobody answers:");
     expect(html).toContain("data-q-submit");
@@ -285,22 +243,37 @@ describe("questionHTML", () => {
   });
 });
 
-describe("deliveryText", () => {
-  it("says where an answer went, and that it waits when it went nowhere yet", () => {
-    expect(deliveryText({ status: "open" })).toBe("");
-    expect(deliveryText({ status: "answered", delivery: "steered" })).toContain("while it worked");
-    expect(deliveryText({ status: "answered", delivery: "thread" })).toContain("next run");
-    expect(deliveryText({ status: "answered", delivery: "" })).toContain("Not delivered yet");
+describe("a draft as text", () => {
+  it("comes back as it was", () => {
+    const d = {
+      ...toggleOption(emptyDraft(base), 0, "Redis", false),
+      other: ["", "only /b"],
+      note: "soon",
+      noteOpen: true,
+    };
+    expect(unpackDraft(base, packDraft(d))).toEqual(d);
   });
-  it("says the default stood when the stage ended without an answer", () => {
-    const text = deliveryText({ status: "answered", delivery: "default" });
-    expect(text).toContain("went on with its default");
-    expect(text).not.toContain("Not delivered yet");
+
+  it("is blank while nothing was answered", () => {
+    expect(packDraft(emptyDraft(base))).toBe("");
+    expect(unpackDraft(base, "")).toEqual(emptyDraft(base));
   });
-  it("says the answer is saved when the resume failed, instead of promising a delivery", () => {
-    const text = deliveryText({ status: "answered", delivery: "" }, true);
-    expect(text).toContain("could not be resumed");
-    expect(text).not.toContain("Not delivered yet");
-    expect(deliveryText({ status: "answered", delivery: "thread" }, true)).toContain("next run");
+
+  it("starts over when the text does not fit the question", () => {
+    const one = { ...base, payload: { questions: [{ question: "Which cache?" }] } };
+    const fits = packDraft({ ...emptyDraft(one), note: "soon" });
+    for (const text of ["{", "null", "[]", '{"selected":[[1],[]],"other":["",""],"note":""}', fits])
+      expect(unpackDraft(base, text)).toEqual(emptyDraft(base));
+  });
+});
+
+describe("asksForSecret", () => {
+  it("reads the flag and the wording", () => {
+    expect(asksForSecret(base)).toBe(false);
+    expect(asksForSecret({ ...base, payload: { ...base.payload, needs_credential: true } })).toBe(
+      true,
+    );
+    const q = { ...base, payload: { questions: [{ question: "What is the staging password?" }] } };
+    expect(asksForSecret(q)).toBe(true);
   });
 });

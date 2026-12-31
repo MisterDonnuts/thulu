@@ -3,13 +3,13 @@ package api
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 
+	"github.com/MisterDonnuts/thulu/internal/auth"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 	"github.com/MisterDonnuts/thulu/internal/settings"
 )
-
-// Hand-maintained; must change together with the routes in server.go.
 
 type openAPISpec struct {
 	OpenAPI    string                 `json:"openapi"`
@@ -41,6 +41,8 @@ type openAPIOperation struct {
 	RequestBody *openAPIRequestBody        `json:"requestBody,omitempty"`
 	Responses   map[string]openAPIResponse `json:"responses"`
 	Security    []map[string][]string      `json:"security,omitempty"`
+	MinRole     auth.Role                  `json:"x-min-role,omitempty"`
+	Permission  auth.Permission            `json:"x-permission,omitempty"`
 }
 
 type openAPIParameter struct {
@@ -73,6 +75,10 @@ type openAPISchema struct {
 	Ref        string                   `json:"$ref,omitempty"`
 	Items      *openAPISchema           `json:"items,omitempty"`
 	Properties map[string]openAPISchema `json:"properties,omitempty"`
+	Enum       []string                 `json:"enum,omitempty"`
+	Required   []string                 `json:"required,omitempty"`
+
+	AdditionalProperties *openAPISchema `json:"additionalProperties,omitempty"`
 }
 
 type openAPIComponents struct {
@@ -126,6 +132,8 @@ const (
 	schemaNeedKind          = "NeedKind"
 	schemaAccessRequest     = "TestCaseAccessRequest"
 	schemaAccessResult      = "TestCaseAccessResult"
+	schemaTextVersion       = "TextVersion"
+	schemaTextConflict      = "TextConflict"
 )
 
 type openAPILocale string
@@ -160,6 +168,10 @@ func buildOpenAPISpec(l openAPILocale) openAPISpec { //nolint:funlen,maintidx //
 	tagEvents := l.msg("api.openapi.tags.events")
 
 	idParam := openAPIParameter{Name: "id", In: "path", Required: true, Schema: openAPISchema{Type: "string"}}
+	pageParams := []openAPIParameter{
+		{Name: "limit", In: "query", Schema: openAPISchema{Type: "integer"}},
+		{Name: "cursor", In: "query", Description: l.msg("api.openapi.ops.list_tasks.params.cursor"), Schema: openAPISchema{Type: "string"}},
+	}
 	attachmentIDParam := openAPIParameter{Name: "attachmentId", In: "path", Required: true, Schema: openAPISchema{Type: "string"}}
 	caseParam := openAPIParameter{Name: "case", In: "path", Required: true, Description: l.msg("api.openapi.params.case"), Schema: openAPISchema{Type: "string"}}
 	qidParam := openAPIParameter{Name: "qid", In: "path", Required: true, Description: l.msg("api.openapi.params.qid"), Schema: openAPISchema{Type: "string"}}
@@ -184,10 +196,12 @@ func buildOpenAPISpec(l openAPILocale) openAPISpec { //nolint:funlen,maintidx //
 		return map[string]openAPIResponse{"201": {Description: created, Content: jsonContent(ref)}}
 	}
 	noContent := map[string]openAPIResponse{"204": {Description: l.msg("api.openapi.responses.no_content")}}
+	updateTaskResponses := ok200(schemaTask)
+	updateTaskResponses["409"] = openAPIResponse{Description: l.msg("api.openapi.ops.update_task.responses.conflict"), Content: jsonContent(schemaTextConflict)}
 	topicList := l.msg("api.openapi.responses.topic_list")
 	unknownStream := l.msg("api.openapi.responses.unknown_stream")
 
-	return openAPISpec{
+	spec := openAPISpec{
 		OpenAPI: "3.1.0",
 		Info: openAPIInfo{
 			Title:       l.msg("api.openapi.info.title"),
@@ -213,6 +227,7 @@ func buildOpenAPISpec(l openAPILocale) openAPISpec { //nolint:funlen,maintidx //
 					"project_ids":      {Type: "array", Items: &openAPISchema{Type: "string"}},
 					"tags":             {Type: "array", Items: &openAPISchema{Type: "string"}},
 					"branch_name":      {Type: "string"},
+					"base_branches":    {Type: "object", Description: l.msg("api.openapi.schemas.task.base_branches")},
 					"current_run_id":   {Type: "string"},
 					"current_instance": {Type: "string"},
 					"is_blocked":       {Type: "boolean"},
@@ -223,10 +238,34 @@ func buildOpenAPISpec(l openAPILocale) openAPISpec { //nolint:funlen,maintidx //
 					"comments": {Type: "array", Items: &openAPISchema{Ref: "#/components/schemas/" + schemaComment}},
 					"criteria": {Type: "array", Description: l.msg("api.openapi.schemas.task.criteria", "route", "GET /tasks/{id}"),
 						Items: &openAPISchema{Ref: "#/components/schemas/" + schemaCriterion}},
-					"round":      {Type: "integer", Description: l.msg("api.openapi.schemas.task.round", "route", "GET /tasks/{id}")},
-					"reason":     {Type: "string", Description: l.msg("api.openapi.schemas.task.reason", "route", "PATCH /tasks/{id}")},
+					"round":  {Type: "integer", Description: l.msg("api.openapi.schemas.task.round", "route", "GET /tasks/{id}")},
+					"reason": {Type: "string", Description: l.msg("api.openapi.schemas.task.reason", "route", "PATCH /tasks/{id}")},
+					"versions": {Type: "object", Description: l.msg("api.openapi.schemas.task.versions", "route", "GET /tasks/{id}"), Properties: map[string]openAPISchema{
+						"title": {Ref: "#/components/schemas/" + schemaTextVersion},
+						"body":  {Ref: "#/components/schemas/" + schemaTextVersion},
+					}},
+					"base_versions": {Type: "object", Description: l.msg("api.openapi.schemas.task.base_versions", "route", "PATCH /tasks/{id}"), Properties: map[string]openAPISchema{
+						"title": {Type: "string"},
+						"body":  {Type: "string"},
+					}},
 					"created_at": {Type: "string", Format: "date-time"},
 					"updated_at": {Type: "string", Format: "date-time"},
+				}},
+				schemaTextVersion: {Type: "object", Properties: map[string]openAPISchema{
+					"version": {Type: "string"},
+					"by":      {Type: "string", Description: l.msg("api.openapi.schemas.text_version.by")},
+					"at":      {Type: "string", Format: "date-time"},
+				}},
+				schemaTextConflict: {Type: "object", Properties: map[string]openAPISchema{
+					"error": {Type: "string"},
+					"code":  {Type: "string"},
+					"conflicts": {Type: "array", Items: &openAPISchema{Type: "object", Properties: map[string]openAPISchema{
+						"field":      {Type: "string", Description: l.msg("api.openapi.schemas.text_conflict.field")},
+						"current":    {Type: "string", Description: l.msg("api.openapi.schemas.text_conflict.current")},
+						"version":    {Type: "string", Description: l.msg("api.openapi.schemas.text_conflict.version")},
+						"changed_by": {Type: "string", Description: l.msg("api.openapi.schemas.text_version.by")},
+						"changed_at": {Type: "string", Format: "date-time"},
+					}}},
 				}},
 				schemaCriterion: {Type: "object", Properties: map[string]openAPISchema{
 					"task_id":     {Type: "string"},
@@ -596,7 +635,7 @@ func buildOpenAPISpec(l openAPILocale) openAPISpec { //nolint:funlen,maintidx //
 			},
 			"/tasks/{id}": {
 				"get":    {Tags: []string{tagTasks}, Summary: l.msg("api.openapi.ops.get_task.summary"), OperationID: "getTask", Security: security, Parameters: []openAPIParameter{idParam}, Responses: ok200(schemaTask)},
-				"patch":  {Tags: []string{tagTasks}, Summary: l.msg("api.openapi.ops.update_task.summary"), OperationID: "updateTask", Security: security, Parameters: []openAPIParameter{idParam}, RequestBody: jsonBody(schemaTask), Responses: ok200(schemaTask)},
+				"patch":  {Tags: []string{tagTasks}, Summary: l.msg("api.openapi.ops.update_task.summary"), OperationID: "updateTask", Security: security, Parameters: []openAPIParameter{idParam}, RequestBody: jsonBody(schemaTask), Responses: updateTaskResponses},
 				"delete": {Tags: []string{tagTasks}, Summary: l.msg("api.openapi.ops.delete_task.summary"), OperationID: "deleteTask", Security: security, Parameters: []openAPIParameter{idParam}, Responses: noContent},
 			},
 			"/tasks/{id}/comments": {
@@ -767,7 +806,7 @@ func buildOpenAPISpec(l openAPILocale) openAPISpec { //nolint:funlen,maintidx //
 				"post": {Tags: []string{tagWebhooks}, Summary: l.msg("api.openapi.ops.test_webhook.summary"), OperationID: "testWebhook", Security: security, Parameters: []openAPIParameter{idParam}, Responses: ok200(schemaWebhookDelivery)},
 			},
 			"/webhooks/{id}/deliveries": {
-				"get": {Tags: []string{tagWebhooks}, Summary: l.msg("api.openapi.ops.list_webhook_deliveries.summary"), OperationID: "listWebhookDeliveries", Security: security, Parameters: []openAPIParameter{idParam}, Responses: ok200List(schemaWebhookDelivery)},
+				"get": {Tags: []string{tagWebhooks}, Summary: l.msg("api.openapi.ops.list_webhook_deliveries.summary"), OperationID: "listWebhookDeliveries", Security: security, Parameters: append([]openAPIParameter{idParam}, pageParams...), Responses: ok200List(schemaWebhookDelivery)},
 			},
 			"/webhooks/{id}/deliveries/{deliveryId}/retry": {
 				"post": {Tags: []string{tagWebhooks}, Summary: l.msg("api.openapi.ops.retry_webhook_delivery.summary"), OperationID: "retryWebhookDelivery", Security: security, Parameters: []openAPIParameter{idParam, deliveryIDParam}, Responses: map[string]openAPIResponse{"202": {Description: http.StatusText(http.StatusAccepted)}, "404": {Description: http.StatusText(http.StatusNotFound)}}},
@@ -792,7 +831,7 @@ func buildOpenAPISpec(l openAPILocale) openAPISpec { //nolint:funlen,maintidx //
 				"post": {Tags: []string{tagAutomations}, Summary: l.msg("api.openapi.ops.run_automation.summary"), OperationID: "runAutomation", Security: security, Parameters: []openAPIParameter{idParam}, Responses: ok200(schemaAutomationRun)},
 			},
 			"/automations/{id}/runs": {
-				"get": {Tags: []string{tagAutomations}, Summary: l.msg("api.openapi.ops.list_automation_runs.summary"), OperationID: "listAutomationRuns", Security: security, Parameters: []openAPIParameter{idParam, {Name: "limit", In: "query", Schema: openAPISchema{Type: "integer"}}}, Responses: ok200(schemaAutomationRun)},
+				"get": {Tags: []string{tagAutomations}, Summary: l.msg("api.openapi.ops.list_automation_runs.summary"), OperationID: "listAutomationRuns", Security: security, Parameters: append([]openAPIParameter{idParam}, pageParams...), Responses: ok200(schemaAutomationRun)},
 			},
 			"/automations/{id}/runs/{runId}": {
 				"get": {Tags: []string{tagAutomations}, Summary: l.msg("api.openapi.ops.get_automation_run.summary"), OperationID: "getAutomationRun", Security: security, Parameters: []openAPIParameter{idParam, runIDParam}, Responses: ok200(schemaAutomationRun)},
@@ -813,6 +852,7 @@ func buildOpenAPISpec(l openAPILocale) openAPISpec { //nolint:funlen,maintidx //
 						{Name: "since", In: "query", Schema: openAPISchema{Type: "string", Format: "date-time"}},
 						{Name: "until", In: "query", Schema: openAPISchema{Type: "string", Format: "date-time"}},
 						{Name: "limit", In: "query", Schema: openAPISchema{Type: "integer"}},
+						{Name: "cursor", In: "query", Description: l.msg("api.openapi.ops.list_tasks.params.cursor"), Schema: openAPISchema{Type: "string"}},
 						{Name: "offset", In: "query", Schema: openAPISchema{Type: "integer"}},
 					},
 					Responses: ok200(schemaAuditEntry),
@@ -892,4 +932,9 @@ func buildOpenAPISpec(l openAPILocale) openAPISpec { //nolint:funlen,maintidx //
 			},
 		},
 	}
+	maps.Copy(spec.Paths, l.assistantPaths())
+	maps.Copy(spec.Paths, l.credentialPaths(pageParams))
+	maps.Copy(spec.Components.Schemas, l.assistantSchemas())
+	maps.Copy(spec.Components.Schemas, l.credentialSchemas())
+	return spec
 }

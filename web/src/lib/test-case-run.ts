@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { mdDetailsSource } from "./ui/conversation";
 
 export const RUN_CASES_MCPS = ["thulu-browser"] as const;
 
@@ -18,7 +19,6 @@ export interface RunAgent {
 
 export type RunCasesBlock = "" | "no_agent" | "no_browser";
 
-// Mirrors the daemon's types.AnswersMentions and AnswersMentionsByChat; change together.
 export function answeringStage(a: Pick<RunAgentSource, "valid_stages">): "mention" | "chat" | "" {
   const stages = a.valid_stages ?? [];
   if (stages.length === 0 || stages.includes("mention")) return "mention";
@@ -90,5 +90,5 @@ export function runCasesComment(r: RunCasesRequest): string {
   const how = compare
     ? t("lib.test_case_run.instructions_compare")
     : t("lib.test_case_run.instructions");
-  return `${ask}\n\n<details><summary>${t("lib.test_case_run.instructions_summary")}</summary>\n\n${how}\n\n</details>`;
+  return `${ask}\n\n${mdDetailsSource(t("lib.test_case_run.instructions_summary"), how)}`;
 }

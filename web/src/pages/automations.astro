@@ -7,13 +7,16 @@ import Count from "../components/Count.astro";
 import EmptyRow from "../components/EmptyRow.astro";
 import Field from "../components/Field.astro";
 import InlineStatus from "../components/InlineStatus.astro";
+import Input from "../components/Input.astro";
 import Modal from "../components/Modal.astro";
+import Note from "../components/Note.astro";
 import PageHead from "../components/PageHead.astro";
 import Panel from "../components/Panel.astro";
-import Table from "../components/Table.astro";
+import Select from "../components/Select.astro";
 import Tabs from "../components/Tabs.astro";
+import Textarea from "../components/Textarea.astro";
+import { panelBodyClasses } from "../lib/ui/panel";
 import { t } from "../i18n";
-import { runColumns } from "../lib/automation-editor";
 ---
 
 <Layout title={t("automations.title")}>
@@ -41,10 +44,10 @@ import { runColumns } from "../lib/automation-editor";
 
       <Panel id="detail" as="div" flush hidden>
         <Fragment slot="title">
-          <input
+          <Input
             id="d-name"
             class="d-name"
-            type="text"
+            look="title"
             placeholder={t("automations.detail.name_placeholder")}
             aria-label={t("automations.detail.name_aria")}
             autocomplete="off"
@@ -53,7 +56,7 @@ import { runColumns } from "../lib/automation-editor";
           <div class="detail-meta">
             <Badge id="d-trigger">{t("automations.trigger.manual")}</Badge>
             <Badge id="d-state">{t("automations.state.enabled")}</Badge>
-            <span class="muted small" id="d-schedule"></span>
+            <Note tag="span" mono id="d-schedule" />
           </div>
         </Fragment>
         <Fragment slot="actions">
@@ -86,69 +89,75 @@ import { runColumns } from "../lib/automation-editor";
         />
 
         <div
-          class="tab-body"
+          class={panelBodyClasses({ pad: "md" })}
           id="detail-panel-recipe"
           role="tabpanel"
           aria-labelledby="detail-tab-recipe"
         >
-          <div class="guide" id="guide">
+          <Panel size="sm" tag="div" id="guide" class="guide" bodyClass="guide-rows">
             <div class="guide-row">
               <Field label={t("automations.guide.trigger")} for="g-kind" size="sm">
-                <select id="g-kind">
-                  <option value="schedule">{t("automations.guide.kind.schedule")}</option>
-                  <option value="event">{t("automations.guide.kind.event")}</option>
-                  <option value="metric">{t("automations.guide.kind.metric")}</option>
-                  <option value="manual">{t("automations.guide.kind.manual")}</option>
-                </select>
+                <Select
+                  id="g-kind"
+                  options={[
+                    { value: "schedule", label: t("automations.guide.kind.schedule") },
+                    { value: "event", label: t("automations.guide.kind.event") },
+                    { value: "metric", label: t("automations.guide.kind.metric") },
+                    { value: "manual", label: t("automations.guide.kind.manual") },
+                  ]}
+                />
               </Field>
               <div id="g-fields" class="guide-fields"></div>
-              <span class="guide-hint" id="g-locked" hidden>{t("automations.guide.locked")}</span>
+              <Note tag="span" size="xs" class="guide-hint" id="g-locked" hidden
+                >{t("automations.guide.locked")}</Note
+              >
             </div>
             <div class="guide-row guide-pickers">
-              <span class="guide-hint">{t("automations.guide.insert")}</span>
-              <select
+              <Note tag="span" size="xs" class="guide-hint">{t("automations.guide.insert")}</Note>
+              <Select
                 id="p-board"
-                class="select-sm picker"
+                size="sm"
+                class="picker"
                 aria-label={t("automations.guide.pick_board")}
-              >
-                <option value="">{t("automations.guide.pick_board")}</option>
-              </select>
-              <select
+                options={[{ value: "", label: t("automations.guide.pick_board") }]}
+              />
+              <Select
                 id="p-stage"
-                class="select-sm picker"
+                size="sm"
+                class="picker"
                 aria-label={t("automations.guide.pick_stage")}
-              >
-                <option value="">{t("automations.guide.pick_stage")}</option>
-              </select>
-              <select
+                options={[{ value: "", label: t("automations.guide.pick_stage") }]}
+              />
+              <Select
                 id="p-agent"
-                class="select-sm picker"
+                size="sm"
+                class="picker"
                 aria-label={t("automations.guide.pick_agent")}
-              >
-                <option value="">{t("automations.guide.pick_agent")}</option>
-              </select>
-              <select
+                options={[{ value: "", label: t("automations.guide.pick_agent") }]}
+              />
+              <Select
                 id="p-project"
-                class="select-sm picker"
+                size="sm"
+                class="picker"
                 aria-label={t("automations.guide.pick_project")}
-              >
-                <option value="">{t("automations.guide.pick_project")}</option>
-              </select>
-              <select
+                options={[{ value: "", label: t("automations.guide.pick_project") }]}
+              />
+              <Select
                 id="p-env"
-                class="select-sm picker"
+                size="sm"
+                class="picker"
                 aria-label={t("automations.guide.pick_env")}
-              >
-                <option value="">{t("automations.guide.pick_env")}</option>
-              </select>
+                options={[{ value: "", label: t("automations.guide.pick_env") }]}
+              />
             </div>
-          </div>
-          <textarea
+          </Panel>
+          <Textarea
             id="spec-editor"
             class="spec-editor"
-            spellcheck="false"
+            code
             autocomplete="off"
-            autocapitalize="off"></textarea>
+            autocapitalize="off"
+          />
           <div class="editor-foot">
             <InlineStatus id="validate-out" class="validate-out" text="—" />
             <div class="editor-buttons">
@@ -163,9 +172,9 @@ import { runColumns } from "../lib/automation-editor";
         </div>
 
         <div id="detail-panel-runs" role="tabpanel" aria-labelledby="detail-tab-runs" hidden>
-          <Table cols={runColumns()} expandable stack bodyId="run-list">
-            <EmptyRow cols={7}>{t("automations.empty.runs")}</EmptyRow>
-          </Table>
+          <div id="run-list" class={panelBodyClasses({ pad: "md" })}>
+            <EmptyRow as="div" loading />
+          </div>
         </div>
       </Panel>
     </div>
@@ -190,12 +199,13 @@ import { runColumns } from "../lib/automation-editor";
       primary={{ label: t("automations.test.run"), id: "btn-test-go", icon: "play" }}
     >
       <Field label={t("automations.test.payload")} for="test-payload" errorId="test-error">
-        <textarea
+        <Textarea
           id="test-payload"
-          class="spec-editor test-payload"
-          spellcheck="false"
+          class="test-payload"
+          code
           autocomplete="off"
-          autocapitalize="off"></textarea>
+          autocapitalize="off"
+        />
       </Field>
     </Modal>
   </main>
@@ -214,51 +224,20 @@ import { runColumns } from "../lib/automation-editor";
     }
 
     .d-name {
-      font-size: var(--t-lg);
-      font-weight: 600;
-      font-family: inherit;
-      color: var(--fg);
-      background: transparent;
-      border: 1px solid transparent;
-      border-radius: var(--r-sm);
-      padding: 2px 6px;
-      margin-left: -6px;
-      width: 100%;
-      min-width: 0;
       max-width: 46ch;
-    }
-    .d-name:hover {
-      border-color: var(--line);
-    }
-    .d-name:focus {
-      outline: none;
-      border-color: var(--accent-line);
-      box-shadow: 0 0 0 3px var(--accent-soft);
-      background: var(--surface-2);
+      margin-left: calc(-1 * var(--s-2));
     }
     .detail-meta {
-      margin-top: 5px;
+      margin-top: var(--s-1);
       display: flex;
       gap: var(--s-2);
       align-items: center;
       flex-wrap: wrap;
     }
-    .detail-meta .small {
-      font-size: var(--t-xs);
-      font-family: var(--font-mono);
-    }
 
-    .tab-body {
-      padding: var(--s-4);
-    }
     .spec-editor {
       width: 100%;
       min-height: 420px;
-      resize: vertical;
-      font-family: var(--font-mono);
-      font-size: var(--t-sm);
-      line-height: var(--lh-loose);
-      tab-size: 2;
     }
     .editor-foot {
       margin-top: var(--s-3);
@@ -279,14 +258,15 @@ import { runColumns } from "../lib/automation-editor";
     }
 
     .guide {
+      margin-bottom: var(--s-3);
+    }
+    .guide-rows {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: var(--s-2);
-      margin-bottom: var(--s-3);
-      padding: var(--s-3);
-      background: var(--surface-2);
-      border: 1px solid var(--line);
-      border-radius: var(--r-md);
+    }
+    .guide-fields {
+      display: contents;
     }
     .guide-row {
       display: flex;
@@ -294,116 +274,72 @@ import { runColumns } from "../lib/automation-editor";
       gap: var(--s-2) var(--s-3);
       align-items: flex-end;
     }
-    .guide-fields {
-      display: contents;
-    }
     .guide-short {
       width: calc(9ch + 2 * var(--s-3));
     }
-    .picker {
-      min-width: 0;
-    }
     .guide-pickers .picker {
+      flex: 1 1 14ch;
+      min-width: 0;
       max-width: 18ch;
     }
     .guide-hint {
-      font-size: var(--t-xs);
-      color: var(--fg-3);
       align-self: center;
     }
     .test-payload {
       min-height: 280px;
     }
-    .step-summary {
-      margin-top: 3px;
-      font-size: var(--t-sm);
-      color: var(--fg-2);
-    }
-    .step-summary a {
-      color: var(--accent);
-    }
 
-    .run-row {
-      cursor: pointer;
-    }
-    .steps {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-    .step {
-      display: grid;
-      grid-template-columns: 90px 1fr;
-      gap: var(--s-3);
-      padding: var(--s-2) 0;
-      border-bottom: 1px dashed var(--line);
-      font-size: var(--t-sm);
-    }
-    .step:last-child {
-      border-bottom: none;
-    }
-    .step-id {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--fg-2);
-      overflow-wrap: anywhere;
-    }
     .step-log {
       margin-top: var(--s-1);
+    }
+    .run-payload {
+      margin-bottom: var(--s-2);
     }
     .run-log {
       margin-bottom: var(--s-2);
     }
-    .run-payload {
-      padding-bottom: var(--s-2);
-    }
-    .run-batch {
-      font-size: var(--t-sm);
-      color: var(--fg-2);
-    }
   </style>
 
   <script>
-    import { startPoller, dirty, setText } from "../lib/reactive";
+    import { startPoller, dirty, paint, setText } from "../lib/reactive";
     import { requireAuth } from "../lib/auth";
     import { api, ApiError } from "../lib/api";
     import { registerCreate, takeNewParam } from "../lib/create";
     import {
       $,
       bindTabs,
-      codeBlockHTML,
       confirmDialog,
-      disclosureHTML,
       emptyRowHTML,
       esc,
       fieldHTML,
+      inputHTML,
       listRowHTML,
       makeToast,
+      selectHTML,
       setBadge,
       setCount,
       setFieldError,
       setInlineStatus,
-      tableRowHTML,
-      type CodeTone,
     } from "../lib/ui";
     import { bindModal } from "../lib/modal";
     import { confirmDiscard } from "../lib/mdeditor";
-    import { ago, fmtDate, fmtDateMinute, runDuration } from "../lib/time";
-    import { runStatusBadge, stepStatusBadge } from "../lib/badges";
+    import { ago, fmtDayClock } from "../lib/time";
+    import { runStatusBadge } from "../lib/badges";
+    import { runEntry, triggerLabel, type Run } from "../lib/automation-runs";
+    import { guardUnsaved } from "../lib/leave-guard";
+    import { loadState } from "../lib/load-state";
+    import { logPages, pagedList, type Paged } from "../lib/paged";
+    import { foldIsOpen, setFoldOpen } from "../lib/ui/fold";
+    import { logHTML } from "../lib/ui/log";
     import { TEMPLATES } from "../lib/automation-templates";
     import {
-      batchCount,
       effectiveTz,
       emptyTrigger,
       insertAt,
-      isJSONOutput,
-      parsePayload,
       readTrigger,
-      runColumns,
       renderTrigger,
       samplePayload,
       shouldLockGuide,
-      stepSummary,
       syncBurst,
       withTimezone,
       withTrigger,
@@ -413,7 +349,7 @@ import { runColumns } from "../lib/automation-editor";
     } from "../lib/automation-editor";
     import type { BoardsResponse } from "../lib/stages";
     import { t } from "../i18n";
-    import { onPage } from "../lib/page";
+    import { latest, onPage } from "../lib/page";
 
     onPage("/automations", (signal) => {
       requireAuth();
@@ -437,53 +373,18 @@ import { runColumns } from "../lib/automation-editor";
         trigger?: ParsedTrigger;
         policy?: { debounce?: string };
       }
-      interface RunStep {
-        id: string;
-        seq: number;
-        step_id: string;
-        kind: string;
-        status: string;
-        started_at: string;
-        finished_at?: string;
-        output?: string;
-        error?: string;
-      }
-      interface Run {
-        id: string;
-        status: string;
-        trigger: string;
-        reason?: string;
-        started_at: string;
-        finished_at?: string;
-        error?: string;
-        agent_runs: number;
-        items_emitted: number;
-        payload?: string;
-        steps?: RunStep[];
-      }
-
       const toast = makeToast();
-
-      // Trigger kinds from internal/automation; unknown kinds show as sent.
-      const TRIGGER_LABEL: Record<string, string> = {
-        schedule: "automations.trigger.schedule",
-        event: "automations.trigger.event",
-        metric: "automations.trigger.metric",
-        manual: "automations.trigger.manual",
-        test: "automations.trigger.test",
-      };
-      function triggerLabel(kind: string): string {
-        const key = TRIGGER_LABEL[kind];
-        return key ? t(key) : kind;
-      }
 
       let automations: Automation[] = [];
       let selectedID: string | null = null;
       let editorDirty = false;
-      // A template draft has no id, so selected() finds nothing; without this flag the next poll
-      // hides the pane and drops the draft.
       let draft = false;
-      let openRuns = new Set<string>();
+      const nextList = latest(signal);
+      const nextCheck = latest(signal);
+      const listState = loadState($("automation-list"), {
+        title: t("automations.errors.list"),
+        retry: () => void refresh(),
+      });
 
       function selected(): Automation | undefined {
         return automations.find((a) => a.id === selectedID);
@@ -492,14 +393,14 @@ import { runColumns } from "../lib/automation-editor";
       function renderList() {
         const list = $("automation-list");
         if (automations.length === 0) {
-          list.innerHTML = emptyRowHTML(t("automations.empty.automations"), { as: "div" });
+          paint(list, emptyRowHTML(t("automations.empty.automations"), { as: "div" }));
           return;
         }
-        list.innerHTML = automations
+        const rows = automations
           .map((a) => {
             const when =
               a.enabled && a.next_run_at
-                ? t("automations.labels.next", { when: fmtDateMinute(a.next_run_at) })
+                ? t("automations.labels.next", { when: fmtDayClock(a.next_run_at) })
                 : a.trigger_kind === "event"
                   ? a.trigger_event || t("automations.trigger.event")
                   : a.enabled
@@ -519,9 +420,7 @@ import { runColumns } from "../lib/automation-editor";
             });
           })
           .join("");
-        list.querySelectorAll<HTMLButtonElement>("button[data-id]").forEach((btn) => {
-          btn.addEventListener("click", () => void select(btn.dataset.id!));
-        });
+        paint(list, rows);
       }
 
       function renderStats() {
@@ -538,15 +437,13 @@ import { runColumns } from "../lib/automation-editor";
       async function select(id: string) {
         if (selectedID === id) return;
         if (editorDirty && !(await confirmDiscard(t("automations.confirm.discard")))) return;
-        // Re-check: the selection may have changed while the discard dialog was open.
         if (selectedID === id) return;
         selectedID = id;
         editorDirty = false;
         draft = false;
-        openRuns = new Set();
         renderList();
         renderDetail();
-        loadRuns();
+        resetRuns();
       }
 
       function renderDetail() {
@@ -566,11 +463,10 @@ import { runColumns } from "../lib/automation-editor";
           a.enabled ? t("automations.state.enabled") : t("automations.state.suspended"),
           a.enabled ? "ok" : "muted",
         );
-        // The daemon runs a cron with no tz in UTC, so always show the effective zone.
         const sched = a.cron
           ? t("automations.labels.schedule_tz", { cron: a.cron, tz: effectiveTz(a.tz) }) +
             (a.enabled && a.next_run_at
-              ? " · " + t("automations.labels.next", { when: fmtDateMinute(a.next_run_at) })
+              ? " · " + t("automations.labels.next", { when: fmtDayClock(a.next_run_at) })
               : "")
           : a.trigger_event || "";
         setText($("d-schedule"), sched);
@@ -595,189 +491,132 @@ import { runColumns } from "../lib/automation-editor";
         }
       }
 
-      let runs: Run[] = [];
-      const RUN_COLS = runColumns();
+      const RUNS_PAGE = 50;
+      const RUNS_MAX = 200;
+      const runHost = $("run-list");
+      const runState = loadState(runHost, {
+        title: t("automations.errors.runs"),
+        retry: () => void loadRuns(),
+      });
+      const nextRuns = latest(signal);
+      let runs: Paged<Run> | null = null;
+      const details = new Map<string, Run>();
+      const detailErrors = new Map<string, unknown>();
 
-      async function loadRuns() {
-        const a = selected();
-        if (!a) return;
+      const runsKey = (automation: string) => `runs-${automation}`;
+      const runPath = (automation: string, run = "") =>
+        `/automations/${encodeURIComponent(automation)}/runs${run && `/${encodeURIComponent(run)}`}`;
+
+      let place = 0;
+
+      function resetRuns() {
+        const id = selectedID;
+        place++;
+        nextRuns();
+        details.clear();
+        detailErrors.clear();
+        runState.ok();
+        paint(
+          runHost,
+          emptyRowHTML(t(id ? "common.status.loading" : "automations.empty.runs"), { as: "div" }),
+        );
+        runs = id
+          ? pagedList<Run>({
+              id: (r) => r.id,
+              size: RUNS_PAGE,
+              max: RUNS_MAX,
+              load: async ({ limit, cursor, signal }) => {
+                const page = await api.page<{ runs: Run[] }>(
+                  `${runPath(id)}?limit=${limit}&cursor=${encodeURIComponent(cursor)}`,
+                  { signal },
+                );
+                return { items: page.data.runs || [], cursor: page.cursor };
+              },
+            })
+          : null;
+        if (id) void loadRuns();
+      }
+
+      async function loadRuns(): Promise<boolean> {
+        const list = runs;
+        if (!list || !selectedID) return true;
+        const automation = selectedID;
+        const turn = nextRuns();
         try {
-          const res = await api.get<{ runs: Run[] }>(
-            `/automations/${encodeURIComponent(a.id)}/runs?limit=50`,
-          );
-          // The runs list carries no steps or payload; keep the fetched ones or each poll blanks an
-          // expanded run.
-          const known = new Map(runs.map((r) => [r.id, r]));
-          runs = (res.runs || []).map((r) => ({
-            ...r,
-            steps: r.steps ?? known.get(r.id)?.steps,
-            payload: r.payload ?? known.get(r.id)?.payload,
-          }));
-          renderRuns();
-          for (const id of openRuns) {
-            const r = runs.find((x) => x.id === id);
-            if (r && (!r.steps || r.status === "running")) loadRunDetail(id);
-          }
-        } catch {}
+          if (!(await list.refresh(turn.signal)) || turn.stale()) return true;
+        } catch (err) {
+          if (turn.stale()) return true;
+          runState.failed(err);
+          return false;
+        }
+        runState.ok();
+        renderRuns();
+        for (const r of list.items()) {
+          if (!foldIsOpen(`${runsKey(automation)}:${r.id}`)) continue;
+          const known = details.get(r.id);
+          if (!known || known.status !== r.status || r.status === "running")
+            void loadRunDetail(r.id);
+        }
+        return true;
       }
 
       function renderRuns() {
-        const body = $("run-list") as HTMLElement;
-        if (runs.length === 0) {
-          body.innerHTML = emptyRowHTML(t("automations.empty.runs"), { cols: 7 });
-          return;
-        }
-        body.innerHTML = runs
-          .map((r) =>
-            tableRowHTML(
-              RUN_COLS,
-              {
-                id: r.id,
-                cls: "run-row",
-                expanded: openRuns.has(r.id),
-                detailHTML: openRuns.has(r.id) ? stepsHTML(r) : undefined,
-                cells: [
-                  {
-                    text: t("automations.runs.started_ago", { ago: ago(r.started_at) }),
-                    attrs: { title: fmtDate(r.started_at) },
-                  },
-                  triggerLabel(r.trigger),
-                  { html: runStatusBadge(r.status), sub: r.reason || undefined },
-                  Number(r.agent_runs) || 0,
-                  runDuration(r.started_at, r.finished_at),
-                  r.status === "running"
-                    ? {
-                        actions: [
-                          {
-                            label: t("common.buttons.cancel"),
-                            cls: "btn-cancel",
-                            attrs: { "data-run": r.id },
-                          },
-                        ],
-                      }
-                    : "",
-                ],
-              },
-              { expandable: true, stack: true },
-            ),
-          )
-          .join("");
-        body.querySelectorAll<HTMLElement>(".run-row").forEach((tr) => {
-          tr.addEventListener("click", (ev) => {
-            if ((ev.target as HTMLElement).closest(".btn-cancel")) return;
-            const id = tr.dataset.row!;
-            if (openRuns.has(id)) openRuns.delete(id);
-            else {
-              openRuns.add(id);
-              loadRunDetail(id);
-            }
-            renderRuns();
-          });
-        });
-        body.querySelectorAll<HTMLButtonElement>(".btn-cancel").forEach((btn) => {
-          btn.addEventListener("click", async (ev) => {
-            ev.stopPropagation();
-            const a = selected();
-            if (!a) return;
-            try {
-              await api.post(
-                `/automations/${encodeURIComponent(a.id)}/runs/${encodeURIComponent(btn.dataset.run!)}/cancel`,
-              );
-              toast(t("automations.toasts.run_canceled"), "ok");
-              loadRuns();
-            } catch (e) {
-              toast(t("automations.toasts.cancel_failed", { error: String(e) }), "err");
-            }
-          });
-        });
-      }
-
-      function stepsHTML(r: Run): string {
-        const parts: string[] = [];
-        if (r.error) parts.push(logHTML(r.error, "danger", "run-log"));
-        parts.push(payloadHTML(r));
-        if (!r.steps) {
-          parts.push(
-            `<ul class="steps"><li class="step"><span class="muted">${t("common.status.loading")}</span></li></ul>`,
+        const list = runs;
+        if (!list || !selectedID) return;
+        const entry = (r: Run) => {
+          const d = details.get(r.id);
+          return runEntry(
+            { ...r, steps: d?.steps, payload: d?.payload ?? r.payload },
+            detailErrors.get(r.id),
           );
-          return parts.join("");
-        }
-        if (r.steps.length === 0) {
-          parts.push(
-            `<ul class="steps"><li class="step"><span class="muted">${esc(t("automations.runs.no_steps"))}</span></li></ul>`,
-          );
-          return parts.join("");
-        }
-        parts.push(
-          `<ul class="steps">${r.steps
-            .map(
-              (s) => `<li class="step">
-                <span>${stepStatusBadge(s.status)}</span>
-                <span>
-                  <span class="step-id">${esc(s.step_id)} · ${esc(s.kind)}</span>
-                  ${s.error ? logHTML(s.error, "danger") : ""}
-                  ${stepOutputHTML(s)}
-                </span>
-              </li>`,
-            )
-            .join("")}</ul>`,
+        };
+        paint(
+          runHost,
+          logHTML({
+            key: runsKey(selectedID),
+            label: t("automations.tabs.runs"),
+            pages: logPages(list, entry),
+            emptyHTML: emptyRowHTML(t("automations.empty.runs"), { as: "div" }),
+          }),
         );
-        return parts.join("");
       }
 
-      function payloadHTML(r: Run): string {
-        const payload = parsePayload(r.payload);
-        if (!payload || Object.keys(payload).length === 0) return "";
-        const count = batchCount(payload);
-        const batched =
-          count > 1
-            ? `<div class="run-batch">${esc(t("automations.runs.batched", { count }))}</div>`
-            : "";
-        const data = disclosureHTML({
-          variant: "code",
-          summary: t("automations.runs.trigger_data"),
-          bodyHTML: logHTML(JSON.stringify(payload, null, 2)),
-        });
-        return `<div class="run-payload">${batched}${data}</div>`;
-      }
-
-      function stepOutputHTML(s: RunStep): string {
-        if (!s.output) return "";
-        const sum = stepSummary(s);
-        const text = sum
-          ? `<div class="step-summary">${
-              sum.href ? `<a href="${esc(sum.href)}">${esc(sum.text)}</a>` : esc(sum.text)
-            }</div>`
-          : "";
-        if (!isJSONOutput(s.output)) return text + logHTML(s.output);
-        const raw = disclosureHTML({
-          variant: "code",
-          summary: t("automations.runs.raw_output"),
-          bodyHTML: logHTML(s.output),
-          open: !sum,
-        });
-        return text + raw;
-      }
-
-      function logHTML(text: string, tone: CodeTone = "neutral", cls = "step-log"): string {
-        return codeBlockHTML({ text, multiline: true, maxHeight: "sm", tone, cls });
-      }
-
-      async function loadRunDetail(runID: string) {
-        const a = selected();
-        if (!a) return;
+      async function loadRunDetail(run: string) {
+        const list = runs;
+        if (!selectedID) return;
         try {
-          const full = await api.get<Run>(
-            `/automations/${encodeURIComponent(a.id)}/runs/${encodeURIComponent(runID)}`,
-          );
-          const i = runs.findIndex((r) => r.id === runID);
-          if (i >= 0) runs[i] = { ...full, steps: full.steps ?? [] };
-          renderRuns();
-        } catch {}
+          const full = await api.get<Run>(runPath(selectedID, run), { signal });
+          if (list !== runs) return;
+          details.set(run, { ...full, steps: full.steps ?? [] });
+          detailErrors.delete(run);
+          list?.update(run, (r) => ({ ...r, ...full, steps: undefined, payload: undefined }));
+        } catch (err) {
+          if (list !== runs || signal.aborted) return;
+          detailErrors.set(run, err);
+        }
+        renderRuns();
       }
 
-      // The daemon derives the name from the spec's `name:` line and save takes only the spec, so
-      // the header field edits that line.
+      async function cancelRun(run: string) {
+        if (!selectedID) return;
+        try {
+          await api.post(`${runPath(selectedID, run)}/cancel`);
+          toast(t("automations.toasts.run_canceled"), "ok");
+          void loadRuns();
+        } catch (e) {
+          toast(t("automations.toasts.cancel_failed", { error: String(e) }), "err");
+        }
+      }
+
+      runHost.addEventListener("click", (ev) => {
+        const el = ev.target as Element;
+        const cancel = el.closest<HTMLElement>("[data-run-cancel]");
+        if (cancel) return void cancelRun(cancel.dataset.runCancel!);
+        const entry = el.closest<HTMLElement>("[data-log-entry]");
+        if (!entry || !el.closest(".log-row, [data-load-retry]")) return;
+        const run = entry.dataset.logEntry!.slice(entry.dataset.logEntry!.lastIndexOf(":") + 1);
+        if (!details.has(run)) void loadRunDetail(run);
+      });
 
       const nameField = $("d-name") as HTMLInputElement;
       const nameLine = /^name:[ \t]*(.*)$/m;
@@ -795,8 +634,6 @@ import { runColumns } from "../lib/automation-editor";
         return raw;
       }
 
-      // Values outside the safe set (`: `, leading `#`, quotes) break a YAML plain scalar; emit
-      // them double-quoted.
       function yamlScalar(v: string): string {
         return /^[A-Za-z0-9][\w .()\/-]*$/.test(v) ? v : JSON.stringify(v);
       }
@@ -820,6 +657,7 @@ import { runColumns } from "../lib/automation-editor";
       async function validate(): Promise<boolean> {
         const out = $("validate-out")!;
         const spec = ($("spec-editor") as HTMLTextAreaElement).value;
+        const turn = nextCheck();
         try {
           const res = await api.post<{
             valid: boolean;
@@ -829,6 +667,7 @@ import { runColumns } from "../lib/automation-editor";
             next_runs?: string[];
             parsed?: ParsedSpec;
           }>("/automations/validate", { spec });
+          if (turn.stale()) return false;
           if (!$("guide")!.contains(document.activeElement)) {
             lockGuide(shouldLockGuide(Boolean(res.parsed?.trigger), spec, lastWritten));
           }
@@ -848,44 +687,57 @@ import { runColumns } from "../lib/automation-editor";
               (res.next_runs?.length
                 ? "\n" +
                   t("automations.validate.next_runs", {
-                    runs: res.next_runs.map((r) => fmtDateMinute(r)).join(" · "),
+                    runs: res.next_runs.map((r) => fmtDayClock(r)).join(" · "),
                   })
                 : ""),
           );
           return true;
         } catch (e) {
+          if (turn.stale()) return false;
           setInlineStatus(out, "danger", String(e));
           return false;
         }
       }
 
+      function putAutomation(updated: Automation) {
+        nextList();
+        const i = automations.findIndex((x) => x.id === updated.id);
+        if (i >= 0) automations[i] = updated;
+        else automations.unshift(updated);
+      }
+
       async function save() {
-        const spec = ($("spec-editor") as HTMLTextAreaElement).value;
+        const editor = $("spec-editor") as HTMLTextAreaElement;
+        const button = $("btn-save") as HTMLButtonElement;
+        const spec = editor.value;
         const a = selected();
+        const at = place;
+        button.disabled = true;
         try {
-          if (a) {
-            const updated = await api.put<Automation>(`/automations/${encodeURIComponent(a.id)}`, {
-              spec,
-            });
-            const i = automations.findIndex((x) => x.id === a.id);
-            if (i >= 0) automations[i] = updated;
-          } else {
-            const created = await api.post<Automation>("/automations", { spec });
-            automations.unshift(created);
-            selectedID = created.id;
-          }
-          editorDirty = false;
-          draft = false;
+          const saved = a
+            ? await api.put<Automation>(`/automations/${encodeURIComponent(a.id)}`, { spec })
+            : await api.post<Automation>("/automations", { spec });
+          putAutomation(saved);
           toast(t("automations.toasts.saved"), "ok");
-          renderList();
           renderStats();
+          if (at !== place) {
+            renderList();
+            return;
+          }
+          selectedID = saved.id;
+          editorDirty = editor.value !== spec;
+          draft = false;
+          renderList();
           renderDetail();
-          loadRuns();
-          validate();
+          if (a) void loadRuns();
+          else resetRuns();
+          void validate();
         } catch (e) {
           const msg = e instanceof ApiError ? e.message : String(e);
           setInlineStatus($("validate-out")!, "danger", msg);
           toast(t("automations.toasts.save_failed", { error: msg }), "err");
+        } finally {
+          button.disabled = false;
         }
       }
 
@@ -903,10 +755,8 @@ import { runColumns } from "../lib/automation-editor";
               : t("automations.toasts.run_started"),
             "ok",
           );
-          showTab("runs");
-          openRuns.add(run.id);
-          await loadRuns();
-          loadRunDetail(run.id);
+          setFoldOpen(`${runsKey(a.id)}:${run.id}`, true);
+          if (selectedID === a.id) showTab("runs");
         } catch (e) {
           toast(t("automations.toasts.run_failed", { error: String(e) }), "err");
         }
@@ -920,8 +770,7 @@ import { runColumns } from "../lib/automation-editor";
             `/automations/${encodeURIComponent(a.id)}/enabled`,
             { enabled: !a.enabled },
           );
-          const i = automations.findIndex((x) => x.id === a.id);
-          if (i >= 0) automations[i] = updated;
+          putAutomation(updated);
           renderList();
           renderStats();
           renderDetail();
@@ -942,6 +791,7 @@ import { runColumns } from "../lib/automation-editor";
         if (!ok) return;
         try {
           await api.del(`/automations/${encodeURIComponent(a.id)}`);
+          nextList();
           automations = automations.filter((x) => x.id !== a.id);
           selectedID = automations[0]?.id ?? null;
           editorDirty = false;
@@ -950,13 +800,12 @@ import { runColumns } from "../lib/automation-editor";
           renderList();
           renderStats();
           renderDetail();
-          if (selectedID) loadRuns();
+          resetRuns();
         } catch (e) {
           toast(t("automations.toasts.delete_failed", { error: String(e) }), "err");
         }
       }
 
-      // The poller sleeps on background tabs, so opening Runs fetches the history itself.
       const detailTabs = bindTabs($("detail-tabs"), {
         onChange: (id) => {
           if (id === "runs") loadRuns();
@@ -1091,18 +940,28 @@ import { runColumns } from "../lib/automation-editor";
             if (f.options) {
               const opts = [...f.options];
               if (v && !opts.some(([val]) => val === v)) opts.unshift([v, v]);
-              const html = opts
-                .map(
-                  ([val, text]) =>
-                    `<option value="${esc(val)}"${val === v ? " selected" : ""}>${esc(text)}</option>`,
-                )
-                .join("");
               return field(
-                `<select id="${id}" data-f="${f.key}"><option value="">${esc(t("automations.guide.choose"))}</option>${html}</select>`,
+                selectHTML({
+                  options: [["", t("automations.guide.choose")], ...opts].map(([value, label]) => ({
+                    value,
+                    label,
+                  })),
+                  value: v,
+                  attrs: { id, "data-f": f.key },
+                }),
               );
             }
             return field(
-              `<input id="${id}" data-f="${f.key}" value="${esc(v)}" placeholder="${esc(f.placeholder ?? "")}" spellcheck="false" autocomplete="off">`,
+              inputHTML({
+                attrs: {
+                  id,
+                  "data-f": f.key,
+                  value: v,
+                  placeholder: f.placeholder,
+                  spellcheck: "false",
+                  autocomplete: "off",
+                },
+              }),
             );
           })
           .join("");
@@ -1142,8 +1001,6 @@ import { runColumns } from "../lib/automation-editor";
         writeGuide();
       });
 
-      // Pickers insert at the last remembered cursor: the textarea has lost focus by the time a
-      // select changes.
       let cursor = { start: 0, end: 0 };
       const rememberCursor = () => {
         cursor = { start: editorEl.selectionStart, end: editorEl.selectionEnd };
@@ -1284,13 +1141,12 @@ import { runColumns } from "../lib/automation-editor";
           }),
         ).join("");
         ul.querySelectorAll<HTMLButtonElement>("button").forEach((btn) => {
-          btn.addEventListener("click", () => {
+          btn.addEventListener("click", async () => {
             const tpl = TEMPLATES[Number(btn.dataset.i)];
+            if (editorDirty && !(await confirmDiscard(t("automations.confirm.discard")))) return;
             selectedID = null;
             editorDirty = true;
             draft = true;
-            runs = [];
-            openRuns = new Set();
             ($("detail") as HTMLElement).hidden = false;
             showName(specName(tpl.spec));
             $("d-trigger")!.hidden = true;
@@ -1298,7 +1154,7 @@ import { runColumns } from "../lib/automation-editor";
             setText($("d-schedule"), "");
             draftActions(true);
             ($("spec-editor") as HTMLTextAreaElement).value = withTimezone(tpl.spec, browserTz());
-            renderRuns();
+            resetRuns();
             renderList();
             showTab("recipe");
             closeModal();
@@ -1332,12 +1188,15 @@ import { runColumns } from "../lib/automation-editor";
         revalidateSoon();
       });
 
-      async function refresh() {
+      async function refresh(): Promise<boolean> {
+        const turn = nextList();
         try {
           const res = await api.get<{
             automations: Automation[];
             events?: Record<string, string>;
-          }>("/automations");
+          }>("/automations", { signal: turn.signal });
+          if (turn.stale()) return true;
+          listState.ok();
           automations = res.automations || [];
           if (res.events && Object.keys(events).length === 0) {
             events = res.events;
@@ -1350,22 +1209,32 @@ import { runColumns } from "../lib/automation-editor";
             selectedID = automations[0].id;
             renderList();
             renderDetail();
-            loadRuns();
+            resetRuns();
             renderStats();
-            return;
+            return true;
           }
           renderList();
           renderStats();
           renderDetail();
+          return true;
         } catch (e) {
+          if (turn.stale()) return true;
           if (e instanceof ApiError && e.status === 503) {
             ($("split") as HTMLElement).hidden = true;
             ($("unavailable") as HTMLElement).hidden = false;
             ($("btn-new") as HTMLButtonElement).disabled = true;
-            return;
+            return true;
           }
+          listState.failed(e);
+          return false;
         }
       }
+
+      $("automation-list").addEventListener("click", (ev) => {
+        const row = (ev.target as Element).closest<HTMLElement>("button[data-id]");
+        if (row) void select(row.dataset.id!);
+      });
+      guardUnsaved(() => editorDirty, signal);
 
       renderTemplates();
       renderGuideFields();
@@ -1376,8 +1245,8 @@ import { runColumns } from "../lib/automation-editor";
         interval: 5000,
         firstDelay: 5000,
         fetch: async () => {
-          await refresh();
-          if (selectedID) await loadRuns();
+          const read = await refresh();
+          return (await loadRuns()) && read;
         },
         skipWhen: () => dirty.hasOpenModal(),
       });

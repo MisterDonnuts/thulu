@@ -231,6 +231,13 @@ describe("openPicker", () => {
         } as DOMRect;
       });
     const scrolled = vi.mocked(Element.prototype.scrollIntoView);
+    scrolled.mockClear();
+    openPicker(document.body.appendChild(document.createElement("button")), {
+      label: "Stage",
+      items: stages,
+      onSelect: vi.fn(),
+    }).close();
+    expect(scrolled).not.toHaveBeenCalled();
     const open = (pane: string, row: [number, number]) => {
       document.body.innerHTML = `<div id="pane" style="${pane}"><div class="nprop" id="row"><button id="a" type="button">Deps</button></div></div>`;
       rects.row = row;

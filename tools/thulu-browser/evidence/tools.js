@@ -11,6 +11,7 @@ import { Director } from "./director.js";
 import { LiveTake } from "./live.js";
 import { publishBundle, slug } from "./publish.js";
 import { compileSteps } from "./library.js";
+import { libraryFor } from "./flows.js";
 import { renderTake } from "./render.js";
 import { COLOR_SCHEMES, CPU_MAX, NETWORKS, withEmulation } from "../lib/throttle.js";
 import { DEFAULT_FAIL_ON, DEFAULT_TAGS, describeScan, scanA11y } from "../lib/a11y.js";
@@ -441,8 +442,7 @@ export async function typedText(args) {
   }
 }
 
-/** @param {{ requireSession: (id: string) => any, ownedSessions?: () => any[] }} deps */
-export function evidenceHandlers({ requireSession, ownedSessions = () => [] }) {
+export function evidenceHandlers({ requireSession, ownedSessions = () => [], filmWatcher = () => null }) {
   return {
     async evidence_start(a) {
       const s = requireSession(a.session_id);
@@ -451,6 +451,8 @@ export function evidenceHandlers({ requireSession, ownedSessions = () => [] }) {
       s.take = await LiveTake.start(s.page, { title: a.title, baseUrl: a.base_url, redactCss: a.redact_css,
         changesData: a.changes_data, profile: s.meta?.emulation ?? {}, ignoreErrors: s.meta?.ignore_errors ?? [],
         cutWaits: a.cut_waits !== false, onEvent: (name, data) => bus.emit(name, data) });
+      const env = await getRecording().then((r) => r?.environment, () => null);
+      if (env) s.take.allowHosts(env.allowed_hosts ?? []);
       return text(t("text.recording_started", { title: a.title, url: s.take.baseUrl }) +
         (a.cut_waits === false ? t("text.recording_waits_filmed") : ""));
     },
@@ -556,10 +558,12 @@ export function evidenceHandlers({ requireSession, ownedSessions = () => [] }) {
     async evidence_render(a) {
       if (!a.take && !a.take_id) throw new Error(t("errors.take_or_id"));
       const take = parseTake(withWaits(withEmulation(parseTake(a.take ?? takes.require(a.take_id, "take")), a), a.cut_waits));
+      const watcher = filmWatcher();
       const bundle = await renderTake(take, {
-        library: parseLibrary(a.library ?? {}), secrets: a.secrets, baseUrl: a.base_url,
+        library: await libraryFor(take, a.library, a.task_id), secrets: a.secrets, baseUrl: a.base_url,
         compareBaseUrl: a.compare_base_url, labels: a.labels, pace: a.pace, allowSideEffects: a.allow_side_effects,
-      });
+        ...(watcher ? { watcher } : {}),
+      }).finally(() => watcher?.close());
       return keepRender(bundle, a.task_id, takes.put(take));
     },
 
@@ -570,10 +574,8 @@ export function evidenceHandlers({ requireSession, ownedSessions = () => [] }) {
 
     async evidence_save_case(a) {
       const take = takeToSave(a);
-      // The batch runner (job.js) replays with an empty library: flows or @targets would always
-      // fail there.
-      const steps = compileSteps(take.steps, parseLibrary({}));
       const rec = await inRecording(() => getRecording());
+      const steps = compileSteps(take.steps, parseLibrary({ flows: rec.library?.flows ?? {} }));
       const featureName = String(a.feature ?? "").trim();
       const saved = await inRecording(() => saveRecordingTake(take, featureName ? { featureName } : {}));
       const key = saved?.case?.key || rec.case?.key || "";
@@ -620,7 +622,7 @@ export async function recordAction(s, kind, args) {
   switch (kind) {
     case "goto": step = { kind, label, url: args.url }; break;
     case "click":
-    case "hover": step = { kind, label, target }; break;
+    case "hover": step = { kind, label, target, ...(kind === "click" && args.recovers ? { recovers: true } : {}), ...(kind === "click" && args.dialog ? { dialog: args.dialog } : {}) }; break;
     case "select": step = { kind, label, target, value: args.value }; break;
     case "type":
       if (args.secret) {
@@ -630,10 +632,16 @@ export async function recordAction(s, kind, args) {
       }
       else step = args.clear_first === false ? { kind: "type", label, target, value: args.text } : { kind: "fill", label, target, value: args.text };
       break;
-    case "press": step = { kind, label, key: args.key }; break;
+    case "press": step = { kind, label, key: args.key, ...(args.selector ? { target: await take.target({ selector: args.selector }) } : {}), ...(args.dialog ? { dialog: args.dialog } : {}) }; break;
     case "scroll": step = { kind, label, direction: args.direction, amount: args.amount }; break;
     case "beat": step = { kind, label, ms: Math.min(Math.max(Number(args.ms) || 1000, 0), 10_000) }; break;
     default: throw new Error(t("errors.cannot_record", { kind }));
+  }
+  // No alternates for a secret: a stand-in selector could type it into the wrong field.
+  if (step.target && take.alternates && !step.secret) {
+    const { alt, who, shows } = await take.alternates(step.target);
+    if (alt.length) Object.assign(step, { alt, who });
+    if (shows && kind === "click") step.shows = shows;
   }
   const parsed = stepSchema.parse(step);
   await take.perform(parsed, args.secret ? args.text : undefined);

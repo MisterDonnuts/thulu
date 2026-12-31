@@ -10,6 +10,8 @@
     "library": "Library",
     "collections": "Collections",
     "review": "To review",
+    "flows": "Flows",
+    "map": "Map",
     "runs": "Runs",
     "envs": "Environments and accounts"
   },

@@ -31,8 +31,6 @@ var DefaultWait = WaitPolicy{
 	PingTimeout: 5 * time.Second,
 }
 
-// The pod's NetworkPolicy can land after the container starts, so the first connects may be
-// refused.
 func WaitReady(ctx context.Context, p Pinger, pol WaitPolicy) error {
 	deadline := time.Now().Add(pol.Budget)
 	delay := pol.Initial

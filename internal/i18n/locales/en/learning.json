@@ -1,0 +1,25 @@
+{
+  "errors": {
+    "budget": "the monthly budget goes from 0 to {max} dollars",
+    "create_tables": "create the learning tables",
+    "curator_answer": "the curator's answer is not the JSON it was asked for",
+    "mark_invalid": "a mark needs a kind (procedure, fact or pitfall), a summary, why it is useful and a scope (project or general)",
+    "mark_limit": "this run already marked as many lessons as the workspace allows",
+    "max_marks": "the marks per run go from 0 to {max}",
+    "not_found": "no such proposal",
+    "not_pending": "someone already decided this proposal",
+    "stale": "the text this proposal changes was edited after it was written: reject it, or edit the knowledge by hand",
+    "trigger_score": "the trigger score goes from 1 to {max}"
+  },
+  "log": {
+    "auto_apply": "apply proposal {proposal} by itself",
+    "claim": "take the next learning review",
+    "consolidate": "consolidate the learned skills of workspace {workspace}",
+    "expire": "expire the proposals nobody decided",
+    "finish": "record the end of learning review {review}",
+    "record_run": "record the stats of run {session}",
+    "rejected_lookup": "check whether a proposal of learning review {review} was rejected before",
+    "requeue": "put the waiting learning reviews back in line",
+    "review_failed": "learning review of task {task}"
+  }
+}

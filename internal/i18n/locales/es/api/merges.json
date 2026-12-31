@@ -5,6 +5,8 @@
     "out_of_order": "se integró {url} ({sha}) con la tarea todavía en {stage}, antes de cualquier etapa que abre el PR; queda donde está",
     "deferred": "se integró {url} ({sha}) mientras un agente trabajaba en la tarea; pasa a {stage} cuando termine la corrida",
     "other_branch": "{url} se integró en {base}, no en {default}: no quedó registrado para el release",
+    "not_in_default": "El cambio quedó en {base}. {default}, la rama por defecto del proyecto, no lo tiene: si también tiene que llegar ahí, abrí otra tarea o un PR.",
+    "base_retired": "{branch}, la rama de la que partió esta tarea en {project}, ya se mergeó o se borró. La tarea sigue ahora sobre {default}.",
     "other_head": "{url} se integró desde {head}, no desde la rama de la tarea {branch}: no quedó registrado y la tarea sigue donde está",
     "closed_unmerged": "{by} cerró {url} sin integrarlo"
   },

@@ -1,5 +1,3 @@
-// cardHTML() must write the same markup as Card.astro.
-
 import { attrsHTML, esc, type Attrs } from "./dom";
 
 export type CardReveal = "always" | "hover";
@@ -14,6 +12,7 @@ export interface CardLook {
   dashed?: boolean;
   off?: boolean;
   target?: boolean;
+  waiting?: boolean;
   cls?: string;
 }
 
@@ -30,6 +29,7 @@ export function cardClasses(look: CardLook = {}): string {
     dashed = false,
     off = false,
     target = false,
+    waiting = false,
     cls,
   } = look;
   check(REVEALS, reveal, "reveal");
@@ -40,6 +40,7 @@ export function cardClasses(look: CardLook = {}): string {
     dashed && "card-dashed",
     off && "card-off",
     target && CARD_TARGET,
+    waiting && "card-waiting",
     cls,
   ]
     .filter(Boolean)
@@ -82,6 +83,7 @@ export function cardHTML(o: CardOptions): string {
       dashed: o.dashed,
       off: o.off,
       target: o.target,
+      waiting: o.waiting,
       cls: o.cls,
     }),
   };

@@ -7,8 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// The store does not remove these files: it cannot know which roots a stored path is trusted under,
-// so callers must check.
 type RunFiles struct {
 	LogsFile  string
 	OutputDir string
@@ -16,7 +14,6 @@ type RunFiles struct {
 
 func (s *Store) DeleteByTask(ctx context.Context, taskID string) ([]RunFiles, error) {
 	if taskID == "" {
-		// '' would match every unattributed session.
 		return nil, nil
 	}
 	return s.deleteSessionsWhere(ctx, `task_id = ?`, taskID)
@@ -24,7 +21,6 @@ func (s *Store) DeleteByTask(ctx context.Context, taskID string) ([]RunFiles, er
 
 func (s *Store) DeleteByWorkspace(ctx context.Context, workspaceID string) ([]RunFiles, error) {
 	if workspaceID == "" {
-		// '' would match every unattributed row.
 		return nil, nil
 	}
 	files, err := s.deleteSessionsWhere(ctx, `workspace_id = ?`, workspaceID)
@@ -37,7 +33,6 @@ func (s *Store) DeleteByWorkspace(ctx context.Context, workspaceID string) ([]Ru
 	return files, nil
 }
 
-// where is interpolated into SQL: pass only fixed clauses from this file.
 func (s *Store) deleteSessionsWhere(ctx context.Context, where string, arg any) ([]RunFiles, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

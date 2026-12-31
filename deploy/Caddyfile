@@ -1,6 +1,3 @@
-# {$OCTOPUS_DOMAIN} is replaced from the environment when Caddy parses this
-# file. The bare {OCTOPUS_DOMAIN} form is a request-time placeholder, which
-# Caddy cannot use as a site address or get a certificate for.
 {$OCTOPUS_DOMAIN} {
     tls {
         protocols tls1.2 tls1.3
@@ -14,9 +11,6 @@
         -Server
     }
 
-    # Paths only agents and MCP servers use. They reach the daemon at
-    # http://octopus:8585 on the compose network, never through this proxy, so the
-    # internet gets a 404 for them.
     @agentOnly path /llm-gateway /llm-gateway/* /internal/* /git/* /sandbox/sse /sandbox/messages /run/bundle
     handle @agentOnly {
         respond 404
@@ -31,8 +25,6 @@
         }
     }
 
-    # No edge rate limit: the stock caddy image lacks the rate_limit module. The
-    # daemon rate-limits per client IP itself (OCTOPUS_RATE_LIMIT_RPS / _BURST).
 
     log {
         output stdout

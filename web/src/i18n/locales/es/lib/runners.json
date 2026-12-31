@@ -23,6 +23,7 @@
     "not_reported": "Todavía no reportó sus carpetas: arrancalo con thulu runner run.",
     "revoke": "Revocar",
     "no_projects": "sin proyectos",
+    "account": "Cuenta de {engine}: {who}",
     "local_tools_thulu": "Herramientas locales: sólo los MCP de Thulu.",
     "local_tools_selected": "Herramientas locales: los MCP de Thulu más {mcp}.",
     "local_tools_selected_none": "Herramientas locales: selected, todavía sin nada seleccionado.",

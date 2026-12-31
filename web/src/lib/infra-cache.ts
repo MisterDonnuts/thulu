@@ -1,5 +1,3 @@
-// Shapes mirror GET /infra/cache in internal/sandbox/cache_report.go; change both together.
-
 import { locale, t } from "../i18n";
 import { fmtBytes, fmtPercent, workspaceLabel } from "./infra";
 import { formatSeconds } from "./time";

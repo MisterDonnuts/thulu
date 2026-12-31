@@ -2,9 +2,6 @@ package agentstore
 
 import "github.com/MisterDonnuts/thulu/internal/migrate"
 
-// Renames pre-1.0 references (argus-<x> servers, argus.* labels, .argus) to thulu; only the five
-// servers Thulu ships, so an operator's own server keeps its name. Every statement checks its table
-// exists (other stores may migrate later) and only replaces old spellings, so a rerun is a no-op.
 const renameMigrationSQL = `
 SET LOCAL statement_timeout = '15min';
 

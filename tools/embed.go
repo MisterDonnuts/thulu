@@ -1,7 +1,3 @@
-// Package tools embeds the tool.yaml and skill.md of each MCP server shipped with Thulu.
-//
-// The patterns name each file: a directory pattern would sweep in node_modules/, and a glob over
-// */tool.yaml would ship any scratch server. embed_test.go checks every server is listed.
 package tools
 
 import (
@@ -23,6 +19,5 @@ func Native() fs.FS { return native }
 //go:embed thulu-github/github-proxy.json
 var githubProxy []byte
 
-// GithubProxyManifest is thulu-github's call table, the only calls the daemon's GitHub proxy
-// forwards.
+// GithubProxyManifest lists the only calls the GitHub proxy forwards.
 func GithubProxyManifest() []byte { return githubProxy }

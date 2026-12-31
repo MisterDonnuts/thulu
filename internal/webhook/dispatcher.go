@@ -33,9 +33,6 @@ type Dispatcher struct {
 	batch  int
 }
 
-// Endpoint URLs are admin-typed and delivered from inside the deployment, so netguard refuses
-// loopback, private and metadata addresses unless OCTOPUS_EGRESS_ALLOW_PRIVATE_CIDRS lists the
-// range.
 func NewDispatcher(ctx context.Context, store *Store) *Dispatcher {
 	d := &Dispatcher{
 		store:  store,
@@ -219,8 +216,6 @@ func (d *Dispatcher) deliverOnce(ctx context.Context, ep *Endpoint, body []byte,
 	return resp.StatusCode, ""
 }
 
-// WithoutCancel: the event must be persisted even after the originating request is gone; the
-// timeout bounds a stuck write.
 func EmitBackground(ctx context.Context, d *Dispatcher, workspaceID string, event EventType, data any) {
 	if d == nil {
 		return
@@ -259,8 +254,6 @@ func deliveryFailure(endpointURL string, err error) string {
 	case errors.Is(err, netguard.ErrUnresolved), errors.As(err, &dnsErr) && dnsErr.IsNotFound:
 		return i18n.Text("webhook.delivery.no_such_host", "host", host)
 	case errors.As(err, &dnsErr):
-		// Must precede the timeout and unreachable cases, which would otherwise blame the endpoint
-		// for the daemon's own DNS.
 		return i18n.Text("webhook.delivery.dns_failed", "host", host)
 	case errors.Is(err, syscall.ECONNREFUSED):
 		return i18n.Text("webhook.delivery.refused", "host", host)

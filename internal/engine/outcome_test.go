@@ -76,12 +76,14 @@ func TestPriceFor(t *testing.T) {
 
 func TestPricesKeepsClaudeList(t *testing.T) {
 	want := map[string][4]float64{
-		"claude-opus-4-7":           {15.0, 75.0, 1.50, 18.75},
+		"claude-opus-5-6":           {4.0, 20.0, 0.20, 5.0},
+		"claude-opus-4-7":           {5.0, 25.0, 0.50, 6.25},
+		"claude-sonnet-5-6":         {2.0, 10.0, 0.10, 2.50},
 		"claude-sonnet-4-6":         {3.0, 15.0, 0.30, 3.75},
 		"claude-haiku-4-5-20251001": {1.0, 5.0, 0.10, 1.25},
-		"opus":                      {15.0, 75.0, 1.50, 18.75},
-		"sonnet":                    {3.0, 15.0, 0.30, 3.75},
-		"haiku":                     {1.0, 5.0, 0.10, 1.25},
+		"opus":                      {4.0, 20.0, 0.20, 5.0},
+		"sonnet":                    {2.0, 10.0, 0.10, 2.50},
+		"haiku":                     {0.10, 0.50, 0.01, 0.125},
 	}
 	got := map[string][4]float64{}
 	for _, p := range engine.Prices() {

@@ -45,8 +45,6 @@ func (rw *responseWriter) Write(b []byte) (int, error) {
 	return n, err
 }
 
-// SSE handlers assert w.(http.Flusher); the embedded interface does not lift Flush onto the
-// wrapper.
 func (rw *responseWriter) Flush() {
 	if f, ok := rw.ResponseWriter.(http.Flusher); ok {
 		f.Flush()
@@ -91,7 +89,6 @@ func Logger(next http.Handler) http.Handler {
 		reqID := w.Header().Get("X-Request-ID")
 		ip := ClientIP(r)
 
-		// A token pasted into a URL path must not survive into the request log.
 		path := MaskSecrets(r.URL.Path)
 
 		if jsonLogs {

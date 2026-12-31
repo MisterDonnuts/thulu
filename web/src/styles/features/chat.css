@@ -1,0 +1,171 @@
+.cx-pane,
+.cx-inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+.cx-inner {
+  width: 100%;
+}
+.cx-pane[data-size="page"] > .cx-inner {
+  max-width: 780px;
+  margin-inline: auto;
+}
+.cx-ctx,
+.cx-composer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.cx-ctx:empty,
+.cx-composer-chips:empty {
+  display: none;
+}
+.cx-convbar {
+  --pane-bar-pad: var(--s-5);
+  flex: none;
+}
+
+.cx-feed {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: var(--s-5);
+  min-height: 0;
+  overflow-y: auto;
+}
+.cx-feed[data-paging] {
+  overflow-anchor: none;
+}
+.cx-feed > * {
+  flex: none;
+  margin-inline: var(--s-5);
+}
+.cx-feed > :first-child {
+  margin-top: var(--s-5);
+}
+.cx-feed > :last-child {
+  margin-bottom: var(--s-4);
+}
+.cx-feed > .cx-older {
+  align-self: center;
+}
+
+.cx-turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.cx-who {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.cx-steps-line,
+.cx-sub-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.cx-sub-head {
+  flex-wrap: wrap;
+}
+.cx-steps-body {
+  max-height: 300px;
+  overflow-y: auto;
+}
+.cx-steps-body > :is(.cx-say, .cx-sub, .cx-turn) {
+  margin: var(--s-1) var(--s-2);
+}
+.cx-answer:empty,
+.cx-steps-body:empty,
+.cx-sub-steps:empty {
+  display: none;
+}
+.cx-fx {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+.cx-fx-row,
+.cx-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+}
+.cx-fx-row:not([data-error], :has(.tag ~ .tag)) {
+  flex-wrap: nowrap;
+}
+.cx-fx-row:not([data-error]) > span:not(.tag) {
+  flex: none;
+}
+.cx-foot-acts {
+  display: inline-flex;
+  margin-inline-start: auto;
+}
+.cx-turn-loading > :is(.cx-steps, .cx-answer),
+.cx-turn:has(> .cx-working) > .cx-loading {
+  display: none;
+}
+.cx-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.cx-asks,
+.cx-asks-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.cx-ask {
+  min-width: 0;
+}
+.cx-ask-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.cx-ask-why,
+.cx-ask-acts {
+  margin-top: var(--s-2);
+}
+
+.cx-feed > .cx-empty {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  justify-content: center;
+  gap: var(--s-5);
+}
+.cx-banner {
+  flex: none;
+  margin: 0 var(--s-5) var(--s-3);
+}
+
+.cx-composer {
+  flex: none;
+  margin: var(--s-3) var(--s-5) var(--s-5);
+}
+.cx-hints {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 0 100%;
+  order: 1;
+  gap: var(--s-1) var(--s-3);
+}
+.cx-queue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin-inline-start: auto;
+}
+.cx-pick-name {
+  max-width: 180px;
+}

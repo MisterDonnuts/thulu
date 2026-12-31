@@ -105,8 +105,6 @@ func TestPVCCloneScrubsOriginCredential(t *testing.T) {
 	}
 }
 
-// A new pod's first clone can be refused until kube-router programs its NetworkPolicy; the clone
-// must retry.
 func TestCloneCommandRetriesUntilTheRemoteAnswers(t *testing.T) {
 	requireGit(t)
 	remote := testgit.BareRepo(t)

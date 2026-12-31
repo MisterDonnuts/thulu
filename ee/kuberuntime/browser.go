@@ -16,8 +16,6 @@ import (
 
 const browserContainerName = "thulu-browser"
 
-// Must match USER 1000:1000 in tools/thulu-browser/Dockerfile; pinned so RunAsNonRoot admission can
-// verify it.
 const browserUser = int64(1000)
 
 const (
@@ -26,8 +24,6 @@ const (
 	browserShmVolume    = "browser-shm"
 )
 
-// The runtime's 64Mi /dev/shm default crashes Chromium tabs on real pages; the tmpfs counts against
-// the memory limit.
 var browserShmSize = resource.MustParse("1Gi")
 
 var browserScratchSize = resource.MustParse("1Gi")
@@ -45,8 +41,6 @@ func browserResources(cfg browserrun.Config) corev1.ResourceRequirements {
 	}
 }
 
-// A browser over the tenant LimitRange max would make every agent pod granted the browser fail
-// admission.
 func (iso *TenantIsolation) validateBrowser(cfg browserrun.Config) error {
 	if iso.Quota.Disabled {
 		return nil
@@ -70,9 +64,6 @@ func (iso *TenantIsolation) validateBrowser(cfg browserrun.Config) error {
 	return nil
 }
 
-// Native sidecar (initContainer, restartPolicy Always) so the pod ends with the
-// agent and the run's exit code stays the agent's. mcpTools pins granted tools
-// server-side, where the agent cannot widen them.
 func (r *Runtime) browserSidecar(secretName, mcpTools string) (corev1.Container, []corev1.Volume) {
 	cfg := r.cfg.Browser
 	always := corev1.ContainerRestartPolicyAlways
@@ -104,7 +95,6 @@ func (r *Runtime) browserSidecar(secretName, mcpTools string) (corev1.Container,
 		{Name: browserShmVolume, MountPath: "/dev/shm"},
 	}
 	if r.CABundleConfigured() {
-		// The CA volume itself is added by buildPod for the agent.
 		mounts = append(mounts, caVolumeMount())
 		env = append(env, corev1.EnvVar{Name: "NODE_EXTRA_CA_CERTS", Value: catrust.ContainerPath})
 	}
@@ -131,8 +121,6 @@ func (r *Runtime) browserSidecar(secretName, mcpTools string) (corev1.Container,
 	}, volumes
 }
 
-// Full restricted profile: this container runs code the agent sends. Chromium
-// needs --no-sandbox under it, so the boundary is the pod's RuntimeClass.
 func browserSecurityContext() *corev1.SecurityContext {
 	nonRoot, readOnly, noEscalation := true, true, false
 	uid := browserUser

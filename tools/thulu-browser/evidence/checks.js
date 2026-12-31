@@ -1,4 +1,3 @@
-// SPAs answer the network before they repaint, so measured checks poll until match or timeout.
 
 import { t } from "../i18n.js";
 import { formatMetric, metricValue, perfFor } from "../lib/perf.js";
@@ -30,8 +29,6 @@ export function defaultMatch(check) {
   return check === "url" ? "contains" : "equals";
 }
 
-// A perf check reads once and does not poll: LCP and CLS only grow, so waiting until it passes
-// would bias the result. No data (INP without interaction, LCP without an entry) fails.
 async function judgePerf(page, step, { perf, lastAction } = {}) {
   const source = step.metric === "response"
     ? { action: lastAction?.() ?? null }
@@ -42,10 +39,6 @@ async function judgePerf(page, step, { perf, lastAction } = {}) {
   return { ...out, observed: formatMetric(step.metric, value, { bound }), pass: value <= Number(step.expected) };
 }
 
-/**
- * @param {import('playwright').Page} page
- * @param {{ perf?: import('../lib/perf.js').PagePerf, lastAction?: () => object | null }} [ctx]
- */
 export async function judge(page, step, ctx = {}) {
   const mode = step.match || defaultMatch(step.check);
   if (!step.check) {

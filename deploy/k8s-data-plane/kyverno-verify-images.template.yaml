@@ -1,6 +1,3 @@
-# Signing side is .github/workflows/octopus-release.yml; SIGNING_SUBJECT must match it.
-# Kyverno must reach the registry, REKOR_URL and tuf-repo-cdn.sigstore.dev, or failurePolicy: Fail
-# denies every image.
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
@@ -36,8 +33,6 @@ spec:
                     issuer: "https://token.actions.githubusercontent.com"
                     rekor:
                       url: "${REKOR_URL}"
-                # Same key as deploy/octopus-release.pub (checked by `thulu update`); rotate both
-                # together. Air-gapped clusters depend on this entry.
                 - keys:
                     publicKeys: |-
                       -----BEGIN PUBLIC KEY-----

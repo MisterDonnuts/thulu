@@ -1,10 +1,9 @@
-// avatarHTML() must write the same markup as Avatar.astro.
-
 import { t } from "../../i18n";
 import { relTime } from "../activity";
 import { fmtDate } from "../time";
 import { attrsHTML, esc, type Attrs } from "./dom";
 import { icoSvg } from "./icon";
+import { isHexColor } from "./tag";
 
 export type AvatarKind = "person" | "agent" | "system";
 
@@ -43,11 +42,12 @@ export interface AvatarLook {
   shape?: AvatarShape;
   pending?: boolean;
   hue?: number;
+  color?: string;
   cls?: string;
 }
 
 export function avatarClasses(look: AvatarLook = {}): string {
-  const { kind = "person", size = "sm", shape = "round", pending = false, hue, cls } = look;
+  const { kind = "person", size = "sm", shape = "round", pending = false, hue, color, cls } = look;
   if (!SIZES.has(size)) throw new Error(`avatar: no size "${size}"`); // i18n-ignore a programming error
   if (!SHAPES.has(shape)) throw new Error(`avatar: no shape "${shape}"`); // i18n-ignore a programming error
   return [
@@ -57,10 +57,15 @@ export function avatarClasses(look: AvatarLook = {}): string {
     kind !== "person" && `avatar-${kind}`,
     pending && "avatar-pending",
     hue !== undefined && hue > 0 && hue < AVATAR_HUES && `avatar-hue-${hue}`,
+    isHexColor(color) && "avatar-tint",
     cls,
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+export function avatarColorStyle(color: string | undefined): string | undefined {
+  return isHexColor(color) ? `--avatar-color:${color}` : undefined;
 }
 
 export interface AvatarContent {
@@ -95,7 +100,12 @@ export function avatarStatusClasses(pulse?: boolean): string {
 }
 
 export function avatarHTML(opts: AvatarOptions = {}): string {
-  const attrs = { class: avatarClasses(opts), ...avatarA11y(opts.label), ...opts.attrs };
+  const attrs: Attrs = {
+    class: avatarClasses(opts),
+    style: avatarColorStyle(opts.color),
+    ...avatarA11y(opts.label),
+    ...opts.attrs,
+  };
   const mark = avatarMark(opts);
   const inner = "icon" in mark ? icoSvg(mark.icon, { size: "sm" }) : esc(mark.text);
   const dot = opts.status

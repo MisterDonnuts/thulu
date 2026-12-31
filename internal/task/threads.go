@@ -101,7 +101,6 @@ func (th Thread) Since(agent string) []Comment {
 
 func (c *Comment) Speaker() string { return c.SpeakerIn(i18n.DaemonLocale()) }
 
-// Source comes from the credential that posted the comment, so an agent cannot read as a person.
 func (c *Comment) SpeakerIn(locale string) string {
 	if c.Source == SourceAgent {
 		return i18n.T(locale, "task.labels.agent_speaker", "name", c.Author)

@@ -3,9 +3,6 @@
     "drawer": "Agent chat",
     "unread": "Unread messages"
   },
-  "buttons": {
-    "back_to_chats": "Back to chats"
-  },
   "new": {
     "title": "New chat",
     "option_lacks_prompt": "{agent} (no chat prompt)",
@@ -46,6 +43,19 @@
   },
   "actions": {
     "asks_confirmation": "@{agent} asks for confirmation",
+    "asks_many": {
+      "one": "@{agent} asks for confirmation",
+      "other": "@{agent} asks for {count} confirmations"
+    },
+    "confirmed_many": {
+      "one": "{count} confirmed",
+      "other": "{count} confirmed"
+    },
+    "canceled_many": {
+      "one": "{count} canceled",
+      "other": "{count} canceled"
+    },
+    "group": "Requests for confirmation",
     "confirm": "Confirm",
     "confirmed_by": "Confirmed by {person}",
     "confirmed_by_you": "Confirmed by you",
@@ -55,7 +65,8 @@
     "canceled_expired": "Canceled: the delegation ended",
     "canceled_by_you": "Canceled by you",
     "forbidden": "Could not: your role does not allow this.",
-    "forbidden_task": "Your role does not allow deleting this task (it takes admin)."
+    "forbidden_task": "Your role does not allow deleting this task (it takes admin).",
+    "confirmed_auto": "Confirmed automatically"
   },
   "confirm": {
     "reset_title": "Reset the conversation?",
@@ -100,7 +111,13 @@
     "busy_reset": "The agent is replying — wait for it to finish.",
     "offline_archive": "Daemon offline: could not archive.",
     "no_prompt_link": "Add the chat prompt",
-    "no_prompt": "{agent} has no prompt for the Chat stage: until you add one, every message fails."
+    "no_prompt": "{agent} has no prompt for the Chat stage: until you add one, every message fails.",
+    "load": "Could not load the conversation",
+    "approvals": "Could not read this chat's approvals: one may be waiting for you.",
+    "open": "Could not open the chat",
+    "gone": "That chat was deleted or archived",
+    "rename": "Could not rename the chat",
+    "delete": "Could not delete the chat"
   },
   "archived": {
     "show": "Show archived",
@@ -213,7 +230,6 @@
     "toast": "Opening a new chat with {agent} and passing it a summary of this one."
   },
   "head": {
-    "close": "Close",
     "expand": "Expand",
     "shrink": "Back to panel"
   },
@@ -329,5 +345,19 @@
     "queued": "Queued",
     "sending": "Sending",
     "unqueue": "Remove from queue"
+  },
+  "assistant": {
+    "marker": "Assistant",
+    "marker_topic": "Assistant · {topic}",
+    "topic_log": "log",
+    "marker_hint": "The workspace assistant always acts for you. Deleting anything waits for your Confirm here."
+  },
+  "older": {
+    "load": "Show earlier messages",
+    "loading": "Loading…"
+  },
+  "unsent": {
+    "title": "Your message was not sent",
+    "discard": "Discard message"
   }
 }

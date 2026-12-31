@@ -1,0 +1,38 @@
+{
+  "starts_on": "starts on {path}",
+  "opens_its_page": "opens its own page",
+  "used_by_none": "No library case calls it yet.",
+  "used_by": {
+    "one": "Called by 1 case:",
+    "other": "Called by {count} cases:"
+  },
+  "approve": "Share it",
+  "discard": "Discard",
+  "person_decides": "A person decides",
+  "params": "parameters: {params}",
+  "seen_in": {
+    "one": "repeated in 1 case",
+    "other": "repeated in {count} cases"
+  },
+  "see_versions": "See versions",
+  "versions_of": "Versions of {name}",
+  "version": "version {version}",
+  "steps": {
+    "one": "1 step",
+    "other": "{count} steps"
+  },
+  "shared": "Shared",
+  "induce": "Find repeated steps",
+  "proposed_title": "Proposed flows",
+  "proposed_aside": "Steps several library cases repeat. Sharing one lets a case call it by name, so a fix reaches every case that calls it.",
+  "active_title": "Shared flows",
+  "active_aside": "Each edit makes a new version and reaches every case that calls the flow.",
+  "none": "No shared flows yet. Once two library cases repeat the same steps, they show up here as a proposal.",
+  "induced": {
+    "one": "1 flow proposed",
+    "other": "{count} flows proposed"
+  },
+  "induce_done": "Library checked",
+  "approved": "Flow shared",
+  "discarded": "Flow discarded"
+}

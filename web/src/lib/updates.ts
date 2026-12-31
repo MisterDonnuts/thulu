@@ -7,11 +7,14 @@ import {
   calloutHTML,
   codeBlockHTML,
   esc,
+  noteHTML,
+  panelHTML,
   tableRowHTML,
   type BadgeTone,
   type TableColumn,
   type TableLook,
 } from "./ui";
+import type { LogEntry } from "./ui/log";
 
 export interface UpdateAdvisory {
   id: string;
@@ -168,12 +171,22 @@ function safeHref(u: string): string {
 }
 
 export function releaseHTML(r: UpdateRelease, current: string): string {
-  const head = `<div class="upd-rel-head"><strong class="mono">${esc(r.version)}</strong> ${badgeHTML(r.channel, "muted")}${
-    r.published_at
-      ? ` <span class="muted">${esc(t("lib.updates.release.published", { date: fmtDate(r.published_at) }))}</span>`
-      : ""
-  }</div>`;
-  const notes = r.notes?.trim() ? `<div class="upd-notes">${md(r.notes)}</div>` : "";
+  const notes = r.notes?.trim()
+    ? noteHTML({ tag: "div", tone: "neutral", cls: "upd-notes", html: md(r.notes) })
+    : "";
+  const release = (bodyHTML: string) =>
+    panelHTML({
+      size: "sm",
+      tag: "div",
+      cls: "upd-rel",
+      as: "h3",
+      titleHTML: `<span class="mono">${esc(r.version)}</span>`,
+      statusHTML: badgeHTML(r.channel, "muted"),
+      aside: r.published_at
+        ? t("lib.updates.release.published", { date: fmtDate(r.published_at) })
+        : undefined,
+      bodyHTML,
+    });
 
   if (r.unverified) {
     const warn = calloutHTML({
@@ -182,7 +195,7 @@ export function releaseHTML(r: UpdateRelease, current: string): string {
       body: r.unverified,
       attrs: { role: "note" },
     });
-    return `<div class="upd-rel">${head}${warn}${notes}${commandHTML(r.command)}</div>`;
+    return release(`${warn}${notes}${commandHTML(r.command)}`);
   }
 
   const facts: string[] = [];
@@ -231,7 +244,9 @@ export function releaseHTML(r: UpdateRelease, current: string): string {
     ? ` <a href="${esc(safeHref(r.notes_url))}" target="_blank" rel="noopener">${esc(t("lib.updates.release.full_notes"))}</a>`
     : "";
 
-  return `<div class="upd-rel">${head}<p class="muted">${facts.join(" ")}${link}</p>${blockers}${steps}${notes}${commandHTML(r.command)}<div class="upd-rel-actions">${packageButtons(r.version)}</div></div>`;
+  return release(
+    `<p class="muted">${facts.join(" ")}${link}</p>${blockers}${steps}${notes}${commandHTML(r.command)}<div class="upd-rel-actions">${packageButtons(r.version)}</div>`,
+  );
 }
 
 function versionNoteHTML(row: KeptVersion): string {
@@ -248,7 +263,6 @@ function versionNoteHTML(row: KeptVersion): string {
 
 export const UPDATES_TABLE: TableLook = { top: true, stack: true };
 
-// settings.astro styles this class to take a stacked card's whole width.
 const WIDE_CELL = "upd-wide";
 
 export function versionsColumns(): TableColumn[] {
@@ -285,7 +299,6 @@ const HISTORY_KIND: Record<string, string> = {
   "system.update_reported": t("lib.updates.history.update_reported"),
 };
 
-// Must match the results internal/updater records.
 const RESULT_LABEL: Record<string, string> = {
   ok: t("lib.updates.history.result_ok"),
   failed: t("lib.updates.history.result_failed"),
@@ -293,58 +306,37 @@ const RESULT_LABEL: Record<string, string> = {
 };
 
 function versionSpan(e: UpdateHistoryEntry): string {
-  if (e.from) return `${esc(e.from)} → ${esc(e.to)}`;
-  if (e.kind === "system.version_changed")
-    return `<span class="muted">${esc(t("lib.updates.history.first_start"))}</span> → ${esc(e.to)}`;
-  return `— → ${esc(e.to)}`;
+  if (e.from) return `${e.from} → ${e.to}`;
+  const from = e.kind === "system.version_changed" ? t("lib.updates.history.first_start") : "—";
+  return `${from} → ${e.to}`;
 }
 
-export function historyColumns(): TableColumn[] {
-  return [
-    { label: t("settings.updates.columns.time"), width: "shrink" },
-    { label: t("settings.updates.columns.event"), width: "shrink" },
-    { label: t("settings.updates.columns.versions"), width: "shrink", mono: true },
-    { label: t("settings.updates.columns.by"), width: "fill", cls: WIDE_CELL },
-  ];
-}
+export const HISTORY_MAX = 1000;
 
-export function historyRowsHTML(list: UpdateHistoryEntry[]): string {
-  const cols = historyColumns();
-  return list
-    .map((e) => {
-      const what = HISTORY_KIND[e.kind] ?? e.kind;
-      const result = e.result
-        ? ` ${badgeHTML(RESULT_LABEL[e.result] ?? e.result.replace("_", " "), e.result === "ok" ? "ok" : "danger")}`
-        : "";
-      const who = e.operator
-        ? `${esc(e.operator)} <span class="muted">(${esc(e.actor)})</span>`
-        : esc(e.actor);
-      const failed = !!e.result && e.result !== "ok";
-      const detail = e.detail
-        ? codeBlockHTML({
-            text: e.detail,
-            multiline: true,
-            maxHeight: "sm",
-            tone: failed ? "danger" : "neutral",
-            cls: "upd-detail",
-          })
-        : "";
-      const image = e.image ? `<div class="muted mono">${esc(e.image)}</div>` : "";
-      return tableRowHTML(
-        cols,
-        {
-          cells: [
-            fmtDate(e.at),
-            { html: `${esc(what)}${result}` },
-            { html: versionSpan(e) },
-            { html: `${who}${image}${detail}` },
-          ],
-          tone: failed ? "danger" : undefined,
-        },
-        UPDATES_TABLE,
-      );
-    })
-    .join("");
+export function historyEntry(e: UpdateHistoryEntry): LogEntry {
+  const what = HISTORY_KIND[e.kind] ?? e.kind;
+  const failed = !!e.result && e.result !== "ok";
+  const image = e.image ? `<p class="log-text mono">${esc(e.image)}</p>` : "";
+  const detail = e.detail
+    ? codeBlockHTML({
+        text: e.detail,
+        multiline: true,
+        maxHeight: "sm",
+        tone: failed ? "danger" : "neutral",
+      })
+    : "";
+  return {
+    key: `${e.at} ${e.kind} ${e.to}`,
+    at: e.at,
+    title: `${what} ${versionSpan(e)}`,
+    titleHTML: `${esc(what)} <span class="mono">${esc(versionSpan(e))}</span>`,
+    badgeHTML: e.result
+      ? badgeHTML(RESULT_LABEL[e.result] ?? e.result.replace("_", " "), failed ? "danger" : "ok")
+      : undefined,
+    meta: e.operator ? `${e.operator} (${e.actor})` : e.actor,
+    detail: e.detail,
+    bodyHTML: image + detail || undefined,
+  };
 }
 
 export function packageFilename(from: string, to: string, format: "md" | "json"): string {
@@ -409,8 +401,6 @@ export function noReleasesLine(st: UpdateStatus): string {
 
 const REPORT_WINDOW_MS = 6 * 3600_000;
 
-// A version change with no update report nearby means `thulu update` could not post its result, or
-// something else changed the version. The first boot logs an empty `from` and is not an update.
 export function unreportedChanges(list: UpdateHistoryEntry[]): UpdateHistoryEntry[] {
   const reports = list.filter((e) => e.kind === "system.update_reported");
   return list.filter((e) => {
@@ -425,7 +415,6 @@ export function unreportedChanges(list: UpdateHistoryEntry[]): UpdateHistoryEntr
 export function unreportedNoteHTML(list: UpdateHistoryEntry[]): string {
   const missing = unreportedChanges(list);
   if (missing.length === 0) return "";
-  // note_html is inserted as HTML: the versions must be escaped here.
   return calloutHTML({
     tone: "warn",
     icon: "warn",

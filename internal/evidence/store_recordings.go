@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
+	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
 const (
@@ -26,24 +27,29 @@ CREATE INDEX IF NOT EXISTS idx_evidence_recordings_open_new
   ON evidence_recordings(workspace_id, created_by, status) WHERE mode = 'new';`
 
 type RecordingMeta struct {
-	Mode           string   `json:"mode"`
-	What           string   `json:"what"`
-	AccountLabel   string   `json:"account_label"`
-	AccountSecrets []string `json:"account_secrets"`
-	FeatureName    string   `json:"feature_name"`
-	ReplayBatchID  string   `json:"replay_batch_id"`
+	Mode           string         `json:"mode"`
+	What           string         `json:"what"`
+	AccountLabel   string         `json:"account_label"`
+	AccountSecrets []string       `json:"account_secrets"`
+	FeatureName    string         `json:"feature_name"`
+	ReplayBatchID  string         `json:"replay_batch_id"`
+	Executor       types.Executor `json:"executor"`
 }
 
-const recordingMetaCols = `mode, what, account_label, account_secrets, feature_name, replay_batch_id`
+//i18n:ignore SQL migration
+const migration14 = `ALTER TABLE evidence_recordings ADD COLUMN IF NOT EXISTS executor JSONB NOT NULL DEFAULT '{}';
+UPDATE evidence_recordings SET executor = '{"kind": "decision", "provider": "jev"}' WHERE driver = 'jev' AND executor = '{}'`
+
+const recordingMetaCols = `mode, what, account_label, account_secrets, feature_name, replay_batch_id, executor`
 
 func scanRecordingWithMeta(r rowScanner) (Recording, RecordingMeta, error) {
 	var rec Recording
 	var m RecordingMeta
 	var saved sql.NullTime
-	var secrets []byte
+	var secrets, executor []byte
 	err := r.Scan(&rec.ID, &rec.WorkspaceID, &rec.CaseID, &rec.EnvironmentID, &rec.ChatID, &rec.Status,
 		&rec.CreatedBy, &rec.CreatedAt, &saved,
-		&m.Mode, &m.What, &m.AccountLabel, &secrets, &m.FeatureName, &m.ReplayBatchID)
+		&m.Mode, &m.What, &m.AccountLabel, &secrets, &m.FeatureName, &m.ReplayBatchID, &executor)
 	if err != nil {
 		return rec, m, err
 	}
@@ -54,7 +60,16 @@ func scanRecordingWithMeta(r rowScanner) (Recording, RecordingMeta, error) {
 			m.AccountSecrets = []string{}
 		}
 	}
+	m.Executor = executorOf(executor)
 	return rec, m, nil
+}
+
+func executorOf(raw []byte) types.Executor {
+	var e types.Executor
+	if len(raw) == 0 || json.Unmarshal(raw, &e) != nil {
+		return types.Executor{}
+	}
+	return e.Normalize()
 }
 
 func (s *Store) CreateNewCaseRecording(ctx context.Context, ws, caseID, envID, chatID, author string, m RecordingMeta) (*Recording, error) {
@@ -68,9 +83,9 @@ func (s *Store) CreateNewCaseRecording(ctx context.Context, ws, caseID, envID, c
 	rec := Recording{ID: newID(), WorkspaceID: ws, CaseID: caseID, EnvironmentID: envID, ChatID: chatID,
 		Status: RecordingOpen, CreatedBy: author, CreatedAt: time.Now().UTC()}
 	_, err := s.db.ExecContext(ctx, s.rb(`INSERT INTO evidence_recordings (`+recordingCols+`, `+recordingMetaCols+`)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`),
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`),
 		rec.ID, ws, caseID, envID, chatID, rec.Status, author, rec.CreatedAt, nil,
-		RecordingModeNew, m.What, m.AccountLabel, jsonText(m.AccountSecrets), m.FeatureName, m.ReplayBatchID)
+		RecordingModeNew, m.What, m.AccountLabel, jsonText(m.AccountSecrets), m.FeatureName, m.ReplayBatchID, jsonText(m.Executor.Normalize()))
 	if err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.insert_recording")
 	}
@@ -99,6 +114,14 @@ func (s *Store) SetRecordingReplay(ctx context.Context, id, batchID, featureName
 	_, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_recordings
 		SET replay_batch_id = ?, feature_name = CASE WHEN ? = '' THEN feature_name ELSE ? END WHERE id = ?`),
 		batchID, featureName, featureName, id)
+	if err != nil {
+		return apperr.Wrap(err, "evidence.recordings.errors.update")
+	}
+	return nil
+}
+
+func (s *Store) SetRecordingExecutor(ctx context.Context, id string, e types.Executor) error {
+	_, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_recordings SET executor = ? WHERE id = ?`), jsonText(e.Normalize()), id)
 	if err != nil {
 		return apperr.Wrap(err, "evidence.recordings.errors.update")
 	}

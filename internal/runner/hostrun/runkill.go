@@ -104,8 +104,6 @@ func (t *runTracker) signalAll(members []procInfo, sig syscall.Signal) {
 	}
 }
 
-// Signals only while p's pid still belongs to p (same start time, not a zombie); never pid 1, the
-// runner or the runner's own group.
 func (t *runTracker) signal(p procInfo, sig syscall.Signal, group bool) {
 	if p.PID <= 1 || p.PID == t.self || p.PID == t.selfGroup {
 		return

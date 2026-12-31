@@ -1,0 +1,103 @@
+---
+import Button from "../components/Button.astro";
+import EmptyRow from "../components/EmptyRow.astro";
+import EmptyState from "../components/EmptyState.astro";
+import Field from "../components/Field.astro";
+import FormError from "../components/FormError.astro";
+import Input from "../components/Input.astro";
+import Modal from "../components/Modal.astro";
+import Note from "../components/Note.astro";
+import Panel from "../components/Panel.astro";
+import Select from "../components/Select.astro";
+import { t } from "../i18n";
+---
+
+<Panel icon="folder" title={t("settings.account.workspaces.title")}>
+  <Note id="acct-identity" class="acct-identity" />
+  <div id="acct-workspaces" class="row-list">
+    <EmptyRow as="div" loading />
+  </div>
+  <Note id="acct-delete-hint" hidden>{t("settings.account.workspaces.delete_hint")}</Note>
+</Panel>
+
+<Panel icon="file" title={t("settings.account.legal.title")}>
+  <p class="acct-legal">
+    <a href="/legal/terms/">{t("legal.links.terms")}</a>
+    <a href="/legal/privacy/">{t("legal.links.privacy")}</a>
+  </p>
+</Panel>
+
+<Panel icon="alert" title={t("settings.account.danger.title")} tone="danger">
+  <p class="panel-lede">{t("settings.account.danger.body")}</p>
+  <Button id="acct-delete-account-open" variant="danger"
+    >{t("settings.account.danger.button")}</Button
+  >
+</Panel>
+
+<Modal
+  id="acct-rename-modal"
+  title={t("settings.account.rename.title")}
+  icon="edit"
+  size="sm"
+  lede={t("settings.account.rename.body")}
+  cancel
+  primary={{
+    label: t("settings.account.rename.button"),
+    id: "acct-rename-submit",
+    type: "submit",
+    form: "acct-rename-form",
+  }}
+>
+  <form id="acct-rename-form" class="form-stack" novalidate>
+    <Field label={t("settings.account.rename.label")} for="acct-rename-input">
+      <Input id="acct-rename-input" maxlength="80" autocomplete="off" />
+    </Field>
+    <FormError id="acct-rename-error" />
+  </form>
+</Modal>
+
+<Modal
+  id="acct-transfer-modal"
+  title={t("settings.account.transfer.title")}
+  icon="tt-users"
+  size="sm"
+  cancel
+  primary={{
+    label: t("settings.account.transfer.button"),
+    id: "acct-transfer-submit",
+    type: "submit",
+    form: "acct-transfer-form",
+  }}
+>
+  <p class="modal-lede" id="acct-transfer-body"></p>
+  <form id="acct-transfer-form" class="form-stack" novalidate>
+    <Field
+      label={t("settings.account.transfer.member_label")}
+      for="acct-transfer-select"
+      id="acct-transfer-field"
+    >
+      <Select id="acct-transfer-select" />
+    </Field>
+    <EmptyState
+      id="acct-transfer-empty"
+      size="inline"
+      dashed
+      title={t("settings.account.transfer.no_members")}
+      hidden
+    />
+    <FormError id="acct-transfer-error" />
+  </form>
+</Modal>
+
+<style is:global>
+  .acct-identity {
+    margin-bottom: var(--s-3);
+  }
+  .acct-legal {
+    display: flex;
+    gap: var(--s-4);
+  }
+  .acct-blocking {
+    margin: var(--s-2) 0 0 var(--s-5);
+  }
+</style>

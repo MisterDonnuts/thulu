@@ -20,8 +20,6 @@ const maxMetricNameLen = 120
 
 const maxLabelValueLen = 120
 
-// The per-metric cardinality cap runs only at flush and the cumulative table is never emptied, so
-// these ceilings bound memory; past them new series are dropped and counted.
 const (
 	maxSeriesInFlight   = 20_000
 	maxCumulativeSeries = 10_000
@@ -86,7 +84,6 @@ func (d *OTLPDecoder) observeCustom(envID, service string, m *otlpmetrics.Metric
 
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	// Without a registry nothing ever flushes these, so buffering would leak.
 	if d.custom == nil {
 		return
 	}
@@ -166,8 +163,6 @@ func (d *OTLPDecoder) foldPointLocked(envID, service, name string, shape metricS
 	}
 }
 
-// An unset timestamp would land in 1970, outside every retention window and panel range, so read it
-// as now.
 func pointTime(p *otlpmetrics.NumberDataPoint) time.Time {
 	nano := p.GetTimeUnixNano()
 	if nano == 0 {
@@ -176,8 +171,6 @@ func pointTime(p *otlpmetrics.NumberDataPoint) time.Time {
 	return time.Unix(0, int64(nano)).UTC() //nolint:gosec // see observeSpan
 }
 
-// A series' first value is the total since process start, so it emits nothing. A value below the
-// previous one means the counter reset, so the new value is the delta.
 func (d *OTLPDecoder) cumulativeDeltaLocked(k cumKey, v float64) (float64, bool) {
 	prev, seen := d.cumulative[k]
 	if !seen && len(d.cumulative) >= maxCumulativeSeries {
@@ -234,8 +227,6 @@ func dataPointLabels(attrs []*commonpb.KeyValue) map[string]string {
 		}
 		byName[k] = v
 	}
-	// Sort before capping so every exporter keeps the same labels; otherwise one series splits in
-	// two.
 	sort.Strings(names)
 	for i, k := range names {
 		if i >= envmetrics.MaxLabelsPerMetric {
@@ -285,8 +276,6 @@ func labelKey(labels map[string]string) string {
 	return b.String()
 }
 
-// Register before writing: registration applies the per-environment ceiling and assigns ids; a
-// point written before its metric exists is unreachable.
 func (d *OTLPDecoder) flushCustom(ctx context.Context, all bool) error {
 	d.mu.Lock()
 	cs := d.custom

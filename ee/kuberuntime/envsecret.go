@@ -18,9 +18,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Pod specs are readable with `get pods` and stored in etcd as-is, so env values go in a per-pod
-// Secret via secretKeyRef, never as literals.
-
 var envSecretKey = regexp.MustCompile(`^[-._a-zA-Z0-9]+$`)
 
 func EnvSecretName(podName string) string { return podName + "-env" }
@@ -87,7 +84,7 @@ func PutSecret(ctx context.Context, cl secretsClient, want *corev1.Secret) (*cor
 	}
 	existing.Data = want.Data
 	existing.StringData = nil
-	existing.OwnerReferences = nil // Drop the stale owner, or the GC deletes this Secret along with the old pod.
+	existing.OwnerReferences = nil
 	updated, err := cl.Update(ctx, existing, metav1.UpdateOptions{})
 	if err != nil {
 		return nil, apperr.Wrap(err, "kuberuntime.errors.update_secret", "name", want.Name)
@@ -118,11 +115,8 @@ func (r *Runtime) deleteEnvSecret(ctx context.Context, ns, podName string) {
 	}
 }
 
-// The name is spliced into a shell snippet; anything outside this pattern is a shell injection.
 var envVarName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// The helper reads the password from env when git asks, so the secret never lands in a URL, a pod
-// spec or .git/config.
 func gitCredentialHelper(envName string) string {
 	if !envVarName.MatchString(envName) {
 		return ""

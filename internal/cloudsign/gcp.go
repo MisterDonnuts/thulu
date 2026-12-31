@@ -22,18 +22,12 @@ import (
 )
 
 const (
-	// Vertex AI accepts nothing narrower.
-	GCPScope = "https://www.googleapis.com/auth/cloud-platform"
-	// Google checks the audience against its own endpoint, even when EnvGCPOAuth2Endpoint routes
-	// the request elsewhere.
+	GCPScope         = "https://www.googleapis.com/auth/cloud-platform"
 	GCPTokenAudience = "https://oauth2.googleapis.com/token" //nolint:gosec // G101: a public OAuth endpoint, not a credential
 
-	// The credential check reads the same variable.
 	EnvGCPOAuth2Endpoint = "OCTOPUS_GCP_OAUTH2_ENDPOINT"
 )
 
-// token_uri is deliberately not read: honoring it would let a stored credential send the daemon's
-// outbound call anywhere.
 type GCPServiceAccount struct {
 	Type        string `json:"type"`
 	ProjectID   string `json:"project_id"`

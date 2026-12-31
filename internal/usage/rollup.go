@@ -42,7 +42,6 @@ func upsertDailyRollup(ctx context.Context, tx *sql.Tx, s Session) error {
 	return err
 }
 
-// Part of migration 29: never edit. New rollup columns go in rebuildDailySinceSQL.
 const rebuildDailySQL = `
 	INSERT INTO usage_daily
 		(day, engine, model, agent_type, project_id, workspace_id,
@@ -101,8 +100,6 @@ const backfillDailyEstimatedSQL = `
 		AND d.workspace_id = e.workspace_id
 		AND d.estimated_cost_usd IS DISTINCT FROM e.estimated`
 
-// Runs on every start, not as a migration: an older binary run after a rollback writes rollup rows
-// without the estimated share.
 func (s *Store) backfillDailyEstimated(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, backfillDailyEstimatedSQL)
 	return err
@@ -112,8 +109,6 @@ const rebuildDailyGroup = `
 	GROUP BY to_char(finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD'), engine, model,
 		COALESCE(NULLIF(agent_type, ''), agent), project_id, workspace_id`
 
-// Rebuild only from the oldest remaining session's day: older days exist only in the rollup since
-// PruneSessions removed their sessions.
 func (s *Store) RebuildDaily(ctx context.Context) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

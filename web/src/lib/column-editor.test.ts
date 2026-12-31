@@ -80,6 +80,7 @@ beforeEach(() => {
     setPointerCapture: () => undefined,
     releasePointerCapture: () => undefined,
     hasPointerCapture: () => false,
+    scrollIntoView: () => undefined,
   });
   vi.stubGlobal("requestAnimationFrame", () => 0);
   vi.stubGlobal("cancelAnimationFrame", () => undefined);
@@ -108,6 +109,18 @@ afterEach(() => {
   abort.abort();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe("column title", () => {
+  it("renames with F2 from the head, and is not a control of its own", () => {
+    const title = headOf("review").querySelector<HTMLElement>(".col-title");
+    expect(title?.hasAttribute("role")).toBe(false);
+    expect(title?.hasAttribute("tabindex")).toBe(false);
+    headOf("review").dispatchEvent(new KeyboardEvent("keydown", { key: "F2", bubbles: true }));
+    expect(headOf("review").querySelector<HTMLInputElement>("[data-ce-rename-input]")?.value).toBe(
+      title?.textContent,
+    );
+  });
 });
 
 describe("column drag", () => {
@@ -325,23 +338,12 @@ describe("ghost column", () => {
     expect(root.querySelector(".col-ghost")?.className).toBe("col col-ghost");
   });
 
-  it("takes the host's column classes, so Settings draws it as a card", () => {
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    const ctl = new AbortController();
-    mountColumnEditor({
-      root: host,
-      board: "default",
-      stages: [],
-      signal: ctl.signal,
-      canEdit: true,
-      editing: true,
-      columnClass: "card",
-      render: () => undefined,
-      taskCount: () => 0,
-      toast: () => undefined,
-    });
-    expect(host.querySelector(".col-ghost")?.className).toBe("card col col-ghost");
-    ctl.abort();
+  it("gives its place to the new column's form while that is open", () => {
+    const ghost = root.querySelector<HTMLElement>(".col-ghost") as HTMLElement;
+    ghost.querySelector<HTMLElement>("[data-ce-add-end]")?.click();
+    expect(ghost.hidden).toBe(true);
+    root.querySelector<HTMLElement>("[data-ce-cancel]")?.click();
+    expect(root.querySelector(".col-draft")).toBeNull();
+    expect(ghost.hidden).toBe(false);
   });
 });

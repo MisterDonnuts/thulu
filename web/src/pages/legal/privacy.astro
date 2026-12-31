@@ -1,5 +1,7 @@
 ---
 import LegalLayout from "../../layouts/LegalLayout.astro";
+import Note from "../../components/Note.astro";
+import Table from "../../components/Table.astro";
 import { SLOT, t, tParts } from "../../i18n";
 
 const idpName = tParts("legal.privacy.subprocessors.idp_name", { idp: SLOT });
@@ -8,7 +10,7 @@ const where = tParts("legal.privacy.where.body", { hosting: SLOT, region: SLOT }
 ---
 
 <LegalLayout title={t("legal.privacy.title")} page="privacy">
-  <p class="legal-meta">{t("legal.version")}</p>
+  <Note>{t("legal.version")}</Note>
   <p>{t("legal.privacy.intro")}</p>
   <p>{t("legal.privacy.roles")}</p>
 
@@ -29,13 +31,13 @@ const where = tParts("legal.privacy.where.body", { hosting: SLOT, region: SLOT }
     {
       where.map((p, i) =>
         i === 1 ? (
-          <span class="legal-unset" data-legal="hosting">
+          <em class="muted" data-legal="hosting">
             {t("legal.not_configured")}
-          </span>
+          </em>
         ) : i === 3 ? (
-          <span class="legal-unset" data-legal="hosting_region">
+          <em class="muted" data-legal="hosting_region">
             {t("legal.not_configured")}
-          </span>
+          </em>
         ) : (
           p
         ),
@@ -60,24 +62,21 @@ const where = tParts("legal.privacy.where.body", { hosting: SLOT, region: SLOT }
   <p>{t("legal.privacy.deletion.residual")}</p>
 
   <h2>{t("legal.privacy.subprocessors.title")}</h2>
-  <table class="legal-table">
-    <thead>
+  <div class="legal-table">
+    <Table
+      top
+      cols={[
+        { label: t("legal.privacy.subprocessors.col_company") },
+        { label: t("legal.privacy.subprocessors.col_purpose") },
+        { label: t("legal.privacy.subprocessors.col_data") },
+        { label: t("legal.privacy.subprocessors.col_where") },
+      ]}
+    >
       <tr>
-        <th scope="col">{t("legal.privacy.subprocessors.col_company")}</th>
-        <th scope="col">{t("legal.privacy.subprocessors.col_purpose")}</th>
-        <th scope="col">{t("legal.privacy.subprocessors.col_data")}</th>
-        <th scope="col">{t("legal.privacy.subprocessors.col_where")}</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><span class="legal-unset" data-legal="hosting">{t("legal.not_configured")}</span></td>
+        <td><em class="muted" data-legal="hosting">{t("legal.not_configured")}</em></td>
         <td>{t("legal.privacy.subprocessors.hosting_purpose")}</td>
         <td>{t("legal.privacy.subprocessors.hosting_data")}</td>
-        <td
-          ><span class="legal-unset" data-legal="hosting_region">{t("legal.not_configured")}</span
-          ></td
-        >
+        <td><em class="muted" data-legal="hosting_region">{t("legal.not_configured")}</em></td>
       </tr>
       <tr>
         <td>
@@ -91,8 +90,8 @@ const where = tParts("legal.privacy.where.body", { hosting: SLOT, region: SLOT }
         <td>{t("legal.privacy.subprocessors.idp_data")}</td>
         <td>{t("legal.privacy.subprocessors.idp_where")}</td>
       </tr>
-    </tbody>
-  </table>
+    </Table>
+  </div>
   <p>{t("legal.privacy.subprocessors.note")}</p>
 
   <h2>{t("legal.privacy.rights.title")}</h2>
@@ -103,9 +102,9 @@ const where = tParts("legal.privacy.where.body", { hosting: SLOT, region: SLOT }
     {
       contact.map((p, i) =>
         i % 2 ? (
-          <a class="legal-unset" data-legal="contact">
+          <em class="muted" data-legal="contact">
             {t("legal.not_configured")}
-          </a>
+          </em>
         ) : (
           p
         ),

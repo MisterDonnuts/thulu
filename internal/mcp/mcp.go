@@ -40,7 +40,6 @@ type Service struct {
 	RestartCount   int    `json:"restart_count,omitempty"`
 	ImageAvailable bool   `json:"image_available"`
 
-	// The frontend treats an empty Source as "runtime".
 	Source             string `json:"source,omitempty"`
 	URL                string `json:"url,omitempty"`
 	Description        string `json:"description,omitempty"`
@@ -341,7 +340,6 @@ func portConfig(ports []string) (nat.PortSet, nat.PortMap, error) {
 		if !ok {
 			return nil, nil, apperr.Invalid("mcp.errors.invalid_port_mapping", "mapping", raw)
 		}
-		// No address means every interface, as in compose; never widen a loopback mapping.
 		if hostIP == "" {
 			hostIP = "0.0.0.0"
 		}
@@ -360,7 +358,6 @@ func portConfig(ports []string) (nat.PortSet, nat.PortMap, error) {
 	return exposed, bindings, nil
 }
 
-// Agents dial http://<service>:3000/sse; on the default bridge that name resolves to nothing.
 func agentNetworkConfig(svcName string) *network.NetworkingConfig {
 	name := agentnet.Name()
 	if name == "" {
@@ -386,8 +383,6 @@ func parseRestart(policy string) container.RestartPolicy {
 	}
 }
 
-// When the daemon runs in a container, src is an in-container path the host Docker engine cannot
-// see; toHostPath translates it.
 func (m *Manager) resolveMounts(ctx context.Context, vols []string) ([]mount.Mount, error) {
 	out := make([]mount.Mount, 0, len(vols))
 	for _, v := range vols {

@@ -12,7 +12,6 @@ export interface SkillFile {
 
 export type Enforcement = "on_demand" | "always";
 
-// Must match the daemon's api.skillDescriptionMax; engines also cut at this length.
 export const DESCRIPTION_MAX = 1024;
 
 export function enforcementOf(value?: string): Enforcement {

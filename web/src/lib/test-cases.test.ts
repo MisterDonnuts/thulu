@@ -4,18 +4,15 @@ import {
   SETTABLE_STATUS,
   STATUS_ORDER,
   caseAnchor,
-  casePriorityTagHTML,
   parseTaskHash,
   tabForHashKey,
   caseProgressHTML,
   priorityLabel,
   runAgoLabel,
   statusLabel,
-  statusPillClasses,
   statusPillHTML,
   summarize,
   taskAnchor,
-  type TestCasePriority,
   type TestCaseStatus,
 } from "./test-cases";
 
@@ -38,15 +35,6 @@ describe("statusPillHTML", () => {
     const html = statusPillHTML('<img onerror="x">' as TestCaseStatus);
     expect(html).toContain('class="badge badge-muted badge-pill"');
     expect(html).not.toContain("<img");
-  });
-});
-
-describe("statusPillClasses", () => {
-  it("gives the picker the pill's classes plus its own", () => {
-    expect(statusPillClasses("fail", "tc-status-select")).toBe(
-      "badge badge-danger badge-pill tc-status-select",
-    );
-    expect(statusPillClasses("nope")).toBe("badge badge-muted badge-pill");
   });
 });
 
@@ -173,26 +161,6 @@ describe("runAgoLabel", () => {
     expect(runAgoLabel("2026-01-01T12:00:00Z")).toBe("5m ago");
     expect(runAgoLabel("2026-01-01T12:05:10Z")).toBe("just now");
     expect(runAgoLabel("")).toBe("");
-  });
-});
-
-describe("casePriorityTagHTML", () => {
-  it("puts a case priority on the task priority scale", () => {
-    expect(casePriorityTagHTML("critical")).toMatch(/^<span class="tag tag-danger tag-inline">/);
-    expect(casePriorityTagHTML("critical")).toContain('<span class="tag-label">Critical</span>');
-    expect(casePriorityTagHTML("high")).toContain("#i-arrow-up");
-    expect(casePriorityTagHTML("medium")).toMatch(/^<span class="tag tag-inline">/);
-    expect(casePriorityTagHTML("low")).toMatch(/^<span class="tag tag-muted tag-inline">/);
-  });
-
-  it("is empty for a priority the scale does not know", () => {
-    expect(casePriorityTagHTML("someday" as TestCasePriority)).toBe("");
-  });
-
-  it("takes other words and keeps the level's tone", () => {
-    const html = casePriorityTagHTML("high", { label: 'Priority: <b>"High"</b>', size: "sm" });
-    expect(html).toMatch(/^<span class="tag tag-sm tag-warn tag-inline">/);
-    expect(html).toContain("Priority: &lt;b&gt;&quot;High&quot;&lt;/b&gt;");
   });
 });
 

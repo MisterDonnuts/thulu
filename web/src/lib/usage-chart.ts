@@ -16,15 +16,12 @@ export type UsageMetric = "cost" | "tokens";
 
 export const DAY_MS = 86_400_000;
 
-// Must match the daemon's default window (Filter.Defaults).
 export const DEFAULT_WINDOW_MS = 30 * DAY_MS;
 
 function dayStart(ms: number): number {
   return Math.floor(ms / DAY_MS) * DAY_MS;
 }
 
-// The daemon omits days with no session; fill them with zeros so a quiet day does not draw
-// as a slope.
 export function usageDays(
   buckets: UsageBucket[],
   window: { from?: string; to?: string } = {},
@@ -59,7 +56,6 @@ export function usageSeries(metric: UsageMetric): ChartSeries<UsageDay> {
     : { label: t("usage.chart.tokens"), color: "var(--viz-1)", value: (d) => d.tokens };
 }
 
-// The days are UTC midnights; formatting in local time would shift them a day.
 export function fmtUsageDay(ms: number): string {
   return new Date(ms).toLocaleDateString(locale, {
     month: "short",

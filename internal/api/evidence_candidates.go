@@ -73,14 +73,20 @@ func (s *Server) generateCandidates(ctx context.Context, taskID string) error {
 	srcs := make([]evidence.CandidateSource, 0, len(cases))
 	for i := range cases {
 		tc := &cases[i]
+		if tc.FromLibrary() {
+			continue
+		}
 		src := evidence.CandidateSource{WorkspaceID: t.WorkspaceID, ProjectID: projectID, TaskID: t.ID,
-			TestCaseID: tc.ID, TestCaseKey: tc.Key, Title: tc.Title, Description: tc.Description, Steps: tc.Steps,
-			Expected: tc.Expected, Priority: tc.Priority, Position: tc.Position, MergedAt: mergedAt}
+			TestCaseID: tc.ID, TestCaseKey: tc.Key, Title: tc.Title, Description: withPreconditions(tc),
+			Steps: tc.Steps, Expected: tc.Expected, Priority: tc.Priority, Position: tc.Position, MergedAt: mergedAt}
+		if tc.Reuse == task.ReuseExtend {
+			src.LibraryCaseID = tc.LibraryCaseID
+		}
 		for j := range tc.Runs {
 			r := &tc.Runs[j]
 			src.Runs = append(src.Runs, evidence.SourceRun{Verdict: r.Verdict, RanAt: r.RanAt, HasTake: r.TakeAttachmentID != ""})
 		}
-		src.Take = s.taskTake(ctx, tc.Runs)
+		src.Take = evidence.CaseTake(s.taskTake(ctx, tc.Runs), tc.Key)
 		srcs = append(srcs, src)
 	}
 	created, err := s.evidenceStore.UpsertCandidates(ctx, t.WorkspaceID, t.ID, srcs)
@@ -93,6 +99,13 @@ func (s *Server) generateCandidates(ctx context.Context, taskID string) error {
 	}
 	s.verifyOnMain(ctx, t, projectID, merged, check)
 	return tx.Commit()
+}
+
+func withPreconditions(tc *task.TestCase) string {
+	if tc.Preconditions == "" || strings.Contains(strings.ToLower(tc.Description), "precondition") {
+		return tc.Description
+	}
+	return strings.TrimSpace(tc.Description + "\n\nPreconditions: " + tc.Preconditions) //i18n:ignore field label the parser reads
 }
 
 func (s *Server) withUncheckedOnMain(ctx context.Context, ws, taskID string, created []evidence.Candidate) ([]evidence.Candidate, error) {
@@ -147,7 +160,7 @@ func (s *Server) verifyOnMain(ctx context.Context, t *task.Task, projectID strin
 		logx.Warn(s.evidenceStore.MarkMainNotRun(ctx, ids, evidence.MainWhyNotMerged), "api.evidence.log.candidates_failed", "task", t.ID)
 		return
 	}
-	def := s.projectDefaultBranch(ctx, projectID)
+	def := s.taskBaseBranch(ctx, projectID, t.ID)
 	env, err := s.evidenceStore.SandboxEnvironment(ctx, t.WorkspaceID, projectID)
 	var info *evidence.SandboxInfo
 	if err == nil {
@@ -185,8 +198,11 @@ func mainNotRunWhy(envErr error, canQueue bool, info *evidence.SandboxInfo) stri
 }
 
 func (s *Server) onEvidenceBatchHandled(ctx context.Context, b *evidence.Batch) {
-	if b.Trigger == evidence.TriggerCandidate {
+	switch b.Trigger {
+	case evidence.TriggerCandidate:
 		logx.Warn(s.evidenceStore.OnMainBatch(ctx, b), "api.evidence.log.candidates_failed", "task", b.TaskID)
+	case evidence.TriggerLibraryReplay:
+		s.finishLibraryReplay(ctx, b)
 	}
 	if b.CollectionID != "" {
 		s.collectionAlert(ctx, b)

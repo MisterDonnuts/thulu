@@ -1,0 +1,25 @@
+---
+import type { FileLegendItem } from "../lib/ui/file-tree";
+import FileChange from "./FileChange.astro";
+import Icon from "./Icon.astro";
+
+interface Props {
+  items: readonly FileLegendItem[];
+}
+const { items } = Astro.props;
+---
+
+<div class="file-legend">
+  {
+    items.map((item) => (
+      <span>
+        {item.change ? (
+          <FileChange change={item.change} />
+        ) : (
+          item.mark && <Icon name={item.mark} size="sm" class="file-tree-mark" />
+        )}
+        {item.label}
+      </span>
+    ))
+  }
+</div>

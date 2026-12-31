@@ -8,8 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner/hostrun"
 )
 
-// The cleanup waits for Run to return: a runner stopped mid-run still saves leftovers into
-// cfg.WorkDir and reports to the daemon, so it must finish before the temp dirs and the daemon go.
 func runHostRunner(t *testing.T, cfg *hostrun.Config) context.Context {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())

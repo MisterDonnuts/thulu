@@ -87,9 +87,6 @@ const (
 	PhaseFailed      Phase = "failed"
 )
 
-// A flow outlives the request that began it: a reload or a closed tab must neither abort the
-// preparation halfway nor leave its container and volume behind. Only Cancel, the TTL or the
-// end of the sign-in close it.
 type flow struct {
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -117,17 +114,12 @@ type Status struct {
 	engine.LoginStatus
 }
 
-// FlowState is what the person who opened a sign-in sees of it. The URL goes only to that person,
-// and only while the sign-in is open.
 type FlowState struct {
 	Phase Phase
 	URL   string
 	Err   error
 }
 
-// A volume alone is not a login: it exists before the code is pasted and may stay empty after a
-// restart. A pending login reads as not connected, which keeps runs off a volume the login
-// container is writing.
 func (m *Manager) Volume(ctx context.Context, userID, engineName string) (string, bool) {
 	if m.pending(userID, engineName) {
 		return "", false
@@ -185,9 +177,6 @@ func (m *Manager) Status(ctx context.Context, userID, engineName string) (Status
 	if err != nil {
 		return st, err
 	}
-	// Claude Code exits 1 when nothing is stored yet, with "loggedIn": false on stdout: a volume
-	// left empty by a sign-in that never finished. Output that parses is the answer, whatever the
-	// exit code.
 	ls, err := pl.ParseStatus(out)
 	if err != nil {
 		if code != 0 {
@@ -299,8 +288,6 @@ func (m *Manager) prepare(key flowKey, f *flow, pl *engine.PersonalLogin) {
 	}
 }
 
-// set runs fn under the flow's lock unless the flow already ended, and says whether it ran: what
-// prepare makes after finish has run is prepare's to clean up.
 func (f *flow) set(fn func()) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -358,8 +345,6 @@ func (m *Manager) Complete(ctx context.Context, userID, engineName, code string)
 		m.finish(context.WithoutCancel(ctx), key, f, false)
 		return Status{}, apperr.Wrap(err, "personallogin.errors.login_failed")
 	}
-	// For a paste it cannot read, the CLI prints and keeps running instead of exiting; output plus
-	// promptGrace means the code was refused.
 	overall := time.NewTimer(codeWait)
 	defer overall.Stop()
 	var grace <-chan time.Time
@@ -415,7 +400,6 @@ func (m *Manager) Disconnect(ctx context.Context, userID, engineName string) err
 	if !ok {
 		return nil
 	}
-	// Logout first so the account forgets this login; a failed logout still removes the volume.
 	if _, code, err := m.run(ctx, userID, engineName, pl, vol, pl.Logout); err != nil || code != 0 {
 		logx.Warn(commandErr(err, code), "personallogin.log.logout_failed", "engine", engineName)
 	}
@@ -469,8 +453,6 @@ func (m *Manager) finish(ctx context.Context, key flowKey, f *flow, loggedIn boo
 	})
 }
 
-// Docker answers a create for an existing name with that volume; one not labeled as this install's
-// login of this person is refused, never adopted or removed.
 func (m *Manager) ensureVolume(ctx context.Context, engineName, userID string) (string, bool, error) {
 	name, ok, err := lookupVolume(ctx, m.cfg.Docker, engineName, userID)
 	if err != nil {
@@ -490,7 +472,6 @@ func (m *Manager) ensureVolume(ctx context.Context, engineName, userID string) (
 	return name, false, nil
 }
 
-// LogConfig none: the login's terminal shows the authorization URL, so Docker must keep no log.
 func (m *Manager) create(
 	ctx context.Context, userID, engineName string, pl *engine.PersonalLogin, vol string, argv []string, tty bool,
 ) (string, error) {
@@ -505,8 +486,6 @@ func (m *Manager) create(
 	if err := imageref.EnsureLocal(ctx, m.cfg.Docker, img); err != nil {
 		return "", err
 	}
-	// The person's own engine volume: images install the CLI on first use, and a workspace's volume
-	// would let that workspace's agents change the binary this login runs.
 	engines, err := enginecache.Ensure(ctx, m.cfg.Docker, enginecache.UserScope(userID))
 	if err != nil {
 		return "", err
@@ -518,7 +497,6 @@ func (m *Manager) create(
 		}
 	}
 	if tty {
-		// One long line for the URL: a wrapped one would not be found.
 		env = append(env, "COLUMNS=4000", "TERM=xterm")
 	}
 	labels := map[string]string{ContainerLabel: engineName}
@@ -526,9 +504,7 @@ func (m *Manager) create(
 	//i18n:ignore a shell command, not a message
 	script := `chown ` + imageUser + `:` + imageUser + ` "$` + pl.ConfigDirEnv + `" "$` + enginecache.EnvDir + `" && exec gosu ` + imageUser + ` "$@"`
 	cfg := &container.Config{
-		Image: img,
-		// Root only to chown the root-owned volume; the script then drops to node with gosu, like
-		// the agent entrypoint.
+		Image:        img,
 		User:         "root",
 		Entrypoint:   []string{"/bin/sh", "-c", script, "sh"},
 		Cmd:          argv,

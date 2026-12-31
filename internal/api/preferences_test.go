@@ -193,3 +193,18 @@ func TestPreferences_TaskDiffStyle(t *testing.T) {
 		t.Errorf("GET = %s, want task.diff with style split", w.Body.String())
 	}
 }
+
+func TestTestsCrewPreferenceKeepsOneRowPerProject(t *testing.T) {
+	_, h := newIntegrationServer(t)
+	ana, _ := registerUserInWorkspace(t, h, "crew@example.com", "Ana", "")
+	model := map[string]string{"kind": "model", "engine": "claude-code", "model": "sonnet", "provider": "jev"}
+	w := tokenDo(t, h, http.MethodPut, "/me/preferences/tests.crew", ana, map[string]any{"recent": []map[string]any{
+		{"project": "p1", "agent": "qa", "executor": model},
+		{"project": "p1", "agent": "old"},
+		{"project": "p2", "agent": "qa", "executor": map[string]string{"kind": "swarm"}},
+	}})
+	want := `{"recent":[{"project":"p1","agent":"qa","executor":{"kind":"model","engine":"claude-code","model":"sonnet"}},{"project":"p2","agent":"qa","executor":{}}]}`
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}

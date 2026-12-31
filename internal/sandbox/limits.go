@@ -87,8 +87,6 @@ func (m *Manager) ReapIdle(ctx context.Context) {
 	}
 }
 
-// Holds the task lock Acquire takes, so an exec can't pick up the container between the check and
-// the removal; an exec marks itself busy before acquiring.
 func (m *Manager) evictIfIdle(ctx context.Context, sb *Sandbox, cutoff time.Time, idleSecs int) (evicted bool, err error) {
 	mu := m.taskLock(sb.TaskID)
 	if !mu.TryLock() {

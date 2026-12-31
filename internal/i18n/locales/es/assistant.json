@@ -1,0 +1,25 @@
+{
+  "errors": {
+    "not_configured": "este workspace no tiene un asistente configurado",
+    "schema": "no se pudieron crear las tablas del asistente",
+    "decode_events": "no se pudieron leer los eventos pendientes del asistente",
+    "get": "no se pudo leer la configuración del asistente",
+    "list": "no se pudieron listar los asistentes",
+    "put": "no se pudo guardar la configuración del asistente",
+    "notes_too_long": "las notas son demasiado largas: como máximo {max} caracteres",
+    "claim": "no se pudo empezar la despertada del asistente",
+    "record_wake": "no se pudo registrar la despertada del asistente",
+    "list_wakes": "no se pudieron listar las despertadas del asistente",
+    "crypto_rand": "no se pudo generar un id",
+    "bad_quiet_hours": "el horario de silencio necesita un inicio y un fin, distintos entre sí, como HH:MM",
+    "bad_timezone": "zona horaria desconocida \"{timezone}\"",
+    "goal_not_found": "no existe esa idea en este workspace",
+    "goal_title": "una idea necesita un título de {max} caracteres como máximo",
+    "goal_plan": "el plan es demasiado largo: como máximo {max} caracteres",
+    "goal_summary": "el resumen es demasiado largo: como máximo {max} caracteres",
+    "goal_status": "estado de idea desconocido \"{status}\": usá open, done o dropped",
+    "too_many_goals": "ya hay {max} ideas abiertas; cerrá una primero",
+    "put_goal": "no se pudo guardar la idea",
+    "list_goals": "no se pudieron listar las ideas"
+  }
+}

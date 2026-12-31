@@ -47,9 +47,6 @@ func (f *fakeDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// The race detector cannot see that curl exited before the test reads, so reads and resets go
-// through the lock too.
-
 func (f *fakeDaemon) seen() (requests []string, headers []http.Header, uploaded []byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -115,7 +112,6 @@ func runSnapshot(t *testing.T, home, fn string, env ...string) string {
 		"; source " + filepath.Join(dir, "engines", "claude-code.sh") +
 		"; source " + filepath.Join(dir, "session-snapshot.sh") + "; " + fn
 	cmd := exec.Command(bashOrSkip(t), "-c", wrapper)
-	// COPYFILE_DISABLE keeps macOS bsdtar from adding AppleDouble "._" files.
 	cmd.Env = append(os.Environ(), append([]string{"OCTOPUS_LOCALE=en", "HOME=" + home, "COPYFILE_DISABLE=1",
 		"TASK_ID=t1", "AGENT_NAME=developer", "OCTOPUS_API_KEY=run-key"}, env...)...)
 	out, err := cmd.CombinedOutput()

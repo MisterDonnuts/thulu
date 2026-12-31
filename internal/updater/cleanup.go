@@ -16,8 +16,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/initwizard"
 )
 
-// Without DOCKER_HOST, ask the CLI's current context: Colima and Docker Desktop expose their socket
-// only there, and the SDK alone dials a missing /var/run/docker.sock.
 func OpenDocker() (*client.Client, error) {
 	opts := []client.Opt{client.FromEnv, client.WithAPIVersionNegotiation()}
 	if os.Getenv("DOCKER_HOST") == "" {

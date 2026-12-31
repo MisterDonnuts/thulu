@@ -43,8 +43,10 @@ describe("Entornos y cuentas", () => {
     expect(r.why).not.toBe("");
     const row = document.createElement("div");
     row.innerHTML = envRowHTML(sb, { envs: [], accounts: null, canWrite: true, canAdmin: true });
-    expect(row.querySelector(".tp-erow-main .ev-sandbox-off")).toBeNull();
-    expect(row.querySelectorAll(".tp-erow > .tp-erow-why .ev-sandbox-off")).toHaveLength(1);
+    expect(row.querySelector(".row .ev-sandbox-off")).toBeNull();
+    expect(row.querySelectorAll("[data-tp-env-row] > .tp-erow-why .ev-sandbox-off")).toHaveLength(
+      1,
+    );
   });
 
   it("lists the collections and the edit button", () => {
@@ -77,7 +79,7 @@ describe("Entornos y cuentas", () => {
       envs,
     );
     expect(html).toContain("Third-party account");
-    expect(html).toContain("<span>Staging</span>");
+    expect(html).toContain(">Staging</span>");
     expect(html).toContain("SHOP-9001");
     expect(html).toContain("asked for 3 times");
   });
@@ -89,8 +91,58 @@ describe("Entornos y cuentas", () => {
       canWrite: true,
       canAdmin: false,
     });
-    expect(html).toContain("No case asked for a test account.");
-    expect(html).toContain("New test account in Credentials");
+    expect(html).toContain("No test accounts yet.");
+    expect(html).toContain("New account");
+    expect(html).toContain("data-tp-acct-new");
+    expect(html).not.toContain('href="/credentials/"');
     expect(html).toContain("New environment");
+  });
+
+  it("lists the accounts on these environments and the unlinked ones", () => {
+    const envs = [environment()];
+    const acct = (id: string, environment_ids: string[]) => ({
+      id,
+      workspace_id: "ws",
+      name: `Account ${id}`,
+      prefix: id.toUpperCase(),
+      fields: ["EMAIL", "PASSWORD"],
+      secret_names: [`${id.toUpperCase()}_EMAIL`, `${id.toUpperCase()}_PASSWORD`],
+      environment_ids,
+      created_by: "",
+      created_at: "",
+      updated_at: "",
+    });
+    const html = envsHTML({
+      envs,
+      accounts: { requests: [], credentials_url: "/credentials/" },
+      testAccounts: [acct("qa", ["e1", "other"]), acct("loose", []), acct("far", ["other"])],
+      canWrite: true,
+      canAdmin: false,
+    });
+    expect(html).toContain("Account qa");
+    expect(html).toContain("QA_EMAIL, QA_PASSWORD");
+    expect(html).toContain("and 1 environment of another project");
+    expect(html).toContain("Account loose");
+    expect(html).toContain("no environment");
+    expect(html).not.toContain("Account far");
+    expect(html).toContain('data-tp-acct-edit="qa"');
+  });
+
+  it("offers to create an account an agent asked for", () => {
+    const html = accountRowHTML(
+      {
+        label: "Admin",
+        kind: "test_account",
+        times: 1,
+        last_at: "",
+        tasks: [],
+        secrets: [],
+        enabled: false,
+        enabled_on: [],
+      },
+      [],
+      true,
+    );
+    expect(html).toContain('data-tp-acct-from="Admin"');
   });
 });

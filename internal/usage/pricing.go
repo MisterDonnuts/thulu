@@ -9,8 +9,7 @@ import (
 	dbpkg "github.com/MisterDonnuts/thulu/internal/db"
 	"github.com/MisterDonnuts/thulu/internal/engine"
 
-	// DefaultPricing seeds once from the engines registered at that moment; without these imports
-	// codex and opencode prices never land.
+	// Registered here so DefaultPricing seeds the codex and opencode prices.
 	_ "github.com/MisterDonnuts/thulu/internal/engine/codex"
 	_ "github.com/MisterDonnuts/thulu/internal/engine/opencode"
 )

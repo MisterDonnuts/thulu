@@ -1,7 +1,3 @@
-{{- /*
-None of these servers carries a Thulu credential: the calling agent's run key
-arrives on the MCP handshake, so a server can do exactly what that agent can.
-*/ -}}
 {{- $daemonURL := include "octopus.daemonURL" . }}
 {{- $githubAPI := include "octopus.githubAPIURL" . }}
 {{- range $s := (include "octopus.mcpCatalog" . | fromYaml).servers }}
@@ -42,7 +38,6 @@ spec:
           env:
             - name: OCTOPUS_API
               value: {{ $daemonURL | quote }}
-            # Root filesystem is read-only; Chromium needs a writable HOME.
             - name: HOME
               value: /tmp
             {{- if $.Values.caBundle.configMap }}
@@ -88,8 +83,6 @@ spec:
             {{- if eq $s.name "thulu-browser" }}
             - name: dshm
               mountPath: /dev/shm
-            # The browser tools' documented contract reads and writes scripts and screenshots under
-            # /agents-shared.
             - name: agents-shared
               mountPath: /agents-shared
             {{- end }}
@@ -105,7 +98,6 @@ spec:
                 path: {{ $.Values.caBundle.key }}
         {{- end }}
         {{- if eq $s.name "thulu-browser" }}
-        # Chromium keeps renderer memory in /dev/shm; the runtime's 64Mi default crashes tabs.
         - name: dshm
           emptyDir:
             medium: Memory

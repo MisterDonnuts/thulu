@@ -1,6 +1,3 @@
-// confirmDialogHTML() must match ConfirmDialog.astro; classes live in
-// styles/primitives/confirm.css.
-
 import { t, tParts, SLOT } from "../../i18n";
 import { buttonHTML } from "./button";
 import { calloutHTML } from "./callout";
@@ -232,7 +229,6 @@ export function confirmValues(form: HTMLFormElement): ConfirmValues {
 
 const OVERLAY_ID = "confirm-overlay";
 
-// a[href], not [href]: an svg <use href> is not a tab stop.
 // i18n-ignore a CSS selector, not a message
 const FOCUSABLE = 'input, select, textarea, button, a[href], [tabindex]:not([tabindex="-1"])';
 

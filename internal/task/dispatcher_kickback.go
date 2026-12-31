@@ -74,8 +74,6 @@ func (d *Dispatcher) maxKickBacks(t *Task) int {
 }
 
 func (d *Dispatcher) kickBack(ctx context.Context, t *Task, req kickBackReq) {
-	// A person may have moved the task since the decision was read: neither the send-back nor a
-	// refusal that blocks it may touch the task where they put it.
 	if cur, err := d.store.GetRow(ctx, t.ID); err != nil || cur.Stage != req.From {
 		return
 	}

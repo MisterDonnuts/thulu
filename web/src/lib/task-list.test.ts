@@ -350,7 +350,7 @@ describe("markup", () => {
 
   it("links the title to the task and escapes it", () => {
     const tr = doc(listRowCellsHTML(row()));
-    const link = tr.querySelector<HTMLAnchorElement>("a.tl-open");
+    const link = tr.querySelector<HTMLAnchorElement>("a[data-open-row]");
     expect(link?.getAttribute("href")).toBe("/tasks/?board=main#task-abc123");
     expect(link?.textContent).toBe("Fix <login>");
     expect(tr.querySelector("login")).toBeNull();
@@ -409,13 +409,14 @@ describe("markup", () => {
     const bad = doc(
       listGroupHeadHTML({ id: "x", label: "X", color: "red;}", count: 1, folded: false }),
     );
-    expect(bad.querySelector(".tl-dot")?.getAttribute("style")).toBeNull();
+    expect(bad.querySelector(".group-head .glyph")?.getAttribute("style")).toBeNull();
   });
 
-  it("classes nested, matched and lifted rows", () => {
-    expect(listRowClasses({ depth: 0, match: false })).toBe("tl-row");
-    expect(listRowClasses({ depth: 1, match: true, lifted: true })).toBe(
-      "tl-row tl-row-kid is-match is-lifted",
-    );
+  it("marks the row a search matched, and indents a subtask", () => {
+    expect(listRowClasses({ match: false })).toBe("list-table-opens tl-row");
+    expect(listRowClasses({ match: true })).toBe("list-table-marked list-table-opens tl-row");
+    expect(
+      doc(listRowCellsHTML(row({ depth: 1 }))).querySelector(".cell-tree-child"),
+    ).not.toBeNull();
   });
 });

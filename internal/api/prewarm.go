@@ -142,8 +142,6 @@ func (s *Server) prewarmAfterSave(projectID string) {
 	s.startPrewarm(projectID, project.PrewarmReasonSave, false)
 }
 
-// Runs under the loop's context, never a request's: a prewarm outlives the request and stops with
-// the daemon.
 func (s *Server) startPrewarm(projectID, reason string, manual bool) bool {
 	ctx := s.prewarm.rootCtx()
 	if ctx == nil || s.sandbox.mgr == nil {
@@ -177,7 +175,6 @@ func (s *Server) runPrewarm(ctx context.Context, projectID, reason string, manua
 	if err != nil || !sc.Manifest.HasSetupSnapshot() {
 		return
 	}
-	// The project's read-only token is used here in the daemon and never handed to the sandbox.
 	token := s.projectGithubTokenWith(ctx, projectID, githubapp.PermsClone)
 	logx.Warn(s.projectStore.FetchDefaultBranch(ctx, projectID, token), "api.prewarm.log.fetch_failed", "project", projectID)
 

@@ -8,9 +8,6 @@ import (
 	"github.com/docker/docker/api/types/container"
 )
 
-// Thulu images start under tini; Docker's init (HostConfig.Init) is requested only when the
-// container would otherwise have no init as PID 1.
-
 var initPrograms = map[string]bool{
 	"tini": true, "tini-static": true, "docker-init": true, "dumb-init": true, "catatonit": true,
 }

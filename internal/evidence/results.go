@@ -10,7 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Runs without an outcome fall back to their status. NULL while the run is queued or running.
 func RunOutcomeSQL(alias string) string {
 	a := alias + "."
 	//i18n:ignore SQL fragment
@@ -50,6 +49,9 @@ func parseTakeSteps(take json.RawMessage) takeSteps {
 }
 
 func RunOutcome(r *Run, take json.RawMessage) (outcome, cause string) {
+	if r.Status != RunPass && notApplicable(r.Failures) {
+		return OutcomeNotRun, CauseNotApplicable
+	}
 	switch r.Status {
 	case RunPass:
 		return OutcomePass, ""
@@ -84,6 +86,15 @@ func RunOutcome(r *Run, take json.RawMessage) (outcome, cause string) {
 		return OutcomeNotRun, CauseAppUnavailable
 	}
 	return OutcomeFail, ""
+}
+
+func notApplicable(failures []Failure) bool {
+	for _, f := range failures {
+		if f.Kind == FailurePrecondition {
+			return true
+		}
+	}
+	return false
 }
 
 func BatchKind(b Batch) string {
@@ -124,7 +135,6 @@ func (s *Store) resultOfRun(ctx context.Context, tx queryer, runID string) error
 	if outcome == "" || !finished.Valid {
 		return nil
 	}
-	// A task branch on a Sandbox never becomes the library's last result.
 	if envKind == KindSandbox && branch != "" && branch != defBranch {
 		return nil
 	}

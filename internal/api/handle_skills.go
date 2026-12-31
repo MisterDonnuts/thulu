@@ -40,7 +40,6 @@ type skillYaml struct {
 	Enforcement string   `yaml:"enforcement"`
 }
 
-// Reserved for system skills so a release can add one without colliding with a workspace's skill.
 const systemSkillPrefix = "octopus-"
 
 func (s *Server) handleListSkills(w http.ResponseWriter, r *http.Request) {
@@ -87,8 +86,6 @@ func writeDiskSkills(w http.ResponseWriter, r *http.Request, skillsDir string) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// A workspace skill sharing a system skill's name is hidden: runs read the system copy
-// (catalogContent).
 func (s *Server) storedSkills(r *http.Request, store *agentstore.Store, tenant string) ([]SkillDef, error) {
 	ctx := r.Context()
 	system, err := store.ListSystemSkills(ctx)
@@ -136,7 +133,6 @@ func (s *Server) storedSkills(r *http.Request, store *agentstore.Store, tenant s
 	return out, nil
 }
 
-// Must classify the same way as skillDefFromEntry.
 func storedSkillDef(r *http.Request, store *agentstore.Store, tenant, name string) (SkillDef, bool, error) {
 	files, err := store.ListOwner(r.Context(), tenant, agentstore.KindSkill, name)
 	if err != nil {
@@ -281,8 +277,6 @@ const (
 	skillEnforcementAlways   = "always"
 )
 
-// Engines truncate the description they read before opening a skill (Claude Code at 1024
-// characters).
 const skillDescriptionMax = 1024
 
 func (s *Server) handlePatchSkill(w http.ResponseWriter, r *http.Request) {
@@ -388,8 +382,6 @@ func setSkillYAML(current []byte, name string, set map[string]string) ([]byte, e
 			root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: key}, value)
 		}
 	}
-	// yaml.Marshal indents by 4 and would re-indent the user's nested lists; skill.yaml files use
-	// 2.
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
@@ -685,7 +677,6 @@ func (s *Server) systemSkillWriter(w http.ResponseWriter, r *http.Request) (*age
 	return store, ok
 }
 
-// Hotfix path: keeps the stored version, so the next release that bumps the version replaces it.
 func (s *Server) handlePutSystemSkill(w http.ResponseWriter, r *http.Request) {
 	store, ok := s.systemSkillWriter(w, r)
 	if !ok {

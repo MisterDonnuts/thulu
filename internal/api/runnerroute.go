@@ -32,8 +32,6 @@ var (
 	_ task.LiveRunScanner    = (*taskLauncher)(nil)
 )
 
-// Guard only: the dispatcher already chose the machine. A task with code on a machine must never
-// fall back to a container that has none of it.
 func (l *routedLauncher) needsRunner(ctx context.Context, t *task.Task) bool {
 	if l.projects == nil || t == nil {
 		return false
@@ -59,7 +57,6 @@ func (l *routedLauncher) LaunchForStage(ctx context.Context, t *task.Task, stage
 ) (string, string, string, error) {
 	if env[runner.RunnerIDEnv] != "" {
 		if l.runner == nil {
-			// Runners are off (OCTOPUS_RUNNERS): refuse, never fall back to base.
 			return "", "", "", apperr.Precondition("api.runners.errors.unavailable")
 		}
 		return l.runner.LaunchForStage(ctx, t, stage, agentType, env, worktreePaths, stagePaths, workspaceReadOnly)
@@ -91,7 +88,6 @@ func (l *routedLauncher) ScanExitedTaskAgents(ctx context.Context) ([]task.Exite
 	return append(out, jobs...), err
 }
 
-// Only the base launcher's runs: a machine's runs keep their own records and callbacks.
 func (l *routedLauncher) ScanLiveTaskAgents(ctx context.Context) ([]task.LiveTaskAgent, error) {
 	if s, ok := l.base.(task.LiveRunScanner); ok {
 		return s.ScanLiveTaskAgents(ctx)
@@ -109,8 +105,6 @@ func newRoutedLauncher(base task.AgentLauncher, projects *project.Store) *routed
 	return &routedLauncher{base: base, projects: projects}
 }
 
-// A machine takes mid-run messages even when the base launcher cannot (Kubernetes has no
-// pods/exec).
 func (l *routedLauncher) CanSteer(env map[string]string) bool {
 	if env[runner.RunnerIDEnv] != "" {
 		return l.runner != nil

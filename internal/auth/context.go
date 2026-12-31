@@ -42,8 +42,6 @@ func JWTMiddlewareWithStore(store *UserStore, next http.Handler) http.Handler {
 
 		tokenStr, ok := strings.CutPrefix(authz, "Bearer ") //i18n:ignore HTTP auth scheme
 		if !ok {
-			// Basic credentials pass through: the /git transport authenticates git's Basic password
-			// (a task-scoped key) itself in gitAuthorize.
 			if strings.HasPrefix(authz, "Basic ") { //i18n:ignore HTTP auth scheme
 				next.ServeHTTP(w, r)
 				return
@@ -74,8 +72,6 @@ func JWTMiddlewareWithStore(store *UserStore, next http.Handler) http.Handler {
 	})
 }
 
-// Any bad credential on /health leaves the request anonymous so a probe never fails on a stale
-// cookie.
 func publicRequest(r *http.Request, store *UserStore) *http.Request {
 	if r.URL.Path != "/health" {
 		return r
@@ -106,8 +102,6 @@ func TokenVersionStale(ctx context.Context, store *UserStore, claims *Claims) bo
 	return tokenVersionStale(ctx, store, claims)
 }
 
-// A transient DB error is not a revocation: the signature validated, so the request passes rather
-// than logging everyone out on a hiccup.
 func tokenVersionStale(ctx context.Context, store *UserStore, claims *Claims) bool {
 	if store == nil {
 		return false
@@ -157,7 +151,6 @@ func keyDenialReason(r *http.Request, minRole Role) error {
 	ctx := r.Context()
 	effective := APIKeyRole(ctx)
 	if effective == "" {
-		// Keys without a role are denied, not assumed.
 		return apperr.Forbidden("auth.errors.key_predates_workspaces")
 	}
 	if scope := APIKeyRunScope(ctx); scope.IsRun() && !roleAtLeast(scope.RoleCeiling(), effective) {
@@ -227,8 +220,6 @@ func isPublicPath(path string) bool {
 	public := []string{
 		"/health", "/health/live", "/health/ready",
 		"/auth/refresh", "/auth/config",
-		// Read by the login page before sign-in, where a stale session cookie must not cause a 401.
-		// Also listed in isPreSessionAuthPath.
 		"/auth/invitation", "/auth/access-request",
 	}
 	for _, p := range public {
@@ -241,8 +232,6 @@ func isPublicPath(path string) bool {
 
 func (r Role) AtLeast(need Role) bool { return roleAtLeast(r, need) }
 
-// Any API key, run keys included, is not a person: some decisions (delegating a chat, confirming
-// it) need a person at the keyboard.
 func PersonRole(ctx context.Context) (role Role, ok bool) {
 	if IsAPIKeyAuthed(ctx) {
 		return "", false
@@ -256,8 +245,6 @@ func PersonRole(ctx context.Context) (role Role, ok bool) {
 	return "", false
 }
 
-// Must read roles exactly as RequireRole/keyDenialReason do, or UI flags promise what the route
-// refuses.
 func CallerRole(ctx context.Context) Role {
 	if IsAPIKeyAuthed(ctx) {
 		role := APIKeyRole(ctx)
@@ -273,4 +260,16 @@ func CallerRole(ctx context.Context) Role {
 		return c.Role
 	}
 	return ""
+}
+
+func AsPerson(ctx context.Context, owner, email, workspaceID string, role Role) (context.Context, bool) {
+	ctx = context.WithValue(ctx, apiKeyContextKey{}, nil)
+	if owner == "dev:"+DevModeAuthorName {
+		return context.WithValue(ctx, devSessionKey{}, true), DevMode()
+	}
+	id, ok := strings.CutPrefix(owner, "user:")
+	if !ok || id == "" {
+		return nil, false
+	}
+	return WithClaims(ctx, &Claims{UserID: id, Email: email, WorkspaceID: workspaceID, Role: role}), true
 }

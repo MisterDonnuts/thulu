@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 )
 
 type Revision struct {
@@ -42,12 +44,15 @@ func (s *Store) recordRevision(ctx context.Context, tx *sql.Tx, r revision) erro
 }
 
 func (s *Store) ListRevisions(ctx context.Context, tenant, kind, owner, path string, limit int) ([]Revision, error) {
+	revs, _, err := s.RevisionsPage(ctx, tenant, kind, owner, path, listpage.Request{Limit: limit})
+	return revs, err
+}
+
+func (s *Store) RevisionsPage(ctx context.Context, tenant, kind, owner, path string, page listpage.Request) ([]Revision, string, error) {
 	if err := ValidateKind(kind); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
+	limit := page.Size(100, 500)
 	q := `SELECT r.id, r.kind, r.owner, r.path, r.blob_sha, r.prev_blob_sha,
 	             r.action, r.actor, r.created_at, COALESCE(b.size, 0)
 	        FROM content_revisions r
@@ -57,18 +62,30 @@ func (s *Store) ListRevisions(ctx context.Context, tenant, kind, owner, path str
 	if path != "" {
 		if path != SettingsPath {
 			if err := ValidatePath(path); err != nil {
-				return nil, err
+				return nil, "", err
 			}
 		}
 		q += ` AND r.path = ?`
 		args = append(args, path)
 	}
+	if page.Cursor != "" {
+		key, err := listpage.Decode(page.Cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		before, err := strconv.ParseInt(key.ID, 10, 64)
+		if err != nil {
+			return nil, "", listpage.ErrBadCursor
+		}
+		q += ` AND r.id < ?`
+		args = append(args, before)
+	}
 	q += ` ORDER BY r.id DESC LIMIT ?`
-	args = append(args, limit)
+	args = append(args, limit+1)
 
 	rows, err := s.db.QueryContext(ctx, s.rb(q), args...)
 	if err != nil {
-		return nil, apperr.Wrap(err, "agentstore.errors.list_revisions", "kind", kind, "owner", owner)
+		return nil, "", apperr.Wrap(err, "agentstore.errors.list_revisions", "kind", kind, "owner", owner)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -80,15 +97,18 @@ func (s *Store) ListRevisions(ctx context.Context, tenant, kind, owner, path str
 		)
 		if err := rows.Scan(&rev.ID, &rev.Kind, &rev.Owner, &rev.Path, &blob, &prevBlob,
 			&rev.Action, &rev.Actor, &rev.At, &rev.Size); err != nil {
-			return nil, apperr.Wrap(err, "agentstore.errors.scan_revision")
+			return nil, "", apperr.Wrap(err, "agentstore.errors.scan_revision")
 		}
 		rev.SHA, rev.PrevSHA = blob.String, prevBlob.String
 		out = append(out, rev)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, apperr.Wrap(err, "agentstore.errors.list_revisions", "kind", kind, "owner", owner)
+		return nil, "", apperr.Wrap(err, "agentstore.errors.list_revisions", "kind", kind, "owner", owner)
 	}
-	return out, nil
+	out, next := listpage.Cut(out, limit, func(r *Revision) listpage.Key {
+		return listpage.Key{At: r.At, ID: strconv.FormatInt(r.ID, 10)}
+	})
+	return out, next, nil
 }
 
 func (s *Store) ListDeleted(ctx context.Context, tenant, kind, owner string) ([]Revision, error) {
@@ -326,7 +346,6 @@ func (s *Store) RestoreRevision(ctx context.Context, tenant string, id int64, mo
 
 const DefaultKeepPerFile = 50
 
-// Run before GCBlobs: pruning is what makes the blobs these entries pinned collectable.
 func (s *Store) PruneRevisions(ctx context.Context, tenant string, keepPerFile int) (int64, error) {
 	if keepPerFile < 0 {
 		keepPerFile = DefaultKeepPerFile
@@ -362,8 +381,6 @@ func (s *Store) Vacuum(ctx context.Context, tenant string, keepPerFile int) (pru
 	return prunedRevisions, freedBlobs, nil
 }
 
-// ValidatePath refuses a leading dot, so no file can be written over this path and the file routes
-// cannot restore it.
 const SettingsPath = ".settings"
 
 func (t *Tx) RecordSettings(tenant, agent string, before, after []byte, actor string) error {

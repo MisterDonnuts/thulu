@@ -1,0 +1,13 @@
+---
+import { consoleAttrs, type ConsoleHeight } from "../lib/ui/console";
+
+interface Props {
+  label: string;
+  maxHeight?: ConsoleHeight;
+  class?: string;
+  [key: string]: unknown;
+}
+const { label, maxHeight, class: cls, ...rest } = Astro.props;
+---
+
+<div {...rest} {...consoleAttrs({ label, maxHeight, cls })}><slot /></div>

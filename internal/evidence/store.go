@@ -21,10 +21,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/secretbox"
 )
 
-// Never change: the name keys the migration history.
 const MigrationComponent = "evidence"
 
-// internal/secretbox lists this column so key rotation rewraps it.
 const LabelSecrets = secretbox.LabelEvidenceSecrets
 
 const migration1 = `
@@ -150,9 +148,6 @@ const migration1 = `
 			);
 			CREATE INDEX IF NOT EXISTS idx_evidence_recordings_chat ON evidence_recordings(chat_id, status);`
 
-// Expand only: deploy_repo/deploy_match stay for the previous build. Reads projects and
-// project_environments, so Evidence must migrate after project.
-//
 //i18n:ignore SQL migration
 const migration2 = `
 			ALTER TABLE evidence_environments
@@ -355,8 +350,6 @@ const migration6 = `
 			CREATE INDEX IF NOT EXISTS idx_evidence_candidates_task ON evidence_candidates(task_id);
 			CREATE INDEX IF NOT EXISTS idx_evidence_candidates_expiry ON evidence_candidates(expires_at) WHERE state = 'pending';`
 
-// The old env columns stay for the previous binary; this one never reads them.
-//
 //i18n:ignore SQL migration
 const migration7 = `
 			INSERT INTO evidence_case_results (case_id, environment_id, workspace_id, run_id, batch_id, status, outcome,
@@ -405,7 +398,6 @@ const migration7 = `
 			SELECT DISTINCT project_id, workspace_id, NOW() FROM evidence_collections WHERE project_id <> ''
 			ON CONFLICT DO NOTHING;`
 
-// Append only: a published migration never changes.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: migration1},
@@ -421,10 +413,21 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 		{ID: 6, SQL: migration6},
 		{ID: 7, SQL: migration7},
 		{ID: 8, SQL: migration8},
+		{ID: 9, SQL: migration9},
+		{ID: 10, SQL: migration10},
+		{ID: 11, SQL: migration11},
+		{ID: 12, SQL: migration12},
+		{ID: 13, SQL: migration13},
+		{ID: 14, SQL: migration14, Contract: &migrate.Contract{
+			StoppedUsingIn: "1.3.1",
+			Reason:         "executor and driver are new after 1.3.1, and the UPDATE only fills executor", //i18n:ignore migration contract note
+		}},
+		{ID: 15, SQL: migration15},
+		{ID: 16, SQL: migration16},
+		{ID: 17, SQL: migration17},
 	}, nil
 }
 
-// Owns no files: callers delete the paths a delete returns.
 type Store struct {
 	db         *sql.DB
 	Production func(ctx context.Context, e *Environment) bool
@@ -497,8 +500,6 @@ func timePtr(t sql.NullTime) *time.Time {
 	return &u
 }
 
-// Some rows hold a take with status 'draft'; they read as ready.
-//
 //i18n:ignore SQL fragment
 const caseStatus = `CASE WHEN c.take IS NOT NULL AND c.status = 'draft' THEN 'ready' ELSE c.status END`
 
@@ -535,7 +536,6 @@ func (s *Store) lockWorkspace(ctx context.Context, tx *sql.Tx, ws string) error 
 	return err
 }
 
-// Call under lockWorkspace.
 func (s *Store) nextKey(ctx context.Context, tx *sql.Tx, ws string) (string, error) {
 	var n sql.NullInt64
 	err := tx.QueryRowContext(ctx, s.rb(`
@@ -547,8 +547,6 @@ func (s *Store) nextKey(ctx context.Context, tx *sql.Tx, ws string) (string, err
 	return "EV-" + strconv.FormatInt(n.Int64+1, 10), nil
 }
 
-// Drafts and candidates get a provisional key so discarding one leaves no gap in EV-n. Call under
-// lockWorkspace.
 func (s *Store) keyForState(ctx context.Context, tx *sql.Tx, ws, state string) (string, error) {
 	switch state {
 	case StateDraft:
@@ -559,8 +557,6 @@ func (s *Store) keyForState(ctx context.Context, tx *sql.Tx, ws, state string) (
 	return s.nextKey(ctx, tx, ws)
 }
 
-// Take, when present, must have passed ValidateTake. The caller checks SafeForProd: only a person
-// may set it.
 func (s *Store) CreateCase(ctx context.Context, ws, author string, in Case) (*Case, error) {
 	title, err := normalizeTitle(in.Title)
 	if err != nil {
@@ -1004,8 +1000,6 @@ func stateTransitionAllowed(from, to string) bool {
 
 func isLibraryKey(key string) bool { return strings.HasPrefix(key, "EV-") }
 
-// keepSafe says a person wrote the take. A take written by anyone else clears safe_for_prod in the
-// same statement, so a safe_only batch never replays steps a person did not see.
 func (s *Store) SetTake(ctx context.Context, ws, ref, author string, take json.RawMessage, source string,
 	keepSafe bool) (*Case, error) {
 	c, err := s.GetCase(ctx, ws, ref, false)
@@ -1071,18 +1065,22 @@ const envCols = `e.id, e.workspace_id, e.kind, e.project_id, COALESCE(p.name, ''
 	COALESCE(pe.name, e.name), COALESCE(pe.display_name, ''),
 	CASE e.kind WHEN 'project' THEN COALESCE(pe.url, '') WHEN 'sandbox' THEN '' ELSE e.base_url END,
 	CASE e.kind WHEN 'project' THEN COALESCE(pe.is_production, FALSE) WHEN 'sandbox' THEN FALSE ELSE e.is_production END,
-	e.allowed_hosts::text, e.secret_names::text, '', 'UTC', FALSE, NULL::timestamptz,
+	e.allowed_hosts::text, (e.secret_names || ` + linkedAccountNames +
+	//i18n:ignore SQL column list
+	`)::text, '', 'UTC', FALSE, NULL::timestamptz,
 	e.created_by, e.created_at, e.updated_at, COALESCE(p.repo_url, ''), COALESCE(p.default_branch, ''),
-	'', ''`
+	'', '', ` + linkedAccounts +
+	//i18n:ignore SQL column list
+	`::text`
 
 func scanEnv(r rowScanner, extra ...any) (Environment, error) {
 	var e Environment
-	var hosts, names string
+	var hosts, names, accounts string
 	var last sql.NullTime
 	dest := append([]any{&e.ID, &e.WorkspaceID, &e.Kind, &e.ProjectID, &e.ProjectName, &e.ProjectEnvironmentID,
 		&e.Name, &e.DisplayName, &e.BaseURL, &e.IsProduction, &hosts, &names, &e.Schedule, &e.ScheduleTZ,
 		&e.OnDeploy, &last, &e.CreatedBy, &e.CreatedAt, &e.UpdatedAt, &e.RepoURL, &e.DefaultBranch,
-		&e.ScheduleProjectID, &e.ScheduleTag}, extra...)
+		&e.ScheduleProjectID, &e.ScheduleTag, &accounts}, extra...)
 	if err := r.Scan(dest...); err != nil {
 		return e, err
 	}
@@ -1097,6 +1095,13 @@ func scanEnv(r rowScanner, extra ...any) (Environment, error) {
 	}
 	if e.SecretNames == nil {
 		e.SecretNames = []string{}
+	}
+	sortStrings(e.SecretNames)
+	if err := json.Unmarshal([]byte(accounts), &e.Accounts); err != nil {
+		return e, err
+	}
+	if e.Accounts == nil {
+		e.Accounts = []LinkedAccount{}
 	}
 	e.BaseURL = strings.TrimRight(strings.TrimSpace(e.BaseURL), "/")
 	e.LastScheduledAt = timePtr(last)
@@ -1117,15 +1122,12 @@ func GitHubRepo(repoURL string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	// The SSH form (git@host:owner/name) does not parse as a URL and its host may be an alias,
-	// so only an http(s) URL is held to the GitHub host.
 	if u, err := url.Parse(strings.TrimSpace(repoURL)); err == nil && u.Host != "" && !githubcfg.IsGitHubHost(u.Hostname()) {
 		return "", false
 	}
 	return owner + "/" + name, true
 }
 
-// The caller must check the schedule's syntax; it owns the cron parser.
 func normalizeEnv(e *Environment) error {
 	e.Name = strings.TrimSpace(e.Name)
 	if e.Name == "" {
@@ -1532,7 +1534,6 @@ func (s *Store) deleteEnvRows(ctx context.Context, runWhere, envWhere, arg strin
 	return paths, nil
 }
 
-// Must be called before the project environment is deleted.
 func (s *Store) DetachProjectEnvironment(ctx context.Context, projectEnvID string) error {
 	ids, err := s.envIDs(ctx, `kind = 'project' AND project_environment_id = ?`, projectEnvID)
 	if err != nil {
@@ -1546,7 +1547,6 @@ func (s *Store) DetachProjectEnvironment(ctx context.Context, projectEnvID strin
 	return nil
 }
 
-// Must be called before the project is deleted.
 func (s *Store) DetachProject(ctx context.Context, projectID string) ([]string, error) {
 	ids, err := s.envIDs(ctx, `kind = 'project' AND project_id = ?`, projectID)
 	if err != nil {
@@ -1707,36 +1707,17 @@ func (s *Store) SetSecrets(ctx context.Context, ws, id string, in map[string]*st
 	if err != nil {
 		return nil, err
 	}
-	for name, v := range in {
-		if !ValidSecretName(name) {
-			return nil, apperr.Invalid("evidence.errors.secret_name_invalid", "name", name)
-		}
-		if v == nil {
-			delete(cur, name)
-			continue
-		}
-		if len(*v) > maxSecretValue {
-			return nil, apperr.Invalid("evidence.errors.secret_too_long", "name", name)
-		}
-		cur[name] = *v
+	taken, err := linkedNames(ctx, tx, s.rb, id, "")
+	if err != nil {
+		return nil, err
 	}
-	if len(cur) > maxSecrets {
-		return nil, apperr.Invalid("evidence.errors.too_many_secrets", "max", maxSecrets)
+	err = applySecrets(cur, taken, in)
+	if err != nil {
+		return nil, err
 	}
-	names := make([]string, 0, len(cur))
-	for n := range cur {
-		names = append(names, n)
-	}
-	sortStrings(names)
-	newSealed := ""
-	if len(cur) > 0 {
-		plain, marshalErr := json.Marshal(cur)
-		if marshalErr != nil {
-			return nil, apperr.Wrap(marshalErr, "evidence.errors.seal_secrets")
-		}
-		if newSealed, err = secretbox.Encrypt(LabelSecrets, string(plain)); err != nil {
-			return nil, apperr.Wrap(err, "evidence.errors.seal_secrets")
-		}
+	newSealed, names, err := sealSecrets(cur)
+	if err != nil {
+		return nil, err
 	}
 	if _, err = tx.ExecContext(ctx, s.rb(`UPDATE evidence_environments SET secrets_sealed = ?,
 		secret_names = CAST(? AS jsonb), updated_at = ? WHERE id = ?`), newSealed, jsonText(names), time.Now().UTC(), id); err != nil {
@@ -1748,7 +1729,49 @@ func (s *Store) SetSecrets(ctx context.Context, ws, id string, in map[string]*st
 	return s.GetEnvironment(ctx, ws, id)
 }
 
-// Only runners and recording browsers of the same workspace may receive these.
+func applySecrets(cur, taken map[string]string, in map[string]*string) error {
+	for name, v := range in {
+		if !ValidSecretName(name) {
+			return apperr.Invalid("evidence.errors.secret_name_invalid", "name", name)
+		}
+		if owner, ok := taken[name]; ok && v != nil {
+			return apperr.Conflict("evidence.errors.secret_name_from_account", "name", name, "account", owner)
+		}
+		if v == nil {
+			delete(cur, name)
+			continue
+		}
+		if len(*v) > maxSecretValue {
+			return apperr.Invalid("evidence.errors.secret_too_long", "name", name)
+		}
+		cur[name] = *v
+	}
+	if len(cur)+len(taken) > maxSecrets {
+		return apperr.Invalid("evidence.errors.too_many_secrets", "max", maxSecrets)
+	}
+	return nil
+}
+
+func sealSecrets(cur map[string]string) (string, []string, error) {
+	names := make([]string, 0, len(cur))
+	for n := range cur {
+		names = append(names, n)
+	}
+	sortStrings(names)
+	if len(cur) == 0 {
+		return "", names, nil
+	}
+	plain, err := json.Marshal(cur)
+	if err != nil {
+		return "", nil, apperr.Wrap(err, "evidence.errors.seal_secrets")
+	}
+	sealed, err := secretbox.Encrypt(LabelSecrets, string(plain))
+	if err != nil {
+		return "", nil, apperr.Wrap(err, "evidence.errors.seal_secrets")
+	}
+	return sealed, names, nil
+}
+
 func (s *Store) Secrets(ctx context.Context, ws, id string) (map[string]string, error) {
 	var sealed string
 	err := s.db.QueryRowContext(ctx, s.rb(`SELECT secrets_sealed FROM evidence_environments
@@ -1756,7 +1779,18 @@ func (s *Store) Secrets(ctx context.Context, ws, id string) (map[string]string, 
 	if err != nil {
 		return nil, notFound(err, "evidence.errors.env_not_found", "id", id)
 	}
-	return openSecrets(sealed)
+	out, err := openSecrets(sealed)
+	if err != nil {
+		return nil, err
+	}
+	linked, err := s.linkedAccountSecrets(ctx, ws, id)
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range linked {
+		out[k] = v
+	}
+	return out, nil
 }
 
 func openSecrets(sealed string) (map[string]string, error) {

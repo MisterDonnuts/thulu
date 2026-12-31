@@ -49,8 +49,6 @@ func (l *taskLauncher) LaunchForStage(
 	}
 	env["STAGE"] = string(stage)
 
-	// Only when the workspace resolved no credential, so the host's OAuth token never lands in a run
-	// routed to another key. Uses the resolved engine (env ENGINE): a profile may switch engines.
 	overlayHostAuth(ctx, env, agentType)
 
 	params := types.LaunchParams{
@@ -68,7 +66,6 @@ func (l *taskLauncher) LaunchForStage(
 		return "", "", "", mountErr
 	}
 	params.NamedVolumes = append(params.NamedVolumes, vols...)
-	// Reconcile reads this label back to finish a run whose exit callback a restart lost.
 	if kind := env[task.EnvLaunchKind]; kind != "" {
 		params.LabelOverrides = map[string]string{task.LabelLaunchKind: kind}
 	}
@@ -77,8 +74,6 @@ func (l *taskLauncher) LaunchForStage(
 		params.Resources = l.srv.settingsStore.AgentResourceCaps(ctx)
 	}
 
-	// OCTOPUS_DATA_VOLUME is set only when the daemon runs containerized; paths must then be subpaths
-	// of the data volume both daemon and agents mount.
 	dataRoot := ""
 	if dv := strings.TrimSpace(os.Getenv("OCTOPUS_DATA_VOLUME")); dv != "" {
 		params.UseCopyMode = true
@@ -88,8 +83,6 @@ func (l *taskLauncher) LaunchForStage(
 		params.WorkspacePaths = types.VolumeSubpaths("launch", dataRoot, worktreePaths)
 		params.StagePaths = types.VolumeSubpaths("launch", dataRoot, stagePaths)
 	}
-	// The worktrees' .git pointers name the clone by its daemon path, so it must be mounted there
-	// (types/worktreegit.go).
 	params.AddWorktreeGit("launch", worktreePaths, dataRoot)
 
 	if err := l.pullRunBrowserImage(ctx, env); err != nil {
@@ -129,7 +122,6 @@ func overlayHostAuth(ctx context.Context, env map[string]string, agentType *type
 	}
 }
 
-// The volume variable is removed from env so the run never sees it.
 func personalLoginMount(env map[string]string) ([]types.ExtraMount, error) {
 	vol := env[task.EnvPersonalLoginVolume]
 	if vol == "" {
@@ -145,12 +137,9 @@ func personalLoginMount(env map[string]string) ([]types.ExtraMount, error) {
 
 func (l *taskLauncher) OnExit(ctx context.Context, containerID string, cb func(int, string, string)) {
 	l.srv.watcher.OnDie(containerID, func(exitCode int, stopReason string) {
-		// Stop the run's browser first and always: it holds the run key.
 		if l.srv.docker != nil {
 			stopRunBrowsers(ctx, dockerRunBrowser{l.srv.docker}, containerID)
 		}
-		// Outputs live only inside the container: copy them out before cb (postStageRun reads them) and
-		// before the reap destroys them.
 		outDir, wtPath := l.collectRunOutputs(ctx, containerID)
 		log.Printf("[task] %s", i18n.Log("api.launcher.log.container_exited",
 			"id", containerID, "code", exitCode, "reason", stopReason, "dir", outDir))
@@ -229,8 +218,6 @@ func (l *taskLauncher) ContainerAlive(containerID string) bool {
 	return l.srv.containerRunning(context.Background(), containerID)
 }
 
-// Leaves out containers whose exit callback still waits or runs: replaying those would finish the
-// run twice.
 func (l *taskLauncher) ScanExitedTaskAgents(ctx context.Context) ([]task.ExitedTaskAgent, error) {
 	f := filters.NewArgs(
 		filters.Arg("label", agent.LabelManaged+"=true"),
@@ -251,8 +238,6 @@ func (l *taskLauncher) ScanExitedTaskAgents(ctx context.Context) ([]task.ExitedT
 		if l.srv.watcher != nil && l.srv.watcher.Watching(shortID) {
 			continue
 		}
-		// A run whose exit a restart lost never had outputs copied out: copy now, while the container
-		// exists. An existing dir was filled by OnExit.
 		outDir := l.srv.runOutputDirOf(instanceID)
 		if _, replayable := task.InstanceTaskID(instanceID); replayable && outDir != "" {
 			if _, statErr := os.Stat(outDir); errors.Is(statErr, fs.ErrNotExist) {
@@ -260,7 +245,6 @@ func (l *taskLauncher) ScanExitedTaskAgents(ctx context.Context) ([]task.ExitedT
 					"api.launcher.log.copy_out_exited", "id", shortID)
 			}
 		}
-		// ContainerList doesn't include the exit code.
 		exitCode := 0
 		if info, err := l.srv.docker.ContainerInspect(ctx, containers[i].ID); err == nil && info.State != nil {
 			exitCode = info.State.ExitCode
@@ -329,20 +313,14 @@ func (l *taskLauncher) CancelExitWatch(containerID string) {
 	}
 }
 
-// Contract with snippets/steer-driver.js and entrypoint-base.sh.
 const steerQueuePath = "/workspace/.steer/queue.jsonl"
 
-// The driver writes `closed` under the same mkdir lock when it stops listening, so an append either
-// reaches its final drain or fails and the dispatcher resumes the stage. Exit 3 = sealed, 4 = stuck
-// lock.
-//
 //i18n:ignore shell script run in the agent container
 const steerAppendScript = `d=$(dirname "$1"); mkdir -p "$d" || exit 1
 i=0; until mkdir "$d/lock" 2>/dev/null; do i=$((i+1)); [ "$i" -gt 100 ] && exit 4; sleep 0.05; done
 if [ -e "$d/closed" ]; then rmdir "$d/lock"; exit 3; fi
 cat >> "$1"; s=$?; rmdir "$d/lock"; exit $s`
 
-// The exec runs as root so it can write into the directory the agent's unprivileged process created.
 func (l *taskLauncher) SteerRun(ctx context.Context, runID string, payload []byte) error {
 	create, err := l.srv.docker.ContainerExecCreate(ctx, runID, container.ExecOptions{
 		AttachStdin:  true,

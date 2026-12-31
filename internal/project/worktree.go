@@ -21,8 +21,6 @@ type Worktree struct {
 
 func taskBranchName(taskID string) string { return "task-" + taskID }
 
-// Must match images/snippets/result-push.sh. Lives only in the daemon's /git/ repo, never on the
-// project's remote.
 func ResultBranchName(taskID string) string { return "octopus-result-" + taskID }
 
 func validateTaskID(taskID string) error {
@@ -43,12 +41,11 @@ func (s *Store) taskWorktreeDir(proj *Project, taskID string) string {
 		fmt.Sprintf("%s--%s", filepath.Base(proj.Path), taskBranchName(taskID)))
 }
 
-// The executor is pinned to the gitdir the clone records, never to the agent-writable `.git` file.
 func (s *Store) hostWorktreeGit(ctx context.Context, projectID, taskID string) (WorktreeGit, error) {
 	if err := validateTaskID(taskID); err != nil {
 		return WorktreeGit{}, err
 	}
-	proj, err := s.Get(ctx, projectID)
+	proj, err := s.ForTask(ctx, projectID, taskID)
 	if err != nil {
 		return WorktreeGit{}, err
 	}
@@ -81,23 +78,25 @@ func (s *Store) CreateTaskWorktree(ctx context.Context, projectID, taskID string
 	return wt.Path, wt.Branch, err
 }
 
-// The token lives only in the git process's arguments, never in .git/config or the remote URL.
 func (s *Store) CreateTaskWorktreeAuth(ctx context.Context, projectID, taskID, ghToken string) (TaskWorktree, error) {
-	proj, err := s.Get(ctx, projectID)
+	own, err := s.Get(ctx, projectID)
 	if err != nil {
 		return TaskWorktree{}, err
 	}
-	if err := proj.ready(); err != nil {
+	proj, err := s.ForTask(ctx, projectID, taskID)
+	if err != nil {
 		return TaskWorktree{}, err
 	}
-	if err := ValidateBranchName(proj.DefaultBranch); err != nil {
-		return TaskWorktree{}, err
+	if rerr := proj.ready(); rerr != nil {
+		return TaskWorktree{}, rerr
 	}
-	return s.addWorktree(proj, taskID, "origin/"+proj.DefaultBranch, &ghToken)
+	base := proj.DefaultBranch
+	if verr := ValidateBranchName(base); verr != nil {
+		return TaskWorktree{}, verr
+	}
+	return s.addWorktree(proj, taskID, "origin/"+base, &baseFetch{token: ghToken, required: own.DefaultBranch != base})
 }
 
-// Branches from the source's local ref with no fetch: the task branch exists only locally until a
-// PR.
 func (s *Store) CreateForkedWorktree(ctx context.Context, projectID, newTaskID, sourceBranch string) (path, branch string, err error) {
 	proj, err := s.Get(ctx, projectID)
 	if err != nil {
@@ -113,7 +112,29 @@ func (s *Store) CreateForkedWorktree(ctx context.Context, projectID, newTaskID, 
 	return wt.Path, wt.Branch, err
 }
 
-func (s *Store) addWorktree(proj *Project, taskID, startPoint string, fetchToken *string) (TaskWorktree, error) {
+type baseFetch struct {
+	token    string
+	required bool
+}
+
+func (f *baseFetch) run(proj *Project, startPoint string) (stale, err error) {
+	if f == nil {
+		return nil, nil
+	}
+	failed := fetchDefaultBranch(proj, f.token)
+	switch {
+	case failed == nil:
+		return nil, nil
+	case f.required || !hasCommit(proj.Path, startPoint):
+		return nil, apperr.Wrap(failed, "project.errors.base_branch_unfetched",
+			"branch", proj.DefaultBranch, "name", proj.Name)
+	case f.token == "":
+		return nil, nil
+	}
+	return failed, nil
+}
+
+func (s *Store) addWorktree(proj *Project, taskID, startPoint string, fetch *baseFetch) (TaskWorktree, error) {
 	if err := validateTaskID(taskID); err != nil {
 		return TaskWorktree{}, err
 	}
@@ -136,24 +157,22 @@ func (s *Store) addWorktree(proj *Project, taskID, startPoint string, fetchToken
 		return TaskWorktree{}, apperr.Wrap(err, "project.errors.worktree_parent_dir")
 	}
 
-	var fetchErr error
-	if fetchToken != nil {
-		fetchErr = fetchDefaultBranch(proj, *fetchToken)
-	}
-	// An existing branch without a worktree was parked by ParkTaskWorktree: check it out again,
-	// don't branch over it.
 	args := []string{"worktree", "add", "-b", wt.Branch, "--", worktreeDir, startPoint}
 	parked := branchExists(proj.Path, wt.Branch)
 	if parked {
 		args = []string{"worktree", "add", "--", worktreeDir, wt.Branch}
 	}
-	if err := gitRun(proj.Path, args...); err != nil {
+	staleBase, err := fetch.run(proj, startPoint)
+	if err != nil && !parked {
+		return TaskWorktree{}, err
+	}
+	if err = gitRun(proj.Path, args...); err != nil {
 		return TaskWorktree{}, apperr.Wrap(err, "project.errors.worktree_add")
 	}
 	logx.Warn(installExcludeBlock(filepath.Join(proj.Path, ".git")), "project.log.install_exclude", "path", proj.Path)
 
-	if fetchErr != nil && *fetchToken != "" && !parked {
-		wt.StaleBase = fetchErr
+	if staleBase != nil && !parked {
+		wt.StaleBase = staleBase
 		wt.BaseCommit = shortCommit(proj.Path, startPoint)
 	}
 
@@ -177,7 +196,8 @@ func (s *Store) FetchDefaultBranch(ctx context.Context, projectID, ghToken strin
 }
 
 func fetchDefaultBranch(proj *Project, ghToken string) error {
-	args := append(authRewriteArgs(ghToken), "fetch", "--no-recurse-submodules", "--", "origin", proj.DefaultBranch)
+	args := append(authRewriteArgs(ghToken), "fetch", "--no-recurse-submodules", "--", "origin",
+		branchRefspec(proj.DefaultBranch))
 	err := gitRun(proj.Path, args...)
 	if err == nil {
 		return nil
@@ -185,6 +205,14 @@ func fetchDefaultBranch(proj *Project, ghToken string) error {
 	err = apperr.Wrap(errors.New(redactToken(err.Error(), ghToken)), "project.errors.git_fetch")
 	logx.Warn(err, "project.log.fetch_origin", "branch", proj.DefaultBranch, "path", proj.Path)
 	return err
+}
+
+func branchRefspec(branch string) string {
+	return "+refs/heads/" + branch + ":" + remoteBranchRef(branch)
+}
+
+func hasCommit(dir, ref string) bool {
+	return gitRun(dir, "rev-parse", "--verify", "--quiet", ref+"^{commit}") == nil
 }
 
 func shortCommit(dir, ref string) string {
@@ -195,8 +223,7 @@ func shortCommit(dir, ref string) string {
 	return strings.TrimSpace(out)
 }
 
-// Never run git inside the worktree (`git worktree remove` reads the agent-writable `.git` file):
-// delete the dir and prune instead.
+// Never `git worktree remove` here: it would run git on the agent-writable .git file.
 func (s *Store) RemoveTaskWorktree(ctx context.Context, projectID, taskID string) error {
 	if err := validateTaskID(taskID); err != nil {
 		return err
@@ -303,8 +330,6 @@ func (s *Store) WorktreeHasChanges(ctx context.Context, projectID, taskID string
 
 func TaskBranchName(taskID string) string { return taskBranchName(taskID) }
 
-// Persisted in existing repos' info/exclude; changing it makes installExcludeBlock append a second
-// block.
 const excludeBlockMarker = "# octopus-managed-exclude"
 
 func excludeBlockBody() string {
@@ -343,16 +368,12 @@ func (s *Store) EnsureProjectExcludes(ctx context.Context, projectID string) err
 	if err != nil {
 		return err
 	}
-	// On a missing clone MkdirAll would create a bogus .git, and every later git command would
-	// fail.
 	if err := proj.checkout(); err != nil {
 		return err
 	}
 	return installExcludeBlock(filepath.Join(proj.Path, ".git"))
 }
 
-// commonDir must be computed by the daemon, never asked of git from inside a worktree whose `.git`
-// file the agent controls.
 func installExcludeBlock(commonDir string) error {
 	infoDir := filepath.Join(commonDir, "info")
 	if err := os.MkdirAll(infoDir, 0o750); err != nil {

@@ -54,7 +54,6 @@ type Collector struct {
 	proc   procFS
 	docker *dockerCollector
 
-	// Touched only by the sampling goroutine, so no lock.
 	prevCPU   cpuTimes
 	hasCPU    bool
 	prevNet   map[string]netCounters
@@ -299,8 +298,6 @@ func (c *Collector) readProc(h *Host, now time.Time) {
 	h.NetInContainer = h.InContainer && !hostNet
 }
 
-// /proc/net links to self/net, the reader's own netns; with a host /proc mounted in, read pid 1's
-// to get the host's counters.
 func (c *Collector) netDev() (b []byte, hostNet bool, err error) {
 	if c.cfg.ProcRoot != "/proc" {
 		if host, herr := c.proc.read("1/net/dev"); herr == nil {
@@ -508,8 +505,6 @@ func (c *Collector) workspaceLoads(perWS map[string]*wsAgg) []WorkspaceLoad {
 	return out
 }
 
-// Agent gates take the max of admitted and running: containers that outlived a restart or were
-// adopted by the watcher hold no admission slot.
 func (c *Collector) limits(ctx context.Context, q Admission, agg runningAgg) ([]Limit, []Problem) {
 	out := []Limit{
 		{Key: limitAgents, Cap: q.Agent.Cap, InUse: max(q.Agent.Inflight, agg.agents-agg.mentions)},
@@ -550,8 +545,6 @@ func (c *Collector) limits(ctx context.Context, q Admission, agg runningAgg) ([]
 	return out, problems
 }
 
-// Problems is a fresh slice the caller may append to; everything else is shared and must not be
-// modified.
 func (c *Collector) Overview() Snapshot {
 	c.mu.RLock()
 	defer c.mu.RUnlock()

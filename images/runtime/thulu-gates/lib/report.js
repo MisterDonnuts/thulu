@@ -1,4 +1,3 @@
-// report.json is contract schema 1, read by the verifier agent and the auditor.
 
 import { t } from "./i18n.js";
 

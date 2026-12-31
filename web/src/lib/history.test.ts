@@ -117,6 +117,43 @@ describe("historyText", () => {
     expect(historyText({ kind: "task_created", payload: {} }, ctx)).toBe("");
   });
 
+  it("says a stage's verdict, a block and a send-back limit in words", () => {
+    const say = (kind: string, payload: Record<string, unknown>) =>
+      historyText({ kind, payload }, ctx);
+    expect(say("stage_verdict", { stage: "in_progress", verdict: "continue" })).toBe(
+      "Development: Continue",
+    );
+    expect(
+      say("stage_verdict", {
+        stage: "verify",
+        verdict: "kick_back",
+        kick_back_to: "in_progress",
+      }),
+    ).toMatch(/: Send it back to Development$/);
+    expect(say("stage_verdict", { stage: "in_progress", verdict: "brand_new" })).toBe("");
+    expect(say("task_blocked", { cause: "kick_back_limit" })).toBe(
+      "Blocked: send-back limit reached",
+    );
+    expect(say("kick_back_limit", { from: "verify", to: "in_progress", count: 3, max: 3 })).toMatch(
+      /could not send it back to Development: 3 of 3 used$/,
+    );
+    expect(say("resources_released", { stage: "in_progress" })).toBe(
+      "The task reached Development",
+    );
+  });
+
+  it("tells a merge without its author, who has a place of their own", () => {
+    const say = (payload: Record<string, unknown>) =>
+      historyText({ kind: "branch_merged", payload }, ctx);
+    expect(say({ branch: "task-1", target: "main", commit: "909d83dabc" })).toBe(
+      "Merged task-1 into main (909d83d)",
+    );
+    expect(
+      say({ pr_url: "https://github.com/a/b/pull/7", base: "main", merge_sha: "abcdef1234" }),
+    ).toBe("Merged https://github.com/a/b/pull/7 into main (abcdef1)");
+    expect(say({ project: "p1" })).toBe("");
+  });
+
   it("puts verdicts and run ends in words", () => {
     expect(
       historyText(

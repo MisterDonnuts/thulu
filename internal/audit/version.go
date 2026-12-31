@@ -11,6 +11,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	"github.com/MisterDonnuts/thulu/internal/auth"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
@@ -19,10 +20,9 @@ const (
 	KindUpdateReported EventKind = "system.update_reported"
 	KindUpdateChecked  EventKind = "system.update_checked"
 	KindUpdatePackage  EventKind = "system.update_package"
+	KindEngineVersion  EventKind = "system.engine_version"
 )
 
-// Serializes the version check across replicas booting together. Must differ from
-// auditChainLockKey, which Log takes inside its own transaction.
 const versionLockKey int64 = 0x6f63746f76657273
 
 type VersionChange struct {
@@ -47,8 +47,6 @@ func (s *Store) RecordVersion(ctx context.Context, version, image, host string) 
 		return nil, apperr.Wrap(lerr, "audit.errors.record_version_lock")
 	}
 	defer func() {
-		// Fresh context: the caller's may be done, and a lock left held on a pooled connection
-		// blocks the next replica.
 		_, uerr := conn.ExecContext(context.Background(), `SELECT pg_advisory_unlock($1)`, versionLockKey)
 		logx.Warn(uerr, "audit.log.record_version_unlock")
 	}()
@@ -105,16 +103,13 @@ func lastRecordedVersion(ctx context.Context, conn *sql.Conn) (string, error) {
 }
 
 func (s *Store) UpdateHistory(ctx context.Context, limit int) ([]Entry, error) {
-	if limit <= 0 || limit > 1000 {
-		limit = 100
-	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, kind, actor_id, actor_type, actor_label, actor_email, summary, metadata, created_at
 		  FROM audit_log
 		 WHERE kind IN ($1, $2)
 		 ORDER BY seq DESC
 		 LIMIT $3`,
-		string(KindVersionChanged), string(KindUpdateReported), limit)
+		string(KindVersionChanged), string(KindUpdateReported), listpage.Request{Limit: limit}.Size(100, 1000))
 	if err != nil {
 		return nil, apperr.Wrap(err, "audit.errors.update_history")
 	}

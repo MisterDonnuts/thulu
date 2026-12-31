@@ -15,8 +15,7 @@ metadata:
   labels:
     {{- include "octopus.labels" . | nindent 4 }}
 spec:
-  # Never scale beyond 1: in-memory agent registry and single-writer loops. Recreate keeps two pods
-  # off the RWO volume.
+  # Never scale beyond 1 or use RollingUpdate: in-memory agent registry and single-writer loops.
   replicas: 1
   strategy:
     type: Recreate
@@ -76,8 +75,6 @@ spec:
               value: {{ .Values.config.allowedOrigins | default (printf "https://%s" .Values.config.domain) | quote }}
             - name: OCTOPUS_TRUSTED_PROXIES
               value: {{ .Values.config.trustedProxies | quote }}
-            # X-Forwarded-Proto only counts from trustedProxies; pin origin and SSO callback to
-            # https so login does not depend on that list.
             {{- if not (hasKey .Values.extraEnv "OCTOPUS_FRONTEND_ORIGIN") }}
             - name: OCTOPUS_FRONTEND_ORIGIN
               value: {{ printf "https://%s" .Values.config.domain | quote }}
@@ -227,7 +224,6 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
-            # readOnlyRootFilesystem: git and anything else using /tmp needs this scratch volume.
             - name: tmp
               mountPath: /tmp
             {{- if and (eq .Values.agentRuntime.mode "docker") .Values.dockerSocket.enabled }}

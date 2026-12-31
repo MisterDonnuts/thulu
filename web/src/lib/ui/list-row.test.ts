@@ -8,17 +8,24 @@ import {
   listRowHTML,
   listRowsHTML,
   listRowTag,
+  rowGripHTML,
   rowGroupBoxedClasses,
   rowGroupBoxedHTML,
+  setRowDrag,
 } from "./list-row";
 
 describe("listRowClasses", () => {
+  it("opens on a click anywhere", () => {
+    expect(listRowClasses({ opens: true })).toBe("row row-opens");
+  });
+
   it("is row, then the variants, then extras", () => {
     expect(listRowClasses()).toBe("row");
     expect(listRowClasses({ boxed: true, reveal: true, dim: true, cls: "key-row" })).toBe(
       "row row-boxed row-reveal row-dim key-row",
     );
     expect(listRowClasses({ size: "sm", wrap: true })).toBe("row row-sm row-wrap");
+    expect(listRowClasses({ size: "xs", inline: true })).toBe("row row-xs row-inline");
     expect(listRowClasses({ wrap: "all" })).toBe("row row-wrap row-wrap-all");
     expect(listRowClasses({ size: "md" })).toBe("row");
   });
@@ -257,5 +264,32 @@ describe("rowGroupBoxedHTML", () => {
       true,
     );
     expect(html.endsWith('<div class="row-detail" hidden></div></div>')).toBe(true);
+  });
+});
+
+describe("a row put in order by hand", () => {
+  it("has a grip, or its empty place while it cannot move", () => {
+    const html = rowGripHTML({ title: "Drag", attrs: { "data-grip": "a1" } });
+    expect(html).toContain('class="row-grip" title="Drag" aria-hidden="true" data-grip="a1"');
+    expect(html).toContain("#i-grip");
+    expect(rowGripHTML()).toBe('<span class="row-grip" aria-hidden="true"></span>');
+  });
+
+  it("says how it takes part in the drag, and stops saying it", () => {
+    const row = { dataset: {} } as HTMLElement;
+    setRowDrag(row, "before");
+    expect(row.dataset.drag).toBe("before");
+    setRowDrag(row, null);
+    expect("drag" in row.dataset).toBe(false);
+  });
+});
+
+describe("the edge of a boxed group", () => {
+  it("takes the tone of what is inside", () => {
+    expect(rowGroupBoxedHTML("", { edge: "ok" })).toBe(
+      '<div class="row-group-boxed row-group-boxed-edge" data-edge="ok"></div>',
+    );
+    expect(rowGroupBoxedHTML("", { edge: true })).not.toContain("data-edge");
+    expect(() => rowGroupBoxedHTML("", { edge: "loud" as "ok" })).toThrow(/no edge/);
   });
 });

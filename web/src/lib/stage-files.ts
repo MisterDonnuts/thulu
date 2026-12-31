@@ -64,7 +64,7 @@ export function stageSetsHTML(files: StageFiles, stageOrder: string[]): string {
           }),
         ];
       });
-      return `<div class="sf-set">${sectionHeadHTML({ title: set.title, level: 4 })}<p class="sf-intro">${esc(set.description)}</p>${rows.join("")}</div>`;
+      return `<div class="sf-set">${sectionHeadHTML({ title: set.title, level: 4 })}<p class="panel-lede">${esc(set.description)}</p>${rows.join("")}</div>`;
     })
     .join("");
   return sets + orphansHTML(files.orphans ?? []);
@@ -73,8 +73,19 @@ export function stageSetsHTML(files: StageFiles, stageOrder: string[]): string {
 export function orphansHTML(orphans: string[]): string {
   if (!orphans.length) return "";
   return `<div class="sf-set">${sectionHeadHTML({ title: t("lib.stage_files.orphans.title"), level: 4 })}
-             <p class="sf-intro">${esc(t("lib.stage_files.orphans.intro", { files: orphans.join(", ") }))}</p>
+             <p class="panel-lede">${esc(t("lib.stage_files.orphans.intro", { files: orphans.join(", ") }))}</p>
              ${buttonHTML({ label: t("lib.stage_files.orphans.clean_up"), id: "sf-prune" })}</div>`;
+}
+
+// Lets a failed read through: an editor opened empty would save over the file.
+export async function stageFileText(
+  kind: string,
+  entry: StageEntry,
+  read: () => Promise<string>,
+): Promise<{ initial: string; original: string }> {
+  if (!entry.exists) return { initial: kind === "hooks" ? HOOK_TEMPLATE : "", original: "" };
+  const text = await read();
+  return { initial: text, original: text };
 }
 
 export function stageEditorHTML(entry: StageEntry, initial: string): string {

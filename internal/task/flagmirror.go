@@ -6,9 +6,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// Rollback compatibility: the previous release reads task_flags, so every write of a stage-less
-// approval is mirrored there and syncFlagsBack imports what that release wrote.
-
 const flagsCopyMigration = 45
 
 func flagStatusOf(st ApprovalStatus) string {

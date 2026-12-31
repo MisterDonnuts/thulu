@@ -22,11 +22,9 @@ type Collector struct {
 	httpClient *http.Client
 	targets    TargetResolver
 
-	// Purged on the collector's tick: the janitor runs only when Docker is present.
 	retention time.Duration
 	lastPurge time.Time
 
-	// Guarded: API handlers call CollectNow from request goroutines while the tick runs on its own.
 	manualMu   sync.Mutex
 	lastManual map[string]time.Time
 }
@@ -179,7 +177,6 @@ func (c *Collector) purgeIfDue(ctx context.Context) {
 	}
 }
 
-// Wire contract with thulu-cloud's /collect endpoint; change both sides together.
 type collectRequest struct {
 	EnvironmentID string             `json:"environment_id"`
 	Environment   CollectEnvironment `json:"environment"`
@@ -207,8 +204,6 @@ type collectResponse struct {
 		At        string  `json:"at"`
 		Value     float64 `json:"value"`
 	} `json:"points"`
-	// Per-mapping failures only. A total failure arrives as a non-200, so empty Points means no data,
-	// not a rejected credential.
 	Errors []struct {
 		MappingID string `json:"mapping_id"`
 		Signal    Signal `json:"signal"`
@@ -305,8 +300,6 @@ func (c *Collector) collectEnvironment(ctx context.Context, envID string, ms []M
 	return len(pts), nil
 }
 
-// CloudWatch returns an empty series for a counter with no events. Zeros are stored at collection
-// time so a collector outage stays a gap; gauges and failed mappings stay absent.
 func zeroFill(envID string, ms []Mapping, got map[string]map[time.Time]bool, backfilled map[string]bool,
 	out collectResponse, now time.Time,
 ) []Point {

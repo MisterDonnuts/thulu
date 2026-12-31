@@ -159,7 +159,6 @@ func newOAuthRig(t *testing.T, email string) (*proxyRig, *oauthWorld) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The egress policy refuses loopback URLs learned in discovery, and the fake AS is on loopback.
 	p.srv.SetMCPOAuth(svc.WithHTTPClient(http.DefaultClient))
 	o := newOAuthWorld(t)
 	p.register(t, mcp.Registration{Name: "slack", URL: o.mcp.URL + "/mcp", Transport: mcp.TransportHTTP,

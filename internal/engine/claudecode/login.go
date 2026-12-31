@@ -12,9 +12,7 @@ const LoginConfigDir = "/home/node/.claude-login"
 
 var (
 	authStatusArgv = []string{"claude", "auth", "status", "--json"}
-	// Any of these makes Claude Code bypass the stored login: env credentials outrank it and the
-	// cloud/endpoint switches route calls elsewhere.
-	loginClearEnv = []string{
+	loginClearEnv  = []string{
 		"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
 		"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
 		"CLAUDE_CODE_SKIP_BEDROCK_AUTH", "CLAUDE_CODE_SKIP_VERTEX_AUTH",
@@ -39,6 +37,7 @@ var machineLogin = &engine.MachineLogin{
 	ParseStatus: parseAuthStatus,
 	ClearEnv:    loginClearEnv,
 	Login:       []string{"claude", "auth", "login"},
+	Update:      []string{"claude", "update"},
 }
 
 type authStatus struct {
@@ -48,7 +47,6 @@ type authStatus struct {
 	OrgName    string `json:"orgName"`
 }
 
-// The CLI may print lines (an update notice) before the JSON, so decode from the first '{'.
 func parseAuthStatus(out []byte) (engine.LoginStatus, error) {
 	i := bytes.IndexByte(out, '{')
 	if i < 0 {

@@ -16,7 +16,6 @@ import (
 
 type apiKeyContextKey struct{}
 
-// Every field comes from the key's row; no value of this struct may mean "all workspaces".
 type apiKeyAuth struct {
 	id          string
 	name        string
@@ -62,8 +61,6 @@ func APIKeyTaskScope(ctx context.Context) string {
 	return v.scope.TaskID
 }
 
-// Gate "is this an agent" on this, not APIKeyTaskScope: a chat key not linked to a task has no task
-// ID.
 func APIKeyRunScope(ctx context.Context) RunScope {
 	v, _ := ctx.Value(apiKeyContextKey{}).(apiKeyAuth) //nolint:errcheck // type assertion ok-idiom; zero value is the safe default
 	return v.scope
@@ -84,8 +81,6 @@ func APIKeyPermissions(ctx context.Context) []Permission {
 	return v.permissions
 }
 
-// Ask for the permission directly: /auth/* is not in the path→resource table, so APIKeyAllows on an
-// invented path denies everyone, wildcard included.
 func APIKeyGrants(ctx context.Context, want Permission) bool {
 	for _, held := range APIKeyPermissions(ctx) {
 		if held == PermAll || held == want {
@@ -95,8 +90,6 @@ func APIKeyGrants(ctx context.Context, want Permission) bool {
 	return false
 }
 
-// isPublic paths bypass the env-key gate so the SPA can load /login before the browser has any
-// credential.
 func MiddlewareWithStoreAndPublic(store *UserStore, isPublic func(string) bool, next http.Handler) http.Handler {
 	envKey := strings.TrimSpace(os.Getenv("OCTOPUS_API_KEY"))
 	envKeyBytes := []byte(envKey)
@@ -119,8 +112,6 @@ func MiddlewareWithStoreAndPublic(store *UserStore, isPublic func(string) bool, 
 
 		candidate := extractKey(r)
 
-		// An oct_ key must validate against the DB; a revoked or unknown one never falls through to
-		// other auth methods.
 		if store != nil && candidate != "" && strings.HasPrefix(candidate, "oct_") {
 			serveOctKeyAuth(store, keyRL, candidate, next, w, r)
 			return
@@ -130,10 +121,6 @@ func MiddlewareWithStoreAndPublic(store *UserStore, isPublic func(string) bool, 
 			next.ServeHTTP(w, r)
 			return
 		}
-		// The env key only opens the perimeter; it grants no workspace authority, so scoped routes
-		// still need a session or oct_ key.
-		// Checked before isPublic because API routes share prefixes with dashboard pages (/tasks),
-		// which would skip the gate.
 		if candidate != "" && secureEqual([]byte(candidate), envKeyBytes) {
 			next.ServeHTTP(w, r)
 			return
@@ -158,8 +145,6 @@ func serveOctKeyAuth(store *UserStore, keyRL *middleware.RateLimiter, candidate 
 	writeUnauthorized(w, r, apperr.Unauthenticated("auth.errors.api_key_invalid"))
 }
 
-// /metrics enforces its own auth (OCTOPUS_METRICS_TOKEN or viewer role); a Prometheus scraper can't
-// also carry the env key.
 func envGateExempt(r *http.Request) bool {
 	return isHealthPath(r.URL.Path) || isMetricsPath(r.URL.Path) ||
 		isPreSessionAuthPath(r.URL.Path) || ClaimsFromContext(r.Context()) != nil
@@ -173,15 +158,12 @@ func isMetricsPath(p string) bool {
 	return p == "/metrics"
 }
 
-// Gating these behind the env key would make signing in impossible: the client has no credential
-// yet.
 func isPreSessionAuthPath(p string) bool {
 	switch p {
 	case "/auth/refresh", "/auth/logout", "/auth/config":
 		return true
 	case "/auth/access-request", "/auth/invitation":
 		return true
-	// The Stripe webhook authenticates by Stripe-Signature, not a Thulu credential.
 	case "/billing/stripe/webhook":
 		return true
 	}

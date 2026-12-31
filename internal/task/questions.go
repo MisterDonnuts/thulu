@@ -38,8 +38,6 @@ const (
 	QuestionDeliveryDefault = "default"
 )
 
-// The octopus-api MCP checks only the shape (labels, defaults); these length limits are enforced
-// nowhere else.
 const (
 	maxQuestionsPerAsk      = 4
 	maxQuestionOptions      = 6
@@ -135,7 +133,6 @@ type AskInputItem struct {
 	AllowOther  *bool            `json:"allow_other"`
 }
 
-// Resolved by the daemon from the task and run key; never take it from the request body.
 type AskTarget struct {
 	RunID     string
 	Agent     string
@@ -497,7 +494,6 @@ func (s *Store) ListQuestions(ctx context.Context, taskID string) ([]Question, e
 	return s.queryQuestions(ctx, `WHERE task_id = ? ORDER BY created_at ASC, id ASC`, taskID)
 }
 
-// Scoped by taskID: another task's question must read as not found.
 func (s *Store) GetQuestion(ctx context.Context, taskID, id string) (*Question, error) {
 	q, err := scanQuestion(s.db.QueryRowContext(ctx, s.rb(
 		`SELECT `+questionCols+` FROM task_questions WHERE id = ? AND task_id = ?`), id, taskID))
@@ -551,7 +547,6 @@ func (s *Store) OpenQuestionsOnThread(ctx context.Context, taskID, rootID string
 		taskID, rootID, QuestionOpen)
 }
 
-// The task row is locked for the count so two racing asks cannot both slip under a limit.
 func (s *Store) AskQuestion(ctx context.Context, t *Task, target AskTarget, in AskInput) (*Question, error) {
 	kind, blocking, payload, err := NormalizeAsk(in)
 	if err != nil {
@@ -659,8 +654,6 @@ func (s *Store) closeQuestion(ctx context.Context, q *Question, status string, a
 	return true, nil
 }
 
-// Claims only unstamped rows; false if another path got any first, so two answers or an answer
-// racing the run's end never start two runs.
 func (s *Store) claimDelivery(ctx context.Context, ids []string, delivery string) bool {
 	if len(ids) == 0 {
 		return false
@@ -724,6 +717,16 @@ type PendingQuestion struct {
 	BoardID   string `json:"board_id"`
 }
 
+func (s *Store) CountAnsweredInStage(ctx context.Context, taskID, by string) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, s.rb(
+		`SELECT count(*) FROM task_questions
+		  WHERE task_id = ? AND answered_by = ? AND answered_at >= COALESCE(
+		        (SELECT max(created_at) FROM workflow_events WHERE task_id = ? AND kind = ?), '-infinity')`),
+		taskID, by, taskID, EventStageEntered).Scan(&n)
+	return n, err
+}
+
 func (s *Store) ListPendingQuestions(ctx context.Context, workspaceID string, unrestricted bool) ([]PendingQuestion, error) {
 	q := `SELECT q.id, q.task_id, q.comment_id, q.run_id, q.agent, q.stage, q.session_id, q.kind, q.blocking,
 	             q.payload::text, q.status, q.answers::text, q.answered_by, q.answered_at, q.delivery, q.created_at,
@@ -782,6 +785,12 @@ func (s *Store) tasksAwaitingInput(ctx context.Context) ([]string, error) {
 }
 
 func (d *Dispatcher) AnswerQuestion(ctx context.Context, t *Task, questionID string, in QuestionAnswers, author string) (*Question, error) {
+	return d.AnswerQuestionAs(ctx, t, questionID, in, author, SourceUser)
+}
+
+func (d *Dispatcher) AnswerQuestionAs(ctx context.Context, t *Task, questionID string, in QuestionAnswers,
+	author string, src Source,
+) (*Question, error) {
 	q, err := d.store.GetQuestion(ctx, t.ID, questionID)
 	if err != nil {
 		return nil, err
@@ -796,7 +805,7 @@ func (d *Dispatcher) AnswerQuestion(ctx context.Context, t *Task, questionID str
 	if err := d.closeAnswered(ctx, q, ans, author); err != nil {
 		return nil, err
 	}
-	_, replyErr := d.store.AddNote(ctx, t.ID, q.CommentID, SourceUser, author, renderAnswerReply(q, ans))
+	_, replyErr := d.store.AddNote(ctx, t.ID, q.CommentID, src, author, renderAnswerReply(q, ans))
 	logx.Warn(replyErr, "task.questions.log.post_reply", "question", q.ID)
 	d.deliverAnswer(ctx, t.ID, q)
 	return d.store.GetQuestion(ctx, t.ID, q.ID)
@@ -843,8 +852,6 @@ func (d *Dispatcher) closeAnswered(ctx context.Context, q *Question, ans Questio
 	return nil
 }
 
-// Serializes per task the decisions that end a wait (answer, run end, startup reconcile);
-// interleaved, they could park a task just resumed.
 var questionLocks = struct {
 	sync.Mutex
 	byTask map[string]*sync.Mutex
@@ -891,8 +898,6 @@ func (d *Dispatcher) deliverAnswer(ctx context.Context, taskID string, q *Questi
 	if len(waiting) == 0 || hasOpenBlocking(runQs) {
 		return
 	}
-	// While the task still runs this run, holdForQuestions (same lock) delivers at its end;
-	// resuming now would use the pre-run session and race the old run's end for the task's status.
 	if t.CurrentRunID == q.RunID && t.Status == StatusRunning {
 		ids := questionIDs(waiting)
 		if d.launcher.ContainerAlive(q.RunID) && d.CanSteer(t) &&
@@ -1018,8 +1023,6 @@ func (d *Dispatcher) settleParked(ctx context.Context, taskID string) {
 		d.resumeWithAnswers(ctx, t, waiting)
 		return
 	}
-	// Only out of awaiting_input: a resume launched meanwhile set the task running, and idling it
-	// would let a second run start on the same worktree.
 	d.store.claimAwaitingInput(ctx, taskID)
 }
 

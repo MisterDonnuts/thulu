@@ -2,12 +2,14 @@ package project
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 )
 
 func seedInitProject(t *testing.T, s *Store, id, ws string) {
@@ -386,5 +388,45 @@ func TestImportProjectMovesInitScriptWorkspace(t *testing.T) {
 	}
 	if total != 3 || stale != 0 {
 		t.Fatalf("revisions = %d, still in another workspace = %d; want 3 and 0", total, stale)
+	}
+}
+
+func TestInitScriptRevisionsPageBackToTheFirstOne(t *testing.T) {
+	s := newTestStore(t)
+	ctx := t.Context()
+	seedInitProject(t, s, "p1", testWS)
+	save := func() {
+		t.Helper()
+		if _, err := s.SaveInitScript(ctx, "p1", InitScriptInput{Script: "true"}, userAuthor); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 5 {
+		save()
+	}
+	var got []int
+	page := listpage.Request{Limit: 2}
+	for range 5 {
+		revs, next, err := s.InitScriptRevisionsPage(ctx, "p1", page)
+		if err != nil || len(revs) > 2 {
+			t.Fatalf("page of %d, %v; want at most 2", len(revs), err)
+		}
+		if len(got) == 0 {
+			save()
+		}
+		for i := range revs {
+			got = append(got, revs[i].Revision)
+		}
+		if next == "" {
+			break
+		}
+		page.Cursor = next
+	}
+	if want := []int{5, 4, 3, 2, 1}; !slices.Equal(got, want) {
+		t.Fatalf("walked %v, want %v", got, want)
+	}
+	page.Cursor = listpage.Encode(listpage.Key{ID: "x"})
+	if _, _, err := s.InitScriptRevisionsPage(ctx, "p1", page); !errors.Is(err, listpage.ErrBadCursor) {
+		t.Fatalf("a cursor of another list = %v, want ErrBadCursor", err)
 	}
 }

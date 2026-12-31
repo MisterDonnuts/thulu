@@ -24,8 +24,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Run keys always pass; other API keys only on routes that return no raw secret. Browser sessions
-// never: a stolen cookie or a CSRF hole would hand out tokens.
 func (s *Server) requireInternalCaller(w http.ResponseWriter, r *http.Request, rawSecret bool) bool {
 	ctx := r.Context()
 	if auth.IsAPIKeyAuthed(ctx) {
@@ -126,7 +124,6 @@ func (s *Server) handleInternalProjectGithubToken(w http.ResponseWriter, r *http
 	s.writeProjectGithubToken(w, r, projectID, perms)
 }
 
-// It lacks what a pod or a machine pushed until syncAgentResult runs.
 func (s *Server) worktreeGitForProject(ctx context.Context, t *task.Task, projID string) (project.WorktreeGit, error) {
 	return s.projectStore.HostWorktreeGit(ctx, projID, worktreeOwner(s.kube != nil, t))
 }
@@ -151,9 +148,6 @@ func (s *Server) integrateAgentPush(ctx context.Context, t *task.Task, projID st
 	return s.syncAgentResult(ctx, t, projID)
 }
 
-// Every push path (branch_push, publishAfterAgentPush, dispatcher auto-push) must go through here.
-// Runner projects are refused: a push from this mirror would rewrite the runner's work. agentClone
-// skips the rebase: the agent rebases in its own clone, where it can resolve conflicts.
 func (s *Server) pushTaskBranchForProject(ctx context.Context, t *task.Task, projID string, agentClone bool) (bool, project.PushResult, error) {
 	if p, err := s.projectStore.Get(ctx, projID); err == nil && p.RunsOnRunner() {
 		return false, project.PushResult{}, apperr.Precondition("api.runners.errors.push_on_runner", "project", p.Name)
@@ -183,14 +177,18 @@ func (s *Server) pushTaskBranchForProject(ctx context.Context, t *task.Task, pro
 		return true, project.PushResult{}, nil
 	}
 	result, err := wt.Push(token)
+	if base := t.BaseBranches[projID]; err != nil && base != "" && s.baseLanded(ctx, t, projID, base) &&
+		s.followDefault(ctx, t.ID, projID, base) {
+		if wt, err = s.worktreeGitForProject(ctx, t, projID); err == nil {
+			result, err = wt.Push(token)
+		}
+	}
 	if err != nil {
 		return false, result, workflowPushHint(err)
 	}
 	return true, result, nil
 }
 
-// The workflows permission is derived from the commits, never from the request, so an agent cannot
-// get it by asking.
 func pushPermissions(wt project.WorktreeGit) githubapp.Permissions {
 	if !githubapp.WorkflowWritesAllowed() {
 		return githubapp.PermsPush
@@ -206,7 +204,6 @@ func pushPermissions(wt project.WorktreeGit) githubapp.Permissions {
 	return githubapp.PermsPush
 }
 
-// Matches GitHub's push refusal text for App tokens lacking the workflows permission.
 func workflowPushHint(err error) error {
 	if !strings.Contains(err.Error(), "without `workflows` permission") || githubapp.WorkflowWritesAllowed() {
 		return err
@@ -214,8 +211,6 @@ func workflowPushHint(err error) error {
 	return apperr.Wrap(err, "api.github.errors.workflow_push_hint", "env", githubapp.EnvAllowWorkflowWrites)
 }
 
-// Resolution errors fall through to a tokenless push on purpose: public repos still work, private
-// ones fail visibly in git.
 func (s *Server) projectGithubToken(ctx context.Context, projID string) string {
 	return s.projectGithubTokenWith(ctx, projID, githubapp.PermsPush)
 }
@@ -468,7 +463,6 @@ func (s *Server) handleInternalTaskGithubToken(w http.ResponseWriter, r *http.Re
 	writeErrKey(w, r, http.StatusNotFound, "api.github.errors.no_task_token")
 }
 
-// GitHub omits X-OAuth-Scopes for fine-grained PATs, so empty scopes do not mean no access.
 func validateGithubToken(ctx context.Context, token string) (string, []string, error) {
 	client := &http.Client{Timeout: 10 * time.Second}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, githubcfg.APIURL()+"/user", http.NoBody)
@@ -510,8 +504,6 @@ func validateGithubToken(ctx context.Context, token string) (string, []string, e
 
 func parseScopesHeader(h string) []string { return strx.SplitCSV(h) }
 
-// Drops the lines an agent adds to credit the engine. Copy of images/snippets/git-hook.sh, which
-// does the same inside a run; keep the two in step.
 func stripEngineTrailers(msg string) string {
 	lines := strings.Split(msg, "\n")
 	out := lines[:0]

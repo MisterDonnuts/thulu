@@ -1,0 +1,56 @@
+{
+  "title": "Mapa",
+  "aside": "Las páginas por las que pasaron las repeticiones, por plantilla. Elegí un entorno para ver qué se verificó ahí.",
+  "verified_here": "Verificada acá",
+  "not_verified_here": "No verificada acá",
+  "everywhere": "Todos",
+  "environment": "Entorno",
+  "any_account": "Cualquier cuenta",
+  "account": "Cuenta de prueba",
+  "screens": {
+    "one": "1 página",
+    "other": "{count} páginas"
+  },
+  "cov_not_here": {
+    "one": "1 sin verificar acá",
+    "other": "{count} sin verificar acá"
+  },
+  "cov_stale": {
+    "one": "1 sin ver hace 30 días",
+    "other": "{count} sin ver hace 30 días"
+  },
+  "cov_one_case": {
+    "one": "1 a la que llega un solo caso",
+    "other": "{count} a las que llega un solo caso"
+  },
+  "col_page": "Página",
+  "col_variants": "Variantes",
+  "col_cases": "Casos",
+  "col_seen_in": "Vista en",
+  "col_last": "Última vez",
+  "col_here": "Acá",
+  "screens_label": "Páginas del mapa",
+  "none": "El mapa se llena a medida que corren las repeticiones: cada corrida anota las páginas por las que pasa.",
+  "no_cases": "ninguno",
+  "flows_here": "Flujos compartidos que arrancan acá",
+  "col_env": "Entorno",
+  "col_account": "Cuenta",
+  "col_version": "Versión",
+  "col_case": "Caso",
+  "col_when": "Cuándo",
+  "no_login": "sin login",
+  "sightings": "Dónde se vio",
+  "variants": {
+    "one": "1 variante",
+    "other": "{count} variantes"
+  },
+  "cases_here": "Casos que llegan:",
+  "moves_out": "Desde acá",
+  "moves_in": "Cómo se llega",
+  "route_from": "Desde la página, /login",
+  "route_to": "Hasta la página, /orders/12",
+  "route_find": "Buscar el camino",
+  "route_none": "Ninguna repetición fue por ahí todavía.",
+  "route_title": "Camino entre dos páginas",
+  "route_aside": "La cadena más corta de pasos que grabaron las repeticiones."
+}

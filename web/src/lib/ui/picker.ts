@@ -1,7 +1,5 @@
-// pickerHTML() must emit the same markup as Picker.astro.
-
 import { t } from "../../i18n";
-import { dotHTML } from "./badge";
+import { badgeHTML, dotHTML, type BadgeTone } from "./badge";
 import { buttonHTML, type IconButtonOptions } from "./button";
 import { attrsHTML, esc, type Attrs } from "./dom";
 import { icoSvg } from "./icon";
@@ -19,6 +17,9 @@ export interface PickerItem {
   label: string;
   labelHTML?: string;
   hint?: string;
+  sub?: string;
+  tags?: string[];
+  badge?: { label: string; tone?: BadgeTone };
   icon?: string;
   dot?: string;
   leadHTML?: string;
@@ -150,10 +151,20 @@ export function pickerListAttrs(s: PickerState): Attrs {
   };
 }
 
+export function pickerItemIsRich(item: Pick<PickerItem, "sub" | "tags">): boolean {
+  return Boolean(item.sub) || Boolean(item.tags?.length);
+}
+
 export function pickerOptionAttrs(s: PickerState, item: PickerItem, i: number): Attrs {
   return {
     id: pickerOptionId(s.id, i),
-    class: i === (s.active ?? -1) ? "nselect-item active" : "nselect-item",
+    class: [
+      "nselect-item",
+      pickerItemIsRich(item) && "nselect-item-rich",
+      i === (s.active ?? -1) && "active",
+    ]
+      .filter(Boolean)
+      .join(" "),
     role: "option",
     "aria-selected": String(!!item.selected),
     "aria-disabled": item.disabled ? "true" : undefined,
@@ -198,10 +209,18 @@ function optionHTML(s: PickerState, item: PickerItem, i: number): string {
   else if (kind === "icon") lead = icoSvg(item.icon ?? "");
   else if (kind === "dot") lead = dotHTML("neutral", { attrs: { style: menuDotStyle(item.dot) } });
   const leadBox = kind ? `<span class="nselect-lead">${lead}</span>` : "";
-  const label = item.labelHTML ?? esc(item.label);
+  const label = `<span class="nselect-label">${item.labelHTML ?? esc(item.label)}</span>`;
+  const sub = item.sub ? `<span class="nselect-sub">${esc(item.sub)}</span>` : "";
+  const tags = item.tags?.length
+    ? `<span class="nselect-tags">${item.tags.map((name) => tagHTML(name, { size: "sm" })).join("")}</span>`
+    : "";
+  const main = pickerItemIsRich(item)
+    ? `<span class="nselect-main">${label}${sub}${tags}</span>`
+    : label;
   const hint = item.hint ? `<span class="nselect-item-hint">${esc(item.hint)}</span>` : "";
+  const badge = item.badge ? badgeHTML(item.badge.label, item.badge.tone) : "";
   const check = item.selected ? icoSvg("check", { cls: "nselect-check" }) : "";
-  return `<div${attrsHTML(pickerOptionAttrs(s, item, i))}${attrsHTML(item.attrs)}>${leadBox}<span class="nselect-label">${label}</span>${hint}${check}</div>`;
+  return `<div${attrsHTML(pickerOptionAttrs(s, item, i))}${attrsHTML(item.attrs)}>${leadBox}${main}${hint}${badge}${check}</div>`;
 }
 
 export interface PickerGroup {
@@ -333,7 +352,7 @@ export function filterPickerItems(items: PickerItem[], query: string): PickerIte
   const q = query.trim().toLowerCase();
   if (!q) return items;
   return items.filter((i) =>
-    [i.label, i.hint ?? "", i.value].some((s) => s.toLowerCase().includes(q)),
+    [i.label, i.sub ?? "", i.hint ?? "", i.value].some((s) => s.toLowerCase().includes(q)),
   );
 }
 
@@ -358,7 +377,6 @@ export interface PickerPick {
 
 export interface BindPickerOptions {
   items: PickerSource;
-  // A single picker closes before onSelect runs, so focus is back on the anchor first.
   onSelect: (item: PickerItem, pick?: PickerPick) => void;
   onRemove?: (value: string) => void;
   current?: PickerCurrent | (() => PickerCurrent);
@@ -410,6 +428,13 @@ export function clipBox(el: HTMLElement): { top: number; bottom: number; scrolls
     };
   }
   return { top: 0, bottom: window.innerHeight, scrolls: false };
+}
+
+function scrollInside(box: HTMLElement, item: HTMLElement): void {
+  const b = box.getBoundingClientRect();
+  const i = item.getBoundingClientRect();
+  if (i.top < b.top) box.scrollTop -= b.top - i.top;
+  else if (i.bottom > b.bottom) box.scrollTop += i.bottom - b.bottom;
 }
 
 function listOf(el: HTMLElement): HTMLElement {
@@ -471,7 +496,8 @@ function wire(
     const owner = input ?? list;
     if (at) owner.setAttribute("aria-activedescendant", at);
     else owner.removeAttribute("aria-activedescendant");
-    list.querySelector<HTMLElement>(".active")?.scrollIntoView({ block: "nearest" });
+    const on = list.querySelector<HTMLElement>(".active");
+    if (on) for (const box of [list, el]) scrollInside(box, on);
   }
 
   function moveTo(i: number) {
@@ -546,8 +572,6 @@ function wire(
     },
     { signal },
   );
-  // Only keys aimed at the field (or the list) are handled: Enter on an X button and arrows on the
-  // kind select keep their native behavior. Tab is seen from every control.
   el.addEventListener(
     "keydown",
     (e) => {
@@ -580,7 +604,6 @@ function wire(
       const x = (e.target as HTMLElement).closest<HTMLElement>("[data-remove]");
       if (!x) return;
       e.stopPropagation();
-      // Move focus before onRemove: the repaint destroys this X and focus would drop to the body.
       (input ?? list).focus();
       opts.onRemove?.(x.dataset.remove ?? "");
     },

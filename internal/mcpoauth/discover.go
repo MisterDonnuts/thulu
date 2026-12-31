@@ -111,7 +111,6 @@ func (s *Service) challenge(ctx context.Context, serverURL, transport string) (m
 	if err != nil {
 		return nil, apperr.WrapKind(apperr.KindUnavailable, err, "mcpoauth.errors.unreachable", "url", serverURL)
 	}
-	// Only the headers matter; an SSE stream would otherwise stay open.
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusUnauthorized {
 		return nil, nil
@@ -214,8 +213,6 @@ func (s *Service) serverMetadata(ctx context.Context, serverURL, issuer string) 
 	return nil, apperr.Invalid("mcpoauth.errors.server_metadata_missing", "issuer", issuer)
 }
 
-// Servers listing no PKCE methods still get PKCE (some real ones omit the list); listing methods
-// without S256 means it would be ignored.
 func (s *Service) checkServerMetadata(m *ServerMetadata) error {
 	if m.AuthorizationEndpoint == "" || m.TokenEndpoint == "" {
 		return apperr.Invalid("mcpoauth.errors.endpoints_missing", "issuer", m.Issuer)
@@ -231,7 +228,6 @@ func (s *Service) checkServerMetadata(m *ServerMetadata) error {
 	return nil
 }
 
-// secure applies only to authorization server metadata: it decides where codes and secrets go.
 func (s *Service) getJSON(ctx context.Context, client *http.Client, raw string, out any, secure bool) (bool, error) {
 	if secure && !s.endpointOK(raw) {
 		return false, apperr.Invalid("mcpoauth.errors.insecure_endpoint", "url", raw)
@@ -301,8 +297,6 @@ func origin(raw string) string {
 	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
 }
 
-// MCP authorization spec: endpoints receiving codes, secrets or tokens must be https; plain http
-// only on loopback.
 func secureEndpoint(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {

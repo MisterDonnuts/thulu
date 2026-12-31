@@ -15,12 +15,9 @@ func (s *Store) ImportProject(ctx context.Context, p Project) error {
 	if p.WorkspaceID == "" {
 		return apperr.Invalid("project.errors.import_workspace_required", "id", p.ID)
 	}
-	// A bundle is untrusted input and the branch becomes a git argument, so it gets the API's
-	// check.
 	if err := ValidateBranchName(p.DefaultBranch); err != nil {
 		return apperr.Wrap(err, "project.errors.import_failed", "id", p.ID)
 	}
-	// The path is stored verbatim, so it gets the directory name rule Create applies.
 	if err := checkProjectDirName(p.Name, filepath.Base(p.Path)); err != nil {
 		return apperr.Wrap(err, "project.errors.import_failed", "id", p.ID)
 	}
@@ -32,7 +29,6 @@ func (s *Store) ImportProject(ctx context.Context, p Project) error {
 	if err != nil {
 		return apperr.Wrap(err, "project.errors.marshal_template_for", "id", p.ID)
 	}
-	// A bundle without Source is a git clone.
 	source := p.Source
 	if source == "" {
 		source = SourceGit
@@ -67,7 +63,6 @@ func (s *Store) ImportProject(ctx context.Context, p Project) error {
 	if err != nil {
 		return apperr.Wrap(err, "project.errors.import_failed", "id", p.ID)
 	}
-	// Rows stamped with the project's workspace must follow it when an import moves the project.
 	if _, err := s.db.ExecContext(ctx, s.rb(
 		`UPDATE project_init_script_revisions SET workspace_id = ?
 		  WHERE project_id = ? AND workspace_id <> ?`),

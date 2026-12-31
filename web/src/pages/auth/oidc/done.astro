@@ -1,4 +1,5 @@
 ---
+import Note from "../../../components/Note.astro";
 import { locale, t } from "../../../i18n";
 ---
 
@@ -11,27 +12,16 @@ import { locale, t } from "../../../i18n";
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>{t("auth.oidc.signing_in")}</title>
-    <style>
-      @import "../../../styles/tokens.css";
-
-      body {
-        margin: 0;
-        background: var(--surface-0);
-        color: var(--fg);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        font-size: var(--t-base);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 100vh;
-      }
-      .oidc-msg {
-        color: var(--fg-3);
-      }
+    <style is:global>
+      @layer octopus.tokens, octopus.base, octopus.primitives;
+      @import "../../../styles/tokens.css" layer(octopus.tokens);
+      @import "../../../styles/base.css" layer(octopus.base);
+      @import "../../../styles/primitives/gate.css" layer(octopus.primitives);
+      @import "../../../styles/primitives/note.css" layer(octopus.primitives);
     </style>
   </head>
-  <body>
-    <p class="oidc-msg" id="msg">{t("auth.oidc.signing_in")}</p>
+  <body class="gate">
+    <Note id="msg" role="status">{t("auth.oidc.signing_in")}</Note>
     <script>
       import { sameOriginPath } from "../../../lib/safe-url";
       import { t } from "../../../i18n";
@@ -46,7 +36,6 @@ import { locale, t } from "../../../i18n";
           }, 2500);
           return;
         }
-        // Same origin only: the browser reads "/\evil.com" as "//evil.com".
         window.location.replace(sameOriginPath(params.get("next"), window.location.origin));
       })();
     </script>

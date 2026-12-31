@@ -1,5 +1,3 @@
-// modalHTML() must emit the same markup as Modal.astro.
-
 import { t } from "../../i18n";
 import { attrsHTML, esc, type Attrs } from "./dom";
 import { buttonHTML, type ButtonVariant, type TextButtonOptions } from "./button";
@@ -18,10 +16,10 @@ export {
 
 export type ModalSize = "sm" | "md" | "lg" | "xl";
 
-export type ModalVariant = "banded" | "sheet" | "viewer";
+export type ModalVariant = "banded" | "sheet" | "viewer" | "catalog" | "search";
 
 const SIZES = new Set<string>(["sm", "md", "lg", "xl"]);
-const VARIANTS = new Set<string>(["banded", "sheet", "viewer"]);
+const VARIANTS = new Set<string>(["banded", "sheet", "viewer", "catalog", "search"]);
 
 export interface ModalLook {
   size?: ModalSize;
@@ -41,7 +39,14 @@ export function modalClasses(look: ModalLook = {}): string {
 }
 
 export function overlayClasses(variant: ModalVariant = "banded"): string {
-  return variant === "sheet" ? "overlay overlay-sheet" : "overlay";
+  if (variant === "sheet") return "overlay overlay-sheet";
+  return variant === "search" ? "overlay overlay-search" : "overlay";
+}
+
+export function modalNameAttrs(o: { id: string; title: string; variant?: ModalVariant }): Attrs {
+  return o.variant === "search"
+    ? { "aria-label": o.title }
+    : { "aria-labelledby": modalIds(o.id).title };
 }
 
 export function modalIds(id: string): { title: string; lede: string } {
@@ -121,7 +126,7 @@ export function modalHTML(o: ModalOptions): string {
     class: modalClasses({ size: o.size, variant, cls: o.cls }),
     role: "dialog",
     "aria-modal": "true",
-    "aria-labelledby": ids.title,
+    ...modalNameAttrs(o),
     "aria-describedby": o.lede ? ids.lede : undefined,
     tabindex: "-1",
   };
@@ -134,7 +139,8 @@ export function modalHTML(o: ModalOptions): string {
         attrs: { "data-modal-close": "" },
       })
     : "";
-  const head = `<div class="modal-head">${glyph}<h3 id="${esc(ids.title)}">${esc(o.title)}</h3>${o.headHTML ?? ""}${close}</div>`;
+  const name = variant === "search" ? "" : `<h3 id="${esc(ids.title)}">${esc(o.title)}</h3>`;
+  const head = `<div class="modal-head">${glyph}${name}${o.headHTML ?? ""}${close}</div>`;
   const lede = o.lede ? `<p class="modal-lede" id="${esc(ids.lede)}">${esc(o.lede)}</p>` : "";
   const bodyCls = ["modal-body", o.bodyClass].filter(Boolean).join(" ");
   const body = `<div class="${esc(bodyCls)}">${lede}${o.bodyHTML ?? ""}</div>`;

@@ -13,8 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/release"
 )
 
-// realTemp is a temp dir with its symlinks resolved (/var is /private/var on macOS), as the paths
-// the sync prints are.
 func realTemp(t *testing.T) string {
 	t.Helper()
 	dir, err := filepath.EvalSymlinks(t.TempDir())

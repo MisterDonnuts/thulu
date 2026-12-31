@@ -48,7 +48,6 @@ export function parseCargoMutantsMissed(text) {
   return out;
 }
 
-// go-mutesting prints PASS/FAIL per mutant; FAIL means the tests did not catch it.
 export function parseGoMutesting(text) {
   const out = [];
   let block = [];
@@ -204,7 +203,6 @@ async function stryker(ctx, res, p, dir, files, opts) {
     const full = p.dir ? join(p.dir, f) : f;
     for (const [a, b] of ranges(ctx.diff.get(full).added)) mutate.push(`${f}:${a}-${b}`);
   }
-  // Stryker's json reporter only writes inside the project; the incremental file can go to --out.
   const raw = join(ctx.out, "raw");
   mkdirSync(raw, { recursive: true });
   const tag = p.dir ? p.dir.replace(/[^A-Za-z0-9_.-]+/g, "_") : "root";
@@ -245,13 +243,10 @@ async function mutmut(ctx, res, p, dir, files, opts) {
   let out;
   let lineOf = () => 0;
   try {
-    // mutmut 3 mutates every file under source_paths; these names limit the run to the changed
-    // modules.
     const args = v2 ? ["run", "--paths-to-mutate", py.join(",")] : ["run", ...py.flatMap((f) => [`${mutmutModule(f)}.x_*`, `${mutmutModule(f)}.x\u01c1*`])];
     const r = await exec(ctx, res, bin, args, opts);
     if (r.timedOut) return { timedOut: true };
     if (!v2 && r.code !== 0 && /nothing matches/.test(r.stdout + r.stderr)) return { mutants: [] };
-    // mutmut 3.x lists killed mutants only with --all; without them efficacy reads 0%.
     out = (await exec(ctx, res, bin, v2 ? ["results"] : ["results", "--all", "true"], { cwd: dir, timeoutMs: 60_000 })).stdout;
     if (r.code !== 0 && !out.trim()) return { failed: toolFailed("mutmut", r) };
     if (!v2) lineOf = mutmutLines(dir, py);
@@ -369,7 +364,6 @@ async function cargoMutants(ctx, res, p, dir, opts) {
   if (r.timedOut) return { timedOut: true };
   const outDir = join(raw, "mutants.out");
   const read = (n) => (existsSync(join(outDir, n)) ? readFileSync(join(outDir, n), "utf8") : "");
-  // cargo-mutants: 2 means missed mutants, 3 timeouts; anything else is a failure.
   if (r.code !== 0 && r.code !== 2 && r.code !== 3) return { failed: toolFailed("cargo mutants", r) };
   const mutants = parseCargoMutantsMissed(read("missed.txt"));
   for (const m of read("caught.txt").matchAll(/^(.+?):(\d+):\d+: (.+)$/gm)) mutants.push({ file: m[1], line: Number(m[2]), status: "killed", mutator: m[3] });

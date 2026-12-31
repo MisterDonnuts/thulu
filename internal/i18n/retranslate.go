@@ -21,8 +21,6 @@ func (rt *Retranslator) WithValues(fn ValueFunc) *Retranslator {
 	return &out
 }
 
-// Keeps rows stored before a template changed readable. Mutates rt: call only while building,
-// before rt is shared.
 func (rt *Retranslator) WithLegacy(legacy map[string]string) *Retranslator {
 	olds := make([]string, 0, len(legacy))
 	for old := range legacy {

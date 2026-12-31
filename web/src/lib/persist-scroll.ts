@@ -1,6 +1,3 @@
-// Moving transition:persist elements into the new document resets the scroll of everything inside
-// them; this restores it across the swap.
-
 const PERSISTED = "[data-astro-transition-persist]";
 
 interface Saved {

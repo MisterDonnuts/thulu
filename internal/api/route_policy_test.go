@@ -28,8 +28,6 @@ func TestRoutePolicy(t *testing.T) {
 		t.Fatalf("read server.go: %v", err)
 	}
 
-	// Only single-line mux.Handle/HandleFunc registrations in server.go match; a route split across
-	// lines escapes this check.
 	re := regexp.MustCompile(`mux\.Handle(?:Func)?\("([^"]+)",\s*([^\n]+?)\)\s*(?://.*)?$`)
 	lines := strings.Split(string(src), "\n")
 

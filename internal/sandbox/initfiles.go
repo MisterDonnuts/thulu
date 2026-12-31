@@ -16,7 +16,6 @@ const InitFilesEnv = "OCTOPUS_INIT_FILES"
 
 func initFilesPath(d string) string { return d + "/files" }
 
-// Paths are extracted as-is; they were validated with the manifest (relative, clean, no "..").
 func initFilesArchive(files map[string]string) ([]byte, error) {
 	paths := make([]string, 0, len(files))
 	for p := range files {

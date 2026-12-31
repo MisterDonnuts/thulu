@@ -1,0 +1,21 @@
+{
+  "errors": {
+    "unavailable": "engine versions are not available on this instance",
+    "not_on_machine": "{engine} is not installed on {runner}",
+    "runner_too_old": "the runner on {runner} cannot update {engine} from here: update thulu on that machine, or run `claude update` there",
+    "runner_offline": "{runner} is not connected: start its runner (thulu runner run) and try again"
+  },
+  "log": {
+    "settle_failed": "read the engine updates asked of runner {runner}"
+  },
+  "audit": {
+    "updated": "{engine} now runs version {version}",
+    "failed": "{engine} {version} could not be installed; the previous version stays",
+    "reset": "{engine} went back to the version Thulu ships with",
+    "machine": "Update of {engine} asked for on runner {runner}"
+  },
+  "labels": {
+    "operator_subject": "the engine versions",
+    "operator_verb": "change"
+  }
+}

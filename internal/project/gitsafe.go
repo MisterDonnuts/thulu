@@ -13,18 +13,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/gitworktree"
 )
 
-// Agents can write task worktrees, and git runs programs a repo's config names. So every daemon git
-// call pins GIT_DIR to the daemon's clone, loads only its read-only .git/config, pins exec knobs
-// with -c, restricts protocols and scrubs inherited GIT_* vars.
-
 var pinnedConfig = []string{
 	"core.hooksPath=" + os.DevNull,
 	"core.fsmonitor=false",
 	"core.sshCommand=ssh",
-	// An empty value resets the helper list, so no credential helper runs.
 	"credential.helper=",
 	"core.askPass=",
-	// Never recurse into submodules or nested repos, where a planted .git/config would get a say.
 	"submodule.recurse=false",
 	"fetch.recurseSubmodules=false",
 	"push.recurseSubmodules=no",
@@ -46,8 +40,6 @@ func hardenedConfigFor(protos []string) []string {
 		args = append(args, "-c", "protocol."+p+".allow=always")
 	}
 	if saasMode() {
-		// The egress check vets only the remote's host; a redirect would reach one it never saw
-		// (gitegress.go).
 		args = append(args, "-c", "http.followRedirects=false")
 	}
 	return args
@@ -85,10 +77,8 @@ func hardenedEnvFor(gitDir, workTree string, protos []string) []string {
 type localGitExec struct {
 	gitDir   string
 	workTree string
-	// file:// is opened only for clones of repos the daemon hosts itself (hosted.go); the policy
-	// keeps it closed otherwise.
-	hosted bool
-	index  string
+	hosted   bool
+	index    string
 }
 
 func (g localGitExec) protocols() []string {
@@ -167,13 +157,11 @@ func (g localGitExec) OutputContext(ctx context.Context, dir string, args ...str
 	return string(out), nil
 }
 
-// Safe only because the clone's checkout is never mounted into an agent and its .git only
-// read-only.
+// Safe only while agents never get the clone's checkout, and get its .git read-only.
 func repoGit(projPath string) localGitExec {
 	return localGitExec{gitDir: filepath.Join(projPath, ".git"), workTree: projPath, hosted: hostedClone(projPath)}
 }
 
-// Resolved from the clone's metadata, never from the worktree's agent-writable .git file.
 func worktreeGitDir(projPath, worktreeDir string) (string, error) {
 	common := filepath.Join(projPath, ".git")
 	if fi, err := os.Lstat(common); err != nil || !fi.IsDir() {

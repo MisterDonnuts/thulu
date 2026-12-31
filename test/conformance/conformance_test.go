@@ -45,7 +45,6 @@ func requireCluster(t *testing.T) (kubernetes.Interface, *rest.Config) {
 	return cs, cfg
 }
 
-// thulu.dev/plane=data is the label the deploy/k8s-data-plane ValidatingAdmissionPolicy binds on.
 func ensureTenantNS(t *testing.T, cs kubernetes.Interface) string {
 	t.Helper()
 	ctx := context.Background()
@@ -61,7 +60,6 @@ func ensureTenantNS(t *testing.T, cs kubernetes.Interface) string {
 	if _, err := cs.CoreV1().Namespaces().Create(ctx, ns, metav1.CreateOptions{}); err != nil && !apierrors.IsAlreadyExists(err) {
 		t.Fatalf("create tenant namespace: %v", err)
 	}
-	// Shared and not deleted per test, to avoid a Terminating-namespace race between tests.
 	return probeNamespace
 }
 

@@ -7,11 +7,12 @@ import EmptyRow from "../components/EmptyRow.astro";
 import EmptyState from "../components/EmptyState.astro";
 import Field from "../components/Field.astro";
 import FormError from "../components/FormError.astro";
+import Input from "../components/Input.astro";
 import KbdHelp from "../components/KbdHelp.astro";
 import Modal from "../components/Modal.astro";
 import PageHead from "../components/PageHead.astro";
 import SearchInput from "../components/SearchInput.astro";
-import Workshop from "../components/Workshop.astro";
+import Workshop from "../features/Workshop.astro";
 import { t } from "../i18n";
 ---
 
@@ -25,7 +26,6 @@ import { t } from "../i18n";
           title={t("workshop.export_all_skills_hint")}
           hidden>{t("workshop.export_all_skills")}</Button
         >
-        <!-- Must match UPDATES_COUNT in lib/workshop.ts, which repaints it. -->
         <Button id="workshop-btn" icon="box"
           >{t("workshop.open")}<Count
             id="workshop-updates"
@@ -60,10 +60,10 @@ import { t } from "../i18n";
           for="m-name"
           errorId="m-name-error"
         >
-          <input id="m-name" placeholder={t("skills.modal.name_placeholder")} autocomplete="off" />
+          <Input id="m-name" placeholder={t("skills.modal.name_placeholder")} autocomplete="off" />
         </Field>
         <Field label={t("skills.modal.description")} for="m-desc">
-          <input id="m-desc" placeholder={t("skills.modal.description_placeholder")} />
+          <Input id="m-desc" placeholder={t("skills.modal.description_placeholder")} />
         </Field>
         <FormError id="m-error" />
       </div>
@@ -80,60 +80,10 @@ import { t } from "../i18n";
   </main>
 
   <style is:global>
-    .sk-body {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-    }
-    .sk-note {
-      margin: var(--s-4) var(--s-5) 0;
-    }
-    .sk-files {
-      list-style: none;
-      margin: 0;
-      padding: var(--s-3) var(--s-5);
-    }
-    .sk-meta {
-      padding: var(--s-2) var(--s-5) 0;
-    }
-    .sk-meta textarea {
-      min-height: 64px;
-    }
-    .sk-count {
-      font-variant-numeric: tabular-nums;
-    }
-    .sk-count.over {
-      color: var(--color-danger-strong);
-    }
-    .sk-usage {
-      margin: var(--s-4) var(--s-5) 0;
-      font-size: var(--t-sm);
-      color: var(--fg-3);
-    }
-    .sk-usage-title {
-      margin-bottom: var(--s-1);
-      color: var(--fg-2);
-      font-weight: 500;
-    }
-    .sk-usage ul {
-      list-style: none;
-      margin: var(--s-1) 0 0;
-      padding: 0;
-    }
-    .sk-usage li {
-      padding: 2px 0;
-    }
-    .sk-usage a {
-      color: var(--accent);
-    }
-    .sk-usage li a {
-      font-family: var(--font-mono);
-    }
     .sk-newfile {
       display: flex;
       align-items: center;
       gap: var(--s-2);
-      padding: var(--s-3) var(--s-5) 0;
     }
     .sk-newfile input {
       flex: 1;
@@ -151,6 +101,7 @@ import { t } from "../i18n";
       buttonHTML,
       calloutHTML,
       catalogItemHTML,
+      catalogPaneHTML,
       clearFormErrors,
       confirmDialog,
       emptyRowHTML,
@@ -160,10 +111,16 @@ import { t } from "../i18n";
       fieldHTML,
       fileRowHTML,
       groupHeadHTML,
+      inputHTML,
+      listRowHTML,
       makeToast,
       mdEditorHTML,
+      noteHTML,
+      selectHTML,
       setFieldError,
       setFormError,
+      setNoteTone,
+      textareaHTML,
       type ButtonOptions,
     } from "../lib/ui";
     import { MOD_KEY } from "../lib/shortcuts";
@@ -180,7 +137,9 @@ import { t } from "../i18n";
     import { matchesQuery } from "../lib/filter";
     import { bindModal, escapeCloses } from "../lib/modal";
     import { initKeyboard } from "../lib/keyboard";
-    import { confirmDiscard, wireMdEditor } from "../lib/mdeditor";
+    import { confirmDiscard, guardUnsaved } from "../lib/leave-guard";
+    import { wireMdEditor } from "../lib/mdeditor";
+    import { asError, onePlace, paintLoadFailure, paintLoading } from "../lib/one-place";
     import { renderHistory } from "../lib/revisions";
     import { agentLink } from "../lib/agent-link";
     import { fmtDate } from "../lib/time";
@@ -195,14 +154,12 @@ import { t } from "../i18n";
       type SkillGrant,
     } from "../lib/skill-view";
     import { t } from "../i18n";
-    import { onPage } from "../lib/page";
+    import { onPage, pushURL, replaceURL } from "../lib/page";
+    import { onAddressChange } from "../lib/page-address";
+    import { parseSkillLink, skillLink, type SkillKind } from "../lib/skill-link";
 
     onPage("/skills", (signal) => {
       requireAuth();
-
-      function when(on: boolean, name: string): string {
-        return on ? name : "";
-      }
 
       interface SkillDef {
         name: string;
@@ -216,8 +173,7 @@ import { t } from "../i18n";
         deleted_at?: string;
       }
       type FileEntry = SkillFile;
-      type Kind = "own" | "system" | "deleted";
-      function kindOf(sk: SkillDef): Kind {
+      function kindOf(sk: SkillDef): SkillKind {
         return sk.deleted_at ? "deleted" : sk.system ? "system" : "own";
       }
 
@@ -226,7 +182,6 @@ import { t } from "../i18n";
 
       const toast = makeToast();
 
-      // An unknown role counts as admin and the daemon enforces roles; no-login installs need this.
       let canAdmin = true;
       void sessionInfo().then((me) => {
         canAdmin = roleWithin("admin", me?.role);
@@ -266,9 +221,15 @@ import { t } from "../i18n";
       let skills: SkillDef[] = [];
       let deletedSkills: SkillDef[] = [];
       let active: SkillDef | null = null;
-      let files: FileEntry[] = [];
-      let original = "";
       let searchQuery = "";
+      const place = onePlace(signal);
+      const untouched = () => false;
+      let isDirty: () => boolean = untouched;
+
+      function paintEditor(html: string, dirty: () => boolean = untouched) {
+        isDirty = dirty;
+        $("editor").innerHTML = html;
+      }
 
       function base(sk: SkillDef): string {
         return `${sk.system ? "/system/skills" : "/skills"}/${encodeURIComponent(sk.name)}`;
@@ -296,14 +257,14 @@ import { t } from "../i18n";
           api.get<{ name: string; deleted_at: string }[]>("/skills/deleted"),
         ]);
         if (live.status === "rejected") {
-          $("skill-list").innerHTML = emptyRowHTML(
-            t("skills.sidebar.load_failed", { error: (live.reason as Error).message }),
-            { as: "div", tone: "danger" },
-          );
+          paintLoadFailure($("skill-list"), {
+            title: t("skills.errors.list_failed"),
+            error: asError(live.reason),
+            retry: () => void loadSkills(),
+          });
           return;
         }
         skills = live.value || [];
-        // Older daemons have no /skills/deleted; the deleted group is then omitted.
         $("export-all-btn").hidden = !skills.some((s) => !s.system);
         deletedSkills = gone.status === "fulfilled" ? gone.value || [] : [];
         if (active) {
@@ -314,7 +275,32 @@ import { t } from "../i18n";
             active;
         }
         renderSidebar();
+        if (!linkOpened) {
+          linkOpened = true;
+          void followLink();
+        }
         void loadUpdates();
+      }
+
+      let linkOpened = false;
+      async function followLink() {
+        const link = parseSkillLink(window.location.search);
+        if (link && active && link.name === active.name && link.kind === kindOf(active)) return;
+        if (link) await selectSkill(link.name, link.kind, "follow");
+        else if (active && (await mayLeave())) clearEditor();
+        else syncURL();
+      }
+      onAddressChange("popstate", () => void followLink(), signal);
+
+      function syncURL() {
+        if (active) replaceURL(skillLink(active.name, kindOf(active)));
+      }
+
+      function clearEditor() {
+        active = null;
+        place.clear();
+        renderSidebar();
+        paintEditor(emptyStateHTML({ icon: "skills", title: t("skills.empty.select") }));
       }
 
       let stageLabels: Promise<Map<string, string>> | null = null;
@@ -382,45 +368,66 @@ import { t } from "../i18n";
         if (focusKey) list.querySelector<HTMLElement>(focusKey)?.focus();
       }
       bindItemList($("skill-list"), {
-        onPick: (item) => void selectSkill(item.dataset.name!, item.dataset.kind as Kind),
+        onPick: (item) => void selectSkill(item.dataset.name!, item.dataset.kind as SkillKind),
       });
 
-      async function keepEdits(): Promise<boolean> {
-        const ta = document.getElementById("sk-text") as HTMLTextAreaElement | null;
-        if (!ta || ta.readOnly || ta.value === original) return false;
-        return !(await confirmDiscard(t("skills.confirm.discard")));
+      async function mayLeave(): Promise<boolean> {
+        return !isDirty() || (await confirmDiscard());
       }
+      guardUnsaved(() => isDirty(), signal);
 
-      async function selectSkill(name: string, kind: Kind) {
-        if (await keepEdits()) return renderSidebar();
-        active =
-          [...skills, ...deletedSkills].find((s) => s.name === name && kindOf(s) === kind) ?? null;
+      async function selectSkill(name: string, kind: SkillKind, how: "pick" | "follow" = "pick") {
+        const picked = [...skills, ...deletedSkills].find(
+          (s) => s.name === name && kindOf(s) === kind,
+        );
+        if (!(await mayLeave())) {
+          renderSidebar();
+          syncURL();
+          return;
+        }
+        if (!picked) return clearEditor();
+        const again = !!active && active.name === name && kindOf(active) === kind;
+        active = picked;
+        if (how === "pick" && !again) pushURL(skillLink(name, kind));
         renderSidebar();
-        await renderSkill();
+        isDirty = untouched;
+        paintLoading($("editor"));
+        await renderSkill(picked);
       }
 
       function metaHTML(sk: SkillDef): string {
         const desc = sk.description ?? "";
         const enf = enforcementOf(sk.enforcement);
-        const dis = when(!canAdmin, "disabled");
         return `
-          <div class="sk-meta form-stack">
+          <div class="form-stack">
             ${fieldHTML({
               label: t("skills.meta.description"),
               hint: t("skills.meta.description_hint"),
               for: "sk-desc",
-              helpHTML: `<span class="sk-count" id="sk-desc-count"></span>`,
-              control: `<textarea id="sk-desc" rows="3" aria-describedby="sk-desc-help" ${dis}>${esc(desc)}</textarea>`,
+              helpHTML: noteHTML({ tag: "span", size: "xs", tone: "neutral", id: "sk-desc-count" }),
+              control: textareaHTML({
+                value: desc,
+                attrs: {
+                  id: "sk-desc",
+                  rows: 3,
+                  "aria-describedby": "sk-desc-help",
+                  disabled: !canAdmin,
+                },
+              }),
             })}
             ${fieldHTML({
               label: t("skills.meta.enforcement"),
               for: "sk-enf",
               help: t("skills.meta.enforcement_hint"),
               control: `<div class="form-row">
-                <select id="sk-enf" aria-describedby="sk-enf-help" ${dis}>
-                  <option value="on_demand" ${when(enf === "on_demand", "selected")}>${esc(t("skills.meta.on_demand"))}</option>
-                  <option value="always" ${when(enf === "always", "selected")}>${esc(t("skills.meta.always"))}</option>
-                </select>
+                ${selectHTML({
+                  value: enf,
+                  options: [
+                    { value: "on_demand", label: t("skills.meta.on_demand") },
+                    { value: "always", label: t("skills.meta.always") },
+                  ],
+                  attrs: { id: "sk-enf", "aria-describedby": "sk-enf-help", disabled: !canAdmin },
+                })}
                 ${buttonHTML({ label: t("common.buttons.save"), variant: "primary", size: "sm", id: "sk-meta-save", disabled: true })}
               </div>`,
             })}
@@ -435,7 +442,7 @@ import { t } from "../i18n";
         const sync = () => {
           const { text, count, over } = descriptionCount(descEl.value);
           countEl.textContent = t("skills.meta.count", { count, max: DESCRIPTION_MAX });
-          countEl.classList.toggle("over", over);
+          setNoteTone(countEl, over ? "danger" : "neutral");
           const changed =
             text !== (sk.description ?? "") || enfEl.value !== enforcementOf(sk.enforcement);
           saveBtn.disabled = !canAdmin || !changed || over;
@@ -443,6 +450,9 @@ import { t } from "../i18n";
         descEl.addEventListener("input", sync);
         enfEl.addEventListener("change", sync);
         sync();
+        isDirty = () =>
+          descEl.value !== descEl.defaultValue || enfEl.value !== enforcementOf(sk.enforcement);
+        const mine = place.turn();
         saveBtn.addEventListener("click", async () => {
           const { text } = descriptionCount(descEl.value);
           const body: { description?: string; enforcement?: string } = {};
@@ -457,8 +467,9 @@ import { t } from "../i18n";
             return;
           }
           toast(t("skills.toasts.meta_saved", { name: sk.name }), "ok", 1800);
+          if (!mine.stale()) isDirty = untouched;
           await loadSkills();
-          await renderSkill();
+          if (!mine.stale() && active) await renderSkill(active);
         });
       }
 
@@ -469,14 +480,17 @@ import { t } from "../i18n";
         try {
           grants = (await api.get<SkillGrant[]>(`${base(sk)}/usage`)) || [];
         } catch {
-          host.textContent = t("skills.usage.load_failed");
+          host.innerHTML = noteHTML({ text: t("skills.usage.load_failed") });
           return;
         }
-        if (active !== sk) return;
         const label = await stageLabel();
-        const head = `<div class="sk-usage-title">${esc(t("skills.usage.title"))}</div>`;
+        const head = noteHTML({ strong: true, text: t("skills.usage.title") });
         if (!grants.length) {
-          host.innerHTML = `${head}<div>${esc(t("skills.usage.none"))} <a class="linkish" href="${esc(agentLink(undefined, "skills"))}">${esc(t("skills.usage.grant_link"))}</a></div>`;
+          host.innerHTML =
+            head +
+            noteHTML({
+              html: `${esc(t("skills.usage.none"))} <a href="${esc(agentLink(undefined, "skills"))}">${esc(t("skills.usage.grant_link"))}</a>`,
+            });
           return;
         }
         const items = grants
@@ -488,20 +502,22 @@ import { t } from "../i18n";
               where.push(
                 t("skills.usage.auditor_stages", { stages: grantStages(g.auditor_stages, label) }),
               );
-            return `<li><a class="linkish" href="${esc(agentLink(g.agent, "skills"))}">${esc(g.agent)}</a> <span class="muted">${esc(where.join(" · "))}</span></li>`;
+            return listRowHTML({
+              as: "li",
+              size: "sm",
+              flush: true,
+              title: g.agent,
+              titleHref: agentLink(g.agent, "skills"),
+              mono: true,
+              meta: where.join(" · "),
+            });
           })
           .join("");
         host.innerHTML = `${head}<ul>${items}</ul>`;
       }
 
-      async function renderDeleted(sk: SkillDef) {
-        try {
-          files = orderFiles((await api.get<FileEntry[]>(`${base(sk)}/files?deleted=1`)) || []);
-        } catch (e) {
-          toast((e as Error).message, "err", 4500);
-          files = [];
-        }
-        $("editor").innerHTML = `
+      function paintDeleted(sk: SkillDef, files: FileEntry[]) {
+        paintEditor(`
           ${entityHeadHTML({
             title: sk.name,
             mono: true,
@@ -517,10 +533,12 @@ import { t } from "../i18n";
                 ]
               : [],
           })}
-          <div class="sk-body">
-            ${calloutHTML({ icon: "info", body: t("skills.deleted.note"), cls: "sk-note" })}
-            <ul class="sk-files">${files.map((f) => fileRow(f, false)).join("")}</ul>
-          </div>`;
+          ${catalogPaneHTML({
+            html:
+              calloutHTML({ icon: "info", body: t("skills.deleted.note") }) +
+              `<ul>${files.map((f) => fileRow(f, false)).join("")}</ul>`,
+          })}`);
+        const mine = place.turn();
         document.getElementById("sk-restore")?.addEventListener("click", async () => {
           try {
             await api.post(`${base(sk)}/restore`);
@@ -530,7 +548,7 @@ import { t } from "../i18n";
           }
           toast(t("skills.toasts.restored", { name: sk.name }), "ok");
           await loadSkills();
-          await selectSkill(sk.name, "own");
+          if (!mine.stale()) await selectSkill(sk.name, "own");
         });
         wireHistory(sk);
       }
@@ -582,40 +600,56 @@ import { t } from "../i18n";
           .querySelectorAll<HTMLButtonElement>("[data-history]")
           .forEach((b) =>
             b.addEventListener("click", () => {
-              const path = b.dataset.history!;
-              void renderHistory({
-                host: $("editor"),
-                base: base(sk),
-                path,
-                readOnly: !canAdmin,
-                onBack: () => renderSkill(),
-                onRestored: async () => {
-                  if (sk.deleted_at) {
-                    await loadSkills();
-                    await selectSkill(sk.name, "own");
-                  }
-                  await openFile(path, false);
-                },
-                toast,
-              });
+              void openHistory(sk, b.dataset.history!);
             }),
           );
       }
 
-      async function renderSkill() {
-        const sk = active;
-        if (!sk) return;
-        if (sk.deleted_at) return renderDeleted(sk);
+      async function openHistory(sk: SkillDef, path: string) {
+        if (!(await mayLeave())) return;
+        place.clear();
+        const mine = place.turn();
+        paintEditor("");
+        await renderHistory({
+          host: $("editor"),
+          base: base(sk),
+          path,
+          readOnly: !canAdmin,
+          onBack: () => renderSkill(sk),
+          onRestored: async () => {
+            if (sk.deleted_at) await loadSkills();
+            if (mine.stale()) return;
+            if (sk.deleted_at) await selectSkill(sk.name, "own");
+            const now = active;
+            if (now?.name === sk.name) await openFile(now, path, false);
+          },
+          toast,
+        });
+      }
+
+      async function renderSkill(sk: SkillDef): Promise<void> {
+        await place.open({
+          load: async (s) =>
+            orderFiles(
+              (await api.get<FileEntry[]>(`${base(sk)}/files${sk.system ? "" : "?deleted=1"}`, {
+                signal: s,
+              })) || [],
+            ),
+          show: (files) => (sk.deleted_at ? paintDeleted(sk, files) : paintSkill(sk, files)),
+          failed: (error, retry) => {
+            isDirty = untouched;
+            paintLoadFailure($("editor"), {
+              title: t("skills.errors.skill_failed", { name: sk.name }),
+              error,
+              retry,
+            });
+          },
+        });
+      }
+
+      function paintSkill(sk: SkillDef, files: FileEntry[]) {
         const ro = !!sk.system;
-        try {
-          files = orderFiles(
-            (await api.get<FileEntry[]>(`${base(sk)}/files${ro ? "" : "?deleted=1"}`)) || [],
-          );
-        } catch (e) {
-          toast((e as Error).message, "err", 4500);
-          files = [];
-        }
-        $("editor").innerHTML = `
+        paintEditor(`
           ${entityHeadHTML({
             title: sk.name,
             mono: true,
@@ -638,31 +672,32 @@ import { t } from "../i18n";
                   },
                 ],
           })}
-          <div class="sk-body">
-          ${
-            ro
-              ? calloutHTML({
-                  icon: "lock",
-                  cls: "sk-note",
-                  bodyHTML: `<p>${esc(sk.mcp ? t("skills.system_note_mcp", { mcp: sk.mcp }) : t("skills.system_note"))}</p><p>${esc(t("skills.system_toggle_note"))}</p>`,
-                })
-              : `${metaHTML(sk)}
-                <div class="sk-usage" id="sk-usage"></div>
-                ${calloutHTML({ icon: "info", body: t("skills.files.extra_note"), cls: "sk-note" })}
-                <div class="sk-newfile">
-                  <input id="nf-path" aria-label="${esc(t("skills.files.new_label"))}" placeholder="${esc(t("skills.files.new_placeholder"))}" />
-                  ${buttonHTML({ label: t("skills.buttons.add_file"), size: "sm", id: "nf-add" })}
-                </div>`
-          }
-          <ul class="sk-files">
-            ${files.map((f) => fileRow(f, ro)).join("")}
-          </ul>
-          </div>`;
+          ${catalogPaneHTML({
+            html:
+              (ro
+                ? calloutHTML({
+                    icon: "lock",
+                    bodyHTML: `<p>${esc(sk.mcp ? t("skills.system_note_mcp", { mcp: sk.mcp }) : t("skills.system_note"))}</p><p>${esc(t("skills.system_toggle_note"))}</p>`,
+                  })
+                : `${metaHTML(sk)}
+                  <div id="sk-usage"></div>
+                  ${calloutHTML({ icon: "info", body: t("skills.files.extra_note") })}
+                  <div class="sk-newfile">
+                    ${inputHTML({
+                      attrs: {
+                        id: "nf-path",
+                        "aria-label": t("skills.files.new_label"),
+                        placeholder: t("skills.files.new_placeholder"),
+                      },
+                    })}
+                    ${buttonHTML({ label: t("skills.buttons.add_file"), size: "sm", id: "nf-add" })}
+                  </div>`) + `<ul>${files.map((f) => fileRow(f, ro)).join("")}</ul>`,
+          })}`);
         if (!ro) {
           wireMeta(sk);
           void renderUsage(sk);
         }
-        document.getElementById("sk-delete")?.addEventListener("click", () => void deleteSkill());
+        document.getElementById("sk-delete")?.addEventListener("click", () => void deleteSkill(sk));
         document.getElementById("sk-export")?.addEventListener("click", () => {
           exportItem("skill", sk.name).catch((e: unknown) =>
             toast(t("workshop.export_failed", { error: (e as Error)?.message ?? "" }), "err", 4500),
@@ -671,45 +706,60 @@ import { t } from "../i18n";
         document.getElementById("nf-add")?.addEventListener("click", () => {
           const path = ($("nf-path") as HTMLInputElement).value.trim().replace(/^\/+/, "");
           if (!path) return;
-          if (files.some((f) => f.path === path && !f.deleted)) void openFile(path, false);
-          else void openFile(path, true);
+          if (files.some((f) => f.path === path && !f.deleted)) void openFile(sk, path, false);
+          else void openFile(sk, path, true);
         });
         $("editor")
           .querySelectorAll<HTMLButtonElement>("[data-open]")
-          .forEach((b) => b.addEventListener("click", () => void openFile(b.dataset.open!, false)));
+          .forEach((b) =>
+            b.addEventListener("click", () => void openFile(sk, b.dataset.open!, false)),
+          );
         wireHistory(sk);
         $("editor")
           .querySelectorAll<HTMLButtonElement>("[data-del]")
-          .forEach((b) => b.addEventListener("click", () => void deleteFile(b.dataset.del!)));
+          .forEach((b) => b.addEventListener("click", () => void deleteFile(sk, b.dataset.del!)));
       }
 
-      async function openFile(path: string, isCreate: boolean) {
-        const sk = active;
-        if (!sk) return;
-        const ro = !!sk.system;
-        let initial = "";
-        if (!isCreate) {
-          try {
-            initial = await api.getText(`${base(sk)}/files/${path}`);
-          } catch (e) {
-            toast((e as Error).message, "err", 4500);
-            return;
-          }
-        }
-        original = isCreate ? "" : initial;
-        $("editor").innerHTML = mdEditorHTML({
-          path,
-          pathId: "sk-path",
-          note: isCreate ? t("skills.files.new_suffix") : undefined,
-          textId: "sk-text",
-          value: initial,
-          readOnly: ro,
-          back: { label: t("skills.buttons.back"), id: "sk-back" },
-          stateId: "sk-state",
-          save: { id: "sk-save", kbd: `${MOD_KEY}S`, disabled: !isCreate, hidden: ro },
+      async function openFile(sk: SkillDef, path: string, isCreate: boolean): Promise<void> {
+        if (!(await mayLeave())) return;
+        await place.open({
+          load: (s) =>
+            isCreate
+              ? Promise.resolve("")
+              : api.getText(`${base(sk)}/files/${path}`, { signal: s }),
+          show: (text) => paintFile(sk, path, text, isCreate),
+          failed: (error, retry) => {
+            isDirty = untouched;
+            paintLoadFailure($("editor"), {
+              title: t("skills.errors.file_failed", { path }),
+              error,
+              retry,
+              back: { label: t("skills.buttons.back"), run: () => void renderSkill(sk) },
+            });
+          },
         });
+      }
+
+      function paintFile(sk: SkillDef, path: string, initial: string, isCreate: boolean) {
+        const ro = !!sk.system;
+        let original = initial;
+        const mine = place.turn();
+        paintEditor(
+          mdEditorHTML({
+            path,
+            pathId: "sk-path",
+            note: isCreate ? t("skills.files.new_suffix") : undefined,
+            textId: "sk-text",
+            value: initial,
+            readOnly: ro,
+            back: { label: t("skills.buttons.back"), id: "sk-back" },
+            stateId: "sk-state",
+            save: { id: "sk-save", kbd: `${MOD_KEY}S`, disabled: !isCreate, hidden: ro },
+          }),
+          () => !ro && ($("sk-text") as HTMLTextAreaElement).value !== original,
+        );
         if (ro) {
-          $("sk-back").addEventListener("click", () => void renderSkill());
+          $("sk-back").addEventListener("click", () => void renderSkill(sk));
           return;
         }
         wireMdEditor({
@@ -734,16 +784,16 @@ import { t } from "../i18n";
           onSaved: async () => {
             toast(t("skills.toasts.saved", { path }), "ok", 1800);
             if (path === META_FILE) await loadSkills();
-            if (isCreate) await openFile(path, false);
+            if (isCreate && !mine.stale()) await openFile(sk, path, false);
           },
           discardMessage: t("skills.confirm.discard"),
-          onBack: () => renderSkill(),
+          onBack: () => renderSkill(sk),
         });
       }
 
-      async function deleteFile(path: string) {
-        const sk = active;
-        if (!sk) return;
+      async function deleteFile(sk: SkillDef, path: string) {
+        if (!(await mayLeave())) return;
+        const mine = place.turn();
         const ok = await confirmDialog({
           title: t("skills.confirm.delete_file_title", { path }),
           message: t("skills.confirm.delete_file_message"),
@@ -758,20 +808,15 @@ import { t } from "../i18n";
           return;
         }
         toast(t("skills.toasts.deleted", { name: path }), "ok", 1800);
-        await renderSkill();
+        if (!mine.stale()) await renderSkill(sk);
       }
 
-      // Grants left behind would hand a later skill of the same name to those agents, so offer to
-      // revoke them.
-      async function deleteSkill() {
-        const sk = active;
-        if (!sk || sk.system) return;
+      async function deleteSkill(sk: SkillDef) {
+        const mine = place.turn();
         let grants: SkillGrant[] = [];
         try {
           grants = (await api.get<SkillGrant[]>(`${base(sk)}/usage`)) || [];
-        } catch {
-          // Without the list the dialog still deletes; the grants stay.
-        }
+        } catch {}
         const remove = (revoke: boolean) => api.del(`${base(sk)}${revoke ? "?revoke=1" : ""}`);
         const ask = {
           title: t("skills.confirm.delete_skill_title", { name: sk.name }),
@@ -800,15 +845,17 @@ import { t } from "../i18n";
             ).ok
           : await confirmDialog({ ...ask, action: () => remove(false) });
         if (!ok) return;
-        active = null;
+        if (!mine.stale()) {
+          replaceURL(skillLink());
+          clearEditor();
+        }
         await loadSkills();
-        $("editor").innerHTML = emptyStateHTML({ icon: "skills", title: t("skills.empty.select") });
         toast(t("skills.toasts.deleted", { name: sk.name }), "ok");
       }
 
       const modal = bindModal($("modal"));
       $("new-btn").addEventListener("click", async () => {
-        if (await keepEdits()) return;
+        if (!(await mayLeave())) return;
         ($("m-name") as HTMLInputElement).value = "";
         ($("m-desc") as HTMLInputElement).value = "";
         clearFormErrors($("modal"));
@@ -837,7 +884,7 @@ import { t } from "../i18n";
         modal.close();
         await loadSkills();
         await selectSkill(name, "own");
-        await openFile(PROMPT_FILE, false);
+        if (active?.name === name) await openFile(active, PROMPT_FILE, false);
         toast(t("skills.toasts.created", { name }), "ok");
       });
 
@@ -852,24 +899,6 @@ import { t } from "../i18n";
         onNew: () => $("new-btn").click(),
         onEscape: [escapeCloses(workshop, modal)],
       });
-
-      window.addEventListener(
-        "beforeunload",
-        (e) => {
-          const ta = document.getElementById("sk-text") as HTMLTextAreaElement | null;
-          if (ta && !ta.readOnly && ta.value !== original) e.preventDefault();
-        },
-        { signal },
-      );
-      // Router navigation fires no beforeunload; canceling it forces a full load, which does.
-      document.addEventListener(
-        "astro:before-preparation",
-        (e) => {
-          const ta = document.getElementById("sk-text") as HTMLTextAreaElement | null;
-          if (ta && !ta.readOnly && ta.value !== original) e.preventDefault();
-        },
-        { signal },
-      );
 
       void loadSkills();
     });

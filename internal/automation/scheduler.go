@@ -11,8 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// next_run_at is advanced in the same UPDATE that claims the firing, so a crash neither loses nor
-// replays it and a second replica loses the race instead of double-firing.
 type Scheduler struct {
 	store  *Store
 	engine *Engine
@@ -253,8 +251,6 @@ func (s *Scheduler) deliverTo(ctx context.Context, a *Automation, e Event) bool 
 	return s.fire(ctx, a, f, time.Now())
 }
 
-// Only task.created carries provenance from the publisher; without this stamp a recipe whose task
-// moves into the stage it watches fires on its own output forever.
 func (s *Scheduler) withOrigin(ctx context.Context, e Event) Event {
 	taskID, ok := e.Payload["task_id"].(string)
 	if !ok || taskID == "" {
@@ -328,7 +324,6 @@ func (s *Scheduler) FlushDebounced(ctx context.Context) (int, error) {
 			continue
 		}
 		if _, ok := s.blocked(ctx, a, time.Now()); !ok {
-			// Requeue instead of skipping: a skip would drop every event the window collected.
 			if reqErr := s.store.RequeueDebounced(ctx, d, time.Now().Add(s.eventTick)); reqErr != nil {
 				log.Printf("[automation] %s", i18n.Log("automation.log.requeue_debounce_failed", "id", a.ID, "err", reqErr))
 			}
@@ -357,8 +352,6 @@ func (s *Scheduler) evaluateMetric(ctx context.Context, a *Automation) (bool, ma
 		return false, nil, err
 	}
 	if !hasData {
-		// No data is not below threshold: leave the firing flag alone so a collection gap does not
-		// re-arm a burning incident.
 		return false, nil, nil
 	}
 	over := false

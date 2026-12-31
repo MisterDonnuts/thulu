@@ -75,8 +75,6 @@ const settleEvery = 2 * time.Second
 
 func (l *runnerLauncher) start(ctx context.Context) {
 	l.baseCtx = ctx
-	// Before the first settle: its Expire would call lost every run whose lease ran out while no
-	// daemon answered.
 	l.adoptRunning(ctx)
 	go func() {
 		l.cancelOrphanTurns(l.baseCtx)
@@ -110,7 +108,6 @@ func (l *runnerLauncher) runnerFor(ctx context.Context, t *task.Task, runnerID s
 			return nil, apperr.Invalid("api.runners.errors.task_mixes_runners")
 		default:
 			jp.RepoURL, jp.Path, jp.Push = p.RepoURL, p.RunnerPath, !p.CodeOnRunner()
-			// A read-only run (an audit, a mention) changes no code: the last snapshot still holds.
 			jp.DiffSnapshot = p.SnapshotsChanges() && !readOnly
 		}
 		out = append(out, jp)
@@ -158,8 +155,6 @@ func (l *runnerLauncher) LaunchForStage(
 	if err != nil {
 		return "", "", "", err
 	}
-	// A runner without the steer loop still takes the run; its messages queue for the next one.
-	// Disarming here also disarms the dispatcher, which reads this same map.
 	if r.Protocol < runner.ProtocolSteer {
 		delete(env, runner.SteerEnabledEnv)
 	}
@@ -224,8 +219,6 @@ func (l *runnerLauncher) liveRunner(ctx context.Context, workspaceID, runnerID s
 	return r, nil
 }
 
-// Checked here, not when placing: only the finished job knows what it needs. Every job passes here,
-// so this is also where a key is kept off the machine.
 func (l *runnerLauncher) enqueue(ctx context.Context, r *runner.Runner, job *runner.Job) error {
 	if need := job.Spec.MinProtocol(); r.Protocol < need {
 		return apperr.Precondition("api.runners.errors.runner_outdated", "runner", r.Name, "got", r.Protocol, "want", need)
@@ -274,7 +267,6 @@ func (l *runnerLauncher) ScanExitedTaskAgents(ctx context.Context) ([]task.Exite
 	var out []task.ExitedTaskAgent
 	for i := range jobs {
 		j := &jobs[i]
-		// A chat turn is no run of its task; settle reaps the ones nobody waits for.
 		if j.ChatTurn() || l.hasCallback(j.ID) {
 			continue
 		}
@@ -295,12 +287,8 @@ func (l *runnerLauncher) hasCallback(jobID string) bool {
 	return ok
 }
 
-// Long enough for several heartbeats, so one lost to a slow restart does not cost the run.
 const adoptGrace = runner.DefaultLease
 
-// The runner keeps the process through a daemon restart; its next heartbeat renews the job here,
-// and the run ends through Reconcile like any orphan. Chat turns are canceled instead
-// (cancelOrphanTurns).
 func (l *runnerLauncher) adoptRunning(ctx context.Context) {
 	n, err := l.store.AdoptRunning(ctx, adoptGrace)
 	if err != nil {
@@ -312,8 +300,6 @@ func (l *runnerLauncher) adoptRunning(ctx context.Context) {
 	}
 }
 
-// Their waiter went with the previous daemon, and a machine that ran one would bill its login for
-// an answer nobody reads.
 func (l *runnerLauncher) cancelOrphanTurns(ctx context.Context) {
 	ids, err := l.store.PendingChatTurns(ctx, l.started)
 	if err != nil {
@@ -325,9 +311,6 @@ func (l *runnerLauncher) cancelOrphanTurns(ctx context.Context) {
 	}
 }
 
-// A job created by this process gets its callback right after launch, so it must never go to
-// Reconcile: its callback releases the run's slot and key. Only jobs created before start are
-// orphans.
 func (l *runnerLauncher) settle(ctx context.Context) {
 	if n, err := l.store.Expire(ctx, l.claimTimeout); err != nil {
 		log.Printf("[runner] %s", i18n.Log("api.runners.log.expire_failed", "err", err))
@@ -412,8 +395,6 @@ func (l *runnerLauncher) agentOf(j *runner.Job) *agent.Agent {
 	}
 }
 
-// Must match the name usage.Collector.RecordRun gives a run's log: the same file is the live log
-// and the recorded one.
 func (l *runnerLauncher) logPath(j *runner.Job) string {
 	if l.logsDir == "" {
 		return ""

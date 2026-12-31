@@ -57,8 +57,6 @@ func (in *StageVerdictInput) Check(stages stagepkg.Registry, current Stage) []No
 	if in.Body == "" {
 		out = append(out, NoteOf("task.errors.verdict_input_body"))
 	}
-	// parseVerdict ends the front matter at the first "---", so a field that holds one cuts it
-	// short.
 	if front, err := in.frontMatter(); err == nil && strings.Contains(front, "---") {
 		out = append(out, NoteOf("task.errors.verdict_input_separator"))
 	}

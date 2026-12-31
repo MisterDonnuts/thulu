@@ -1,10 +1,7 @@
-// Mirrors GET /tasks/{id}/diff (internal/api/handle_task_diff.go).
-
 import { t } from "../../i18n";
 
 export interface DiffFile {
   path: string;
-  // "A" | "M" | "D" | "T" (a type change)
   status: string;
   added: number;
   deleted: number;
@@ -17,7 +14,6 @@ export interface DiffFile {
   locked_stage?: string;
   locked_changed: boolean;
   truncated?: boolean;
-  // "" | "binary" | "generated" | "deleted" | "too_large" | "budget" | "on_machine"
   omitted?: string;
   shown_lines?: number;
   patch?: string;
@@ -153,7 +149,6 @@ export function patchRows(patch: string): number {
   return rows;
 }
 
-// --diffs-line-height in task-diff.css.
 export const DIFF_ROW_PX = 19;
 
 export type SparkBox = "a" | "d" | "";
@@ -173,7 +168,6 @@ export const DIFF_PREF = "task.diff";
 
 export type DiffStyle = "unified" | "split";
 
-// Must match taskDiffPref in internal/api/handle_preferences.go.
 export interface DiffPref {
   style: DiffStyle;
 }

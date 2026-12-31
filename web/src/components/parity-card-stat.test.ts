@@ -25,6 +25,7 @@ describe("Card.astro and cardHTML()", () => {
   const menu = buttonHTML({ label: "Actions", icon: "more", iconOnly: true, cls: "x-menu" });
   const cases: Array<{ name: string; ts: CardOptions }> = [
     { name: "a title alone", ts: { title: "Sandbox" } },
+    { name: "a card that waits", ts: { title: "Approve", waiting: true } },
     {
       name: "a link with badges, a body and a foot",
       ts: {

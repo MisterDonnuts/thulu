@@ -1,16 +1,11 @@
 import { t } from "../../i18n";
-import { attrsHTML, esc } from "../ui/dom";
-import { outcomeLook, squareOf, type Outcome, type SquareKind } from "./outcome";
+import { chartLegendHTML } from "../ui/chart";
+import { outcomePickHTML, outcomeStripHTML } from "../ui/outcome";
+import { outcomeLook, squareTone, type Outcome, type SquareKind } from "./outcome";
 
 export interface SquareItem {
   kind: SquareKind;
   tip: string;
-}
-
-const KINDS = new Set<string>(["ok", "bad", "warn", "none"]);
-
-function kindOf(k: string): SquareKind {
-  return KINDS.has(k) ? (k as SquareKind) : "none";
 }
 
 export function legendLabel(k: SquareKind): string {
@@ -27,51 +22,52 @@ export function legendLabel(k: SquareKind): string {
 }
 
 export function squareStripHTML(sq: SquareItem[], o?: { mini?: boolean; label: string }): string {
-  const label = o?.label ?? sq.map((s) => s.tip).join("; ");
-  const cls = ["tp-sqs", o?.mini && "tp-sqs-mini"].filter(Boolean).join(" ");
-  const items = sq
-    .map(
-      (s) =>
-        `<i class="tp-sq tp-sq-${kindOf(s.kind)}" title="${esc(s.tip)}" aria-hidden="true"></i>`,
-    )
-    .join("");
-  return `<span${attrsHTML({ class: cls, role: "img", "aria-label": label })}>${items}</span>`;
+  return outcomeStripHTML(
+    sq.map((s) => ({ tone: squareTone(s.kind), tip: s.tip })),
+    { label: o?.label ?? sq.map((s) => s.tip).join("; "), size: o?.mini ? "sm" : "md" },
+  );
 }
 
 export function squareButtonsHTML(
   sq: Array<{ kind: SquareKind; tip: string; id: string }>,
   selected: string,
 ): string {
-  const items = sq
-    .map((s) => {
-      const on = s.id === selected;
-      return `<button${attrsHTML({
-        type: "button",
-        class: `tp-sq tp-sq-${kindOf(s.kind)}${on ? " tp-sq-on" : ""}`,
-        "data-tp-run": s.id,
-        "aria-label": s.tip,
-        title: s.tip,
-        "aria-pressed": on ? "true" : "false",
-      })}></button>`;
-    })
-    .join("");
-  return `<span class="tp-sqs tp-sqs-buttons" role="group" aria-label="${esc(t("tests.common.last_runs"))}">${items}</span>`;
+  return outcomePickHTML(
+    sq.map((s) => ({
+      tone: squareTone(s.kind),
+      label: s.tip,
+      selected: s.id === selected,
+      attrs: { "data-tp-run": s.id },
+    })),
+    { label: t("tests.common.last_runs") },
+  );
 }
 
 export function verdictTicksHTML(v: Outcome[]): string {
-  const title = t("tests.common.ticks.title");
   const list = v.map((o) => outcomeLook(o).label).join(", ");
-  const label = t("tests.common.ticks.aria", { list });
-  const items = v.map((o) => `<i class="tp-v tp-v-${squareOf(o)}"></i>`).join("");
-  return `<span${attrsHTML({ class: "tp-vs", role: "img", "aria-label": label, title })}>${items}</span>`;
+  return outcomeStripHTML(
+    v.map((o) => ({ tone: outcomeLook(o).tone })),
+    {
+      size: "xs",
+      label: t("tests.common.ticks.aria", { list }),
+      title: t("tests.common.ticks.title"),
+    },
+  );
 }
 
+const LEGEND_COLOR: Record<SquareKind, string> = {
+  ok: "var(--ok)",
+  bad: "var(--danger)",
+  warn: "var(--warn)",
+  none: "var(--fg-4)",
+};
+
 export function legendHTML(kinds: SquareKind[]): string {
-  const items = kinds
-    .map(
-      (k) =>
-        `<span class="tp-lgd-item"><i class="tp-sq tp-sq-${kindOf(k)}" aria-hidden="true"></i>${esc(legendLabel(k))}</span>`,
-    )
-    .join("");
-  return `<p class="tp-lgd">${items}</p>`;
+  return chartLegendHTML(
+    kinds.map((k) => ({
+      label: legendLabel(k),
+      color: LEGEND_COLOR[k],
+      swatch: "square" as const,
+    })),
+  );
 }

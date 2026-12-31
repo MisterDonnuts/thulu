@@ -1,7 +1,6 @@
 input,
 textarea,
 select {
-  font-family: inherit;
   font-size: var(--t-md);
   color: var(--fg);
   background: var(--color-field);
@@ -16,8 +15,6 @@ input::placeholder,
 textarea::placeholder {
   color: var(--fg-4);
 }
-/* A select renders text 2px taller than an input; 1px less padding per side keeps them the
-   same height. */
 select {
   padding-block: calc(var(--s-3) - 1px);
 }
@@ -27,11 +24,65 @@ select:not(:disabled) {
 :is(input, textarea, select)[aria-invalid="true"] {
   border-color: var(--danger);
 }
+:is(input, textarea)[readonly] {
+  background: transparent;
+}
 :is(input:not([type="checkbox"], [type="radio"]), textarea, select):disabled {
   background: var(--color-well);
   border-color: var(--line);
   color: var(--fg-3);
   cursor: not-allowed;
+}
+
+.input-title {
+  width: 100%;
+  min-width: 0;
+  padding: calc(var(--s-1) / 2) var(--s-2);
+  background: transparent;
+  border-color: transparent;
+  border-radius: var(--r-sm);
+  font-size: var(--t-lg);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+}
+.input-title:hover:not(:disabled, :read-only) {
+  border-color: var(--line);
+}
+.input-title:focus {
+  background: var(--color-field);
+}
+.input-title:disabled {
+  background: transparent;
+  border-color: transparent;
+  color: var(--fg);
+}
+
+.textarea-code,
+.field > .textarea-code {
+  width: 100%;
+  min-height: calc(var(--s-9) * 2);
+  font-family: var(--font-mono);
+  font-size: var(--t-sm);
+  line-height: var(--lh-loose);
+  tab-size: 2;
+  resize: vertical;
+}
+
+.textarea-grow {
+  width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  resize: none;
+  line-height: var(--lh-snug);
+  field-sizing: content;
+}
+
+textarea[data-drop="over"] {
+  border-color: var(--accent);
+  border-style: dashed;
+}
+textarea[data-drop="busy"] {
+  opacity: 0.7;
 }
 
 .select-sm {
@@ -59,7 +110,6 @@ select:not(:disabled) {
   line-height: var(--lh-snug);
 }
 
-/* --fg-2: fields sit in modals (surface-3), where --fg-3 is under 4.5:1 in dark. */
 .field-label {
   font-size: var(--t-sm);
   font-weight: 500;
@@ -219,7 +269,6 @@ select:not(:disabled) {
   color: var(--color-danger-strong);
 }
 
-/* .date-input-native is hidden with opacity, not display:none, so showPicker() can open it. */
 .date-input {
   position: relative;
   display: flex;

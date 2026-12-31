@@ -209,7 +209,7 @@ describe("cards", () => {
       ...view,
       open: true,
     });
-    expect(other).not.toContain("df-shutnote");
+    expect(other).not.toContain("file-card-note");
   });
 
   it("formats the line count of a file too large to show", () => {
@@ -221,8 +221,8 @@ describe("cards", () => {
 
   it("shows no line counters on a binary card", () => {
     const html = cardHTML(file("i.png", { binary: true, added: 0, deleted: 0 }), view);
-    expect(html).not.toContain("df-ct");
-    expect(cardHTML(file("a.ts"), view)).toContain("df-ct");
+    expect(html).not.toContain("delta");
+    expect(cardHTML(file("a.ts"), view)).toContain("delta");
   });
 
   it("reserves the rows of an unpainted patch", () => {
@@ -414,7 +414,7 @@ describe("tree", () => {
     const dirs = (html: string) =>
       [
         ...html.matchAll(
-          /data-df-dir="([^"]+)"[\s\S]*?<span class="df-ct">(.*?)<\/span><\/button>/g,
+          /data-df-dir="([^"]+)"[\s\S]*?<span class="delta delta-xs">(.*?)<\/span><\/button>/g,
         ),
       ].map((m) => [
         m[1],
@@ -437,8 +437,10 @@ describe("tree", () => {
   it("puts a locked file's lock after its name, outside the part that truncates", () => {
     const root = buildTree([file("src/deep-link-handler.spec.ts", { locked: true })]);
     const html = treeHTML(root, opts);
-    const name = html.match(/<span class="df-nm">([^<]*)<\/span>/g) ?? [];
-    expect(name.at(-1)).toBe('<span class="df-nm">deep-link-handler.spec.ts</span>');
-    expect(html).toMatch(/<span class="df-nmw"><span class="df-nm">[^<]*<\/span><svg[^>]*df-lk/);
+    const name = html.match(/<span class="file-tree-text">([^<]*)<\/span>/g) ?? [];
+    expect(name.at(-1)).toBe('<span class="file-tree-text">deep-link-handler.spec.ts</span>');
+    expect(html).toMatch(
+      /<span class="file-tree-name"><span class="file-tree-text">[^<]*<\/span><svg[^>]*file-tree-mark/,
+    );
   });
 });

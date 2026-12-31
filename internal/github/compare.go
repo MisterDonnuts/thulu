@@ -15,7 +15,6 @@ const comparePerPage = 100
 
 var commitSHARe = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
 
-// Only hex commit ids: a compare between refs would not answer the same question tomorrow.
 func ValidCommitSHA(s string) bool { return commitSHARe.MatchString(s) }
 
 type CompareCommit struct {

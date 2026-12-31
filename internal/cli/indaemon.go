@@ -14,9 +14,7 @@ import (
 )
 
 type ImportOptions struct {
-	Workspace string
-	// Off by default: the bundle's settings are install-wide and would apply to every workspace
-	// here.
+	Workspace    string
 	WithSettings bool
 	JSON         bool
 }
@@ -89,8 +87,6 @@ func runInDaemon(ctx context.Context, root string, in io.Reader, out io.Writer, 
 	return runner.Run(ctx, name, argv...)
 }
 
-// The binary is at /app/octopus, off PATH: compose exec runs in WORKDIR /app, kubectl exec has no
-// cwd to rely on. -T and -i, never a TTY: the stream carries a tar.gz.
 func daemonExec(in *updater.Install, args []string) (string, []string) {
 	if in.Mode == initwizard.ModeKubernetes {
 		deployment := (&initwizard.Config{Release: in.Release}).DaemonDeployment()

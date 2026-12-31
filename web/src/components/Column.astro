@@ -1,0 +1,99 @@
+---
+import {
+  columnAttrs,
+  columnBodyClasses,
+  columnDot,
+  columnFold,
+  columnGrip,
+  columnMenu,
+  columnResizer,
+  type ColumnFlag,
+} from "../lib/ui/column";
+import Button from "./Button.astro";
+import Count from "./Count.astro";
+import Dot from "./Dot.astro";
+
+interface Props {
+  label: string;
+  color?: string;
+  count?: number | string;
+  fold?: boolean;
+  scroll?: boolean;
+  resize?: { label: string; title?: string };
+  canEdit?: boolean;
+  editing?: boolean;
+  flags?: ColumnFlag[];
+  id?: string;
+  class?: string;
+  [key: string]: unknown;
+}
+const {
+  label,
+  color,
+  count,
+  fold = false,
+  scroll = false,
+  resize,
+  canEdit = false,
+  editing = false,
+  flags,
+  id,
+  class: cls,
+  ...rest
+} = Astro.props;
+const mode = { label, canEdit, editing };
+const grip = columnGrip(mode);
+const folder = columnFold(mode);
+const menu = columnMenu(mode);
+---
+
+<div {...columnAttrs({ color, flags, editing, id, cls })} {...rest}>
+  <div class="col-head">
+    <Button
+      iconOnly
+      icon={grip.icon}
+      label={grip.label}
+      variant={grip.variant}
+      class={grip.cls}
+      {...grip.attrs}
+    />
+    <Dot {...columnDot()} />
+    <span class="col-title">{label}</span>
+    {count !== undefined && <Count n={count} class="col-count" />}
+    <span class="col-tools">
+      {
+        fold && (
+          <Button
+            iconOnly
+            icon={folder.icon}
+            label={folder.label}
+            title={folder.title}
+            variant={folder.variant}
+            class={folder.cls}
+            {...folder.attrs}
+          />
+        )
+      }
+      <Button
+        iconOnly
+        icon={menu.icon}
+        label={menu.label}
+        title={menu.title}
+        variant={menu.variant}
+        class={menu.cls}
+        {...menu.attrs}
+      />
+    </span>
+  </div>
+  <div class={columnBodyClasses(scroll)}><slot /></div>
+  {
+    fold && (
+      <button type="button" class="col-strip" data-col-unfold hidden>
+        <Dot {...columnDot()} />
+        <span class="col-strip-name">{label}</span>
+        <Count n={0} class="col-strip-count" />
+      </button>
+    )
+  }
+  {resize && <div {...columnResizer(resize)} />}
+</div>

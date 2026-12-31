@@ -1,6 +1,3 @@
-// The daemon re-applies these rules (internal/project/upload.go): keep these lists in sync with
-// UploadSkipDirs, junkFiles, secretNames, secretExts and envTemplates there.
-
 import { apiBase, csrfHeaders } from "./auth";
 
 export const UPLOAD_SKIP_DIRS = [
@@ -38,7 +35,6 @@ const SECRET_NAMES = [
 const SECRET_EXTS = [".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".ppk"];
 const ENV_TEMPLATES = ["example", "sample", "template", "dist", "defaults"];
 
-// Must match the daemon's MaxUploadArchiveBytes.
 export const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
 
 export function isSecretPath(p: string): boolean {
@@ -175,7 +171,6 @@ export async function pickedFromDrop(items: DataTransferItemList): Promise<Picke
       return;
     }
     const reader = (entry as FileSystemDirectoryEntry).createReader();
-    // readEntries returns batches; keep reading until it returns none.
     for (;;) {
       const batch = await new Promise<FileSystemEntry[]>((res, rej) =>
         reader.readEntries(res, rej),
@@ -217,7 +212,6 @@ function padding(size: number): Uint8Array<ArrayBuffer> {
   return new Uint8Array((512 - (size % 512)) % 512);
 }
 
-// The PAX length prefix counts its own digits, hence the fixed-point loop.
 function paxRecord(key: string, value: string): Uint8Array<ArrayBuffer> {
   const body = ` ${key}=${value}\n`;
   const bodyLen = enc.encode(body).length;
@@ -271,8 +265,6 @@ export class UploadError extends Error {
   }
 }
 
-// XHR because fetch reports no upload progress. meta must be appended before the archive: the
-// daemon reads it first.
 export function sendUpload<T>(
   path: string,
   archive: Blob,
@@ -297,7 +289,7 @@ export function sendUpload<T>(
       try {
         body = JSON.parse(xhr.responseText) as typeof body;
       } catch {
-        // not JSON: the status speaks for itself
+        body = {};
       }
       if (xhr.status >= 200 && xhr.status < 300) resolve(body as T);
       else reject(new UploadError(xhr.status, body.error ?? `HTTP ${xhr.status}`, body));

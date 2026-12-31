@@ -24,7 +24,6 @@ const (
 	PlanSelfHosted Plan = "self-hosted"
 	PlanInactive   Plan = "inactive"
 
-	// Legacy plan names still found in stored rows: free reads as a trial, business as Team.
 	PlanFree     Plan = "free"
 	PlanBusiness Plan = "business"
 )
@@ -45,20 +44,18 @@ const (
 	defaultEnterpriseAgents    = 8
 )
 
-// A limit of 0 means unlimited.
 type Entitlement struct {
-	WorkspaceID       string `json:"workspace_id"`
-	Plan              Plan   `json:"plan"`
-	SeatLimit         int    `json:"seat_limit"`
-	ConcurrencyLimit  int    `json:"concurrency_limit"`
-	HourQuotaMonthly  int    `json:"hour_quota_monthly"`
-	Nodes             int    `json:"nodes,omitempty"`
-	StorageQuotaBytes int64  `json:"storage_quota_bytes"`
-	// 0 = no extra hours: launches stop at the included hours. Negative = the plan's default.
-	ExtraHoursCapUSD float64   `json:"extra_hours_cap_usd"`
-	TrialEndsAt      time.Time `json:"trial_ends_at,omitzero"`
-	Features         []string  `json:"features,omitempty"`
-	UpdatedAt        time.Time `json:"updated_at,omitzero"`
+	WorkspaceID       string    `json:"workspace_id"`
+	Plan              Plan      `json:"plan"`
+	SeatLimit         int       `json:"seat_limit"`
+	ConcurrencyLimit  int       `json:"concurrency_limit"`
+	HourQuotaMonthly  int       `json:"hour_quota_monthly"`
+	Nodes             int       `json:"nodes,omitempty"`
+	StorageQuotaBytes int64     `json:"storage_quota_bytes"`
+	ExtraHoursCapUSD  float64   `json:"extra_hours_cap_usd"`
+	TrialEndsAt       time.Time `json:"trial_ends_at,omitzero"`
+	Features          []string  `json:"features,omitempty"`
+	UpdatedAt         time.Time `json:"updated_at,omitzero"`
 }
 
 func DefaultFor(plan Plan) Entitlement { return ForPlan(plan, 0, 0) }
@@ -91,8 +88,6 @@ func ForPlan(plan Plan, agents, nodes int) Entitlement {
 			return Entitlement{Plan: plan, ConcurrencyLimit: AgentsPerNode * nodes, Nodes: nodes,
 				StorageQuotaBytes: int64(nodes) * 100 * GiB, ExtraHoursCapUSD: -1, Features: []string{"audit_export"}}
 		}
-		// The shared cluster never comes without an hour cap: one tenant's unlimited is everyone
-		// else's queue.
 		a := agents
 		if a == 0 {
 			a = defaultEnterpriseAgents
@@ -138,10 +133,8 @@ type Store struct {
 
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
-// Never change: the name keys the migration history.
 const MigrationComponent = "entitlements"
 
-// Append only; a published migration never changes.
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 	return []migrate.Migration{
 		{ID: 1, SQL: `CREATE TABLE IF NOT EXISTS workspace_entitlements (
@@ -161,17 +154,12 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 			runs         INTEGER NOT NULL DEFAULT 0,
 			PRIMARY KEY (workspace_id, period)
 		)`},
-		// run_quota_monthly and workspace_run_usage stay for databases that roll back; nothing reads them.
-		// -1 in extra_hours_cap_cents means the plan's default.
 		{ID: 4, SQL: `ALTER TABLE workspace_entitlements
 			ADD COLUMN IF NOT EXISTS hour_quota_monthly INTEGER NOT NULL DEFAULT -1,
 			ADD COLUMN IF NOT EXISTS nodes INTEGER NOT NULL DEFAULT 0,
 			ADD COLUMN IF NOT EXISTS extra_hours_cap_cents INTEGER NOT NULL DEFAULT -1,
 			ADD COLUMN IF NOT EXISTS trial_ends_at TIMESTAMPTZ,
 			ADD COLUMN IF NOT EXISTS billing_customer TEXT NOT NULL DEFAULT ''`},
-		// warned_pct is the highest usage notice already sent this month; reported_at marks the month as
-		// billed. included_hours and cap_cents keep the month's plan terms (-1 = not seen), so a workspace
-		// that cancels mid-month is billed by the plan it had.
 		{ID: 5, SQL: `CREATE TABLE IF NOT EXISTS workspace_hour_usage (
 			workspace_id   TEXT NOT NULL,
 			period         TEXT NOT NULL,
@@ -182,8 +170,6 @@ func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
 			cap_cents      INTEGER NOT NULL DEFAULT -1,
 			PRIMARY KEY (workspace_id, period)
 		)`},
-		// How far each pod's time is already counted, so a restart or a second tick never counts the
-		// same seconds twice.
 		{ID: 6, SQL: `CREATE TABLE IF NOT EXISTS pod_meter (
 			pod_key         TEXT PRIMARY KEY,
 			workspace_id    TEXT NOT NULL,

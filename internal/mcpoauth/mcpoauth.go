@@ -20,7 +20,6 @@ const refreshSkew = 2 * time.Minute
 const callTimeout = 20 * time.Second
 
 var (
-	// Unknown, used, expired and wrong-browser states share one error on purpose.
 	ErrState         error = apperr.Invalid("mcpoauth.errors.state")
 	ErrReconnect     error = apperr.Precondition("mcpoauth.errors.reconnect_required")
 	ErrWrongResource error = apperr.Forbidden("mcpoauth.errors.wrong_resource")
@@ -37,13 +36,9 @@ type CredentialStore interface {
 }
 
 type Service struct {
-	db    *sql.DB
-	creds CredentialStore
-	// Internal policy, only for the operator-chosen server origin (may be private); no redirects
-	// off that origin.
-	server *http.Client
-	// Egress policy for every URL learned from responses, so a server's answers cannot aim the
-	// daemon at its own network.
+	db         *sql.DB
+	creds      CredentialStore
+	server     *http.Client
 	client     *http.Client
 	now        func() time.Time
 	endpointOK func(raw string) bool

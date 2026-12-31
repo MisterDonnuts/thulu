@@ -8,8 +8,12 @@ import CodeBlock from "../components/CodeBlock.astro";
 import Field from "../components/Field.astro";
 import FormError from "../components/FormError.astro";
 import FormSection from "../components/FormSection.astro";
+import Input from "../components/Input.astro";
 import KbdHelp from "../components/KbdHelp.astro";
 import Modal from "../components/Modal.astro";
+import Note from "../components/Note.astro";
+import Select from "../components/Select.astro";
+import Textarea from "../components/Textarea.astro";
 import { t } from "../i18n";
 
 const _sheets = import.meta.glob("../styles/tests/*.css", { eager: true }); // i18n-ignore build glue
@@ -36,9 +40,9 @@ const SLUG_SAMPLE = "staging";
         form: "case-form",
       }}
     >
-      <form id="case-form" class="ev-form form-stack" novalidate>
+      <form id="case-form" class="form-stack" novalidate>
         <Field label={t("evidence.case_form.title")} for="cf-title" errorId="cf-title-error">
-          <input
+          <Input
             id="cf-title"
             maxlength="200"
             required
@@ -50,24 +54,29 @@ const SLUG_SAMPLE = "staging";
           for="cf-description"
           hint={t("evidence.case_form.description_hint")}
         >
-          <textarea
+          <Textarea
             id="cf-description"
             rows="3"
-            placeholder={t("evidence.case_form.description_placeholder")}></textarea>
+            placeholder={t("evidence.case_form.description_placeholder")}
+          />
         </Field>
         <Field
           label={t("evidence.case_form.steps")}
           for="cf-steps"
           hint={t("evidence.case_form.steps_hint")}
         >
-          <textarea id="cf-steps" rows="4" placeholder={t("evidence.case_form.steps_placeholder")}
-          ></textarea>
+          <Textarea
+            id="cf-steps"
+            rows="4"
+            placeholder={t("evidence.case_form.steps_placeholder")}
+          />
         </Field>
         <Field label={t("evidence.case_form.expected")} for="cf-expected">
-          <textarea
+          <Textarea
             id="cf-expected"
             rows="2"
-            placeholder={t("evidence.case_form.expected_placeholder")}></textarea>
+            placeholder={t("evidence.case_form.expected_placeholder")}
+          />
         </Field>
         <Check
           id="cf-safe"
@@ -97,11 +106,13 @@ const SLUG_SAMPLE = "staging";
           for="rec-agent"
           hint={t("evidence.record.agent_hint")}
         >
-          <select id="rec-agent"><option value="">{t("evidence.record.agent_auto")}</option></select
-          >
+          <Select
+            id="rec-agent"
+            options={[{ value: "", label: t("evidence.record.agent_auto") }]}
+          />
         </Field>
-        <p id="rec-agent-note" class="ev-small ev-rec-note" aria-live="polite" hidden></p>
-        <p class="ev-dim ev-modal-note">{t("evidence.record.note")}</p>
+        <Note id="rec-agent-note" tone="neutral" aria-live="polite" hidden />
+        <Note tone="neutral">{t("evidence.record.note")}</Note>
         <FormError id="rec-error" />
       </div>
     </Modal>
@@ -119,7 +130,7 @@ const SLUG_SAMPLE = "staging";
         form: "env-form",
       }}
     >
-      <form id="env-form" class="ev-form form-stack" novalidate>
+      <form id="env-form" class="form-stack" novalidate>
         <Callout id="ef-limit" tone="warn" bare role="note" hidden />
         <Field label={t("evidence.env_form.kind")} id="ef-kind-row" hidden>
           <CheckGroup type="radio" layout="grid" label={t("evidence.env_form.kind")}>
@@ -143,14 +154,14 @@ const SLUG_SAMPLE = "staging";
           </CheckGroup>
         </Field>
         <Field label={t("evidence.columns.project")} for="ef-project" id="ef-project-row">
-          <select id="ef-project"></select>
+          <Select id="ef-project" />
         </Field>
-        <p id="ef-sandbox-lead" class="ev-dim ev-small" hidden>
+        <Note id="ef-sandbox-lead" tone="neutral" hidden>
           {t("evidence.env_form.sandbox_lead")}
-        </p>
+        </Note>
         <div class="form-row" id="ef-name-row">
           <Field label={t("evidence.env_form.name")} for="ef-name" errorId="ef-name-error" grow>
-            <input
+            <Input
               id="ef-name"
               maxlength="60"
               required
@@ -164,9 +175,9 @@ const SLUG_SAMPLE = "staging";
             errorId="ef-slug-error"
             grow
           >
-            <input
+            <Input
               id="ef-slug"
-              class="mono"
+              mono
               maxlength="40"
               autocomplete="off"
               spellcheck="false"
@@ -176,7 +187,7 @@ const SLUG_SAMPLE = "staging";
         </div>
         <div id="ef-url-row" class="form-stack">
           <Field label={t("evidence.env_form.base_url")} for="ef-url" errorId="ef-url-error">
-            <input
+            <Input
               id="ef-url"
               type="url"
               required
@@ -190,13 +201,13 @@ const SLUG_SAMPLE = "staging";
           for="ef-hosts"
           hint={t("evidence.env_form.hosts_hint")}
         >
-          <textarea id="ef-hosts" rows="2" placeholder={t("evidence.env_form.hosts_placeholder")}
-          ></textarea>
+          <Textarea id="ef-hosts" rows="2" placeholder={t("evidence.env_form.hosts_placeholder")} />
         </Field>
 
         <FormSection legend={t("evidence.env_form.logins")} ruled>
-          <p class="ev-dim ev-small">{t("evidence.env_form.logins_hint")}</p>
-          <div id="ef-logins" class="ev-logins"></div>
+          <Note tone="neutral">{t("evidence.env_form.logins_hint")}</Note>
+          <div id="ef-logins" class="secret-list"></div>
+          <Note id="ef-accounts" tone="neutral" hidden />
           <div class="form-actions">
             <Button id="ef-login-add" size="sm" icon="plus"
               >{t("evidence.env_form.login_add")}</Button
@@ -204,39 +215,34 @@ const SLUG_SAMPLE = "staging";
           </div>
         </FormSection>
 
-        <p id="ef-schedules" class="ev-dim ev-small">
-          {t("evidence.env_form.schedules_moved")}{" "}<a
-            id="ef-schedules-link"
-            class="ev-link"
-            href="/tests/">{t("evidence.env_form.schedules_link")}</a
+        <Note id="ef-schedules" tone="neutral">
+          {t("evidence.env_form.schedules_moved")}{" "}<a id="ef-schedules-link" href="/tests/"
+            >{t("evidence.env_form.schedules_link")}</a
           >
-        </p>
+        </Note>
 
         <FormSection legend={t("evidence.env_form.hook")} ruled id="ef-hook-section">
-          <p id="ef-hook-new" class="ev-dim ev-small">{t("evidence.env_form.hook_after_save")}</p>
-          <p id="ef-hook-hint" class="ev-dim ev-small">{t("evidence.env_form.hook_hint")}</p>
+          <Note id="ef-hook-new" tone="neutral">{t("evidence.env_form.hook_after_save")}</Note>
+          <Note id="ef-hook-hint" tone="neutral">{t("evidence.env_form.hook_hint")}</Note>
           <CodeBlock
             textId="ef-hook-cmd"
             multiline
             copy
             label={t("evidence.env_form.hook_copy_label")}
           />
-          <div class="ev-hook-actions">
-            <a class="ev-link ev-small" href="/settings/#api" target="_blank" rel="noopener"
+          <Note>
+            <a href="/settings/#api" target="_blank" rel="noopener"
               >{t("evidence.env_form.hook_key_link")}</a
             >
-          </div>
+          </Note>
         </FormSection>
-        <p id="ef-delete-note" class="ev-dim ev-small" hidden>
-          {t("evidence.env_form.delete_on_project")}{" "}<a
-            id="ef-delete-link"
-            class="ev-link"
-            href="/projects/">{t("evidence.env_form.delete_on_project_link")}</a
+        <Note id="ef-delete-note" tone="neutral" hidden>
+          {t("evidence.env_form.delete_on_project")}{" "}<a id="ef-delete-link" href="/projects/"
+            >{t("evidence.env_form.delete_on_project_link")}</a
           >
-        </p>
+        </Note>
         <FormError id="ef-error" />
       </form>
-      <!-- Not the Modal's `cancel` prop: the script finds #ef-cancel and renames it "Close" when read-only, which would drop the Esc hint. -->
       <Button slot="actions" data-modal-close id="ef-cancel">{t("common.buttons.cancel")}</Button>
     </Modal>
 
@@ -247,8 +253,8 @@ const SLUG_SAMPLE = "staging";
       variant="viewer"
       closable
     >
-      <span slot="head" id="shot-count" class="ev-dim ev-small"></span>
-      <div class="ev-shot-stage">
+      <Note slot="head" tag="span" id="shot-count" tone="neutral" />
+      <div class="tests-shot-stage">
         <Button
           id="shot-prev"
           iconOnly

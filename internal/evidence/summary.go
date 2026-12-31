@@ -97,8 +97,6 @@ func (s *Store) squaresOf(ctx context.Context, bs []Batch, refs *taskRefs) ([]Sq
 	return out, rows.Err()
 }
 
-// Sandbox runs count for a case's history only on the default branch, as for its results.
-//
 //i18n:ignore SQL fragment
 const mainLineCond = `NOT EXISTS (SELECT 1 FROM evidence_batches hb JOIN evidence_environments he ON he.id = hb.environment_id
 	LEFT JOIN projects hp ON hp.id = he.project_id
@@ -228,8 +226,6 @@ func (s *Store) LibrarySummary(ctx context.Context, ws, projectID string, now ti
 	return out, nil
 }
 
-// Runs of drafts and candidates and runs on a task branch never become a case's result
-// (resultOfRun), so they do not count here either.
 func (s *Store) passRate(ctx context.Context, ws, projectID string, since time.Time, out *PassRate) error {
 	o := RunOutcomeSQL("r")
 	err := s.db.QueryRowContext(ctx, s.rb(`SELECT COUNT(*) FILTER (WHERE `+o+` = 'pass'),

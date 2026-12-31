@@ -4,7 +4,6 @@ import { constants } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// HANDED_ENV marks a run already handed over, so two copies that name each other never loop.
 export const HOME_ENV = "THULU_GATES_HOME";
 export const HANDED_ENV = "THULU_GATES_HANDED";
 

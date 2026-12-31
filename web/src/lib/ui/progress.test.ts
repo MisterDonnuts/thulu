@@ -6,6 +6,7 @@ import {
   meterA11y,
   meterClasses,
   meterHTML,
+  meterRowHTML,
   meterTone,
   progressBarClasses,
   progressBarHTML,
@@ -142,6 +143,21 @@ describe("meter", () => {
     expect(html).toContain('aria-valuetext="424 of 1000"');
     expect(html).toContain('style="width:42.4%"');
     expect(meterHTML(-5, { label: "x" })).toContain('style="width:0%"');
+  });
+
+  it("names a meter, with its value and a line of detail", () => {
+    expect(
+      meterRowHTML({ label: "a<b", text: "3 of 4", value: 75, thresholds: true, sub: "x" }),
+    ).toBe(
+      '<div class="meter-row"><div class="meter-row-head"><span class="meter-row-label">a&lt;b</span>' +
+        '<span class="meter-row-value">3 of 4</span></div>' +
+        meterHTML(75, { label: "a<b", thresholds: true }) +
+        '<span class="meter-row-sub">x</span></div>',
+    );
+    const bare = meterRowHTML({ label: "/data", mono: true, text: "3", quiet: true });
+    expect(bare).toContain("<code>/data</code>");
+    expect(bare).toContain("data-quiet");
+    expect(bare).not.toContain("meter-bar");
   });
 
   it("moves a drawn meter without rebuilding it", () => {

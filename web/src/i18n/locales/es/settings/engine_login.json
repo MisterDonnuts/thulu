@@ -1,15 +1,10 @@
 {
-  "title": "Tu propia cuenta",
-  "lede": "En vez de la key del workspace, las corridas que arranques pueden usar tu propia sesión de {engine}, de a una por vez. Thulu nunca ve lo que guarda el inicio de sesión.",
-  "warning": "Cualquier contenedor de agente que arranque una corrida tuya puede leer esta sesión. Conectá una cuenta personal sólo en una instalación propia que controles.",
-  "row_title": "Tu sesión de {engine}",
-  "connected": "Conectada",
-  "not_connected": "Sin conectar",
-  "preparing": "Preparando…",
-  "pending": "Esperando tu código",
-  "meta_connected": "{who} · las corridas que arranques usan esta sesión",
-  "meta_none": "Las corridas que arranques usan la key del workspace",
-  "meta_preparing": "Preparando {engine} para iniciar sesión",
+  "title": "Tu cuenta",
+  "uses_workspace": "Las corridas que arrancás usan el perfil del espacio",
+  "uses_own": "Las corridas que arrancás usan tu sesión",
+  "uses_own_as": "Las corridas que arrancás usan tu sesión, {who}",
+  "warning": "Los contenedores de esas corridas pueden leerla. Conectala sólo en una instalación propia que controles.",
+  "meta_preparing": "Preparando el inicio de sesión",
   "meta_pending": "Falta pegar el código de la página de inicio de sesión",
   "connect": "Usar mi cuenta",
   "resume": "Continuar",
@@ -29,21 +24,26 @@
     "verifying": "Verificando…",
     "retry": "Probar de nuevo"
   },
+  "confirm_use": {
+    "title": "¿Usar tu cuenta de {engine}?",
+    "message": "Las corridas que arranques van a usar tu sesión, de a una por vez.",
+    "button": "Iniciar sesión"
+  },
   "confirm": {
-    "title": "¿Desconectar tu sesión de {engine}?",
-    "message": "El motor cierra esta sesión y se borra su volumen. Las corridas que arranques vuelven a usar la key del workspace.",
+    "title": "¿Desconectar tu cuenta?",
+    "message": "Las corridas que arranques vuelven a usar el perfil del espacio.",
     "button": "Desconectar"
   },
   "toast": {
-    "connected": "Conectada como {who}",
-    "disconnected": "Sesión desconectada"
+    "connected": "Tu cuenta de {engine} quedó conectada",
+    "connected_as": "Conectada como {who}",
+    "disconnected": "Cuenta desconectada"
   },
   "errors": {
     "load": "No se pudo cargar tu sesión propia.",
     "start": "No se pudo iniciar el inicio de sesión.",
     "complete": "El inicio de sesión no terminó.",
     "lost": "El inicio de sesión se cerró antes de terminar. Probá de nuevo.",
-    "cancel": "No se pudo cancelar el inicio de sesión.",
-    "disconnect": "No se pudo desconectar la sesión."
+    "cancel": "No se pudo cancelar el inicio de sesión."
   }
 }

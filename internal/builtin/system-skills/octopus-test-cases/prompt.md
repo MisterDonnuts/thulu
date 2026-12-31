@@ -31,7 +31,11 @@ fail separately, they are two cases: when one fails, QA has to know which.
   line in the description. Once the task has criteria, an unknown key is
   refused.
 - **Preconditions**: what has to be in place before step 1, with literal
-  values. User, configuration, seeded data, environment.
+  values. User, configuration, seeded data, environment. A login goes by its
+  test account's name ("Signed in as the Admin test account"), never its
+  password or another secret, even when the README or the seed prints it: the
+  case is copied into the library, and the tester types the account with
+  `browser_type(secret=...)`.
 - **Description**: other context a tester needs. Usually empty.
 - **Steps**: a short numbered list another person can follow without
   guessing, one action per step. Which screen, which field, which value.
@@ -84,6 +88,27 @@ links point to it. If a case stops applying, it is deleted or marked
 Read `task_test_cases` first. If the case already exists with different text,
 fix it with `task_test_case_update`: it keeps the key and the runs. Deleting
 and creating it again loses both.
+
+Then search the project's test library (`library_search` with the words of
+the case, its page path in `url`; `library_case_get` to read a hit). Each
+case you add says where it comes from:
+
+| The library has it | `reuse` | What you write |
+|---|---|---|
+| as it is | `library`, `library_case_id: "EV-12"` | only the title; it replays from the library without an agent |
+| but this task changes it | `extend`, `library_case_id: "EV-12"` | the full case with the new steps; review proposes updating EV-12 |
+| no | `new` | the full case |
+
+A case added without `reuse` comes back with `library_matches`, the library
+cases that look like it. Settle each with `task_test_case_update` (`reuse`
+and `library_case_id`, or `reuse: new`).
+
+The project map says which pages the library already reaches and where:
+`map_overview` (with the task's environment id, each page comes back
+`verified` or `not_verified` there), `map_screen` for one page with the cases
+that reach it, and `map_coverage` for pages no case or environment has
+verified. A page `not_verified` in the task's environment needs its own case
+there, even when another environment has one.
 
 ## Tasks with `## Test Cases` in the body
 
@@ -163,6 +188,15 @@ task_test_case_run(id=$TASK_ID, case="TC-4", verdict="blocked",
   showed, in one sentence.
 - `writes_data`: `true` when running the case creates real users, orders or
   emails. People are warned before they let it run.
+
+### Test accounts on the Sandbox
+
+The brief's "Test accounts on the Sandbox" lists the accounts a person linked
+to the project's Sandbox, with the secret names of each. On the task's own
+preview you sign in with them by name (`browser_type(secret="ADMIN_PASSWORD")`)
+without asking for access. A case needs `needs` only for an account that is
+not there. Never type an account's value that you read in a README, a seed
+or a precondition.
 
 ### When a person gives access
 

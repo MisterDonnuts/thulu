@@ -53,10 +53,17 @@ import {
   esc,
   fieldErrorHTML,
   fieldHTML,
-  icoSvg,
+  columnClasses,
+  formSectionHTML,
+  inputHTML,
   menuItemsHTML,
   moveTasksBodyHTML,
+  noteHTML,
   segmentedHTML,
+  selectHTML,
+  setColumnFlag,
+  setColumnGesture,
+  setColumnMode,
   setFieldError,
   swatchPickerHTML,
   type MenuEntry,
@@ -72,7 +79,6 @@ export interface ColumnEditorOpts {
   signal: AbortSignal;
   canEdit: boolean;
   editing?: boolean;
-  columnClass?: string;
   render: (stages: Stage[]) => void;
   taskCount: (stage: string) => number;
   agentPicker?: ColumnAgentPicker;
@@ -284,6 +290,10 @@ export function columnMenuEntries(st: Stage, stages: Stage[]): MenuEntry[] {
   ];
 }
 
+export function isRenaming(col: Element): boolean {
+  return col.querySelector("[data-ce-rename-input]") !== null;
+}
+
 const reducedMotion = () =>
   // i18n-ignore: a media query
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -301,7 +311,6 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
   const announce = (msg: string) => {
     if (!live) return;
     live.textContent = "";
-    // Clear, then set after 30ms: screen readers do not re-announce identical live-region text.
     window.setTimeout(() => (live.textContent = msg), 30);
   };
 
@@ -336,25 +345,25 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     if (ok) announce(ok);
   }
 
-  const colClass = (role: string) => [opts.columnClass, "col", role].filter(Boolean).join(" ");
-
   let ghost: HTMLElement | null = null;
+  let draft: HTMLElement | null = null;
   function ensureGhost() {
     if (!opts.canEdit) return;
     if (!ghost) {
       ghost = document.createElement("div");
-      ghost.className = colClass("col-ghost");
-      ghost.innerHTML = `<button type="button" class="col-ghost-btn" data-ce-add-end>
-          ${icoSvg("i-plus")}<span>${esc(t("lib.board_editor.add.button"))}</span>
-        </button>`;
+      ghost.className = columnClasses(["ghost"]);
+      ghost.innerHTML = buttonHTML({
+        label: t("lib.board_editor.add.button"),
+        icon: "plus",
+        variant: "ghost",
+        attrs: { "data-ce-add-end": true },
+      });
     }
-    ghost.hidden = !editing;
+    ghost.hidden = !editing || draft !== null;
     if (root.lastElementChild !== ghost) root.appendChild(ghost);
   }
 
   function sync() {
-    root.toggleAttribute("data-can-edit", opts.canEdit);
-    root.toggleAttribute("data-editing", opts.canEdit && editing);
     const stages = editor.stages;
     const warns = flowWarnings(stages);
     const warned = new Set(warns.map((w) => w.stage));
@@ -363,7 +372,8 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
       const st = stages.find((s) => s.id === id);
       if (!st) continue;
       col.style.setProperty("--col-color", st.color || "");
-      col.toggleAttribute("data-flow-warning", warned.has(id));
+      setColumnMode(col, { canEdit: opts.canEdit, editing });
+      setColumnFlag(col, "warned", opts.canEdit && warned.has(id));
       const grip = col.querySelector<HTMLElement>("[data-col-grip]");
       grip?.setAttribute("aria-label", t("lib.board_editor.head.move", { column: st.label }));
       grip?.setAttribute("aria-describedby", "ce-grip-hint");
@@ -371,17 +381,8 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
       if (title) {
         const renamable = opts.canEdit && editing;
         title.toggleAttribute("data-ce-rename", renamable);
-        if (renamable) {
-          title.tabIndex = 0;
-          title.setAttribute("role", "button");
-          title.setAttribute("aria-label", t("lib.board_editor.head.rename", { column: st.label }));
-          title.title = t("lib.board_editor.head.rename_title");
-        } else if (title.hasAttribute("role")) {
-          title.removeAttribute("tabindex");
-          title.removeAttribute("role");
-          title.removeAttribute("aria-label");
-          title.removeAttribute("title");
-        }
+        if (renamable) title.title = t("lib.board_editor.head.rename_title");
+        else title.removeAttribute("title");
       }
       const btn = col.querySelector<HTMLElement>("[data-col-menu]");
       btn?.setAttribute("aria-label", t("lib.board_editor.head.options", { column: st.label }));
@@ -426,10 +427,8 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
           menuFor = id;
           menu.innerHTML = menuItemsHTML(columnMenuEntries(st, editor.stages));
           menu.setAttribute("aria-label", t("lib.board_editor.head.options", { column: st.label }));
-          colOf(id)?.classList.add("ce-menu-open");
         },
         onClose: () => {
-          if (menuFor) colOf(menuFor)?.classList.remove("ce-menu-open");
           menuFor = null;
           menu.replaceChildren();
         },
@@ -508,15 +507,21 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     const col = colOf(id);
     const st = stageOf(id);
     const title = col?.querySelector<HTMLElement>(".col-title");
-    if (!col || !st || !title || col.querySelector(".ce-rename")) return;
-    const input = document.createElement("input");
-    input.className = "ce-rename";
-    input.value = st.label;
-    input.maxLength = 64;
-    input.setAttribute("aria-label", t("lib.board_editor.rename.label"));
+    if (!col || !st || !title || isRenaming(col)) return;
+    title.insertAdjacentHTML(
+      "afterend",
+      inputHTML({
+        look: "title",
+        attrs: {
+          value: st.label,
+          maxlength: 64,
+          "aria-label": t("lib.board_editor.rename.label"),
+          "data-ce-rename-input": true,
+        },
+      }),
+    );
+    const input = title.nextElementSibling as HTMLInputElement;
     title.hidden = true;
-    title.after(input);
-    col.classList.add("ce-renaming");
     input.focus();
     input.select();
     let done = false;
@@ -526,7 +531,6 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
       const value = input.value.trim();
       input.remove();
       title.hidden = false;
-      col.classList.remove("ce-renaming");
       col.querySelector<HTMLElement>("[data-col-menu]")?.focus({ preventScroll: true });
       if (!save) return;
       if (!value) {
@@ -548,24 +552,29 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     input.addEventListener("blur", () => finish(true));
   }
 
-  let draft: HTMLElement | null = null;
-
   function openDraft(index: number) {
     closeDraft();
     const stages = editor.stages;
     draft = document.createElement("div");
-    draft.className = colClass("col-draft");
+    draft.className = columnClasses(["draft"]);
     const hintID = "ce-draft-id";
     draft.innerHTML = `
-      <form class="ce-draft form-stack" novalidate>
+      <form class="form-stack" novalidate>
         ${fieldHTML({
           label: t("lib.board_editor.add.name"),
           for: "ce-draft-name",
           help: t("lib.board_editor.add.hint"),
           helpId: hintID,
           errorId: "ce-draft-name-error",
-          control: `<input id="ce-draft-name" maxlength="64" autocomplete="off"
-            placeholder="${esc(t("lib.board_editor.add.placeholder"))}" aria-describedby="${hintID}" />`,
+          control: inputHTML({
+            attrs: {
+              id: "ce-draft-name",
+              maxlength: 64,
+              autocomplete: "off",
+              placeholder: t("lib.board_editor.add.placeholder"),
+              "aria-describedby": hintID,
+            },
+          }),
         })}
         <div class="form-actions">
           ${buttonHTML({ label: t("lib.board_editor.add.submit"), type: "submit", variant: "primary", size: "sm" })}
@@ -575,6 +584,7 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     const cols = columns();
     const before = index < cols.length ? cols[index] : ghost;
     root.insertBefore(draft, before);
+    if (ghost) ghost.hidden = true;
     const form = draft.querySelector<HTMLFormElement>("form");
     const input = draft.querySelector<HTMLInputElement>("input");
     const hint = draft.querySelector<HTMLElement>(`#${hintID}`);
@@ -632,21 +642,19 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     if (!draft) return;
     draft.remove();
     draft = null;
+    if (ghost) ghost.hidden = !editing;
     if (restoreFocus) ghost?.querySelector<HTMLElement>("button")?.focus();
   }
 
   root.addEventListener("click", (e) => {
     const target = e.target as HTMLElement;
     if (target.closest("[data-ce-add-end]")) {
-      // Matches where the API inserts a column given no position: before the first terminal column.
       openDraft(defaultInsertIndex(editor.stages));
       return;
     }
     const btn = target.closest<HTMLElement>("[data-col-menu]");
     if (btn && opts.canEdit) {
       e.stopPropagation();
-      // The bound head's button toggles the menu through bindMenu's own listener; opening here too
-      // would fight it.
       if (bound?.trigger === btn) return;
       const id = btn.closest<HTMLElement>(".col")?.dataset.stage;
       if (id) openMenu(id, btn);
@@ -666,8 +674,6 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
 
   root.addEventListener("dblclick", (e) => {
     if (!opts.canEdit || !editing) return;
-    // The head holds pointer capture for the drag, so e.target is the head; hit-test the point to
-    // find the title.
     const under = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
     const title = under?.closest<HTMLElement>("[data-ce-rename]");
     const id = title?.closest<HTMLElement>(".col[data-stage]")?.dataset.stage;
@@ -700,19 +706,24 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     const value = st.default_agent ?? "";
     const names = picker.choices(st.id);
     if (value && !names.includes(value)) names.push(value);
-    const options = [
-      `<option value=""${value === "" ? " selected" : ""}>${esc(t("lib.column_agent.picker_none"))}</option>`,
-      ...names.map(
-        (n) => `<option value="${esc(n)}"${value === n ? " selected" : ""}>${esc(n)}</option>`,
-      ),
-    ].join("");
     return fieldHTML({
       label: t("lib.column_agent.board_picker"),
       for: "ce-board-agent",
       help: t("lib.column_agent.board_picker_desc"),
       errorId: "ce-board-agent-error",
-      control: `<select id="ce-board-agent" data-ce-board-agent aria-describedby="ce-board-agent-help" ${opts.canEdit ? "" : "disabled"}>${options}</select>`,
-      cls: "ce-agent",
+      control: selectHTML({
+        value,
+        options: [
+          { value: "", label: t("lib.column_agent.picker_none") },
+          ...names.map((n) => ({ value: n, label: n })),
+        ],
+        attrs: {
+          id: "ce-board-agent",
+          "data-ce-board-agent": true,
+          "aria-describedby": "ce-board-agent-help",
+          disabled: !opts.canEdit,
+        },
+      }),
       attrs: { "data-ce-board-agent-row": "" },
     });
   }
@@ -724,7 +735,18 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
       for: "ce-skip-unless",
       help: lock || t("lib.board_editor.skip_unless.help"),
       errorId: "ce-skip-unless-error",
-      control: `<input id="ce-skip-unless" data-ce-skip spellcheck="false" autocomplete="off" placeholder="${esc(t("lib.board_editor.skip_unless.placeholder"))}" value="${esc(skipUnlessText(st))}" aria-describedby="ce-skip-unless-help" ${opts.canEdit && !lock ? "" : "disabled"} />`,
+      control: inputHTML({
+        attrs: {
+          id: "ce-skip-unless",
+          "data-ce-skip": true,
+          spellcheck: "false",
+          autocomplete: "off",
+          placeholder: t("lib.board_editor.skip_unless.placeholder"),
+          value: skipUnlessText(st),
+          "aria-describedby": "ce-skip-unless-help",
+          disabled: !opts.canEdit || lock !== "",
+        },
+      }),
       attrs: { "data-ce-skip-row": "" },
     });
   }
@@ -751,7 +773,21 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
       for: "ce-return-lines",
       help: t("lib.board_editor.return_lines.help"),
       errorId: "ce-return-lines-error",
-      control: `<input id="ce-return-lines" data-ce-return-lines type="number" min="0" max="${MAX_RETURN_LINES}" step="1" inputmode="numeric" placeholder="${DEFAULT_RETURN_LINES}" value="${esc(value)}" aria-describedby="ce-return-lines-help" ${opts.canEdit ? "" : "disabled"} />`,
+      control: inputHTML({
+        type: "number",
+        attrs: {
+          id: "ce-return-lines",
+          "data-ce-return-lines": true,
+          min: 0,
+          max: MAX_RETURN_LINES,
+          step: 1,
+          inputmode: "numeric",
+          placeholder: DEFAULT_RETURN_LINES,
+          value,
+          "aria-describedby": "ce-return-lines-help",
+          disabled: !opts.canEdit,
+        },
+      }),
       attrs: { "data-ce-return-lines-row": "" },
     });
   }
@@ -793,24 +829,21 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     const picker = opts.agentPicker;
     if (!picker) return "";
     if (!takesAgent(st)) {
-      return `<p class="ce-section-desc" data-ce-agent-row>${esc(t("lib.column_agent.start_end"))}</p>`;
+      return noteHTML({
+        text: t("lib.column_agent.start_end"),
+        attrs: { "data-ce-agent-row": true },
+      });
     }
     const state = picker.state(st.id);
     const perProject = `<a href="${esc(picker.projectsHref)}">${esc(t("lib.column_agent.per_project"))}</a>`;
     if (state.projects === 0) {
-      return `<p class="ce-section-desc" data-ce-agent-row>${esc(t("lib.column_agent.no_projects"))} ${perProject}</p>`;
+      return noteHTML({
+        html: `${esc(t("lib.column_agent.no_projects"))} ${perProject}`,
+        attrs: { "data-ce-agent-row": true },
+      });
     }
     const value = pickerValue(state);
     const names = [...new Set([...picker.choices(st.id), ...state.agents])];
-    const options = [
-      `<option value=""${value === "" ? " selected" : ""}>${esc(t("lib.column_agent.picker_none"))}</option>`,
-      value === MIXED
-        ? `<option value="${MIXED}" selected disabled>${esc(t("lib.column_agent.picker_mixed"))}</option>`
-        : "",
-      ...names.map(
-        (n) => `<option value="${esc(n)}"${value === n ? " selected" : ""}>${esc(n)}</option>`,
-      ),
-    ].join("");
     const noAgents = picker.choices(st.id).length
       ? ""
       : ` ${esc(t("lib.board_editor.flags.no_agents"))} <a href="/agents/">${esc(t("lib.board_editor.flags.agents_link"))}</a>`;
@@ -819,8 +852,22 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
       for: "ce-agent",
       helpHTML: `${esc(t("lib.column_agent.picker_desc"))} ${esc(t("lib.column_agent.projects", { count: state.projects }))} ${perProject}${noAgents}`,
       errorId: "ce-agent-error",
-      control: `<select id="ce-agent" data-ce-agent aria-describedby="ce-agent-help" ${opts.canEdit ? "" : "disabled"}>${options}</select>`,
-      cls: "ce-agent",
+      control: selectHTML({
+        value,
+        options: [
+          { value: "", label: t("lib.column_agent.picker_none") },
+          ...(value === MIXED
+            ? [{ value: MIXED, label: t("lib.column_agent.picker_mixed"), disabled: true }]
+            : []),
+          ...names.map((n) => ({ value: n, label: n })),
+        ],
+        attrs: {
+          id: "ce-agent",
+          "data-ce-agent": true,
+          "aria-describedby": "ce-agent-help",
+          disabled: !opts.canEdit,
+        },
+      }),
       attrs: { "data-ce-agent-row": "" },
     });
   }
@@ -871,71 +918,83 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
       st.wip_group,
       { labelledBy: "ce-sec-wip", describedBy: "ce-wip-d" },
     );
+    const section = (id: string, title: string, bodyHTML: string, own = "") =>
+      formSectionHTML({
+        id: own || undefined,
+        ruled: true,
+        legendHTML: `<h4 id="${id}">${esc(title)}</h4>`,
+        bodyHTML,
+      });
+    const agentFlags = FLAG_KEYS.filter(
+      (f) =>
+        f !== "initial" &&
+        f !== "terminal" &&
+        f !== "no_skip" &&
+        f !== "recheck" &&
+        !PR_FLAGS.includes(f),
+    );
     return `
       <p class="modal-lede">${esc(t("lib.board_editor.behavior.lead"))}</p>
-      <section class="ce-section" aria-labelledby="ce-sec-flags">
-        <h4 id="ce-sec-flags" class="ce-section-title">${esc(t("lib.board_editor.behavior.flow"))}</h4>
-        ${checkGroupHTML({
+      <div class="ce-sections">
+      ${section(
+        "ce-sec-flags",
+        t("lib.board_editor.behavior.flow"),
+        checkGroupHTML({
           labelledBy: "ce-sec-flags",
           itemsHTML: flagRowHTML(st, "initial") + flagRowHTML(st, "terminal"),
-        })}
-      </section>
-      <section class="ce-section" aria-labelledby="ce-sec-agent">
-        <h4 id="ce-sec-agent" class="ce-section-title">${esc(t("lib.board_editor.behavior.agent"))}</h4>
-        <div class="form-stack">
+        }),
+      )}
+      ${section(
+        "ce-sec-agent",
+        t("lib.board_editor.behavior.agent"),
+        `<div class="form-stack">
           ${boardAgentRowHTML(st)}
           ${agentRowHTML(st)}
           ${checkGroupHTML({
             labelledBy: "ce-sec-agent",
-            itemsHTML:
-              FLAG_KEYS.filter(
-                (f) =>
-                  f !== "initial" &&
-                  f !== "terminal" &&
-                  f !== "no_skip" &&
-                  f !== "recheck" &&
-                  !PR_FLAGS.includes(f),
-              )
-                .map((f) => flagRowHTML(st, f))
-                .join("") + legacy,
+            itemsHTML: agentFlags.map((f) => flagRowHTML(st, f)).join("") + legacy,
           })}
           ${skipUnlessRowHTML(st)}
           ${flagRowHTML(st, "no_skip")}
           ${flagRowHTML(st, "recheck")}
           ${briefRowHTML(st)}
           ${returnLinesRowHTML(st)}
-        </div>
-      </section>
-      <section class="ce-section" aria-labelledby="ce-sec-pr">
-        <h4 id="ce-sec-pr" class="ce-section-title">${esc(t("lib.board_editor.behavior.pr"))}</h4>
-        ${checkGroupHTML({
+        </div>`,
+      )}
+      ${section(
+        "ce-sec-pr",
+        t("lib.board_editor.behavior.pr"),
+        checkGroupHTML({
           labelledBy: "ce-sec-pr",
           itemsHTML: PR_FLAGS.map((f) => flagRowHTML(st, f)).join(""),
-        })}
-      </section>
-      <section class="ce-section" aria-labelledby="ce-sec-wip">
-        <h4 id="ce-sec-wip" class="ce-section-title">${esc(t("lib.board_editor.behavior.wip"))}</h4>
-        <p class="ce-section-desc" id="ce-wip-d">${esc(t("lib.board_editor.behavior.wip_desc"))}</p>
-        ${wip}
-        ${fieldErrorHTML({ tag: "span", cls: "ce-wip-error" })}
-      </section>
-      <section class="ce-section ce-approvals" id="ce-approvals" aria-labelledby="ce-sec-ra">
-        <h4 id="ce-sec-ra" class="ce-section-title">${esc(t("lib.board_editor.menu.approvals"))}</h4>
-        <div class="ra-body">${approvalsEditorHTML(st, types, earlier, approvalsAddLock(editor.stages, st))}</div>
-        <div class="ce-approvals-foot">
-          ${fieldErrorHTML({ tag: "span", cls: "ce-ra-error" })}
-          <span class="ce-ra-status" aria-hidden="true"></span>
-        </div>
-      </section>
-      <p class="ce-elsewhere">
-        <span>${esc(t("lib.board_editor.behavior.elsewhere"))}</span>
-        ${
+        }),
+      )}
+      ${section(
+        "ce-sec-wip",
+        t("lib.board_editor.behavior.wip"),
+        noteHTML({ id: "ce-wip-d", text: t("lib.board_editor.behavior.wip_desc") }) +
+          `<div>${wip}</div>` +
+          fieldErrorHTML({ tag: "span", cls: "ce-wip-error" }),
+      )}
+      ${section(
+        "ce-sec-ra",
+        t("lib.board_editor.menu.approvals"),
+        `<div class="ra-body" data-ra-body>${approvalsEditorHTML(st, types, earlier, approvalsAddLock(editor.stages, st))}</div>` +
+          fieldErrorHTML({ tag: "span", cls: "ce-ra-error" }) +
+          noteHTML({ size: "xs", attrs: { "data-ce-ra-status": true, "aria-hidden": "true" } }),
+        "ce-approvals",
+      )}
+      </div>
+      ${noteHTML({
+        cls: "ce-elsewhere",
+        html: [
+          `<span>${esc(t("lib.board_editor.behavior.elsewhere"))}</span>`,
           opts.agentPicker
             ? ""
-            : `<a href="/agents/">${esc(t("lib.board_editor.behavior.agents_link"))}</a>`
-        }
-        <a href="/sandboxes/">${esc(t("lib.board_editor.behavior.sandboxes_link"))}</a>
-      </p>`;
+            : `<a href="/agents/">${esc(t("lib.board_editor.behavior.agents_link"))}</a>`,
+          `<a href="/sandboxes/">${esc(t("lib.board_editor.behavior.sandboxes_link"))}</a>`,
+        ].join(""),
+      })}`;
   }
 
   function openBehavior(id: string, trigger: HTMLElement | null, approvals: boolean) {
@@ -1071,10 +1130,10 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
       );
       return;
     }
-    if (input.closest(".ra-body")) scheduleApprovals();
+    if (input.closest("[data-ra-body]")) scheduleApprovals();
   });
   behaviorBody?.addEventListener("input", (e) => {
-    if ((e.target as HTMLElement).closest(".ra-body")) raDirty = true;
+    if ((e.target as HTMLElement).closest("[data-ra-body]")) raDirty = true;
   });
 
   let raDirty = false;
@@ -1097,7 +1156,7 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
   }
 
   function readApprovals(): ApprovalsPatch | null | { problem: string } {
-    const editorEl = behaviorBody?.querySelector<HTMLElement>(".ra-body");
+    const editorEl = behaviorBody?.querySelector<HTMLElement>("[data-ra-body]");
     const st = behaviorFor ? stageOf(behaviorFor) : undefined;
     if (!editorEl || !st) return null;
     const patch = approvalsPatch(editorEl);
@@ -1106,7 +1165,7 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
   }
 
   function approvalsStatus(text: string) {
-    const el = behaviorBody?.querySelector<HTMLElement>(".ce-ra-status");
+    const el = behaviorBody?.querySelector<HTMLElement>("[data-ce-ra-status]");
     if (el) el.textContent = text;
   }
 
@@ -1162,8 +1221,6 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     return false;
   }
 
-  // Write the derived key into the field: the daemon matches open approvals to their definition by
-  // key, so a later label rename must not change it.
   function pinApprovalKeys() {
     behaviorBody?.querySelectorAll<HTMLElement>("[data-ra-row]").forEach((row) => {
       const key = row.querySelector<HTMLInputElement>('[data-ra="key"]');
@@ -1210,7 +1267,7 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
       const slot =
         (raSaving ? behaviorBody.querySelector<HTMLElement>(".ce-ra-error") : null) ??
         focused?.closest("[data-flag-row]")?.querySelector<HTMLElement>(".check-error") ??
-        (focused?.closest(".ce-approvals")
+        (focused?.closest("#ce-approvals")
           ? behaviorBody.querySelector<HTMLElement>(".ce-ra-error")
           : null) ??
         focused?.closest(".field")?.querySelector<HTMLElement>(":scope > .field-error") ??
@@ -1311,8 +1368,7 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     const head = target.closest<HTMLElement>(".col-head");
     const col = head?.closest<HTMLElement>(".col[data-stage]");
     if (!head || !col || !root.contains(col)) return;
-    if (target.closest("[data-col-menu], input, a") || col.classList.contains("ce-renaming"))
-      return;
+    if (target.closest("[data-col-menu], input, a") || isRenaming(col)) return;
     const rect = col.getBoundingClientRect();
     drag = {
       id: col.dataset.stage ?? "",
@@ -1335,8 +1391,6 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     head.setPointerCapture(e.pointerId);
   });
 
-  // Listen on window: moving the column in the DOM drops the head's pointer capture, and a missed
-  // release would leave the drag open.
   window.addEventListener(
     "pointermove",
     (e) => {
@@ -1384,9 +1438,8 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     d.axis = layoutAxis();
     closeMenu(false);
     closeDraft();
-    d.col.classList.add("dragging", "ce-dragging");
-    root.classList.add("ce-drag-active");
-    document.body.classList.add("ce-grabbing");
+    setColumnFlag(d.col, "dragging", true);
+    setColumnGesture("drag");
     const st = stageOf(d.id);
     announce(
       t("lib.board_editor.move.picked", {
@@ -1478,9 +1531,8 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     cancelAnimationFrame(d.raf);
     drag = null;
     d.col.style.transform = "";
-    d.col.classList.remove("dragging", "ce-dragging");
-    root.classList.remove("ce-drag-active");
-    document.body.classList.remove("ce-grabbing");
+    setColumnFlag(d.col, "dragging", false);
+    setColumnGesture(null);
     const ids = columns().map((c) => c.dataset.stage ?? "");
     const changed = ids.join() !== d.order.join();
     if (!commit) {
@@ -1515,14 +1567,13 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
   let kbd: { id: string; order: string[] } | null = null;
 
   root.addEventListener("keydown", (e) => {
-    // Edit mode only: outside it Alt+←/→ must stay the browser's Back and Forward.
     if (!opts.canEdit || !editing) return;
     const target = e.target as HTMLElement;
     const head = target.closest<HTMLElement>(".col-head");
     const col = head?.closest<HTMLElement>(".col[data-stage]");
     if (!head || !col || target.tagName === "INPUT") return;
     const id = col.dataset.stage ?? "";
-    if (target.hasAttribute("data-ce-rename") && (e.key === "Enter" || e.key === "F2")) {
+    if (e.key === "F2") {
       e.preventDefault();
       startRename(id);
       return;
@@ -1541,7 +1592,7 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     if (!kbd && (e.key === " " || e.key === "Enter")) {
       e.preventDefault();
       kbd = { id, order: columns().map((c) => c.dataset.stage ?? "") };
-      col.classList.add("dragging", "ce-picked");
+      setColumnFlag(col, "picked", true);
       announce(
         t("lib.board_editor.move.picked_kbd", {
           column: stageOf(id)?.label ?? id,
@@ -1597,7 +1648,7 @@ export function mountColumnEditor(opts: ColumnEditorOpts): ColumnEditor {
     const { id, order } = kbd;
     kbd = null;
     const col = colOf(id);
-    col?.classList.remove("dragging", "ce-picked");
+    if (col) setColumnFlag(col, "picked", false);
     const ids = columns().map((c) => c.dataset.stage ?? "");
     if (!commit) {
       restoreOrder(order);

@@ -1,0 +1,40 @@
+{
+  "errors": {
+    "unknown_kind": "{kind} no es una forma de hacer los clicks: usá same, model o decision",
+    "unknown_provider": "{provider} no es un modelo de decisiones que Thulu conozca",
+    "engine_required": "elegí el motor del modelo que hace los clicks",
+    "unknown_engine": "{engine} no es un motor que Thulu conozca",
+    "model_required": "elegí el modelo que hace los clicks",
+    "model_invalid": "ese nombre de modelo no es válido",
+    "profile_gone": "la credencial que usaba el ejecutor ya no está: elegí otra",
+    "no_default_profile": "{engine} no tiene credencial por defecto en este workspace: cargá una en Motores de IA",
+    "engine_cannot_answer": "{engine} sólo puede ser ejecutor con una API key",
+    "machine_of_another": "este login vive en una máquina, y sólo lo puede usar un tester que corra ahí",
+    "only_as_own": "esta credencial sólo sirve de ejecutor para un tester que también la use",
+    "not_on_machine": "el tester corre en una máquina, y una suscripción del workspace no puede viajar a ella: usá una API key o el login de la máquina",
+    "questions_unreadable": "no se pudieron leer las preguntas para el ejecutor",
+    "host_offline": "el ejecutor no está corriendo al lado del tester",
+    "timeout": "el ejecutor no contestó a tiempo",
+    "cli_failed": "{model} falló: {message}",
+    "model_refused": "{model} contestó con estado {status}: {message}",
+    "model_failed": "no se pudo llegar a {model}",
+    "models_status": "el proveedor contestó {status} al pedirle sus modelos",
+    "tester_clicks": "en esta corrida el tester hace los clicks",
+    "turn_ended": "el turno del agente ya terminó, así que el ejecutor para acá: mandá un mensaje al chat para seguir",
+    "read_body": "no se pudo leer el pedido",
+    "too_large": "el pedido para el ejecutor pasa de 1 MB",
+    "answer_late": "ya nadie espera esa respuesta",
+    "only_from_start": "esta suscripción sólo se puede elegir al empezar la prueba: elegila en la próxima",
+    "recording_closed": "esta grabación ya terminó",
+    "run_only": "sólo la corrida de un agente puede consultar a un ejecutor",
+    "not_tester": "este agente no es tester ni graba una prueba acá, así que hace sus clicks él mismo"
+  },
+  "labels": {
+    "same": "el tester"
+  },
+  "log": {
+    "unusable": "no se puede usar el ejecutor de la corrida {run}",
+    "models_failed": "no se pudieron listar los modelos del perfil {profile}",
+    "save_failed": "no se pudo guardar la respuesta del ejecutor en el registro de {run}"
+  }
+}

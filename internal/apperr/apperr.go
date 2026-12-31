@@ -142,7 +142,6 @@ func Code(err error) string {
 	return ""
 }
 
-// Reserved: Localize fills {cause} with the wrapped error; callers never pass it.
 const CauseArg = "cause"
 
 func Localize(err error, locale string) string {
@@ -169,7 +168,7 @@ func Localize(err error, locale string) string {
 }
 
 func localizeArgs(args []any, locale string) []any {
-	var out []any // Copy on first write: e.Args is shared and must not be mutated.
+	var out []any
 	for i := 1; i < len(args); i += 2 {
 		var text string
 		switch v := args[i].(type) {

@@ -8,9 +8,6 @@ import (
 	"time"
 )
 
-// diskSize adds up the size of the files under path without following symlinks (a copy of a repo
-// links node_modules/.bin into itself). A tree too large to walk within limit gives what was counted
-// so far and done false.
 func diskSize(path string, limit time.Duration) (size int64, done bool) {
 	size, _, done = diskUsage(path, limit)
 	return size, done

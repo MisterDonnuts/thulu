@@ -25,7 +25,7 @@ func TestBuildPodResourceDefaults(t *testing.T) {
 	c := rt.buildPod(baseSpec()).Spec.Containers[0]
 	want := map[corev1.ResourceName][2]string{
 		corev1.ResourceMemory:           {"512Mi", "6Gi"},
-		corev1.ResourceCPU:              {"250m", "2"},
+		corev1.ResourceCPU:              {"100m", "4"},
 		corev1.ResourceEphemeralStorage: {"1Gi", "20Gi"},
 	}
 	for name, w := range want {

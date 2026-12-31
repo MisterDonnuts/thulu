@@ -22,10 +22,9 @@ type Policy struct {
 	BypassSource   string
 	DeniedMCP      []string
 	AllowedMCP     []string
-	// An allowedMcpServers list, even an empty one, blocks every server outside it.
-	AllowList  bool
-	Sources    []string
-	allowOther bool
+	AllowList      bool
+	Sources        []string
+	allowOther     bool
 }
 
 var managedSettingsDir = func() string {
@@ -87,7 +86,6 @@ type policySource struct {
 	broken bool
 }
 
-// A source that exists but cannot be read counts as bypass disabled, as claude treats it.
 func ReadPolicy(ctx context.Context, userSettings bool) Policy {
 	var p Policy
 	for _, src := range policySources(ctx, userSettings) {

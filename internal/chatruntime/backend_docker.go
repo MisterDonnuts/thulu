@@ -80,7 +80,6 @@ func (b *dockerBackend) Create(ctx context.Context, spec CreateSpec) (string, er
 		Env:       env,
 		NoBuild:   true,
 		Resources: spec.Resources,
-		// The watcher/registry/board filter on thulu.agent=true; chat containers must flip it off.
 		LabelOverrides: map[string]string{
 			agent.LabelManaged:     "false",
 			agent.LabelChat:        "true",
@@ -112,8 +111,6 @@ func (b *dockerBackend) Create(ctx context.Context, spec CreateSpec) (string, er
 	return b.launch(ctx, *at, params)
 }
 
-// The turn writes its process group here so the daemon can kill the whole group when it stops
-// waiting: Docker has no call that kills an exec.
 const chatTurnPgidFile = "/tmp/.octopus-chat-turn.pgid"
 
 const envChatTurn = "OCTOPUS_CHAT_TURN"
@@ -155,13 +152,10 @@ func (b *dockerBackend) Exec(ctx context.Context, spec ExecSpec) (ExecOutput, er
 		return ExecOutput{}, apperr.Wrap(err, "chatruntime.errors.exec_attach")
 	}
 	defer attach.Close()
-	// Off the reply's path: the marker is this turn's alone, so a next turn's processes are safe
-	// from it.
 	defer func() {
 		go b.reapTurn(context.WithoutCancel(ctx), spec.ContainerID, marker)
 	}()
 
-	// Half-close stdin or chat-turn.sh's `cat` never returns.
 	go func() {
 		_, werr := io.WriteString(attach.Conn, spec.Stdin)
 		logx.Warn(werr, "chatruntime.log.write_exec_stdin")
@@ -184,8 +178,6 @@ func (b *dockerBackend) Exec(ctx context.Context, spec ExecSpec) (ExecOutput, er
 	select {
 	case copyErr = <-copied:
 	case <-ctx.Done():
-		// The daemon stops waiting: the turn must stop too, or it keeps spending tokens while the
-		// next turn starts on the same session.
 		b.killTurnGroup(context.WithoutCancel(ctx), spec.ContainerID)
 		attach.Close()
 		<-copied
@@ -226,7 +218,6 @@ func (b *dockerBackend) reapTurn(ctx context.Context, containerID, marker string
 	b.reapByEnv(ctx, containerID, marker, procreap.Matching(envChatTurn, marker))
 }
 
-// Call it only when no turn of this daemon runs in the container.
 func (b *dockerBackend) SweepStaleTurns(ctx context.Context, containerID string) bool {
 	b.reapByEnv(ctx, containerID, "*", procreap.Carrying(envChatTurn))
 	return true
@@ -290,8 +281,6 @@ func (b *dockerBackend) Remove(ctx context.Context, containerID string) {
 	}
 }
 
-// Skip other installs' containers on the same engine, or Reconcile removes their running chats as
-// orphans.
 func (b *dockerBackend) ListManaged(ctx context.Context) ([]string, error) {
 	args := filters.NewArgs(filters.Arg("label", agent.LabelChat+"=true"))
 	containers, err := b.docker.ContainerList(ctx, container.ListOptions{All: true, Filters: args})

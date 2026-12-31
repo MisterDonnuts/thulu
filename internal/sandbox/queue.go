@@ -13,7 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/settings"
 )
 
-// After AcquireGranted the caller must eventually call Release(taskID).
 type AcquireOutcome int
 
 const (
@@ -90,8 +89,6 @@ func (q *Queue) Acquire(ctx context.Context, taskID, stage string) (*QueueAcquir
 	return q.enqueueAndWait(ctx, taskID, stage)
 }
 
-// Register the waiter before Enqueue so a Release in between wakes this call instead of firing
-// OnSlotGranted.
 func (q *Queue) enqueueAndWait(ctx context.Context, taskID, stage string) (*QueueAcquireResult, error) {
 	blockMs, err := q.settings.SandboxAcquireBlockMs(ctx)
 	if err != nil {
@@ -158,7 +155,6 @@ func (q *Queue) grantToLocked(next *QueueEntry) {
 		}
 		return
 	}
-	// The callback may call back into the queue, so it must run outside q.mu.
 	if cb := q.onSlotGranted; cb != nil {
 		go cb(next.TaskID, next.Stage)
 	}
@@ -187,7 +183,7 @@ func (q *Queue) nextEligibleLocked(ctx context.Context) (*QueueEntry, error) {
 func (q *Queue) Cancel(ctx context.Context, taskID string) error {
 	q.mu.Lock()
 	delete(q.pendingGrants, taskID)
-	delete(q.waiters, taskID) // Don't close the channel: a pending receiver would read it as a grant.
+	delete(q.waiters, taskID)
 	q.mu.Unlock()
 	return q.store.Dequeue(ctx, taskID)
 }

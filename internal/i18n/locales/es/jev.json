@@ -1,0 +1,9 @@
+{
+  "errors": {
+    "bad_request": "el pedido no es un JSON válido con state y questions",
+    "no_assets": "las capturas están apagadas para este ejecutor",
+    "no_questions": "el pedido necesita al menos una pregunta",
+    "unreachable": "no se pudo llegar a Jev",
+    "bad_asset": "el pedido lleva una sola captura, JPG o PNG"
+  }
+}

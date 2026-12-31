@@ -1,0 +1,10 @@
+[
+  {
+    "file": "lib/diff/host-theme.ts",
+    "finding": "sheet: new CSSStyleSheet",
+    "reason": "third-party-markup",
+    "why": "The diff library draws inside its own shadow root, where no stylesheet of ours applies, and the daemon's CSP refuses the <style> element it adds by default, so its theme needs a constructable sheet.",
+    "tried": ["code", "table"],
+    "expires": "2027-06-20"
+  }
+]

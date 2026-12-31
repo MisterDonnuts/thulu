@@ -366,7 +366,6 @@ export interface Capacity {
   mem: number;
 }
 
-// Docker's view wins over /proc: on Docker Desktop it is the VM containers share, not the host.
 export function capacityOf(s: Snapshot): Capacity {
   const nodes = s.runtime.kube?.nodes ?? [];
   if (nodes.length) {
@@ -555,7 +554,6 @@ export interface CapacitySetting {
   zeroUnlimited?: boolean;
 }
 
-// Bounds and defaults mirror internal/api's validation; change together.
 export const CAPACITY_SETTINGS: CapacitySetting[] = [
   { key: "agent.max_containers", min: 0, def: 0, zeroUnlimited: true },
   { key: "mention.max_containers", min: 0, def: 3, zeroUnlimited: true },
@@ -583,16 +581,12 @@ export function storedCapacity(s: CapacitySetting, all: Record<string, unknown>)
   return typeof v === "number" && Number.isFinite(v) ? v : s.def;
 }
 
-// me is null until /auth/me answers, "" with no session (no-login install or API key): the daemon
-// then picks the workspace and enforces access.
 export function reachableFrom(rowWorkspace: string | undefined, me: string | null): boolean {
   if (me === null) return false;
   if (me === "") return true;
   return !!rowWorkspace && rowWorkspace === me;
 }
 
-// Prewarm and Evidence sandboxes label their owner, not a task: "prewarm:p1", or "prewarm-p1" on
-// Kubernetes, whose labels cannot hold ':'.
 export function labelIsTask(taskID: string): boolean {
   return !/^(prewarm|evidence)[:-]/.test(taskID);
 }
@@ -621,7 +615,6 @@ export function containerOwnerName(taskID: string, title = "", project = ""): st
   return sandboxOwnerName(owner, title, project);
 }
 
-// Must match stage.FallbackWorkspaceID.
 const FALLBACK_WORKSPACE = "default";
 
 export function workspaceLabel(name: string | undefined, id: string | undefined): string {

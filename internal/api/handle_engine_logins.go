@@ -15,9 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Only a person may reach these routes; any API key gets 403. Never return, log or record the code
-// or anything the CLI keeps in the volume; the URL goes only to the person signing in.
-
 func (s *Server) wirePersonalLogins() {
 	if s.kube != nil || s.docker == nil || s.taskDispatcher == nil {
 		return

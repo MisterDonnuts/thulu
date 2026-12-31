@@ -1,0 +1,117 @@
+{
+  "done_threshold": 0.85,
+  "stuck_threshold": 0.6,
+  "history_len": 14,
+  "page_text_chars": 2500,
+  "max_targets": 120,
+  "bind_threshold": 0.6,
+  "bind_fallback": 0.5,
+  "fill_before_click": true,
+  "max_repeats": 3,
+  "max_flips": 3,
+  "stall_steps": 12,
+  "done_vote_min": 0.5,
+  "questions": {
+    "done": {
+      "instructions": "Look at the current page, the goal and the history. Is the goal fully achieved right now? Only true when the page itself shows the outcome the goal asks for (a confirmation, the requested result, the requested screen). If the goal asks for an identifier such as an order number, it must be visible. An intermediate success message with a Confirm or Continue button still pending is not done. Having typed values without submitting is not done.",
+      "criteria": {
+        "true": "the page shows the goal's outcome",
+        "false": "the goal still needs actions, or the page shows an error"
+      }
+    },
+    "action": {
+      "instructions": "Which single action moves the goal forward from the current page? Work on the first part of the goal that the history and the page do not show done yet; the parts marked done have their proof. Fill the fields the goal needs before submitting. Do not repeat an action from the history unless the page changed. When the goal asks for the cheapest, the most expensive, the newest or another comparison, first make the page list every candidate in that order (sort, filter by category, search) and choose from that list: the first items on screen are not enough. When the state has coach_notes, follow them: the tester who watched the earlier attempts wrote them. A history line starting with NOTICE is a warning about the steps before it: do what it says. The state's site_said lists what this site refused or failed at before, in this round or an earlier one: do not try it again the same way. A part with done_in_earlier_browser was done in a browser that is gone: what the site keeps on its side (an order, an account's cart) may still be there, what that browser kept (a guest cart) is not; check, and redo it quickly with what its proof says. A part's done_when says how the page shows it is done. A part with status unconfirmed is left for the tester to check: go on with the next part. Choose ask when a guess could waste steps or change data the wrong way; the tester's answer comes back in coach_notes and the history, and you go on from the same page.",
+      "criteria": {
+        "click": "click a button, link, tab, checkbox or menu item that is visible",
+        "fill": "a text field, quantity field or dropdown on this page that the goal needs is empty, shows a placeholder or holds the wrong value. A quantity the goal asks for is typed into the quantity field, not reached by clicking + again and again. A quantity belongs only to the item the goal gives it to: for an item the goal wants one of, or gives no number for, a quantity field showing 1 is already right. Also a sort or filter dropdown the goal needs (a price sort for the cheapest) and a choice the goal names (a payment method, a country)",
+        "press_enter": "submit the field that was just filled by pressing Enter (search boxes, single-field forms)",
+        "press_key": "press the {key} key that the current part asks for",
+        "scroll": "what is needed is not on screen yet and the page continues below",
+        "back": "this page cannot help with what is left of the goal: the site refused what was tried here, the item is already done (already in the cart), or the last click opened the wrong page. Not while something the goal needs can still be done here (a field to fill, a button to press)",
+        "done": "the page already shows the final outcome the goal asks for and no confirm button is pending",
+        "stuck": "the goal cannot continue: it needs a value that was not provided, a captcha or a human decision",
+        "ask": "you are not sure what the current part needs on this page, or which of several elements moves it forward: ask the tester for context instead of guessing"
+      }
+    },
+    "click_target": {
+      "instructions": "If the next action is a click, which element should be clicked to move the current part of the goal forward? Prefer elements whose name matches the words of the goal. When the goal asks for the cheapest, the most expensive or another comparison, pick only from a list that shows what is compared (the prices) and is sorted or filtered for it, never from a link that does not show it (a related item). Do not reopen an item or a page the site already refused (site_said, the history) or one the history shows was a dead end. Do not open the cart or start the checkout until the history shows every item the goal asks for was added. Follow the coach_notes when the state has them.",
+      "none": "None of these elements does it, and none leads to where it can be done."
+    },
+    "select_option": {
+      "instructions": "Which option of this dropdown moves the goal forward? A goal that asks for the cheapest or the most expensive item needs a sort by price in that order, even when it does not say to sort. A dropdown for a choice the goal names (a payment method, a country) takes that option. Answer keep only when changing the dropdown would not help any part of the goal.",
+      "keep": "leave it as it is, the goal does not need it"
+    },
+    "progress": {
+      "instructions": "How far along is the goal on the current page?",
+      "criteria": [
+        "not started",
+        "first steps taken",
+        "about halfway",
+        "almost there, one or two actions left",
+        "achieved"
+      ]
+    },
+    "bind_value": {
+      "instructions": "Which field on the current page should receive this provided value? Answer none when no field here takes the value (it may belong to a later page). A quantity value goes into the quantity field of each item the goal gives that quantity to, including a replacement the goal says gets the same quantity, and never into the quantity field of an item the goal wants exactly one of. A value named KEY.first or KEY.last is the first word or the rest of KEY, for a form that asks first and last name apart: bind those there, not the whole KEY. A value listed in already_sent was typed and sent already (a todo added, a search run): answer none for it unless the goal asks to type it again.",
+      "none": "no field on this page takes this value"
+    },
+    "part_done": {
+      "instructions": "This part of the goal is being checked. Is it finished? True only when the current page or a line of the history shows its outcome: the item in the cart with the asked quantity, the value accepted, the screen reached. When the part says what to do if something fails (out of stock, refused, not found), doing the alternative it names finishes it. A part that asks for the cheapest, the most expensive or another comparison is finished only when the history shows the candidates were compared (the list sorted or filtered that way), not when one was picked from the first ones on screen. A control shows what pressing it would do: a play icon means the audio is paused, a pause icon means it is playing.",
+      "criteria": {
+        "true": "the page or the history shows this part's outcome",
+        "false": "not done yet, done differently from what it asks, or no proof of it"
+      }
+    },
+    "last_ok": {
+      "instructions": "Look at the last step of the history and at what the page answered after it (a message, a refusal, a field that did not keep its value, a page that did not change). Did that step do what it was meant to do for the goal?",
+      "criteria": {
+        "true": "it did: the page changed the way that step meant",
+        "false": "the page refused it, showed an error, kept a different value, or nothing changed"
+      }
+    },
+    "commit_target": {
+      "instructions": "Which element on this page, if clicked, makes something final that cannot be undone: places or pays an order, sends a message or a form for good, deletes, or confirms a purchase? Moving to the next step of a form (Next, Continue, Proceed to checkout, Sign in) is not final. Answer none when no element is final."
+    },
+    "final_outcome": {
+      "instructions": "Does the page show the end of the whole flow: an order or invoice number, a message that something was placed, paid, sent or saved for good? Answer about the page only, whether or not the flow did what the goal asked.",
+      "criteria": {
+        "true": "the page shows the end of the flow",
+        "false": "the flow is still going"
+      }
+    },
+    "part": {
+      "instructions": "The goal has numbered parts. Using the history (including what the page showed after each action) and the current page, which part should be worked on right now? A part is finished when the history or the page shows its outcome, or the alternative the part names when something fails; then the next part is the one to work on."
+    },
+    "do_now": {
+      "action": "The action to do now is: \"{action}\". Choose what makes exactly that action, or what gets to where it can be made when this page does not have it; the rest of the goal comes later.",
+      "click_target": "The action to do now is: \"{action}\". Which element should be clicked to do exactly that action? When this page does not have it, the element that leads to where it can be done. The rest of the goal comes later. Look at where each element is (the bar at the bottom, its row) and at the icon it shows when the action names them. When the action asks for the cheapest, the most expensive or another comparison, pick only from a list sorted or filtered for it. Do not choose again what site_said or the history shows was refused or a dead end. Follow the coach_notes when the state has them."
+    },
+    "step_done": {
+      "instructions": "One single action of the goal is being checked. Was it made? Read `history_of_do_now`: it holds only the steps since the action before it was finished. True when one of those lines shows this action made on the element it names, and the page did not refuse it. Also true when the action only asks for a state the page already shows (a tab already selected, a page already open, a box already ticked). A line that did it with another element than the one the action names (the button of a list instead of the one in the bar at the bottom) does not count. A control shows what pressing it would do: a play icon means the audio is paused, a pause icon means it is playing.",
+      "criteria": {
+        "true": "a line of history_of_do_now shows this very action made, or the page already is in the state it asks for",
+        "false": "no line shows it, it was made with a different element, or the page refused it"
+      }
+    },
+    "screenshot": {
+      "instructions": "`page.screenshot` is a picture of what is on screen now, each element in a box with its label: the labels (e1, e2...) are the names of the options. Elements below the fold are not in it."
+    }
+  },
+  "part_done_threshold": 0.7,
+  "last_ok_min": 0.3,
+  "commit_threshold": 0.5,
+  "commit_suspect": 0.3,
+  "final_threshold": 0.7,
+  "commit_blocks_max": 2,
+  "asks_max": 3,
+  "back_fallback_min": 0.4,
+  "fill_click_min": 0.5,
+  "part_move_min": 0.6,
+  "part_said_min": 0.5,
+  "done_runner_up_min": 0.4,
+  "trial_ms": 2500,
+  "step_tried_min": 0.5,
+  "steps_asked": 4,
+  "doubt_action": 0.5,
+  "doubt_target": 0.6
+}

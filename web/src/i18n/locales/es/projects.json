@@ -103,6 +103,8 @@
     "link_task_failed": "El proyecto se creó, pero no se pudo vincular a la tarea: {error}"
   },
   "errors": {
+    "load_failed": "No se pudieron cargar los proyectos",
+    "form_failed": "No se pudo abrir el formulario: {error}",
     "unknown": "desconocido",
     "no_install_url": "no llegó ninguna URL de instalación",
     "credential_save_failed": "No se pudo guardar la credencial: {error}",

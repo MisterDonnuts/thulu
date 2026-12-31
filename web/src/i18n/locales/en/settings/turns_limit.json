@@ -1,0 +1,11 @@
+{
+  "title": "Replies in a row between agents",
+  "label": "Replies per thread",
+  "help": "At the limit, Thulu stops calling agents in that thread and says so there. The count starts over when a person writes. Up to {max}.",
+  "now_default": "{count} per thread, the default",
+  "now_own": "{count} per thread, chosen for this workspace",
+  "use_default": "Go back to {count}",
+  "out_of_range": "Enter a whole number from 1 to {max}.",
+  "saved": "Limit saved: {count} per thread",
+  "cleared": "Back to {count} replies per thread"
+}

@@ -17,7 +17,7 @@ export class ChatUnread {
       const saved = JSON.parse(storage.get(UNREAD_KEY) ?? "{}") as Record<string, number>;
       for (const [k, v] of Object.entries(saved)) if (v > 0) this.counts.set(k, v);
     } catch {
-      // A broken entry starts the counts over.
+      return;
     }
   }
 

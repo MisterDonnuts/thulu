@@ -10,6 +10,9 @@ import type {
   Write,
 } from "../tests-api";
 
+import type { Box } from "./drive-feed";
+import type { Executor } from "./crew";
+
 const enc = encodeURIComponent;
 
 export interface NewCaseBody {
@@ -19,6 +22,8 @@ export interface NewCaseBody {
   account: { label: string; secrets: string[] } | null;
   from?: { task_id: string; test_case_id: string };
   feature_id?: string;
+  agent?: string;
+  executor?: Executor;
 }
 
 export interface NewCaseCreated {
@@ -92,6 +97,9 @@ export interface RecordingView {
     chat_id: string;
     environment: EnvRef | null;
     account_label: string;
+    executor?: Executor;
+    what?: string;
+    tester?: string;
     created_by: string;
     created_at: string;
   };
@@ -114,6 +122,7 @@ export interface SaveBody {
   new_feature_name: string;
   safe_for_prod: boolean;
   collection_ids: string[];
+  title?: string;
 }
 
 export interface SavedRun {
@@ -152,14 +161,50 @@ export function discardRecording(id: string): Promise<unknown> {
   return api.del(`/evidence/recordings/${enc(id)}`);
 }
 
-export function pauseTurn(chatId: string): Promise<unknown> {
+export function pauseTurn(chatId: string): Promise<{ canceled?: boolean } | null> {
   return api.post(`/chats/${enc(chatId)}/turn/cancel`, {});
 }
 
 export function resumeTurn(chatId: string, text: string): Promise<unknown> {
-  return api.post(`/chats/${enc(chatId)}/messages`, { text, mode: "" });
+  return api.post(`/chats/${enc(chatId)}/messages`, { text, mode: "queue" });
 }
 
 export function liveURL(chatId: string): string {
   return `${apiBase()}/chats/${enc(chatId)}/browser/live`;
+}
+
+export function replayLiveURL(batchId: string): string {
+  return `${apiBase()}/evidence/batches/${enc(batchId)}/live`;
+}
+
+export function switchExecutor(
+  recordingId: string,
+  executor: Executor,
+): Promise<{ executor: Executor; clicks: string }> {
+  return api.put(`/evidence/recordings/${enc(recordingId)}/executor`, executor);
+}
+
+export function answerBrowser(
+  chatId: string,
+  answer: { pick?: string; hint?: string },
+): Promise<unknown> {
+  return api.post(`/chats/${enc(chatId)}/browser/answer`, answer);
+}
+
+export interface PointedElement {
+  name: string;
+  role: string;
+  within?: string;
+  box: Box;
+}
+
+export function pointBrowser(
+  chatId: string,
+  at: { x: number; y: number },
+): Promise<{ element: PointedElement | null }> {
+  return api.post(`/chats/${enc(chatId)}/browser/point`, at);
+}
+
+export function artifactURL(id: string): string {
+  return `${apiBase()}/evidence/artifacts/${enc(id)}`;
 }

@@ -10,7 +10,8 @@
     "overview": "Overview",
     "environments": "Environments",
     "repo": "Repository",
-    "settings": "Settings"
+    "settings": "Settings",
+    "knowledge": "Knowledge"
   },
   "errors": {
     "not_found": "Project not found",
@@ -261,6 +262,7 @@
     "production_hint": "Stricter thresholds; a regression here is an incident"
   },
   "credentials": {
+    "load_failed": "Couldn't load the credentials: {error}",
     "title": "Cloud credential",
     "title_named": "Cloud credential · {name}",
     "intro": "Pick a credential from the workspace. Environments do not store keys — they point at one, so the same key can serve several environments and is validated, monitored and revoked in a single place. Manage the keys themselves on the {link} page.",
@@ -343,6 +345,7 @@
     "title": "Stage files",
     "title_named": "Stage files · {project}",
     "load_failed": "Failed to load stage files.",
+    "read_failed": "Couldn't open {path}",
     "discard_title": "Discard unsaved changes?",
     "discard_message": "You have unsaved edits in this file.",
     "prune_title": "Delete orphaned stage files?",
@@ -465,5 +468,10 @@
     "locked": "Only an admin or the workspace owner can change it.",
     "saved_on": "Thulu shows the changes from the next run on.",
     "saved_off": "Done: the changes no longer leave the machine, and the stored ones were deleted."
+  },
+  "knowledge": {
+    "rules_title": "Rules",
+    "rules_intro": "Every agent on this project reads these in its brief. Keep them short: one line per rule.",
+    "docs_title": "Documents"
   }
 }

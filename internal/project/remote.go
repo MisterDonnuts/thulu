@@ -16,9 +16,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// repo_url is tenant input passed to `git clone` on the daemon. An unrestricted local remote lets a
-// clone read
-// another tenant's project dir, so OCTOPUS_GIT_ALLOW_LOCAL_REMOTES is never for shared deployments.
 const (
 	envAllowSSH          = "OCTOPUS_GIT_ALLOW_SSH"
 	envAllowLocalRemotes = "OCTOPUS_GIT_ALLOW_LOCAL_REMOTES"
@@ -51,8 +48,6 @@ func envTrue(key string) bool {
 	return false
 }
 
-// Feeds GIT_ALLOW_PROTOCOL so git itself refuses other transports, including ones a redirect or
-// submodule reaches.
 func (p remotePolicy) allowedProtocols() []string {
 	protos := []string{"https"}
 	if p.allowSSH {
@@ -64,20 +59,15 @@ func (p remotePolicy) allowedProtocols() []string {
 	return protos
 }
 
-// git's <transport>::<address> remote-helper syntax (ext::sh -c ..., fd::3) can run commands.
 var transportPrefix = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*::`)
 
-// The part before the colon must have no slash, otherwise git reads it as a local path.
 var scpLike = regexp.MustCompile(`^(?:([^@/:\s]+)@)?([^@/:\s]+):(.+)$`)
 
-// Also run before every git call that takes the URL: stored rows are not trusted.
 func ValidateRepoURL(raw string) error {
 	_, err := classifyRepoURL(raw, currentRemotePolicy())
 	return err
 }
 
-// DNS can change after create (rebinding); GIT_ALLOW_PROTOCOL and the per-call syntactic check hold
-// after that.
 func ValidateRepoURLResolved(ctx context.Context, raw string) error {
 	pol := currentRemotePolicy()
 	host, err := classifyRepoURL(raw, pol)
@@ -108,7 +98,6 @@ func ValidateRepoURLResolved(ctx context.Context, raw string) error {
 	return nil
 }
 
-// The resolver's error names sockets and nameserver addresses: log it, never show it to the user.
 func lookupFailed(host string, err error) error {
 	var dnsErr *net.DNSError
 	if errors.As(err, &dnsErr) && dnsErr.IsNotFound {
@@ -280,8 +269,6 @@ func classifySchemeURL(raw string, pol remotePolicy) (string, error) {
 	return host, nil
 }
 
-// Private ranges (10/8, 192.168/16, ...) stay allowed: GitHub Enterprise Server usually lives
-// there.
 func checkRemoteHost(host string, pol remotePolicy) error {
 	h := strings.ToLower(strings.TrimSuffix(host, "."))
 	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
@@ -312,7 +299,6 @@ func checkRemoteIP(ip net.IP, pol remotePolicy) error {
 	return nil
 }
 
-// The image has no ssh client, and a GitHub credential or App token only authenticates HTTPS.
 func NormalizeRepoURL(raw string) string {
 	if currentRemotePolicy().allowSSH {
 		return raw
@@ -331,7 +317,6 @@ func githubSSHToHTTPS(raw string) string {
 	return raw
 }
 
-// Stored rows may predate the credential check and still carry credentials.
 func redactURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil || u.User == nil {

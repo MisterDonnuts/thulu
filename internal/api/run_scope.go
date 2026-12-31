@@ -11,9 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// callerWorkspace and RequireRole don't limit which task a run key acts on; this file does, so a
-// prompt-injected run can't act on other tasks. Board reads stay workspace-wide on purpose.
-
 const errRunTaskScope = "api.scope.errors.run_task_scope"
 
 func (s *Server) confineRunKey(next http.HandlerFunc) http.HandlerFunc {
@@ -25,8 +22,12 @@ func (s *Server) confineRunKey(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// A delegated chat's decisions and merges never reach here: holdForConfirmation holds them for its
-// person (heldDecisionRoutes). Its conversation and upload writes are refused like any run's.
+const assistantAnswerRoute = "/tasks/{id}/questions/{qid}/answer"
+
+func assistantMayDecide(scope auth.RunScope, route string) bool {
+	return scope.IsAssistant() && route == assistantAnswerRoute
+}
+
 func personOnlyWrite(route string) string {
 	switch {
 	case strings.HasPrefix(route, "/tasks/{id}/flags/{flagId}"),
@@ -40,24 +41,35 @@ func personOnlyWrite(route string) string {
 		return "api.scope.errors.run_conversation"
 	case route == "/tasks/{id}/merge", route == "/projects/upload", route == "/projects/{id}/upload":
 		return "api.scope.errors.run_merge"
+	case strings.HasPrefix(route, "/projects/{id}/knowledge"):
+		return "api.scope.errors.run_knowledge_write"
+	case strings.HasPrefix(route, "/learning/"):
+		return "api.scope.errors.run_learning_decision"
 	case heldGithubTool(route) != "":
-		// A delegated chat's merge or deployment review is held by holdForConfirmation before
-		// reaching here; other runs use their own token.
 		return "api.scope.errors.run_github_confirmation"
 	}
 	return ""
 }
 
-// Matches r.Pattern, not the path, so routes added under /tasks/{id} inherit the rule while /tasks
-// and /task-types stay out.
+func runWriteRefusal(r *http.Request, scope auth.RunScope, route string) string {
+	if isReadMethod(r.Method) {
+		return ""
+	}
+	if refusal := personOnlyWrite(route); refusal != "" && !assistantMayDecide(scope, route) {
+		return refusal
+	}
+	if assistantWriteRefused(r, scope) {
+		return "api.scope.errors.run_catalog_scope"
+	}
+	return ""
+}
+
 func (s *Server) runKeyMayProceed(w http.ResponseWriter, r *http.Request, scope auth.RunScope) bool {
 	_, route, _ := strings.Cut(r.Pattern, " ")
 	read := isReadMethod(r.Method)
-	if !read {
-		if refusal := personOnlyWrite(route); refusal != "" {
-			writeErrKey(w, r, http.StatusForbidden, refusal)
-			return false
-		}
+	if refusal := runWriteRefusal(r, scope, route); refusal != "" {
+		writeErrKey(w, r, http.StatusForbidden, refusal)
+		return false
 	}
 	switch {
 	case route == "/tasks/batch-move":
@@ -81,7 +93,7 @@ func (s *Server) runKeyMayProceed(w http.ResponseWriter, r *http.Request, scope 
 		}
 		a, err := s.taskStore.GetAttachment(r.Context(), r.PathValue("attachmentId"))
 		if err != nil || a == nil {
-			return true // the handler answers the 404
+			return true
 		}
 		return s.requireRunTaskAccess(w, r, scope, a.TaskID)
 
@@ -107,7 +119,6 @@ func (s *Server) runKeyMayProceed(w http.ResponseWriter, r *http.Request, scope 
 	return true
 }
 
-// No lookup: "not your chat" and "no such chat" answer alike so a run can't enumerate chat ids.
 func runMayUseOwnChat(w http.ResponseWriter, r *http.Request, scope auth.RunScope, read bool) bool {
 	if scope.ChatID == "" || r.PathValue("id") != scope.ChatID {
 		writeErrKey(w, r, http.StatusForbidden, "api.scope.errors.run_own_chat_only")
@@ -120,16 +131,13 @@ func runMayUseOwnChat(w http.ResponseWriter, r *http.Request, scope auth.RunScop
 	return true
 }
 
-// Evidence environments hold sealed logins and the URL the next batch types them into, so a run
-// that could repoint base_url would collect them. Runs only read Evidence, except the named writers
-// below; their handlers check the exact credential again.
 func (s *Server) runMayWriteEvidence(w http.ResponseWriter, r *http.Request, scope auth.RunScope, route string) bool {
 	switch {
 	case strings.HasPrefix(route, "/evidence/jobs/{batch}/"):
 		if scope.Agent == evidence.RunnerAgentPrefix+r.PathValue("batch") {
 			return true
 		}
-	case route == "/evidence/recording/take":
+	case route == "/evidence/recording/take", route == "/evidence/recording/decide":
 		if scope.ChatID != "" {
 			return true
 		}
@@ -142,8 +150,6 @@ func (s *Server) runMayWriteEvidence(w http.ResponseWriter, r *http.Request, sco
 	return false
 }
 
-// A batch move reaches other people's tasks, so a run needs tasks_move_batch named in its grant (no
-// scope implies it). The handler holds a run to its own task's board (runOwnBoard).
 func (s *Server) runMayMoveBatch(w http.ResponseWriter, r *http.Request, scope auth.RunScope) bool {
 	if !s.runNamesTool(r.Context(), scope, octopusAPIServer, toolTasksMoveBatch) {
 		writeErrKey(w, r, http.StatusForbidden, "api.scope.errors.run_tool_not_named",
@@ -153,8 +159,6 @@ func (s *Server) runMayMoveBatch(w http.ResponseWriter, r *http.Request, scope a
 	return true
 }
 
-// A deploy watch opens release tasks without anyone asking, so a run reaches watches only with the
-// matching deploy_watch_* tool named in its grant, and only through its own task.
 func (s *Server) runMayUseDeployWatches(w http.ResponseWriter, r *http.Request, scope auth.RunScope) bool {
 	tool := toolDeployWatchList
 	switch r.Method {
@@ -185,8 +189,6 @@ func (s *Server) runOwnBoard(ctx context.Context, scope auth.RunScope) string {
 	return own.BoardID
 }
 
-// The octopus-api tools a run must be granted by name for the daemon to let its key through:
-// granting a scope never reaches them.
 const (
 	octopusAPIServer     = "octopus-api"
 	toolTasksMoveBatch   = "tasks_move_batch"
@@ -206,8 +208,6 @@ func isReadMethod(method string) bool {
 	return method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
 }
 
-// A task invisible to the caller passes through so the handler's 404 never reveals another tenant's
-// task exists.
 func (s *Server) requireRunTaskAccess(w http.ResponseWriter, r *http.Request, scope auth.RunScope, taskID string) bool {
 	if s.taskStore == nil || taskID == "" {
 		return true
@@ -226,8 +226,6 @@ func (s *Server) requireRunTaskAccess(w http.ResponseWriter, r *http.Request, sc
 	return false
 }
 
-// A run moves only its own agent's session on its own task, and reads its sandbox's. A delegated
-// chat reads any agent's session on a task of its workspace; it writes none.
 func (s *Server) requireRunOwnSession(w http.ResponseWriter, r *http.Request, scope auth.RunScope, read bool) bool {
 	id := r.PathValue("id")
 	agent := r.URL.Query().Get("agent")
@@ -255,8 +253,6 @@ func (s *Server) runAnswersFor(ctx context.Context, scope auth.RunScope, target 
 		return false
 	}
 	if scope.Delegated() {
-		// Workspace checked here too: runMayReadRun reaches this without a workspace check of its
-		// own.
 		return target.WorkspaceID != "" && target.WorkspaceID == auth.APIKeyWorkspace(ctx)
 	}
 	if scope.TaskID == "" {

@@ -38,7 +38,7 @@
   "name_required": "Give it a name.",
   "name_taken": "This project already has a collection called {name}. Pick another name.",
   "when_heading": "When it runs",
-  "when_hint": "click an option to change it",
+  "when_hint": "Click an option to change it.",
   "before": "Before: {value}",
   "sentence": {
     "deploy": "Runs {when} on {where}. If it fails, it {fail}.",

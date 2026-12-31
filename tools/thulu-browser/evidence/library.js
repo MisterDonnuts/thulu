@@ -21,8 +21,6 @@ function resolveStrings(node, visit, key = "") {
   return node;
 }
 
-// Only selector-holding fields from schema.js resolve @names; add new selector fields here. An @ in
-// a label or value is text.
 const TARGET_FIELDS = new Set(["target", "redact", "wait_for", "include", "exclude"]);
 
 function resolveTarget(value, key, targets, where, problems) {
@@ -69,7 +67,8 @@ function expandFlow(step, library, outerParams, trail, where, problems) {
   for (const p of flow.params || []) {
     if (!Object.hasOwn(given, p)) problems.push(t("errors.compile_missing_param", { where, flow: step.flow, param: p }));
   }
-  return compileList(flow.steps, library, given, trail, problems);
+  const body = compileList(flow.steps, library, given, trail, problems);
+  return flow.start ? [{ kind: "precondition", flow: step.flow, path: flow.start }, ...body] : body;
 }
 
 export function compileSteps(steps, library) {

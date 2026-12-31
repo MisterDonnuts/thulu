@@ -35,8 +35,6 @@
     "storage": "{used} de {limit}"
   },
   "cap": {
-    "none": "Sin horas extra: cuando se acaban las incluidas, las corridas nuevas esperan al mes siguiente.",
-    "now": "Hasta {cap} de horas extra por mes ({hours} h a $0,05).",
     "out_of_range": "Poné un monto en dólares entre 0 y {max}."
   }
 }

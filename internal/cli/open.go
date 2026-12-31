@@ -29,8 +29,6 @@ func Open(root string) error {
 	return nil
 }
 
-// Only http(s) reaches the opener: anything else could be read as an option or open something other
-// than a page.
 func openBrowser(url string) error {
 	if u, err := neturl.Parse(url); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		return apperr.Invalid("cli.errors.not_dashboard_url", "url", url)

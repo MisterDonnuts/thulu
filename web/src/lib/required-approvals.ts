@@ -1,5 +1,15 @@
 import { t } from "../i18n";
-import { esc } from "./ui";
+import {
+  buttonHTML,
+  cardClasses,
+  checkGroupHTML,
+  checkHTML,
+  fieldHTML,
+  formSectionHTML,
+  inputHTML,
+  noteHTML,
+  selectHTML,
+} from "./ui";
 
 export interface RequiredApproval {
   key: string;
@@ -46,7 +56,6 @@ export function onChangesOf(st: StageApprovals): OnChangesRequested {
   return (ON_CHANGES as readonly string[]).includes(v) ? (v as OnChangesRequested) : "resume";
 }
 
-// Keys must be unique slugs: the daemon matches approval instances to definitions by key.
 export function normalizeRequiredApprovals(rows: RequiredApproval[]): {
   rows: RequiredApproval[];
   problem: string | null;
@@ -87,8 +96,6 @@ export function approvalsSummary(st: StageApprovals): string {
   return t("lib.required_approvals.summary", { count: (st.required_approvals ?? []).length });
 }
 
-// Type ids the board no longer has stay listed, so saving does not silently widen the rule to every
-// task.
 export function approvalRowHTML(r: RequiredApproval, types: Named[]): string {
   const picked = new Set(r.task_types ?? []);
   const known = new Set(types.map((tt) => tt.id));
@@ -96,37 +103,59 @@ export function approvalRowHTML(r: RequiredApproval, types: Named[]): string {
     ...types,
     ...[...picked].filter((id) => !known.has(id)).map((id) => ({ id, label: id })),
   ];
-  const typeBoxes = all
-    .map(
-      (tt) => `<label class="st-flag">
-          <input type="checkbox" data-ra-type="${esc(tt.id)}"${picked.has(tt.id) ? " checked" : ""} />
-          ${esc(tt.label)}
-        </label>`,
-    )
-    .join("");
-  return `<div class="ra-row" data-ra-row>
+  const typeBoxes = all.map((tt) => ({
+    label: tt.label,
+    checked: picked.has(tt.id),
+    inputAttrs: { "data-ra-type": tt.id },
+  }));
+  return `<div class="${cardClasses({ cls: "ra-row" })}" data-ra-row>
       <div class="ra-row-main">
-        <input type="text" class="ra-label" data-ra="label" value="${esc(r.label)}"
-               placeholder="${esc(t("lib.required_approvals.label_placeholder"))}" />
-        <input type="text" class="ra-key" data-ra="key" value="${esc(r.key)}"
-               placeholder="${esc(t("lib.required_approvals.key_placeholder"))}"
-               title="${esc(t("lib.required_approvals.key_title"))}" />
-        <label class="st-flag" title="${esc(t("lib.required_approvals.reset_title"))}">
-          <input type="checkbox" data-ra="reset"${r.reset_on_change !== false ? " checked" : ""} />
-          ${esc(t("lib.required_approvals.reset"))}
-        </label>
-        <label class="st-flag" title="${esc(t("lib.required_approvals.checks_title"))}">
-          <input type="checkbox" data-ra="checks"${r.required_checks ? " checked" : ""} />
-          ${esc(t("lib.required_approvals.checks"))}
-        </label>
-        <span class="st-spacer"></span>
-        <button type="button" class="btn btn-ghost btn-sm" data-ra-remove>${esc(t("common.buttons.remove"))}</button>
+        ${inputHTML({
+          cls: "ra-label",
+          attrs: {
+            "data-ra": "label",
+            value: r.label,
+            placeholder: t("lib.required_approvals.label_placeholder"),
+            "aria-label": t("lib.required_approvals.label_name"),
+          },
+        })}
+        ${inputHTML({
+          mono: true,
+          cls: "ra-key",
+          attrs: {
+            "data-ra": "key",
+            value: r.key,
+            placeholder: t("lib.required_approvals.key_placeholder"),
+            title: t("lib.required_approvals.key_title"),
+            "aria-label": t("lib.required_approvals.key_name"),
+          },
+        })}
+        ${buttonHTML({ label: t("common.buttons.remove"), variant: "ghost", size: "sm", attrs: { "data-ra-remove": true } })}
       </div>
+      ${checkHTML({
+        label: t("lib.required_approvals.reset"),
+        checked: r.reset_on_change !== false,
+        inputAttrs: { "data-ra": "reset" },
+        attrs: { title: t("lib.required_approvals.reset_title") },
+      })}
+      ${checkHTML({
+        label: t("lib.required_approvals.checks"),
+        checked: !!r.required_checks,
+        inputAttrs: { "data-ra": "checks" },
+        attrs: { title: t("lib.required_approvals.checks_title") },
+      })}
       ${
         all.length
-          ? `<div class="ra-types" title="${esc(t("lib.required_approvals.types_title"))}">
-              <span class="ra-types-k">${esc(t("lib.required_approvals.types"))}</span>${typeBoxes}
-            </div>`
+          ? formSectionHTML({
+              group: true,
+              legend: t("lib.required_approvals.types"),
+              bodyHTML: checkGroupHTML({
+                layout: "grid",
+                label: t("lib.required_approvals.types"),
+                items: typeBoxes,
+              }),
+              attrs: { title: t("lib.required_approvals.types_title") },
+            })
           : ""
       }
     </div>`;
@@ -146,33 +175,41 @@ export function approvalsEditorHTML(
 ): string {
   const rows = (st.required_approvals ?? []).map((r) => approvalRowHTML(r, types)).join("");
   const mode = onChangesOf(st);
-  const modeOpts = ON_CHANGES.map(
-    (m) =>
-      `<option value="${m}"${m === mode ? " selected" : ""}>${esc(t(ON_CHANGES_KEY[m]))}</option>`,
-  ).join("");
-  const target = st.changes_kick_back_to ?? "";
-  const targetOpts =
-    `<option value="">—</option>` +
-    earlier
-      .map(
-        (s) =>
-          `<option value="${esc(s.id)}"${s.id === target ? " selected" : ""}>${esc(s.label)}</option>`,
-      )
-      .join("");
-  return `<p class="ra-intro">${esc(t("lib.required_approvals.intro"))}</p>
+  return `${noteHTML({ text: t("lib.required_approvals.intro") })}
     <div class="ra-rows" data-ra-rows>${rows}</div>
-    <button type="button" class="btn btn-ghost btn-sm" data-ra-add aria-describedby="ra-add-lock"${addLock ? " disabled" : ""}>${esc(t("lib.required_approvals.add"))}</button>
-    <p class="field-help" id="ra-add-lock" data-ra-add-lock${addLock ? "" : " hidden"}>${esc(addLock)}</p>
-    <div class="ra-changes">
-      <label class="st-flag" title="${esc(t("lib.required_approvals.on_changes_title"))}">
-        ${esc(t("lib.required_approvals.on_changes_label"))}
-        <select data-ra="on_changes">${modeOpts}</select>
-      </label>
-      <label class="st-flag" data-ra-kick${mode === "kick_back" ? "" : " hidden"}>
-        ${esc(t("lib.required_approvals.kick_back_to"))}
-        <select data-ra="kick_back_to">${targetOpts}</select>
-      </label>
-    </div>`;
+    <div class="ra-add">${buttonHTML({
+      label: t("lib.required_approvals.add"),
+      size: "sm",
+      disabled: addLock !== "",
+      attrs: { "data-ra-add": true, "aria-describedby": "ra-add-lock" },
+    })}</div>
+    ${noteHTML({ id: "ra-add-lock", text: addLock, attrs: { "data-ra-add-lock": true, hidden: !addLock } })}
+    ${fieldHTML({
+      label: t("lib.required_approvals.on_changes_label"),
+      for: "ra-on-changes",
+      control: selectHTML({
+        value: mode,
+        options: ON_CHANGES.map((m) => ({ value: m, label: t(ON_CHANGES_KEY[m]) })),
+        attrs: {
+          id: "ra-on-changes",
+          "data-ra": "on_changes",
+          title: t("lib.required_approvals.on_changes_title"),
+        },
+      }),
+    })}
+    ${fieldHTML({
+      label: t("lib.required_approvals.kick_back_to"),
+      for: "ra-kick-back-to",
+      control: selectHTML({
+        value: st.changes_kick_back_to ?? "",
+        options: [
+          { value: "", label: "—" },
+          ...earlier.map((s) => ({ value: s.id, label: s.label })),
+        ],
+        attrs: { id: "ra-kick-back-to", "data-ra": "kick_back_to" },
+      }),
+      attrs: { "data-ra-kick": true, hidden: mode !== "kick_back" },
+    })}`;
 }
 
 export function readApprovalsEditor(root: ParentNode): {

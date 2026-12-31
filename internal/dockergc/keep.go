@@ -15,19 +15,14 @@ const (
 	EnvRollbackUntil    = "OCTOPUS_ROLLBACK_UNTIL"
 	EnvRollbackDays     = "OCTOPUS_ROLLBACK_IMAGE_DAYS"
 	DefaultRollbackDays = 7
-	// Written by `thulu apply` in deploy/.env. EnvRollbackImage is still honored for installs updated
-	// by an older CLI.
-	EnvKeptImages = "OCTOPUS_KEPT_IMAGES"
+	EnvKeptImages       = "OCTOPUS_KEPT_IMAGES"
 
 	envDaemonImage  = "OCTOPUS_IMAGE"
 	envVersion      = "OCTOPUS_VERSION"
 	envSandboxImage = "OCTOPUS_SANDBOX_IMAGE"
-	// Same value as browserrun.EnvImage.
 	envBrowserImage = "OCTOPUS_BROWSER_IMAGE"
 )
 
-// Must match deploy/docker-compose.yml's default when OCTOPUS_IMAGE is unset.
-//
 //i18n:ignore image reference, not a message
 const composeDefaultDaemon = "octopus:latest"
 
@@ -73,8 +68,6 @@ func MCPImage(server string) string {
 	return mcpImagePrefix + strings.TrimPrefix(server, "thulu-")
 }
 
-// The compose files read this key (OCTOPUS_MCP_GITHUB_IMAGE) and fall back to
-// <registry>/<MCPImage>:<version> when unset.
 func MCPImageEnv(server string) string {
 	return strings.ToUpper(strings.ReplaceAll(MCPImage(server), "-", "_")) + "_IMAGE"
 }
@@ -114,7 +107,6 @@ func RollbackDays(getenv func(string) string) int {
 	return n
 }
 
-// Must match initwizard.ImageTag and the release workflow's tags.
 func imageTag(version string) string {
 	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
 	if version == "" || version == "dev" {

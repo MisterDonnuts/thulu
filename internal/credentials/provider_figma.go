@@ -13,8 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/secretbox"
 )
 
-// Figma's /v1/me reports no scopes and no expiry, so capabilities stay nil (unrestricted, like a
-// fine-grained GitHub PAT).
 type figmaProvider struct{}
 
 var figmaAPI = "https://api.figma.com"
@@ -64,8 +62,6 @@ func (p *figmaProvider) Introspect(ctx context.Context, _ string, payload map[st
 
 	out := Introspection{Hint: secretbox.Mask(token)}
 	if resp.StatusCode != http.StatusOK {
-		// Figma returns 403 for both revoked tokens and tokens without current_user:read; its
-		// message says which.
 		out.State = StateInvalid
 		out.Err = figmaErrorMessage(body, resp.StatusCode)
 		return out, nil
@@ -86,7 +82,6 @@ func (p *figmaProvider) Introspect(ctx context.Context, _ string, payload map[st
 	return out, nil
 }
 
-// Figma uses two error shapes: {"status":403,"err":"..."} and {"message":"..."}.
 func figmaErrorMessage(body []byte, status int) string {
 	var errResp struct {
 		Err     string `json:"err"`

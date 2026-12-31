@@ -15,7 +15,6 @@ import (
 
 const accessRequestTTL = time.Hour
 
-// Distinguishes this token from other envelopes signed with the same secret (the OIDC state).
 const accessRequestPurpose = "access_request"
 
 func accessRequestMigrations() []migrate.Migration {
@@ -98,8 +97,6 @@ type accessRequestBody struct {
 	Token string `json:"token"`
 }
 
-// Public: the requester has no session, so the token the OIDC callback signed for the verified
-// email is the credential. Without it anyone could fill the operator's list with arbitrary emails.
 func (h *Handler) handleAccessRequest(w http.ResponseWriter, r *http.Request) {
 	var req accessRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

@@ -3,6 +3,5 @@ description: How to record a case from the Evidence library in a recording chat 
 type: knowledge
 enforcement: on_demand
 requires: []
-# Bump on every change: the daemon syncs this skill at boot only when the version increases.
-version: 10
+version: 12
 mcp: thulu-browser

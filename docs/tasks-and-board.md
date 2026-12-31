@@ -266,6 +266,7 @@ interface Task {
   stage: Stage;
   stage_assignments: Record<Stage, string>;  // stage → agent_type
   branch_name: string;            // e.g. "task-abc1234"
+  base_branches: Record<string, string>;     // project_id → branch it starts from, when not the default
   worktree_paths: Record<string, string>;    // project_id → host path
   pr_urls: Record<string, string>;           // project_id → PR URL
   current_run_id: string;
@@ -370,6 +371,8 @@ The values are names of agent types in the task's workspace. Stages not in the m
 ## Multi-project tasks
 
 A task can span multiple projects (e.g. a change that touches a frontend and a backend repo). The dispatcher creates one worktree per project on the task branch `task-<id>`. Agents get all worktrees mounted under `/workspace/projects/<sanitized-name>/`.
+
+Each project can start from a branch of its own: see [A base branch per task](projects.md#a-base-branch-per-task).
 
 Entering an `open_pr` stage opens one PR per project. The daemon does not open a PR at the end of a run: besides `open_pr`, a PR opens with Force PR or when the agent calls thulu-github `pr_create`, which links it to the task.
 

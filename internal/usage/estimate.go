@@ -94,8 +94,6 @@ func (s *Store) unpricedSessions(ctx context.Context) ([]unpriced, error) {
 	return todo, rows.Err()
 }
 
-// The conditional UPDATE stops two daemons starting at once from adding the same cost to the bucket
-// twice.
 func (s *Store) applyEstimate(ctx context.Context, u unpriced, cost float64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -120,7 +118,6 @@ func (s *Store) applyEstimate(ctx context.Context, u unpriced, cost float64) err
 	return tx.Commit()
 }
 
-// Key must match upsertDailyRollup's. A missing bucket is left alone, not created with one session.
 func addRollupCost(ctx context.Context, tx *sql.Tx, u unpriced, cost float64) error {
 	_, err := tx.ExecContext(ctx, dbpkg.Rebind(`UPDATE usage_daily
 		SET cost_usd = cost_usd + ?, estimated_cost_usd = estimated_cost_usd + ?

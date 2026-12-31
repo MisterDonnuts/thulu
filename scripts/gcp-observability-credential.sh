@@ -1,15 +1,8 @@
 #!/usr/bin/env bash
-# The role is the only boundary: thulu-cloud uses the cloud-platform scope, so every permission
-# granted here must be a read.
 set -euo pipefail
 
 # BEGIN i18n: written by `go test ./internal/i18n/shell -update` from
 # internal/i18n/shell/locales. Edit the catalog, then regenerate.
-#
-# msg KEY [NAME VALUE]... prints a message in the reader's language;
-# msg_en prints it in English, for logs and for text kept outside Thulu.
-# A count chooses between a message's plural forms.
-# The language is OCTOPUS_LOCALE, else the terminal's (LC_ALL, LC_MESSAGES, LANG).
 _i18n_locale() {
   for _i18n_v in "${OCTOPUS_LOCALE:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
     case $_i18n_v in
@@ -229,7 +222,6 @@ ROLE_REF="projects/${PROJECT}/roles/${ROLE_ID}"
 echo "==> $(msg cloud_credentials.gcp.project project "$PROJECT")"
 echo "==> $(msg cloud_credentials.gcp.service_account email "$SA_EMAIL")"
 
-# CORE_PERMS must match what internal/credentials/catalog.go declares for thulu-cloud's tools.
 CORE_PERMS=(
   monitoring.timeSeries.list
   logging.logEntries.list
@@ -253,8 +245,6 @@ else
 fi
 PERM_CSV="$(IFS=,; echo "${PERMS[*]}")"
 
-# cloudresourcemanager is required: capability discovery calls testIamPermissions on it, and an
-# undiscovered key is treated as capable of everything.
 if [ "$ENABLE_APIS" = 1 ]; then
   APIS=(cloudresourcemanager.googleapis.com iam.googleapis.com monitoring.googleapis.com)
   if [ "$METRICS_ONLY" != 1 ]; then
@@ -292,8 +282,6 @@ gcloud projects add-iam-policy-binding "$PROJECT" \
   --member="serviceAccount:${SA_EMAIL}" --role="$ROLE_REF" \
   --condition=None --quiet >/dev/null
 
-# gcloud writes the key straight to the file so it never reaches a shell variable, ps or history;
-# umask 077 closes the creation window.
 mkdir -p "$(dirname "$KEYFILE")"
 ( umask 077; gcloud iam service-accounts keys create "$KEYFILE" \
     --iam-account="$SA_EMAIL" --project="$PROJECT" --quiet )

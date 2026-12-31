@@ -1,5 +1,3 @@
-// One CDP screencast per page, shared by the take's camera and live viewers: Chromium allows one
-// per page and a second start replaces the first's callback. The last unsubscribe stops it.
 
 const hubs = new WeakMap();
 let running = 0;
@@ -27,12 +25,6 @@ class ScreencastHub {
     return this.#latest;
   }
 
-  /**
-   * @param {{ quality?: number, maxWidth?: number | null, onFrame: (f: { data: Buffer, timestamp: number,
-   *   viewportWidth?: number, viewportHeight?: number }) => void }} sub
-   *   maxWidth null = the viewport's width
-   * @returns {Promise<() => Promise<void>>} unsubscribe
-   */
   async subscribe(sub) {
     const entry = { quality: sub.quality ?? 80, maxWidth: sub.maxWidth ?? null, onFrame: sub.onFrame };
     this.#subs.add(entry);
@@ -64,7 +56,6 @@ class ScreencastHub {
     return { quality, size: { width: Math.round(vp.width * scale), height: Math.round(vp.height * scale) } };
   }
 
-  // Serialized: two subscribes racing must not start two screencasts.
   #reconcile() {
     const run = this.#queue.then(() => this.#apply());
     this.#queue = run.catch(() => {});

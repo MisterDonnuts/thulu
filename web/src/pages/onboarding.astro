@@ -7,25 +7,15 @@ import Panel from "../components/Panel.astro";
 import { SLOT, t, tParts } from "../i18n";
 
 const subParts = tParts("onboarding.subtitle", { cmd: SLOT });
-// The template needs an explicit {" "} after the bold title: JSX drops the line break between
-// two expressions.
 const devParts = tParts("onboarding.devmode_body", { host: SLOT, cmd: SLOT });
 // i18n-ignore a shell command and an address, not messages
 const CODE: Record<string, string> = { cmd: "thulu init", host: "127.0.0.1" };
 ---
 
 <Layout title={t("onboarding.title")}>
-  {
-    /* 960px, the settings width: a column of prose rows stretched across
-      1280 makes each item's text drift away from its own mark. */
-  }
   <main class="page" style="--page-max: 960px">
     <PageHead title={t("onboarding.title")}>
       <Fragment slot="sub">
-        {
-          /* A hosted install's people never ran the wizard: the script
-            swaps in the workspace subtitle when the status says so. */
-        }
         <span id="setup-sub-install"
           >{subParts.map((p, i) => (i % 2 ? <code>{CODE[p]}</code> : p))}</span
         >

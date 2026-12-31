@@ -24,10 +24,8 @@ import (
 const runKey = "oct_run_key_that_must_never_be_stored"
 
 type daemonFake struct {
-	repo, wt string
-	r        *Runner
-	// Holds every /git/ call until a heartbeat arrives, so a call made without the lease shows up
-	// in gitWithoutBeat instead of depending on how fast the machine is.
+	repo, wt   string
+	r          *Runner
 	awaitBeat  bool
 	failPacks  atomic.Bool
 	failPushes atomic.Bool
@@ -133,7 +131,6 @@ func (d *daemonFake) beatArrives() bool {
 	return false
 }
 
-// wantsObjects tells a fetch from a ref listing, which protocol v2 also posts to git-upload-pack.
 func wantsObjects(t *testing.T, r *http.Request) bool {
 	if !strings.HasSuffix(r.URL.Path, "/git-upload-pack") {
 		return false

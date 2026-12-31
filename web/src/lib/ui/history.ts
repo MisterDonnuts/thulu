@@ -1,5 +1,3 @@
-// Keep historyViewHTML() in sync with HistoryView.astro and styles/primitives/history.css.
-
 import { buttonHTML, type ButtonOptions } from "./button";
 import { backButtonOptions, bindItemList } from "./catalog";
 import { codeBlockHTML } from "./code";
@@ -90,7 +88,6 @@ export function historyRowHTML(o: HistoryRowOptions, index: number): string {
   })}</li>`;
 }
 
-// Relies on the daemon sending revisions newest first; no sorting here.
 export function historyRowsHTML(rows: HistoryRowOptions[]): string {
   return rows.map((r, i) => historyRowHTML(r, i)).join("");
 }

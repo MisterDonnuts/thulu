@@ -52,14 +52,14 @@ func TestProbeReportsInstalledAndSignedInEngines(t *testing.T) {
 		{
 			name:   "signed in",
 			status: `{"loggedIn":true,"authMethod":"claude.ai","email":"ada@example.com","orgName":"Ada"}`,
-			want: runner.EngineState{Engine: engine.DefaultName, Installed: true, Version: "2.1.7 (Claude Code)",
+			want: runner.EngineState{Engine: engine.DefaultName, Installed: true, CanUpdate: true, Version: "2.1.7 (Claude Code)",
 				LoggedIn: true, Email: "ada@example.com", Org: "Ada", Method: "claude.ai"},
 		},
 		{
 			name:   "signed out exits 1",
 			status: `{"loggedIn":false,"authMethod":"none"}`,
 			code:   1,
-			want:   runner.EngineState{Engine: engine.DefaultName, Installed: true, Version: "2.1.7 (Claude Code)", Method: "none"},
+			want:   runner.EngineState{Engine: engine.DefaultName, Installed: true, CanUpdate: true, Version: "2.1.7 (Claude Code)", Method: "none"},
 		},
 	}
 	for _, tc := range cases {

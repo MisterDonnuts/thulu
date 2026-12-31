@@ -26,8 +26,6 @@ else
   msg agent.prompts.auditor_generic > "$AUD_MERGED"
 fi
 
-# The auditor reads the run only through the API brief, so nothing left on disk can pose as the
-# verdict. --retry-connrefused: a new pod is refused until its NetworkPolicy is programmed.
 _aud_brief() {
   local -a auth_hdr=()
   [ -n "${OCTOPUS_API_KEY:-}" ] && auth_hdr=(-H "X-API-Key: ${OCTOPUS_API_KEY}")
@@ -69,7 +67,6 @@ printf '\n---\n\n%s\n' "$(msg agent.prompts.auditor_context agent "${AUDITED_AGE
 
 chmod 644 "$AUD_MERGED" 2>/dev/null || true
 
-# The daemon reads .thulu-auditor-prompt.md for the auditor_prompt timeline event; keep the name.
 cp "$AUD_MERGED" "$OUTPUT_DIR/.thulu-auditor-prompt.md" 2>/dev/null || true
 
 AUD_ENGINE="${AUDITOR_ENGINE:-${ENGINE:-claude-code}}"
@@ -80,7 +77,6 @@ msg_en agent.log.auditor_settings engine "$AUD_ENGINE" model "${AUD_MODEL:-$(msg
   skills "_base, quality-review${AUDITOR_SKILLS:+, $AUDITOR_SKILLS}"
 echo ""
 
-# When not root (Kubernetes runAsNonRoot), run in place: gosu fails with "operation not permitted".
 _AUD_HOME="${HOME:-/home/node}"
 _AUD_RUN=(env ENGINE="$AUD_ENGINE" MODEL="$AUD_MODEL" MAX_TURNS="$AUD_TURNS" EFFORT=
   MCP_CONFIG_ARGS= SESSION_ID= STEER_ENABLED=0 SESSION_STATE_DIR= CONVERSATION_FILE=

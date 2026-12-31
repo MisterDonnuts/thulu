@@ -21,14 +21,10 @@ export interface MCPEntry {
 
 const SCOPE_WORDS = ["read", "write", "admin"];
 
-// Off-ladder groups a server takes as one word inside a grant: octopus-api@write+boards+decisions
-// is write plus both groups whole, including tools added later. Other off-ladder scopes are granted
-// tool by tool. tools/octopus-api/server.js expands these words; change both together.
-const GROUP_WORDS: Record<string, string[]> = { "octopus-api": ["boards", "decisions"] };
+const GROUP_WORDS: Record<string, string[]> = {
+  "octopus-api": ["boards", "decisions", "assistant", "catalog"],
+};
 
-// Tools are "+"-separated because the stage is persisted as a comma-delimited
-// `thulu.mcp.default.<stage>` label; commas are still parsed for hand-edited compose files. Keep
-// the scope keyword: octopus-api grants read when none is present.
 export function parseMCPEntry(entry: string): MCPEntry {
   const atIdx = entry.indexOf("@");
   if (atIdx === -1) return { server: entry, scope: null, tools: null };
@@ -74,8 +70,6 @@ export function isBareEntry(e: MCPEntry | undefined): boolean {
   return Boolean(e && !e.scope && !(e.tools && e.tools.length > 0));
 }
 
-// Prefer a scope keyword over listing tools: a listed stage is frozen and never gets tools added to
-// the server later.
 export function entryForSelection(
   def: ToolDef | undefined,
   server: string,
@@ -91,8 +85,6 @@ export function entryForSelection(
     }
     return { server, scope: loadedScope, tools: selected };
   }
-  // A candidate wins only if it covers strictly more: with no "admin" tools, admin equals write,
-  // and emitting @admin would grant a wider word than ticked.
   let best: { scope: string | null; extras: string[]; size: number } = {
     scope: null,
     extras: selected,
@@ -168,8 +160,6 @@ export function grantedTools(def: ToolDef, entry: MCPEntry | undefined): Set<str
   if (!namesOnly) {
     const scope = entry.scope ?? def.default_scope ?? null;
     for (const tool of def.tools ?? []) {
-      // A descriptor with no scopes is one whole-server grant; scopeGrants(null, …) would tick
-      // nothing and Save would drop the server.
       const granted = scope === null ? !tool.scope : scopeGrants(scope, tool.scope);
       if (granted) out.add(tool.name);
     }

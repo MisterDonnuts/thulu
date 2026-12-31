@@ -42,6 +42,8 @@ them instead of relying on the section.
 | `status` | text | `pending` (default), `pass`, `fail`, `blocked`, `skipped`; `waived` (a person skipped it with a reason, `POST /tasks/{id}/test-cases/waive`) and `queued` (a person gave the agent access and Testing runs it again) are set only by those actions, never by a status edit |
 | `covered` | bool | someone exercised it (a run exists, or QA ticked it by hand) |
 | `position` | int | order within the task; new cases go last |
+| `library_case_id` | text | `''` or the Evidence library case this one comes from; the API takes its key (`EV-12`) or id and refuses a case outside the task's projects |
+| `reuse` | text | `library` (run the library case as it is), `extend` (this task changes it), `new` (searched, nothing fits), `''` (nobody looked); `library` and `extend` need `library_case_id`, `new` refuses one |
 | `created_by`, `updated_by` | text | author, derived from the credential like comments |
 | `created_at`, `updated_at` | timestamptz | |
 
@@ -62,6 +64,7 @@ them instead of relying on the section.
 | `comment_id` | text | `''` or a comment of the same task |
 | `report_id` | text | `''` or a report of the same task: the evidence report |
 | `capture_attachment_ids` | jsonb | array of attachment ids of the same task |
+| `evidence_run_id` | text | `''` or the Evidence run that replayed the case from the library |
 | `author` | text | |
 | `ran_at` | timestamptz | |
 
@@ -144,6 +147,31 @@ MCP tools in `octopus-api`:
 | `task_test_case_delete` | write | remove a case |
 | `task_test_case_run` | write | record a run with its evidence ids |
 | `task_add_report` | write | file a markdown report in the Reports tab; its id is the run's `report_id` |
+| `library_search` | read | search the test library of the task's projects by words, feature or page path |
+| `library_case_get` | read | one library case by key, with its recorded steps and last runs |
+
+### Library first
+
+Test design searches the library before writing a case and says where each
+case comes from with `reuse`. `POST /tasks/{id}/test-cases` answers each case
+written without `reuse` with `library_matches`: the library cases whose title
+and steps share at least half their words with it (Dice coefficient, accents
+folded, words of 4 letters or more), at most 3.
+
+When a tester agent's stage starts and the task has cases with
+`reuse: library` that do not pass yet, the dispatcher holds the launch and
+queues a batch (trigger `library`) of those library cases on the first
+project's Sandbox at the task's branch. When it closes, each pass or fail
+becomes a run of the task case (`evidence_run_id`, author `octopus`); a
+blocked, errored or canceled run records nothing. If every case of the task
+then passes, the task moves on as if the tester had finished; otherwise the
+tester starts and its brief lists the replayed cases ("Already replayed from
+the test library"). Without a Sandbox, a branch or a library case the
+Sandbox runs, the tester starts as before and runs them itself.
+
+A case with `reuse: library` never becomes a candidate (the library already
+has it). One with `reuse: extend` becomes a candidate that proposes merging
+into its library case (reason `extends_library`).
 
 The task brief (`GET /tasks/{id}/brief`) lists the cases with key, title,
 expected and status, so every stage sees them. The `octopus-test-cases` system

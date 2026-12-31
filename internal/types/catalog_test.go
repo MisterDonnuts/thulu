@@ -83,8 +83,6 @@ func TestCatalog_PicksUpAnEditedCompose(t *testing.T) {
 		t.Fatalf("unexpected first read: %+v", first)
 	}
 
-	// mtime resolution can be coarse; the sleep makes the edit visible to the catalog's change
-	// check.
 	time.Sleep(10 * time.Millisecond)
 	writeAgent(t, root, "alpha", "refinement,in_progress,review")
 

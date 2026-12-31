@@ -28,7 +28,6 @@ engine_session_compose() {
   cat "$message"
 }
 
-# No jq: the agent image does not ship it. Lines with octopus_injected are steer-driver.js echoes.
 engine_session_guard() {
   local failed="$1" marker="$2" line got=0
   local -a held=()
@@ -54,7 +53,6 @@ engine_session_guard() {
   cat
 }
 
-# Subshell so errexit and pipefail, which engine-run.sh sets, cannot cut the fallback short.
 engine_session_run() (
   set +e +o pipefail
   failed_fn="$1" restore_fn="$2" resume_fn="$3" fresh_fn="$4"
@@ -63,8 +61,6 @@ engine_session_run() (
   message="$work/message"
   cat >"$message"
 
-  # A resume whose snapshot was lost (ResumeStage) has RESUME_MESSAGE and RESUME_BASE_PROMPT but no
-  # SESSION_ID; it is rebuilt from the transcript.
   if [ -z "${SESSION_ID:-}" ] && { [ -z "${RESUME_MESSAGE:-}" ] || [ -z "${RESUME_BASE_PROMPT:-}" ]; }; then
     engine_session_emit fresh
     "$fresh_fn" <"$message"

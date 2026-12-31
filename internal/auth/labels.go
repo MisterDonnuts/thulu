@@ -14,7 +14,6 @@ var roleKeys = map[Role]string{
 	RoleViewer:    "auth.roles.viewer",
 }
 
-// Order matches the resource list in web/src/lib/api-keys.ts; change both together.
 var permissionGroups = []struct {
 	resource, key string
 }{

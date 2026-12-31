@@ -69,6 +69,9 @@ describe("sameOriginPath", () => {
   it.each([
     "//evil.example.com",
     "/\\evil.example.com",
+    "/.//evil.example.com",
+    "/tasks/..//evil.example.com",
+    "https://thulu.example.com//evil.example.com",
     "https://evil.example.com/",
     "javascript:alert(1)",
   ])("falls back for %j", (u) => {

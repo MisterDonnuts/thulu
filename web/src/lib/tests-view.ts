@@ -14,21 +14,41 @@ import {
 import type { TaskLibraryLink } from "./tests-api";
 import { routeURL } from "./tests/router";
 import {
-  attrsHTML,
   buttonHTML,
   calloutHTML,
+  checkGroupHTML,
+  checkResultsHTML,
   disclosureHTML,
   emptyStateHTML,
   esc,
+  factsHTML,
   fieldHTML,
-  icoSvg,
+  formErrorHTML,
+  glyphHTML,
+  groupHeadHTML,
+  inputHTML,
+  listRowHTML,
+  listRowsHTML,
+  logHTML,
   mdHTML,
   menuHTML,
+  metaLineHTML,
+  noteHTML,
+  outcomeMarkHTML,
+  outcomeStripHTML,
+  panelHTML,
+  progressBarHTML,
+  rowGroupBoxedHTML,
   sectionHeadHTML,
+  selectHTML,
   skeletonHTML,
-  tagClasses,
+  tagHTML,
+  textareaHTML,
   type MenuEntry,
   type MenuItem,
+  type ProgressTone,
+  type ResultTone,
+  type TagTone,
 } from "./ui";
 
 export interface TvAttachment {
@@ -49,11 +69,25 @@ export function barSegments(
   })).filter((s) => s.pct > 0);
 }
 
+const BAR_TONE: Record<(typeof BAR_GROUPS)[number], ProgressTone> = {
+  pass: "ok",
+  fail: "danger",
+  blocked: "warn",
+  queued: "accent",
+  waived: "muted",
+};
+
 function barHTML(cases: readonly TestCase[]): string {
-  const segs = barSegments(cases)
-    .map((s) => `<i class="tv-bar-${s.group}" style="width:${+s.pct.toFixed(3)}%"></i>`)
-    .join("");
-  return cases.length ? `<div class="tv-bar" aria-hidden="true">${segs}</div>` : "";
+  if (!cases.length) return "";
+  const count = (g: string) => cases.filter((c) => groupOf(c.status) === g).length;
+  return progressBarHTML(
+    BAR_GROUPS.map((g) => ({
+      value: count(g),
+      tone: BAR_TONE[g],
+      label: `${groupLabel(g)}: ${count(g)}`,
+    })),
+    { total: cases.length, decorative: true },
+  );
 }
 
 export interface CriterionLite {
@@ -344,7 +378,6 @@ export function verdictNeedsNote(v: HandVerdict, note: string): boolean {
   return v !== "pass" && !note.trim();
 }
 
-// Must match the daemon's limit on observed; the rest of the text goes in note.
 export const OBSERVED_MAX = 280;
 
 export function personRunFields(text: string): { observed: string; note?: string } {
@@ -453,25 +486,49 @@ export interface TestsViewState {
   notesHTML: string;
 }
 
-const GROUP_ICON: Record<CaseGroup, string> = {
-  pass: "check",
-  fail: "x",
-  blocked: "user",
-  queued: "play",
-  waived: "arrow-right",
-  untested: "",
+interface OutcomeLook {
+  tone: ResultTone;
+  tag: TagTone;
+  icon?: string;
+  glyph?: string;
+}
+
+const GROUP_LOOK: Record<CaseGroup, OutcomeLook> = {
+  pass: { tone: "ok", tag: "ok", icon: "check" },
+  fail: { tone: "danger", tag: "danger", icon: "x" },
+  blocked: { tone: "warn", tag: "warn", glyph: "!" },
+  queued: { tone: "accent", tag: "neutral", icon: "play" },
+  waived: { tone: "muted", tag: "muted", icon: "arrow-right" },
+  untested: { tone: "muted", tag: "muted", icon: "minus" },
 };
 
-function stIconHTML(s: string): string {
-  const g = groupOf(s as TestCaseStatus);
-  const label = caseStatusWord(s as TestCaseStatus);
-  const icon = GROUP_ICON[g];
-  return `<span class="tv-st tv-st-${g}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${icon ? icoSvg(icon) : ""}</span>`;
+function markHTML(s: TestCaseStatus, size?: "lg"): string {
+  const { tone, icon, glyph } = GROUP_LOOK[groupOf(s)];
+  const label = caseStatusWord(s);
+  return outcomeMarkHTML({ tone, icon, glyph, size, label, attrs: { title: label } });
 }
 
 function keyChipHTML(c: Pick<TestCase, "key" | "title" | "status">, withStatus = false): string {
-  return `<button type="button" class="tv-key-chip" data-tv-open="${esc(c.key)}" title="${esc(c.title)}">${withStatus ? stIconHTML(c.status) : ""}<span>${esc(c.key)}</span></button>`;
+  const look = GROUP_LOOK[groupOf(c.status)];
+  return tagHTML(c.key, {
+    button: true,
+    mono: true,
+    size: "sm",
+    ...(withStatus ? { tone: look.tag, icon: look.icon ?? "alert" } : {}),
+    title: withStatus ? `${c.title} · ${caseStatusWord(c.status)}` : c.title,
+    attrs: { "data-tv-open": c.key },
+  });
 }
+
+const CRITERION_LOOK: Record<CriterionState, { tone: TagTone; icon: string; dashed?: boolean }> = {
+  ok: { tone: "ok", icon: "check" },
+  waived: { tone: "muted", icon: "arrow-right" },
+  part: { tone: "special", icon: "circle-half" },
+  wait: { tone: "warn", icon: "user" },
+  fail: { tone: "danger", icon: "x" },
+  untested: { tone: "muted", icon: "circle", dashed: true },
+  none: { tone: "muted", icon: "minus", dashed: true },
+};
 
 export function stageReruns(
   stage: { id: string; initial?: boolean; terminal?: boolean; virtual?: boolean } | undefined,
@@ -483,7 +540,7 @@ export function stageReruns(
 }
 
 function linkButtonHTML(label: string, attrs: Record<string, string | boolean>): string {
-  return buttonHTML({ label, variant: "link", cls: "tv-link", attrs });
+  return buttonHTML({ label, variant: "link", attrs });
 }
 
 function acNumber(key: string): string {
@@ -503,73 +560,94 @@ export function testsSummaryHTML(input: TestsViewInput, state: TestsViewState): 
   const acs = input.criteria.map((a) => ({ ...a, state: criterionState(a.key, cases) }));
   const proven = acs.filter((a) => a.state === "ok").length;
   const last = newestRunOf(cases);
-  const top = `<div class="tv-sum-top">
-      <span class="tv-big">${esc(t("lib.tests_view.summary.pass", { pass, total: cases.length }))}</span>
-      ${acs.length ? `<span class="tv-muted">${esc(t("lib.tests_view.summary.proven", { proven, total: acs.length }))}</span>` : ""}
-      ${last ? `<span class="tv-faint tv-sum-by">${esc(t("lib.tests_view.summary.last_run", { when: fmtDayClock(last.ran_at), who: input.authorName(last.author, true) }))}</span>` : ""}
-    </div>`;
-  if (!acs.length) return `<div class="tv-sum">${top}${barHTML(cases)}</div>`;
+  const head = sectionHeadHTML({
+    title: t("lib.tests_view.summary.pass", { pass, total: cases.length }),
+    asideHTML: metaLineHTML(
+      [
+        acs.length ? t("lib.tests_view.summary.proven", { proven, total: acs.length }) : "",
+        last
+          ? t("lib.tests_view.summary.last_run", {
+              when: fmtDayClock(last.ran_at),
+              who: input.authorName(last.author, true),
+            })
+          : "",
+      ].filter(Boolean),
+      { tag: "span" },
+    ),
+  });
+  if (!acs.length) return `<div class="tv-sum">${head}${barHTML(cases)}</div>`;
   const covering = (key: string) => cases.filter((c) => coversOf(c).includes(key));
   const squares = acs
     .map((a) => {
-      const tip = [
-        `${a.key} · ${criterionStateLabel(a.state)}`,
-        a.text,
-        covering(a.key)
-          .map((c) => `${c.key}: ${caseStatusWord(c.status)}`)
-          .join(" · "),
-      ]
-        .filter(Boolean)
-        .join("\n");
-      return `<button${attrsHTML({
-        type: "button",
-        class: `tv-ac tv-ac-${a.state}`,
-        "aria-pressed": state.criterion === a.key ? "true" : "false",
-        "data-tv-ac": a.key,
-        title: tip,
-        "aria-label": t("lib.tests_view.criteria.filter", {
-          key: a.key,
-          state: criterionStateLabel(a.state),
-        }),
-      })}>${esc(acNumber(a.key))}</button>`;
+      const covered = covering(a.key)
+        .map((c) => `${c.key}: ${caseStatusWord(c.status)}`)
+        .join(" · ");
+      return tagHTML(acNumber(a.key), {
+        ...CRITERION_LOOK[a.state],
+        button: true,
+        mono: true,
+        pressed: state.criterion === a.key,
+        title: [`${a.key} · ${criterionStateLabel(a.state)}`, a.text, covered]
+          .filter(Boolean)
+          .join("\n"),
+        attrs: {
+          "data-tv-ac": a.key,
+          "aria-label": t("lib.tests_view.criteria.filter", {
+            key: a.key,
+            state: criterionStateLabel(a.state),
+          }),
+        },
+      });
     })
     .join("");
-  const rows = acs
-    .map((a) => {
+  const rows = listRowsHTML(
+    acs.map((a) => {
       const cs = covering(a.key);
-      return `<div class="tv-ac-row"><span class="tv-ac tv-ac-${a.state}" title="${esc(`${a.key} · ${criterionStateLabel(a.state)}`)}">${esc(acNumber(a.key))}</span><span class="tv-ac-t">${esc(a.text)}</span><span class="tv-ac-cases">${
-        cs.length
-          ? cs.map((c) => keyChipHTML(c, true)).join("")
-          : `<span class="tv-faint">${esc(criterionStateLabel("none"))}</span>`
-      }</span></div>`;
-    })
-    .join("");
-  const key = [
-    ["ok", t("lib.tests_view.criteria.key.ok")],
-    ["part", t("lib.tests_view.criteria.key.part")],
-    ["wait", t("lib.tests_view.criteria.key.wait")],
-  ]
-    .map(([s, label]) => `<span class="tv-ac-k tv-ac-k-${s}"></span>${esc(label)}`)
-    .join("");
+      return {
+        size: "sm",
+        wrap: "all",
+        leadHTML: tagHTML(a.key, {
+          ...CRITERION_LOOK[a.state],
+          mono: true,
+          size: "sm",
+          title: criterionStateLabel(a.state),
+        }),
+        title: a.text,
+        ...(cs.length
+          ? { tagsHTML: cs.map((c) => keyChipHTML(c, true)).join("") }
+          : { meta: criterionStateLabel("none") }),
+      };
+    }),
+  );
+  const key = metaLineHTML(
+    (
+      [
+        ["ok", "ok", t("lib.tests_view.criteria.key.ok")],
+        ["part", "special", t("lib.tests_view.criteria.key.part")],
+        ["wait", "warn", t("lib.tests_view.criteria.key.wait")],
+      ] as const
+    ).map(([st, tone, label]) => ({
+      html: `${glyphHTML({ icon: CRITERION_LOOK[st].icon, tone, size: "sm" })} ${esc(label)}`,
+    })),
+    { tag: "span", attrs: { "aria-hidden": "true" } },
+  );
   return `<div class="tv-sum">
-      ${top}
+      ${head}
       ${barHTML(cases)}
       <div class="tv-acs-row">
-        <span class="tv-acs-label" id="tv-acs-label">${esc(t("lib.tests_view.criteria.title"))}</span>
-        <div class="tv-acs" role="group" aria-labelledby="tv-acs-label">${squares}</div>
-        <span class="tv-acs-key" aria-hidden="true">${key}</span>
+        ${noteHTML({ tag: "span", id: "tv-acs-label", text: t("lib.tests_view.criteria.title") })}
+        <div class="tv-chips" role="group" aria-labelledby="tv-acs-label">${squares}</div>
+        ${key}
       </div>
       ${disclosureHTML({
-        variant: "code",
-        cls: "tv-ac-list",
+        variant: "line",
         open: state.criteriaOpen,
         attrs: { "data-tv-criteria": true },
-        summaryHTML: `${esc(t("lib.tests_view.criteria.read"))}${
-          input.criteriaBy
-            ? ` <span class="tv-faint">${esc(t("lib.tests_view.criteria.written_by", { who: input.criteriaBy }))}</span>`
-            : ""
-        }`,
-        bodyHTML: `<div class="tv-ac-rows">${rows}</div>`,
+        summary: t("lib.tests_view.criteria.read"),
+        meta: input.criteriaBy
+          ? t("lib.tests_view.criteria.written_by", { who: input.criteriaBy })
+          : undefined,
+        bodyHTML: rows,
       })}
     </div>`;
 }
@@ -628,8 +706,8 @@ function actionButtonHTML(
 }
 
 function formFootHTML(cancelForm: string, submit: string, disabled = false): string {
-  return `<p class="form-error tv-form-error" data-tv-error role="alert" hidden></p>
-      <div class="tv-form-foot">
+  return `${formErrorHTML()}
+      <div class="form-actions">
         ${buttonHTML({ label: t("common.buttons.cancel"), size: "sm", attrs: { "data-tv-form": cancelForm } })}
         ${buttonHTML({ label: submit, size: "sm", variant: "primary", type: "submit", disabled })}
       </div>`;
@@ -649,14 +727,17 @@ export function accessFormHTML(
         for: id,
         errorId: `${id}-error`,
         hintHTML: `<code>${esc(s.name)}</code>`,
-        control: `<input${attrsHTML({
-          id,
+        grow: true,
+        control: inputHTML({
           type: secretIsHidden(s.name) ? "password" : "text",
-          "data-tv-secret": s.name,
-          autocomplete: "off",
-          spellcheck: "false",
-          required: true,
-        })}>`,
+          attrs: {
+            id,
+            "data-tv-secret": s.name,
+            autocomplete: "off",
+            spellcheck: "false",
+            required: true,
+          },
+        }),
       });
     })
     .join("");
@@ -665,15 +746,19 @@ export function accessFormHTML(
   const envField = !g.secrets.length
     ? ""
     : loading
-      ? `<p class="tv-faint" role="status">${esc(t("lib.tests_view.access.environments_loading"))}</p>`
+      ? noteHTML({
+          text: t("lib.tests_view.access.environments_loading"),
+          attrs: { role: "status" },
+        })
       : usable.length
         ? fieldHTML({
             label: t("lib.tests_view.access.environment"),
             for: `tv-env-${kind}`,
             help: t("lib.tests_view.access.environment_help"),
-            control: `<select${attrsHTML({ id: `tv-env-${kind}`, "data-tv-env": true })}>${usable
-              .map((e) => `<option value="${esc(e.id)}">${esc(e.label)}</option>`)
-              .join("")}</select>`,
+            control: selectHTML({
+              options: usable.map((e) => ({ value: e.id, label: e.label })),
+              attrs: { id: `tv-env-${kind}`, "data-tv-env": true },
+            }),
           })
         : calloutHTML({
             tone: "warn",
@@ -683,17 +768,19 @@ export function accessFormHTML(
   const lead = g.secrets.length
     ? t("lib.tests_view.access.lead_secrets", { cases: keys })
     : t("lib.tests_view.access.lead", { cases: keys });
-  return `<form class="tv-form" data-tv-access="${esc(kind)}" novalidate>
-      <p class="tv-nform-h">${esc(lead)}</p>
-      ${fields ? `<div class="tv-secret-grid">${fields}</div>` : ""}
+  return `<form class="tv-form form-stack" data-tv-access="${esc(kind)}" novalidate>
+      ${noteHTML({ text: lead, tone: "neutral" })}
+      ${fields ? `<div class="form-row">${fields}</div>` : ""}
       ${envField}
       ${fieldHTML({
         label: t("lib.tests_view.access.reason"),
         for: `tv-access-why-${kind}`,
         optional: true,
-        control: `<textarea${attrsHTML({ id: `tv-access-why-${kind}`, name: "reason", rows: "2" })}></textarea>`,
+        control: textareaHTML({
+          attrs: { id: `tv-access-why-${kind}`, name: "reason", rows: "2" },
+        }),
       })}
-      ${g.writesData ? `<p class="tv-faint">${esc(t("lib.tests_view.access.writes_data"))}</p>` : ""}
+      ${g.writesData ? noteHTML({ text: t("lib.tests_view.access.writes_data") }) : ""}
       ${formFootHTML(`access:${kind}`, t("lib.tests_view.access.submit", { count: g.cases.length }), g.secrets.length > 0 && !usable.length)}
     </form>`;
 }
@@ -701,13 +788,15 @@ export function accessFormHTML(
 export function skipFormHTML(g: NeedGroup): string {
   const keys = g.cases.map((c) => c.key).join(", ");
   const kind = g.kind.kind;
-  return `<form class="tv-form" data-tv-skip="${esc(kind)}" novalidate>
+  return `<form class="tv-form form-stack" data-tv-skip="${esc(kind)}" novalidate>
       ${fieldHTML({
         label: t("lib.tests_view.skip.reason", { cases: keys }),
         for: `tv-skip-why-${kind}`,
         errorId: `tv-skip-why-${kind}-error`,
         help: t("lib.tests_view.skip.help"),
-        control: `<textarea${attrsHTML({ id: `tv-skip-why-${kind}`, name: "reason", rows: "3", required: true })}></textarea>`,
+        control: textareaHTML({
+          attrs: { id: `tv-skip-why-${kind}`, name: "reason", rows: "3", required: true },
+        }),
       })}
       ${formFootHTML(`skip:${kind}`, t("lib.tests_view.skip.submit", { count: g.cases.length }))}
     </form>`;
@@ -715,44 +804,47 @@ export function skipFormHTML(g: NeedGroup): string {
 
 function needFactsHTML(g: NeedGroup): string {
   const tried = g.tried
-    ? `<span class="tv-nf tv-nf-ok">${icoSvg("check")}${esc(
-        g.triedResult
+    ? noteHTML({
+        tag: "span",
+        tone: "ok",
+        text: g.triedResult
           ? t("lib.tests_view.result.tried", { result: g.triedResult })
           : t("lib.tests_view.needs.tried", { count: g.tried }),
-      )}</span>`
+      })
     : "";
   const writes = g.writesData
-    ? `<span class="tv-nf tv-nf-warn">${icoSvg("alert")}${esc(
-        g.writesData === g.cases.length
-          ? t("lib.tests_view.needs.writes_all")
-          : t("lib.tests_view.needs.writes_some", { count: g.writesData }),
-      )}</span>`
+    ? noteHTML({
+        tag: "span",
+        tone: "warn",
+        text:
+          g.writesData === g.cases.length
+            ? t("lib.tests_view.needs.writes_all")
+            : t("lib.tests_view.needs.writes_some", { count: g.writesData }),
+      })
     : "";
-  return tried || writes ? `<div class="tv-need-facts">${tried}${writes}</div>` : "";
+  return tried + writes;
 }
 
 function needRowHTML(g: NeedGroup, input: TestsViewInput, state: TestsViewState): string {
   const acts = groupActions(g.kind).filter((a) => actionOffered(a, state.canRerun));
   const primary = acts.find((a) => a !== "skip");
   const kind = g.kind.kind;
-  const labels = g.labels.length
-    ? `<p class="tv-need-labels">${esc(g.labels.join(" · "))}</p>`
-    : "";
-  const buttons = state.readOnly
-    ? ""
-    : `<div class="tv-need-l2"><div class="tv-need-acts">${acts.map((a) => actionButtonHTML(a, g, a === primary, state)).join("")}</div></div>`;
   let form = "";
   if (!state.readOnly && state.form === `access:${kind}` && acts.includes("access")) {
     form = accessFormHTML(g, input);
   } else if (!state.readOnly && state.form === `skip:${kind}`) form = skipFormHTML(g);
-  return `<div class="tv-need-row" data-kind="${esc(kind)}">
-      <span class="tv-need-ic">${icoSvg(needIcon(g.kind.icon))}</span>
-      <div class="tv-need-l1"><b>${esc(needTitle(g.kind))}</b><span class="tv-need-cases">${g.cases.map((c) => keyChipHTML(c)).join("")}</span></div>
-      ${labels}
-      ${needFactsHTML(g)}
-      ${buttons}
-      ${form}
-    </div>`;
+  const row = listRowHTML({
+    wrap: "all",
+    leadHTML: glyphHTML({ icon: needIcon(g.kind.icon), tone: "warn" }),
+    title: needTitle(g.kind),
+    badgesHTML: g.cases.map((c) => keyChipHTML(c)).join(""),
+    meta: g.labels.join(" · "),
+    tagsHTML: needFactsHTML(g),
+    actionsHTML: state.readOnly
+      ? ""
+      : acts.map((a) => actionButtonHTML(a, g, a === primary, state)).join(""),
+  });
+  return `<div data-kind="${esc(kind)}">${row}${form ? `<div class="row-detail">${form}</div>` : ""}</div>`;
 }
 
 export function needsBlockHTML(input: TestsViewInput, state: TestsViewState): string {
@@ -761,9 +853,13 @@ export function needsBlockHTML(input: TestsViewInput, state: TestsViewState): st
   const queued = input.cases.filter((c) => c.status === "queued").length;
   if (!groups.length) {
     if (!queued) return "";
-    return `<div class="tv-needs-quiet" id="tv-needs" role="status">${icoSvg("play")}<span>${esc(
-      t("lib.tests_view.needs.running_again", { count: queued }),
-    )}</span></div>`;
+    return calloutHTML({
+      tone: "info",
+      icon: "play",
+      id: "tv-needs",
+      body: t("lib.tests_view.needs.running_again", { count: queued }),
+      attrs: { role: "status" },
+    });
   }
   const blocked = groups.reduce((n, g) => n + g.cases.length, 0);
   const sub = queued
@@ -788,18 +884,31 @@ export function needsBlockHTML(input: TestsViewInput, state: TestsViewState): st
   }
   const shown = links.filter(Boolean);
   const alt = shown.length
-    ? `<p class="tv-alt">${esc(t("lib.tests_view.needs.code_wrong"))} ${shown.join(`<span class="tv-faint" aria-hidden="true">·</span>`)}</p>`
+    ? metaLineHTML([t("lib.tests_view.needs.code_wrong"), ...shown.map((html) => ({ html }))], {
+        cls: "tv-alt",
+      })
     : "";
-  return `<section class="tv-needs" id="tv-needs" aria-labelledby="tv-needs-h">
-      ${sectionHeadHTML({ title: t("lib.tests_view.needs.title"), id: "tv-needs-h", level: 4, asideHTML: `<span class="tv-sec-r">${esc(sub)}</span>` })}
-      <div class="tv-need-rows">${groups.map((g) => needRowHTML(g, input, state)).join("")}</div>
-      ${alt}
-    </section>`;
+  const head = sectionHeadHTML({
+    title: t("lib.tests_view.needs.title"),
+    id: "tv-needs-h",
+    asideHTML: noteHTML({ tag: "span", text: sub }),
+  });
+  const rows = groups.map((g) => needRowHTML(g, input, state)).join("");
+  return `<section id="tv-needs" aria-labelledby="tv-needs-h">${head}${rowGroupBoxedHTML(rows, { cls: "row-list" })}${alt}</section>`;
 }
 
 function passIfHTML(c: TestCase, input: Pick<TestsViewInput, "md">): string {
   if (!c.expected.trim()) return "";
-  return `<div class="tv-passif"><h5 class="tv-h">${icoSvg("check", { size: "sm" })}${esc(t("lib.tests_view.detail.pass_if"))}</h5>${mdHTML(input.md(c.expected), { compact: true })}</div>`;
+  return calloutHTML({
+    tone: "ok",
+    icon: "check",
+    title: t("lib.tests_view.detail.pass_if"),
+    bodyHTML: mdHTML(input.md(c.expected), { compact: true }),
+  });
+}
+
+export function noteErrorId(key: string, mode: string): string {
+  return `tv-note-error-${mode}-${key}`;
 }
 
 function verdictBarHTML(
@@ -813,7 +922,6 @@ function verdictBarHTML(
       label,
       icon,
       size: "sm",
-      variant: "default",
       attrs: {
         "data-tv-verdict": v,
         "data-key": key,
@@ -825,17 +933,20 @@ function verdictBarHTML(
       ${btn("pass", "check", t("lib.tests_view.verdict.pass"))}
       ${btn("fail", "x", t("lib.tests_view.verdict.fail"))}
       ${btn("waived", "arrow-right", t("lib.tests_view.verdict.skip"))}
-      <input${attrsHTML({
+      ${inputHTML({
         type: "text",
-        class: "tv-note",
-        value: note,
-        "data-tv-note": key,
-        "data-mode": mode,
-        placeholder: t("lib.tests_view.verdict.note"),
-        "aria-label": t("lib.tests_view.verdict.note_label", { key }),
-      })}>
-      <p class="form-error tv-form-error" data-tv-note-error="${esc(key)}" role="alert" hidden></p>
-    </div>`;
+        cls: "tv-note",
+        attrs: {
+          value: note,
+          "data-tv-note": key,
+          "data-mode": mode,
+          placeholder: t("lib.tests_view.verdict.note"),
+          "aria-label": t("lib.tests_view.verdict.note_label", { key }),
+          "aria-describedby": noteErrorId(key, mode),
+        },
+      })}
+    </div>
+    ${formErrorHTML({ id: noteErrorId(key, mode) })}`;
 }
 
 export function handFocusTarget(root: ParentNode): HTMLElement | null {
@@ -853,16 +964,41 @@ export function handRunnerHTML(h: HandState, input: Pick<TestsViewInput, "cases"
   const done = handSummary(h);
   const dots = h.keys
     .map((k, i) => {
-      const r = h.results[k];
-      const cls = ["tv-hdot", r && `tv-hdot-${r.v}`, i === h.at && !done && "tv-hdot-cur"]
-        .filter(Boolean)
-        .join(" ");
-      return `<button type="button" class="${cls}" data-tv-hgo="${i}" aria-label="${esc(r ? `${k} · ${caseStatusWord(r.v)}` : k)}">${esc(k)}</button>`;
+      const v = h.results[k]?.v;
+      return tagHTML(k, {
+        button: true,
+        mono: true,
+        size: "sm",
+        ...(v ? { tone: GROUP_LOOK[v].tag, icon: GROUP_LOOK[v].icon } : {}),
+        attrs: {
+          "data-tv-hgo": i,
+          "aria-current": i === h.at && !done ? "step" : undefined,
+          "aria-label": v ? `${k} · ${caseStatusWord(v)}` : undefined,
+        },
+      });
     })
     .join("");
-  const head = `<div class="tv-hand-h"><span class="tv-need-ic">${icoSvg(needIcon(h.icon))}</span><b>${esc(t("lib.tests_view.hand.title"))}</b><span class="tv-muted">${esc(h.title)}</span><div class="tv-hdots">${dots}</div>${buttonHTML({ iconOnly: true, icon: "x", label: t("lib.tests_view.hand.close"), size: "sm", variant: "ghost", attrs: { "data-tv-hand-close": true } })}</div>`;
-  const wrap = (body: string, cls = "tv-hand-body") =>
-    `<section class="tv-hand" id="tv-needs" tabindex="-1" aria-label="${esc(t("lib.tests_view.hand.title"))}">${head}<div class="${cls}">${body}</div></section>`;
+  const wrap = (bodyHTML: string, footHTML?: string) =>
+    panelHTML({
+      id: "tv-needs",
+      cls: "tv-hand",
+      pad: "md",
+      icon: needIcon(h.icon),
+      title: t("lib.tests_view.hand.title"),
+      statusHTML: noteHTML({ tag: "span", text: h.title }),
+      actionsHTML: buttonHTML({
+        iconOnly: true,
+        icon: "x",
+        label: t("lib.tests_view.hand.close"),
+        size: "sm",
+        variant: "ghost",
+        attrs: { "data-tv-hand-close": true },
+      }),
+      bodyHTML: (h.keys.length > 1 ? `<div class="tv-chips">${dots}</div>` : "") + bodyHTML,
+      bodyCls: "tv-stack",
+      footHTML,
+      attrs: { tabindex: "-1", "aria-label": t("lib.tests_view.hand.title") },
+    });
   if (done) {
     const n = handTally(h);
     const parts = [
@@ -871,13 +1007,14 @@ export function handRunnerHTML(h: HandState, input: Pick<TestsViewInput, "cases"
       n.waived ? t("lib.tests_view.hand.n_skipped", { count: n.waived }) : "",
     ].filter(Boolean);
     return wrap(
-      `<p>${esc(t("lib.tests_view.hand.done", { tally: parts.join(", ") }))}</p>
-        <p class="form-error tv-form-error" data-tv-error role="alert" hidden></p>
-        <div class="tv-hand-done-row">
+      noteHTML({
+        tone: "neutral",
+        text: t("lib.tests_view.hand.done", { tally: parts.join(", ") }),
+      }) +
+        `<div class="tv-chips">
           ${buttonHTML({ label: t("lib.tests_view.hand.save"), size: "sm", variant: "primary", attrs: { "data-tv-hand-save": true } })}
           ${buttonHTML({ label: t("lib.tests_view.hand.review"), size: "sm", attrs: { "data-tv-hgo": "0" } })}
         </div>`,
-      "tv-hand-done",
     );
   }
   const c = byKey.get(h.keys[h.at]);
@@ -887,33 +1024,55 @@ export function handRunnerHTML(h: HandState, input: Pick<TestsViewInput, "cases"
   const mine = h.results[c.key];
   const run = blockingRun(c);
   const checks = steps.length
-    ? `<ol class="tv-checks">${steps
-        .map((s, i) => {
-          const on = ticks.has(i);
-          return `<li><button type="button" class="tv-check${on ? " tv-check-on" : ""}" data-tv-tick="${i}" aria-pressed="${on}"><span class="tv-box">${on ? icoSvg("check", { size: "sm" }) : ""}</span><span>${esc(s)}</span></button></li>`;
-        })
-        .join("")}</ol>`
+    ? checkGroupHTML({
+        label: t("lib.tests_view.how.steps", { count: steps.length }),
+        items: steps.map((label, i) => ({
+          label,
+          checked: ticks.has(i),
+          inputAttrs: { "data-tv-tick": i },
+        })),
+      })
     : c.description
       ? mdHTML(input.md(c.description), { compact: true })
       : "";
-  return wrap(`<div class="tv-hand-title"><span class="tv-key">${esc(c.key)}</span> ${esc(c.title)} <span class="tv-faint">· ${esc(t("lib.tests_view.hand.case_n", { n: h.at + 1, total: h.keys.length }))}</span></div>
-      ${c.preconditions ? `<p class="tv-pre">${esc(c.preconditions)}</p>` : ""}
+  const head = sectionHeadHTML({
+    title: `${c.key} · ${c.title}`,
+    level: 4,
+    asideHTML: noteHTML({
+      tag: "span",
+      text: t("lib.tests_view.hand.case_n", { n: h.at + 1, total: h.keys.length }),
+    }),
+  });
+  const pre = c.preconditions ? noteHTML({ text: c.preconditions, size: "sm" }) : "";
+  const tried = run?.tried_result
+    ? noteHTML({
+        text: t("lib.tests_view.result.tried", { result: run.tried_result }),
+        size: "sm",
+      })
+    : "";
+  return wrap(
+    `<div>${head}${pre}</div>
       <div class="tv-hand-grid">${checks}${passIfHTML(c, input)}</div>
-      ${run?.tried_result ? `<p class="tv-hand-tried">${esc(t("lib.tests_view.result.tried", { result: run.tried_result }))}</p>` : ""}
-      ${verdictBarHTML(c.key, mine?.note ?? "", "hand", mine?.v)}
-      <div class="tv-hand-nav">
+      ${tried}
+      <div>${verdictBarHTML(c.key, mine?.note ?? "", "hand", mine?.v)}</div>`,
+    `<div class="tv-ends">
         ${buttonHTML({ label: t("lib.tests_view.hand.previous"), variant: "link", disabled: h.at === 0, attrs: { "data-tv-hgo": String(h.at - 1) } })}
         ${handDone(h) ? buttonHTML({ label: t("lib.tests_view.hand.summary"), variant: "link", attrs: { "data-tv-hand-summary": true } }) : ""}
         ${buttonHTML({ label: t("lib.tests_view.hand.next"), variant: "link", disabled: h.at >= h.keys.length - 1, attrs: { "data-tv-hgo": String(h.at + 1) } })}
-      </div>`);
+      </div>`,
+  );
 }
 
-export type OriginKind = "library" | "proposed" | "expired" | "discarded";
+export type OriginKind = "library" | "reused" | "extends" | "proposed" | "expired" | "discarded";
 
 export function originOf(
   link: TaskLibraryLink | undefined,
 ): { kind: OriginKind; key: string } | null {
   if (!link) return null;
+  if (link.library_case && link.reuse === "library")
+    return { kind: "reused", key: link.library_case.key };
+  if (link.library_case && link.reuse === "extend")
+    return { kind: "extends", key: link.library_case.key };
   if (link.library_case) return { kind: "library", key: link.library_case.key };
   switch (link.candidate_state) {
     case "pending":
@@ -931,14 +1090,15 @@ export function originOf(
 
 const ORIGIN_LABEL: Record<OriginKind, () => string> = {
   library: () => t("lib.tests_view.origin.library"),
+  reused: () => t("lib.tests_view.origin.reused"),
+  extends: () => t("lib.tests_view.origin.extends"),
   proposed: () => t("lib.tests_view.origin.proposed"),
   expired: () => t("lib.tests_view.origin.expired"),
   discarded: () => t("lib.tests_view.origin.discarded"),
 };
 
-function originTagHTML(o: { kind: OriginKind; key: string }): string {
-  const key = o.key ? `<span class="tag-label tv-orig-key">${esc(o.key)}</span>` : "";
-  return `<span class="${tagClasses({ size: "sm", cls: `tv-orig tv-orig-${o.kind}` })}"><span class="tag-label">${esc(ORIGIN_LABEL[o.kind]())}</span>${key}</span>`;
+function originText(o: { kind: OriginKind; key: string }): string {
+  return [ORIGIN_LABEL[o.kind](), o.key].filter(Boolean).join(" ");
 }
 
 export interface TakeCheck {
@@ -962,8 +1122,6 @@ interface TakeStep {
 
 const NOT_ACTIONS = new Set(["verify", "note", "beat", "hold", "shot", "viewport", "a11y"]);
 
-// What a step's chapter title carries: its label, else the URL it opens or the name it acts on
-// (thulu-browser writes "Open {url}", "Click "{name}"" when a step has no label).
 function stepHint(s: TakeStep): string {
   if (s.label?.trim()) return s.label.trim();
   if (s.url?.trim()) return s.url.trim();
@@ -1035,22 +1193,6 @@ export function takeChecks(take: unknown, chapters: readonly Chapter[], caseKey 
   return out;
 }
 
-const ROW_GLYPH: Record<CaseGroup, string> = {
-  pass: "check",
-  fail: "x",
-  blocked: "",
-  queued: "play",
-  waived: "arrow-right",
-  untested: "",
-};
-
-function rowIconHTML(s: TestCaseStatus): string {
-  const g = groupOf(s);
-  const label = caseStatusWord(s);
-  const glyph = ROW_GLYPH[g] ? icoSvg(ROW_GLYPH[g]) : g === "blocked" ? "!" : "";
-  return `<span class="tv-st tv-st-solid tv-st-${g}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${glyph}</span>`;
-}
-
 function isPlayable(a: TvAttachment | undefined): a is TvAttachment {
   return !!a && (/^video\//.test(a.mime_type ?? "") || /\.(mp4|webm|mov)$/i.test(a.filename));
 }
@@ -1065,7 +1207,7 @@ function videoHTML(c: TestCase, r: TestCaseRun, input: TestsViewInput): string {
   return videoFrameHTML({
     src: input.attachmentURL(v.id),
     title: [c.key, c.title.trim()].filter(Boolean).join(" · "),
-    video: { class: "tv-video", "aria-label": t("lib.tests_view.result.video") },
+    video: { "aria-label": t("lib.tests_view.result.video") },
     tracksHTML: vtt,
   });
 }
@@ -1122,19 +1264,21 @@ export function readableObserved(
 }
 
 function byHTML(r: TestCaseRun, input: TestsViewInput): string {
-  const parts = [
-    r.author ? input.authorName(r.author) : "",
-    t("lib.tests_view.result.round", { n: runRound(r, input.visits) }),
-    runAgoLabel(r.ran_at),
-  ].filter(Boolean);
-  return `<small class="tv-res-by">${parts.map((p) => `<span>${esc(p)}</span>`).join("")}</small>`;
+  return metaLineHTML(
+    [
+      r.author ? input.authorName(r.author) : "",
+      t("lib.tests_view.result.round", { n: runRound(r, input.visits) }),
+      runAgoLabel(r.ran_at),
+    ].filter(Boolean),
+    { tag: "span" },
+  );
 }
 
 function checksHTML(c: TestCase, r: TestCaseRun | undefined, input: TestsViewInput, seek: boolean) {
-  const head = `<h5 class="tv-res-h">${esc(t("lib.tests_view.result.checks"))}</h5>`;
+  const head = noteHTML({ tag: "h4", strong: true, text: t("lib.tests_view.result.checks") });
   const st = r ? input.checks(r) : null;
   if (st?.state === "loading") {
-    return `<div class="tv-chk-col" aria-busy="true">${head}${skeletonHTML({ lines: 3, cls: "tv-chk-skel" })}</div>`;
+    return `<div aria-busy="true">${head}${skeletonHTML({ lines: 3 })}</div>`;
   }
   const measured = st?.state === "ready" ? st.checks : [];
   const list: TakeCheck[] = measured.length
@@ -1144,18 +1288,27 @@ function checksHTML(c: TestCase, r: TestCaseRun | undefined, input: TestsViewInp
       : [];
   if (!list.length) return "";
   const ok = r?.verdict === "pass" || (!r && c.status === "pass");
-  const items = list
-    .map((k) => {
-      const mark = `<span class="tv-chk-m" aria-hidden="true">${ok ? icoSvg("check") : ""}</span>`;
+  const items = checkResultsHTML(
+    list.map((k) => {
       const clock = k.at !== null ? clockLabel(k.at) : "";
-      const at =
-        clock && seek
-          ? `<button type="button" class="tv-chk-at" data-tv-seek="${k.at}" title="${esc(t("lib.tests_view.result.seek"))}" aria-label="${esc(t("lib.tests_view.result.seek_to", { at: clock, check: k.label }))}">${esc(clock)}</button>`
-          : "";
-      return `<li>${mark}<span>${esc(k.label)}</span>${at}</li>`;
-    })
-    .join("");
-  return `<div class="tv-chk-col">${head}<ul class="tv-chk">${items}</ul></div>`;
+      return {
+        label: k.label,
+        state: ok ? "ok" : "none",
+        action:
+          clock && seek
+            ? {
+                label: clock,
+                title: t("lib.tests_view.result.seek"),
+                attrs: {
+                  "data-tv-seek": k.at,
+                  "aria-label": t("lib.tests_view.result.seek_to", { at: clock, check: k.label }),
+                },
+              }
+            : undefined,
+      };
+    }),
+  );
+  return `<div>${head}${items}</div>`;
 }
 
 function evidenceRowHTML(c: TestCase, r: TestCaseRun | undefined, input: TestsViewInput): string {
@@ -1163,12 +1316,34 @@ function evidenceRowHTML(c: TestCase, r: TestCaseRun | undefined, input: TestsVi
   const media = video || (r?.capture_attachment_ids.length ? input.capturesHTML(r, true) : "");
   const checks = checksHTML(c, r, input, !!video);
   if (!media && !checks) return "";
-  return `<div class="tv-evg">${media ? `<div class="tv-evg-media">${media}</div>` : ""}${checks}</div>`;
+  return `<div class="tv-evidence">${media ? `<div>${media}</div>` : ""}${checks}</div>`;
 }
 
-function resultBlockHTML(tone: "ok" | "danger" | "warn", title: string, sub: string, body: string) {
-  return `<div class="tv-res tv-res-${tone}"><h4 class="tv-res-t">${esc(title)}${sub}</h4>${body}</div>`;
+const RESULT_MARK = { ok: "pass", danger: "fail", warn: "blocked" } as const;
+
+function resultBlockHTML(o: {
+  tone: keyof typeof RESULT_MARK;
+  title: string;
+  sub: string;
+  body: string[];
+  actions?: string;
+}): string {
+  const body = o.body.filter(Boolean).join("");
+  return calloutHTML({
+    tone: o.tone,
+    size: "lg",
+    wide: true,
+    level: 3,
+    markHTML: markHTML(RESULT_MARK[o.tone], "lg"),
+    title: o.title,
+    metaHTML: o.sub,
+    bodyHTML: body ? `<div class="tv-stack">${body}</div>` : undefined,
+    actionsHTML: o.actions,
+    attrs: { "data-tv-result": o.tone },
+  });
 }
+
+const saidHTML = (text: string) => (text ? noteHTML({ text, size: "sm", tone: "neutral" }) : "");
 
 function needKindOf(c: TestCase, catalog: readonly NeedKindEntry[]): NeedKindEntry {
   return needGroups([{ ...c, status: "blocked" }], catalog)[0]?.kind ?? unknownKind("other");
@@ -1217,24 +1392,21 @@ function blockedResultHTML(c: TestCase, input: TestsViewInput, state: TestsViewS
         });
     }
   };
-  const acts =
-    state.readOnly || !offered.length
+  return resultBlockHTML({
+    tone: "warn",
+    title: t("lib.tests_view.result.blocked"),
+    sub: noteHTML({ tag: "span", text: needTitle(kind) }),
+    body: [
+      saidHTML(labels.join(" ")),
+      tried ? noteHTML({ text: tried, size: "sm" }) : "",
+      run?.writes_data
+        ? noteHTML({ text: t("lib.tests_view.detail.writes_data"), size: "sm" })
+        : "",
+    ],
+    actions: state.readOnly
       ? ""
-      : `<div class="tv-res-acts">${offered.map((a, i) => button(a, i === 0 && a !== "skip")).join("")}</div>`;
-  const body = [
-    labels.length ? `<p class="tv-res-p">${esc(labels.join(" "))}</p>` : "",
-    tried ? `<p class="tv-res-p tv-res-quiet">${esc(tried)}</p>` : "",
-    run?.writes_data
-      ? `<p class="tv-res-p tv-res-quiet">${esc(t("lib.tests_view.detail.writes_data"))}</p>`
-      : "",
-    acts,
-  ].join("");
-  return resultBlockHTML(
-    "warn",
-    t("lib.tests_view.result.blocked"),
-    `<small class="tv-res-by"><span>${esc(needTitle(kind))}</span></small>`,
-    body,
-  );
+      : offered.map((a, i) => button(a, i === 0 && a !== "skip")).join(""),
+  });
 }
 
 export function resultHTML(c: TestCase, input: TestsViewInput, state: TestsViewState): string {
@@ -1247,26 +1419,31 @@ export function resultHTML(c: TestCase, input: TestsViewInput, state: TestsViewS
       const ev = evidenceRun(c, has);
       const st = ev ? input.checks(ev) : null;
       const said = readableObserved(r?.observed, st?.state === "ready" ? st.checks : []);
-      const saw = said ? `<p class="tv-res-p">${esc(said)}</p>` : "";
-      return resultBlockHTML(
-        "ok",
-        t("lib.tests_view.result.pass"),
-        by,
-        saw + evidenceRowHTML(c, ev, input),
-      );
+      return resultBlockHTML({
+        tone: "ok",
+        title: t("lib.tests_view.result.pass"),
+        sub: by,
+        body: [saidHTML(said), evidenceRowHTML(c, ev, input)],
+      });
     }
     const exp = c.expected.trim();
     const saw = firstText(r?.observed, r?.note);
-    const cmp =
+    const compared =
       exp || saw
-        ? `<div class="tv-cmp"><div><b>${esc(t("lib.tests_view.result.expected"))}</b>${esc(exp || "—")}</div><div><b>${esc(t("lib.tests_view.result.saw"))}</b>${esc(saw || "—")}</div></div>`
+        ? factsHTML(
+            [
+              { label: t("lib.tests_view.result.expected"), value: exp || "—" },
+              { label: t("lib.tests_view.result.saw"), value: saw || "—" },
+            ],
+            { layout: "stacked" },
+          )
         : "";
-    return resultBlockHTML(
-      "danger",
-      t("lib.tests_view.result.fail"),
-      by,
-      cmp + evidenceRowHTML(c, evidenceRun(c, has), input),
-    );
+    return resultBlockHTML({
+      tone: "danger",
+      title: t("lib.tests_view.result.fail"),
+      sub: by,
+      body: [compared, evidenceRowHTML(c, evidenceRun(c, has), input)],
+    });
   }
   if (g === "blocked") return blockedResultHTML(c, input, state);
   if (g === "waived") {
@@ -1274,7 +1451,6 @@ export function resultHTML(c: TestCase, input: TestsViewInput, state: TestsViewS
     return calloutHTML({
       tone: "info",
       icon: "arrow-right",
-      cls: "tv-res-waived",
       title: t("lib.tests_view.detail.skipped_by", {
         who: w ? input.authorName(w.author, true) : t("lib.tests_view.result.someone"),
       }),
@@ -1290,7 +1466,7 @@ export function resultHTML(c: TestCase, input: TestsViewInput, state: TestsViewS
   }
   const text =
     g === "queued" ? t("lib.tests_view.result.queued") : t("lib.tests_view.result.not_tested");
-  return `<p class="tv-res-none">${esc(text)}</p>`;
+  return noteHTML({ text, size: "sm" });
 }
 
 export function howStartsOpen(
@@ -1303,33 +1479,27 @@ export function howStartsOpen(
 function howHTML(c: TestCase, input: TestsViewInput, state: TestsViewState): string {
   const steps = stepsOf(c);
   const open = state.how.get(c.key) ?? howStartsOpen(c, state);
+  const lead = (label: string) => `<b>${esc(label)}</b>`;
   const pre = c.preconditions?.trim()
-    ? `<p class="tv-how-pre"><b>${esc(t("lib.tests_view.how.before"))}</b> ${esc(c.preconditions.trim())}</p>`
+    ? `<p>${lead(t("lib.tests_view.how.before"))} ${esc(c.preconditions.trim())}</p>`
     : "";
-  const desc =
-    c.description.trim() && !pre
-      ? mdHTML(input.md(c.description), { compact: true, cls: "tv-how-desc" })
-      : "";
-  const list = steps.length
-    ? `<ol class="tv-how-steps">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`
-    : "";
+  const desc = c.description.trim() && !pre ? input.md(c.description) : "";
+  const list = steps.length ? `<ol>${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : "";
   const passIf = c.expected.trim()
-    ? `<div class="tv-how-passif"><b>${esc(t("lib.tests_view.detail.pass_if"))}</b>${mdHTML(input.md(c.expected), { compact: true })}</div>`
+    ? `<p>${lead(t("lib.tests_view.detail.pass_if"))}</p>${input.md(c.expected)}`
     : "";
-  const body =
-    pre || desc || list || passIf
-      ? pre + desc + list + passIf
-      : `<p class="tv-muted">${esc(t("lib.tests_view.detail.no_steps"))}</p>`;
-  const count = steps.length
-    ? `<span class="tv-how-n">${esc(t("lib.tests_view.how.steps", { count: steps.length }))}</span>`
-    : "";
-  return `<div class="tv-how">${disclosureHTML({
+  const body = pre + desc + list + passIf;
+  return disclosureHTML({
     variant: "row",
+    inset: true,
     open,
     attrs: { "data-tv-how": c.key },
-    summaryHTML: `<span class="tv-how-s"><span class="tv-how-t">${esc(t("lib.tests_view.how.title"))}</span>${count}</span>`,
-    bodyHTML: `<div class="tv-how-in">${body}</div>`,
-  })}</div>`;
+    summary: t("lib.tests_view.how.title"),
+    meta: steps.length ? t("lib.tests_view.how.steps", { count: steps.length }) : undefined,
+    bodyHTML: body
+      ? mdHTML(body, { compact: true })
+      : noteHTML({ text: t("lib.tests_view.detail.no_steps") }),
+  });
 }
 
 const PRIORITY_META: Record<TestCase["priority"], () => string> = {
@@ -1345,10 +1515,10 @@ function roundsHTML(c: TestCase, input: TestsViewInput): string {
   const words = cells.map(([n, cell]) =>
     t("lib.tests_view.meta.round", { n, verdict: caseStatusWord(cell.last) }),
   );
-  const squares = cells
-    .map(([, cell], i) => `<i class="tv-rd tv-rd-${cell.last}" title="${esc(words[i])}"></i>`)
-    .join("");
-  return `<span class="tv-rds"><span>${esc(t("lib.tests_view.meta.rounds"))}</span><span class="tv-rds-sq" role="img" aria-label="${esc(words.join(", "))}">${squares}</span></span>`;
+  return `<span class="tv-rounds">${esc(t("lib.tests_view.meta.rounds"))} ${outcomeStripHTML(
+    cells.map(([, cell], i) => ({ tone: GROUP_LOOK[groupOf(cell.last)].tone, tip: words[i] })),
+    { size: "xs", label: words.join(", ") },
+  )}</span>`;
 }
 
 export function moreEntries(
@@ -1402,7 +1572,7 @@ function moreHTML(c: TestCase, index: number, input: TestsViewInput, state: Test
   const entries = moreEntries(c, index, input, state);
   if (!entries.length) return "";
   const id = `tv-more-${c.key}`;
-  return `<span class="tv-more">${buttonHTML({
+  return `<span>${buttonHTML({
     label: t("lib.tests_view.more.button"),
     size: "sm",
     attrs: {
@@ -1418,15 +1588,38 @@ function moreHTML(c: TestCase, index: number, input: TestsViewInput, state: Test
 function metaHTML(c: TestCase, index: number, input: TestsViewInput, state: TestsViewState) {
   const o = originOf(input.links?.[c.id]);
   const covers = coversOf(c);
-  const parts = [
-    o
-      ? `<span class="tv-meta-orig">${esc(ORIGIN_LABEL[o.kind]())}${o.key ? ` <span class="tv-key">${esc(o.key)}</span>` : ""}</span>`
-      : "",
-    `<span>${esc(covers.length ? t("lib.tests_view.meta.covers", { keys: covers.join(", ") }) : t("lib.tests_view.meta.covers_none"))}</span>`,
-    `<span>${esc(Object.hasOwn(PRIORITY_META, c.priority) ? PRIORITY_META[c.priority]() : priorityLabel(c.priority))}</span>`,
-    roundsHTML(c, input),
-  ].filter(Boolean);
-  return `<div class="tv-meta">${parts.join("")}${moreHTML(c, index, input, state)}</div>`;
+  const rounds = roundsHTML(c, input);
+  const line = metaLineHTML([
+    ...(o ? [originText(o)] : []),
+    covers.length
+      ? t("lib.tests_view.meta.covers", { keys: covers.join(", ") })
+      : t("lib.tests_view.meta.covers_none"),
+    Object.hasOwn(PRIORITY_META, c.priority)
+      ? PRIORITY_META[c.priority]()
+      : priorityLabel(c.priority),
+    ...(rounds ? [{ html: rounds }] : []),
+  ]);
+  return `<div class="tv-ends">${line}${moreHTML(c, index, input, state)}</div>`;
+}
+
+function runsLogHTML(c: TestCase, runs: TestCaseRun[], input: TestsViewInput): string {
+  return logHTML({
+    key: `case-runs:${input.taskId}:${c.key}`,
+    label: t("lib.tests_view.more.runs", { count: runs.length }),
+    entries: runs.map((r) => ({
+      key: r.id,
+      at: r.ran_at,
+      title: caseStatusWord(r.verdict),
+      meta: [
+        t("lib.tests_view.list.round_short", { n: runRound(r, input.visits) }),
+        r.author && input.authorName(r.author),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      detail: r.observed,
+      bodyHTML: input.runHTML(r),
+    })),
+  });
 }
 
 function techHTML(c: TestCase, input: TestsViewInput): string {
@@ -1436,36 +1629,50 @@ function techHTML(c: TestCase, input: TestsViewInput): string {
   const sawTitle = last.author.startsWith("agent:")
     ? t("lib.tests_view.detail.saw")
     : t("lib.tests_view.detail.seen");
-  const saw = `<h5 class="tv-h">${esc(sawTitle)}</h5><p class="tv-saw">${esc(last.observed || last.note || t("lib.tests_view.detail.no_observed"))}</p>${
+  const head = (text: string) => noteHTML({ tag: "h4", strong: true, text });
+  const note =
     last.observed && last.note
       ? disclosureHTML({
           variant: "code",
-          cls: "tv-full-note",
           summary: t("lib.tests_view.detail.full_note"),
           bodyHTML: mdHTML(input.md(last.note), { compact: true }),
         })
-      : ""
-  }`;
-  const history = `<h5 class="tv-h tv-h-gap">${esc(t("lib.tests_view.detail.history"))}</h5>
-       <ol class="tv-tl">${[...runs]
-         .reverse()
-         .map((r) => {
-           const tip = `${caseStatusWord(r.verdict)} · ${input.authorName(r.author)}${r.observed ? `\n${r.observed}` : ""}`;
-           return `<li class="tv-tl-i" title="${esc(tip)}">${stIconHTML(r.verdict)}<small>${esc(t("lib.tests_view.list.round_short", { n: runRound(r, input.visits) }))}</small></li>`;
-         })
-         .join(`<li class="tv-tl-l" aria-hidden="true"></li>`)}</ol>`;
+      : "";
+  const oldest = [...runs].reverse();
+  const history = outcomeStripHTML(
+    oldest.map((r) => ({
+      tone: GROUP_LOOK[groupOf(r.verdict)].tone,
+      tip: [
+        `${t("lib.tests_view.list.round_short", { n: runRound(r, input.visits) })} · ${caseStatusWord(r.verdict)} · ${input.authorName(r.author)}`,
+        r.observed,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    })),
+    { label: oldest.map((r) => caseStatusWord(r.verdict)).join(", ") },
+  );
   return disclosureHTML({
-    variant: "code",
+    variant: "row",
+    inset: true,
     cls: "tv-tech",
     open: true,
     attrs: { "data-tv-tech": c.key },
     summary: t("lib.tests_view.more.runs", { count: runs.length }),
-    bodyHTML: `<div class="tv-tech-in">${saw}${history}<div class="tv-runs">${runs.map((r) => input.runHTML(r)).join("")}</div></div>`,
+    bodyHTML: `<div class="tv-stack">
+        <div>${head(sawTitle)}${saidHTML(last.observed || last.note || t("lib.tests_view.detail.no_observed"))}${note}</div>
+        <div>${head(t("lib.tests_view.detail.history"))}${history}</div>
+        ${runsLogHTML(c, runs, input)}
+      </div>`,
   });
 }
 
 function manualPanelHTML(c: TestCase, input: TestsViewInput): string {
-  return `<div class="tv-manual"><h5 class="tv-h">${esc(t("lib.tests_view.more.manual"))}</h5>${verdictBarHTML(c.key, "", "case")}${input.manualHTML(c)}</div>`;
+  return panelHTML({
+    size: "sm",
+    cls: "tv-manual",
+    title: t("lib.tests_view.more.manual"),
+    bodyHTML: verdictBarHTML(c.key, "", "case") + input.manualHTML(c),
+  });
 }
 
 export function caseDetailHTML(
@@ -1476,7 +1683,7 @@ export function caseDetailHTML(
 ): string {
   const manual = !state.readOnly && state.manual.has(c.key) ? manualPanelHTML(c, input) : "";
   const tech = state.tech.has(c.key) ? techHTML(c, input) : "";
-  return `<div class="tv-detail" id="tv-detail-${esc(c.key)}">
+  return `<div class="row-detail tv-stack" id="tv-detail-${esc(c.key)}">
       ${resultHTML(c, input, state)}
       ${howHTML(c, input, state)}
       ${metaHTML(c, index, input, state)}
@@ -1489,15 +1696,18 @@ export function caseDetailHTML(
 function caseRowHTML(c: TestCase, index: number, input: TestsViewInput, state: TestsViewState) {
   const open = state.open.has(c.key);
   const o = originOf(input.links?.[c.id]);
-  return `<div class="tc-case tv-case${open ? " tv-case-open" : ""}" id="tc-${esc(c.key)}" data-key="${esc(c.key)}">
-      <div class="tv-row" role="button" tabindex="0" data-tv-toggle="${esc(c.key)}" aria-expanded="${open}" aria-controls="tv-detail-${esc(c.key)}">
-        ${rowIconHTML(c.status)}<span class="tv-key">${esc(c.key)}</span>
-        <span class="tv-title">${esc(c.title)}</span>
-        <span class="tv-orig-slot">${o ? originTagHTML(o) : ""}</span>
-        <span class="tv-chev">${icoSvg("chevron-right")}</span>
-      </div>
-      ${open ? caseDetailHTML(c, index, input, state) : ""}
-    </div>`;
+  const row = listRowHTML({
+    as: "button",
+    expanded: open,
+    wrap: open ? "all" : true,
+    leadHTML: markHTML(c.status) + noteHTML({ tag: "span", mono: true, text: c.key }),
+    title: c.title,
+    badgesHTML: o ? tagHTML(originText(o), { size: "sm" }) : "",
+    attrs: { "data-tv-toggle": c.key, "aria-controls": `tv-detail-${c.key}` },
+  });
+  return `<div class="tc-case" id="tc-${esc(c.key)}" data-key="${esc(c.key)}" data-group="${groupOf(c.status)}">${row}${
+    open ? caseDetailHTML(c, index, input, state) : ""
+  }</div>`;
 }
 
 export const PASS_SHOWN = 3;
@@ -1515,39 +1725,51 @@ export function caseListHTML(input: TestsViewInput, state: TestsViewState): stri
       const rest = g.group === "pass" ? rows.slice(PASS_SHOWN) : [];
       if (rest.length && !state.passAll && !rest.some((c) => state.open.has(c.key))) {
         rows = rows.slice(0, PASS_SHOWN);
-        more = `<button type="button" class="tv-more-pass" data-tv-pass-all>${esc(
-          t("lib.tests_view.list.more_passed", {
+        more = listRowHTML({
+          as: "button",
+          title: t("lib.tests_view.list.more_passed", {
             count: rest.length,
             keys: rest.map((c) => c.key).join(", "),
           }),
-        )}</button>`;
+          dim: true,
+          wrap: "all",
+          size: "sm",
+          attrs: { "data-tv-pass-all": true },
+        });
       }
       const inLibrary =
         g.group === "pass" && input.links
           ? g.cases.filter((c) => input.links?.[c.id]?.library_case).length
           : 0;
-      const sub = [
-        `<span>${esc(String(g.cases.length))}</span>`,
-        inLibrary
-          ? `<span>${esc(t("lib.tests_view.list.in_library", { count: inLibrary }))}</span>`
-          : "",
-      ].join("");
-      return `<h5 class="tv-grp"><span class="tv-grp-t">${esc(groupLabel(g.group))}</span><span class="tv-grp-n">${sub}</span></h5>${rows
-        .map((c) => caseRowHTML(c, all.indexOf(c), input, state))
-        .join("")}${more}`;
+      const head = groupHeadHTML({
+        band: true,
+        level: 4,
+        title: groupLabel(g.group),
+        meta: [
+          String(g.cases.length),
+          inLibrary ? t("lib.tests_view.list.in_library", { count: inLibrary }) : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      });
+      return `${head}${rows.map((c) => caseRowHTML(c, all.indexOf(c), input, state)).join("")}${more}`;
     })
     .join("");
   const aside = filter
-    ? `<span class="tv-sec-r tv-filter" role="status">${esc(t("lib.tests_view.list.covering", { key: filter.key }))} · ${linkButtonHTML(t("lib.tests_view.list.show_all"), { "data-tv-ac": filter.key })}</span>`
+    ? noteHTML({
+        tag: "span",
+        html: `${esc(t("lib.tests_view.list.covering", { key: filter.key }))} · ${linkButtonHTML(t("lib.tests_view.list.show_all"), { "data-tv-ac": filter.key })}`,
+        attrs: { role: "status" },
+      })
     : "";
   const filterText = filter
-    ? `<p class="tv-ac-text"><b>${esc(filter.key)}</b> ${esc(filter.text)}</p>`
+    ? noteHTML({ size: "sm", html: `<b>${esc(filter.key)}</b> ${esc(filter.text)}` })
     : "";
   const body = all.length
-    ? `<div class="tv-list">${groups}</div>`
+    ? rowGroupBoxedHTML(groups, { cls: "row-list" })
     : emptyStateHTML({ size: "inline", dashed: true, body: t("lib.tests_view.list.empty") });
-  return `<section class="tv-cases" aria-labelledby="tv-cases-h">
-      ${sectionHeadHTML({ title: t("lib.tests_view.list.heading"), id: "tv-cases-h", level: 4, count: all.length || undefined, asideHTML: aside, actionsHTML: state.toolsHTML })}
+  return `<section aria-labelledby="tv-cases-h">
+      ${sectionHeadHTML({ title: t("lib.tests_view.list.heading"), id: "tv-cases-h", count: all.length || undefined, asideHTML: aside, actionsHTML: state.toolsHTML })}
       ${state.notesHTML}
       <div class="tc-add-slot"></div>
       ${filterText}

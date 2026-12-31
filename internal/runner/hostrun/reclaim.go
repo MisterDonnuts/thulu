@@ -56,7 +56,6 @@ func (j *job) trimCache(dir string, limit int64, during, force bool) {
 
 func (c *Config) worktreesDir() string { return filepath.Join(c.WorkDir, "worktrees") }
 
-// Removes nothing when the daemon does not answer: an empty answer would read as every task closed.
 func (r *Runner) sweepWorktrees(ctx context.Context) {
 	if r.cfg.WorkDir == "" {
 		return

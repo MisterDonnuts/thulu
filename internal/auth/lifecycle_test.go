@@ -194,8 +194,6 @@ func TestRefreshReuse_RevokesFamily(t *testing.T) {
 
 	_, refresh := provisionAndTokens(t, h, "reuse@example.com")
 
-	// Rotate twice: the refresh grace window forgives a replay of the last-rotated token, so only
-	// an older one counts as reuse.
 	w := postJSONRefreshCookie(t, mux, "/auth/refresh", refresh)
 	if w.Code != http.StatusOK {
 		t.Fatalf("first refresh: want 200, got %d", w.Code)

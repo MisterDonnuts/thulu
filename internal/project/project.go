@@ -35,13 +35,10 @@ type Project struct {
 	Source               string            `json:"source"`
 	CloneStatus          string            `json:"clone_status,omitempty"`
 	CloneError           string            `json:"clone_error,omitempty"`
-	// Git's output with the token and the daemon's paths stripped: it is served to API callers.
-	CloneDetail string `json:"clone_detail,omitempty"`
-	RunnerID    string `json:"runner_id,omitempty"`
-	// The folder on the runner's machine. The runner checks it against the folders its owner
-	// allowed before it touches it, so a path set here alone reaches nothing outside them.
-	RunnerPath string    `json:"runner_path,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
+	CloneDetail          string            `json:"clone_detail,omitempty"`
+	RunnerID             string            `json:"runner_id,omitempty"`
+	RunnerPath           string            `json:"runner_path,omitempty"`
+	CreatedAt            time.Time         `json:"created_at"`
 
 	ReleaseMode        string `json:"release_mode,omitempty"`
 	ReleaseEnvironment string `json:"release_environment,omitempty"`
@@ -52,7 +49,6 @@ type Project struct {
 	showChanges string
 }
 
-// Empty means the clone is on disk.
 const (
 	CloneCloning = "cloning"
 	CloneFailed  = "failed"
@@ -81,8 +77,6 @@ func (p *Project) checkout() error {
 	if p.Path == "" {
 		return apperr.Precondition("project.errors.clone_missing", "name", p.Name)
 	}
-	// Check HEAD, not the directory: a .git holding only what the daemon writes (info/exclude) is
-	// no repository either.
 	if _, err := os.Stat(filepath.Join(p.Path, ".git", "HEAD")); err != nil {
 		return apperr.Precondition("project.errors.clone_missing", "name", p.Name)
 	}
@@ -97,8 +91,6 @@ const (
 
 func (p *Project) Hosted() bool { return p.Source == SourceUpload }
 
-// GitHubToken is used only by the initial clone and not persisted here; the API layer stores it in
-// the secrets DB after Create returns.
 type CreateOpts struct {
 	DefaultBranch        string
 	Description          string
@@ -111,28 +103,20 @@ type CreateOpts struct {
 }
 
 type Patch struct {
-	Name           *string            `json:"name,omitempty"`
-	DefaultBranch  *string            `json:"default_branch,omitempty"`
-	Description    *string            `json:"description,omitempty"`
-	StageTemplate  *map[string]string `json:"stage_template,omitempty"`
-	DefaultBoardID *string            `json:"default_board_id,omitempty"`
-	// Not authorized here: the API layer must check the caller may use the target installation.
-	GithubInstallationID *int64 `json:"github_installation_id,omitempty"`
-	// Not authorized here: the API layer must check the runner belongs to the workspace and is not
-	// revoked.
-	RunnerID *string `json:"runner_id,omitempty"`
-	// Same caveat as RunnerID: the API layer checks the path against the runner's allowed folders.
-	RunnerPath *string `json:"runner_path,omitempty"`
+	Name                 *string            `json:"name,omitempty"`
+	DefaultBranch        *string            `json:"default_branch,omitempty"`
+	Description          *string            `json:"description,omitempty"`
+	StageTemplate        *map[string]string `json:"stage_template,omitempty"`
+	DefaultBoardID       *string            `json:"default_board_id,omitempty"`
+	GithubInstallationID *int64             `json:"github_installation_id,omitempty"`
+	RunnerID             *string            `json:"runner_id,omitempty"`
+	RunnerPath           *string            `json:"runner_path,omitempty"`
 
 	ReleaseMode        *string `json:"release_mode,omitempty"`
 	ReleaseEnvironment *string `json:"release_environment,omitempty"`
 
-	// A JSON object replaces the profile whole; {} clears it. Not authorized here: the API layer
-	// keeps agent runs from changing it.
 	GatesProfile *json.RawMessage `json:"gates_profile,omitempty"`
 
-	// Turning it off also deletes the changes already kept. Not authorized here: the API layer keeps
-	// agent runs from changing it.
 	ShowChanges *bool `json:"show_changes,omitempty"`
 }
 
@@ -141,11 +125,11 @@ type Store struct {
 	baseDir     string
 	hostedLocks syncx.KeyedMutex
 	clones      cloneRegistry
+	taskBase    TaskBaseFunc
 }
 
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
-// Migration ID 4 is retired; never reuse it.
 func NewStore(db *sql.DB, baseDir string) (*Store, error) {
 	ctx := context.Background()
 	migrations, err := Migrations(migrate.DBInspector(ctx, db))
@@ -170,8 +154,6 @@ const (
 	prewarmDirName      = ".prewarm"
 )
 
-// Second wall behind checkProjectDirName: with these dirs present, a name that slipped past finds
-// them taken and is renamed instead of cloned into them.
 func (s *Store) ensureReservedDirs() {
 	if s.baseDir == "" {
 		return
@@ -189,10 +171,8 @@ func checkProjectDirName(name, dir string) error {
 	return nil
 }
 
-// Never change: databases that ran these migrations under another name would run them all again.
 const MigrationComponent = "project"
 
-// A published migration never changes.
 func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 	base := []migrate.Migration{
 		{ID: 1, SQL: `CREATE TABLE IF NOT EXISTS projects (
@@ -216,13 +196,10 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 		{ID: 8, SQL: `ALTER TABLE projects ADD COLUMN IF NOT EXISTS default_board_id TEXT NOT NULL DEFAULT ''`},
 	}
 	sourceMigration := migrate.Migration{ID: 26, SQL: `ALTER TABLE projects ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'git'`}
-	// IDs 9–13 are reserved for envMigrations.
 	migrations := make([]migrate.Migration, 0, len(base)+len(envMigrations)+3+len(initScriptMigrations)+len(prewarmMigrations)+len(cloneMigrations))
 	migrations = append(migrations, base...)
 	migrations = append(migrations, envMigrations...)
 
-	// Guarded on tasks.workspace_id: the project store migrates first on a fresh database. Projects
-	// with no tasks keep workspace '' rather than a guessed tenant.
 	adoptable, adoptErr := in.ColumnExists("tasks", "workspace_id")
 	if adoptErr != nil {
 		return nil, adoptErr
@@ -237,10 +214,8 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 			     LIMIT 1), '')
 			 WHERE workspace_id = ''`})
 	}
-	// 21+ come after the optional 20 so the list stays in ID order either way.
 	migrations = append(migrations, initScriptMigrations...)
 	migrations = append(migrations, prewarmMigrations...)
-	// 25 is envDisplayNameMigration, 26 source, 27 and 28 cloneMigrations.
 	migrations = append(migrations, envDisplayNameMigration, sourceMigration)
 	migrations = append(migrations, cloneMigrations...)
 	migrations = append(migrations, runnerMigration, runnerPathMigration, releaseMigration, deployWatchMigration,
@@ -250,8 +225,6 @@ func Migrations(in migrate.Inspector) ([]migrate.Migration, error) {
 
 func (s *Store) DB() *sql.DB { return s.db }
 
-// In copy mode this is the shared data volume's mount point: paths made relative to it are the
-// volume subpaths mounted into agent containers.
 func (s *Store) DataRoot() string { return filepath.Dir(s.baseDir) }
 
 func generateID() string {
@@ -288,13 +261,9 @@ func createInput(ctx context.Context, name, repoURL string, opts CreateOpts) (st
 	if strings.TrimSpace(name) == "" {
 		return "", apperr.Invalid("project.errors.name_required")
 	}
-	// Workspace '' is the unstamped row hidden from every tenant; tasks inherit their
-	// workspace from the project, and the per-workspace name index relies on it.
 	if strings.TrimSpace(opts.WorkspaceID) == "" {
 		return "", apperr.Invalid("project.errors.workspace_required")
 	}
-	// repo_url and default_branch are tenant input that become git arguments; the URL must pass the
-	// remote policy, including the DNS check against loopback and link-local hosts.
 	if opts.GitHubToken != "" {
 		repoURL = githubSSHToHTTPS(repoURL)
 	} else {
@@ -316,8 +285,6 @@ func (s *Store) Create(ctx context.Context, name, repoURL string, opts CreateOpt
 	if err != nil {
 		return nil, err
 	}
-	// The token goes through -c url.insteadOf so it never lands in the on-disk git config, and is
-	// redacted from errors.
 	if err := gitCloneAuth(ctx, opts.GitHubToken, proj.RepoURL, proj.Path, opts.DefaultBranch); err != nil {
 		logx.Warn(os.RemoveAll(proj.Path), "project.log.cleanup_clone_dir", "path", proj.Path)
 		return nil, err
@@ -389,8 +356,6 @@ func (p *Project) templateJSON() string {
 	return string(raw)
 }
 
-// The checkout is already on disk, so the row must land even if the caller hung up: a row-less
-// clone is an orphan nothing reclaims.
 func (s *Store) insertProject(ctx context.Context, proj *Project, tplJSON string) error {
 	proj.ShowChanges = showChangesFor(proj.showChanges)
 	insertCtx, cancelInsert := context.WithTimeout(context.WithoutCancel(ctx), landingWriteTimeout)
@@ -420,8 +385,6 @@ func (s *Store) Update(ctx context.Context, id string, p Patch) (*Project, error
 		return nil, err
 	}
 	if proj.Hosted() && p.DefaultBranch != nil && *p.DefaultBranch != proj.DefaultBranch {
-		// An upload project's default must be a hosted branch, fetched into the clone before a
-		// worktree branches from origin/<default>.
 		if _, err = revParse(s.hostedRepoDir(id), "refs/heads/"+*p.DefaultBranch); err != nil {
 			return nil, apperr.Invalid("project.errors.archive_branch_missing", "branch", *p.DefaultBranch)
 		}
@@ -484,8 +447,6 @@ func (p *Project) applyRunnerPatch(runnerID, runnerPath *string) error {
 	return nil
 }
 
-// ai_review_cmd and testing_cmd are left out on purpose: they stay in the schema only for
-// MigrateLegacyStageCmds to drain.
 const projectColumns = `id, name, path, repo_url, default_branch, description,
 	        stage_template, default_board_id, workspace_id, github_installation_id, source,
 	        clone_status, clone_error, clone_detail, runner_id, runner_path, created_at,
@@ -579,10 +540,7 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	// Stop a running clone first, or it keeps writing into the directory removed below.
 	s.clones.stop(id)
-	// A project later created under this id (an import) must not inherit this one's watches. Their
-	// automations belong to the caller (api), which removes them before calling Delete.
 	if watchErr := s.deleteDeployWatchesForProject(ctx, id); watchErr != nil {
 		return watchErr
 	}
@@ -610,21 +568,16 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 	}
 	stageDir := s.StageDir(proj)
 	logx.Warn(os.RemoveAll(stageDir), "project.log.remove_stage_dir", "path", stageDir)
-	// A project later created under this id (an import) must not inherit this one's init script or
-	// prewarm history.
 	initCtx, cancelInit := context.WithTimeout(context.WithoutCancel(ctx), landingWriteTimeout)
 	defer cancelInit()
 	logx.Warn(s.DeleteInitScripts(initCtx, id), "project.log.delete_init_scripts", "id", id)
 	logx.Warn(s.DeletePrewarms(initCtx, id), "project.log.delete_prewarms", "id", id)
-	// The clone and worktrees are already gone, so the row must go even if the caller left.
 	delCtx, cancelDel := context.WithTimeout(context.WithoutCancel(ctx), landingWriteTimeout)
 	defer cancelDel()
 	_, err = s.db.ExecContext(delCtx, s.rb(`DELETE FROM projects WHERE id = ?`), id)
 	return err
 }
 
-// The project dir is tenant input that may contain "--": split at the last "--task-", since a
-// prefix match would take another workspace's "app--x" worktrees for "app"'s.
 func worktreeOf(entry string) string {
 	i := strings.LastIndex(entry, "--"+taskBranchName(""))
 	if i <= 0 {
@@ -633,9 +586,6 @@ func worktreeOf(entry string) string {
 	return entry[:i]
 }
 
-// Kept outside the clone so it is never in the git tree; mounted in agent containers at
-// /workspace/projects/<name>/.thulu/, where project-stage.sh reads prompts/$STAGE.md and
-// hooks/$STAGE.sh.
 func (s *Store) StageDir(proj *Project) string {
 	return filepath.Join(s.baseDir, projectStageDirName, filepath.Base(proj.Path))
 }

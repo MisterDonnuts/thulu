@@ -1,16 +1,9 @@
 #!/bin/sh
-# Everything below is a function and the last line calls main, so a `curl | sh` download cut short
-# runs nothing.
 
 set -eu
 
 # BEGIN i18n: written by `go test ./internal/i18n/shell -update` from
 # internal/i18n/shell/locales. Edit the catalog, then regenerate.
-#
-# msg KEY [NAME VALUE]... prints a message in the reader's language;
-# msg_en prints it in English, for logs and for text kept outside Thulu.
-# A count chooses between a message's plural forms.
-# The language is OCTOPUS_LOCALE, else the terminal's (LC_ALL, LC_MESSAGES, LANG).
 _i18n_locale() {
 	for _i18n_v in "${OCTOPUS_LOCALE:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
 		case $_i18n_v in
@@ -266,7 +259,6 @@ already_installed() {
 	[ "$_current" = "${TAG#v}" ]
 }
 
-# Only a token the caller names: a piped script must not pick up the gh login.
 resolve_token() {
 	if [ -n "${GITHUB_TOKEN:-}" ]; then
 		printf '%s' "$GITHUB_TOKEN"
@@ -291,8 +283,6 @@ release_path() {
 	fi
 }
 
-# The API pretty-prints JSON, hence the whitespace class. Release fields precede the free-text
-# body, so the first match is the structural one.
 first_number() { grep -oE "\"$1\"[[:space:]]*:[[:space:]]*[0-9]+" | head -n1 | grep -oE "[0-9]+"; }
 first_string() { grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" | head -n1 | cut -d'"' -f4; }
 
@@ -321,13 +311,11 @@ resolve_release() {
 	TAG=$(printf '%s' "$_release" | first_string tag_name) || true
 	_id=$(printf '%s' "$_release" | first_number id) || true
 	[ -n "$TAG" ] || die "$(msg install.errors.no_tag_name repo "$REPO")"
-# Assets come from their own endpoint so JSON-looking changelog text cannot pass for an asset.
 	[ -n "$_id" ] || die "$(msg install.errors.no_release_id repo "$REPO")"
 	ASSETS_JSON=$(api_get "$API/repos/$REPO/releases/$_id/assets?per_page=100")
 }
 
 asset_id() {
-	# Each line runs from an asset's `{` to its uploader's `}`; the first id is the asset's.
 	_name=$(printf '%s' "$1" | sed 's/[].[^$*\\]/\\&/g')
 	printf '%s' "$ASSETS_JSON" |
 		tr -d '\n\r\t' |
@@ -342,7 +330,6 @@ fetch() {
 	_meter=-s
 	if [ "${3:-}" = big ] && [ -t 2 ]; then _meter='-#'; fi
 	if [ -n "$MIRROR" ]; then
-		# Never send the GitHub token to a mirror host.
 		curl -fSL "$_meter" --netrc-optional "$MIRROR/$TAG/$1" -o "$2"
 		return
 	fi
@@ -356,7 +343,6 @@ fetch() {
 		"$API/repos/$REPO/releases/assets/$_asset" -o "$2"
 }
 
-# Only for a check that could not run; a check that ran and failed must die, never come here.
 unverified() {
 	if [ "$SKIP_VERIFY" = "1" ]; then
 		msg install.cli.installing_unverified reason "$1"
@@ -428,8 +414,6 @@ verify_checksum() {
 	msg install.cli.checksum_ok
 }
 
-# Extract only the binary, by name, and reject a symlink: nothing else in the archive may land on
-# disk.
 unpack() {
 	case $ASSET in
 	*.tar.gz)
@@ -442,7 +426,6 @@ unpack() {
 	esac
 }
 
-# Stage in DEST and rename: a same-directory rename is atomic, so nobody runs a half-written binary.
 install_binary() {
 	STAGED="$DEST/.$BIN_NAME.install.$$"
 	if ! { cp "$FILE" "$STAGED" && chmod 755 "$STAGED" && mv -f "$STAGED" "$DEST/$BIN_NAME"; }; then
@@ -471,7 +454,6 @@ path_command() {
 	esac
 }
 
-# Under `curl | sh` stdin is the script, so answers must come from /dev/tty.
 can_ask() { [ -t 1 ] && (true </dev/tty) 2>/dev/null; }
 
 finish() {
@@ -490,7 +472,6 @@ finish() {
 		read -r _answer </dev/tty || _answer=n
 		case $_answer in
 		'' | [YySs]*)
-			# exec replaces this shell, so the EXIT trap would never run.
 			cleanup
 			trap - EXIT INT TERM
 			exec "$_bin" init </dev/tty
@@ -513,7 +494,6 @@ main() {
 	COSIGN="${OCTOPUS_COSIGN_BIN:-cosign}"
 	SKIP_VERIFY="${OCTOPUS_INSECURE_SKIP_VERIFY:-}"
 	BIN_NAME="thulu"
-	# The release archive holds the binary as `octopus`.
 	ARCHIVE_NAME="octopus"
 	TOKEN="" ASSETS_JSON="" TMP="" STAGED=""
 

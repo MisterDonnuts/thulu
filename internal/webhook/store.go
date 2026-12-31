@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 
 	dbpkg "github.com/MisterDonnuts/thulu/internal/db"
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 	"github.com/MisterDonnuts/thulu/internal/logx"
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 	"github.com/MisterDonnuts/thulu/internal/secretbox"
@@ -23,7 +25,6 @@ type Store struct {
 
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
-// Never change: the name keys the migration history, so another one would rerun every migration.
 const MigrationComponent = "webhook"
 
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
@@ -87,7 +88,6 @@ func NewStore(db *sql.DB) (*Store, error) {
 
 func (s *Store) DB() *sql.DB { return s.db }
 
-// Stored sealed, not hashed: signing needs the secret itself.
 func (s *Store) CreateEndpoint(ctx context.Context, workspaceID, endpointURL string, events []string) (*Endpoint, error) {
 	secret := generateSecret()
 	sealed, err := secretbox.Encrypt(secretbox.LabelWebhookSecret, secret)
@@ -202,7 +202,6 @@ func (s *Store) DeleteByWorkspace(ctx context.Context, workspaceID string) error
 	return s.deleteEndpointsWhere(ctx, `workspace_id = ?`, workspaceID)
 }
 
-// where is a fixed clause from this file, never caller input: it is concatenated into SQL.
 func (s *Store) deleteEndpointsWhere(ctx context.Context, where string, args ...any) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -235,7 +234,7 @@ type outboxRow struct {
 	EndpointID string
 	Event      string
 	Payload    Payload
-	Body       []byte // Signed verbatim; never re-marshal Payload in its place.
+	Body       []byte
 	Attempts   int
 }
 
@@ -287,8 +286,6 @@ func (s *Store) claimDueDeliveries(ctx context.Context, limit int) ([]outboxRow,
 	leaseUntil := now.Add(claimLease)
 	out := make([]outboxRow, 0, len(cands))
 	for _, c := range cands {
-		// The status/next_attempt_at guard makes the claim atomic against another worker that
-		// leased the row first.
 		res, err := s.db.ExecContext(ctx, s.rb(`
 			UPDATE webhook_outbox SET next_attempt_at = ?, updated_at = ?
 			WHERE id = ? AND status = ? AND next_attempt_at <= ?`),
@@ -384,10 +381,7 @@ const (
 	DeliveryFailed    = "failed"
 )
 
-// Relies on ListDeliveries' newest-first ORDER BY: the first row seen of each series is its latest
-// attempt.
-func placeDeliveries(list []Delivery) {
-	seen := map[string]bool{}
+func placeDeliveries(list []Delivery, seen map[string]bool) {
 	for i := range list {
 		d := &list[i]
 		latest := d.outboxID == "" || !seen[d.outboxID]
@@ -412,9 +406,17 @@ var ErrNotRetryable = errors.New("webhook: delivery is not retryable") //i18n:ig
 
 const MaxDeliveriesListed = 200
 
-func (s *Store) ListDeliveries(ctx context.Context, endpointID, workspaceID string, limit int) ([]Delivery, error) {
-	if limit <= 0 || limit > MaxDeliveriesListed {
-		limit = MaxDeliveriesListed
+func (s *Store) ListDeliveries(ctx context.Context, endpointID, workspaceID string, page listpage.Request) ([]Delivery, string, error) {
+	limit := page.Size(MaxDeliveriesListed, MaxDeliveriesListed)
+	after, args := "", []any{endpointID, workspaceID}
+	if page.Cursor != "" {
+		key, err := listpage.Decode(page.Cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		after = ` AND (d.created_at, d.attempt, d.id) <
+			(?, (SELECT attempt FROM webhook_deliveries WHERE id = ?), ?)`
+		args = append(args, key.At, key.ID, key.ID)
 	}
 	rows, err := s.db.QueryContext(ctx, s.rb(`
 		SELECT d.id, d.event, COALESCE(d.status_code, 0), d.attempt, COALESCE(d.duration_ms, 0),
@@ -422,32 +424,74 @@ func (s *Store) ListDeliveries(ctx context.Context, endpointID, workspaceID stri
 		FROM webhook_deliveries d
 		JOIN webhook_endpoints e ON e.id = d.endpoint_id
 		LEFT JOIN webhook_outbox o ON o.id = d.outbox_id AND d.outbox_id <> ''
-		WHERE d.endpoint_id = ? AND e.workspace_id = ?
-		ORDER BY d.created_at DESC, d.attempt DESC
-		LIMIT ?`), endpointID, workspaceID, limit)
+		WHERE d.endpoint_id = ? AND e.workspace_id = ?`+after+`
+		ORDER BY d.created_at DESC, d.attempt DESC, d.id DESC
+		LIMIT ?`), append(args, limit+1)...)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer rows.Close()
 	out := []Delivery{}
 	for rows.Next() {
 		var d Delivery
 		var delivered int
-		if err := rows.Scan(&d.ID, &d.Event, &d.StatusCode, &d.Attempt, &d.DurationMs,
-			&d.Error, &delivered, &d.CreatedAt, &d.outboxID, &d.outboxStatus); err != nil {
-			return nil, err
+		if scanErr := rows.Scan(&d.ID, &d.Event, &d.StatusCode, &d.Attempt, &d.DurationMs,
+			&d.Error, &delivered, &d.CreatedAt, &d.outboxID, &d.outboxStatus); scanErr != nil {
+			return nil, "", scanErr
 		}
 		d.Delivered = delivered == 1
 		out = append(out, d)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+	if rowsErr := rows.Err(); rowsErr != nil {
+		return nil, "", rowsErr
 	}
-	placeDeliveries(out)
-	return out, nil
+	out, next := listpage.Cut(out, limit, func(d *Delivery) listpage.Key {
+		return listpage.Key{At: d.CreatedAt, ID: d.ID}
+	})
+	seen := map[string]bool{}
+	if page.Cursor != "" {
+		if seen, err = s.seriesAttemptedSince(ctx, endpointID, out); err != nil {
+			return nil, "", err
+		}
+	}
+	placeDeliveries(out, seen)
+	return out, next, nil
 }
 
-// The payload keeps its id, so receivers deduplicating on X-Octopus-Delivery see the same event.
+func (s *Store) seriesAttemptedSince(ctx context.Context, endpointID string, page []Delivery) (map[string]bool, error) {
+	seen := map[string]bool{}
+	if len(page) == 0 {
+		return seen, nil
+	}
+	args := []any{endpointID, page[0].CreatedAt, page[0].CreatedAt, page[0].Attempt}
+	marks := make([]string, 0, len(page))
+	for i := range page {
+		if page[i].outboxID != "" {
+			marks = append(marks, "?")
+			args = append(args, page[i].outboxID)
+		}
+	}
+	if len(marks) == 0 {
+		return seen, nil
+	}
+	rows, err := s.db.QueryContext(ctx, s.rb(`
+		SELECT DISTINCT outbox_id FROM webhook_deliveries
+		WHERE endpoint_id = ? AND created_at >= ? AND (created_at, attempt) > (?, ?)
+		  AND outbox_id IN (`+strings.Join(marks, ",")+`)`), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		seen[id] = true
+	}
+	return seen, rows.Err()
+}
+
 func (s *Store) requeueDelivery(ctx context.Context, deliveryID, endpointID, workspaceID string) error {
 	var event, payload, outboxID string
 	err := s.db.QueryRowContext(ctx, s.rb(`
@@ -500,7 +544,6 @@ func (s *Store) requeueDelivery(ctx context.Context, deliveryID, endpointID, wor
 	return nil
 }
 
-// The link is set only where outbox_id is empty, so two racing retries queue one series, not two.
 func (s *Store) startSeries(ctx context.Context, deliveryID, endpointID, event, payload string, now time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

@@ -56,7 +56,12 @@
   "status": {
     "saved": "Saved",
     "error": "Error: {error}",
-    "fix_fields": "Fix the marked fields; nothing was saved"
+    "fix_fields": "Fix the marked fields; nothing was saved",
+    "load_failed": "Could not load the settings: {error}"
+  },
+  "conflict": {
+    "title": "These settings changed after you opened them",
+    "row": "{name}: {theirs} (you wrote {mine})"
   },
   "empty": {
     "no_sandboxes": "No active sandboxes",

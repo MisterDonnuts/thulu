@@ -6,6 +6,7 @@ import Count from "../components/Count.astro";
 import EmptyRow from "../components/EmptyRow.astro";
 import Field from "../components/Field.astro";
 import InlineStatus from "../components/InlineStatus.astro";
+import Input from "../components/Input.astro";
 import PageHead from "../components/PageHead.astro";
 import Panel from "../components/Panel.astro";
 import Table from "../components/Table.astro";
@@ -39,6 +40,8 @@ const EXEC_CMD = "exec";
       <a href="/agents/">{t("sandboxes.hints.no_agent_link")}</a>
     </Callout>
 
+    <Callout tone="danger" icon="alert" id="sandboxes-stale" hidden>{" "}</Callout>
+
     <div class="panel-stack">
       <Panel icon="box" title={t("sandboxes.panels.active")} flush>
         <Table cols={sandboxColumns()} stack bodyId="sandbox-list">
@@ -49,7 +52,7 @@ const EXEC_CMD = "exec";
       <Panel icon="clock" title={t("sandboxes.panels.queue")} flush>
         <Fragment slot="aside">{t("sandboxes.hints.queue_order")}</Fragment>
         <Table cols={queueColumns()} stack bodyId="sandbox-queue">
-          <EmptyRow cols={6}>{t("sandboxes.empty.queue")}</EmptyRow>
+          <EmptyRow cols={6} loading />
         </Table>
       </Panel>
 
@@ -61,9 +64,8 @@ const EXEC_CMD = "exec";
             help={t("sandboxes.hints.max_default", { n: 3 })}
             errorId="setting-max-error"
           >
-            <input
+            <Input
               id="setting-max-input"
-              type="text"
               inputmode="numeric"
               value="3"
               aria-describedby="setting-max-input-help"
@@ -75,9 +77,8 @@ const EXEC_CMD = "exec";
             help={t("sandboxes.hints.idle_default", { n: 30 })}
             errorId="setting-idle-error"
           >
-            <input
+            <Input
               id="setting-idle-input"
-              type="text"
               inputmode="decimal"
               value="30"
               aria-describedby="setting-idle-input-help"
@@ -89,9 +90,8 @@ const EXEC_CMD = "exec";
             help={t("sandboxes.hints.block_default", { n: 120 })}
             errorId="setting-block-error"
           >
-            <input
+            <Input
               id="setting-block-input"
-              type="text"
               inputmode="numeric"
               value="120"
               aria-describedby="setting-block-input-help"
@@ -103,8 +103,9 @@ const EXEC_CMD = "exec";
         <p class="panel-lede">{t("sandboxes.hints.priority")}</p>
         <ul id="priority-list" class="row-list priority-list"></ul>
 
+        <div id="settings-conflict" class="settings-conflict" role="alert" hidden></div>
         <div class="form-actions settings-actions">
-          <Button id="save-settings" variant="primary" size="md" icon="check"
+          <Button id="save-settings" variant="primary" size="md" icon="check" disabled
             >{t("sandboxes.buttons.save")}</Button
           >
           <InlineStatus id="save-status" />
@@ -114,13 +115,8 @@ const EXEC_CMD = "exec";
   </main>
 
   <style is:global>
-    .owner-link {
-      color: var(--fg);
-    }
-    .owner-link:hover {
-      text-decoration: underline;
-    }
-    #no-sandbox-agent {
+    #no-sandbox-agent,
+    #sandboxes-stale {
       margin-bottom: var(--s-4);
     }
 
@@ -129,17 +125,17 @@ const EXEC_CMD = "exec";
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: var(--s-4);
     }
+    .settings-actions {
+      margin-top: var(--s-5);
+    }
     .priority-list {
       max-width: 480px;
     }
     .priority-list input {
       width: calc(5ch + 2 * var(--control-pad-x));
     }
-
-    .settings-actions {
-      margin-top: var(--s-5);
-      padding-top: var(--s-4);
-      border-top: 1px solid var(--line);
+    .settings-conflict {
+      margin-top: var(--s-4);
     }
   </style>
 
@@ -152,6 +148,7 @@ const EXEC_CMD = "exec";
       confirmDialog,
       emptyRowHTML,
       esc,
+      inputHTML,
       listRowHTML,
       makeToast,
       setCount,
@@ -168,8 +165,10 @@ const EXEC_CMD = "exec";
     import {
       SANDBOX_DEFAULTS,
       anyAgentUsesSandbox,
+      changedSettings,
       checkPriorities,
       checkSandboxForm,
+      rebaseTexts,
       refusedField,
       killMessage,
       queueColumns,
@@ -177,15 +176,30 @@ const EXEC_CMD = "exec";
       sandboxOwner,
       sandboxOwnerName,
       settingNumber,
+      settingTexts,
+      storedWeights,
+      withClashes,
       taskHref,
-      toUnit,
       type AgentMCPs,
+      type Clash,
       type FieldProblem,
+      type ReadSettings,
       type SandboxForm,
+      type SandboxTexts,
     } from "../lib/sandboxes";
     import { isOperatorRefusal, mayWriteInstallWide, showReadOnly } from "../lib/operator";
     import { t } from "../i18n";
     import { onPage } from "../lib/page";
+    import { freshState, keepFresh, staleNotice } from "../lib/freshness";
+    import { onlyKeys } from "../lib/keep-unseen";
+    import {
+      hideConflict,
+      settingConflicts,
+      showConflict,
+      type SettingConflict,
+    } from "../lib/edit-conflict";
+    import { guardUnsaved } from "../lib/leave-guard";
+    import { savedForm } from "../lib/saved-form";
 
     onPage("/sandboxes", (signal) => {
       requireAuth();
@@ -243,9 +257,9 @@ const EXEC_CMD = "exec";
         td.dataset.sig = sig;
         const o = sandboxOwner(id);
         const name = document.createElement(o.kind === "evidence" ? "span" : "a");
-        name.className = "owner-link";
         name.textContent = sandboxOwnerName(id, title, project);
         if (name instanceof HTMLAnchorElement) {
+          name.className = "cell-link";
           name.href = o.kind === "prewarm" ? projectInitScriptHref(o.id) : taskHref(o.id);
         }
         const sub = document.createElement("span");
@@ -368,7 +382,7 @@ const EXEC_CMD = "exec";
             try {
               await api.del(`/tasks/${encodeURIComponent(e.task_id)}/sandbox/queue`);
               toast(t("sandboxes.toasts.dequeued"), "ok");
-              await refresh();
+              livePoll.poke();
             } catch (err) {
               toast(
                 t("sandboxes.toasts.dequeue_failed", {
@@ -391,50 +405,78 @@ const EXEC_CMD = "exec";
         setText(tr.querySelector(".wait"), ago(e.enqueued_at));
       }
 
-      interface Settings {
-        "sandbox.priorities": Record<string, number>;
-        "sandbox.max": number;
-        "sandbox.idle_evict_seconds": number;
-        "sandbox.acquire_block_ms": number;
+      const form = savedForm(readTexts);
+      guardUnsaved(form.dirty, signal);
+
+      let stagesRead: Promise<void> | undefined;
+      function loadStages(): Promise<void> {
+        stagesRead ??= readStages().catch((e: unknown) => {
+          stagesRead = undefined;
+          throw e;
+        });
+        return stagesRead;
+      }
+      async function readStages() {
+        const stages = await api.get<Stage[]>("/stages?include_virtual=1", { signal });
+        for (const st of stages) stageLabels.set(st.id, st.label || st.id);
+        boardStages = stages.filter((s) => !s.virtual);
       }
 
-      async function loadSettings() {
-        const all = await api.get<Record<string, unknown>>("/settings");
-        // A stored 0 is valid (never evict); only an absent or non-numeric setting falls back to the
-        // default.
-        const prio = all["sandbox.priorities"];
-        const settings: Settings = {
-          "sandbox.priorities":
-            prio && typeof prio === "object" ? (prio as Record<string, number>) : {},
-          "sandbox.max": settingNumber(all["sandbox.max"], SANDBOX_DEFAULTS.max),
-          "sandbox.idle_evict_seconds": settingNumber(
-            all["sandbox.idle_evict_seconds"],
-            SANDBOX_DEFAULTS.idleEvictSeconds,
-          ),
-          "sandbox.acquire_block_ms": settingNumber(
-            all["sandbox.acquire_block_ms"],
-            SANDBOX_DEFAULTS.acquireBlockMs,
-          ),
-        };
-        if (!dirty.isFocusInEditable()) {
-          ($("setting-max-input") as HTMLInputElement).value = String(settings["sandbox.max"]);
-          ($("setting-idle-input") as HTMLInputElement).value = toUnit(
-            settings["sandbox.idle_evict_seconds"],
-            60,
-          );
-          ($("setting-block-input") as HTMLInputElement).value = toUnit(
-            settings["sandbox.acquire_block_ms"],
-            1000,
-          );
-          showProblems({});
-          renderPriorities(settings["sandbox.priorities"]);
+      async function loadSettings(discard = false) {
+        const save = $("save-settings") as HTMLButtonElement;
+        try {
+          await loadStages();
+          const before = saves;
+          const now = await api.get<ReadSettings>("/settings?versions=1", { signal });
+          if (before === saves) paintSettings(now, discard);
+          save.disabled = settingsLocked || clashing();
+          if (!settingsFailed) return;
+          settingsFailed = false;
+          setStatus("");
+        } catch (e) {
+          if (signal.aborted) return;
+          save.disabled ||= !form.ready();
+          settingsFailed = true;
+          setStatus(t("sandboxes.status.load_failed", { error: errorText(e) }), "danger");
+          throw e;
         }
-        maxSandboxes = settings["sandbox.max"];
+      }
+      let settingsFailed = false;
+      let read: ReadSettings = { values: {}, versions: {} };
+      let saves = 0;
+
+      function errorText(e: unknown): string {
+        return e instanceof ApiError ? e.message : t("common.status.daemon_offline");
+      }
+
+      function shownTexts(values: Record<string, unknown>): SandboxTexts {
+        return settingTexts(
+          values,
+          boardStages.map((st) => st.id),
+        );
+      }
+
+      function paintSettings(now: ReadSettings, discard: boolean) {
+        const typing = form.dirty() || dirty.isFocusInEditable($("sandbox-settings"));
+        if (discard || !form.ready() || !typing) {
+          read = now;
+          showProblems({});
+          fill(shownTexts(now.values));
+          form.mark();
+        }
+        maxSandboxes = settingNumber(now.values["sandbox.max"], SANDBOX_DEFAULTS.max);
         paintLive();
       }
 
-      // Priority inputs are redrawn when stages change, so they read settingsLocked instead of
-      // being disabled once.
+      function fill(texts: SandboxTexts) {
+        ($("setting-max-input") as HTMLInputElement).value = texts.max;
+        ($("setting-idle-input") as HTMLInputElement).value = texts.idleMinutes;
+        ($("setting-block-input") as HTMLInputElement).value = texts.waitSeconds;
+        renderPriorities();
+        for (const inp of priorityInputs()) inp.value = texts.priorities[inp.dataset.stage!] ?? "";
+        showPriorityProblems({});
+      }
+
       let settingsLocked = false;
       function lockSettings() {
         settingsLocked = true;
@@ -450,9 +492,9 @@ const EXEC_CMD = "exec";
         if (!ok) lockSettings();
       });
 
-      function renderPriorities(prio: Record<string, number>) {
+      function renderPriorities() {
+        const prio = storedWeights(read.values);
         const list = $("priority-list") as HTMLUListElement;
-        // Priority keys with no matching stage are not rendered, so the next save drops them.
         const rows: Array<{ id: string; label: string; weight: number }> = boardStages.map(
           (st) => ({
             id: st.id,
@@ -470,7 +512,15 @@ const EXEC_CMD = "exec";
               boxed: true,
               titleHTML: `<span id="prio-label-${esc(r.id)}">${esc(r.label)}</span>`,
               metaHTML: `<span class="field-error field-error-row" id="prio-error-${esc(r.id)}" hidden></span>`,
-              actionsHTML: `<input type="text" inputmode="numeric" data-stage="${esc(r.id)}" aria-labelledby="prio-label-${esc(r.id)}" value="${esc(String(r.weight ?? ""))}"${settingsLocked ? " disabled" : ""} />`,
+              actionsHTML: inputHTML({
+                attrs: {
+                  inputmode: "numeric",
+                  "data-stage": r.id,
+                  "aria-labelledby": `prio-label-${r.id}`,
+                  value: String(r.weight ?? ""),
+                  disabled: settingsLocked,
+                },
+              }),
             }),
           )
           .join("");
@@ -507,7 +557,8 @@ const EXEC_CMD = "exec";
       }
       function readPriorities(): Record<string, string> {
         const out: Record<string, string> = {};
-        for (const inp of priorityInputs()) out[inp.dataset.stage!] = inp.value;
+        const typed = new Map(priorityInputs().map((inp) => [inp.dataset.stage!, inp.value]));
+        for (const st of boardStages) out[st.id] = typed.get(st.id) ?? "";
         return out;
       }
       function showPriorityProblems(problems: Record<string, FieldProblem>) {
@@ -540,6 +591,9 @@ const EXEC_CMD = "exec";
           waitSeconds: ($("setting-block-input") as HTMLInputElement).value,
         };
       }
+      function readTexts(): SandboxTexts {
+        return { ...readForm(), priorities: readPriorities() };
+      }
       for (const [, id] of FIELDS) {
         $(`${id}-input`).addEventListener("input", () => {
           const check = checkSandboxForm(readForm());
@@ -555,7 +609,78 @@ const EXEC_CMD = "exec";
         setInlineStatus($("save-status"), tone, text, { fadeMs });
       }
 
-      async function saveSettings() {
+      function takeOthers(changed: SettingConflict[]): Clash[] {
+        const before = shownTexts(read.values);
+        read = {
+          values: {
+            ...read.values,
+            ...Object.fromEntries(changed.map((c) => [c.setting, c.current])),
+          },
+          versions: {
+            ...read.versions,
+            ...Object.fromEntries(changed.map((c) => [c.setting, c.version])),
+          },
+        };
+        const now = shownTexts(read.values);
+        const { texts, clashes } = rebaseTexts(readTexts(), before, now);
+        fill(texts);
+        form.mark(now);
+        return clashes;
+      }
+
+      const clashing = () => !$("settings-conflict").hidden;
+      function settleClashes() {
+        hideConflict($("settings-conflict"));
+        ($("save-settings") as HTMLButtonElement).disabled = settingsLocked;
+        $("save-settings").focus({ preventScroll: true });
+      }
+
+      function clashName(c: Clash): string {
+        switch (c.field) {
+          case "max":
+            return t("sandboxes.labels.max");
+          case "idleMinutes":
+            return t("sandboxes.labels.idle_evict");
+          case "waitSeconds":
+            return t("sandboxes.labels.acquire_block");
+          case "priorities":
+            return stageLabel(c.stage);
+        }
+      }
+
+      function offerClashes(clashes: Clash[]) {
+        setStatus("");
+        ($("save-settings") as HTMLButtonElement).disabled = true;
+        showConflict($("settings-conflict"), {
+          title: t("sandboxes.conflict.title"),
+          body: t("ui.conflict.kept"),
+          theirs: clashes
+            .map((c) =>
+              t("sandboxes.conflict.row", {
+                name: clashName(c),
+                theirs: c.theirs,
+                mine: c.mine,
+              }),
+            )
+            .join("\n"),
+          onMine: () => {
+            settleClashes();
+            void saveSettings();
+          },
+          onTheirs: () => {
+            settleClashes();
+            fill(withClashes(readTexts(), clashes, "theirs"));
+            toast(t("ui.conflict.replaced"), "ok", 10_000, null, {
+              label: t("ui.conflict.undo"),
+              signal,
+              run: () => fill(withClashes(readTexts(), clashes, "mine")),
+            });
+            if (form.dirty()) void saveSettings();
+          },
+        });
+      }
+
+      async function saveSettings(tries = 0) {
         const check = checkSandboxForm(readForm());
         const prio = checkPriorities(readPriorities());
         showProblems(check.ok ? {} : check.problems);
@@ -564,24 +689,40 @@ const EXEC_CMD = "exec";
           setStatus(t("sandboxes.status.fix_fields"), "danger");
           return;
         }
+        const patch = changedSettings(readTexts(), read, check.values, prio.values);
+        const keys = Object.keys(patch);
+        if (!keys.length) {
+          setStatus(t("sandboxes.status.saved"), "ok", 2000);
+          return;
+        }
         setStatus(t("common.status.saving"));
         try {
-          // One PATCH: the daemon stores all values or none, so a refused value never leaves the
-          // others half saved.
-          await api.patch("/settings", {
-            "sandbox.max": check.values.max,
-            "sandbox.idle_evict_seconds": check.values.idleEvictSeconds,
-            "sandbox.acquire_block_ms": check.values.acquireBlockMs,
-            "sandbox.priorities": prio.values,
+          const saved = await api.patch<{ versions: Record<string, string> }>("/settings", {
+            ...patch,
+            base_versions: onlyKeys(read.versions, keys),
           });
+          saves++;
+          read = {
+            values: { ...read.values, ...patch },
+            versions: { ...read.versions, ...saved.versions },
+          };
+          form.mark(shownTexts(read.values));
           maxSandboxes = check.values.max;
           paintLive();
           setStatus(t("sandboxes.status.saved"), "ok", 2000);
         } catch (e) {
+          const changed = settingConflicts(e);
+          if (changed.length) {
+            const clashes = takeOthers(changed);
+            if (clashes.length) offerClashes(clashes);
+            else if (tries < 3) await saveSettings(tries + 1);
+            else setStatus(t("sandboxes.status.error", { error: errorText(e) }), "danger");
+            return;
+          }
           if (isOperatorRefusal(e)) {
             setStatus("");
             lockSettings();
-            await loadSettings();
+            settingsPoll.poke();
             return;
           }
           const refused = e instanceof ApiError ? refusedField(e.body) : null;
@@ -594,23 +735,34 @@ const EXEC_CMD = "exec";
             setStatus(problemText(refused.problem), "danger");
             return;
           }
-          setStatus(
-            t("sandboxes.status.error", {
-              error: e instanceof ApiError ? e.message : String(e),
-            }),
-            "danger",
-          );
+          setStatus(t("sandboxes.status.error", { error: errorText(e) }), "danger");
         }
       }
 
-      $("save-settings")!.addEventListener("click", saveSettings);
+      $("save-settings")!.addEventListener("click", () => void saveSettings());
+
+      const live = freshState();
+      function paintStale() {
+        const note = $("sandboxes-stale");
+        note.hidden = !live.stale;
+        const text = note.querySelector<HTMLElement>(".callout-text");
+        if (text) text.textContent = live.stale ? `${staleNotice(live)} ${live.lastError}` : "";
+      }
 
       async function refresh() {
+        const stagesTried = loadStages().catch(() => undefined);
         try {
-          const [sandboxes, queue] = await Promise.all([
-            api.get<SandboxView[]>("/sandboxes"),
-            api.get<QueueEntry[]>("/sandboxes/queue"),
-          ]);
+          const [sandboxes, queue] = await keepFresh<[SandboxView[], QueueEntry[]]>({
+            current: [[], []],
+            fetch: () =>
+              Promise.all([
+                api.get<SandboxView[]>("/sandboxes", { signal }),
+                api.get<QueueEntry[]>("/sandboxes/queue", { signal }),
+              ]),
+            freshness: live,
+          });
+          await stagesTried;
+          paintStale();
           liveCount = sandboxes.length;
           paintLive();
           setCount($("stat-queued"), queue.length, {
@@ -620,7 +772,6 @@ const EXEC_CMD = "exec";
 
           const sbList = $("sandbox-list")!;
           if (sandboxes.length === 0) {
-            // Compare the text, not just .row-empty: the markup ships a "Loading…" empty row.
             const noSandboxes = t("sandboxes.empty.no_sandboxes");
             if (emptyRowText(sbList) !== noSandboxes) {
               sbList.innerHTML = emptyRowHTML(noSandboxes, { cols: 6 });
@@ -638,8 +789,9 @@ const EXEC_CMD = "exec";
 
           const qList = $("sandbox-queue")!;
           if (queue.length === 0) {
-            if (!qList.querySelector("tr.row-empty")) {
-              qList.innerHTML = emptyRowHTML(t("sandboxes.empty.queue"), { cols: 6 });
+            const noQueue = t("sandboxes.empty.queue");
+            if (emptyRowText(qList) !== noQueue) {
+              qList.innerHTML = emptyRowHTML(noQueue, { cols: 6 });
             }
           } else {
             qList.querySelector("tr.row-empty")?.remove();
@@ -651,35 +803,35 @@ const EXEC_CMD = "exec";
               update: (el, e) => updateQueueRow(el, e, queue.indexOf(e)),
             });
           }
-        } catch {}
+        } catch (e) {
+          if (signal.aborted) return;
+          paintStale();
+          if (!live.lastSuccess) {
+            for (const id of ["sandbox-list", "sandbox-queue"]) {
+              $(id).innerHTML = emptyRowHTML(errorText(e), { cols: 6, tone: "danger" });
+            }
+          }
+          throw e;
+        }
       }
 
-      api
-        .get<Stage[]>("/stages?include_virtual=1")
-        .then((stages) => {
-          for (const st of stages) stageLabels.set(st.id, st.label || st.id);
-          boardStages = stages.filter((s) => !s.virtual);
-        })
-        .catch(() => {})
-        .finally(() => loadSettings().catch(() => {}));
-      api
-        .get<AgentMCPs[]>("/types")
-        .then((agents) => {
-          $("no-sandbox-agent").hidden = anyAgentUsesSandbox(agents);
-        })
-        .catch(() => {});
-      refresh();
-      startPoller({
+      async function loadAgentHint() {
+        const agents = await api.get<AgentMCPs[]>("/types", { signal });
+        $("no-sandbox-agent").hidden = anyAgentUsesSandbox(agents);
+      }
+
+      const livePoll = startPoller({
         interval: 4000,
-        firstDelay: 4000,
-        fetch: () => refresh(),
+        fetch: refresh,
         skipWhen: () => dirty.hasOpenModal(),
       });
-      startPoller({
+      const settingsPoll = startPoller({
         interval: 15000,
-        firstDelay: 15000,
-        fetch: () => loadSettings(),
-        skipWhen: () => dirty.isFocusInEditable(),
+        fetch: () => loadSettings(settingsLocked),
+      });
+      const hintPoll = startPoller({
+        interval: 15000,
+        fetch: () => loadAgentHint().then(() => hintPoll.stop()),
       });
     });
   </script>

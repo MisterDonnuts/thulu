@@ -88,7 +88,6 @@ func (s *Server) reconcileTask(ctx context.Context, t *task.Task, budget *int, n
 		}
 		st.Read = prReconcileReads - *budget
 	}
-	// A merge seen while a run worked on the task did not move it; move it now the run is over.
 	fresh, err := s.taskStore.GetRow(ctx, t.ID)
 	if err != nil || len(fresh.MergeSHAs) == 0 {
 		return
@@ -150,9 +149,6 @@ func (s *Server) reconcilePR(ctx context.Context, t *task.Task, projectID, url s
 	return false
 }
 
-// A person who moves a merged task back entered the stage after the merge, and the reconciler
-// leaves it there. The board's own auto-advance after the PR opened does not count; one out of an
-// earlier stage does.
 func (s *Server) mergedSinceEntered(ctx context.Context, t *task.Task) (by string, ok bool) {
 	events, err := s.taskStore.ListEvents(ctx, t.ID)
 	if err != nil {

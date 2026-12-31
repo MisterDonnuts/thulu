@@ -17,7 +17,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Workspace ids are 16 hex characters, so these can never collide with a workspace.
 const (
 	SystemTenant  = "_system"
 	StarterTenant = "_starter"
@@ -69,10 +68,9 @@ type skillMeta struct {
 	When    string `yaml:"when"`
 }
 
-// Appended to Migrations as IDs 8+index: only append; never reorder or edit a published one.
+// IDs are 8+index: only append; never reorder, remove or edit a published migration.
 func catalogMigrations() []string {
 	return []string{
-		// The row is the lock: inserting it is what makes concurrent first requests seed once.
 		`CREATE TABLE IF NOT EXISTS catalog_seeds (
 			workspace_id  TEXT PRIMARY KEY,
 			pack_revision INTEGER NOT NULL DEFAULT 0,
@@ -99,7 +97,6 @@ func catalogMigrations() []string {
 			copied_at       TIMESTAMPTZ NOT NULL,
 			PRIMARY KEY (tenant_id, kind, owner)
 		)`,
-		// New columns get defaults so a release that does not know them can still insert.
 		`ALTER TABLE content_origins ADD COLUMN IF NOT EXISTS content_hash TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE content_origins ADD COLUMN IF NOT EXISTS skill_renames JSONB NOT NULL DEFAULT '{}'`,
 		`CREATE TABLE IF NOT EXISTS agent_def_revisions (
@@ -113,7 +110,6 @@ func catalogMigrations() []string {
 		)`,
 		`CREATE INDEX IF NOT EXISTS agent_def_revisions_target
 			ON agent_def_revisions (tenant_id, name, id DESC)`,
-		// New columns get defaults so a release that does not know them can still insert.
 		`ALTER TABLE agents ADD COLUMN IF NOT EXISTS token_optimizer JSONB NOT NULL DEFAULT '{}'`,
 		`ALTER TABLE system_skills ADD COLUMN IF NOT EXISTS applies_when TEXT NOT NULL DEFAULT ''`,
 	}
@@ -174,11 +170,11 @@ func (s *Store) copyTenant(ctx context.Context, tx *sql.Tx, from, to, origin str
 		`INSERT INTO agents (tenant_id, name, description, type, engine, supported_engines,
 		                     model, effort, skills_mode, works_without_repo, valid_stages,
 		                     turns_by_stage, skills_by_stage, mcp_by_stage, auditor, params,
-		                     token_optimizer, image, is_template, created_by, created_at, updated_at, disabled_at)
+		                     token_optimizer, image, is_template, created_by, created_at, updated_at, disabled_at, kind, tester)
 		 SELECT ?::text, name, description, type, engine, supported_engines,
 		        model, effort, skills_mode, works_without_repo, valid_stages,
 		        turns_by_stage, skills_by_stage, mcp_by_stage, auditor, params,
-		        token_optimizer, image, is_template, ?::text, ?::timestamptz, ?::timestamptz, NULL
+		        token_optimizer, image, is_template, ?::text, ?::timestamptz, ?::timestamptz, NULL, kind, tester
 		   FROM agents WHERE tenant_id = ? AND disabled_at IS NULL
 		 ON CONFLICT (tenant_id, name) DO NOTHING`),
 		to, origin, now, now, from); err != nil {
@@ -212,7 +208,6 @@ func (s *Store) copyTenant(ctx context.Context, tx *sql.Tx, from, to, origin str
 	return nil
 }
 
-// The originals stay under GlobalTenant: a rollback to a release that reads GlobalTenant needs them.
 func (s *Store) AdoptLegacy(ctx context.Context, workspaces []string) (int, error) {
 	done, err := s.markerSet(ctx, packLegacyAdoption)
 	if err != nil || done {
@@ -228,7 +223,6 @@ func (s *Store) AdoptLegacy(ctx context.Context, workspaces []string) (int, erro
 		}
 		adopted++
 	}
-	// Written last: a crash halfway leaves the marker unset, and a rerun copies without replacing.
 	if _, err := s.db.ExecContext(ctx, s.rb(
 		`INSERT INTO catalog_packs (name, revision, updated_at) VALUES (?, 1, ?)
 		 ON CONFLICT (name) DO NOTHING`), packLegacyAdoption, time.Now().UTC()); err != nil {
@@ -410,8 +404,6 @@ func (s *Store) GetSystemSkill(ctx context.Context, name string) (SystemSkill, e
 	return sk, nil
 }
 
-// Compares versions, not bytes, so an operator's hotfix (same version) survives restarts and is
-// replaced only by a release that bumps it.
 func (s *Store) SyncSystemSkills(ctx context.Context, fsys fs.FS, actor string) ([]string, error) {
 	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {

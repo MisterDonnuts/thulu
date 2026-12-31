@@ -83,6 +83,7 @@
     "labels": {
       "board": "Board",
       "repos": "Repos",
+      "base": "Base branch",
       "type": "Type",
       "title": "Title",
       "body": "Body",
@@ -92,6 +93,7 @@
     "hints": {
       "board": "(the task appears in its first column)",
       "repos": "(optional — agents that need a repo will block until you link one)",
+      "base": "(where the task starts, and where its pull request goes)",
       "type": "(decides which columns this task passes through)",
       "tags": "(comma-separated)"
     },
@@ -100,7 +102,7 @@
       "body": "Describe the task — context, constraints, acceptance",
       "tags": "frontend, checkout"
     },
-    "no_projects_html": "No projects yet — task will be created without a linked repo. <a href=\"/projects/\" style=\"color:var(--accent)\">Create one</a> if your agent needs it.",
+    "no_projects_html": "No projects yet — task will be created without a linked repo. <a href=\"/projects/\">Create one</a> if your agent needs it.",
     "clone_failed": "Not offered because their clone failed: {projects}.",
     "board_note": {
       "here": "{projects}: the tasks go to {board}. This one will be created on {current}, the board you have open.",
@@ -194,7 +196,9 @@
       "canceled": "{title} stays in {stage}."
     },
     "no_match": "No tasks match",
-    "clear_filters": "Clear filters"
+    "clear_filters": "Clear filters",
+    "types_failed": "This board's task types did not load ({error}), so cards show without them. It keeps trying.",
+    "load_failed": "The board did not load"
   },
   "types": {
     "untyped_option": "Untyped — walks every column",

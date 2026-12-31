@@ -66,8 +66,6 @@ func (s *Server) handleWaiveTestCases(w http.ResponseWriter, r *http.Request) {
 		writeErrKey(w, r, http.StatusServiceUnavailable, "api.server.errors.dispatcher_unavailable")
 		return
 	}
-	// Read before the waiver: settling the cases or moving the task on resolves the stop the
-	// decision answers.
 	stop := s.openStop(r.Context(), t.ID)
 	res, err := s.taskDispatcher.WaiveTestCases(r.Context(), t, body.Cases, author, body.Reason)
 	if err != nil {

@@ -15,7 +15,6 @@ import (
 
 var ErrNotFound error = apperr.NotFound("secrets.errors.not_found")
 
-// The migration 8 test re-runs this over seeded rows; every statement must stay idempotent.
 const migration8DefaultProfiles = `
 			ALTER TABLE llm_profiles ADD COLUMN IF NOT EXISTS is_default BOOLEAN NOT NULL DEFAULT FALSE;
 			UPDATE llm_profiles SET is_default = TRUE WHERE name = ('default-' || engine);
@@ -52,8 +51,6 @@ const migration8DefaultProfiles = `
 			  ON llm_profiles(workspace_id, engine) WHERE is_default;
 		`
 
-// secretbox info label for stored LLM keys; changing it makes every stored key undecryptable.
-// secretbox.MigrateAtStartup rewraps llm_keys under the same label.
 const llmKeyInfo = "octopus-byok-v1"
 
 type Store struct {
@@ -62,7 +59,6 @@ type Store struct {
 
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
-// Never change: a database that ran these migrations under another name would run them all again.
 const MigrationComponent = "secrets"
 
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {

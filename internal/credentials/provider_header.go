@@ -92,8 +92,6 @@ func (p *headerProvider) Introspect(_ context.Context, kind string, payload map[
 	return out, nil
 }
 
-// Values with CR or LF are refused, not cleaned: they would inject an extra header into the
-// upstream request.
 func StaticHeaders(kind string, payload map[string]string) (http.Header, error) {
 	get := func(k string) string { return strings.TrimSpace(payload[k]) }
 	h := http.Header{}
@@ -127,7 +125,6 @@ func StaticHeaders(kind string, payload map[string]string) (http.Header, error) 
 	return h, nil
 }
 
-// Only checks RFC 9110 token syntax; callers must refuse names the proxy owns itself (e.g. Host).
 func ValidHeaderName(s string) bool {
 	if s == "" {
 		return false

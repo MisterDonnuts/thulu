@@ -1,6 +1,3 @@
-// Keep in sync with EmptyState.astro, EmptyRow.astro and styles/primitives/empty.css.
-// Pollers find placeholders by .row-empty; do not rename it.
-
 import { t } from "../../i18n";
 import { buttonHTML, type ButtonOptions } from "./button";
 import { attrsHTML, esc, type Attrs } from "./dom";
@@ -57,7 +54,6 @@ export interface EmptyA11yInput {
   as?: string;
 }
 
-// A <tr> cannot take a live-region role, so it only gets aria-busy.
 export function emptyA11y(input: EmptyA11yInput): Attrs {
   const { tone = "neutral", loading = false, as = "div" } = input;
   const role =

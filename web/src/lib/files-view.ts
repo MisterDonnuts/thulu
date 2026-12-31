@@ -1,8 +1,8 @@
 import { t } from "../i18n";
 import { mediaKind } from "./media";
 import { fmtDayClock } from "./time";
-import { esc } from "./ui/dom";
 import { icoSvg } from "./ui/icon";
+import { listRowHTML } from "./ui/list-row";
 
 export interface FileRowInput {
   id: string;
@@ -38,8 +38,28 @@ export function filesNewestFirst<T extends Pick<FileRowInput, "created_at">>(
     .map(({ f }) => f);
 }
 
-export function fileRowInnerHTML(a: FileRowInput, origin: string): string {
+export function fileRowHTML(a: FileRowInput, origin: string): string {
   const when = a.created_at ? fmtDayClock(a.created_at) : "";
-  const by = [origin, when].filter(Boolean).join(" · ");
-  return `<span class="tv-file-ic">${icoSvg(fileIcon(a))}</span><button type="button" class="tv-file-nm" data-file-open="${esc(a.id)}" title="${esc(a.filename)}">${esc(a.filename)}</button><span class="tv-file-sz">${esc(fileSize(a.size))}</span><span class="tv-file-by">${esc(by)}</span>`;
+  return listRowHTML({
+    size: "sm",
+    reveal: true,
+    leadHTML: icoSvg(fileIcon(a)),
+    title: a.filename,
+    mono: true,
+    titleAction: true,
+    titleAttrs: { "data-file-open": a.id, title: a.filename },
+    meta: [origin, when].filter(Boolean).join(" · "),
+    aside: fileSize(a.size),
+    actions: [
+      {
+        iconOnly: true,
+        icon: "x",
+        label: t("tasks.drawer.attachments.delete_label"),
+        title: t("tasks.drawer.attachments.delete_title"),
+        variant: "ghost",
+        cls: "write-only",
+        attrs: { "data-file-del": "" },
+      },
+    ],
+  });
 }

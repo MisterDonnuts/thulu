@@ -26,8 +26,6 @@ type AWSCreds struct {
 	Expires         time.Time
 }
 
-// body must be the exact bytes sent; its hash is signed. Sign only headers set here: signing client
-// or transport headers makes signatures fail intermittently.
 func SignV4(req *http.Request, body []byte, creds AWSCreds, region, service string, now time.Time) error {
 	if creds.AccessKeyID == "" || creds.SecretAccessKey == "" {
 		return apperr.Invalid("cloudsign.errors.aws_creds_incomplete")
@@ -91,8 +89,6 @@ func SignV4(req *http.Request, body []byte, creds AWSCreds, region, service stri
 	return nil
 }
 
-// Every AWS service but S3 signs the path encoded twice: Bedrock's anthropic.claude-v2:1 is sent as
-// %3A1 and signed as %253A1.
 func canonicalURI(u *url.URL) string {
 	p := u.EscapedPath()
 	if p == "" {

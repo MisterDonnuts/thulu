@@ -1,6 +1,3 @@
-// Keep in sync with Field.astro, FormError.astro, InlineStatus.astro and
-// styles/primitives/form.css.
-
 import { t } from "../../i18n";
 import { calloutClasses } from "./callout";
 import { attrsHTML, esc, type Attrs } from "./dom";
@@ -135,8 +132,6 @@ function describedBy(control: HTMLElement): string[] {
   return (control.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
 }
 
-// The error line is in aria-describedby only while shown: screen readers read a hidden line a
-// control still points at.
 export function setFieldError(
   target: HTMLElement,
   message: string,
@@ -239,7 +234,6 @@ export function formErrorHTML(o: FormErrorOptions = {}): string {
   return `<p${attrsHTML(attrs)}>${esc(o.text)}</p>`;
 }
 
-// form-error is the hook clearFormErrors() and the pages find the box by.
 export function formErrorClasses(cls?: string): string {
   return calloutClasses({
     tone: "danger",
@@ -286,7 +280,6 @@ export function inlineStatusAttrs(o: InlineStatusOptions = {}): Attrs {
   };
 }
 
-// Never hidden: a live region that appears together with its text is not reliably announced.
 export function inlineStatusHTML(o: InlineStatusOptions = {}): string {
   return `<span${attrsHTML(inlineStatusAttrs(o))}>${esc(o.text)}</span>`;
 }

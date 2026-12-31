@@ -9,12 +9,20 @@ import { actionBarHTML } from "../../ui/action-bar";
 import { badgeHTML, type BadgeTone } from "../../ui/badge";
 import { buttonHTML } from "../../ui/button";
 import { calloutHTML } from "../../ui/callout";
-import { attrsHTML, esc } from "../../ui/dom";
+import { checkHTML } from "../../ui/check";
+import { inputHTML } from "../../ui/control";
+import { countHTML } from "../../ui/count";
+import { esc } from "../../ui/dom";
 import { disclosureHTML } from "../../ui/disclosure";
 import { emptyStateHTML } from "../../ui/empty";
 import { kbdHTML } from "../../ui/kbd";
+import { groupHeadHTML, listRowHTML, listRowsHTML, rowCheckHTML } from "../../ui/list-row";
 import { bindMenu, menuHTML, type MenuEntry, type MenuHandle } from "../../ui/menu";
-import { tokenHTML } from "../../ui/token";
+import { metaLineHTML } from "../../ui/meta";
+import { noteHTML } from "../../ui/note";
+import { pageHeadHTML } from "../../ui/page-head";
+import { panelHTML, sectionHeadHTML } from "../../ui/panel";
+import { tokenHTML, tokenLineHTML } from "../../ui/token";
 import {
   decideCandidate,
   decideCandidates,
@@ -45,22 +53,13 @@ import type { Mounted, TabDef, TestsCtx } from "../context";
 import { envList, whenShort } from "../format";
 import { routeURL, type TestsRoute } from "../router";
 import { applyIndeterminate } from "../selection";
-import {
-  bandHTML,
-  bindPlayer,
-  metaHTML,
-  playerHTML,
-  stepsHTML,
-  type BandTone,
-} from "../steps-view";
+import { bandHTML, bindPlayer, playerHTML, stepsHTML, type BandTone } from "../steps-view";
 import { errorText, loadErrorHTML, loadingHTML, staleHTML } from "../view-state";
 
 export const tab: TabDef = { id: "review", mount };
 
 const PHONE = "(max-width: 900px)";
 
-// LIST_PX is --trv-list-w plus the gap in review.css; change them together. The sidebar
-// narrows the tab, so the window's width cannot tell when list and detail fit.
 const LIST_PX = 356;
 const NARROW_PX = 880;
 const STACK_PX = 600;
@@ -286,6 +285,7 @@ const REASON: Record<string, (a: Args) => string> = {
   },
   main_pending: () => t("tests.review.reason.main_pending"),
   same_as_library: (a) => t("tests.review.reason.same_as_library", { key: str(a, "key") }),
+  extends_library: (a) => t("tests.review.reason.extends_library", { key: str(a, "key") }),
   same_as_candidate: (a) =>
     t("tests.review.reason.same_as_candidate", {
       test_case_key: str(a, "test_case_key"),
@@ -490,9 +490,6 @@ export function taskRunVideo(
   return { video: newest[0]?.video_attachment_id ?? "", vtt: newest[0]?.vtt_attachment_id ?? "" };
 }
 
-// thulu-browser titles a chapter with the take step's label, else a phrase around its URL or
-// target; the step view of an unlabeled step reads "<kind> <value>" (evidence.stepLabel), so the
-// value is what both carry.
 export function stepHint(s: Pick<StepView, "kind" | "label">): string {
   const label = s.label.trim();
   if (!s.kind || !label.startsWith(`${s.kind} `)) return label;
@@ -508,8 +505,6 @@ export interface TakeMark {
   names: string[];
 }
 
-// internal/evidence/steps.go layoutSteps: these kinds get no step view, and these fold into the
-// action before them (or open the first view when nothing came before).
 const DROPPED_KINDS = new Set(["note", "beat", "hold", "viewport"]);
 const FOLDED_KINDS = new Set(["verify", "a11y", "shot"]);
 
@@ -576,9 +571,6 @@ export function chapterStep(
   return -1;
 }
 
-// The chapters file has one cue per filmed take step (checks, shots and notes included), while step
-// views fold checks and shots into the action before them and drop notes: cue i is neither step i
-// nor take step i.
 export function timeSteps(
   steps: readonly StepView[],
   chapters: readonly Chapter[],
@@ -665,7 +657,6 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
   const handles = new Map<string, MenuHandle>();
   let fit: { narrow: boolean; stack: boolean } | null = null;
 
-  // A call, not the property: TypeScript would keep the narrowing across an await.
   const gone = (): boolean => ctx.signal.aborted;
   const allowed = (): boolean => ctx.isPerson && ctx.canWrite;
   const denyTitle = (): string | undefined =>
@@ -1121,15 +1112,16 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     const rows = flat();
     const tasks = rowsOf(groups).length;
     const intro = rows.length
-      ? `<p class="trv-intro">${esc(
-          t("tests.review.intro", {
+      ? noteHTML({
+          text: t("tests.review.intro", {
             candidates: t("tests.review.intro_candidates", { count: rows.length }),
             tasks: t("tests.review.intro_tasks", { count: tasks }),
           }),
-        )}</p>`
+          cls: "trv-top",
+        })
       : "";
     const person = !ctx.isPerson
-      ? calloutHTML({ tone: "info", body: t("tests.common.person_only"), cls: "trv-callout" })
+      ? calloutHTML({ tone: "info", body: t("tests.common.person_only"), cls: "trv-top" })
       : "";
     const note = linkNote
       ? calloutHTML({
@@ -1138,7 +1130,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
             (linkNote === "decided"
               ? t("tests.review.link.decided")
               : t("tests.review.link.missing")) + (cur ? ` ${t("tests.review.link.showing")}` : ""),
-          cls: "trv-callout",
+          cls: "trv-top",
           attrs: { "data-trv-link-note": "" },
         })
       : "";
@@ -1162,7 +1154,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     if (again) {
       again.scrollTop = top;
       if (scrollNext) {
-        const row = again.querySelector<HTMLElement>(".trv-row-cur");
+        const row = again.querySelector<HTMLElement>("[data-trv-open][aria-current]");
         if (row && "scrollIntoView" in row) row.scrollIntoView({ block: "nearest" });
         scrollNext = false;
       }
@@ -1178,18 +1170,9 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     const recs = rows.filter((r) => r.recommended);
     const off = !allowed();
     const offTitle = denyTitle();
-    let head: string;
+    let bar = "";
     if (picked.length) {
       const all = picked.length === rows.length;
-      const box = `<input${attrsHTML({
-        type: "checkbox",
-        class: "check-input",
-        "data-trv-all": "",
-        "data-trv-focus": "all",
-        "aria-label": t("tests.review.list.pick_all"),
-        checked: all,
-        "data-tp-ind": all ? undefined : "",
-      })}>`;
       const busyBulk = busy && !busy.id ? busy.action : null;
       const everyBlocked = picked.every((r) => r.suggestion === "blocked");
       const actions =
@@ -1214,46 +1197,37 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
           title: offTitle ?? (everyBlocked ? t("tests.review.list.all_blocked") : undefined),
           attrs: { "data-trv-bulk": "approve", "data-trv-focus": "bulk-approve" },
         });
-      const parts = bulkSummaryParts(picked);
-      head =
+      const parts = metaLineHTML(bulkSummaryParts(picked), {
+        tag: "span",
+        inline: true,
+        inherit: true,
+      });
+      const cancel = buttonHTML({
+        label: t("tests.common.cancel"),
+        variant: "link",
+        attrs: { "data-trv-clear": "", "data-trv-focus": "clear" },
+      });
+      bar =
         actionBarHTML({
           label: t("tests.review.list.picked", { count: picked.length }),
-          leadHTML: box,
+          leadHTML: pickAllHTML(all, !all),
           actionsHTML: actions,
           cls: "trv-bar",
         }) +
-        `<p class="trv-sum"><span class="trv-sum-lead">${esc(t("tests.review.sel.lead"))}</span> ` +
-        `<span class="trv-sum-parts">${parts.map((p) => `<span>${esc(p)}</span>`).join("")}</span> ` +
-        buttonHTML({
-          label: t("tests.common.cancel"),
-          variant: "link",
-          attrs: { "data-trv-clear": "", "data-trv-focus": "clear" },
-        }) +
-        `</p>`;
-    } else {
-      head =
-        `<div class="trv-lh"><input${attrsHTML({
-          type: "checkbox",
-          class: "check-input",
-          "data-trv-all": "",
-          "data-trv-focus": "all",
-          "aria-label": t("tests.review.list.pick_all"),
-          disabled: !rows.length,
-        })}>` +
-        `<b class="trv-lh-count">${esc(t("tests.review.list.pending", { count: rows.length }))}</b>` +
-        (recs.length
-          ? buttonHTML({
-              label: t("tests.review.list.pick_recommended", { count: recs.length }),
-              variant: "link",
-              attrs: { "data-trv-rec": "", "data-trv-focus": "rec" },
-            })
-          : "") +
-        `</div>`;
+        noteHTML({
+          html: `${esc(t("tests.review.sel.lead"))} ${parts}. ${cancel}`,
+          cls: "trv-sum",
+          attrs: { "data-trv-sum": "" },
+        });
     }
     const list = rowsOf(groups)
       .map(({ group, rows: rs }) => {
-        const gh = `<div class="trv-g"><span class="mono">${esc(group.task.key)}</span><span>${esc(group.task.title)}</span></div>`;
-        return gh + rs.map(rowHTML).join("");
+        const gh = groupHeadHTML({
+          band: true,
+          kicker: group.task.key,
+          title: group.task.title,
+        });
+        return `${gh}<div class="row-list">${rs.map(rowHTML).join("")}</div>`;
       })
       .join("");
     const empty = rows.length
@@ -1262,32 +1236,56 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
           size: "sm",
           title: t("tests.review.empty.title"),
           body: t("tests.review.empty.body"),
-          cls: "trv-empty",
         });
-    return `${head}<div class="trv-ls">${list}${empty}${doneHTML()}</div>`;
+    return panelHTML({
+      cls: "trv-panel",
+      titleHTML: bar
+        ? undefined
+        : `<span class="trv-lh">${pickAllHTML(false, false, !rows.length)}${esc(t("tests.review.list.pending", { count: rows.length }))}</span>`,
+      actionsHTML:
+        !bar && recs.length
+          ? buttonHTML({
+              label: t("tests.review.list.pick_recommended", { count: recs.length }),
+              variant: "link",
+              attrs: { "data-trv-rec": "", "data-trv-focus": "rec" },
+            })
+          : undefined,
+      flush: true,
+      bodyCls: "trv-lb",
+      bodyHTML: `${bar}<div class="trv-ls">${list}${empty}${doneHTML()}</div>`,
+    });
+  }
+
+  function pickAllHTML(checked: boolean, some: boolean, disabled = false): string {
+    return checkHTML({
+      label: t("tests.review.list.pick_all"),
+      hideLabel: true,
+      checked,
+      disabled,
+      inputAttrs: {
+        "data-trv-all": "",
+        "data-trv-focus": "all",
+        "data-tp-ind": some ? "" : undefined,
+      },
+    });
   }
 
   function rowHTML(r: CandidateRow): string {
-    const on = picks.has(r.id);
-    const isCur = cur === r.id;
-    const cls = ["trv-row", isCur && "trv-row-cur", on && "trv-row-on"].filter(Boolean).join(" ");
-    return (
-      `<div class="${cls}"><input${attrsHTML({
-        type: "checkbox",
-        class: "check-input",
-        "data-trv-pick": r.id,
-        "data-trv-focus": `pick:${r.id}`,
-        "aria-label": t("tests.review.list.pick_one", { title: r.title }),
-        checked: on,
-      })}>` +
-      `<button${attrsHTML({
-        type: "button",
-        class: "trv-rowb",
-        "data-trv-open": r.id,
-        "data-trv-focus": `open:${r.id}`,
-        "aria-current": isCur ? "true" : undefined,
-      })}><span class="trv-row-title">${esc(r.title)}</span>` +
-      `<span class="trv-row-meta">${suggestionBadge(r)}<span class="mono">${esc(caseKeys(r))}</span></span></button></div>`
+    return rowCheckHTML(
+      checkHTML({
+        label: t("tests.review.list.pick_one", { title: r.title }),
+        hideLabel: true,
+        checked: picks.has(r.id),
+        inputAttrs: { "data-trv-pick": r.id, "data-trv-focus": `pick:${r.id}` },
+      }),
+      listRowHTML({
+        as: "button",
+        title: r.title,
+        wrap: true,
+        current: cur === r.id,
+        tagsHTML: suggestionBadge(r) + noteHTML({ text: caseKeys(r), tag: "span", mono: true }),
+        attrs: { "data-trv-open": r.id, "data-trv-focus": `open:${r.id}` },
+      }),
     );
   }
 
@@ -1307,29 +1305,30 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       discarded: () =>
         badgeHTML(t("tests.review.done.discarded"), "neutral", { shape: "pill", size: "sm" }),
     };
-    const lines = done
-      .map(
-        (d) =>
-          `<div class="trv-dn"><span class="trv-dn-title">${esc(d.title)}</span>` +
-          buttonHTML({
-            label: t("tests.common.undo"),
-            variant: "link",
-            disabled: !allowed(),
-            title: denyTitle(),
-            attrs: {
-              "data-trv-undo": d.id,
-              "aria-label": t("tests.review.done.undo_aria", { title: d.title }),
-            },
-          }) +
-          `${LOOK[d.kind](d)}</div>`,
-      )
-      .join("");
     return disclosureHTML({
       variant: "row",
       open: doneOpen,
-      summaryHTML: `<span class="trv-done-sum"><span>${esc(t("tests.review.done.title"))}</span><span>${done.length}</span></span>`,
-      bodyHTML: lines,
-      cls: "trv-done",
+      summaryHTML: `${esc(t("tests.review.done.title"))} ${countHTML(done.length)}`,
+      bodyHTML: listRowsHTML(
+        done.map((d) => ({
+          title: d.title,
+          size: "sm",
+          wrap: true,
+          tagsHTML: LOOK[d.kind](d),
+          actions: [
+            {
+              label: t("tests.common.undo"),
+              variant: "ghost",
+              disabled: !allowed(),
+              title: denyTitle(),
+              attrs: {
+                "data-trv-undo": d.id,
+                "aria-label": t("tests.review.done.undo_aria", { title: d.title }),
+              },
+            },
+          ],
+        })),
+      ),
       attrs: { "data-trv-done": "" },
     });
   }
@@ -1341,26 +1340,31 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     detailCtl = new AbortController();
     const row = rowById(cur);
     if (!row) {
-      box.innerHTML = `<div class="trv-card">${emptyStateHTML({
-        size: "block",
-        title: t("tests.review.detail_empty.title"),
-        body: t("tests.review.detail_empty.body"),
-      })}</div>`;
+      box.innerHTML = panelHTML({
+        bodyHTML: emptyStateHTML({
+          size: "block",
+          title: t("tests.review.detail_empty.title"),
+          body: t("tests.review.detail_empty.body"),
+        }),
+      });
       return;
     }
     const d = details.get(row.id);
     const err = detailErr.get(row.id);
     const list = flat();
     const idx = list.findIndex((r) => r.id === row.id);
-    const nav =
-      `<div class="trv-nav"><span class="trv-back">${buttonHTML({
+    const position =
+      `<span class="trv-back">${buttonHTML({
         label: t("tests.review.nav.list"),
         icon: "chevron-left",
         size: "sm",
         attrs: { "data-trv-back": "" },
       })}</span>` +
-      `<span class="trv-pos">${esc(t("tests.review.nav.position", { n: idx + 1, count: list.length }))}</span>` +
-      `<span class="trv-arrows">` +
+      noteHTML({
+        text: t("tests.review.nav.position", { n: idx + 1, count: list.length }),
+        tag: "span",
+      });
+    const arrows =
       buttonHTML({
         label: t("tests.review.nav.prev"),
         iconOnly: true,
@@ -1376,28 +1380,38 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         size: "sm",
         disabled: idx >= list.length - 1,
         attrs: { "data-trv-move": "1" },
-      }) +
-      `</span></div>`;
+      });
     const group = groupOf(row.id);
-    const eyebrow =
-      `<p class="trv-eyebrow">` +
-      (group
-        ? `<span><a class="mono" href="${esc(taskHref(group.task.id, group.task.board_id))}">${esc(group.task.key)}</a></span>`
-        : "") +
-      `<span>${esc(caseKeys(row))}</span>` +
-      (d?.candidate.proposal.feature_name
-        ? `<span>${esc(d.candidate.proposal.feature_name)}</span>`
-        : "") +
-      `</p>`;
-    const head = `<div class="trv-hd">${eyebrow}<h2 class="trv-title" tabindex="-1" data-trv-title="">${esc(row.title)}</h2></div>`;
+    const head = pageHeadHTML({
+      level: "section",
+      flush: true,
+      title: row.title,
+      titleAttrs: { tabindex: "-1", "data-trv-title": "" },
+      aboveHTML: metaLineHTML([
+        group && {
+          text: group.task.key,
+          href: taskHref(group.task.id, group.task.board_id),
+          mono: true,
+        },
+        caseKeys(row),
+        d?.candidate.proposal.feature_name,
+      ]),
+    });
     let inner: string;
     if (d) inner = innerHTML(row, d);
-    else if (err) inner = `<div class="trv-in">${calloutHTML({ tone: "danger", body: err })}</div>`;
+    else if (err) inner = calloutHTML({ tone: "danger", body: err });
     else {
-      inner = `<div class="trv-in">${loadingHTML("case")}</div>`;
+      inner = loadingHTML("case");
       void loadDetail(row.id);
     }
-    box.innerHTML = `<div class="trv-card">${nav}${head}${inner}<div class="trv-foot" data-trv-foot></div></div>`;
+    box.innerHTML = panelHTML({
+      statusHTML: position,
+      actionsHTML: arrows,
+      pad: "md",
+      bodyHTML: `<div class="trv-in">${head}${inner}</div>`,
+      footSticky: true,
+      footAttrs: { "data-trv-foot": "" },
+    });
     renderFoot();
     if (d) {
       bindHow();
@@ -1417,8 +1431,21 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       const lib = c.similar.case;
       const href = routeURL({ project: ctx.projectId, view: "case", caseRef: lib.key });
       extra =
-        `<div class="trv-cmp"><div class="trv-cmp-box"><b>${esc(t("tests.review.similar.this"))}</b>${statsHTML(c.similar.candidate)}</div>` +
-        `<div class="trv-cmp-box"><b><a href="${esc(href)}">${esc(lib.key)}</a><span>${esc(lib.title)}</span></b>${statsHTML(c.similar.library)}</div></div>`;
+        `<div class="trv-cmp">` +
+        listRowHTML({
+          boxed: true,
+          wrap: true,
+          title: t("tests.review.similar.this"),
+          metaHTML: statsHTML(c.similar.candidate),
+        }) +
+        listRowHTML({
+          boxed: true,
+          wrap: true,
+          title: `${lib.key} · ${lib.title}`,
+          titleHref: href,
+          metaHTML: statsHTML(c.similar.library),
+        }) +
+        `</div>`;
     }
     const band = bandHTML({
       tone: look.tone,
@@ -1438,17 +1465,26 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       const body = names.length
         ? t("tests.review.merge_how.body", { key: c.merge_into.key, cols: listOf(names) })
         : t("tests.review.merge_how.body_none", { key: c.merge_into.key });
-      how = `<section class="trv-how"><h4 class="trv-h">${esc(t("tests.review.merge_how.title"))}</h4><p class="trv-how-text">${esc(body)}</p></section>`;
+      how = panelHTML({
+        as: "h3",
+        title: t("tests.review.merge_how.title"),
+        body,
+        pad: "md",
+        attrs: { "data-trv-merge": "" },
+      });
     }
-    return `<div class="trv-in">${band}${how}${bodyHTML(row, d)}</div>`;
+    return band + how + bodyHTML(row, d);
   }
 
   function statsHTML(s: RecordingStats): string {
-    return metaHTML([
-      t("tests.review.similar.steps", { count: s.steps }),
-      t("tests.review.similar.checks", { count: s.checks }),
-      recordedText(s.recorded_at),
-    ]);
+    return metaLineHTML(
+      [
+        t("tests.review.similar.steps", { count: s.steps }),
+        t("tests.review.similar.checks", { count: s.checks }),
+        recordedText(s.recorded_at),
+      ],
+      { tag: "span" },
+    );
   }
 
   function featureLabel(e: Edit, d: CandidateDetailResponse): string {
@@ -1505,8 +1541,18 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       {
         slot: "newf",
         html:
-          `<div class="trv-newf" hidden><label class="visually-hidden" for="trv-newf-${esc(id)}">${esc(t("tests.review.how.new_feature_label"))}</label>` +
-          `<input type="text" id="trv-newf-${esc(id)}" class="trv-newf-input" maxlength="80" value="${esc(e.newFeature)}" placeholder="${esc(t("tests.review.how.new_feature_placeholder"))}" data-trv-newf-input></div>`,
+          `<div data-trv-newf-slot hidden>` +
+          inputHTML({
+            attrs: {
+              id: `trv-newf-${id}`,
+              maxlength: 80,
+              value: e.newFeature,
+              placeholder: t("tests.review.how.new_feature_placeholder"),
+              "aria-label": t("tests.review.how.new_feature_label"),
+              "data-trv-newf-input": "",
+            },
+          }) +
+          `</div>`,
       },
     ];
     const colEntries: MenuEntry[] = cols.length
@@ -1558,11 +1604,15 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         );
     const p = d.candidate.proposal;
     const why = prodReasonText(p.prod_safe, p.prod_safe_reason.code, p.prod_safe_reason.args);
-    return (
-      `<section class="trv-how"><h4 class="trv-h tp-meta"><span>${esc(t("tests.review.how.title"))}</span>` +
-      `<span class="trv-hint">${esc(t("tests.review.how.hint"))}</span></h4>` +
-      `<div class="trv-sent">${text}</div>${why ? `<p class="trv-why">${esc(why)}</p>` : ""}</section>`
-    );
+    return panelHTML({
+      as: "h3",
+      title: t("tests.review.how.title"),
+      aside: t("tests.review.how.hint"),
+      pad: "md",
+      bodyHTML:
+        tokenLineHTML(text, { attrs: { "data-trv-sent": "" } }) +
+        (why ? noteHTML({ text: why, attrs: { "data-trv-why": "" } }) : ""),
+    });
   }
 
   function renderHow(reopen?: { tok: string; value: string }): void {
@@ -1628,7 +1678,7 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     const v = item.getAttribute("data-v") ?? "";
     if (key === "feature") {
       if (item.hasAttribute("data-trv-newf")) {
-        const slot = item.parentElement?.querySelector<HTMLElement>(".trv-newf");
+        const slot = item.parentElement?.querySelector<HTMLElement>("[data-trv-newf-slot]");
         if (slot) {
           slot.hidden = false;
           slot.querySelector<HTMLInputElement>("input")?.focus();
@@ -1706,14 +1756,15 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
     let player: string;
     if (taskVideo) {
       const label = t("tests.review.player.task");
-      player = `<div class="trv-player" data-trv-player>${playerHTML({
+      player = `<div data-trv-player>${playerHTML({
         videoURL: `${apiBase()}/task-attachments/${encodeURIComponent(taskVideo)}`,
         steps,
         current: step,
         failedSteps: [],
         label,
+        note: label,
         title: row.title,
-      })}</div><p class="trv-cap">${esc(label)}</p>`;
+      })}</div>`;
     } else if (blocked || !sel?.video_id) {
       const why =
         d.candidate.reason.code === "no_recording" && d.candidate.reason.args.why === "blocked"
@@ -1721,14 +1772,20 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
           : d.candidate.reason.code === "no_recording" && d.candidate.reason.args.why === "waived"
             ? t("tests.review.novideo.waived")
             : t("tests.review.novideo.none");
-      player = `<div class="trv-novid"><b>${esc(t("tests.review.novideo.title"))}</b><span>${esc(why)}</span></div>`;
+      player = emptyStateHTML({
+        size: "sm",
+        dashed: true,
+        title: t("tests.review.novideo.title"),
+        body: why,
+        cls: "trv-novid",
+      });
     } else {
       const base = apiBase();
       const failedRun = sel.run.outcome === "fail" || row.main_result === "fail";
       const label = failedRun
         ? t("tests.review.player.main_failed")
         : t("tests.review.player.main");
-      player = `<div class="trv-player" data-trv-player>${playerHTML({
+      player = `<div data-trv-player>${playerHTML({
         videoURL: `${base}/evidence/artifacts/${encodeURIComponent(sel.video_id)}`,
         posterURL: sel.poster_id
           ? `${base}/evidence/artifacts/${encodeURIComponent(sel.poster_id)}`
@@ -1737,18 +1794,19 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
         current: step,
         failedSteps: failed ? [failed.step] : [],
         label,
+        note: label,
         title: row.title,
-      })}</div><p class="trv-cap">${esc(label)}</p>`;
+      })}</div>`;
     }
-    const stepsHead =
-      `<div class="trv-sh"><b>${esc(t("tests.review.steps.title"))}</b>` +
-      metaHTML([
+    const stepsHead = sectionHeadHTML({
+      title: t("tests.review.steps.title"),
+      actionsHTML: metaLineHTML([
         t("tests.review.steps.count", { count: steps.length }),
         t("tests.review.steps.checks", { count: checks }),
-      ]) +
-      `</div>`;
+      ]),
+    });
     return (
-      `<div class="trv-body${blocked ? " trv-body-off" : ""}"><div class="trv-media">${player}</div>` +
+      `<div class="trv-body"><div class="trv-media">${player}</div>` +
       `<div class="trv-steps">${stepsHead}<div data-trv-steps>${stepsHTML(steps, { current: step, failed, showTimes: Boolean(sel) || Boolean(taskVideo), noVerdicts })}</div></div></div>`
     );
   }
@@ -1795,14 +1853,25 @@ function mount(host: HTMLElement, ctx: TestsCtx): Mounted {
       .join("");
     const approveWord =
       row.suggestion === "discard" ? t("tests.review.kbd.discard") : t("tests.review.kbd.approve");
-    const hint =
-      `<p class="trv-kb" aria-hidden="true">` +
-      `<span>${kbdHTML("A", { size: "sm" })} ${esc(approveWord)}</span>` +
-      `<span>${kbdHTML("D", { size: "sm" })} ${esc(t("tests.review.kbd.discard"))}</span>` +
-      `<span>${kbdHTML(["↑", "↓"], { size: "sm" })} ${esc(t("tests.review.kbd.move"))}</span>` +
-      `<span>${kbdHTML("X", { size: "sm" })} ${esc(t("tests.review.kbd.pick"))}</span></p>`;
+    const key = (keys: string | string[], word: string) => ({
+      html: `${kbdHTML(keys, { size: "sm" })} ${esc(word)}`,
+    });
+    const hint = metaLineHTML(
+      [
+        key("A", approveWord),
+        key("D", t("tests.review.kbd.discard")),
+        key(["↑", "↓"], t("tests.review.kbd.move")),
+        key("X", t("tests.review.kbd.pick")),
+      ],
+      { cls: "trv-kb", attrs: { "aria-hidden": "true" } },
+    );
     const err = footError
-      ? calloutHTML({ tone: "danger", body: footError, cls: "trv-foot-err" })
+      ? calloutHTML({
+          tone: "danger",
+          body: footError,
+          cls: "trv-foot-err",
+          attrs: { "data-trv-foot-err": "" },
+        })
       : "";
     box.innerHTML = `${err}${hint}<div class="trv-acts">${buttons}</div>`;
   }

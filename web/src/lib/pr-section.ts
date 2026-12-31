@@ -13,6 +13,13 @@ import {
   sectionHeadHTML,
   skeletonHTML,
   type BadgeTone,
+  type GlyphTone,
+  type RowGroupEdge,
+  buttonHTML,
+  glyphHTML,
+  noteHTML,
+  cellCodeHTML,
+  NEW_TAB,
 } from "./ui";
 
 export type PRState = "open" | "draft" | "merged" | "closed";
@@ -102,7 +109,6 @@ export function prMergeReady(pr: PullRequestStatus): boolean {
   );
 }
 
-// Mirrors the daemon's RequiredStatus.Holds.
 export function requiredChecksHold(r?: RequiredChecks): boolean {
   if (!r) return false;
   return r.state === "pending" || r.state === "failing" || r.state === "unknown" || !!r.behind;
@@ -125,8 +131,6 @@ export function requiredChecksText(r: RequiredChecks): string {
   return parts.join("; ");
 }
 
-// Mirrors the daemon's ChecksHold.Blocks: a check failed, the branch is behind, or the state is
-// unknown.
 export function requiredChecksBlock(r?: RequiredChecks): boolean {
   if (!r || !requiredChecksHold(r)) return false;
   return r.state !== "pending" || !!r.behind || !!r.failing?.length;
@@ -159,7 +163,10 @@ export function checksWaitText(rows?: PullRequestStatus[]): string {
   return holdLines(holding);
 }
 
-export function prTone(pr: PullRequestStatus): string {
+export type PRTone =
+  "ready" | "failed" | "running" | "merged" | "error" | "closed" | "draft" | "open";
+
+export function prTone(pr: PullRequestStatus): PRTone {
   if (pr.error) return "error";
   if (pr.state === "merged") return "merged";
   if (pr.state === "closed") return "closed";
@@ -225,6 +232,23 @@ const CI_ICON: Record<Exclude<CIState, "none">, string> = {
   failed: "i-x",
 };
 
+const REVIEW_TONE: Partial<Record<ReviewState, GlyphTone>> = {
+  pending: "warn",
+  approved: "ok",
+  changes_requested: "danger",
+};
+
+const EDGE: Record<PRTone, RowGroupEdge | true> = {
+  ready: "ok",
+  failed: "danger",
+  running: "info",
+  merged: "special",
+  error: "warn",
+  closed: true,
+  draft: true,
+  open: true,
+};
+
 const CI_TONE: Record<Exclude<CIState, "none">, BadgeTone> = {
   running: "info",
   passed: "ok",
@@ -246,7 +270,11 @@ export function prSectionHTML(input: PRSectionInput, deps: PRSectionDeps): strin
     })
     .join("");
   const note = input.failed
-    ? `<div class="pr-note muted" role="status">${esc(t("lib.pr_section.load_failed"))}</div>`
+    ? noteHTML({
+        text: t("lib.pr_section.load_failed"),
+        cls: "pr-note",
+        attrs: { role: "status" },
+      })
     : "";
   return `${sectionHeadHTML({ title: t("lib.pr_section.title"), count: input.links.length })}
       ${note}
@@ -277,13 +305,14 @@ function rowHTML(pr: PullRequestStatus, deps: PRSectionDeps): string {
   );
   const hint =
     pr.ci?.source === "actions"
-      ? `<div class="pr-hint">${icoSvg("i-info", { size: "sm" })}<span>${esc(t("lib.pr_section.ci.actions_only"))}</span></div>`
+      ? noteHTML({ size: "xs", text: t("lib.pr_section.ci.actions_only"), cls: "pr-hint" })
       : "";
   const detail = `<div class="row-detail pr-detail" id="${esc(detailId)}"${open ? "" : " hidden"}>${factsHTML(facts)}${hint}${githubLinkHTML(pr.url)}</div>`;
+  const tone = prTone(pr);
   return rowGroupBoxedHTML(head + detail, {
-    edge: true,
-    cls: `pr-row pr-row-${prTone(pr)}`,
-    attrs: { "data-key": pr.project_id },
+    edge: EDGE[tone],
+    cls: "pr-row",
+    attrs: { "data-key": pr.project_id, "data-pr-tone": tone },
   });
 }
 
@@ -295,7 +324,7 @@ function statePillHTML(pr: PullRequestStatus): string {
   if (!pr.state || pr.state === "open") return "";
   return badgeHTML(t(STATE_LABEL[pr.state]), STATE_TONE[pr.state], {
     shape: "pill",
-    cls: `pr-pill pr-pill-${pr.state}`,
+    attrs: { "data-pr-state": pr.state },
   });
 }
 
@@ -314,8 +343,7 @@ function ciChipHTML(ci?: PRCI): string {
     icon,
     spin: ci.state === "running",
     title: tip,
-    cls: `pr-ci pr-ci-${ci.state}`,
-    attrs: { "aria-label": tip },
+    attrs: { "aria-label": tip, "data-pr-ci": ci.state },
   });
 }
 
@@ -323,7 +351,13 @@ function reviewIconHTML(pr: PullRequestStatus): string {
   const id = pr.review ? REVIEW_ICON[pr.review] : undefined;
   if (!pr.review || !id) return "";
   const label = t(REVIEW_LABEL[pr.review]);
-  return `<span class="pr-review pr-review-${esc(pr.review)}" title="${esc(label)}" aria-label="${esc(label)}">${icoSvg(id, { size: "sm" })}</span>`;
+  return glyphHTML({
+    icon: id,
+    size: "sm",
+    tone: REVIEW_TONE[pr.review],
+    label,
+    attrs: { "data-pr-review": pr.review },
+  });
 }
 
 function readyHTML(pr: PullRequestStatus): string {
@@ -333,7 +367,7 @@ function readyHTML(pr: PullRequestStatus): string {
     shape: "pill",
     icon: "i-check",
     title: label,
-    cls: "pr-pill pr-pill-ready",
+    attrs: { "data-pr-state": "ready" },
   });
 }
 
@@ -356,7 +390,7 @@ const FACTS: Fact[] = [
     value: (pr) =>
       pr.additions === undefined && pr.deletions === undefined
         ? ""
-        : `<span class="pr-add">+${pr.additions ?? 0}</span> <span class="pr-del">−${pr.deletions ?? 0}</span>`,
+        : `${noteHTML({ tag: "span", tone: "ok", text: `+${pr.additions ?? 0}` })} ${noteHTML({ tag: "span", tone: "danger", text: `−${pr.deletions ?? 0}` })}`,
   },
   {
     label: "lib.pr_section.facts.commits",
@@ -364,10 +398,7 @@ const FACTS: Fact[] = [
   },
   {
     label: "lib.pr_section.facts.branch",
-    value: (pr) =>
-      pr.head
-        ? `<code>${esc(pr.head)}</code> <span class="muted">→</span> <code>${esc(pr.base ?? "")}</code>`
-        : "",
+    value: (pr) => (pr.head ? `${cellCodeHTML(pr.head)} → ${cellCodeHTML(pr.base ?? "")}` : ""),
   },
   {
     label: "lib.pr_section.facts.ci",
@@ -413,20 +444,49 @@ const FACTS: Fact[] = [
 function githubLinkHTML(raw: string): string {
   const url = safeUrl(raw);
   if (!url) return "";
-  return `<a class="pr-gh-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${icoSvg("i-github")}<span>${esc(t("lib.pr_section.open_on_github"))}</span>${icoSvg("i-arrow-up-right")}</a>`;
+  return buttonHTML({
+    label: t("lib.pr_section.open_on_github"),
+    icon: "github",
+    size: "sm",
+    href: url,
+    cls: "pr-gh-link",
+    attrs: NEW_TAB,
+  });
+}
+
+interface LinkRow {
+  title: string;
+  meta?: string;
+  detailHTML?: string;
+  state: "plain" | "error" | "credential";
+}
+
+function linkRowHTML(link: PRLink, o: LinkRow): string {
+  const url = safeUrl(link.url);
+  const row = listRowHTML({
+    size: "sm",
+    wrap: true,
+    clamp: 2,
+    leadHTML: icoSvg("i-github"),
+    title: o.title,
+    titleHref: url || undefined,
+    titleAttrs: url ? NEW_TAB : undefined,
+    meta: o.meta,
+    attrs: o.meta ? { title: o.meta } : undefined,
+  });
+  return rowGroupBoxedHTML(row + (o.detailHTML ?? ""), {
+    edge: o.state === "error" ? "warn" : true,
+    cls: "pr-row",
+    attrs: { "data-key": link.project_id, "data-pr-tone": o.state },
+  });
 }
 
 function plainRowHTML(link: PRLink, why: string): string {
-  const url = safeUrl(link.url);
-  const name = esc(link.project_name || link.project_id);
-  const body = url
-    ? `<a class="pr-plain-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${icoSvg("i-github")}<span>${esc(t("lib.pr_section.pr_of", { project: link.project_name || link.project_id }))}</span>${icoSvg("i-arrow-up-right")}</a>`
-    : `<span class="pr-plain-link">${icoSvg("i-github")}<span>${name}</span></span>`;
-  const reason = why ? `<span class="pr-why" title="${esc(why)}">${esc(why)}</span>` : "";
-  return rowGroupBoxedHTML(`<div class="pr-row-body">${body}${reason}</div>`, {
-    edge: true,
-    cls: `pr-row pr-row-plain${why ? " pr-row-error" : ""}`,
-    attrs: { "data-key": link.project_id },
+  const name = link.project_name || link.project_id;
+  return linkRowHTML(link, {
+    title: safeUrl(link.url) ? t("lib.pr_section.pr_of", { project: name }) : name,
+    meta: why || undefined,
+    state: why ? "error" : "plain",
   });
 }
 
@@ -435,37 +495,33 @@ export function prNumberOf(url: string): string {
 }
 
 function credentialRowHTML(link: PRLink): string {
-  const url = safeUrl(link.url);
   const num = prNumberOf(link.url);
-  const label = num
-    ? t("lib.pr_section.pr_number", { number: num })
-    : t("lib.pr_section.pr_of", { project: link.project_name || link.project_id });
-  const body = url
-    ? `<a class="pr-plain-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${icoSvg("i-github")}<span>${esc(label)}</span>${icoSvg("i-arrow-up-right")}</a>`
-    : `<span class="pr-plain-link">${icoSvg("i-github")}<span>${esc(label)}</span></span>`;
   const callout = calloutHTML({
     tone: "warn",
+    band: true,
     icon: "i-warn",
     bodyHTML: `${esc(t("lib.pr_section.no_credential"))} <a href="/credentials/">${esc(t("lib.pr_section.add_credential"))}</a>`,
-    cls: "pr-cred",
   });
-  return rowGroupBoxedHTML(`<div class="pr-row-body">${body}${callout}</div>`, {
-    edge: true,
-    cls: "pr-row pr-row-plain pr-row-cred",
-    attrs: { "data-key": link.project_id },
+  return linkRowHTML(link, {
+    title: num
+      ? t("lib.pr_section.pr_number", { number: num })
+      : t("lib.pr_section.pr_of", { project: link.project_name || link.project_id }),
+    detailHTML: callout,
+    state: "credential",
   });
 }
 
 function loadingRowHTML(link: PRLink): string {
-  const body = `<div class="pr-row-body">
-        ${skeletonHTML({ tag: "span", cls: "pr-skel-num" })}
-        ${skeletonHTML({ tag: "span", cls: "pr-skel-title" })}
-        ${skeletonHTML({ shape: "chip", tag: "span", cls: "pr-skel-chip" })}
-        <span class="visually-hidden">${esc(t("lib.pr_section.loading", { project: link.project_name || link.project_id }))}</span>
-      </div>`;
-  return rowGroupBoxedHTML(body, {
+  const busy = esc(t("lib.pr_section.loading", { project: link.project_name || link.project_id }));
+  const row = listRowHTML({
+    size: "sm",
+    leadHTML: skeletonHTML({ shape: "chip" }),
+    titleHTML: `${skeletonHTML({ cls: "pr-skel-title" })}<span class="visually-hidden">${busy}</span>`,
+    asideHTML: skeletonHTML({ shape: "chip" }),
+  });
+  return rowGroupBoxedHTML(row, {
     edge: true,
-    cls: "pr-row pr-row-loading",
-    attrs: { "data-key": link.project_id, "aria-busy": "true" },
+    cls: "pr-row",
+    attrs: { "data-key": link.project_id, "data-pr-tone": "loading", "aria-busy": "true" },
   });
 }

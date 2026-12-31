@@ -1,5 +1,3 @@
-// Keep in sync with Kbd.astro and styles/primitives/kbd.css.
-
 import { ariaKeyShortcuts, hintKeys, keyLabel, modKeyAttr } from "../shortcuts";
 import { attrsHTML, esc } from "./dom";
 
@@ -41,7 +39,6 @@ export function kbdKeys(keys: string | string[]): string | string[] {
   return split.length > 1 ? split : keys;
 }
 
-// data-mod-key lets lib/shortcuts.ts relabel ⌘/⌥ on pages rendered at build time.
 export function kbdHTML(keys: string | string[], opts: KbdOptions = {}): string {
   const hidden = opts.decorative ? "true" : undefined;
   const k = kbdKeys(keys);

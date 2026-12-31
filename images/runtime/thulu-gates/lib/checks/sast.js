@@ -1,4 +1,3 @@
-// Rulesets stay explicit: --config auto sends the project URL to the Semgrep registry.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -28,15 +27,12 @@ export async function run(ctx) {
   const args = ["scan", "--metrics=off", "--quiet", "--sarif", `--sarif-output=${sarifPath}`];
   for (const c of configs) args.push("--config", c);
   for (const rule of ctx.cfg.semgrep?.exclude_rules || []) args.push("--exclude-rule", rule);
-  // --baseline-commit refuses a dirty tree; then the diff filter below does the narrowing.
   const dirty = await isDirty(ctx.run, ctx.root);
   if (!dirty) args.push(`--baseline-commit=${ctx.base}`);
   res.metrics.baseline = dirty ? "diff-filter" : "baseline-commit";
   const r = await exec(ctx, res, bin, args);
   if (r.timedOut) return timedOut(res, ctx.timeoutMs(id) / 1000, false);
   const doc = existsSync(sarifPath) ? tryJSON(readFileSync(sarifPath, "utf8")) : undefined;
-  // semgrep exits 0 when clean and 1 with findings under --error; anything higher is a failure, even
-  // with a partial SARIF.
   if (!doc || r.code > 1 || r.code === null) {
     res.status = "error";
     res.summary = t("common.tool_failed", { tool: "semgrep", detail: firstLine(r.stderr || r.stdout) || `exit ${r.code}` });

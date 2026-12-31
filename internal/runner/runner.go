@@ -13,7 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/engine"
 )
 
-// ProtocolVersion is what this runner speaks. Bump it on any wire change an older runner would misread.
 const (
 	ProtocolFolders      = 1
 	ProtocolDaemonCode   = 2
@@ -121,19 +120,18 @@ func (j *Job) Done() bool { return j.State == StateFinished || j.State == StateL
 func (j *Job) ChatTurn() bool { return j.LaunchKind == LaunchKindChatTurn }
 
 type JobSpec struct {
-	ID           string            `json:"id"`
-	InstanceID   string            `json:"instance_id"`
-	TaskID       string            `json:"task_id"`
-	Stage        string            `json:"stage"`
-	AgentName    string            `json:"agent_name"`
-	LaunchKind   string            `json:"launch_kind,omitempty"`
-	ReadOnly     bool              `json:"read_only,omitempty"`
-	Env          map[string]string `json:"env"`
-	Projects     []JobProject      `json:"projects"`
-	ChatID       string            `json:"chat_id,omitempty"`
-	Stdin        string            `json:"stdin,omitempty"`
-	StreamStdout bool              `json:"stream_stdout,omitempty"`
-	// The daemon has the task branch checked out, so a push there would be refused.
+	ID              string            `json:"id"`
+	InstanceID      string            `json:"instance_id"`
+	TaskID          string            `json:"task_id"`
+	Stage           string            `json:"stage"`
+	AgentName       string            `json:"agent_name"`
+	LaunchKind      string            `json:"launch_kind,omitempty"`
+	ReadOnly        bool              `json:"read_only,omitempty"`
+	Env             map[string]string `json:"env"`
+	Projects        []JobProject      `json:"projects"`
+	ChatID          string            `json:"chat_id,omitempty"`
+	Stdin           string            `json:"stdin,omitempty"`
+	StreamStdout    bool              `json:"stream_stdout,omitempty"`
 	ResultRef       string            `json:"result_ref,omitempty"`
 	TestLock        *TestLock         `json:"test_lock,omitempty"`
 	ReturnBase      map[string]string `json:"return_base,omitempty"`
@@ -363,15 +361,41 @@ type LocalToolsState struct {
 }
 
 type EngineState struct {
-	Engine    string    `json:"engine"`
-	Installed bool      `json:"installed"`
-	Version   string    `json:"version,omitempty"`
-	LoggedIn  bool      `json:"logged_in"`
-	Email     string    `json:"email,omitempty"`
-	Org       string    `json:"org,omitempty"`
-	Method    string    `json:"method,omitempty"`
-	Error     string    `json:"error,omitempty"`
-	CheckedAt time.Time `json:"checked_at"`
+	Engine    string             `json:"engine"`
+	Installed bool               `json:"installed"`
+	Version   string             `json:"version,omitempty"`
+	LoggedIn  bool               `json:"logged_in"`
+	Email     string             `json:"email,omitempty"`
+	Org       string             `json:"org,omitempty"`
+	Method    string             `json:"method,omitempty"`
+	Error     string             `json:"error,omitempty"`
+	CheckedAt time.Time          `json:"checked_at"`
+	CanUpdate bool               `json:"can_update,omitempty"`
+	Update    *EngineUpdateState `json:"update,omitempty"`
+}
+
+type EngineUpdate struct {
+	ID          string    `json:"id"`
+	Engine      string    `json:"engine"`
+	RequestedAt time.Time `json:"requested_at"`
+}
+
+const (
+	EngineUpdateRequested = "requested"
+	EngineUpdateRunning   = "running"
+	EngineUpdateDone      = "done"
+	EngineUpdateFailed    = "failed"
+)
+
+type EngineUpdateState struct {
+	ID     string    `json:"id"`
+	State  string    `json:"state"`
+	Detail string    `json:"detail,omitempty"`
+	At     time.Time `json:"at"`
+}
+
+type InventoryResponse struct {
+	EngineUpdates []EngineUpdate `json:"engine_updates,omitempty"`
 }
 
 func (inv *Inventory) Engine(name string) *EngineState {
@@ -409,8 +433,6 @@ const (
 	MaxInventoryRoots = 50
 )
 
-// Within reports whether path is one of roots or inside one. The caller must resolve symlinks first;
-// a relative path is never inside.
 func Within(roots []string, path string) bool {
 	if !filepath.IsAbs(path) {
 		return false

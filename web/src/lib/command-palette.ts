@@ -35,12 +35,14 @@ export function pageItems(access: PageAccess): PaletteItem[] {
     ["/agents/", t("common.nav.agents")],
     ["/skills/", t("nav.links.skills")],
     ["/automations/", t("nav.links.automations")],
+    ["/learning/", t("nav.links.learning")],
     ["/onboarding/", t("layout.header.setup")],
   ];
   const admin: Array<[string, string, boolean]> = [
     ["/settings/#team", t("nav.links.members"), access.login],
     ["/settings/#boards", t("nav.links.boards"), true],
     ["/settings/#llm", t("nav.links.ai_engines"), true],
+    ["/settings/#learning", t("nav.links.learning_settings"), true],
     ["/mcps/", t("nav.links.mcps"), true],
     ["/credentials/", t("nav.links.credentials"), true],
     ["/settings/#webhooks", t("nav.links.webhooks"), true],

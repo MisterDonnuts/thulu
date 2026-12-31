@@ -1,6 +1,3 @@
-// Command migrations keeps internal/schema/migrations.lock, the record of which
-// migrations shipped in which release so none of them ever changes. It lives
-// apart from the octopus binary so CI runs it without building the dashboard.
 package main
 
 import (
@@ -166,7 +163,6 @@ func mode(out io.Writer, path string) error {
 	if err != nil {
 		return err
 	}
-	// Protocol token compared by the Makefile's compat gate.
 	if schema.Enforcing(l) {
 		fmt.Fprintln(out, "enforcing") //i18n:ignore protocol token read by the Makefile
 	} else {

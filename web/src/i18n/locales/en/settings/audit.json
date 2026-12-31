@@ -10,9 +10,7 @@
     "summary": "Summary"
   },
   "empty": "No audit entries found.",
-  "load_more": "Load more",
   "load_failed": "Could not load audit log.",
-  "load_more_failed": "Could not load more entries.",
   "export": {
     "csv": "Export CSV",
     "csv_title": "Export filtered audit log as CSV",

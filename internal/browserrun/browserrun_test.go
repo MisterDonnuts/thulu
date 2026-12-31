@@ -60,12 +60,12 @@ func TestDefaults(t *testing.T) {
 	if cfg.Port != 3010 || cfg.LocalURL() != "http://127.0.0.1:3010/sse" || cfg.HealthURL() != "http://127.0.0.1:3010/health" {
 		t.Errorf("port %d, url %q, health %q", cfg.Port, cfg.LocalURL(), cfg.HealthURL())
 	}
-	if cfg.CPURequest.String() != "500m" || cfg.CPULimit.String() != "1" ||
-		cfg.MemoryRequest.String() != "1Gi" || cfg.MemoryLimit.String() != "1536Mi" {
+	if cfg.CPURequest.String() != "100m" || cfg.CPULimit.String() != "2" ||
+		cfg.MemoryRequest.String() != "256Mi" || cfg.MemoryLimit.String() != "1536Mi" {
 		t.Errorf("resources %s/%s %s/%s", cfg.CPURequest.String(), cfg.CPULimit.String(),
 			cfg.MemoryRequest.String(), cfg.MemoryLimit.String())
 	}
-	if cfg.NanoCPUs() != 1_000_000_000 || cfg.MemoryLimitBytes() != 1536<<20 {
+	if cfg.NanoCPUs() != 2_000_000_000 || cfg.MemoryLimitBytes() != 1536<<20 {
 		t.Errorf("docker limits %d cpu, %d bytes", cfg.NanoCPUs(), cfg.MemoryLimitBytes())
 	}
 	if env := cfg.ServerEnv("thulu-browser"); env["LISTEN_HOST"] != "127.0.0.1" || env["PORT"] != "3010" || env["HOME"] != "/tmp" {

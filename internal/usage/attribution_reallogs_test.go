@@ -12,7 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/engine"
 )
 
-// Run logs contain private code; never commit them to the repo.
 func TestAttribute_RealLogs(t *testing.T) {
 	dir := os.Getenv("OCTOPUS_ATTRIBUTION_LOGS")
 	if dir == "" {

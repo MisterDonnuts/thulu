@@ -25,7 +25,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/testpg"
 	"github.com/MisterDonnuts/thulu/internal/types"
 
-	// Registers engines for ParseStream/AuthEnv.
 	_ "github.com/MisterDonnuts/thulu/internal/engine/claudecode"
 	_ "github.com/MisterDonnuts/thulu/internal/engine/opencode"
 )
@@ -137,8 +136,6 @@ func (d *fakeDocker) ContainerExecCreate(_ context.Context, id string, o contain
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.execs = append(d.execs, o)
-	// Only a turn's exec takes the error: the reap a previous turn left running in the background
-	// must not use it up.
 	if d.execErr != nil && slices.Contains(o.Cmd, "setsid") {
 		err := d.execErr
 		d.execErr = nil

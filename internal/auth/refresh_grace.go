@@ -17,8 +17,6 @@ type graceEntry struct {
 	until   time.Time
 }
 
-// In-memory only: with several replicas, a repeat that lands on another replica gets a 401
-// (ErrRefreshAlreadyRotated), never a second successor.
 type refreshGrace struct {
 	mu      sync.Mutex
 	entries map[string]graceEntry

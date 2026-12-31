@@ -1,10 +1,12 @@
 import { navigate } from "astro:transitions/client";
+import { metaLineHTML } from "../ui/meta";
 import { t } from "../../i18n";
 import { api, ApiError } from "../api";
 import { roleWithin } from "../api-keys";
 import { authDisabled, requireAuth, sessionInfo } from "../auth";
 import { browserTimeZone } from "../evidence-view";
 import { initKeyboard } from "../keyboard";
+import { guardUnsaved } from "../leave-guard";
 import { topModal } from "../modal";
 import { replaceURL } from "../page";
 import {
@@ -19,7 +21,6 @@ import {
 } from "../tests-api";
 import { isConfirmOpen, confirmDialog } from "../ui/confirm";
 import { setCount } from "../ui/count";
-import { esc } from "../ui/dom";
 import { emptyStateHTML } from "../ui/empty";
 import { crumbsHTML, pageHeadHTML, type Crumb } from "../ui/page-head";
 import { bindTabs, tabsHTML } from "../ui/tabs";
@@ -42,8 +43,6 @@ import { mountProjects } from "./views/projects";
 
 type Modules<T> = Record<string, T | undefined>;
 
-// With `import: "view"` the production build refuses a module without that export
-// (views/projects.ts has none), so the glob loads whole modules and picks the export here.
 const tabModules = import.meta.glob<{ tab?: TabDef }>(["./tabs/*.ts", "!./tabs/*.test.ts"], {
   eager: true,
 });
@@ -99,12 +98,13 @@ export function testsToasts(signal: AbortSignal): Pick<TestsCtx, "toast" | "undo
   };
 }
 
-// The label of each tab, as a table of literal keys (the i18n guard reads them).
 const TAB_LABEL: Record<TabId, () => string> = {
   summary: () => t("tests.shell.tabs.summary"),
   library: () => t("tests.shell.tabs.library"),
   collections: () => t("tests.shell.tabs.collections"),
   review: () => t("tests.shell.tabs.review"),
+  flows: () => t("tests.shell.tabs.flows"),
+  map: () => t("tests.shell.tabs.map"),
   runs: () => t("tests.shell.tabs.runs"),
   envs: () => t("tests.shell.tabs.envs"),
 };
@@ -136,7 +136,7 @@ export function projectSubHTML(p: ProjectEntry | null): string {
         : t("tests.shell.shares", { count: first.tasks, name: first.name }),
     );
   }
-  return `<span class="tp-meta tp-head-sub">${parts.map((s) => `<span>${esc(s)}</span>`).join("")}</span>`;
+  return metaLineHTML(parts, { tag: "span" });
 }
 
 export function crumbsFor(r: TestsRoute, name: string, viewLabel = ""): Crumb[] {
@@ -178,7 +178,7 @@ export function projectHeadHTML(
   const sub =
     projectSubHTML(p) ||
     (r.project === "none"
-      ? `<span class="tp-meta tp-head-sub"><span>${esc(t("tests.projects.no_project_line"))}</span></span>`
+      ? metaLineHTML([t("tests.projects.no_project_line")], { tag: "span" })
       : "");
   const head = pageHeadHTML({
     title: name,
@@ -204,8 +204,6 @@ export function showZeroCounts(root: ParentNode, counts: Partial<Record<TabId, n
   }
 }
 
-// On a phone the strip scrolls sideways: bring the active tab into view by scrolling the strip
-// only (scrollIntoView would also move the page when the head is above the fold).
 export function revealActiveTab(list: HTMLElement): void {
   const on = list.querySelector<HTMLElement>('[aria-selected="true"]');
   if (!on || list.scrollWidth <= list.clientWidth) return;
@@ -536,6 +534,7 @@ export function startTestsPage(signal: AbortSignal): void {
     }
     if ("envId" in legacy) {
       const res = await listEnvironments().catch(() => null);
+      if (signal.aborted) return;
       const env = res?.environments.find((e) => e.id === legacy.envId);
       const project = env ? env.project_id || "none" : "";
       const params =
@@ -551,6 +550,7 @@ export function startTestsPage(signal: AbortSignal): void {
           return null;
         })
       : null;
+    if (signal.aborted) return;
     if (!page) {
       const gone = !listed || (lookupErr instanceof ApiError && lookupErr.status === 404);
       toasts.toast(
@@ -648,27 +648,7 @@ export function startTestsPage(signal: AbortSignal): void {
     },
     { signal, capture: true },
   );
-  document.addEventListener(
-    "astro:before-preparation",
-    (e) => {
-      if (leaving || !isDirty()) return;
-      const to = (e as Event & { to?: URL }).to;
-      e.preventDefault();
-      void confirmLeave().then((ok) => {
-        if (!ok || !to) return;
-        leaving = true;
-        void navigate(to.href);
-      });
-    },
-    { signal },
-  );
-  window.addEventListener(
-    "beforeunload",
-    (e) => {
-      if (isDirty()) e.preventDefault();
-    },
-    { signal },
-  );
+  guardUnsaved(() => !leaving && isDirty(), signal, confirmLeave);
 
   document.addEventListener(
     "visibilitychange",

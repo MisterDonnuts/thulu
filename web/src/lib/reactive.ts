@@ -1,5 +1,15 @@
 import { pageSignal } from "./page";
+import { columnFlagClass } from "./ui/column";
 import { taskCardFlagClass } from "./ui/task-card";
+
+const MOVING = [
+  "dragging",
+  taskCardFlagClass("dragging"),
+  columnFlagClass("dragging"),
+  columnFlagClass("picked"),
+]
+  .map((cls) => `.${cls}`)
+  .join(", ");
 
 export const dirty = {
   isFocusInEditable(root: ParentNode = document): boolean {
@@ -15,16 +25,17 @@ export const dirty = {
     return document.querySelector(".overlay.open") !== null;
   },
   isDragging(): boolean {
-    return document.querySelector(`.dragging, .${taskCardFlagClass("dragging")}`) !== null;
+    return document.querySelector(MOVING) !== null;
   },
 };
 
 export interface PollerOpts {
   interval: number;
-  fetch: () => Promise<void>;
+  fetch: () => Promise<unknown>;
   maxBackoff?: number;
   skipWhen?: () => boolean;
   firstDelay?: number;
+  signal?: AbortSignal;
 }
 
 export interface Poller {
@@ -39,8 +50,6 @@ export function startPoller(opts: PollerOpts): Poller {
   let timer: number | null = null;
   let stopped = false;
   let inFlight = false;
-  // Set by poke(); cleared only by a fetch that actually ran, so a poke during a skipped or
-  // in-flight tick is not lost.
   let pending = false;
 
   const schedule = (delay: number) => {
@@ -64,8 +73,8 @@ export function startPoller(opts: PollerOpts): Poller {
     pending = false;
     inFlight = true;
     try {
-      await opts.fetch();
-      cur = base;
+      const ok = await opts.fetch();
+      cur = ok === false ? Math.min(cur * 2, max) : base;
     } catch {
       cur = Math.min(cur * 2, max);
     } finally {
@@ -84,7 +93,7 @@ export function startPoller(opts: PollerOpts): Poller {
     if (timer !== null) clearTimeout(timer);
     document.removeEventListener("visibilitychange", onVis);
   };
-  pageSignal().addEventListener("abort", stop, { once: true });
+  (opts.signal ?? pageSignal()).addEventListener("abort", stop, { once: true });
 
   schedule(opts.firstDelay ?? 0);
 
@@ -177,4 +186,37 @@ export function setAttr(el: Element | null | undefined, name: string, value: str
   } else if (el.getAttribute(name) !== value) {
     el.setAttribute(name, value);
   }
+}
+
+const painted = new WeakMap<Element, { html: string; first: ChildNode | null }>();
+
+const ANCHORS = ["id", "data-log-entry", "data-fold", "data-id"];
+
+function focusPath(root: Element): string | null {
+  const el = document.activeElement;
+  if (!el || el === root || !root.contains(el)) return null;
+  const path: string[] = [];
+  for (let n: Element = el; n !== root && n.parentElement; n = n.parentElement) {
+    const name = ANCHORS.find((a) => n.getAttribute(a));
+    if (name) {
+      const anchor = `[${name}="${CSS.escape(n.getAttribute(name) ?? "")}"]`;
+      return [anchor, ...path].join(" > ");
+    }
+    path.unshift(`:nth-child(${Array.from(n.parentElement.children).indexOf(n) + 1})`);
+  }
+  return [":scope", ...path].join(" > ");
+}
+
+export function paint(root: Element, html: string): boolean {
+  const last = painted.get(root);
+  if (last?.html === html && last.first !== null && last.first === root.firstChild) return false;
+  const path = focusPath(root);
+  const tag = document.activeElement?.tagName;
+  root.innerHTML = html;
+  painted.set(root, { html, first: root.firstChild });
+  if (path) {
+    const el = root.querySelector<HTMLElement>(path);
+    if (el?.tagName === tag) el?.focus({ preventScroll: true });
+  }
+  return true;
 }

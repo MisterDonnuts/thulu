@@ -168,6 +168,19 @@ describe("segmentedHTML", () => {
   });
 });
 
+describe("segmentedHTML with a count", () => {
+  it("puts the count after the words of its option, and keeps a zero", () => {
+    const html = segmentedHTML("n", [
+      { value: "a", label: "A" },
+      { value: "b", label: "B", count: 0, countTone: "warn" },
+    ]);
+    expect(html.match(/class="count/g)?.length).toBe(1);
+    expect(html).toMatch(
+      /B<\/span><span class="count-pill [^"]*count-warn[^>]*>0<\/span><\/label>/,
+    );
+  });
+});
+
 describe("segmentedValue and setSegmentedValue", () => {
   it("reads the chosen value, or null", () => {
     expect(segmentedValue(segmentedEl("r", RANGES, "24h"))).toBe("24h");

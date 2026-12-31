@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { codeBlockHTML, esc, icoSvg } from "./ui";
+import { codeBlockHTML, consoleEventHTML, esc, icoSvg, type ConsoleTone } from "./ui";
 
 export interface LiveBlock {
   type?: string;
@@ -52,8 +52,6 @@ export interface OpenCodePart {
   reason?: string;
 }
 
-// Schemas pinned in internal/engine/codex/parse.go and internal/engine/opencode/parse.go; change
-// together.
 export function normalizeLiveEvent(ev: LiveEvent | null | undefined): LiveEvent | null {
   switch (ev?.type) {
     case "system":
@@ -66,7 +64,6 @@ export function normalizeLiveEvent(ev: LiveEvent | null | undefined): LiveEvent 
     case "thread.started":
       return { type: "system", subtype: "init", model: ev.model, session_id: ev.thread_id };
     case "turn.completed":
-      // codex emits no result event; a `codex exec` is one turn, so turn completion ends the run.
       return {
         type: "result",
         is_error: !!ev.error,
@@ -128,7 +125,6 @@ function normalizeCodexItem(it: CodexItem): LiveEvent | null {
       };
     }
     case "error": {
-      // codex item errors are non-fatal notices, not run failures.
       const message = it.message ?? "";
       return { type: "warning", text: message || t("lib.liveview.codex_error") };
     }
@@ -138,8 +134,6 @@ function normalizeCodexItem(it: CodexItem): LiveEvent | null {
   }
 }
 
-// Every OpenCode line carries sessionID; codex also emits type "error" without it.
-// OpenCode prints no result line: a step_finish whose reason is not tool-calls ends the turn.
 function normalizeOpenCodeEvent(ev: LiveEvent): LiveEvent | null {
   if (typeof ev.sessionID !== "string") return null;
   const part = ev.part ?? {};
@@ -323,13 +317,20 @@ export function toolResultHTML(text: string, isError: boolean): string {
   })}`;
 }
 
+const EVENT_TONE: Partial<Record<string, ConsoleTone>> = {
+  user: "accent",
+  assistant: "special",
+  tool_use: "warn",
+  tool_result: "ok",
+  result: "ok",
+};
+
 export function prettyEvent(ev: LiveEvent): string {
   const kind = (ev.type ?? "") || "unknown";
-  let cls = kind;
   let head = kind;
   let body = "";
   if (kind === "system" && ev.subtype === "init") {
-    head = t("lib.liveview.event.init", { model: esc(ev.model ?? "") });
+    head = t("lib.liveview.event.init", { model: ev.model ?? "" });
   } else if (kind === "octopus.session" && sessionModeLabel(ev.mode ?? "")) {
     head = sessionModeLabel(ev.mode ?? "");
   } else if (kind === "user" && ev.message?.content) {
@@ -343,8 +344,7 @@ export function prettyEvent(ev: LiveEvent): string {
             : (b.text ?? "") || JSON.stringify(b),
         )
         .join("\n");
-    cls = Array.isArray(c) && c.some((b) => b.type === "tool_result") ? "tool_result" : "user";
-    head = cls;
+    head = Array.isArray(c) && c.some((b) => b.type === "tool_result") ? "tool_result" : "user";
   } else if (kind === "assistant" && ev.message?.content) {
     const c = ev.message.content;
     const blocks: string[] = [];
@@ -356,8 +356,7 @@ export function prettyEvent(ev: LiveEvent): string {
       }
     }
     body = blocks.join("\n\n");
-    cls = Array.isArray(c) && c.some((b) => b.type === "tool_use") ? "tool_use" : "assistant";
-    head = cls;
+    head = Array.isArray(c) && c.some((b) => b.type === "tool_use") ? "tool_use" : "assistant";
   } else if (kind === "result") {
     const cost = (ev.total_cost_usd ?? 0) || (ev.cost_usd ?? 0);
     head = t("lib.liveview.event.result", {
@@ -368,5 +367,6 @@ export function prettyEvent(ev: LiveEvent): string {
   } else {
     body = JSON.stringify(ev, null, 2);
   }
-  return `<div class="ev ${esc(cls)}"><div class="ev-h">${esc(head)}</div>${body ? `<div class="ev-b">${esc(body)}</div>` : ""}</div>`;
+  const tone = EVENT_TONE[kind === "result" ? kind : head];
+  return consoleEventHTML({ head, text: body, tone });
 }

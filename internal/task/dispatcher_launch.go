@@ -16,11 +16,10 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/engine"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 	"github.com/MisterDonnuts/thulu/internal/logx"
+	"github.com/MisterDonnuts/thulu/internal/tester"
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Travels with the run (OCTOPUS_LAUNCH_KIND env, octopus.launch_kind label/annotation) because
-// Reconcile must rebuild post-run options after a restart loses the exit callback.
 type LaunchKind string
 
 const (
@@ -71,7 +70,6 @@ func (o launchOpts) kind() LaunchKind {
 	return LaunchStage
 }
 
-// Persisted in run_not_started event data and read by the run card; keep values stable.
 const (
 	CauseNoLLMProfile   = "llm_credential"
 	CauseCredential     = "credential"
@@ -246,7 +244,11 @@ func (d *Dispatcher) launchStage(
 	if !d.admitStage(ctx, t, stage, agentName, opts, settle) {
 		return
 	}
-	// Exactly one release pairs this acquire: on the launch-failure return below or in OnExit.
+	if err := d.missingChosenBase(ctx, t, stage); err != nil {
+		settle(d.runNotStarted(ctx, t, stage, agentName, opts, CauseRuntime,
+			NoteOf("task.comments.launch_failed", "err", err), err))
+		return
+	}
 	slotWS := t.WorkspaceID
 	parked := false
 	if err := d.acquireStageSlot(ctx, t, stage, agentName, opts, func() { parked = true; settle(nil) }); err != nil {
@@ -256,6 +258,7 @@ func (d *Dispatcher) launchStage(
 	instanceID := types.SanitizeContainerName(fmt.Sprintf(
 		"%s-task-%s-%s-%d", agentName, t.ID, stage, time.Now().UnixMilli()))
 
+	agentType = tester.Wire(agentType, tester.Run{Stage: string(stage)})
 	env := buildStageEnv(t, stage, agentName, instanceID, d.agentBaseURL, agentType, opts.Turns)
 	env[EnvLaunchKind] = string(opts.kind())
 	runKeyID := d.applyRunAPIKey(ctx, env, t, agentName, stage)
@@ -267,7 +270,9 @@ func (d *Dispatcher) launchStage(
 		return
 	}
 	d.applyPlacedStageEnv(ctx, env, t, stage, opts)
+	d.applyRunnerCutNotice(ctx, env, t, stage, agentName, opts)
 	d.applyTokenOptimizer(ctx, env, t.WorkspaceID, agentType, string(stage))
+	d.applyExecutor(ctx, env, t.WorkspaceID, agentType)
 	wtMounts, stageMounts := d.buildStageMounts(ctx, t, stage)
 
 	run, err := d.launchWithRoom(ctx, roomRun{
@@ -277,8 +282,6 @@ func (d *Dispatcher) launchStage(
 			if cerr != nil {
 				return launched{}, cerr
 			}
-			// Read before the container exists: a commit the agent makes in its first seconds must
-			// fall inside the run's diff.
 			heads := d.lockStageHeads(ctx, t, stage)
 			cid, iid, out, lerr := d.launcher.LaunchForStage(lctx, t, stage, agentType, env, wtMounts, stageMounts, false)
 			if lerr != nil {
@@ -298,7 +301,6 @@ func (d *Dispatcher) launchStage(
 		wanted: func(wctx context.Context) bool { return d.stillQueued(wctx, t.ID, stage) },
 	})
 	if err != nil {
-		// launchWithRoom already released the slot; do not release again.
 		d.revokeRunKey(ctx, runKeyID)
 		settle(d.stageNotLaunched(ctx, t, stage, agentName, opts, parked, err))
 		return
@@ -376,8 +378,6 @@ func (d *Dispatcher) recordRunStarted(ctx context.Context, t *Task, stage Stage,
 		runData["heads"] = run.heads
 	}
 	if env[engine.LLMSourceEnv] == engine.LLMSourcePersonal {
-		// Record which credential, never whose: the person stays in the triggered_by column, which
-		// no export carries.
 		runData["llm_source"] = engine.LLMSourcePersonal
 	}
 	logx.Warn(d.store.recordRunEvent(ctx, t.ID, EventAgentRunStarted, instID, "agent:"+agentName,
@@ -412,16 +412,12 @@ func (d *Dispatcher) credentialFaults(ctx context.Context, t *Task) []credential
 func (d *Dispatcher) admitStage(
 	ctx context.Context, t *Task, stage Stage, agentName string, opts launchOpts, settle func(error),
 ) bool {
-	// The stage id is embedded in the hyphen-delimited instance ID that parseTaskInstanceID reads
-	// back; a malformed id makes the run unreconcilable.
 	if !types.ValidStageID(string(stage)) {
 		err := apperr.Invalid("task.errors.bad_stage_id", "stage", stage)
 		settle(d.runNotStarted(ctx, t, stage, agentName, opts, CauseBadStage,
 			NoteOf("task.comments.launch_bad_stage_id", "stage", stage), err))
 		return false
 	}
-	// Runs before the slot is acquired so a refused run holds no capacity. Keep this the only call
-	// site: every launch path funnels through launchStage.
 	if faults := d.credentialFaults(ctx, t); len(faults) > 0 {
 		settle(d.refuseCredentials(ctx, t, stage, agentName, opts, faults))
 		return false
@@ -638,6 +634,7 @@ func (d *Dispatcher) launchMention(ctx context.Context, t *Task, agentType *type
 	}
 	instanceID := MentionInstanceID(agentName, t.ID, thread)
 
+	agentType = tester.Wire(agentType, tester.Run{Stage: string(types.StageMention)})
 	env := buildMentionEnv(t, agentName, instanceID, d.agentBaseURL, i18n.FromContext(ctx), agentType, comment)
 	runKeyID := d.applyRunAPIKey(ctx, env, t, agentName, types.StageMention)
 	giveUp := func() int {
@@ -662,6 +659,7 @@ func (d *Dispatcher) launchMention(ctx context.Context, t *Task, agentType *type
 	}
 	d.applyMCPURLs(ctx, env)
 	d.applyTokenOptimizer(ctx, env, t.WorkspaceID, agentType, string(types.StageMention))
+	d.applyExecutor(ctx, env, t.WorkspaceID, agentType)
 
 	code := types.CodePaths(ReadOnlyCode(ctx, t, d.projects))
 

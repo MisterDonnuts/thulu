@@ -128,7 +128,6 @@ describe("the fields of a change by hand", () => {
     const box = dom(manualFieldsHTML(tc({ status: "fail", covered: true })));
     const sel = q<HTMLSelectElement>(box, 'select[data-tc-act="status"]');
     expect(sel.value).toBe("fail");
-    expect(sel.className).toBe("badge badge-danger badge-pill tc-status-select");
     expect(sel.getAttribute("aria-label")).toContain("TC-1");
     const cov = q<HTMLInputElement>(box, 'label.check > input[data-tc-act="covered"]');
     expect(cov.checked).toBe(true);
@@ -174,12 +173,14 @@ describe("runHTML", () => {
         deps,
       ),
     );
-    const video = q(box, ".tc-thumb-video video");
+    const video = q(box, ".thumb video");
     expect(video.getAttribute("src")).toBe("http://d/task-attachments/v1#t=0.1");
     expect(video.hasAttribute("controls")).toBe(false);
     expect(video.getAttribute("preload")).toBe("metadata");
-    expect(q(box, ".tc-run-links a").getAttribute("href")).toBe("http://d/task-attachments/k1");
-    expect(q(box, ".tc-run-links a").textContent).toBe("Take");
+    expect(q(box, '.tc-run-head a[target="_blank"]').getAttribute("href")).toBe(
+      "http://d/task-attachments/k1",
+    );
+    expect(q(box, '.tc-run-head a[target="_blank"]').textContent).toBe("Take");
     const thumbs = box.querySelectorAll<HTMLElement>("[data-lightbox]");
     expect([...thumbs].map((b) => b.dataset.lightbox)).toEqual(["v1", "p1"]);
     expect(thumbs[1].dataset.lightboxSet).toBe("v1,p1");
@@ -191,15 +192,14 @@ describe("runHTML", () => {
 
   it("signs a run the way Activity does: You for the viewer, never the bare dev-mode user", () => {
     const author = (who: string, viewer?: { name: string } | null) =>
-      q(dom(runHTML(run({ author: who }), input(), { ...deps, viewer })), ".tc-run-author")
-        .textContent;
+      dom(runHTML(run({ author: who }), input(), { ...deps, viewer })).querySelector(
+        ".tc-run-head .meta-line > span:nth-of-type(2)",
+      )?.textContent;
     expect(author("user", { name: "user" })).toBe("You");
     expect(author("user")).toBe("Someone");
     expect(author("ana@example.com", { name: "user" })).toBe("ana@example.com");
     expect(author("qa", { name: "user" })).toBe("qa");
-    expect(dom(runHTML(run({ author: "" }), input(), deps)).querySelector(".tc-run-author")).toBe(
-      null,
-    );
+    expect(author("")).toBeUndefined();
   });
 
   it("folds the run's report under it and links it in the Reports tab", () => {
@@ -208,7 +208,7 @@ describe("runHTML", () => {
     const details = q<HTMLDetailsElement>(folded, "details.tc-report");
     expect(details.open).toBe(false);
     expect(details.getAttribute("data-run")).toBe("r1");
-    expect(q(details, ".tc-report-title").textContent).toBe("SHOP-142 · coupon");
+    expect(q(details, "summary").textContent).toContain("SHOP-142 · coupon");
     expect(q(details, ".md.md-compact").innerHTML).toBe("<p>| Case | Expected |</p>");
     expect(q(folded, "[data-tc-open-report]").getAttribute("data-tc-open-report")).toBe("rp1");
     expect(folded.querySelector("[data-tc-report]")).toBeNull();
@@ -257,7 +257,7 @@ describe("runHTML", () => {
   it("links a video attachment the browser cannot play inline", () => {
     const html = runHTML(run({ video_attachment_id: "k1" }), input({ attachments: atts }), deps);
     expect(html).not.toContain("<video");
-    expect(html).toContain("<span>take.json</span></a>");
+    expect(q(dom(html), 'a[target="_blank"]').textContent).toBe("take.json");
   });
 
   it("shows a capture that is not an image as a file chip", () => {
@@ -265,7 +265,7 @@ describe("runHTML", () => {
       runHTML(run({ capture_attachment_ids: ["k1"] }), input({ attachments: atts }), deps),
     );
     expect(box.querySelector("[data-lightbox]")).toBeNull();
-    expect(q(box, "a.tc-file").textContent).toBe("take.json");
+    expect(q(box, 'a[target="_blank"]').textContent).toBe("take.json");
   });
 });
 
@@ -342,7 +342,6 @@ describe("testCaseFormHTML", () => {
     expect(new Set(labels.map((l) => l.htmlFor)).size).toBe(10);
     expect(q<HTMLElement>(box, "#tc-add-title-error").hidden).toBe(true);
     expect(box.querySelectorAll(".form-error[role=alert]").length).toBe(2);
-    expect(box.querySelector(".tc-form-err")).toBeNull();
   });
 });
 

@@ -3,6 +3,7 @@ package automation_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -48,8 +49,6 @@ func newHarness(t *testing.T) *harness {
 		Metrics: h.metrics, Creds: h.creds, Keys: h.keys,
 	})
 	h.sched = automation.NewScheduler(store, h.engine)
-	// Registered after testpg's cleanup so it runs before the database is dropped; in-flight runs
-	// would otherwise hit a closed DB.
 	t.Cleanup(h.sched.Wait)
 	return h
 }
@@ -468,6 +467,25 @@ steps:
 	}
 	if len(h.tasks.writeWS) != 1 || h.tasks.writeWS[0] != a.WorkspaceID || a.WorkspaceID == "" {
 		t.Errorf("mention asked to write in %v, want the automation's workspace %q", h.tasks.writeWS, a.WorkspaceID)
+	}
+}
+
+func TestEngine_TaskQueryOverTheCapAsksForTheCap(t *testing.T) {
+	for asked, want := range map[int]int{0: 50, 200: 200, 201: 200, 5000: 200} {
+		h := newHarness(t)
+		run := h.run(t, h.create(t, fmt.Sprintf(`
+name: every open task
+trigger: {manual: true}
+steps:
+  - id: open
+    query: {source: tasks, limit: %d}
+`, asked)))
+		if run.Status != automation.RunSuccess {
+			t.Fatalf("limit %d: status = %s (%s)", asked, run.Status, run.Error)
+		}
+		if len(h.tasks.queries) != 1 || h.tasks.queries[0].Limit != want {
+			t.Errorf("limit %d asked for %+v, want %d tasks", asked, h.tasks.queries, want)
+		}
 	}
 }
 

@@ -13,8 +13,6 @@ func CSRFMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		// Cross-site forms can't set these headers and they ride no ambient cookie, so they are not
-		// a CSRF vector.
 		if r.Header.Get("Authorization") != "" || r.Header.Get("X-API-Key") != "" {
 			next.ServeHTTP(w, r)
 			return
@@ -53,14 +51,11 @@ func isSafeMethod(m string) bool {
 	}
 }
 
-// refresh/logout carry their own rotated refresh token under SameSite=Strict. Authenticated
-// state-changing endpoints must never be added here.
+// Never add a cookie-authenticated state-changing endpoint here.
 func isCSRFExemptPath(path string) bool {
 	switch path {
 	case "/auth/refresh", "/auth/logout":
 		return true
-	// Authenticated by the signed token in its body, never a cookie: a forged post can only file
-	// the request the token already names.
 	case "/auth/access-request":
 		return true
 	default:

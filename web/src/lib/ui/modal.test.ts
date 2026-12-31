@@ -39,6 +39,7 @@ describe("modalClasses", () => {
       "modal modal-viewer lb",
     );
     expect(overlayClasses("viewer")).toBe("overlay");
+    expect(modalClasses({ variant: "catalog" })).toBe("modal modal-catalog");
   });
 
   it("refuses a size or a variant that does not exist", () => {

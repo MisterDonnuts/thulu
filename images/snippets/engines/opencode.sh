@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Matches the opencode-ai pin in images/kube-agent/Dockerfile. OpenCode deep-merges many config
-# layers; oc_isolate and oc_env shut all but OPENCODE_CONFIG_CONTENT.
 
 ENGINE_BIN=opencode
 
@@ -33,8 +31,6 @@ oc_model() {
 
 engine_skills_dir() { printf '%s/.octopus/opencode-skills\n' "${HOME:-/home/node}"; }
 
-# Leave the global dir read-only: writable, OpenCode writes config files there and runs
-# `npm install @opencode-ai/plugin` every run.
 oc_isolate() {
   local global="${XDG_CONFIG_HOME:-${HOME:-/home/node}/.config}/opencode" d f
   for d in "$global" "${HOME:-/home/node}/.opencode"; do
@@ -44,7 +40,6 @@ oc_isolate() {
       case "$(basename "$f")" in
       .gitignore | node_modules | package.json | package-lock.json | bun.lock) continue ;;
       opencode.jsonc)
-        # OpenCode writes this default itself; not a planted config.
         # shellcheck disable=SC2016 # "$schema" is the JSON key, not a variable
         [ "$(tr -d ' \n\t' <"$f")" = '{"$schema":"https://opencode.ai/config.json"}' ] && continue
         ;;
@@ -58,7 +53,6 @@ oc_isolate() {
   unset OPENCODE_CONFIG OPENCODE_CONFIG_DIR
 }
 
-# Must match the Go engine's NonessentialTrafficEnv so a hand-run adapter stays quiet.
 oc_env() {
   OPENCODE_AUTH_CONTENT='{}' \
     OPENCODE_DISABLE_PROJECT_CONFIG=1 \
@@ -110,8 +104,6 @@ oc_resume_failed() {
   return 1
 }
 
-# --auto: without it a non-interactive run rejects every permission request; the container is the
-# boundary. --title saves a model call.
 oc_cli() {
   local model config
   model=$(oc_model) || return 1
@@ -123,6 +115,19 @@ oc_cli() {
 
 oc_resume() { oc_cli --session "$SESSION_ID"; }
 oc_fresh() { oc_cli; }
+
+engine_answer() {
+  local image config provider
+  local -a args=()
+  provider=$(oc_provider)
+  export XDG_CONFIG_HOME="$ANSWER_HOME/config" XDG_DATA_HOME="$ANSWER_HOME/data"
+  config=$(answer_js opencode-config "$MODEL") || return 1
+  oc_isolate
+  image=$(answer_js split "$ANSWER_DIR")
+  [ -z "$image" ] || args+=(--file "$image")
+  OPENCODE_CONFIG_CONTENT="$config" oc_env opencode run --agent executor --format json --title executor \
+    -m "$provider/$MODEL" ${args[@]+"${args[@]}"} <"$ANSWER_DIR/message.txt" | answer_js opencode-answer
+}
 
 engine_run() {
   local model

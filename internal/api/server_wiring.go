@@ -24,8 +24,6 @@ func (s *Server) wireDispatcher(ctx context.Context, kube *kubert.Runtime, mcpFw
 	}
 	s.runnerRoute = newRoutedLauncher(launcher, s.projectStore)
 	launcher = s.runnerRoute
-	// A nil *sandbox.Manager passed directly becomes a non-nil interface and cleanupDoneTask panics
-	// calling Release on it.
 	var releaser task.SandboxReleaser
 	if s.sandbox.mgr != nil {
 		releaser = s.sandbox.mgr
@@ -53,18 +51,30 @@ func (s *Server) wireDispatcher(ctx context.Context, kube *kubert.Runtime, mcpFw
 	}
 	s.taskDispatcher.WithChatMentions(s.answerMentionByChat).WithAgentComments(s.dispatchMentions)
 	s.taskDispatcher.WithStatusHook(func(t *task.Task, status task.RunStatus) {
+		if status.Stalled() {
+			s.taskStalledHooks(ctx, t, status)
+		}
+		if status == task.StatusIdle {
+			s.noteGoalRunEnded(ctx, t)
+		}
 		if !firesTaskFailed(status) {
 			return
 		}
 		s.publishTaskAutomationEvent(ctx, automation.EventTaskFailed, t, nil)
 	})
-	s.taskDispatcher.WithDoneHook(func(t *task.Task) { s.kickCandidates(ctx, t.ID) })
+	s.taskDispatcher.WithDoneHook(func(t *task.Task) {
+		s.kickCandidates(ctx, t.ID)
+		s.kickLearning(ctx, t)
+	})
 	s.taskDispatcher.WithStageHook(func(t *task.Task, from task.Stage) {
 		s.publishTaskAutomationEvent(ctx, automation.EventTaskStageChanged, t,
 			map[string]any{"from": string(from), "to": string(t.Stage)})
+		s.noteGoalProgress(ctx, t)
 	})
 	s.taskDispatcher.WithCredentialGate(s.credentialGate)
 	s.taskDispatcher.WithTokenOptimizer(s.tokenOptimizerWorker)
+	s.taskDispatcher.WithExecutorEnv(s.applyExecutor)
+	s.taskDispatcher.WithLaunchGate(s.libraryReplayGate)
 	if s.authStore != nil {
 		s.taskDispatcher.WithTaskKeys(s.authStore)
 	}
@@ -80,8 +90,6 @@ func (s *Server) wireDispatcher(ctx context.Context, kube *kubert.Runtime, mcpFw
 	if s.workloadIdentity != nil {
 		s.taskDispatcher.WithWorkloadIdentity(s.workloadIdentity)
 	}
-	// Must run after the dispatcher's LLM resolvers are wired: chat pods reuse them, and without
-	// auth the chat entrypoint aborts.
 	if s.chatSvc != nil {
 		s.chatSvc.Runtime().SetLLMAuth(s.chatLLMAuth(ctx))
 		if s.authStore != nil {
@@ -107,6 +115,7 @@ func (s *Server) chatLLMAuth(ctx context.Context) func(env map[string]string, wo
 			return err
 		}
 		s.taskDispatcher.ApplyTokenOptimizer(ctx, env, workspaceID, at)
+		s.applyExecutor(ctx, env, workspaceID, at)
 		return nil
 	}
 }
@@ -124,8 +133,6 @@ func (s *Server) wireMCP(kube *kubert.Runtime) {
 	}
 }
 
-// MCP_<NAME>_URL is the form the agent entrypoint's mcp-config.sh expects. MCP_THULU_SANDBOX_URL is
-// computed per task and must not be pinned.
 func collectMCPURLs(environ []string) map[string]string {
 	out := make(map[string]string)
 	for _, kv := range environ {
@@ -144,8 +151,7 @@ func collectMCPURLs(environ []string) map[string]string {
 	return out
 }
 
-// Each name listed receives the run's own API key; naming a third-party server hands it a working
-// credential for the workspace.
+// Each server named here receives the run's own API key: never list a third-party one.
 func forwardCredentialNames(raw string) []string {
 	out := []string{}
 	for _, name := range strings.Split(raw, ",") {

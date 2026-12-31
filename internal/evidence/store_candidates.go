@@ -264,35 +264,26 @@ func (s *Store) GetCandidateRow(ctx context.Context, ws, id string) (*Candidate,
 	return &c, nil
 }
 
-// Known test cases are left alone, so repeated calls are harmless.
 func (s *Store) UpsertCandidates(ctx context.Context, ws, taskID string, srcs []CandidateSource) ([]Candidate, error) {
 	var created []Candidate
+	extends := map[string]bool{}
 	for i := range srcs {
-		src := &srcs[i]
-		var linked int
-		if err := s.db.QueryRowContext(ctx, s.rb(`SELECT COUNT(*) FROM evidence_cases WHERE workspace_id = ?
-			AND source_test_case_id = ? AND state <> 'retired' AND state <> 'candidate'`), ws, src.TestCaseID).Scan(&linked); err != nil {
-			return nil, apperr.Wrap(err, "evidence.errors.insert_candidate")
-		}
-		if linked > 0 {
-			continue
-		}
-		ok, suggestion, reason := ClassifySource(*src)
-		if !ok {
-			continue
-		}
-		c, err := s.insertCandidate(ctx, ws, taskID, *src, suggestion, reason)
+		c, err := s.upsertCandidate(ctx, ws, taskID, &srcs[i])
 		if err != nil {
 			return nil, err
 		}
-		if c != nil {
-			created = append(created, *c)
+		if c == nil {
+			continue
 		}
+		if srcs[i].LibraryCaseID != "" && c.CaseID != "" {
+			extends[c.ID] = true
+		}
+		created = append(created, *c)
 	}
 	if len(created) == 0 {
 		return nil, nil
 	}
-	if err := s.dedupCandidates(ctx, ws, taskID, created); err != nil {
+	if err := s.dedupCandidates(ctx, ws, taskID, created, extends); err != nil {
 		return nil, err
 	}
 	var withCase []Candidate
@@ -306,6 +297,26 @@ func (s *Store) UpsertCandidates(ctx context.Context, ws, taskID string, srcs []
 		}
 	}
 	return withCase, nil
+}
+
+func (s *Store) upsertCandidate(ctx context.Context, ws, taskID string, src *CandidateSource) (*Candidate, error) {
+	var linked int
+	if err := s.db.QueryRowContext(ctx, s.rb(`SELECT COUNT(*) FROM evidence_cases WHERE workspace_id = ?
+		AND source_test_case_id = ? AND state <> 'retired' AND state <> 'candidate'`), ws, src.TestCaseID).Scan(&linked); err != nil {
+		return nil, apperr.Wrap(err, "evidence.errors.insert_candidate")
+	}
+	if linked > 0 {
+		return nil, nil
+	}
+	ok, suggestion, reason := ClassifySource(*src)
+	if !ok {
+		return nil, nil
+	}
+	c, err := s.insertCandidate(ctx, ws, taskID, *src, suggestion, reason)
+	if err != nil || c == nil || src.LibraryCaseID == "" || c.CaseID == "" {
+		return c, err
+	}
+	return c, s.suggestExtension(ctx, ws, c.ID, src.LibraryCaseID)
 }
 
 func (s *Store) insertCandidate(ctx context.Context, ws, taskID string, src CandidateSource, suggestion, reason string) (*Candidate, error) {
@@ -376,9 +387,17 @@ func (s *Store) caseTake(ctx context.Context, caseID string) (json.RawMessage, *
 	return json.RawMessage(take.String), timePtr(at)
 }
 
-func (s *Store) dedupCandidates(ctx context.Context, ws, taskID string, created []Candidate) error {
+func (s *Store) suggestExtension(ctx context.Context, ws, candidateID, libraryCaseID string) error {
+	lib, err := s.GetCase(ctx, ws, libraryCaseID, false)
+	if err != nil {
+		return err
+	}
+	return s.setSuggestion(ctx, candidateID, SuggestMerge, ReasonExtendsLibrary, map[string]any{"key": lib.Key}, lib.ID, "", 1)
+}
+
+func (s *Store) dedupCandidates(ctx context.Context, ws, taskID string, created []Candidate, extends map[string]bool) error {
 	news := s.sigCands(ctx, created)
-	merged, err := s.markLibraryDuplicates(ctx, ws, news)
+	merged, err := s.markLibraryDuplicates(ctx, ws, news, extends)
 	if err != nil {
 		return err
 	}
@@ -413,10 +432,14 @@ func (s *Store) sigCands(ctx context.Context, created []Candidate) []sigCand {
 	return news
 }
 
-func (s *Store) markLibraryDuplicates(ctx context.Context, ws string, news []sigCand) (map[string]bool, error) {
+func (s *Store) markLibraryDuplicates(ctx context.Context, ws string, news []sigCand, extends map[string]bool) (map[string]bool, error) {
 	merged := map[string]bool{}
 	for i := range news {
 		n := &news[i]
+		if extends[n.c.ID] {
+			merged[n.c.ID] = true
+			continue
+		}
 		target, sim, err := s.FindDuplicate(ctx, ws, n.c.ProjectID, n.take, n.c.CaseID)
 		if err != nil {
 			return nil, err
@@ -524,28 +547,19 @@ func (s *Store) FindDuplicate(ctx context.Context, ws, projectID string, take js
 	if len(sig) < 2 {
 		return nil, 0, nil
 	}
-	var takeText sql.NullString
-	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT `+caseCols+`, c.take::text FROM evidence_cases c
-		WHERE c.workspace_id = ? AND c.project_id = ? AND c.state = 'library' AND c.take IS NOT NULL AND c.id <> ?`),
-		ws, projectID, exclude)
+	entries, err := s.libraryEntries(ctx, ws, []string{projectID}, true, exclude)
 	if err != nil {
-		return nil, 0, apperr.Wrap(err, "evidence.errors.list_cases")
+		return nil, 0, err
 	}
-	defer rows.Close()
 	var best *Case
 	bestSim := 0.0
-	for rows.Next() {
-		c, scanErr := scanCase(rows, &takeText)
-		if scanErr != nil {
-			return nil, 0, apperr.Wrap(scanErr, "evidence.errors.list_cases")
-		}
-		sim, ok := similar(sig, StepSignature(json.RawMessage(takeText.String)))
+	for i := range entries {
+		sim, ok := similar(sig, StepSignature(entries[i].take))
 		if ok && sim > bestSim {
-			cc := c
-			best, bestSim = &cc, sim
+			best, bestSim = &entries[i].c, sim
 		}
 	}
-	return best, bestSim, rows.Err()
+	return best, bestSim, nil
 }
 
 func (s *Store) propose(ctx context.Context, ws, id string) error {
@@ -834,8 +848,6 @@ func (s *Store) mergeInto(ctx context.Context, caseID string) (*MergeInto, error
 		caseID).Scan(&mi.ID, &mi.Key, &mi.Title, &ws, &projectID); err != nil {
 		return nil, nil
 	}
-	// Whole-library collections run the case without a member row; the library counts them the same
-	// way.
 	rows, err := s.db.QueryContext(ctx, s.rb(`SELECT col.id, col.name FROM evidence_collections col
 		WHERE col.id IN (SELECT m.collection_id FROM evidence_collection_cases m WHERE m.case_id = ?)
 			OR (col.mode = 'all' AND col.workspace_id = ? AND col.project_id = ?)
@@ -1022,7 +1034,6 @@ func (s *Store) DecideCandidate(ctx context.Context, ws, id, by string, d Decisi
 	if d.CollectionIDs != nil {
 		cols = *d.CollectionIDs
 	}
-	// next_id is the row after this one in the list, so the list's order is read before deciding.
 	before, err := s.pendingOrder(ctx, ws, c.ProjectID)
 	if err != nil {
 		return nil, err
@@ -1682,6 +1693,15 @@ type TaskLibraryLink struct {
 	CandidateState string  `json:"candidate_state"`
 	Suggestion     string  `json:"suggestion"`
 	LibraryCase    *KeyRef `json:"library_case"`
+	Reuse          string  `json:"reuse,omitempty"`
+}
+
+func (s *Store) LinkReused(ctx context.Context, links map[string]TaskLibraryLink, testCaseID, libraryCaseID, reuse string) {
+	if ref := s.libraryKeyRef(ctx, libraryCaseID); ref != nil {
+		l := links[testCaseID]
+		l.LibraryCase, l.Reuse = ref, reuse
+		links[testCaseID] = l
+	}
 }
 
 func (s *Store) TaskLibraryLinks(ctx context.Context, ws, taskID string) (map[string]TaskLibraryLink, error) {

@@ -10,11 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/engine"
 )
 
-// Lines without a sessionID are ignored so this parser never claims another engine's stream
-// (engine.LastResult tries every parser).
-// OpenCode's output excludes reasoning tokens, which are billed as output, so stepUsage adds them
-// back; its input already excludes the cache.
-
 type ocEvent struct {
 	Type      string  `json:"type"`
 	Timestamp int64   `json:"timestamp"`

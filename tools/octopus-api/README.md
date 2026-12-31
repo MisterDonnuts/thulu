@@ -16,10 +16,10 @@ travel on their own to every run that has it wired.
 - `write` ⊃ read: create/patch/delete tasks, agents and projects, write agent
   type prompts and settings
 
-Two named groups sit outside that ladder, `boards` and `decisions` (next
-section). No scope grants them.
+Four named groups sit outside that ladder, `boards`, `decisions`,
+`assistant` and `catalog` (next section). No scope grants them.
 
-## Groups: boards and decisions
+## Groups: boards, decisions, assistant and catalog
 
 A grant can name a group inside the tool list and gets every tool of it, on
 top of whatever else the list grants:
@@ -33,8 +33,8 @@ top of whatever else the list grants:
 
 The daemon's proxy forwards a list that holds `read` or `write` without
 filtering it (`internal/mcp/servers.go`, `Restricted()`), so this server is
-the one that expands the group and refuses the rest. `?catalog=1` lists both
-groups so the picker can show them.
+the one that expands the group and refuses the rest. `?catalog=1` lists every
+group so the picker can show them.
 
 **`boards`** (`boards.js`): administer a board, its columns, task types and
 automations.
@@ -60,6 +60,38 @@ me") reaches them, and the daemon holds the call until the person confirms it.
 | `task_merge` | `POST /tasks/{id}/merge` |
 | `task_criteria_approve` | `POST /tasks/{id}/criteria/approve` |
 | `task_test_cases_waive` | `POST /tasks/{id}/test-cases/waive` |
+
+The workspace assistant (`kind: assistant`) is the one key the daemon lets
+answer a question without its person's Confirm, signed as an agent and up to
+3 answers per task while it stays in one stage (an admin changes the number in
+the assistant's settings). The rest of the group still waits for the person.
+
+**`assistant`** (`assistant.js`): the workspace assistant's own job. The
+daemon answers these only to the assistant's key in a chat with the person it
+reports to.
+
+| Tool | Route |
+|---|---|
+| `assistant_send` | `POST /assistant/messages`: writes in its one chat with the person, opening it the first time; capped per hour |
+| `assistant_history` | `GET /assistant/messages`: the last messages of that chat from both sides, the actions waiting for Confirm or decided, and whether the person still owes a reply |
+| `assistant_goals` | `GET /assistant/goals`: the ideas it drives, with their tasks and progress |
+| `assistant_goal_create`, `assistant_goal_update` | `POST /assistant/goals`, `PATCH /assistant/goals/{goal}`: plan, board, tasks, status and closing summary |
+| `assistant_chats` | `GET /assistant/chats`: that chat and whether it waits for the person |
+| `assistant_notes_get`, `assistant_notes_set` | `GET`/`PUT /assistant/notes` |
+| `assistant_wake_at` | `POST /assistant/wake-at`: its next wake-up, 5 to 1440 minutes ahead; asked for in its conversation it always wakes it, asked for in a wake-up only if something changed |
+
+**`catalog`** (`catalog.js`): the workspace's skills and the Workshop. The
+daemon runs its writes only for the workspace assistant.
+
+| Tool | Route |
+|---|---|
+| `skill_get`, `skill_write` | `GET`/`PUT /skills/{name}/files/{path}`, `prompt.md` by default |
+| `skill_create` | `POST /skills`, then its text |
+| `workshop_list` | `GET /workshop` |
+| `workshop_plan`, `workshop_install` | `POST /workshop/plan` and `/workshop/apply`, items of the catalog only |
+
+The assistant's other writes (boards, agents, projects) run without a
+Confirm too; `internal/api/assistant_writes.go` has the list of what waits.
 
 ## Held for confirmation
 
@@ -240,6 +272,20 @@ by thread, which a core column's short brief leaves out. Runs (read):
 run_logs (the live container's log, or the stored one once it ended),
 run_tool_events, run_breakdown; they take the ids in task_usage's `run_ids`.
 Long text keeps its last 60000 characters.
+Test library (`library.js`, read): library_search ranks the library cases of
+the task's projects by the words of the case about to be written (title words
+count double), filtered by feature or by a page path their recording visits;
+library_case_get opens one by key (EV-12) with its recorded steps and last
+runs. `task_test_case_add` takes `library_case_id` and `reuse`
+(library | extend | new); a case written without `reuse` comes back with
+`library_matches`.
+Project map (`map.js`, read): map_overview lists the pages replays have seen
+(by template, `/orders/:id`), map_screen opens one with its variants, every
+sighting (environment, test account, version, date, case), its moves in and
+out and the shared flows that start on it, map_route finds the shortest
+recorded chain of steps between two pages and map_coverage lists the thin
+spots. Given `environment` (and `account`), each answer says `here: verified`
+or `not_verified`.
 Task steering (`task-tools.js`, write): verdict_submit, task_queue_cancel,
 task_fork, task_ensure_pr, task_subtasks_order, task_section_delete.
 `verdict_submit` files the stage verdict as JSON for the caller's current run;

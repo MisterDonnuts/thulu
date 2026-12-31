@@ -10,8 +10,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/evidence"
 )
 
-// Against production a run's batch runs only the cases a person marked safe, whatever it asked for;
-// a branch sandbox is built only for a project of the run's task.
 func (s *Server) narrowRunBatch(w http.ResponseWriter, r *http.Request, env *evidence.Environment, spec *evidence.BatchSpec) bool {
 	scope := auth.APIKeyRunScope(r.Context())
 	if !scope.IsRun() {
@@ -28,7 +26,6 @@ func (s *Server) narrowRunBatch(w http.ResponseWriter, r *http.Request, env *evi
 	return true
 }
 
-// An unreadable project counts as production, so the batch stays safe.
 func (s *Server) evidenceEnvIsProduction(ctx context.Context, env *evidence.Environment) bool {
 	if env.IsProduction {
 		return true

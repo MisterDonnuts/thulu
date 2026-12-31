@@ -119,7 +119,6 @@ func DockerReachable(ctx context.Context) error {
 	return nil
 }
 
-// The Docker daemon's arch, not this process's: on a Mac the CLI talks to a Linux VM.
 func DockerArch(ctx context.Context) string {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
@@ -147,8 +146,6 @@ func ImagePresent(ctx context.Context, ref string) bool {
 	return exec.CommandContext(ctx, "docker", "image", "inspect", ref).Run() == nil
 }
 
-// The socket's group differs per host and on macOS lives inside the VM, so only a container
-// mounting it can read it; a wrong GID crash-loops the unprivileged daemon.
 func DockerSocketGID(ctx context.Context, image string) string {
 	if strings.TrimSpace(image) == "" {
 		return ""
@@ -172,8 +169,6 @@ func DockerSocketGID(ctx context.Context, image string) string {
 func KubeContext(ctx context.Context) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
-	// Stdout only: a credential plugin (gke-gcloud-auth-plugin with an expired login) writes its
-	// complaint to stderr even when the context resolves, and that must stay out of the check's line.
 	cmd := exec.CommandContext(ctx, "kubectl", "config", "current-context")
 	var stderr strings.Builder
 	cmd.Stderr = &stderr

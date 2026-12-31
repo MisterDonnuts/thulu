@@ -177,25 +177,23 @@ import { t } from "../i18n";
 
       const toast = makeToast();
 
-      // Stages are indexed per board: the same stage id can be terminal on one board and mid-flow
-      // on another.
       let cachedStages: Map<string, any> | null = null;
       const boardLabels = new Map<string, string>();
       async function getStages(): Promise<Map<string, any>> {
         if (cachedStages) return cachedStages;
-        try {
-          const { boards } = await api.get<{ boards: { id: string; label?: string }[] }>("/boards");
-          for (const b of boards) boardLabels.set(b.id, b.label || b.id);
-          const perBoard: Record<string, any[]> = {};
-          await Promise.all(
-            boards.map(async (b) => {
-              perBoard[b.id] = await api.get(`/boards/${encodeURIComponent(b.id)}/stages`);
-            }),
-          );
-          cachedStages = crossBoardIndex(perBoard);
-        } catch {
-          cachedStages = new Map();
-        }
+        const { boards } = await api.get<{ boards: { id: string; label?: string }[] }>("/boards", {
+          signal,
+        });
+        for (const b of boards) boardLabels.set(b.id, b.label || b.id);
+        const perBoard: Record<string, any[]> = {};
+        await Promise.all(
+          boards.map(async (b) => {
+            perBoard[b.id] = await api.get(`/boards/${encodeURIComponent(b.id)}/stages`, {
+              signal,
+            });
+          }),
+        );
+        cachedStages = crossBoardIndex(perBoard);
         return cachedStages;
       }
 
@@ -247,7 +245,6 @@ import { t } from "../i18n";
             actionsHTML: agentActHTML(a),
           }),
         );
-        // updateAgentRow rewrites the button, so the listener sits on the cell.
         row.querySelector(".row-actions")!.addEventListener("click", async (ev) => {
           const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>(".run-act");
           if (!btn || btn.disabled) return;
@@ -268,7 +265,7 @@ import { t } from "../i18n";
               toast(t("dashboard.agents.remove_failed", { name }), "err");
             }
           }
-          loadAgents();
+          agentsPoll.poke();
         });
         updateAgentRow(row, a);
         return row;
@@ -311,7 +308,7 @@ import { t } from "../i18n";
         try {
           const agents = await keepFresh<Agent[]>({
             current: [],
-            fetch: () => api.get<Agent[]>("/agents"),
+            fetch: () => api.get<Agent[]>("/agents", { signal }),
             freshness: fresh.agents,
           });
           markStale(["m-agents"], fresh.agents);
@@ -358,10 +355,11 @@ import { t } from "../i18n";
             create: createAgentRow,
             update: updateAgentRow,
           });
-        } catch {
+        } catch (err) {
+          if (signal.aborted) return;
           markStale(["m-agents"], fresh.agents);
-          const ct = $("agents");
-          showOffline(ct);
+          if (!fresh.agents.lastSuccess) showFailed($("agents"), err);
+          throw err;
         }
       }
 
@@ -412,14 +410,11 @@ import { t } from "../i18n";
 
       async function loadTasks() {
         try {
-          const [tasks, stages] = await Promise.all([
-            keepFresh<RecentTask[]>({
-              current: [],
-              fetch: () => api.get<RecentTask[]>("/tasks"),
-              freshness: fresh.tasks,
-            }),
-            getStages(),
-          ]);
+          const [tasks, stages] = await keepFresh<[RecentTask[], Map<string, any>]>({
+            current: [[], new Map()],
+            fetch: () => Promise.all([api.get<RecentTask[]>("/tasks", { signal }), getStages()]),
+            freshness: fresh.tasks,
+          });
           markStale(["m-tasks"], fresh.tasks);
           taskCount = tasks.length;
           const infoOf = (t: RecentTask) => stageOf(stages, t.board_id || "", t.stage);
@@ -464,10 +459,11 @@ import { t } from "../i18n";
             create: createTaskRow,
             update: updateTaskRow,
           });
-        } catch {
+        } catch (err) {
+          if (signal.aborted) return;
           markStale(["m-tasks"], fresh.tasks);
-          const ct = $("tasks");
-          showOffline(ct);
+          if (!fresh.tasks.lastSuccess) showFailed($("tasks"), err);
+          throw err;
         }
       }
 
@@ -504,13 +500,11 @@ import { t } from "../i18n";
         try {
           const u = await keepFresh<any>({
             current: null,
-            fetch: () => api.get<any>("/usage"),
+            fetch: () => api.get<any>("/usage", { signal }),
             freshness: fresh.usage,
           });
           markStale(["m-cost", "m-rate"], fresh.usage);
           paintRate(u.rate_limit);
-          // all_time comes from the daily rollup, which retention never prunes; totals covers only
-          // retained sessions.
           const totals = u.all_time ?? u.totals;
           if (!totals || !totals.sessions) {
             const ct = $("usage");
@@ -548,11 +542,14 @@ import { t } from "../i18n";
             }),
           });
           $("m-cost").querySelector<HTMLElement>(".stat-value")!.title = cost.title;
-        } catch {
+        } catch (err) {
+          if (signal.aborted) return;
           markStale(["m-cost", "m-rate"], fresh.usage);
-          const ct = $("usage");
-          showOffline(ct);
-          usageBuilt = false;
+          if (!fresh.usage.lastSuccess) {
+            showFailed($("usage"), err);
+            usageBuilt = false;
+          }
+          throw err;
         }
       }
 
@@ -588,10 +585,11 @@ import { t } from "../i18n";
         }
         let status: SetupStatus | null = null;
         try {
-          status = await api.get<SetupStatus>("/onboarding");
+          status = await api.get<SetupStatus>("/onboarding", { signal });
         } catch (e) {
-          if (e instanceof ApiError && e.status === 403) firstStepsForbidden = true;
-          status = null;
+          if (signal.aborted) return;
+          if (!(e instanceof ApiError && e.status === 403)) throw e;
+          firstStepsForbidden = true;
         }
         const show = taskCount >= 0 && showFirstSteps(status, taskCount);
         panel.hidden = !show;
@@ -608,12 +606,13 @@ import { t } from "../i18n";
         try {
           entitlements = await keepFresh<Entitlements | null>({
             current: entitlements,
-            fetch: () => api.get<Entitlements>("/entitlements"),
+            fetch: () => api.get<Entitlements>("/entitlements", { signal }),
             freshness: fresh.quota,
           });
-        } catch {
+        } catch (err) {
+          if (signal.aborted) return;
           markStale(["m-quota"], fresh.quota);
-          return;
+          throw err;
         }
         markStale(["m-quota"], fresh.quota);
         const q = hourQuota(entitlements);
@@ -627,14 +626,14 @@ import { t } from "../i18n";
         });
       }
 
-      function showOffline(ct: HTMLElement) {
+      function showFailed(ct: HTMLElement, err: unknown) {
         showPlaceholder(
           ct,
           "offline",
           emptyStateHTML({
             size: "sm",
             tone: "danger",
-            title: t("common.status.daemon_offline"),
+            title: err instanceof ApiError ? err.message : t("common.status.daemon_offline"),
             attrs: { "data-empty": "offline" },
           }),
         );
@@ -646,20 +645,15 @@ import { t } from "../i18n";
         ct.innerHTML = html;
       }
 
-      function refresh() {
-        loadAgents();
-        void loadTasks().then(loadFirstSteps);
-        loadUsage();
-        loadQuota();
-      }
-
-      startPoller({
-        interval: 6000,
-        fetch: async () => {
-          refresh();
-        },
-        skipWhen: () => dirty.hasOpenModal(),
+      const poll = (fetch: () => Promise<void>) =>
+        startPoller({ interval: 6000, fetch, skipWhen: () => dirty.hasOpenModal() });
+      const agentsPoll = poll(loadAgents);
+      poll(async () => {
+        await loadTasks();
+        if (!signal.aborted) await loadFirstSteps();
       });
+      poll(loadUsage);
+      poll(loadQuota);
     });
   </script>
 </Layout>

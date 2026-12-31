@@ -1,12 +1,11 @@
-// line says what the run waits on and no footer is drawn. The footer is drawn once, for the whole
-
 import { t } from "../../i18n";
 import { liveToolPreview, normalizeLiveEvent, type LiveBlock, type LiveEvent } from "../liveview";
 import {
-  chatAvatarHTML,
+  chatAnswerHTML,
   chatClock,
   chatCost,
   chatDuration,
+  chatEl,
   chatFootEl,
   chatLoadingHTML,
   chatSayStepEl,
@@ -18,11 +17,11 @@ import {
   chatSubSumHTML,
   chatToolInfo,
   chatTokens,
+  chatWhoHTML,
   chatWorkingHTML,
-  esc,
   type ChatStepState,
   type ChatToolCall,
-} from "../ui";
+} from "../chat-ui";
 
 export interface TurnResult {
   ok: boolean;
@@ -51,8 +50,6 @@ const SETTLE_MS = 150;
 const SETTLE_MAX_MS = 2500;
 const FIRST_LINE_MAX_MS = 3000;
 
-// Lines the chat draws nothing from, dropped before parsing. init, task_started, task_notification
-// and background_tasks_changed stay: they start a turn and track background work.
 const NOISE =
   /^\s*\{"type":"(?:tool_progress|keep_alive|rate_limit_event|system","subtype":"(?!(?:init|task_started|task_notification|background_tasks_changed)")[a-z_]+")/;
 
@@ -60,8 +57,6 @@ export function isNoiseLine(raw: string): boolean {
   return NOISE.test(raw);
 }
 
-// Claude names its subagent tool Agent (Task in older versions). OpenCode's task tool reports only
-// once it is done, so it stays a plain step.
 const SUBAGENT_TOOL = /^(Task|Agent)$/;
 const VERDICT_MAX = 90;
 
@@ -86,7 +81,6 @@ interface SubAgent extends Lane {
   text: string;
   summary: string;
   state: ChatStepState;
-  // A background subagent's Agent call returns at once; only its task_notification ends it.
   async: boolean;
 }
 
@@ -126,6 +120,7 @@ export class LiveTurn {
   readonly el: HTMLElement;
   result: TurnResult | null = null;
   private readonly opts: LiveTurnOptions;
+  private readonly box: HTMLElement;
   private readonly details: HTMLDetailsElement;
   private readonly sum: HTMLElement;
   private readonly body: HTMLElement;
@@ -167,23 +162,21 @@ export class LiveTurn {
     this.started = opts.startedAt ?? Date.now();
     const el = document.createElement("div");
     el.className = "cx-turn";
-    const model = opts.model ? esc(opts.model) : "";
     el.innerHTML =
-      `<div class="cx-who">${chatAvatarHTML(opts.agent)}${esc(opts.agent)}<span class="cx-who-model">${model}</span></div>` +
+      chatWhoHTML(opts.agent, opts.model) +
       chatStepsHTML({ summaryHTML: "", bodyHTML: "", open: opts.open ?? opts.live }) +
-      `<div class="cx-answer"></div>`;
+      chatAnswerHTML("");
     this.el = el;
+    this.box = el.querySelector(".cx-steps") as HTMLElement;
     this.details = el.querySelector("details") as HTMLDetailsElement;
-    this.sum = el.querySelector(".cx-steps-sum") as HTMLElement;
+    this.sum = el.querySelector("[data-part=steps-sum]") as HTMLElement;
     this.body = el.querySelector(".cx-steps-body") as HTMLElement;
     this.answerEl = el.querySelector(":scope > .cx-answer") as HTMLElement;
-    this.modelEl = el.querySelector(".cx-who-model");
+    this.modelEl = el.querySelector("[data-part=model]");
     this.main = { body: this.body, tools: this.tools };
     if (opts.live) this.mountWorking();
     this.renderSummary();
-    this.loadingEl = document.createElement("div");
-    this.loadingEl.innerHTML = chatLoadingHTML();
-    this.loadingEl = this.loadingEl.firstElementChild as HTMLElement;
+    this.loadingEl = chatEl(chatLoadingHTML());
     el.classList.add("cx-turn-loading");
     el.querySelector(".cx-who")?.after(this.loadingEl);
     this.settleCap = window.setTimeout(() => this.settle(), FIRST_LINE_MAX_MS);
@@ -204,7 +197,7 @@ export class LiveTurn {
     if (last) turn.keepLastAsNote();
     turn.finishReplay();
     turn.destroy();
-    return [...turn.el.querySelectorAll(":scope > .cx-note")].map((n) => n.innerHTML);
+    return [...turn.el.querySelectorAll(":scope > [data-note]")].map((n) => n.innerHTML);
   }
 
   stepsHTML(): string {
@@ -266,7 +259,6 @@ export class LiveTurn {
     this.drain();
   }
 
-  // A hidden tab gets no animation frames; a timer keeps its queue moving.
   private scheduleDraw(): void {
     if (this.cancelDraw) return;
     const run = () => {
@@ -330,7 +322,6 @@ export class LiveTurn {
         this.reopen();
         return;
       case "task_started": {
-        // A foreground command reports a task too; it ends with its own tool result.
         if (ev.is_backgrounded === false) return;
         const call = str(ev.tool_use_id);
         const id = str(ev.task_id);
@@ -443,10 +434,10 @@ export class LiveTurn {
   private flushText(): void {
     if (!this.lastText) return;
     if (this.opts.notes) {
-      const note = document.createElement("div");
-      note.className = "cx-answer cx-note";
-      note.innerHTML = this.opts.md(this.lastText);
-      this.answerEl.before(note);
+      this.answerEl.insertAdjacentHTML(
+        "beforebegin",
+        chatAnswerHTML(this.opts.md(this.lastText), { "data-note": "" }),
+      );
     } else this.body.append(chatSayStepEl(this.lastText));
     this.lastText = "";
     this.paintAnswer();
@@ -469,7 +460,6 @@ export class LiveTurn {
       const input = (b.input ?? {}) as Record<string, unknown>;
       if (input.run_in_background === true) sub.async = true;
     } else {
-      // Codex reports a tool when it is done and gives it no id: nothing will come to close it.
       const open = !!b.id && this.opts.live;
       const el = this.stepEl(call, open ? "run" : "ok");
       lane.body.appendChild(el);
@@ -483,15 +473,13 @@ export class LiveTurn {
   }
 
   private addSub(lane: Lane, id: string, desc: string): SubAgent {
-    const tpl = document.createElement("template");
-    tpl.innerHTML = chatSubHTML();
-    const el = tpl.content.firstElementChild as HTMLDetailsElement;
+    const el = chatEl(chatSubHTML()) as HTMLDetailsElement;
     lane.body.appendChild(el);
     const sub: SubAgent = {
       el,
-      sum: el.querySelector(".cx-sub-sum") as HTMLElement,
+      sum: el.querySelector(":scope > summary > span") as HTMLElement,
       body: el.querySelector(".cx-sub-steps") as HTMLElement,
-      answerEl: el.querySelector(".cx-sub-answer") as HTMLElement,
+      answerEl: el.querySelector(".cx-answer") as HTMLElement,
       tools: [],
       desc,
       text: "",
@@ -505,7 +493,6 @@ export class LiveTurn {
   }
 
   private user(ev: LiveEvent): void {
-    // Claude puts the tool's own result beside the content; a background Agent call says so there.
     const async = (ev.tool_use_result as { isAsync?: unknown } | undefined)?.isAsync === true;
     for (const b of this.blocks(ev)) {
       if (b.type !== "tool_result" || !b.tool_use_id) continue;
@@ -518,7 +505,6 @@ export class LiveTurn {
       const p = this.pending.get(b.tool_use_id);
       if (!p) continue;
       this.pending.delete(b.tool_use_id);
-      // A background command's call returns at once: its step runs until the task ends.
       if (this.asyncCalls.has(b.tool_use_id) && !b.is_error) {
         this.bgSteps.set(b.tool_use_id, p);
         continue;
@@ -529,9 +515,7 @@ export class LiveTurn {
   }
 
   private stepEl(call: ChatToolCall, state: ChatStepState, secs = 0): HTMLElement {
-    const tpl = document.createElement("template");
-    tpl.innerHTML = chatStepHTML(call, state, secs);
-    return tpl.content.firstElementChild as HTMLElement;
+    return chatEl(chatStepHTML(call, state, secs));
   }
 
   private setStep(p: Pending, state: ChatStepState, timed = false): void {
@@ -580,9 +564,6 @@ export class LiveTurn {
     this.end();
   }
 
-  // Claude's total_cost_usd is the process's running total, so the last one is the cost; a total
-  // below the last is a new process resuming the session, and the old total adds to it
-  // (internal/engine/claudecode costSince does the same).
   private record(ev: LiveEvent): void {
     const usage = (ev.usage ?? {}) as Record<string, unknown>;
     const prev = this.result;
@@ -697,9 +678,7 @@ export class LiveTurn {
   }
 
   private mountWorking(): void {
-    const tpl = document.createElement("template");
-    tpl.innerHTML = chatWorkingHTML({ stop: !!this.opts.onStop });
-    this.working = tpl.content.firstElementChild as HTMLElement;
+    this.working = chatEl(chatWorkingHTML({ stop: !!this.opts.onStop }));
     this.working
       .querySelector("[data-cx-act=stop]")
       ?.addEventListener("click", () => this.opts.onStop?.());
@@ -742,14 +721,14 @@ export class LiveTurn {
 
   private setWorking(what: string, now: string): void {
     if (!this.working) return;
-    const whatEl = this.working.querySelector(".cx-working-what");
-    const nowEl = this.working.querySelector(".cx-working-now");
+    const whatEl = this.working.querySelector("[data-part=working-what]");
+    const nowEl = this.working.querySelector("[data-part=working-now]");
     if (whatEl) whatEl.textContent = what;
     if (nowEl) nowEl.textContent = now;
   }
 
   private tick(): void {
-    const el = this.working?.querySelector(".cx-working-clock");
+    const el = this.working?.querySelector("[data-part=working-clock]");
     if (el) el.textContent = chatClock(Date.now() - this.started);
   }
 
@@ -765,7 +744,7 @@ export class LiveTurn {
       steps: this.tools.length,
       tools: live ? undefined : this.tools,
     });
-    this.details.hidden = !live && this.tools.length === 0 && !this.body.childElementCount;
+    this.box.hidden = !live && this.tools.length === 0 && !this.body.childElementCount;
   }
 
   private changed(): void {

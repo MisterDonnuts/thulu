@@ -1,7 +1,7 @@
 
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 
 import { main } from "../lib/cli.js";
@@ -64,4 +64,47 @@ test("a .git that cannot register a worktree gets base exported instead, and cle
   await removeWorktree(readOnly, repo.dir, dir);
   assert.equal(existsSync(dir), false);
   assert.equal(git(repo.dir, "status", "--porcelain"), "");
+});
+
+test("the profile's base_branch replaces the default branch, only for the repo its entry names", async (t) => {
+  const repo = makeRepo({ "a.txt": "base\n" }, t);
+  git(repo.dir, "switch", "-q", "-c", "release/1.3");
+  repo.commit({ "release.txt": "only in the release line\n" });
+  const release = git(repo.dir, "rev-parse", "HEAD").trim();
+  const main = git(repo.dir, "rev-parse", "main").trim();
+  git(repo.dir, "update-ref", "refs/remotes/origin/release/1.3", release);
+  git(repo.dir, "switch", "-q", "-c", "task-1");
+  repo.commit({ "fix.txt": "fix\n" });
+
+  const profile = (name, extra = {}) => {
+    const path = join(outDir(t), "profile.json");
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify({ schema: 1, projects: { [name]: { base_branch: "release/1.3", ...extra } } }));
+    return path;
+  };
+  const args = ["--only", "suppressions"];
+
+  const mine = await runGates(repo, t, ["--profile", profile(basename(repo.dir), { coverage_min: 50 }), ...args]);
+  assert.equal(mine.report.base, release);
+  assert.equal(mine.report.default_branch, "release/1.3");
+  assert.equal(mine.report.config.coverage_min, 50);
+  assert.equal("base_branch" in mine.report.config, false);
+
+  const other = await runGates(repo, t, ["--profile", profile("another-repo"), ...args]);
+  assert.equal(other.report.base, main);
+
+  repo.commit({ ".thulu/gates.json": '{"base_branch":"release/1.3"}' });
+  const fromRepo = await runGates(repo, t, args);
+  assert.equal(fromRepo.report.base, main);
+});
+
+test("a base_branch the clone does not have is named in the error", async (t) => {
+  const repo = makeRepo({ "a.txt": "base\n" }, t);
+  repo.commit({ "a.txt": "head\n" });
+  const path = join(outDir(t), "profile.json");
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify({ projects: { [basename(repo.dir)]: { base_branch: "release/9" } } }));
+  const r = await runGates(repo, t, ["--profile", path, "--only", "suppressions"]);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /release\/9/);
 });

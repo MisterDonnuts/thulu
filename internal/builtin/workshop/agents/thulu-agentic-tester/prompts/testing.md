@@ -27,6 +27,10 @@ changed that the spec's `surface` left out: test it and say the spec missed it.
 
 Write which cases you run and why in the first lines of `_index.md`.
 
+The "Test accounts on the Sandbox" section names the accounts this run may
+sign in with, by secret name (`browser_type(secret="NAME")`, no text). Never
+type a password you read in a README or a precondition.
+
 An "Access given" section in the brief: a person saved the secrets it names
 in the project's Evidence environment. Run only the cases it lists, typing
 each secret by name (`browser_type(secret="NAME")`), and record a run for

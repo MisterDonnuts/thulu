@@ -10,9 +10,12 @@
     "untyped": "Untyped"
   },
   "stats": {
-    "open": "open",
-    "in_progress": "in progress",
-    "to_review": "to review"
+    "open": {
+      "one": "{count} open",
+      "other": "{count} open"
+    },
+    "in_progress": "{count} in progress",
+    "to_review": "{count} to review"
   },
   "columns": {
     "fold": "Fold {column}",

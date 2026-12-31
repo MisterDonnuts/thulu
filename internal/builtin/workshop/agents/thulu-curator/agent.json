@@ -1,0 +1,17 @@
+{
+  "revision": 1,
+  "tags": ["learning", "chat"],
+  "descriptions": {
+    "es": "Redacta las lecciones propuestas del aprendizaje con el modelo que corre tus agentes, también una suscripción en un runner: hace falta cuando ningún perfil del workspace tiene una API key. El daemon lo corre solo, en un chat suyo que nadie lista, al terminar las corridas con algo para aprender. No usa herramientas y cada lección espera que una persona la apruebe. Hay uno por workspace y no va en ninguna columna."
+  },
+  "definition": {
+    "name": "thulu-curator",
+    "type": "thulu-curator",
+    "kind": "curator",
+    "description": "Drafts the proposed lessons of learning with the model that runs your agents, a subscription on a runner included: it is needed when no profile of the workspace has an API key. The daemon runs it on its own, in a chat of its own that nobody lists, when runs end with something to learn. It uses no tools, and every lesson waits for a person to approve it. One per workspace, in no column.",
+    "valid_stages": ["chat"],
+    "effort": "medium",
+    "turns_by_stage": {"chat": "2"},
+    "system_skills_off": {"chat": ["octopus-run"]}
+  }
+}

@@ -22,8 +22,6 @@ BRIEF_URL="$OCTOPUS_API/tasks/$TASK_ID/brief"
 [ -n "${THREAD_ID:-}" ] && BRIEF_URL="$BRIEF_URL?thread=$THREAD_ID"
 
 BRIEF_TMP="${OCTOPUS_TMP:-/tmp}/task-brief-$TASK_ID.md"
-# `|| true` outside the substitution: an inner `|| echo 000` would append to the status curl -f
-# already printed ("404000").
 HTTP_CODE=$(curl -fsSL --connect-timeout 3 --max-time 8 --retry 1 --retry-connrefused \
   -w '%{http_code}' ${AUTH_HDR[@]+"${AUTH_HDR[@]}"} -o "$BRIEF_TMP" "$BRIEF_URL" 2>/dev/null) || true
 [ -n "$HTTP_CODE" ] || HTTP_CODE="000"

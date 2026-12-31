@@ -191,7 +191,6 @@ export function updateBadgeHTML(): string {
   });
 }
 
-// Count.astro draws the count with these props and paintUpdates() repaints it: keep both in sync.
 export const UPDATES_COUNT: Omit<CountOptions, "id" | "attrs" | "title"> = {
   pill: true,
   tone: "accent",
@@ -287,8 +286,6 @@ export function choicesOf(plan: Plan): Choices {
   return { resolutions: resolutionsOf(plan), names: namesOf(plan) };
 }
 
-// Names commit on change, so a name still in its input when Install is clicked has not reached
-// the plan yet. Returns null when nothing changed.
 export function withTypedNames(plan: Plan, typed: Record<string, string>): Choices | null {
   const choices = choicesOf(plan);
   let changed = false;
@@ -315,7 +312,6 @@ export function copyActionText(it: PlanItem): string | null {
     : t("workshop.plan.action.copy_conflict", { target: it.target });
 }
 
-// Must match how the daemon counts writes.
 export function writes(r: Resolution): boolean {
   return r !== "keep" && r !== "skip";
 }

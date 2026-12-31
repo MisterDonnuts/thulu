@@ -1,4 +1,3 @@
-// Order matters: tests leaves the coverage files coverage_new reads.
 
 import * as coverage from "./coverage.js";
 import * as deps from "./deps.js";

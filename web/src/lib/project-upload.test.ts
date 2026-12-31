@@ -13,7 +13,6 @@ import {
 const file = (path: string, body = "x"): PickedFile => ({ path, file: new Blob([body]) });
 
 describe("isSecretPath", () => {
-  // Same table as TestIsSecretPath in internal/project/hosted_test.go; keep both in sync.
   const cases: Record<string, boolean> = {
     ".env": true,
     "app/.env.local": true,

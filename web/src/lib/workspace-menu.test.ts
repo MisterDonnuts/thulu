@@ -2,20 +2,20 @@
 
 import { describe, expect, it } from "vitest";
 
-import { roleLabel, workspaceColor, type Membership } from "./account";
+import { roleLabel, type Membership } from "./account";
 import { workspaceItemHTML } from "./workspace-menu";
 
 const ws = (over: Partial<Membership> = {}): Membership =>
   ({ id: "ws-1", name: "Acme", role: "admin", current: false, ...over }) as Membership;
 
 describe("workspaceItemHTML", () => {
-  it("writes a menu choice: the mark on its colour, the name, the role under it", () => {
+  it("writes a menu choice: the initials in its colour, the name, the role under it", () => {
     const html = workspaceItemHTML(ws());
     expect(html).toMatch(/^<button class="menu-item" type="button" role="menuitemradio"/);
     expect(html).toContain('aria-checked="false"');
     expect(html).toContain('data-ws="ws-1"');
-    expect(html).toContain(
-      `<span class="menu-icon"><span class="sb-ws-mark" aria-hidden="true" style="--ws-color:${workspaceColor("ws-1")}">A</span></span>`,
+    expect(html).toMatch(
+      /<span class="menu-icon"><span class="avatar avatar-xs avatar-square[^"]*" aria-hidden="true">AC<\/span><\/span>/,
     );
     expect(html).toContain('<span class="menu-title">Acme</span>');
     expect(html).toContain(`<span class="menu-sub">${roleLabel("admin")}</span>`);

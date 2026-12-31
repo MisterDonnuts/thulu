@@ -14,8 +14,7 @@ type ExtraHoursReport struct {
 	Customer    string
 	Period      string
 	Hours       int
-	// The last second of the month, so the provider bills it in that month's invoice.
-	At time.Time
+	At          time.Time
 	// Stable per workspace and month: sending the same report twice charges once.
 	Identifier string
 }
@@ -81,7 +80,6 @@ func (s *Store) reportMonth(ctx context.Context, r ExtraHoursReporter, m closedM
 	}
 	if hours := billableExtraHours(terms, m.seconds); hours > 0 {
 		if m.customer == "" {
-			// Nobody to charge yet; try again next time instead of dropping the month.
 			return nil
 		}
 		start, err := time.Parse("2006-01", m.period)

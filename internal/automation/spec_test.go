@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/MisterDonnuts/thulu/internal/automation"
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 )
 
 func TestParseSpec_Rejects(t *testing.T) {
@@ -298,7 +299,7 @@ func TestStore_TrimHistory(t *testing.T) {
 	if err := h.store.TrimHistory(ctx, a.ID, 2); err != nil {
 		t.Fatal(err)
 	}
-	runs, err := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), 50)
+	runs, _, err := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), listpage.Request{Limit: 50})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,5 +399,22 @@ func TestCheckFilterFields(t *testing.T) {
 				t.Errorf("err = %v, want the fields the event does carry", err)
 			}
 		})
+	}
+}
+
+func TestStore_ListRunsOverTheCapSendsTheCap(t *testing.T) {
+	h := newHarness(t)
+	ctx := t.Context()
+	a := h.create(t, everyMinuteTicket)
+	for range 60 {
+		if _, err := h.store.StartRun(ctx, a, automation.Firing{Trigger: "schedule"}, "{}"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for asked, want := range map[int]int{0: 50, 200: 60, 500: 60} {
+		runs, _, err := h.store.ListRuns(ctx, a.ID, automation.InWorkspace("ws-1"), listpage.Request{Limit: asked})
+		if err != nil || len(runs) != want {
+			t.Errorf("limit %d = %d runs, %v; want %d", asked, len(runs), err, want)
+		}
 	}
 }

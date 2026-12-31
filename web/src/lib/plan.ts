@@ -26,7 +26,6 @@ export interface Entitlements {
   storage?: { used_bytes: number; quota_bytes: number; remaining_bytes: number };
 }
 
-// Mirrors entitlements.ExtraHourUSD and the API's maxExtraCapUSD.
 export const EXTRA_HOUR_USD = 0.05;
 export const MAX_EXTRA_CAP_USD = 10000;
 
@@ -133,15 +132,6 @@ export function unlimited(e: Entitlements): boolean {
 export function extraCapEditable(e: Entitlements | null | undefined): boolean {
   if (!e || !(e.hour_quota_monthly > 0)) return false;
   return !["trial", "free", "inactive", "self-hosted"].includes(e.plan);
-}
-
-export function extraCapNow(e: Entitlements): string {
-  const cap = e.hours?.cap_usd ?? e.extra_hours_cap_usd ?? 0;
-  if (!(cap > 0)) return t("lib.plan.cap.none");
-  return t("lib.plan.cap.now", {
-    cap: usd(cap),
-    hours: Math.floor(cap / EXTRA_HOUR_USD).toLocaleString(locale),
-  });
 }
 
 export function parseExtraCap(raw: string): { usd: number } | { error: string } {

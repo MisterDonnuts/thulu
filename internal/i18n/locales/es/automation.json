@@ -10,7 +10,10 @@
     "task_stage_changed": "una tarea entró en una etapa nueva",
     "task_failed": "falló una corrida de un agente",
     "deployment_status": "un deployment de GitHub cambió de estado (success, failure, in progress…)",
-    "workflow_run": "se pidió, empezó o terminó una corrida de un workflow de GitHub Actions"
+    "workflow_run": "se pidió, empezó o terminó una corrida de un workflow de GitHub Actions",
+    "task_stalled": "la corrida de una tarea se frenó y espera a alguien (falló, se trabó, se quedó sin vueltas, no arrancó)",
+    "question_asked": "un agente hizo una pregunta con task_ask",
+    "approval_requested": "una tarea abrió una aprobación"
   },
   "runs": {
     "timeout": "la receta superó su timeout de {timeout}",

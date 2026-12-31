@@ -5,6 +5,7 @@ import { buttonHTML, type ButtonOptions } from "../lib/ui/button";
 import {
   catalogItemHTML,
   catalogLayoutHTML,
+  catalogPaneHTML,
   entityHeadHTML,
   fileRowHTML,
   mdEditorHTML,
@@ -19,6 +20,7 @@ import {
 import { historyViewHTML, type HistoryViewOptions } from "../lib/ui/history";
 import CatalogItem from "./CatalogItem.astro";
 import CatalogLayout from "./CatalogLayout.astro";
+import CatalogPane from "./CatalogPane.astro";
 import EntityHead from "./EntityHead.astro";
 import FileRow from "./FileRow.astro";
 import HistoryView from "./HistoryView.astro";
@@ -35,6 +37,15 @@ beforeAll(async () => {
 describe("CatalogLayout.astro and catalogLayoutHTML()", () => {
   const cases: Array<{ name: string; ts: CatalogLayoutOptions }> = [
     { name: "the list and the editor alone", ts: { listId: "l", mainId: "e" } },
+    {
+      name: "flush in a dialog, with a nav and a foot that starts hidden",
+      ts: {
+        flush: true,
+        navHTML: "<nav>Kinds</nav>",
+        listHTML: "<p>a</p>",
+        footAttrs: { id: "picks", hidden: true },
+      },
+    },
     {
       name: "a short side with every slot",
       ts: {
@@ -53,11 +64,12 @@ describe("CatalogLayout.astro and catalogLayoutHTML()", () => {
   ];
   for (const c of cases) {
     it(c.name, async () => {
-      const { toolbarHTML, listHTML, footHTML, mainHTML, cls, attrs, ...props } = c.ts;
+      const { toolbarHTML, listHTML, footHTML, mainHTML, navHTML, cls, attrs, ...props } = c.ts;
       const slots: Record<string, string> = {};
       if (toolbarHTML) slots.toolbar = toolbarHTML;
       if (listHTML) slots.list = listHTML;
       if (footHTML) slots.foot = footHTML;
+      if (navHTML) slots.nav = navHTML;
       if (mainHTML) slots.default = mainHTML;
       const astro = await container.renderToString(CatalogLayout, {
         props: { ...props, class: cls, ...attrs },
@@ -308,4 +320,22 @@ describe("HistoryView.astro and historyViewHTML()", () => {
       expect(normalize(astro)).toBe(normalize(historyViewHTML(c.ts)));
     });
   }
+});
+
+describe("CatalogPane.astro and catalogPaneHTML()", () => {
+  for (const kind of ["pane", "band"] as const) {
+    it(kind, async () => {
+      const astro = await container.renderToString(CatalogPane, {
+        props: { kind, id: "p", class: "x" },
+        slots: { default: "<p>a</p>" },
+      });
+      expect(normalize(astro)).toBe(
+        normalize(catalogPaneHTML({ kind, id: "p", cls: "x", html: "<p>a</p>" })),
+      );
+    });
+  }
+
+  it("refuses a kind it does not know", () => {
+    expect(() => catalogPaneHTML({ kind: "side" as "pane" })).toThrow("no pane");
+  });
 });

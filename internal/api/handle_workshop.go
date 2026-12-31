@@ -1,9 +1,5 @@
 package api
 
-// Only workspace admins install: every run of an agent using a skill is told its text. Apply
-// recomputes the plan against the workspace as it is then, so a stale screen cannot overwrite
-// anything not picked.
-
 import (
 	"context"
 	"encoding/json"
@@ -152,6 +148,11 @@ func (s *Server) handleWorkshopApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.auditWorkshop(r, st.Tenant, plan, res, nil)
+	if s.chatSvc != nil {
+		if _, err := s.chatSvc.Assistant(st.Tenant); err == nil {
+			s.ensureAssistantConfig(r, st.Tenant)
+		}
+	}
 	writeJSON(w, http.StatusOK, workshopApplyResponse{Plan: plan, Result: res})
 }
 
@@ -258,8 +259,6 @@ func (s *Server) typeTaskCount(ctx context.Context, boardID, typeID, stage strin
 	return len(tasks), err
 }
 
-// Boards go after the agents and skills they name, so a board never points at an agent the same
-// apply failed to write.
 func (s *Server) applyWorkshopFlows(r *http.Request, tenant string, set *workshop.Set, plan *workshop.Plan,
 	res *workshop.Result, makeDefault bool,
 ) error {
@@ -320,7 +319,6 @@ func (s *Server) auditWorkshop(r *http.Request, tenant string, plan *workshop.Pl
 		i18n.Text(summaryKey, "count", count), meta)
 }
 
-// Every summary key is named literally so the i18n guard sees them in code.
 func workshopAuditKey(imported, partial bool) string {
 	switch {
 	case imported && partial:
@@ -383,7 +381,6 @@ func (s *Server) handleExportSkill(w http.ResponseWriter, r *http.Request) {
 	writeBundle(w, "skill-"+name, set)
 }
 
-// Names already passed the store's name rules, so they are safe inside the header.
 func writeBundle(w http.ResponseWriter, stem string, set *workshop.Set) {
 	//i18n:ignore HTTP header value, not a message
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="octopus-%s.json"`, stem))

@@ -275,7 +275,6 @@ function readCorpus(dir, files, langs) {
       if (statSync(abs).size > MAX_FILE_BYTES) continue;
       corpus.push({ file: f, text: readFileSync(abs, "utf8") });
     } catch {
-      // Deleted or unreadable.
     }
   }
   return corpus;
@@ -359,7 +358,6 @@ async function builtin(ctx, changed) {
       if (statSync(abs).size > MAX_FILE_BYTES) continue;
       corpus.push({ file: f, text: readFileSync(abs, "utf8") });
     } catch {
-      // Deleted or unreadable.
     }
   }
   const byFile = new Map(corpus.map((c) => [c.file, c.text]));
@@ -369,8 +367,6 @@ async function builtin(ctx, changed) {
 }
 
 async function jscpdArgs(ctx, outDir) {
-  // jscpd 5 reads .gitignore itself and refuses --gitignore (exit 2, no report); 3 and 4 need
-  // the flag.
   const major = Number(/^(\d+)\./.exec(await ctx.toolbox.version("jscpd", ctx.toolbox.find("jscpd")))?.[1]);
   return [
     "--silent",

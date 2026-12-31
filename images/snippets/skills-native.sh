@@ -23,8 +23,6 @@ fi
 
 mkdir -p "$NATIVE_DIR"
 
-# The daemon writes .skill-meta when it builds the bundle; skill.yaml is the fallback for bundles
-# from older daemons.
 _skill_field() {
   local dir="$1" key="$2"
   if [ -f "$dir/.skill-meta" ]; then
@@ -71,7 +69,6 @@ _materialize() {
   {
     printf -- '---\n'
     printf 'name: %s\n' "$name" # i18n-ignore SKILL.md frontmatter
-    # Quote: descriptions contain ':' and the engine silently skips invalid YAML.
     # i18n-ignore SKILL.md frontmatter
     printf 'description: "%s"\n' "$(printf '%s' "$desc" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
     printf -- '---\n\n'
@@ -102,7 +99,11 @@ if [ -n "${SKILLS:-}" ]; then
   done
 fi
 
-# skills.sh, sourced next by the caller, pastes whatever is left in SKILLS.
+for _project_doc in "$SKILLS_DIR"/project-*/; do
+  [ -d "$_project_doc" ] || continue
+  _materialize "$(basename "$_project_doc")"
+done
+
 SKILLS="$_inline_names"
 export SKILLS
 

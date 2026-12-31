@@ -17,7 +17,7 @@ type StepView struct {
 	Ran             bool        `json:"ran"`
 	Error           string      `json:"error"`
 	Checks          []StepCheck `json:"checks"`
-	takeSteps       []int
+	TakeSteps       []int       `json:"take_steps"`
 }
 
 type StepCheck struct {
@@ -28,7 +28,7 @@ type StepCheck struct {
 	Measured bool     `json:"measured"`
 	Metric   string   `json:"metric"`
 	Value    *float64 `json:"value"`
-	takeStep int
+	TakeStep int      `json:"take_step"`
 }
 
 type FindingGroup struct {
@@ -51,6 +51,7 @@ type rawStep struct {
 	Secret   string `json:"secret"`
 	URLPart  string `json:"url_part"`
 	Flow     string `json:"flow"`
+	Value    string `json:"value"`
 }
 
 var droppedKinds = map[string]bool{"note": true, "beat": true, "hold": true, "viewport": true}
@@ -113,11 +114,11 @@ func layoutSteps(steps []rawStep) stepLayout {
 		}
 		if !foldedKinds[st.Kind] || len(l.views) == 0 {
 			l.views = append(l.views, StepView{Index: len(l.views), Kind: st.Kind, Label: stepLabel(*st),
-				ShotArtifactIDs: []string{}, Checks: []StepCheck{}})
+				ShotArtifactIDs: []string{}, Checks: []StepCheck{}, TakeSteps: []int{}})
 		}
 		l.owner[i] = len(l.views) - 1
 		v := &l.views[l.owner[i]]
-		v.takeSteps = append(v.takeSteps, i)
+		v.TakeSteps = append(v.TakeSteps, i)
 		switch st.Kind {
 		case "verify", "a11y":
 			l.verifyOrder = append(l.verifyOrder, i)
@@ -125,7 +126,7 @@ func layoutSteps(steps []rawStep) stepLayout {
 			if label == "" {
 				label = st.Case
 			}
-			v.Checks = append(v.Checks, StepCheck{Label: label, Expected: st.Expected, takeStep: i})
+			v.Checks = append(v.Checks, StepCheck{Label: label, Expected: st.Expected, TakeStep: i})
 		case "shot":
 			l.shotOrder = append(l.shotOrder, i)
 		}
@@ -133,8 +134,6 @@ func layoutSteps(steps []rawStep) stepLayout {
 	return l
 }
 
-// The replay goes on past a failed step, so only the furthest trace (failure, check verdict or
-// timeline entry) says how far it got. Call after fillChecks and fillTimeline.
 func markRan(views []StepView, owner map[int]int, failures []Failure) {
 	reached := -1
 	for _, f := range failures {
@@ -159,7 +158,7 @@ func markRan(views []StepView, owner map[int]int, failures []Failure) {
 		}
 		for j := range views[i].Checks {
 			c := &views[i].Checks[j]
-			if vi, ok := owner[c.takeStep]; ok && vi == i && c.Pass != nil {
+			if vi, ok := owner[c.TakeStep]; ok && vi == i && c.Pass != nil {
 				reached = max(reached, i)
 			}
 		}
@@ -174,12 +173,12 @@ func fillChecks(views []StepView, owner map[int]int, verifyOrder []int, checks [
 	for i := range views {
 		for j := range views[i].Checks {
 			sc := &views[i].Checks[j]
-			c, ok := byStep[sc.takeStep]
+			c, ok := byStep[sc.TakeStep]
 			if !ok {
 				continue
 			}
 			applyCheck(sc, &c)
-			delete(byStep, sc.takeStep)
+			delete(byStep, sc.TakeStep)
 		}
 	}
 	if len(views) == 0 {
@@ -198,7 +197,7 @@ func fillChecks(views []StepView, owner map[int]int, verifyOrder []int, checks [
 		c := byStep[step]
 		pass := c.Pass
 		views[vi].Checks = append(views[vi].Checks, StepCheck{Label: c.Label, Expected: c.Expected,
-			Observed: c.Observed, Pass: &pass, Measured: c.Measured, Metric: c.Metric, Value: c.Value, takeStep: step})
+			Observed: c.Observed, Pass: &pass, Measured: c.Measured, Metric: c.Metric, Value: c.Value, TakeStep: step})
 	}
 }
 

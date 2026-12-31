@@ -1,6 +1,7 @@
 package api
 
 import (
+	"compress/gzip"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +19,7 @@ func testSPAHandler() http.Handler {
 		"dist/login/index.html": {Data: []byte("LOGIN_PAGE")},
 		"dist/tasks/index.html": {Data: []byte("TASKS_PAGE")},
 		"dist/_astro/app.css":   {Data: []byte("CSS_ASSET")},
+		"dist/404.html":         {Data: []byte("NOT_FOUND_PAGE")},
 	})
 }
 
@@ -41,7 +43,6 @@ func TestSPAHandler_RoutesResolveToOwnPage(t *testing.T) {
 		{"/login/", "LOGIN_PAGE"},
 		{"/tasks/", "TASKS_PAGE"},
 		{"/_astro/app.css", "CSS_ASSET"},
-		{"/unknown/client/route", "ROOT_DASHBOARD"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.path, func(t *testing.T) {
@@ -99,12 +100,64 @@ func TestSPAHandler_RetiredAuthReadsAre404(t *testing.T) {
 	}
 }
 
-func TestSPAHandler_GetStillFallsBack(t *testing.T) {
+func TestSPAHandler_UnknownAddressIsNotFoundPage(t *testing.T) {
 	h := testSPAHandler()
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/some/client/route", nil))
-	if w.Code != http.StatusOK {
-		t.Errorf("GET on an unknown route = %d, want the SPA shell", w.Code)
+	for _, path := range []string{"/some/client/route", "/tasks/x", "/_astro", "/404.html"} {
+		w := serveSPA(t, h, path)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("GET %s = %d, want 404", path, w.Code)
+		}
+		if path != "/_astro" && w.Body.String() != "NOT_FOUND_PAGE" {
+			t.Errorf("GET %s = %q, want the not-found page", path, w.Body)
+		}
+	}
+}
+
+func TestSPAHandler_CompressesAndRevalidates(t *testing.T) {
+	page := strings.Repeat("<p>tasks</p>", 500)
+	h := newSPAHandler(fstest.MapFS{
+		"dist/tasks/index.html": {Data: []byte(page)},
+		"dist/logo.png":         {Data: []byte(page)},
+	})
+	get := func(path, encoding, etag string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		r.Header.Set("Accept-Encoding", encoding)
+		r.Header.Set("If-None-Match", etag)
+		h.ServeHTTP(w, r)
+		return w
+	}
+
+	zipped := get("/tasks/", "br, gzip", "")
+	if zipped.Header().Get("Content-Encoding") != "gzip" || zipped.Body.Len() >= len(page) {
+		t.Fatalf("got %d bytes, encoding %q, want gzip", zipped.Body.Len(), zipped.Header().Get("Content-Encoding"))
+	}
+	zr, err := gzip.NewReader(zipped.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body, err := io.ReadAll(zr); err != nil || string(body) != page {
+		t.Errorf("unzipped to %d bytes (err %v), want the page", len(body), err)
+	}
+	if ct := zipped.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("Content-Type = %q, want text/html", ct)
+	}
+
+	etag := zipped.Header().Get("ETag")
+	if again := get("/tasks/", "gzip", etag); again.Code != http.StatusNotModified || again.Body.Len() != 0 {
+		t.Errorf("same version = %d with %d bytes, want an empty 304", again.Code, again.Body.Len())
+	}
+	for _, encoding := range []string{"", "br", "gzip;q=0"} {
+		plain := get("/tasks/", encoding, "")
+		if plain.Body.String() != page || plain.Header().Get("Content-Encoding") != "" {
+			t.Errorf("Accept-Encoding %q: want the page as is", encoding)
+		}
+		if plain.Header().Get("ETag") == etag {
+			t.Errorf("Accept-Encoding %q: shares the gzip ETag", encoding)
+		}
+	}
+	if img := get("/logo.png", "gzip", ""); img.Header().Get("Content-Encoding") != "" {
+		t.Error("an image was compressed again")
 	}
 }
 
@@ -127,12 +180,12 @@ func TestSPAHandler_CacheControlSplitsShellFromAssets(t *testing.T) {
 	}
 }
 
-func TestSPAHandler_FallbackIsNotCached(t *testing.T) {
+func TestSPAHandler_NotFoundIsNotCached(t *testing.T) {
 	h := testSPAHandler()
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/project/deep/link", nil))
 	if got := w.Header().Get("Cache-Control"); got != "no-cache" {
-		t.Errorf("SPA fallback Cache-Control = %q, want no-cache", got)
+		t.Errorf("not-found page Cache-Control = %q, want no-cache", got)
 	}
 }
 
@@ -237,8 +290,5 @@ func TestSPAHandler_MissingHashedAssetIs404(t *testing.T) {
 	}
 	if w := serveSPA(t, h, "/_astro/app.css"); w.Code != http.StatusOK {
 		t.Errorf("existing asset status = %d, want 200", w.Code)
-	}
-	if w := serveSPA(t, h, "/tasks/some/route"); w.Code != http.StatusOK {
-		t.Errorf("SPA route status = %d, want the shell", w.Code)
 	}
 }

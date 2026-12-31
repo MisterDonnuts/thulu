@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 	"github.com/MisterDonnuts/thulu/internal/logx"
 	"github.com/MisterDonnuts/thulu/internal/netguard"
 )
@@ -102,9 +103,6 @@ func renderArgs(args, ctx map[string]any) (map[string]any, error) {
 	return out, nil
 }
 
-// Recipe URLs are user-typed and fetched from inside the deployment: netguard refuses loopback,
-// private, metadata and the host's own addresses at connect time and on every redirect.
-// OCTOPUS_EGRESS_ALLOW_PRIVATE_CIDRS opts ranges back in.
 var automationHTTPClient = netguard.NewEgress().Client(30 * time.Second)
 
 const maxHTTPBody = 1 << 20
@@ -186,8 +184,6 @@ func (e *Engine) buildHTTPRequest(ctx context.Context, st *runState, step *Step)
 	if step.HTTP.Credential == "" {
 		return req, nil
 	}
-	// Resolve the secret per run; never write it into the recipe, the history row or the step
-	// output.
 	if e.deps.Creds == nil {
 		return nil, apperr.Unavailable("automation.errors.credential_store_missing", "name", step.HTTP.Credential)
 	}
@@ -248,10 +244,6 @@ func (e *Engine) stepQuery(ctx context.Context, st *runState, step *Step) (map[s
 		if e.deps.Tasks == nil {
 			return nil, apperr.Unavailable("automation.errors.task_query_unavailable")
 		}
-		limit := step.Query.Limit
-		if limit <= 0 || limit > 200 {
-			limit = 50
-		}
 		tasks, err := e.deps.Tasks.QueryTasks(ctx, TaskQuery{
 			WorkspaceID: st.automation.WorkspaceID,
 			BoardID:     step.Query.Board,
@@ -261,7 +253,7 @@ func (e *Engine) stepQuery(ctx context.Context, st *runState, step *Step) (map[s
 			WithPR:      step.Query.WithPR,
 			Open:        step.Query.Open,
 			StaleFor:    step.Query.StaleFor.Duration(),
-			Limit:       limit,
+			Limit:       listpage.Request{Limit: step.Query.Limit}.Size(50, 200),
 		})
 		if err != nil {
 			return nil, err
@@ -370,8 +362,6 @@ func (e *Engine) stepTask(ctx context.Context, st *runState, step *Step) (map[st
 		e.releaseClaim(ctx, st, fingerprint)
 		return nil, err
 	}
-	// Loop guards look up later events about this task here; without the row a recipe fires on its
-	// own output.
 	logx.Warn(e.store.RecordTaskOrigin(ctx, taskID, st.automation.ID, st.automation.WorkspaceID, req.ChainDepth),
 		"automation.log.record_origin_failed", "task", taskID)
 	if fingerprint != "" {
@@ -547,8 +537,6 @@ func (e *Engine) checkBudget(ctx context.Context, st *runState) error {
 	if err != nil {
 		return err
 	}
-	// Count this run's own wake-ups too: the run row is only written at the end, so a fanout would
-	// overshoot the limit.
 	if spent+st.run.AgentRuns >= limit {
 		return apperr.Wrap(ErrBudgetExhausted, "automation.errors.budget_spent", "spent", spent+st.run.AgentRuns, "limit", limit)
 	}

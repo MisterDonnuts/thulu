@@ -49,7 +49,6 @@ func (s *Server) prChecksHold(ctx context.Context, t *task.Task, projectID strin
 		return checksHold{}, false
 	}
 	if s.projectStore != nil {
-		// Never spend one workspace's credential on a PR URL another workspace's task carries.
 		if p, err := s.projectStore.Get(ctx, projectID); err == nil && p != nil &&
 			p.WorkspaceID != "" && t.WorkspaceID != "" && p.WorkspaceID != t.WorkspaceID {
 			return checksHold{}, false

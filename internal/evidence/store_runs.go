@@ -12,6 +12,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 	"github.com/MisterDonnuts/thulu/internal/project"
+	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
 //i18n:ignore SQL column list
@@ -129,7 +130,6 @@ type BatchSpec struct {
 	IncludeStates     []string `json:"-"`
 }
 
-// Must agree with CaseRunsOn. Columns are unqualified (evidence_cases).
 func eligibleCases(env *Environment) (string, []any) {
 	switch env.Kind {
 	case KindProject:
@@ -140,7 +140,6 @@ func eligibleCases(env *Environment) (string, []any) {
 	return "", nil
 }
 
-// Each run copies the take, so re-recording a case does not change a replay already queued.
 func (s *Store) CreateBatch(ctx context.Context, ws, author string, spec BatchSpec) (*Batch, error) {
 	env, err := s.GetEnvironment(ctx, ws, spec.EnvironmentID)
 	if err != nil {
@@ -602,7 +601,6 @@ func (s *Store) CloseBatch(ctx context.Context, id, reason string) error {
 	if err := s.recount(ctx, id); err != nil {
 		return err
 	}
-	// FailSandboxBatch may have closed the batch before the runner exits; keep its status and error.
 	_, err := s.db.ExecContext(ctx, s.rb(`UPDATE evidence_batches SET
 		status = CASE WHEN status = 'canceled' OR sandbox_status = 'failed' OR finished_at IS NOT NULL THEN status
 			WHEN ? <> '' AND passed + failed + blocked = 0 THEN 'error' ELSE 'done' END,
@@ -630,8 +628,6 @@ func (s *Store) CancelBatch(ctx context.Context, ws, id string) (*Batch, error) 
 	if recountErr := s.recount(ctx, id); recountErr != nil {
 		return nil, recountErr
 	}
-	// A running batch keeps finished_at empty: its runner finishes the current run, gets 204, and
-	// CloseBatch stamps it.
 	if _, err = s.db.ExecContext(ctx, s.rb(`UPDATE evidence_batches SET status = 'canceled',
 		finished_at = CASE WHEN started_at IS NULL THEN ? ELSE finished_at END WHERE id = ?`), now, id); err != nil {
 		return nil, apperr.Wrap(err, "evidence.errors.update_batch")
@@ -1157,6 +1153,16 @@ func (s *Store) IsRecordingChat(ctx context.Context, chatID string) bool {
 	err := s.db.QueryRowContext(ctx, s.rb(`SELECT COUNT(*) FROM evidence_recordings WHERE chat_id = ? AND status = 'open'`),
 		chatID).Scan(&n)
 	return err == nil && n > 0
+}
+
+func (s *Store) OpenRecordingExecutor(ctx context.Context, chatID string) (types.Executor, bool) {
+	var raw []byte
+	err := s.db.QueryRowContext(ctx, s.rb(`SELECT executor FROM evidence_recordings WHERE chat_id = ? AND status = 'open'
+		ORDER BY created_at DESC LIMIT 1`), chatID).Scan(&raw)
+	if err != nil {
+		return types.Executor{}, false
+	}
+	return executorOf(raw), true
 }
 
 func (s *Store) MarkRecordingSaved(ctx context.Context, id string) error {

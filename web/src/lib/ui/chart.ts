@@ -1,7 +1,5 @@
-// chartHTML() and chartLegendHTML() must match Chart.astro and ChartLegend.astro. Non-series
-// colors come from .chart-* classes: SVG presentation attributes don't follow a theme switch.
-
 import { locale } from "../../i18n";
+import { clockText } from "../time";
 import { attrsHTML, esc, type Attrs } from "./dom";
 import { emptyStateHTML } from "./empty";
 import { meterHTML, type ProgressTone } from "./progress";
@@ -88,7 +86,7 @@ export function chartKeyClasses(swatch: ChartSwatch = "line"): string {
 }
 
 function chartKeyHTML(color: string | undefined, swatch?: ChartSwatch): string {
-  const style = color ? ` style="background:${esc(color)}"` : "";
+  const style = color ? ` style="--key-color:${esc(color)}"` : "";
   return `<i class="${chartKeyClasses(swatch)}" aria-hidden="true"${style}></i>`;
 }
 
@@ -232,7 +230,7 @@ export interface ChartModel {
 }
 
 function timeLabel(ms: number): string {
-  return new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  return clockText(new Date(ms));
 }
 
 export function timeTicks(plotWidth: number): number {
@@ -343,9 +341,9 @@ export function bindCrosshair<P extends TimePoint>(
   const cross = host.querySelector<SVGLineElement>(".chart-cross");
   const dots = Array.from(host.querySelectorAll<SVGCircleElement>(".chart-dot"));
   if (!svg || !cross || !model.xs.length) return () => undefined;
-  const offset = points.length - model.xs.length; // timeChart drops points before the window, so model.xs[i] is points[i + offset].
+  const offset = points.length - model.xs.length;
   const tip = chartTip(host);
-  const fmtTime = o.fmtTime ?? ((ms: number) => new Date(ms).toLocaleTimeString(locale));
+  const fmtTime = o.fmtTime ?? ((ms: number) => clockText(new Date(ms), true));
   let current = -1;
 
   const show = (i: number) => {
@@ -500,8 +498,6 @@ export function stackedBarChart(bars: ChartBar[], o: StackedBarOpts): string {
   return barChart(bars, { ...o, layout: "stacked" });
 }
 
-// Units are shares of a box stretched with preserveAspectRatio none; stroke widths hold only
-// because chart.css uses a non-scaling stroke.
 export const FLUID_PLOT = { w: 1000, h: 100 };
 
 export interface FluidSeries {

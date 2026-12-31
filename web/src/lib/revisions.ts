@@ -1,13 +1,8 @@
 import { t } from "../i18n";
 import { api } from "./api";
+import { fillPagedHistory, pagedList } from "./paged";
 import { fmtDate } from "./time";
-import {
-  confirmDialog,
-  fillHistoryList,
-  historyListError,
-  historyPreviewHTML,
-  openHistoryView,
-} from "./ui";
+import { confirmDialog, historyListError, historyPreviewHTML, openHistoryView } from "./ui";
 
 export interface Revision {
   id: number;
@@ -56,27 +51,31 @@ export async function renderHistory(o: HistoryOpts): Promise<void> {
     backLabel: t("lib.revisions.back"),
     onBack: o.onBack,
   });
-  let revs: Revision[];
+  const pages = pagedList<Revision>({
+    id: (r) => String(r.id),
+    size: 100,
+    max: 500,
+    load: async ({ limit, cursor }) => {
+      const page = await api.page<Revision[]>(
+        `${o.base}/revisions?path=${encodeURIComponent(o.path)}&limit=${limit}&cursor=${encodeURIComponent(cursor)}`,
+      );
+      return { items: page.data, cursor: page.cursor };
+    },
+  });
   try {
-    revs = await api.get<Revision[]>(
-      `${o.base}/revisions?path=${encodeURIComponent(o.path)}&limit=100`,
-    );
+    await fillPagedHistory(list, {
+      pages,
+      row: (r) => ({
+        action: revisionAction(r),
+        meta: `${r.actor ?? t("lib.revisions.unknown_actor")} · ${fmtDate(r.created_at)}`,
+        tone: r.action === "deleted" ? "danger" : undefined,
+      }),
+      none: t("lib.revisions.none"),
+      onPick: (r) => void showRevision(o, preview, r, pages.items()[0].id),
+    });
   } catch (e) {
     historyListError(list, (e as Error).message);
-    return;
   }
-  fillHistoryList(
-    list,
-    revs.map((r) => ({
-      action: revisionAction(r),
-      meta: `${r.actor ?? t("lib.revisions.unknown_actor")} · ${fmtDate(r.created_at)}`,
-      tone: r.action === "deleted" ? ("danger" as const) : undefined,
-    })),
-    {
-      none: t("lib.revisions.none"),
-      onPick: (i) => void showRevision(o, preview, revs[i], revs[0].id),
-    },
-  );
 }
 
 async function showRevision(

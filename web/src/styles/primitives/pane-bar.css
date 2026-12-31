@@ -1,0 +1,37 @@
+.pane-bar {
+  position: sticky;
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+  padding: var(--s-3) var(--pane-bar-pad, 0px);
+  background: var(--surface-1);
+  color: var(--fg-2);
+  font-size: var(--t-base);
+}
+.pane-bar-top {
+  top: 0;
+  border-bottom: 1px solid var(--line);
+}
+.pane-bar-bottom {
+  bottom: 0;
+  border-top: 1px solid var(--line-strong);
+}
+.pane-bar-title {
+  color: var(--fg);
+  font-weight: 600;
+}
+.pane-bar-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.pane-bar-end {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  max-width: 100%;
+  margin-left: auto;
+}

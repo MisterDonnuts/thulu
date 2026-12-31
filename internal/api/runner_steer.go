@@ -11,16 +11,12 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// Past this the dispatcher queues the message for a continuation, as when Docker's exec fails.
 const steerAckWait = 10 * time.Second
 
-// In memory: the chart keeps one daemon replica, and the dispatcher's steering arms live in memory
-// too.
 type steerHub struct {
 	mu   sync.Mutex
 	seq  uint64
 	jobs map[string]*steerJob
-	// Closed and replaced on every new line, so a waiting poll looks again.
 	wake chan struct{}
 }
 
@@ -30,9 +26,8 @@ type steerJob struct {
 }
 
 type steerLine struct {
-	id   string
-	line string
-	// Buffered: whoever removes the line from the hub sends its result exactly once.
+	id     string
+	line   string
 	result chan string
 }
 
@@ -96,7 +91,6 @@ func (h *steerHub) ack(jobID string, acks []runner.SteerAck) {
 	h.pruneLocked(jobID)
 }
 
-// line already has its result.
 func (h *steerHub) expire(jobID string, l *steerLine) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -154,8 +148,6 @@ func steerResultErr(result string) error {
 	return apperr.Precondition("api.runners.errors.steer_failed", "result", result)
 }
 
-// Returns nil only once the machine wrote the message to the agent's queue; on any error the
-// dispatcher queues it.
 func (l *runnerLauncher) SteerRun(ctx context.Context, runID string, payload []byte) error {
 	jobID := runner.JobIDFromRun(runID)
 	if j, err := l.store.GetJob(ctx, jobID); err != nil || j.State != runner.StateRunning {
@@ -176,13 +168,9 @@ func (l *runnerLauncher) SteerRun(ctx context.Context, runID string, payload []b
 	if l.steer.expire(jobID, line) {
 		return apperr.Precondition("api.runners.errors.steer_timeout")
 	}
-	// The answer arrived while the wait ended.
 	return steerResultErr(<-line.result)
 }
 
-// Reads the arming from the job's spec in the database: the dispatcher's in-memory arming went with
-// the daemon that launched the job. The spec holds STEER_ENABLED only when the runner speaks the
-// steer protocol.
 func (l *runnerLauncher) RunSteerable(ctx context.Context, runID string) bool {
 	j, err := l.store.GetJob(ctx, runner.JobIDFromRun(runID))
 	return err == nil && !j.Done() && j.Spec.Env[runner.SteerEnabledEnv] == "1"
@@ -196,7 +184,6 @@ func (s *Server) handleRunnerSteer(w http.ResponseWriter, r *http.Request) {
 	rn, jobID := callingRunner(r), r.PathValue("id")
 	hub := s.runnerRoute.runner.steer
 	if _, err := s.runnerStore.Held(r.Context(), rn.ID, jobID); err != nil {
-		// A message appended right before the job ended still reached the agent.
 		if j, gerr := s.runnerStore.GetJob(r.Context(), jobID); gerr == nil && j.RunnerID == rn.ID && j.Done() {
 			hub.ack(jobID, req.Acks)
 			writeJSON(w, http.StatusOK, runner.SteerResponse{Done: true})

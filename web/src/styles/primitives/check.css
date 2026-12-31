@@ -6,7 +6,6 @@
   cursor: pointer;
 }
 
-/* line-height must match the label's so 1lh is its first line and the box centres on it. */
 .check-input {
   flex: none;
   width: var(--check-box);
@@ -39,7 +38,6 @@
 .check-body:has(.check-hint) .check-label {
   font-weight: 500;
 }
-/* --fg-2: checks also sit in modals (surface-3), where --fg-3 is under 4.5:1 in dark. */
 .check-hint,
 .check-reason {
   font-size: var(--t-xs);
@@ -66,6 +64,18 @@
 }
 .check:has(> .check-input:disabled) .check-label {
   color: var(--fg-3);
+}
+
+.check-solo {
+  position: relative;
+  flex: none;
+  gap: 0;
+}
+@media (pointer: coarse) {
+  .check-solo {
+    padding: calc((var(--tap-min) - var(--check-box)) / 2);
+    margin: calc((var(--check-box) - var(--tap-min)) / 2);
+  }
 }
 
 .check-card {

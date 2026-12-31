@@ -38,10 +38,10 @@ func (s *Server) handleListChatAgents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	stage := string(types.StageChat)
-	out := []chatAgentView{} // never null: the form iterates unconditionally
+	out := []chatAgentView{}
 	for i := range all {
 		at := all[i]
-		if !at.SupportsChat() {
+		if !at.OpensChats() {
 			continue
 		}
 		v := chatAgentView{

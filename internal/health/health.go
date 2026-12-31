@@ -23,8 +23,6 @@ type Checker struct {
 	detail func(*http.Request) bool
 }
 
-// The probes are unauthenticated for the LB and kubelet; the full report leaks DB/Docker addresses
-// and host details, so the API server must always set a gate.
 func (c *Checker) SetDetailGate(allow func(*http.Request) bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

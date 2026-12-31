@@ -51,11 +51,9 @@ type State struct {
 	Detail     string    `json:"detail,omitempty"`
 	RollbackTo string    `json:"rollback_to,omitempty"`
 
-	// Newest first, the running version included; previousVersion relies on this order.
 	Kept []KeptVersion `json:"kept,omitempty"`
 }
 
-// 0600: it names the operator and the paths of database snapshots.
 func SaveState(root string, s *State) error {
 	body, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {

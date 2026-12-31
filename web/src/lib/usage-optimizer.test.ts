@@ -44,7 +44,7 @@ describe("MCP servers", () => {
     expect(cells).toHaveLength(mcpServerColumns().length);
     expect(cells.slice(1)).toEqual(["1,200", "14", "250.0k", "$3.50"]);
     expect(tableRowHTML(mcpServerColumns(), { cells })).toContain(
-      '<span class="key">thulu-github</span>',
+      '<span class="cell-code">thulu-github</span>',
     );
   });
 });

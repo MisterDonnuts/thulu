@@ -37,8 +37,6 @@ type jsonrpcError struct {
 	Data    any    `json:"data,omitempty"`
 }
 
-// ownerID is the parent for a subtask, so subtasks share one container; callers must key the manager
-// off ownerID, not taskID.
 type WorkspaceResolver interface {
 	ResolveWorkspace(ctx context.Context, taskID string) (ownerID, workspacePath, workspaceID string, projectsPaths map[string]string, err error)
 }
@@ -51,9 +49,6 @@ func (f WorkspaceResolverFunc) ResolveWorkspace(ctx context.Context, taskID stri
 
 type AttachFunc func(ctx context.Context, taskID, filename, mimeType string, data []byte) (any, error)
 
-// exec runs arbitrary commands, so the task a session drives can't be trusted from the query string.
-// Principal pins every later POST to the caller that opened the session, so a leaked session id is
-// useless to others.
 type SessionAuthorizer interface {
 	Authorize(r *http.Request, taskID string) (principal string, status int, err error)
 	Principal(r *http.Request) string
@@ -88,7 +83,6 @@ func (h *MCPHandler) WithAttacher(fn AttachFunc) *MCPHandler {
 	return h
 }
 
-// Without an authorizer any caller may open a session on any task; only acceptable in tests.
 func (h *MCPHandler) WithAuthorizer(a SessionAuthorizer) *MCPHandler {
 	h.authz = a
 	return h
@@ -110,12 +104,10 @@ type mcpSession struct {
 	runInstance string
 	writer      http.ResponseWriter
 	flusher     http.Flusher
-	// dispatch uses this, not the POST's request context, which is canceled right after the 202 ack and
-	// would abort exec work.
-	ctx    context.Context
-	cancel context.CancelFunc
-	mu     sync.Mutex
-	closed bool
+	ctx         context.Context
+	cancel      context.CancelFunc
+	mu          sync.Mutex
+	closed      bool
 }
 
 func NewMCPHandler(mgr *Manager, resolver WorkspaceResolver) *MCPHandler {
@@ -205,7 +197,6 @@ func (h *MCPHandler) HandleMessages(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	sess, ok := h.sessions[sessionID]
 	h.mu.Unlock()
-	// A principal mismatch must look exactly like a missing session, so a POST cannot probe for live ids.
 	if ok && h.authz != nil && h.authz.Principal(r) != sess.principal {
 		ok = false
 	}

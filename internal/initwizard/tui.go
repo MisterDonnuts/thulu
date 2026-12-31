@@ -197,8 +197,6 @@ func (p *Prompter) tuiChoice(label string, opts []Option, def int) (string, erro
 		}
 		name[o.Value] = o.Label
 	}
-	// Pad every description to the longest: huh sizes the list once, and a description that grows
-	// pushes options out of it.
 	lines := 0
 	for _, d := range detail {
 		lines = max(lines, strings.Count(d, "\n")+1)
@@ -290,7 +288,6 @@ func (p *Prompter) Check(state CheckState, label, detail string) {
 	fmt.Fprintf(p.out, "   %s %s%s\n", state.mark(p.tui), label, detail)
 }
 
-// Per line: rendering a block makes lipgloss pad every line to the longest.
 func renderLines(st lipgloss.Style, text string) string {
 	lines := strings.Split(text, "\n")
 	for i, l := range lines {
@@ -303,8 +300,6 @@ func wrap(text string, width int) string {
 	if width < 20 {
 		return text
 	}
-	// Break only at spaces (a path cut at a hyphen reads as two words); a lipgloss Width style
-	// would also pad every line.
 	if strings.Contains(text, "\n") {
 		lines := strings.Split(text, "\n")
 		for i, l := range lines {

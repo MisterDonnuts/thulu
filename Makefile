@@ -2,12 +2,12 @@
         image sandbox-image kube-agent-image sbom helm-lint k8s-lint k8s-dev conformance \
         release \
         test test-shard test-web test-tools test-pg test-pg-down test-cover coverage-merge coverage-gate vet \
-        lint lint-go lint-fix lint-web \
+        lint lint-go lint-fix lint-web ui-check \
         fmt fmt-check \
         secrets semgrep vuln trivy trivy-config trivy-fs audit \
         typecheck \
         check check-security check-ci check-source \
-        migrations-lock migrations-release migrations-check migrations-lint compat \
+        migrations-lock migrations-release migrations-check migrations-lint compat compat-run \
         up down logs restart dev \
         agent-images runtime-image release-images release-scan scan-image docker-gc \
         install-tools \
@@ -15,7 +15,6 @@
 
 SHELL       := /bin/bash
 GO          = go
-# Gates `go install` a tool and then call it by name; GOPATH/bin is not on PATH on every machine.
 TOOLS_BIN   ?= $(or $(XDG_CACHE_HOME),$(HOME)/.cache)/octopus/tools-bin
 export PATH := $(TOOLS_BIN):$(shell $(GO) env GOPATH 2>/dev/null)/bin:$(PATH)
 BINARY      = octopus
@@ -25,16 +24,11 @@ COV_MIN     = 55
 ifeq ($(origin VERSION),undefined)
 VERSION    := $(shell scripts/dev-version.sh 2>/dev/null || echo dev)
 endif
-# `thulu update` reads Version back from /info to confirm the new daemon; an unstamped build
-# reports "dev".
 VERSION_PKG = github.com/MisterDonnuts/thulu/internal/buildinfo
 GO_LDFLAGS = -s -w -X $(VERSION_PKG).Version=$(VERSION)
-# install.sh's binary: host commands only. hostcli_test.go fails if it links the daemon again.
 HOST_TAGS   = hostcli
 IMAGE      ?= ghcr.io/misterdonnuts/octopus
 
-# CI calls these same targets. To bump: change the version, then replace each checksum from the
-# release's checksums file.
 TOOL_OS       := $(shell uname -s | tr '[:upper:]' '[:lower:]')
 TOOL_ARCH     := $(shell uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
 TOOL_PLATFORM := $(TOOL_OS)_$(TOOL_ARCH)
@@ -87,8 +81,6 @@ define install_verified
 	  || { echo "ERROR: $(notdir $(3)) download failed or its checksum did not match"; exit 1; }
 endef
 
-# Call pinned binaries by full path: GNU make 3.81 (macOS) resolves simple recipe commands with the
-# PATH make started with.
 STAMP = $(TOOLS_BIN)/.stamp
 GOLANGCI_LINT_BIN = $(STAMP)-golangci-lint-$(GOLANGCI_LINT_VERSION)
 GOVULNCHECK_BIN   = $(STAMP)-govulncheck-$(GOVULNCHECK_VERSION)
@@ -98,8 +90,6 @@ TRIVY_BIN         = $(STAMP)-trivy-$(TRIVY_VERSION)
 SYFT_BIN          = $(STAMP)-syft-$(SYFT_VERSION)
 HELM_BIN          = $(STAMP)-helm-$(HELM_VERSION)
 
-# Built from source so it matches the module's Go; a prebuilt binary older than go.mod's go
-# directive refuses to load packages.
 $(GOLANGCI_LINT_BIN):
 	@echo "==> Installing golangci-lint $(GOLANGCI_LINT_VERSION)"
 	GOBIN=$(TOOLS_BIN) GOFLAGS= $(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
@@ -156,8 +146,6 @@ build-host:
 build-go:
 	CGO_ENABLED=0 $(GO) build ./...
 
-# npm writes node_modules/.package-lock.json on every install, so a fresh clone or a changed lockfile
-# reinstalls and an up-to-date tree skips it. go build needs web/dist for its go:embed.
 WEB_DEPS = $(WEB_DIR)/node_modules/.package-lock.json
 $(WEB_DEPS): $(WEB_DIR)/package-lock.json
 	cd $(WEB_DIR) && npm ci
@@ -166,17 +154,12 @@ build-web: $(WEB_DEPS)
 	@echo "==> Building frontend..."
 	cd $(WEB_DIR) && npm run build
 
-# The legacy builder leaves intermediate containers behind on a failed step unless given --force-rm.
 BUILDX_OK = $(eval BUILDX_OK := $(shell docker buildx version >/dev/null 2>&1 && echo 1))$(BUILDX_OK)
 DOCKER_BUILD = $(if $(BUILDX_OK),DOCKER_BUILDKIT=1 docker build,DOCKER_BUILDKIT=0 docker build --force-rm)
 BUILDKIT_NO_ATTEST = $(if $(BUILDX_OK),--provenance=false --sbom=false)
 
-# --no-cache: the legacy builder can resolve FROM octopus-docker to a stale base. No --pull:
-# octopus-docker is local-only.
-# CODEX_VERSION must match the parser fixture (internal/engine/codex/parse.go).
 CODEX_VERSION ?= 0.142.0
 
-# The sandbox image comes along: a source build has no other way to get octopus-runtime:latest.
 agent-images: runtime-image
 	@echo "==> Building base image octopus-docker..."
 	$(DOCKER_BUILD) --no-cache -t octopus-docker images/docker/
@@ -211,8 +194,6 @@ SANDBOX_IMAGE ?= ghcr.io/misterdonnuts/octopus-sandbox
 sandbox-image:
 	$(DOCKER_BUILD) -f images/sandbox/Dockerfile -t $(SANDBOX_IMAGE):$(VERSION) .
 
-# --provenance=false: BuildKit's attestation index breaks containerd platform resolution on `ctr
-# images import`.
 KUBE_AGENT_IMAGE ?= ghcr.io/misterdonnuts/octopus-agent
 KUBE_AGENT_BASE  ?= octopus-docker:latest
 kube-agent-image:
@@ -221,9 +202,6 @@ kube-agent-image:
 	  $(if $(CLAUDE_CODE_INSTALL),--build-arg CLAUDE_CODE_INSTALL=$(CLAUDE_CODE_INSTALL)) \
 	  -f images/kube-agent/Dockerfile -t $(KUBE_AGENT_IMAGE)$(if $(ENGINE),-$(ENGINE)):$(VERSION) .
 
-# Same list as the image/sign-images matrices in octopus-release.yml and the images matrix in
-# octopus-preview.yml; change all together.
-# Build order matters: the agent images are built FROM octopus-agent-base.
 REGISTRY ?= ghcr.io/misterdonnuts
 RELEASE_IMAGES = \
   octopus|deploy/Dockerfile|. \
@@ -252,7 +230,6 @@ release-images:
 	done
 	$(MAKE) release-scan
 
-# The release workflow runs `make scan-image` with these flags before every push.
 IMAGE_SCAN_FLAGS = --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1
 release-scan:
 	@set -e; for spec in $(RELEASE_SPECS); do \
@@ -304,6 +281,10 @@ release:
 	@# ships is marked as shipped, so from here on none of them can change.
 	@$(GO) run ./cmd/migrations ready -version $(VERSION) \
 	  || { echo "ERROR: run 'make migrations-release VERSION=$(VERSION)' in the release PR first"; exit 1; }
+	@node $(WEB_DIR)/scripts/ui-guard-cli.mjs release \
+	  || { echo "ERROR: the component library check above holds this release"; exit 1; }
+	@echo "==> Engine versions the agent images pin:"
+	@ALLOW_OLD_ENGINES=$(ALLOW_OLD_ENGINES) scripts/engine-pins.sh
 	@echo "==> Release notes for $(VERSION):"
 	@awk "/^## \[$(VERSION)\]/{f=1; next} f && /^## \[/{exit} f" CHANGELOG.md | head -20
 	@echo "    [...]"
@@ -405,8 +386,6 @@ k8s-lint:
 	  fr=yaml.safe_load(open('deploy/k8s-data-plane/falco-rules.yaml')); assert 'customRules' in fr, 'falco-rules must define customRules'; \
 	  print('==> k8s data-plane manifests parse cleanly (gvisor, kata, VAP, tenant template + PSA/LimitRange, egress-strict, kyverno, falco)')"
 
-# testpg silently t.Skips store tests when nothing listens on :5433; test-pg makes sure something
-# does (testpg.DefaultDSN).
 TEST_PG_CONTAINER = octopus-test-pg
 
 test-pg:
@@ -439,12 +418,10 @@ test-shard: test-pg
 coverage-merge:
 	GO=$(GO) scripts/ci/go-test-shard.sh merge
 
-# .golangci.yml turns govet off for _test.go; this covers it, with CGO_ENABLED=0 as releases build.
 vet:
 	CGO_ENABLED=0 $(GO) vet ./...
 	CGO_ENABLED=0 $(GO) vet -tags $(HOST_TAGS) ./...
 
-# The AGPL core must build without ee/: copy the tree minus ee/ and build it with -tags foss.
 vet-foss:
 	@set -e; dir=$$(mktemp -d "$${TMPDIR:-/tmp}/octopus-foss.XXXXXX"); trap 'rm -rf "$$dir"' EXIT; \
 	  rsync -a --exclude .git --exclude node_modules --exclude /ee/ ./ "$$dir"/; \
@@ -464,9 +441,6 @@ coverage-gate:
 	  exit 1; \
 	fi
 
-# THIRD_PARTY_NOTICES lists the licenses of what the binary and web/dist ship;
-# a bump that changes them fails here until `make notices` rewrites it. The
-# script reads the module cache offline, so go mod download fills it first.
 notices: $(WEB_DEPS)
 	@go mod download
 	@scripts/third-party-notices.sh
@@ -480,8 +454,6 @@ notices-check: $(WEB_DEPS)
 	  diff -u THIRD_PARTY_NOTICES "$$tmp" | head -80 >&2; exit 1; }
 	@echo "==> THIRD_PARTY_NOTICES is current."
 
-# grep treats a file with a NUL as binary and reports no matches.
-# Files .gitattributes marks binary (text unset) are skipped: an image is meant to hold NUL bytes.
 check-source:
 	@git ls-files -z | git check-attr -z --stdin text | python3 -c 'import os, sys; \
 	f = sys.stdin.buffer.read().split(b"\0"); \
@@ -496,7 +468,6 @@ check-source:
 	if [ -n "$$missing" ]; then echo "ERROR: ee/ files without the Enterprise license header:"; echo "$$missing" | sed 's/^/  /'; exit 1; fi
 	@echo "==> Every Go file in ee/ carries the Enterprise license header."
 
-# Release N-1 must run on release N's schema, so a rollback only changes images.
 MIGRATIONS_LOCK = internal/schema/migrations.lock
 MIGRATIONS_BASE ?= origin/main
 
@@ -508,8 +479,6 @@ migrations-release:
 	  || { echo "usage: make migrations-release VERSION=1.1.0"; exit 1; }
 	$(GO) run ./cmd/migrations release -version $(VERSION)
 
-# A push that creates a branch reports github.event.before as all zeros: nothing to compare against,
-# so the lock is checked on its own.
 migrations-check:
 	@if echo "$(MIGRATIONS_BASE)" | grep -qE '^0+$$'; then \
 	  echo "==> no base commit (first push of the branch): checking the lock on its own"; \
@@ -524,22 +493,20 @@ migrations-check:
 migrations-lint:
 	$(GO) run ./cmd/migrations lint
 
-# Described from HEAD^: on a release commit HEAD's own tag is the release being made, whose image
-# does not exist yet.
-COMPAT_PREV_VERSION ?= $(shell git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' HEAD^ 2>/dev/null | sed 's/^v//')
+COMPAT_PREV_VERSION ?= $(shell scripts/previous-release.sh $(IMAGE))
 COMPAT_PREV_IMAGE   ?= $(IMAGE):$(COMPAT_PREV_VERSION)
 COMPAT_NEXT_IMAGE   ?= octopus-compat:$(VERSION)
-# The previous release's image comes from the registry, or is built from its
-# tag when missing. No v* tag yet means no previous release: skip.
-# octopus-ci.yml's compat scope step applies the same rule.
 compat:
-	@if [ -z "$(COMPAT_PREV_VERSION)" ] && [ -z "$$(git tag -l 'v*')" ]; then \
+	@if [ -z "$$(git tag -l 'v*')" ]; then \
 	  echo "==> compat: no previous release in this repository: compat skipped"; \
 	  exit 0; \
 	fi; \
-	mode=$$($(GO) run ./cmd/migrations mode); \
+	$(MAKE) --no-print-directory compat-run COMPAT_PREV_VERSION="$(COMPAT_PREV_VERSION)"
+
+compat-run:
+	@mode=$$($(GO) run ./cmd/migrations mode); \
 	  echo "==> compat: $(COMPAT_PREV_IMAGE) ⇄ $(COMPAT_NEXT_IMAGE) ($$mode mode)"; \
-	  test -n "$(COMPAT_PREV_VERSION)" || { echo "ERROR: no v* tag to compare against (git fetch --tags)"; exit 1; }; \
+	  test -n "$(COMPAT_PREV_VERSION)" || { echo "ERROR: no previous release to compare against"; exit 1; }; \
 	  rc=0; \
 	  if ! docker image inspect $(COMPAT_PREV_IMAGE) >/dev/null 2>&1 && ! docker pull -q $(COMPAT_PREV_IMAGE) >/dev/null 2>&1; then \
 	    echo "==> compat: $(COMPAT_PREV_IMAGE) is not published: building it from v$(COMPAT_PREV_VERSION)"; \
@@ -568,6 +535,9 @@ lint-fix: $(GOLANGCI_LINT_BIN)
 lint-web:
 	cd $(WEB_DIR) && npm run lint
 
+ui-check:
+	node $(WEB_DIR)/scripts/ui-guard-cli.mjs check
+
 test-web:
 	cd $(WEB_DIR) && npm test
 
@@ -594,8 +564,6 @@ fmt-check: $(GOIMPORTS_BIN)
 secrets: $(GITLEAKS_BIN)
 	$(TOOLS_BIN)/gitleaks detect --source . --config .gitleaks.toml --verbose
 
-# Flags must match the `Semgrep scan` step in .github/workflows/octopus-ci.yml; SEMGREP_VERSION
-# mirrors its pinned image.
 SEMGREP_VERSION = 1.163.0
 semgrep:
 	@command -v semgrep >/dev/null 2>&1 || { \
@@ -642,7 +610,6 @@ vuln: $(GOVULNCHECK_BIN)
 
 trivy: trivy-config trivy-fs
 
-# Scan the repo root: .trivyignore.yaml matches by path.
 TRIVY_HELM_SET = secrets.jwtSecret=ci-placeholder,database.url=postgres://ci:ci@postgres:5432/octopus
 trivy-config: $(TRIVY_BIN)
 	@echo "==> Scanning Dockerfiles + Helm chart (severity: CRITICAL,HIGH)..."
@@ -656,29 +623,26 @@ trivy-fs: $(TRIVY_BIN)
 	$(TOOLS_BIN)/trivy fs --scanners vuln --pkg-types library --severity CRITICAL $(TRIVY_FS_ARGS) \
 	  --skip-dirs web/node_modules --skip-dirs .claude .
 
-# Keep in lockstep with the CI workflow's npm audit step.
+AUDIT_TODAY ?= $(shell date -u +%F)
 audit:
 	@command -v jq >/dev/null 2>&1 || { echo "==> jq required for audit allow-list filtering"; exit 1; }
 	@set -e; \
 	cd $(WEB_DIR) && npm ci --ignore-scripts >/dev/null; \
-	allow=$$(grep -oE '^GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$$' ../.github/npm-audit-allow.txt | sort -u); \
+	allow=$$(awk -v today="$(AUDIT_TODAY)" '/^GHSA-/ && (NF==1 || (NF==2 && $$2 ~ /^until=[0-9]{4}-[0-9]{2}-[0-9]{2}$$/ && substr($$2,7) >= today)) {print $$1}' ../.github/npm-audit-allow.txt | sort -u); \
 	set +e; npm audit --json > npm-audit.json; set -e; \
 	affected=$$(jq -r '[.vulnerabilities[] | select(.severity=="high" or .severity=="critical") | .via[] | select(type=="object") | .url | capture("(?<id>GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})").id] | unique | .[]' npm-audit.json | sort -u); \
 	unexpected=$$(comm -23 <(echo "$$affected") <(echo "$$allow") | sed '/^$$/d'); \
 	if [ -n "$$unexpected" ]; then \
 	  echo "Unaccepted npm high+ advisories:"; echo "$$unexpected"; \
-	  echo "Fix them, or (if not reachable) add to .github/npm-audit-allow.txt with a reason."; \
+	  echo "Fix them, or (if not reachable) add to .github/npm-audit-allow.txt with a reason. An entry past its until= date no longer counts."; \
 	  exit 1; \
 	fi; \
 	echo "npm audit OK — high+ advisories all allow-listed: $${affected:-(none)}"
 
-# Blocking, like the "Astro type check" step in .github/workflows/octopus-ci.yml: an import in the
-# wrong <script> block only fails at runtime in the browser.
 typecheck:
 	cd $(WEB_DIR) && npm run typecheck
 
-# build-web runs first so web/dist exists for the go:embed in vet/test.
-check: build-web vet vet-foss lint test test-web test-tools coverage-gate fmt-check typecheck helm-lint k8s-lint check-source notices-check migrations-check migrations-lint
+check: build-web vet vet-foss lint ui-check test test-web test-tools coverage-gate fmt-check typecheck helm-lint k8s-lint check-source notices-check migrations-check migrations-lint
 	@echo ""
 	@echo "==> All quality checks passed."
 

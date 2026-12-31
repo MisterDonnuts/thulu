@@ -2,8 +2,9 @@ import { t } from "../../../i18n";
 import type { Notice, ProjectEntry, ProjectsResponse } from "../../tests-api";
 import { badgeHTML, type BadgeTone } from "../../ui/badge";
 import { cardHTML } from "../../ui/card";
-import { esc } from "../../ui/dom";
 import { emptyStateHTML } from "../../ui/empty";
+import { noteHTML } from "../../ui/note";
+import { statTileHTML } from "../../ui/stat";
 import type { Mounted, TestsCtx } from "../context";
 import { routeURL } from "../router";
 
@@ -54,9 +55,8 @@ export function healthHTML(p: ProjectEntry): string {
   return badgeHTML(t("tests.projects.no_library"), "neutral", { shape: "pill" });
 }
 
-function statHTML(value: string, label: string): string {
-  return `<div class="tp-pc-stat"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
-}
+const statHTML = (value: string, label: string): string =>
+  statTileHTML({ label, value, size: "sm" });
 
 export function projectCardHTML(p: ProjectEntry): string {
   const attn = p.attention
@@ -65,7 +65,7 @@ export function projectCardHTML(p: ProjectEntry): string {
     .map((x) => badgeHTML(x.label, x.tone, { shape: "pill" }))
     .join("");
   const body =
-    `<p class="tp-pc-line">${esc(t("tests.shell.tasks_with_tests", { count: p.tasks_with_tests }))}</p>` +
+    noteHTML({ text: t("tests.shell.tasks_with_tests", { count: p.tasks_with_tests }) }) +
     `<div class="tp-pc-stats">` +
     statHTML(String(p.library_cases), t("tests.projects.stat.library")) +
     statHTML(
@@ -86,8 +86,8 @@ export function projectCardHTML(p: ProjectEntry): string {
     heading: "h2",
     headHTML: healthHTML(p),
     bodyHTML: body,
-    tag: "li",
-    cls: "tp-pcard",
+    tag: "div",
+    attrs: { role: "listitem" },
   });
 }
 
@@ -106,9 +106,9 @@ export function noProjectCardHTML(u: ProjectsResponse["unassigned"]): string {
     href: routeURL({ project: "none" }),
     title: t("tests.shell.no_project"),
     heading: "h2",
-    bodyHTML: `<p class="tp-pc-line">${esc(t("tests.projects.no_project_line"))}</p>${body}`,
-    tag: "li",
-    cls: "tp-pcard",
+    bodyHTML: noteHTML({ text: t("tests.projects.no_project_line") }) + body,
+    tag: "div",
+    attrs: { role: "listitem" },
   });
 }
 
@@ -126,7 +126,7 @@ export function projectsHTML(res: ProjectsResponse): string {
       action: { label: t("tests.projects.empty.action"), href: "/tasks/" },
     });
   }
-  return `<ul class="tp-pgrid">${res.projects.map(projectCardHTML).join("")}${extra}</ul>`;
+  return `<div class="tp-pgrid" role="list">${res.projects.map(projectCardHTML).join("")}${extra}</div>`;
 }
 
 export function mountProjects(

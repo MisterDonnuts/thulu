@@ -6,9 +6,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Rendered in the source locale regardless of OCTOPUS_LOCALE: markers like "Question:" are part of
-// the delegation contract the CLI and evals rely on.
-
 func Instructions() string {
 	return i18n.T(i18n.SourceLocale, "tokenopt.prompts.bulk_reader")
 }

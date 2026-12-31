@@ -45,7 +45,8 @@
     "deploy": "deploy",
     "recording": "grabación",
     "agent": "tarea",
-    "candidate": "verificación en main"
+    "candidate": "verificación en main",
+    "library": "reproducción de biblioteca"
   },
   "cause": {
     "app_unavailable": "la app no abrió",
@@ -55,7 +56,8 @@
     "deadline": "se pasó del tiempo límite",
     "daemon_restarted": "Thulu se reinició en el medio",
     "runner_lost": "se perdió el runner",
-    "other": "falló el runner"
+    "other": "falló el runner",
+    "not_applicable": "un flujo compartido no aplica en este entorno o cuenta"
   },
   "band": {
     "never_title": "Todavía no corrió",

@@ -148,8 +148,6 @@ func (s *Server) stepAgents(ctx context.Context, wsID string) onboardingStep {
 	return step
 }
 
-// Must check both legs githubapp.Resolver uses at dispatch: an App installation stores no
-// credential.
 func (s *Server) stepGitCredential(r *http.Request, wsID string) onboardingStep {
 	ctx := r.Context()
 	step := onboardingStep{
@@ -189,14 +187,10 @@ func (s *Server) stepGitCredential(r *http.Request, wsID string) onboardingStep 
 	return step
 }
 
-// Must match Resolver.authorizeInstallation: App configured, not suspended, claimed by this
-// workspace or by none.
 func (s *Server) githubAppInstallation(ctx context.Context, wsID string) (string, bool) {
 	if s.gh.app == nil || s.gh.store == nil || !s.gh.app.Configured(ctx) {
 		return "", false
 	}
-	// Filter by hand: unstamped installations have workspace_id "" and the resolver still mints
-	// with them; other workspaces' rows are dropped here.
 	installs, err := s.gh.store.ListInstallations(ctx, wsID, true)
 	if err != nil {
 		return "", false

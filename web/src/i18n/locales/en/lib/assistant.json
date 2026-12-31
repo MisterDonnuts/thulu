@@ -1,0 +1,36 @@
+{
+  "member_label": "{name} ({email})",
+  "cause": {
+    "events": "Events",
+    "requested": "It asked for it",
+    "heartbeat": "4 h heartbeat",
+    "manual": "By hand"
+  },
+  "status": {
+    "started": "Started",
+    "skipped": "Skipped",
+    "failed": "Failed"
+  },
+  "goal_status": {
+    "open": "In progress",
+    "done": "Done",
+    "dropped": "Dropped"
+  },
+  "wake_events": {
+    "one": "{count} event",
+    "other": "{count} events"
+  },
+  "open_chat": "Open chat",
+  "goal_progress": {
+    "one": "{done} of {count} task done",
+    "other": "{done} of {count} tasks done"
+  },
+  "goal_moving": {
+    "one": "{count} moving",
+    "other": "{count} moving"
+  },
+  "goal_waiting": {
+    "one": "{count} waiting for a person",
+    "other": "{count} waiting for a person"
+  }
+}

@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 )
 
 type Filter struct {
-	// Tenant boundary: a zero Scope matches nothing, not everything.
 	Scope       Scope
 	From        time.Time
 	To          time.Time
@@ -96,13 +96,9 @@ func filterIsRollupCompatible(f Filter) bool {
 }
 
 func (s *Store) timeSeriesFromRollup(ctx context.Context, f Filter) ([]TimePoint, error) {
-	// day is a date string: the upper bound must be the day after f.To, or sessions earlier on the
-	// last day are lost.
 	upper := f.To.UTC().AddDate(0, 0, 1).Format("2006-01-02")
 	conds := []string{"day >= ?", "day < ?"}
 	args := []any{f.From.UTC().Format("2006-01-02"), upper}
-	// usage_daily is keyed by workspace; without this filter a scoped caller reads every tenant's
-	// cost.
 	if scoped, scopeArgs := f.Scope.clause(""); scoped != "" {
 		conds = append(conds, scoped)
 		args = append(args, scopeArgs...)
@@ -194,7 +190,6 @@ type DimensionRow struct {
 	Label            string  `json:"label,omitempty"`
 }
 
-// col is interpolated into SQL; validDimensionCol is what prevents injection.
 func (s *Store) ByDimension(ctx context.Context, f Filter, col string) ([]DimensionRow, error) {
 	if !validDimensionCol[col] {
 		return nil, apperr.Invalid("usage.errors.invalid_dimension", "column", col)
@@ -420,8 +415,6 @@ func (s *Store) taskRollup(ctx context.Context, f Filter, tail string, tailArgs 
 	var out []TaskRow
 	for rows.Next() {
 		var r TaskRow
-		// Scan into any: MIN/MAX over timestamps may come back as time.Time, string or []byte
-		// depending on driver.
 		var firstStart, lastFinish any
 		if err := rows.Scan(&r.TaskID, &r.Sessions, &r.Turns,
 			&r.TotalTokens, &r.CostUSD, &r.EstimatedCostUSD, &r.UnpricedSessions, &r.TotalDurationMs,
@@ -595,13 +588,10 @@ func (s *Store) sumCostSessions(ctx context.Context, f Filter) (float64, int, er
 }
 
 func (s *Store) FilterSessions(ctx context.Context, f Filter, limit int) ([]Session, error) {
-	if limit <= 0 || limit > 1000 {
-		limit = 200
-	}
 	where, args := f.where("")
 	q := `SELECT ` + sessionColumns + ` FROM sessions ` + where +
 		` ORDER BY finished_at DESC LIMIT ?`
-	args = append(args, limit)
+	args = append(args, listpage.Request{Limit: limit}.Size(200, 1000))
 	rows, err := s.db.QueryContext(ctx, s.rb(q), args...)
 	if err != nil {
 		return nil, err
@@ -631,8 +621,6 @@ func (n nullableFloat) Scan(src any) error {
 	case int64:
 		*n.dst = float64(v)
 	case []byte:
-		// pgx's stdlib bridge returns Postgres NUMERIC as text bytes (aggregates using * 1.0 or
-		// NULLIF).
 		f, err := strconv.ParseFloat(string(v), 64)
 		if err != nil {
 			return apperr.Wrap(err, "usage.errors.parse_float", "value", v)

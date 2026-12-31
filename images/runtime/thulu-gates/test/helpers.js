@@ -6,8 +6,6 @@ import { basename, dirname, join } from "node:path";
 
 import { run as realRun } from "../lib/exec.js";
 
-// Git must not read the host's config: no credential helper (Xcode's git opens a keychain dialog),
-// no signing, no identity.
 const GIT_ENV = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",

@@ -8,7 +8,6 @@ function write(line) {
   try {
     appendFileSync(out, JSON.stringify(line) + "\n");
   } catch {
-    // The gate reads what it can.
   }
 }
 

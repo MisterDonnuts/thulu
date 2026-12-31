@@ -23,6 +23,7 @@
     "not_reported": "It hasn't reported its folders yet: start it with thulu runner run.",
     "revoke": "Revoke",
     "no_projects": "no projects",
+    "account": "{engine} account: {who}",
     "local_tools_thulu": "Local tools: only Thulu's MCPs.",
     "local_tools_selected": "Local tools: Thulu's MCPs plus {mcp}.",
     "local_tools_selected_none": "Local tools: selected, with nothing selected yet.",

@@ -1,5 +1,4 @@
-// Takes are data only: the engine runs in a container shared by every workspace, so a take may
-// drive the page but never run code in this process.
+// Takes are data only: this process is shared by every workspace, so a take must never run code in it.
 
 import { z } from "zod";
 
@@ -13,6 +12,9 @@ export { IMPACTS };
 
 const text = z.string().trim().min(1);
 const target = text.describe(t("params.take_target"));
+const alt = z.array(text).max(3).optional();
+const who = z.string().max(160).optional();
+const dialog = z.object({ accept: z.boolean(), text: z.string().max(500).optional() }).optional();
 const ms = (max) => z.number().int().min(0).max(max);
 
 export const TONES = ["focus", "ok", "warn", "bad"];
@@ -51,22 +53,26 @@ const step = (kind, fields) => z.object({ kind: z.literal(kind), ...base, ...fie
 
 export const stepSchema = z.discriminatedUnion("kind", [
   step("goto", { url: text, wait_for: target.optional() }),
-  step("click", { target }),
+  step("click", { target, alt, who, shows: text.max(20).optional(), expect_url: text.optional(), recovers: z.boolean().optional(), dialog }),
   step("fill", {
     target,
+    alt,
+    who,
     value: z.string().optional(),
     secret: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).optional(),
   }),
   step("type", {
     target,
+    alt,
+    who,
     value: z.string(),
     delay_ms: ms(1_000).optional(),
     click: z.boolean().optional(),
   }),
-  step("select", { target, value: z.string() }),
-  step("check", { target, checked: z.boolean().default(true) }),
-  step("hover", { target }),
-  step("press", { key: text, target: target.optional() }),
+  step("select", { target, alt, who, value: z.string() }),
+  step("check", { target, alt, who, checked: z.boolean().default(true) }),
+  step("hover", { target, alt, who }),
+  step("press", { key: text, target: target.optional(), alt, who, expect_url: text.optional(), dialog }),
   step("scroll", {
     direction: z.enum(["down", "up", "top", "bottom"]).optional(),
     amount: z.number().int().min(1).max(20_000).optional(),
@@ -102,9 +108,9 @@ export const stepSchema = z.discriminatedUnion("kind", [
     disable_rules: z.array(text.max(80)).max(30).optional(),
   }),
   step("note", { text: text.max(300), level: z.enum(NOTE_LEVELS).default("step") }),
-  // Runs only inside the page (page.evaluate), never in the server process.
   step("script", { code: text.max(20_000) }),
   step("use", { flow: text, params: z.record(z.string(), z.string()).optional() }),
+  step("precondition", { flow: text, path: text.max(300) }),
 ]).superRefine((s, ctx) => {
   if (s.kind === "fill" && s.value === undefined && !s.secret) {
     ctx.addIssue({ code: "custom", message: t("errors.fill_needs_value") });
@@ -159,6 +165,7 @@ export const takeSchema = z.object({
 const flowSchema = z.object({
   description: z.string().max(300).optional(),
   params: z.array(text).max(20).optional(),
+  start: z.string().max(300).optional(),
   steps: z.array(stepSchema).min(1).max(200),
 }).strict();
 

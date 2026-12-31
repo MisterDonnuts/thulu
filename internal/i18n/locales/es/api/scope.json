@@ -24,7 +24,10 @@
     "run_evidence_scope": "la key de una corrida de agente puede leer Evidencia pero no cambiarla: entornos, secretos, casos y tandas los edita una persona. Un chat de grabación guarda su toma con las tools de grabación",
     "run_tool_not_named": "una corrida de agente llega a esta ruta sólo si su concesión de {server} nombra {tool}: ningún scope la concede",
     "run_own_board_only": "una corrida de agente sólo puede mover tareas en lote en el tablero de su propia tarea",
-    "run_show_changes": "una corrida de agente no puede cambiar si Thulu guarda los cambios de un proyecto: si el código sale de la máquina lo decide una persona, en la configuración del proyecto"
+    "run_show_changes": "una corrida de agente no puede cambiar si Thulu guarda los cambios de un proyecto: si el código sale de la máquina lo decide una persona, en la configuración del proyecto",
+    "run_catalog_scope": "El asistente no puede hacer este cambio; lo hace una persona en Thulu.",
+    "run_knowledge_write": "una corrida no puede cambiar el conocimiento de un proyecto: propone la lección con learning_mark y una persona la aprueba",
+    "run_learning_decision": "una corrida no puede decidir sobre lecciones propuestas ni cambiar la configuración de aprendizaje: lo hace una persona"
   },
   "operator_surfaces": {
     "mcp_registry": "el registro de MCP",

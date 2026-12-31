@@ -3,6 +3,7 @@ package credentials
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -322,11 +323,44 @@ func TestDecisionsAreRecordedForDenialsToo(t *testing.T) {
 			t.Fatalf("RecordDecision: %v", err)
 		}
 	}
-	got, err := s.ListDecisions(ctx, "ws1", 10)
+	got, _, err := s.ListDecisions(ctx, DecisionQuery{WorkspaceID: "ws1"})
 	if err != nil {
 		t.Fatalf("ListDecisions: %v", err)
 	}
 	if len(got) != 2 {
 		t.Fatalf("got %d decisions, want 2", len(got))
+	}
+}
+
+func TestRefusalsReadTheirOwnIndex(t *testing.T) {
+	s := newTestStore(t)
+	ctx := t.Context()
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO credential_decisions (id, workspace_id, allowed, created_at)
+		SELECT 'd-' || n, 'ws1', CASE WHEN n % 1000 = 0 THEN 0 ELSE 1 END, TIMESTAMP '2026-01-01' + n * INTERVAL '1 minute'
+		  FROM generate_series(1, 20000) n`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `ANALYZE credential_decisions`); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := s.db.QueryContext(ctx, `EXPLAIN SELECT id FROM credential_decisions
+		WHERE workspace_id = 'ws1' AND allowed = 0 ORDER BY created_at DESC, id DESC LIMIT 51`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var plan strings.Builder
+	for rows.Next() {
+		var line string
+		if err := rows.Scan(&line); err != nil {
+			t.Fatal(err)
+		}
+		plan.WriteString(line + "\n")
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if got := plan.String(); !strings.Contains(got, "idx_credential_decisions_refused") || strings.Contains(got, "Sort") {
+		t.Errorf("the refusals are not read in order from their index:\n%s", got)
 	}
 }

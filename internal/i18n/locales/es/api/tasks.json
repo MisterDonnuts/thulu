@@ -12,14 +12,19 @@
     "access_given_secrets": "Di acceso a {cases} con {secrets} y los corrí de nuevo."
   },
   "errors": {
+    "library_case_not_found": "{ref:%q} no es un caso de la biblioteca de los proyectos de esta tarea",
     "reason_too_long": "el motivo puede tener como máximo {max} caracteres",
-    "reason_required_send_back": "Para mover una tarea hacia atrás hace falta un motivo: va a Comments y al agente de la columna donde cae.",
+    "reason_required_send_back": "Para mover una tarea hacia atrás hace falta un motivo: va a Comentarios y al agente de la columna donde cae.",
     "agent_index_agents_only": "sólo la corrida de un agente carga su índice de corrida",
     "waive_person_only": "sólo una persona saltea casos de prueba: la corrida de un agente no puede registrar un salteo",
     "agent_needs_repo": "El agente {agent:%q} necesita un repo vinculado. Vinculá un proyecto, elegí otro agente o marcá este agente como works_without_repo.",
     "archive_subtask": "Una subtarea se archiva con su tarea madre: archivá la madre.",
     "auditor_feedback_auditor_only": "sólo la corrida del auditor carga feedback del auditor",
     "auditor_instance_mismatch": "instance tiene que ser la corrida de este mismo auditor",
+    "base_branch_locked": "La tarea ya tiene código en {project}: su rama base no se puede cambiar. Cloná la tarea para partir de otra rama.",
+    "base_branch_other_project": "base_branches nombra a {project}, que no es un proyecto de esta tarea",
+    "base_branch_own": "{branch} es la rama de esta misma tarea: elegí otra de donde partir",
+    "base_branch_subtask": "Una subtarea comparte el código y la rama de su tarea madre: poné base_branches en la madre.",
     "blocked_by_dependencies": "La tarea espera dependencias bloqueantes. Primero pasá cada bloqueante a {stages}.",
     "boards_disagree": "los proyectos vinculados usan tableros distintos por defecto ({boards}): pasá board_id para elegir uno",
     "body_required": "falta el cuerpo (body)",
@@ -32,6 +37,7 @@
     "daemon_owned_fields": "estos campos los pone el daemon y no se pueden modificar: {fields}",
     "deep_copy_failed": "falló la copia completa",
     "delete_run_keys_failed": "borrar las keys de corridas de la tarea {task}",
+    "delete_learning_failed": "borrar las señales de aprendizaje de la tarea {task}",
     "delete_run_records_failed": "borrar los registros de corridas de la tarea {task}",
     "delete_subtasks_first": "Esta tarea tiene subtareas. Comparten su sandbox y su copia de trabajo: borralas primero, o borrá la tarea junto con ellas.",
     "dep_kind_invalid": "kind tiene que ser 'hard' (bloqueante) o 'soft' (aviso)",
@@ -101,6 +107,8 @@
     "fork_prefix": "Fork de "
   },
   "log": {
+    "library_replay_failed": "reproducción de la biblioteca para la tarea {task}",
+    "library_matches_failed": "casos parecidos de la biblioteca para la tarea {task}",
     "post_decision": "publicar la decisión en la tarea {task}",
     "open_stop": "buscar el freno abierto de la tarea {task}",
     "activate_mappings_failed": "activar los mapeos del flag {flag} (entorno {env}): {err}",
@@ -130,6 +138,9 @@
     "post_mention_into_chat": "publicar la mención en el chat {chat}",
     "record_event_failed": "recordEvent: {err}",
     "reload_after_clone": "recargar la tarea {task} después de clonarla",
+    "read_base_branch": "leer la rama base de la tarea {task} en el proyecto {project}",
+    "check_base_branch": "comprobar si {branch} sigue existiendo en el proyecto {project}",
+    "follow_default": "volver la tarea {task} a la rama por defecto del proyecto {project}",
     "reload_after_create": "recargar la tarea {task} después de crearla",
     "reload_after_dep_add": "recargar la tarea {task} después de agregar la dependencia",
     "reload_after_fork": "recargar la tarea {task} después del fork",
@@ -156,6 +167,8 @@
     "removed_task_container": "se borró el contenedor {id} de la tarea borrada {task} (instancia {instance}, imagen {image}, estado {state})"
   },
   "prompts": {
+    "brief_library_replay": "## Ya reproducidos desde la biblioteca de pruebas\n\nEl corredor de tandas reprodujo estos casos en la preview de esta rama antes de que arrancaras. Un pass está hecho: no lo vuelvas a correr. Una falla te toca explicarla: un bug de la rama (reportalo), un cambio que pidió la tarea (actualizá el caso con `reuse: extend` y los pasos nuevos) o un caso viejo de la biblioteca (decilo en el reporte).\n\n{cases}\n",
+    "brief_library_replay_line": "- {key}: {verdict} {observed}\n",
     "brief_audit_heading": "## Corrida auditada: `{run}`\n\n",
     "brief_audit_no_report": "La corrida no dejó reporte. Sus comentarios, si hay, están en la discusión de arriba.\n\n",
     "brief_board": "**Tablero:** {label} (`{board}`)\n\n",
@@ -165,6 +178,8 @@
     "brief_flow": "**Flujo:** {flow}\n\n",
     "brief_replies_hidden": "_({hidden} respuestas anteriores sin mostrar)_\n\n",
     "brief_repo_branch": "- **Rama por defecto:** {branch}\n",
+    "brief_repo_own_base": "- **Esta tarea parte de {branch}, no de {default}** (la rama habitual del proyecto). Rebaseá sobre {branch}, compará contra ella y abrí el PR contra ella. No mergees {default} en la rama de la tarea.\n",
+    "brief_repo_base_unmounted": "- **Lo que está montado es {default}:** todavía no hay worktree de {branch}. Leé {branch} con `git show origin/{branch}:<ruta>` y `git grep <texto> origin/{branch}`.\n",
     "brief_repo_base": "- **Commit base:** `{sha}`, de donde sale la rama de la tarea desde {branch}. Compará contra este commit, no contra un nombre de rama: un clon en un pod puede no tener {branch} (`thulu-gates run --base {sha}`).\n",
     "brief_repo_mount": "- **Montaje:** `/workspace/projects/{mount}/`\n",
     "brief_repo_url": "- **Repo:** {repo}\n",
@@ -198,6 +213,7 @@
     "brief_handoff_delta": "Delta (nuevo, arreglado, sigue abierto)",
     "brief_access_heading": "## Acceso dado\n\n",
     "brief_access_cases": "Una persona te dio lo que bloqueaba estos casos. Corré sólo estos: {cases}.\n\n",
+    "brief_executor": "## Quién hace los clicks\n\n{executor} hace tus clicks en esta corrida: vos planeás, verificás y juzgás. Para cada caso, después de `evidence_start`, pasale sus pasos a `browser_drive` (un objetivo por paso, su resultado esperado como `done_when`, los logins por nombre en `secrets`) y agregá los checks con `evidence_verify` cuando termine hecho. Hacé clicks con tus propias `browser_*` sólo para explorar, o cuando `browser_drive` quede trabado después de tus pistas.\n\n",
     "brief_access_secrets": "Secretos nuevos en el entorno de evidencia {environment}: {secrets}. Nombralos por su nombre; este brief nunca trae sus valores.\n\n",
     "brief_access_env_unknown": "(no se encontró el entorno)",
     "brief_test_case_covers": " · cubre: {covers}",
@@ -261,7 +277,13 @@
       "one": "- Aprobaciones: {count} ({pending} pendientes). `task_approvals` la lista.\n",
       "other": "- Aprobaciones: {count} ({pending} pendientes). `task_approvals` las lista.\n"
     },
-    "brief_index_updates": "- Lo que digan las personas mientras trabajás: `task_updates`. Llamala antes de escribir tu veredicto.\n"
+    "brief_index_updates": "- Lo que digan las personas mientras trabajás: `task_updates`. Llamala antes de escribir tu veredicto.\n",
+    "brief_sandbox_accounts": "## Cuentas de prueba del Sandbox\n\nEstas cuentas están vinculadas al Sandbox del proyecto, así que esta corrida puede entrar con ellas sin pedir acceso. Escribí cada campo con `browser_type(secret: \"<NOMBRE>\")` y sin texto: Thulu completa el valor y la toma guarda sólo el nombre. Nunca escribas el valor, ni en un paso ni en un reporte.\n\n{accounts}\n",
+    "brief_sandbox_account_line": "- {name}: {secrets}\n",
+    "brief_flows": "## Flujos compartidos de este proyecto\n\nLos pasos que comparten varios casos se guardan una vez como flujo. Dentro de una toma, `evidence_flows` lista los que aplican en la página actual y `evidence_use_flow(flow, params)` reproduce uno y lo guarda como un solo paso: no vuelvas a filmar esos pasos. Un flujo que necesita otra página contesta que no aplica acá.\n\n{flows}\n",
+    "brief_flow_line": "- {name} ({params}): {description} · {where}\n",
+    "brief_flow_starts": "arranca en {path}",
+    "brief_flow_anywhere": "abre su propia página"
   },
   "timeline": {
     "relaunch_requested": "se pidió relanzar {stage} con {turns} turnos",
@@ -271,7 +293,7 @@
     "dependent_removed": "{task} ya no depende de esta tarea",
     "depends_on": "depende de {task}",
     "fork_worktree_failed": "falló el worktree del proyecto {project}: {err}",
-    "fork_worktree_stale_base": "no se pudo traer de GitHub la última versión de la rama por defecto del proyecto {project}; la rama del fork arranca del commit {commit}, que puede estar atrasado respecto de GitHub: {err}",
+    "fork_worktree_stale_base": "no se pudo traer de GitHub la última versión de la rama base del proyecto {project}; la rama del fork arranca del commit {commit}, que puede estar atrasado respecto de GitHub: {err}",
     "forked_from": "fork de {task} en la etapa {stage}",
     "item_checked": "se marcó el ítem {index} de {section:%q}",
     "item_unchecked": "se desmarcó el ítem {index} de {section:%q}",

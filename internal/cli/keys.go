@@ -103,7 +103,6 @@ func ListWorkspaces() error {
 
 type namedWorkspace struct{ id, name, slug string }
 
-// The empty-install message goes to errOut so scripts reading rows from stdout get none.
 func printWorkspaces(out, errOut io.Writer, list []namedWorkspace) {
 	if len(list) == 0 {
 		fmt.Fprintln(errOut, i18n.Text("cli.cli.no_workspaces"))

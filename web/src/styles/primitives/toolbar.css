@@ -31,7 +31,6 @@
   margin-left: auto;
 }
 
-/* .field (form.css) comes later in the layer; the doubled selector is needed to win. */
 .field.field-filter {
   gap: var(--s-1);
 }
@@ -168,7 +167,6 @@
   gap: var(--s-2);
 }
 
-/* ::before grows the hit area to --tap-min without resizing the chip. */
 @media (pointer: coarse) {
   .chip {
     position: relative;

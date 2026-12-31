@@ -1,0 +1,38 @@
+---
+import {
+  fileTreeClasses,
+  fileTreeDelta,
+  fileTreeRowAttrs,
+  type FileTreeRow,
+} from "../lib/ui/file-tree";
+import Delta from "./Delta.astro";
+import FileChange from "./FileChange.astro";
+import Icon from "./Icon.astro";
+
+interface Props {
+  rows: readonly FileTreeRow[];
+  pop?: boolean;
+  class?: string;
+  [key: string]: unknown;
+}
+const { rows, pop, class: cls, ...rest } = Astro.props;
+---
+
+<div class={fileTreeClasses({ pop, cls })} {...rest}>
+  {
+    rows.map((row) => (
+      <button {...fileTreeRowAttrs(row)} {...row.attrs}>
+        {row.change ? (
+          <FileChange change={row.change} />
+        ) : (
+          <Icon name="chevron-right" size="sm" class="file-tree-caret" />
+        )}
+        <span class="file-tree-name">
+          <span class="file-tree-text">{row.name}</span>
+          {row.mark && <Icon name={row.mark} size="sm" class="file-tree-mark" />}
+        </span>
+        {fileTreeDelta(row) && <Delta {...fileTreeDelta(row)} />}
+      </button>
+    ))
+  }
+</div>

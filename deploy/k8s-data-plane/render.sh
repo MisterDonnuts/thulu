@@ -1,15 +1,8 @@
 #!/bin/sh
-# Substitutes only the variables listed below, with defaults, so other `$` in templates survive.
-# Plain envsubst blanks unset ports and CIDRs and renders broken policies.
 set -eu
 
 # BEGIN i18n: written by `go test ./internal/i18n/shell -update` from
 # internal/i18n/shell/locales. Edit the catalog, then regenerate.
-#
-# msg KEY [NAME VALUE]... prints a message in the reader's language;
-# msg_en prints it in English, for logs and for text kept outside Thulu.
-# A count chooses between a message's plural forms.
-# The language is OCTOPUS_LOCALE, else the terminal's (LC_ALL, LC_MESSAGES, LANG).
 _i18n_locale() {
   for _i18n_v in "${OCTOPUS_LOCALE:-}" "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
     case $_i18n_v in

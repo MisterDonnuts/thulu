@@ -13,9 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	"github.com/MisterDonnuts/thulu/internal/engine"
 	"github.com/MisterDonnuts/thulu/internal/runner"
-
-	// The hostcli binary links no daemon wiring; the runner registers the engines it can run.
-	_ "github.com/MisterDonnuts/thulu/internal/engine/claudecode"
 )
 
 const engineProbeTimeout = 10 * time.Second
@@ -53,9 +50,7 @@ func probeEngine(ctx context.Context, name string, ml *engine.MachineLogin) runn
 	if _, err := exec.LookPath(ml.Binary); err != nil {
 		return st
 	}
-	st.Installed = true
-	// The job runs without the shell's login overrides; a status read with them would vouch for a
-	// login the job never sees.
+	st.Installed, st.CanUpdate = true, len(ml.Update) > 0
 	env := envList(loginEnv(name))
 	if out, err := runCLI(ctx, env, ml.Version); err == nil {
 		st.Version, _, _ = strings.Cut(strings.TrimSpace(string(out)), "\n")
@@ -73,12 +68,10 @@ func probeEngine(ctx context.Context, name string, ml *engine.MachineLogin) runn
 	return st
 }
 
-// runCLI returns stdout even when the CLI exits non-zero: a status command signed out says so on
-// stdout with exit 1.
 func runCLI(ctx context.Context, env, argv []string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, engineProbeTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // G204: argv comes from the engine registry
+	cmd := engineCommand(ctx, argv)
 	cmd.Env = env
 	var out bytes.Buffer
 	cmd.Stdout = &out
@@ -88,8 +81,6 @@ func runCLI(ctx context.Context, env, argv []string) ([]byte, error) {
 
 const probeWaitDelay = 2 * time.Second
 
-// runGrouped kills the whole process group on timeout so what the CLI started does not stay behind.
-// The group is killed from Cancel, before Wait reaps the CLI, while its pid cannot be reused.
 func runGrouped(cmd *exec.Cmd) error {
 	setProcessGroup(cmd)
 	cmd.Cancel = func() error {
@@ -143,8 +134,6 @@ func envList(m map[string]string) []string {
 	return out
 }
 
-// withoutLoginOverrides drops from the person's shell what would outrank the machine's login for
-// the job's engine: a key exported there would bill someone else.
 func withoutLoginOverrides(env map[string]string, engineName string) {
 	if engineName == "" {
 		engineName = engine.DefaultName
@@ -156,4 +145,8 @@ func withoutLoginOverrides(env map[string]string, engineName string) {
 	for _, v := range engine.MachineLoginClears(eng.Capabilities()) {
 		delete(env, v)
 	}
+}
+
+func engineCommand(ctx context.Context, argv []string) *exec.Cmd {
+	return exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // G204: argv comes from the engine registry
 }

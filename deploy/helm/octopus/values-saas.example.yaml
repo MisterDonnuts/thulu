@@ -1,29 +1,20 @@
-# SaaS mode on one dedicated node: k3s with its bundled Traefik, Kata for every
-# agent, sandbox and chat pod, Postgres in-cluster, OIDC sign-in. Requests and
-# limits are an example sizing. No secret lives here; create before installing:
+# SaaS mode on one k3s node with Traefik and Kata. Create these Secrets first:
 # octopus-secrets   OCTOPUS_JWT_SECRET, OCTOPUS_SECRETBOX_KEY, OCTOPUS_METRICS_TOKEN,
 #                   OCTOPUS_OIDC_ISSUER, OCTOPUS_OIDC_CLIENT_ID, OCTOPUS_OIDC_CLIENT_SECRET,
 #                   OCTOPUS_OIDC_NAME
 # octopus-database  OCTOPUS_DATABASE_URL
 
 image:
-  # For images imported into containerd. Never "latest": the kubelet would try
-  # to pull it from the registry.
   tag: "REPLACE_WITH_BUILD_TAG"
-  # A missing image fails with ErrImageNeverPull instead of pulling from a
-  # registry. Use the default policy with published images.
+  # For images imported into containerd. Drop it to pull published images.
   pullPolicy: Never
 
 config:
   domain: thulu.example.com
-  # Traefik on the host network reaches the daemon from the node's cni0 address
-  # (`ip -4 addr show cni0`). Trusting it is safe only because agent pods cannot use
-  # the host network. Never expose the daemon through a NodePort or LoadBalancer:
-  # that traffic is masqueraded to the same address and could forge X-Forwarded-For.
+  # The node's cni0 address. Never expose the daemon through a NodePort or LoadBalancer:
+  # that traffic comes from this same address and could forge X-Forwarded-For.
   trustedProxies: "10.42.0.1/32"
   sso:
-    # Each person founds a workspace of their own. Who gets in at all is the
-    # signup allowlist (OCTOPUS_SIGNUP_MODE below).
     allowPersonalWorkspaces: "1"
   auditSink: stdout
 
@@ -34,9 +25,6 @@ database:
   existingSecret: octopus-database
   existingSecretKey: OCTOPUS_DATABASE_URL
 
-# Worktrees, attachments and run output. local-path puts it under
-# /var/lib/rancher/k3s/storage. local-path does not enforce
-# the size; the janitor's disk floor below does.
 persistence:
   enabled: true
   storageClass: local-path
@@ -55,20 +43,13 @@ agentRuntime:
   runtimeClass: kata-clh
   admissionPolicy:
     enabled: true
-    # Only Kata; add gvisor if the node has it installed.
     allowedRuntimeClasses: [kata-clh]
 
 mcp:
-  # Same build tag as the daemon, built and imported the same way.
   imageTag: "REPLACE_WITH_BUILD_TAG"
   pullPolicy: Never
   thuluCloud:
     enabled: false
-  # The MCP servers act for every tenant's agents, and thulu-browser opens any
-  # page an agent names: keep them to DNS, the daemon and public 443, never
-  # the node or another tenant's pods (templates/mcp-networkpolicy.yaml). The
-  # node addresses are read from the cluster at install, so run the helm
-  # install with the node's admin kubeconfig.
   networkPolicy:
     enabled: true
 
@@ -78,10 +59,8 @@ ingress:
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
-    # `le`: the name of the ACME resolver in your Traefik config.
+    # The name of the ACME resolver in your Traefik config.
     traefik.ingress.kubernetes.io/router.tls.certresolver: le
-  # With cert-manager instead of Traefik's resolver: drop the certresolver
-  # annotation, set certManager.clusterIssuer and give tls a secretName.
   certManager:
     clusterIssuer: ""
   hosts:
@@ -89,22 +68,14 @@ ingress:
       paths:
         - path: /
           pathType: Prefix
-  # Traefik's resolver stores the certificate itself; no Secret to name.
   tls: []
   blockedPaths:
     enabled: true
-    # GitHub App webhook, setup and OAuth callback. Turn on once the App is
-    # registered and points at this host.
     exposeGithub: false
-    # OTLP telemetry intake. Turn on only if a workspace sends telemetry here.
     exposeIngest: false
     exposeMetrics: false
     exposeOpenAPI: false
-    # /health answers with the Go version, goroutine count, free disk and,
-    # when a check fails, the database driver's error text; /health/ready
-    # also returns that text. Monitors outside the cluster use /health/live,
-    # which says {"status":"ok"} and nothing else. The kubelet probes the pod
-    # directly and never goes through here.
+    # /health shows internal details; outside monitors use /health/live.
     extra:
       - path: /health
         pathType: Exact
@@ -113,9 +84,6 @@ ingress:
 
 networkPolicy:
   enabled: true
-  # With Traefik in kube-system on the host network, its packets carry
-  # the cni0 address, not a pod in that namespace; the ipBlock below is what
-  # lets them in.
   ingressNamespace: kube-system
   extraIngressFrom:
     - ipBlock:
@@ -125,46 +93,26 @@ extraEnv:
   OCTOPUS_SAAS_MODE: "1"
   OCTOPUS_OIDC_REDIRECT_URI: "https://thulu.example.com/auth/oidc/callback"
 
-  # Tenant pods: restricted Pod Security, open egress on 443 except the
-  # private ranges (the cluster, the pod network, link-local is always out).
   OCTOPUS_TENANT_POD_SECURITY: restricted
   OCTOPUS_TENANT_EGRESS_MODE: open
   OCTOPUS_TENANT_PRIVATE_CIDRS: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10"
 
-  # Per workspace. The quota budgets what pods reserve (requests), not their
-  # ceilings. CPU ceilings are not summed (CPU is throttled, never killed); memory
-  # ceilings are, as an overcommit cap below the node's memory. A pod with no room
-  # waits in the workspace's line until another pod ends (agent.max_queue_minutes).
-  OCTOPUS_TENANT_QUOTA_PODS: "10"
-  OCTOPUS_TENANT_QUOTA_CPU_REQUESTS: "6"
-  OCTOPUS_TENANT_QUOTA_MEMORY_REQUESTS: 16Gi
-  OCTOPUS_TENANT_QUOTA_MEMORY: 24Gi  # keep it below the node's memory
-  # Storage is the task worktrees' budget. A task keeps its claim until it is done,
-  # even while its sandbox is evicted. OCTOPUS_SANDBOX_CACHE_SIZE adds to the
-  # namespace's requests.storage. local-path does not enforce claim sizes.
+  # Per workspace.
+  OCTOPUS_TENANT_QUOTA_PODS: "16"
+  OCTOPUS_TENANT_QUOTA_CPU_REQUESTS: "4"
+  OCTOPUS_TENANT_QUOTA_MEMORY_REQUESTS: 20Gi
+  OCTOPUS_TENANT_QUOTA_MEMORY: "off"
+  # local-path does not enforce claim sizes.
   OCTOPUS_TENANT_QUOTA_STORAGE: 60Gi
   OCTOPUS_SANDBOX_CACHE_SIZE: 20Gi
-  OCTOPUS_TENANT_LIMIT_MAX_CPU: "2"
+  OCTOPUS_TENANT_LIMIT_MAX_CPU: "4"
   OCTOPUS_TENANT_LIMIT_MAX_MEMORY: 6Gi
 
-  # Model traffic goes through the daemon's gateway, which injects each
-  # workspace's own key; the pod never holds it.
   OCTOPUS_LLM_GATEWAY: "on"
-  # Empty: no local bare-repo remotes; projects clone from GitHub.
   OCTOPUS_GIT_LOCAL_REMOTE_ROOT: ""
 
-  # With "allowlist" only the emails added through the operator API can sign
-  # up.
   OCTOPUS_SIGNUP_MODE: allowlist
-  # Where people outside the allowlist ask to join (a form, a mailing
-  # list). The login page links it next to the "by invitation" line and on
-  # the not-invited screen. Empty or unset: no link (docs/auth.md).
   # OCTOPUS_WAITLIST_URL: https://example.com/waitlist
   OCTOPUS_BROWSER_MODE: per-run
 
-# Runtime limits live in the database, not here. After the first sign-in,
-# set them as the operator (PUT /settings/<key>, see docs/admin-guide.md):
-#   agent.max_containers=6  sandbox.max=3  chat.max_containers=4
-#   janitor.disk_free_min_percent=15  audit.retention_days=180
-#   agent.max_run_minutes=60
-#   agent.max_queue_minutes=120 (the default; how long a run waits for room)
+# Run limits are settings, not values: see docs/admin-guide.md.

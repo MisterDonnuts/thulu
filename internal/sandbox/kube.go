@@ -79,8 +79,7 @@ const (
 )
 
 type KubeConfig struct {
-	Namespace string
-	// Must match the agent pods' namespace template so both co-locate in one tenant namespace.
+	Namespace         string
 	NamespaceTemplate string
 	Image             string
 	RuntimeClass      string
@@ -99,7 +98,6 @@ type KubeConfig struct {
 
 	CABundle bool
 
-	// Travels in the per-pod Secret, never as literals in the pod spec: proxy URLs can embed credentials.
 	Env map[string]string
 }
 
@@ -134,8 +132,6 @@ var (
 	_ PreviewAccessProvisioner = (*kuberuntime.Runtime)(nil)
 )
 
-// Must match the agent pods' fsGroup so both can write the shared worktree claim; numeric so
-// runAsNonRoot admission can verify it.
 const sandboxUID = 1000
 
 func NewKube(client kubernetes.Interface, cfg KubeConfig) *Kube {
@@ -153,8 +149,8 @@ func NewKube(client kubernetes.Interface, cfg KubeConfig) *Kube {
 	}
 	res := kubeResources{
 		cpuRequest: quantityOr("sandbox.log.invalid_cpu_request", cfg.CPURequest, "250m"),
-		cpuLimit:   quantityOr("sandbox.log.invalid_cpu_limit", cfg.CPULimit, "2"),
-		memRequest: quantityOr("sandbox.log.invalid_memory_request", cfg.MemoryRequest, "512Mi"),
+		cpuLimit:   quantityOr("sandbox.log.invalid_cpu_limit", cfg.CPULimit, "4"),
+		memRequest: quantityOr("sandbox.log.invalid_memory_request", cfg.MemoryRequest, "2Gi"),
 		memLimit:   quantityOr("sandbox.log.invalid_memory_limit", cfg.MemoryLimit, "6Gi"),
 		ephRequest: quantityOr("sandbox.log.invalid_ephemeral_request", cfg.EphemeralRequest, "1Gi"),
 		ephLimit:   quantityOr("sandbox.log.invalid_ephemeral_limit", cfg.EphemeralLimit, "20Gi"),
@@ -234,8 +230,6 @@ func (k *Kube) Create(ctx context.Context, opts CreateOpts) (*CreateResult, erro
 	return &CreateResult{ContainerID: name, HostPorts: exposed}, nil
 }
 
-// Without a workspace id the sandbox lands in the shared fallback namespace, where one cache would
-// be shared across tenants.
 func (k *Kube) cacheFor(opts CreateOpts) bool {
 	return k.cacheOn && opts.WorkspaceID != ""
 }
@@ -279,9 +273,6 @@ func (k *Kube) ensurePreviewAccess(ctx context.Context, pod *corev1.Pod, taskID 
 		"sandbox.log.preview_access", "ns", pod.Namespace, "pod", pod.Name)
 }
 
-// Sandbox pods are bare (RestartPolicy=Never, no controller), so an evicted pod is never collected
-// and blocks Create by name. Inspect the existing pod before writing anything: minting first would
-// overwrite the token of a pod about to be adopted.
 func (k *Kube) ensurePod(ctx context.Context, ns, name string, opts CreateOpts, cache bool) (string, *corev1.Pod, error) {
 	existing, err := k.client.CoreV1().Pods(ns).Get(ctx, name, metav1.GetOptions{})
 	switch {
@@ -408,7 +399,6 @@ func (k *Kube) recFor(ctx context.Context, podName string) (sbRec, bool) {
 	return rec, ok
 }
 
-// A failed List is an error, never "no such pod": the caller would forget a pod that still runs.
 func (k *Kube) lookupRec(ctx context.Context, podName string) (sbRec, bool, error) {
 	k.mu.Lock()
 	rec, ok := k.pods[podName]
@@ -433,8 +423,6 @@ func (k *Kube) lookupRec(ctx context.Context, podName string) (sbRec, bool, erro
 	return rec, true, nil
 }
 
-// With a provisioner, failure is fatal: a sandbox runs untrusted tenant code and must not land in an
-// unfenced namespace.
 func (k *Kube) ensureNamespace(ctx context.Context, ns, workspaceID string) error {
 	if k.provisioner != nil {
 		tenant := ""
@@ -519,11 +507,10 @@ func (k *Kube) buildPod(name string, opts CreateOpts, cache bool) *corev1.Pod {
 				}},
 			}}, volumes...),
 			Containers: []corev1.Container{{
-				Name:  sandboxContainerName,
-				Image: k.image,
-				Ports: []corev1.ContainerPort{{Name: "exec", ContainerPort: k.execPort}},
-				Env:   env,
-				// Must equal kuberuntime.worktreeMountRoot: sandbox and agent see the same worktrees at the same paths.
+				Name:         sandboxContainerName,
+				Image:        k.image,
+				Ports:        []corev1.ContainerPort{{Name: "exec", ContainerPort: k.execPort}},
+				Env:          env,
 				VolumeMounts: append([]corev1.VolumeMount{{Name: "workspace", MountPath: "/workspace/projects"}}, mounts...),
 				Resources:    k.resourcesFor(opts),
 				SecurityContext: &corev1.SecurityContext{
@@ -656,8 +643,6 @@ func (k *Kube) syncServicePorts(ctx context.Context, svc *corev1.Service, want [
 	return nil
 }
 
-// Compares only the fields buildSandboxService sets; the API server fills in the rest, so a full
-// compare would update forever.
 func servicePortsMatch(have, want []corev1.ServicePort) bool {
 	if len(have) != len(want) {
 		return false

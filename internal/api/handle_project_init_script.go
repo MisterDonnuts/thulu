@@ -114,8 +114,14 @@ func (s *Server) handlePutProjectInitScript(w http.ResponseWriter, r *http.Reque
 }
 
 func (s *Server) handleListProjectInitScriptRevisions(w http.ResponseWriter, r *http.Request) {
+	page, ok := pageFromQuery(w, r)
+	if !ok {
+		return
+	}
 	s.listProjectResource(w, r, func(id string) (any, error) {
-		return s.projectStore.ListInitScriptRevisions(r.Context(), id, atoiDefault(r.URL.Query().Get("limit"), 0))
+		revs, next, err := s.projectStore.InitScriptRevisionsPage(r.Context(), id, page)
+		setNextCursor(w, next)
+		return revs, err
 	})
 }
 

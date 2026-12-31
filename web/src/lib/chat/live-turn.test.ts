@@ -111,12 +111,12 @@ describe("LiveTurn queue", () => {
     turn.queue(toolResult("a"));
     turn.queue(assistantText("Listo."));
     vi.advanceTimersByTime(200);
-    const notes = [...turn.el.querySelectorAll(":scope > .cx-note")].map((e) => e.innerHTML);
+    const notes = [...turn.el.querySelectorAll(":scope > [data-note]")].map((e) => e.innerHTML);
     expect(notes).toEqual(["<p>Abro la portada.</p>"]);
-    expect(turn.el.querySelector(":scope > .cx-note + .cx-answer")?.innerHTML).toBe(
+    expect(turn.el.querySelector(":scope > [data-note] + .cx-answer")?.innerHTML).toBe(
       "<p>Listo.</p>",
     );
-    expect(turn.el.querySelector('.cx-steps-body [data-state="say"]')).toBeNull();
+    expect(turn.el.querySelector(".cx-steps-body [data-part=say]")).toBeNull();
     expect(turn.stepCount()).toBe(1);
   });
 
@@ -130,9 +130,9 @@ describe("LiveTurn queue", () => {
     vi.advanceTimersByTime(300);
     turn.queue(assistantText("Descarto esta toma."));
     vi.advanceTimersByTime(300);
-    const notes = [...turn.el.querySelectorAll(":scope > .cx-note")].map((e) => e.textContent);
+    const notes = [...turn.el.querySelectorAll(":scope > [data-note]")].map((e) => e.textContent);
     expect(notes).toEqual(["Sigo grabando."]);
-    expect(turn.el.querySelector(":scope > .cx-answer:not(.cx-note)")?.textContent).toBe(
+    expect(turn.el.querySelector(":scope > .cx-answer:not([data-note])")?.textContent).toBe(
       "Descarto esta toma.",
     );
     expect(turn.el.querySelector(".cx-working")).not.toBeNull();
@@ -144,8 +144,8 @@ describe("LiveTurn queue", () => {
     turn.queue(assistantText("Abro la portada."));
     turn.queue(toolUse("a"));
     vi.advanceTimersByTime(200);
-    expect(turn.el.querySelector(".cx-note")).toBeNull();
-    expect(turn.el.querySelector('.cx-steps-body [data-state="say"]')?.textContent).toBe(
+    expect(turn.el.querySelector("[data-note]")).toBeNull();
+    expect(turn.el.querySelector(".cx-steps-body [data-part=say]")?.textContent).toBe(
       "Abro la portada.",
     );
   });

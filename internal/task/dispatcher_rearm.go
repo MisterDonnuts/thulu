@@ -21,9 +21,6 @@ type LiveRunScanner interface {
 
 var ErrLiveScanUnsupported = errors.New("live run scan unsupported") //i18n:ignore sentinel compared with errors.Is, never shown
 
-// ExitWatchCanceler drops an exit callback. A run that exited between the scan and the callback's
-// registration lost its exit event; the callback would wait forever and hide the run from
-// Reconcile.
 type ExitWatchCanceler interface {
 	CancelExitWatch(containerID string)
 }

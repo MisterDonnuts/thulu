@@ -10,14 +10,14 @@ Thulu runs agents through a governed pipeline: a task moves across the
 stages of a board, agents work it, people answer questions and approve. Each
 surface has one kind of user and one main job.
 
-| Surface | Who | Primary action |
-| --- | --- | --- |
-| `/tasks/` board + drawer | everyone in the workspace | create a task, move it, read what the agent did |
-| `/inbox/` | the person a stage is waiting on | open the task and answer or approve |
-| `/` dashboard | team lead | spot what is stuck or failing |
-| `/projects/`, `/project/` | whoever connects repos | add a project, set its environment |
-| `/agents/`, `/skills/`, `/automations/` | the person who configures agents | edit and save one definition |
-| Settings rail (`/settings/`, `/mcps/`, `/credentials/`, `/sandboxes/`, `/usage/`, `/infra/`) | workspace admin, operator | change one setting and confirm it took |
+| Surface                                                                                      | Who                              | Primary action                                  |
+| -------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------- |
+| `/tasks/` board + drawer                                                                     | everyone in the workspace        | create a task, move it, read what the agent did |
+| `/inbox/`                                                                                    | the person a stage is waiting on | open the task and answer or approve             |
+| `/` dashboard                                                                                | team lead                        | spot what is stuck or failing                   |
+| `/projects/`, `/project/`                                                                    | whoever connects repos           | add a project, set its environment              |
+| `/agents/`, `/skills/`, `/automations/`                                                      | the person who configures agents | edit and save one definition                    |
+| Settings rail (`/settings/`, `/mcps/`, `/credentials/`, `/sandboxes/`, `/usage/`, `/infra/`) | workspace admin, operator        | change one setting and confirm it took          |
 
 - One primary action per screen. It is the only `btn-primary` in view and sits
   in the page head tray or the modal footer. Everything else is secondary,
@@ -26,7 +26,7 @@ surface has one kind of user and one main job.
   fields go behind a "More options" disclosure, a drawer or a settings section.
   Never show an empty form section for a feature that is off.
 - Destructive actions (delete, revoke, cancel a run, discard edits) go through
-  `confirmDialog({ title, message, confirmLabel, destructive: true })`.
+  `confirmDialog({ title, message, confirmLabel, danger: true })`.
   The title names the object ("Delete board Payments?"), the message says what
   is lost, the button repeats the verb ("Delete board"). Where the daemon can
   restore the object, prefer acting at once and offering Undo in the toast for
@@ -175,7 +175,7 @@ differ or when light misses a name dark defines. How the choice reaches
   `--color-border`, `-border-strong`, `-border-subtle`, `-border-hover`,
   `-border-control`; `--color-accent`, `-accent-hover`, `-accent-faint`,
   `-accent-soft`, `-accent-border`; status triplets `--color-success|warning|
-  danger` with `-bg` and `-border` (plus `--color-danger-strong` for small
+danger` with `-bg` and `-border` (plus `--color-danger-strong` for small
   danger text on a tinted or raised background), `--color-info`,
   `--color-special*` (agent purple), `--color-notice*` (yellow);
   `--shadow-1`, `-2`, `-popover`, `-popover-lg`, `-toast`, `-drag`, `-modal`,
@@ -196,7 +196,7 @@ differ or when light misses a name dark defines. How the choice reaches
   becomes a new token in the theme layer, defined for both themes in the same
   change. That includes hover shades, overlay scrims, shadows and gradients.
   A one-off alpha of a token is `color-mix(in srgb, var(--color-x) N%,
-  transparent)`, never a new `rgba()`.
+transparent)`, never a new `rgba()`.
 - A colour that comes from data (a stage or task-type colour) reaches CSS
   through a custom property: `style="--dot-color:…"` on `.dot`,
   `--pill-color` on `.stage-pill`, `--chip-color` on the dashboard's
@@ -248,9 +248,9 @@ build if one gets through. The only classic scripts are files in
 
 **Runtime markup.** Most rows are built with `innerHTML` strings in `lib/`.
 Every interpolated value goes through `esc()`, URLs through `lib/safe-url.ts`,
-and the classes they use live in the global layers (COMPONENTS.md, "two-layer
-rule"). `set:html` is banned by lint. An element with a `display` rule also
-needs `.x[hidden] { display: none }`, or `hidden` does nothing.
+and the classes they use live in the global layers (COMPONENTS.md,
+"Where a style lives"). `set:html` is banned by lint. Hide with the
+`hidden` attribute: `base.css` makes it win over any `display` rule.
 
 **Transitions.** Astro's default cross-fade on swap is enough for most links.
 Use `transition:name` only for one element that is the same object on both

@@ -8,8 +8,7 @@ description: |
   (run_rerun, run_cancel), and three that no scope grants and an operator has to
   name tool by tool — run_dispatch, deployment_approve and pr_merge.
 type: mcp
-# The picker reads default_scope; without it a bare `thulu-github` ticks every box, including
-# run_dispatch, deployment_approve and pr_merge, which no scope grants.
+# Without default_scope, a bare `thulu-github` ticks every tool, including run_dispatch and pr_merge.
 default_scope: write
 tools:
   - name: pr_view
@@ -52,8 +51,6 @@ tools:
     description: The repository's labels, to pick from before labelling.
     scope: read
     requires: {github: [github:repo:read]}
-  # commit and branch_status need no `requires` but must stay listed: a tool missing here is absent
-  # from the picker and dropped from explicit lists.
   - name: commit
     description: Ask Thulu to commit the task's worktree. Idempotent.
     scope: write
@@ -168,9 +165,6 @@ tools:
     description: Cancel a queued or in-progress run. Stops the jobs still running; not a rollback.
     scope: write
     requires: {github: [github:actions:write]}
-  # No scope grants these three; they must be named in the agent's tool list. requires_approval: the
-  # daemon mints run_dispatch's Actions: write only after a person approved it on the task
-  # (githubToolApprovals mirrors this; a test checks they agree).
   - name: run_dispatch
     description: Trigger a workflow_dispatch and return the run it created. In a task run, only after a person approves deploy_prod on the task.
     scope: deploy

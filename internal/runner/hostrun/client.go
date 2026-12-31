@@ -26,8 +26,6 @@ type Client struct {
 func NewClient(base, credential, version string) *Client {
 	return &Client{
 		base: strings.TrimRight(base, "/"), credential: credential, version: version,
-		// No overall timeout: the claim long-polls up to runner.ClaimWait and an upload goes at the
-		// link's speed. Each call carries its own context.
 		http: &http.Client{},
 	}
 }
@@ -163,10 +161,14 @@ func (c *Client) AddProject(ctx context.Context, req runner.AddProjectRequest) (
 	return &out, nil
 }
 
-func (c *Client) Inventory(ctx context.Context, inv runner.Inventory) error {
+func (c *Client) Inventory(ctx context.Context, inv runner.Inventory) (*runner.InventoryResponse, error) {
 	b, err := json.Marshal(inv)
 	if err != nil {
-		return apperr.Wrap(err, "hostrun.errors.call", "path", "inventory")
+		return nil, apperr.Wrap(err, "hostrun.errors.call", "path", "inventory")
 	}
-	return c.do(ctx, http.MethodPut, "inventory", "application/json", bytes.NewReader(b), nil)
+	var out runner.InventoryResponse
+	if err := c.do(ctx, http.MethodPut, "inventory", "application/json", bytes.NewReader(b), &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }

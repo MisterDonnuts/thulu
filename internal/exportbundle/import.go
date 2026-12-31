@@ -58,8 +58,6 @@ func Import(ctx context.Context, s Stores, b *Bundle, attachments map[string][]b
 	return st, nil
 }
 
-// Importing into another workspace of the same install would overwrite boards and projects under
-// existing tasks; refuse before writing anything.
 func checkOwnership(ctx context.Context, s Stores, b *Bundle) error {
 	boards := map[string]string{}
 	for _, info := range s.Boards.BoardList() {
@@ -141,8 +139,6 @@ func importGlobal(ctx context.Context, s Stores, b *Bundle, st *Stats) error {
 
 	if s.Settings != nil {
 		for k, v := range b.Settings {
-			// ingest.public_url belongs to the destination host; importing it would point telemetry
-			// at the old one.
 			if k == settings.IngestPublicURLKey {
 				st.Warnings = append(st.Warnings, i18n.Text("exportbundle.warnings.public_url_skipped", "key", k))
 				continue
@@ -373,7 +369,6 @@ func importDependencies(ctx context.Context, s Stores, b *Bundle, st *Stats) {
 	}
 }
 
-// Must match the daemon's <taskID>/<size>-<filename> attachment layout.
 func importAttachment(ctx context.Context, store *task.Store, as *AttachmentSection, attachments map[string][]byte, attachmentsDir string) error {
 	body, ok := attachments[as.TarPath]
 	if !ok {

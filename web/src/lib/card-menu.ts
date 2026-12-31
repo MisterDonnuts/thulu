@@ -1,6 +1,13 @@
 import { t } from "../i18n";
 import { priorityLook } from "./task-detail";
-import { buttonHTML, esc, icoSvg, isHexColor, menuItemsHTML, type MenuEntry } from "./ui";
+import {
+  buttonHTML,
+  glyphHTML,
+  isHexColor,
+  menuItemsHTML,
+  type GlyphTone,
+  type MenuEntry,
+} from "./ui";
 
 export type CardAction =
   | "open"
@@ -200,6 +207,13 @@ export function stageChoicesHTML(
 
 export const PRIORITIES = ["urgent", "high", "medium", "low", ""] as const;
 
+const PRIORITY_TONE: Record<string, GlyphTone> = {
+  urgent: "danger",
+  high: "warn",
+  medium: "neutral",
+  low: "quiet",
+};
+
 export function priorityChoicesHTML(current: string): string {
   return menuItemsHTML([
     subHead(t("lib.card_menu.priority")),
@@ -208,7 +222,7 @@ export function priorityChoicesHTML(current: string): string {
       return {
         title: look ? look.label : t("lib.card_menu.priority_none"),
         leadHTML: look
-          ? `<span class="cm-prio prio-${esc(look.value)}">${icoSvg(look.icon)}</span>`
+          ? glyphHTML({ icon: look.icon, tone: PRIORITY_TONE[look.value] })
           : undefined,
         indent: !look,
         checked: p === current,

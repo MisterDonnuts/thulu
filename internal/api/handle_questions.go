@@ -13,9 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/webhook"
 )
 
-// run_scope.go refuses answer and cancel to every run key, so an agent cannot answer its own
-// question.
-
 func (s *Server) handleAskQuestion(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	scope := auth.APIKeyRunScope(r.Context())
@@ -31,15 +28,11 @@ func (s *Server) handleAskQuestion(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// A key outliving its run, or a run of a stage the task left, would park a task nobody is
-	// working on.
 	if t.Status != task.StatusRunning || t.CurrentRunID == "" || string(t.Stage) != scope.Stage ||
 		!strings.HasPrefix(t.CurrentInstance, scope.Agent+"-task-") {
 		writeErrKey(w, r, http.StatusConflict, "api.questions.errors.not_running", "status", t.Status)
 		return
 	}
-	// Parking a continuation would resume it as the stage's work, audited and moving the task; it
-	// must ask in its chat reply instead.
 	if s.taskStore.RunLaunchKind(r.Context(), t.CurrentInstance) == task.LaunchContinuation {
 		writeErrKey(w, r, http.StatusConflict, "api.questions.errors.continuation_run")
 		return
@@ -58,6 +51,7 @@ func (s *Server) handleAskQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	webhook.EmitBackground(r.Context(), s.webhookDisp, t.WorkspaceID, webhook.EventQuestionAsked, questionHookData(t, q))
+	s.questionAskedHooks(r.Context(), t, q)
 	instruction := i18n.Text("api.questions.prompts.instruction_blocking")
 	if !q.Blocking {
 		instruction = i18n.Text("api.questions.prompts.instruction_non_blocking", "default", q.Payload.Default)
@@ -82,7 +76,15 @@ func (s *Server) handleAnswerQuestion(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	q, err := s.taskDispatcher.AnswerQuestion(context.WithoutCancel(r.Context()), t, r.PathValue("qid"), in, author.Name)
+	src := task.SourceUser
+	if auth.APIKeyRunScope(r.Context()).IsAssistant() {
+		if err := s.assistantAnswerAllowed(r.Context(), t); err != nil {
+			writeError(w, r, apperr.Status(err), err)
+			return
+		}
+		src = task.SourceAgent
+	}
+	q, err := s.taskDispatcher.AnswerQuestionAs(context.WithoutCancel(r.Context()), t, r.PathValue("qid"), in, author.Name, src)
 	if err != nil {
 		writeError(w, r, apperr.Status(err), err)
 		return
@@ -111,8 +113,6 @@ func (s *Server) handleCancelQuestion(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, q)
 }
 
-// When true the reply is the answer: the caller must not also hand it to the run or launch the
-// agents it mentions.
 func (s *Server) answerFromThreadReply(r *http.Request, t *task.Task, c *task.Comment) bool {
 	if s.taskDispatcher == nil || c.ParentID == "" || c.Source != task.SourceUser {
 		return false
@@ -145,7 +145,6 @@ func (s *Server) emitCanceledQuestions(r *http.Request, t *task.Task, closed []t
 	}
 }
 
-// Leaves out the answers' text on purpose.
 func questionHookData(t *task.Task, q *task.Question) map[string]any {
 	return map[string]any{
 		"task_id":     t.ID,

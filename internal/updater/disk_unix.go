@@ -9,7 +9,6 @@ func freeBytes(path string) int64 {
 	if err := syscall.Statfs(path, &st); err != nil {
 		return -1
 	}
-	// Bsize is int64 on Linux and uint32 on macOS; a non-positive block size reads as unknown.
 	bsize := int64(st.Bsize)
 	if bsize <= 0 {
 		return -1

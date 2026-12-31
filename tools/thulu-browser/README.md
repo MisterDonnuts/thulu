@@ -4,7 +4,7 @@ MCP server that exposes Chromium (through Playwright) as a tool agents can use.
 
 ## Exposed tools
 
-33 tools, declared in `server.js` (the `browser_*` ones and the two without a session) and `evidence/tools.js` (the `evidence_*` ones). The catalog for the picker is in `tool.yaml`.
+38 tools, declared in `server.js` (the `browser_*` ones and the two without a session), `evidence/tools.js` (the `evidence_*` ones) and `drive/tools.js` (`browser_drive`). The catalog for the picker is in `tool.yaml`.
 
 | Group | Tools | What they do |
 |------|-------|-----------|
@@ -16,6 +16,9 @@ MCP server that exposes Chromium (through Playwright) as a tool agents can use.
 | Scripts | `browser_run_script`, `browser_list_scripts` | Runs a Playwright script (by name, path or inline code) inside this Node process |
 | Log | `browser_get_session_log`, `browser_export_script` | The session's JSON log and a reusable Playwright script generated from it |
 | Evidence | `evidence_start`, `evidence_shot`, `evidence_verify`, `evidence_note`, `evidence_drop_step`, `evidence_finish`, `evidence_get_take`, `evidence_render`, `evidence_publish` | Filmed takes with cursor and captions, annotated captures, verdicts per test case, before/after and publishing to the task. `evidence_drop_step` strikes a detour out of the take |
+| Shared flows | `evidence_flows`, `evidence_use_flow` | The project's flows that apply on the current page, and playing one inside a take as a single step that calls it by name |
+| Executor | `browser_drive` | Hands the session to the run's executor (a decision model or another language model), which picks each click until the goal is done, it gets stuck or it reaches the step limit. Only for a tester with its own executor, or a recording chat created with one |
+| Library replay | `evidence_replay` | Plays a library case into the take until a step or check fails or a page is reached, so the tester retouches only the failed step and resumes |
 | Evidence library | `evidence_recording`, `evidence_save_case` | In a recording chat: which case to record and in which environment, and saving the take as the case's recording (it queues a first run). For a new case, `evidence_save_case(feature, wait)` waits for the agent-less replay and reports its HTTP writes |
 
 The agent's usage manual is in `skill.md`.
@@ -64,6 +67,12 @@ Endpoints:
 - `GET  /live?session=<id>`: the live view of the key's own browser, as
   server-sent events (see "Live view" below). Same key as `/sse`; a
   catalog-only server answers 403.
+- `POST /live/answer {pick, hint}`: the person answers the doubt the executor
+  is waiting on; 409 when the tester answered first.
+- `POST /live/hold`: the person paused; the executor makes no more clicks, not
+  even one already decided.
+- `POST /live/point {x, y}`: the control under that point of the page (page pixels),
+  as `{element: {name, role, box}}` or `null`.
 
 Variables:
 
@@ -83,13 +92,25 @@ Variables:
 
 ## Live view
 
-`GET /live` is what the dashboard's "Nuevo caso" shows next to the chat: the
+`GET /live` is what the dashboard's "New case" shows next to the chat: the
 browser of the sessions the key opened, read-only, through the daemon
 (`GET /chats/{id}/browser/live`, `docs/evidence.md`). It streams
 `hello`, `session` (`waiting`, `attached`, `closed`), `snapshot` (the take
 being filmed: steps and checks), `frame` (base64 JPEG), `viewport`, `nav`,
 `activity` (each tool call: start, done, error), `take`, `step_start`, `step`,
-`step_failed`, `step_dropped` and `check`, plus `: ping` every 15 s.
+`step_failed`, `step_dropped` and `check`, plus `: ping` every 15 s. While the agent tests the case
+in a clean browser (`evidence_render`) it carries that run instead: `film`, `film_step` (with `at`,
+the take step), `film_result` and `film_waiting`; a batch run sends the same to the daemon
+(`evidence/live-push.js`).
+
+While an executor clicks (`browser_drive`, `drive/`), the stream also carries
+`drive` with a `state`: `started`, `asking`, `decided`, `acted`, `parts`,
+`nudged`, `paused` (with `kind`, the candidates and what it needs), `resumed`
+(with `by`: the person or the tester), `no_images` and `ended`. The executor is
+whoever the run names (the recording's, or a tester's own): the browser sends
+each question to the daemon (`POST /executor/decide`) and never knows the
+model. The engine is split in `drive/core` (the loop, no Playwright) and
+`drive/web` (the page), joined by the contract in `drive/surface.js`.
 
 - A session belongs to the key that opened it: on a shared server another
   key gets "session not found" from every tool and sees nothing on `/live`.

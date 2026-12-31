@@ -23,17 +23,14 @@ export function fillLegalIdentity(root: ParentNode, cfg: AuthConfigLegal): void 
   for (const field of ["entity", "hosting", "hosting_region"] as const) {
     const value = cfg.legal?.[field]?.trim() ?? "";
     if (!value) continue;
-    for (const el of root.querySelectorAll<HTMLElement>(`[data-legal="${field}"]`)) {
-      el.textContent = value;
-      el.classList.remove("legal-unset");
-    }
+    for (const el of root.querySelectorAll(`[data-legal="${field}"]`)) el.replaceWith(value);
   }
-  for (const el of root.querySelectorAll<HTMLElement>('[data-legal="contact"]')) {
-    if (!contact) continue;
-    el.textContent = contact;
-    el.classList.remove("legal-unset");
-    const href = contactHref(contact);
-    if (href && el instanceof HTMLAnchorElement) el.href = href;
+  const href = contactHref(contact);
+  for (const el of contact ? root.querySelectorAll('[data-legal="contact"]') : []) {
+    const link = document.createElement("a");
+    link.textContent = contact;
+    if (href) link.href = href;
+    el.replaceWith(href ? link : contact);
   }
   for (const el of root.querySelectorAll<HTMLElement>('[data-legal="idp"]')) {
     if (idp) el.textContent = idp;

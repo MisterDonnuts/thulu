@@ -13,9 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Sidecar layout (prompts/<stage>.md, hooks/<stage>.sh) is mounted at
-// /workspace/projects/<name>/.thulu/ and read by project-stage.sh; change both together.
-
 type ProjectStageEntry struct {
 	Stage  string `json:"stage"`
 	Label  string `json:"label"`
@@ -40,8 +37,6 @@ func validKind(kind string) bool {
 	return kind == "prompts" || kind == "hooks"
 }
 
-// Shape-only stage check (slug, cannot traverse) so files of a removed stage stay readable and
-// deletable.
 func stageFilePath(stageDir, kind, stage string) string {
 	if !validKind(kind) || !types.ValidStageID(stage) {
 		return ""

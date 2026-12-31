@@ -1,5 +1,3 @@
-// Command release-manifest writes octopus-release.json from what the release
-// workflow produced. The workflow signs the output; this command never sees a key.
 package main
 
 import (
@@ -207,7 +205,6 @@ func build(in inputs) (*release.Manifest, error) {
 	return m, nil
 }
 
-// Support policy: upgrades allowed from the previous minor version onward.
 func upgradeFrom(v semver.Version) string {
 	minor := v.Minor - 1
 	if minor < 0 {
@@ -226,7 +223,6 @@ func rollbackTo(l *schema.Lock, version string) string {
 	if prev == "" || semver.Less(prev, schema.EnforceFrom) {
 		return ""
 	}
-	// upgradeFrom keeps upgrades inside a major, and the compat gate only covers that span.
 	if semver.MustParse(prev).Major != semver.MustParse(version).Major {
 		return ""
 	}
@@ -287,7 +283,6 @@ func artifact(path string) (release.Artifact, error) {
 	return release.Artifact{File: filepath.Base(path), SHA256: release.SHA256Hex(b)}, nil
 }
 
-// Keyed "<os>_<arch>" because the CLI looks up runtime.GOOS + "_" + runtime.GOARCH.
 func readBinaries(dir, version string) (map[string]release.Artifact, error) {
 	if dir == "" {
 		return nil, apperr.Invalid("releasemanifest.errors.flag_required", "flag", "-binaries")

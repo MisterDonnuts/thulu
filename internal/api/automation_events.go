@@ -12,7 +12,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Log, never return the error: a rejected webhook delivery makes GitHub disable the hook.
 func (s *Server) publishAutomationEvent(ctx context.Context, kind, workspaceID, dedupeKey string, payload map[string]any) {
 	pub := s.AutomationPublisher()
 	if pub == nil {
@@ -88,8 +87,7 @@ type githubEventPayload struct {
 	After  string `json:"after"`
 }
 
-// Attribute by installation only: a repository can be linked from several workspaces and a PR URL
-// can be written on any task, so either would leak one tenant's events to another.
+// By installation only: repos and PR URLs can appear in several workspaces and would leak events across tenants.
 func (s *Server) githubEventWorkspace(ctx context.Context, ev githubEventPayload) string {
 	if ev.Installation.ID == 0 || s.gh.store == nil {
 		return ""
@@ -104,7 +102,6 @@ func (s *Server) githubEventWorkspace(ctx context.Context, ev githubEventPayload
 	return inst.WorkspaceID
 }
 
-// Stored recipes read these payload keys; renaming one breaks them.
 func (s *Server) automationPayload(ctx context.Context, event, workspaceID string, ev githubEventPayload) (payload map[string]any, dedupeKey string) {
 	prURL := ev.PullRequest.HTMLURL
 	if prURL == "" && ev.Issue.PR != nil {
@@ -123,7 +120,6 @@ func (s *Server) automationPayload(ctx context.Context, event, workspaceID strin
 		"action": ev.Action,
 		"repo":   ev.Repository.FullName,
 		"sender": ev.Sender.Login,
-		// A recipe that wakes an agent on every comment would otherwise answer itself forever.
 		//i18n:ignore GitHub's account type value, not a message
 		"sender_is_bot": strings.EqualFold(ev.Sender.Type, "Bot") || strings.HasSuffix(ev.Sender.Login, "[bot]"),
 		"pr_url":        prURL,
@@ -174,7 +170,6 @@ func addGithubCommitFields(payload map[string]any, ev githubEventPayload) {
 	payload["merge_sha"] = mergeSHA
 }
 
-// Only workspaceID's tasks: agents write pr_urls, so a URL on another tenant's card proves nothing.
 func (s *Server) taskForPR(ctx context.Context, workspaceID, prURL string) *task.Task {
 	t, err := s.taskStore.FindByPRURL(ctx, workspaceID, prURL)
 	if err != nil {

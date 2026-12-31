@@ -1,0 +1,17 @@
+---
+interface Props {
+  href?: string;
+  label: string;
+  size?: "md" | "lg";
+  class?: string;
+}
+const { href, label, size = "md", class: extra } = Astro.props;
+const Tag = href ? "a" : "span";
+---
+
+<Tag class:list={["brand", size === "lg" && "brand-lg", extra]} href={href}>
+  <svg class="brand-logo" viewBox="0 0 1636 512" role="img" aria-label={label}
+    ><use href="#i-thulu"></use></svg
+  >
+  <slot />
+</Tag>

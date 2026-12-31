@@ -15,6 +15,8 @@ let location: {
   origin: string;
   href: string;
   pathname: string;
+  search?: string;
+  hash?: string;
 };
 
 function daemon(overrides: Record<string, Route>) {
@@ -50,6 +52,8 @@ beforeEach(() => {
     origin: "http://127.0.0.1:8585",
     href: "http://127.0.0.1:8585/settings/",
     pathname: "/settings/",
+    search: "?tab=llm",
+    hash: "#x",
   };
   vi.stubGlobal("window", { location });
   vi.stubGlobal("fetch", (url: string, init?: { method?: string }) => {
@@ -153,7 +157,15 @@ describe("recoverFromUnauthorized", () => {
       devMode: false,
       refresh: 401,
       want: false,
-      wantHref: "/login/",
+      wantHref: "/login/?next=%2Fsettings%2F%3Ftab%3Dllm%23x",
+      wantCalls: ["GET /auth/config", "POST /auth/refresh"],
+    },
+    {
+      name: "logins on, the daemon is restarting: stay",
+      devMode: false,
+      refresh: 503,
+      want: false,
+      wantHref: "http://127.0.0.1:8585/settings/",
       wantCalls: ["GET /auth/config", "POST /auth/refresh"],
     },
     {
@@ -187,7 +199,7 @@ describe("recoverFromUnauthorized", () => {
     const { recoverFromUnauthorized } = await load();
 
     expect(await recoverFromUnauthorized()).toBe(false);
-    expect(location.href).toBe("/login/");
+    expect(location.href).toBe("/login/?next=%2Fsettings%2F%3Ftab%3Dllm%23x");
   });
 });
 
@@ -240,7 +252,7 @@ describe("api client on 401 and 403", () => {
     const { api, ApiError } = await load();
 
     await expect(api.get("/boards")).rejects.toBeInstanceOf(ApiError);
-    expect(location.href).toBe("/login/");
+    expect(location.href).toBe("/login/?next=%2Fsettings%2F%3Ftab%3Dllm%23x");
   });
 
   it("a 403 is the widget's error and never navigates", async () => {
@@ -328,6 +340,22 @@ describe("daemonFetch (the Layout.astro wrapper)", () => {
     expect(await sessionInfo()).toEqual({ role: "owner", operator: false });
   });
 
+  it("asks again after a failure, and keeps the answer once it has one", async () => {
+    daemon({ "/auth/me": { status: 200, body: { role: "owner" } } });
+    queued = {
+      "/auth/config": [{ status: 503 }],
+      "/auth/me": [{ status: 502 }],
+    };
+    vi.stubGlobal("document", { cookie: "octopus_csrf=abc" });
+    const { sessionInfo } = await loadWithWrapper();
+
+    expect(await sessionInfo()).toBeNull();
+    expect((await sessionInfo())?.role).toBe("owner");
+    const asked = calls.length;
+    expect((await sessionInfo())?.role).toBe("owner");
+    expect(calls).toHaveLength(asked);
+  });
+
   const cases: Array<{ name: string; devMode: boolean; status: number; wantHref: string }> = [
     {
       name: "no-login install: a widget's 401 stays with the widget",
@@ -339,7 +367,7 @@ describe("daemonFetch (the Layout.astro wrapper)", () => {
       name: "logins on: a 401 nothing can refresh goes to /login/",
       devMode: false,
       status: 401,
-      wantHref: "/login/",
+      wantHref: "/login/?next=%2Fsettings%2F%3Ftab%3Dllm%23x",
     },
     {
       name: "logins on: a 403 never navigates",

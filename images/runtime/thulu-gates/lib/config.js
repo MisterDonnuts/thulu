@@ -65,8 +65,6 @@ function merge(base, over) {
   return out;
 }
 
-// The repo config is read from base first so a branch cannot loosen its own gates.
-// accept_unverified is read only from the Thulu profile, never from the repo.
 export function loadConfig({ baseText, headText, flags, profile = null }) {
   let cfg = defaults();
   const fileText = baseText ?? headText;
@@ -77,6 +75,7 @@ export function loadConfig({ baseText, headText, flags, profile = null }) {
     const rest = { ...fromFile };
     if (rest.accept_unverified !== undefined) warnings.push("config_accept_ignored");
     delete rest.accept_unverified;
+    delete rest.base_branch;
     cfg = merge(cfg, rest);
   }
   cfg.accept_unverified = undefined;

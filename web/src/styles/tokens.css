@@ -1,5 +1,3 @@
-/* Aliases resolve on :root, so a theme switch belongs on <html> (data-theme), never on a subtree. */
-
 :root {
   color-scheme: dark;
 
@@ -26,8 +24,8 @@
 
   --color-text: #e8e8e7;
   --color-text-secondary: #b3b3b1;
-  --color-text-muted: #888885; /* 4.9:1 on bg, 4.6 on surface, under 4.5 above that */
-  --color-text-faint: #5d5d5b; /* under 3:1: disabled text and decoration only */
+  --color-text-muted: #888885;
+  --color-text-faint: #5d5d5b;
   --color-text-disabled: #404040;
   --color-text-on-accent: #0c0c0c;
   --mix-data-ink: 65%;
@@ -36,7 +34,6 @@
   --color-border-strong: rgba(255, 255, 255, 0.1);
   --color-border-subtle: rgba(255, 255, 255, 0.04);
   --color-border-hover: rgba(255, 255, 255, 0.16);
-  /* 3.1:1 on surface-raised, 3.4:1 on a panel: the 3:1 WCAG 1.4.11 requires for control outlines. */
   --color-border-control: rgba(255, 255, 255, 0.36);
   --color-field: var(--color-surface-raised);
   --color-field-border: var(--color-border-control);
@@ -111,7 +108,6 @@
   --tag-red-bg: rgba(206, 108, 108, 0.28);
   --tag-red-fg: #e8a3a3;
 
-  /* Order matters: the first four stay distinct under common color blindness. */
   --viz-1: #88b4ff;
   --viz-2: #6ab97e;
   --viz-3: #d99c5a;
@@ -131,7 +127,6 @@
   --syn-punct: #9a9a96;
 }
 
-/* Must stay identical to the prefers-color-scheme block; scripts/theme.test.mjs checks it. */
 :root[data-theme="light"] {
   color-scheme: light;
 
@@ -413,10 +408,13 @@
 
   --measure-prose: 52ch;
 
+  --gate-w: 380px;
   --modal-w-sm: 520px;
   --modal-w-md: 560px;
   --modal-w-lg: 680px;
   --modal-w-xl: 760px;
+  --modal-w-catalog: min(1040px, calc(100vw - 2 * var(--s-5)));
+  --modal-h-catalog: min(680px, calc(100dvh - 2 * var(--s-5)));
   --modal-w-viewer: 1100px;
   --modal-h-viewer: min(86vh, 900px);
   --drawer-w-sm: 400px;
@@ -427,6 +425,7 @@
   --drawer-grip-mark-w: 2px;
   --scrim-blur: 4px;
   --catalog-page-max: 1400px;
+  --catalog-nav-w: 168px;
   --catalog-side-w: 280px;
   --catalog-side-w-sm: 240px;
   --catalog-side-h-phone: 40vh;
@@ -471,7 +470,6 @@
   --tab-line: 2px;
   --field-label-w: 110px;
   --prop-label-w: 88px;
-  /* Fits the longest property label (glyph, gap and text) on one line. */
   --prop-sheet-label-w: 104px;
   --prop-value-h: 28px;
   --field-grow: 200px;
@@ -531,7 +529,6 @@
   --z-toast: 60;
   --z-tooltip: 70;
 
-  /* Bundled fonts must allow redistribution with the app. */
   --font-sans: "Inter Variable", "Inter", -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -609,8 +606,6 @@
   }
 }
 
-/* The aliases above resolve on :root, so the drawer redeclares them: a var() here would keep
-   the page's values. */
 .task-drawer {
   --color-bg: #1a1a1a;
   --color-surface: #1f1f1f;

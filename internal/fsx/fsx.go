@@ -11,8 +11,6 @@ import (
 
 func WriteFile(name string, data []byte, perm fs.FileMode) error {
 	dir := filepath.Dir(name)
-	// CreateTemp opens 0600 and Chmod runs before Write, so the data is never readable by others
-	// mid-write.
 	f, err := os.CreateTemp(dir, "."+filepath.Base(name)+".tmp-*")
 	if err != nil {
 		return err
@@ -34,8 +32,6 @@ func WriteFile(name string, data []byte, perm fs.FileMode) error {
 	return syncDir(dir)
 }
 
-// Windows cannot sync a directory and some file systems refuse (EINVAL, ErrUnsupported); there the
-// rename is as durable as it gets.
 func syncDir(dir string) error {
 	if runtime.GOOS == "windows" {
 		return nil

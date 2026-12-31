@@ -10,6 +10,7 @@ import FilterField from "../components/FilterField.astro";
 import PageHead from "../components/PageHead.astro";
 import Panel from "../components/Panel.astro";
 import Segmented from "../components/Segmented.astro";
+import Select from "../components/Select.astro";
 import StatGroup from "../components/StatGroup.astro";
 import StatTile from "../components/StatTile.astro";
 import Table from "../components/Table.astro";
@@ -24,6 +25,8 @@ import {
   toolColumns,
   topTaskColumns,
 } from "../lib/usage-tables";
+
+const anyOption = [{ value: "", label: t("usage.filters.all") }];
 ---
 
 <Layout title={t("usage.title")}>
@@ -55,19 +58,19 @@ import {
         ]}
       />
       <FilterField label={t("usage.filters.engine")} for="f-engine">
-        <select id="f-engine"><option value="">{t("usage.filters.all")}</option></select>
+        <Select id="f-engine" options={anyOption} />
       </FilterField>
       <FilterField label={t("usage.filters.model")} for="f-model">
-        <select id="f-model"><option value="">{t("usage.filters.all")}</option></select>
+        <Select id="f-model" options={anyOption} />
       </FilterField>
       <FilterField label={t("usage.filters.agent_type")} for="f-agent-type">
-        <select id="f-agent-type"><option value="">{t("usage.filters.all")}</option></select>
+        <Select id="f-agent-type" options={anyOption} />
       </FilterField>
       <FilterField label={t("usage.filters.project")} for="f-project-id">
-        <select id="f-project-id"><option value="">{t("usage.filters.all")}</option></select>
+        <Select id="f-project-id" options={anyOption} />
       </FilterField>
       <FilterField label={t("usage.filters.service_tier")} for="f-service-tier">
-        <select id="f-service-tier"><option value="">{t("usage.filters.all")}</option></select>
+        <Select id="f-service-tier" options={anyOption} />
       </FilterField>
       <Fragment slot="end">
         <Button id="btn-clear">{t("usage.buttons.clear")}</Button>
@@ -87,7 +90,7 @@ import {
       />
     </StatGroup>
 
-    <StatGroup tag="section" label={t("usage.kpis.aria")}>
+    <StatGroup tag="section" id="kpis" label={t("usage.kpis.aria")}>
       <StatTile id="k-cost" label={t("usage.kpis.cost")} value="—" sub="—" />
       <StatTile id="k-tokens" label={t("usage.kpis.tokens")} value="—" sub="—" />
       <StatTile id="k-sessions" label={t("usage.kpis.sessions")} value="—" sub="—" />
@@ -183,6 +186,7 @@ import {
 
     <Panel icon="clock" title={t("usage.panels.recent_delegations")} flush>
       <Table id="t-dlg-recent" cols={delegationRecentColumns()} stack />
+      <div id="dlg-foot"></div>
     </Panel>
 
     <Panel icon="flag" title={t("usage.panels.stop_reasons")} pad="md">
@@ -211,30 +215,18 @@ import {
     .grid-span {
       grid-column: 1 / -1;
     }
-
-    .key {
-      font-family: var(--font-mono);
-      font-size: var(--t-xs);
-    }
-    .usage-page .list-table a {
-      color: var(--fg);
-      text-decoration: none;
-    }
-    .usage-page .list-table a:hover {
-      text-decoration: underline;
-    }
-    code {
-      font-family: var(--font-mono);
-      font-size: var(--t-xs);
-    }
   </style>
 
   <script>
-    import { api } from "../lib/api";
+    import { api, ApiError } from "../lib/api";
     import {
       $,
       badgeHTML,
+      bindCrosshair,
+      cellCodeHTML,
+      cellLinkHTML,
       chartBarsHTML,
+      dateInputsValid,
       downloadBlob,
       emptyRowHTML,
       emptyStateHTML,
@@ -242,24 +234,22 @@ import {
       factRows,
       makeToast,
       meterHTML,
-      bindCrosshair,
+      readDateInput,
       segmentedValue,
       setChartLegend,
       setMeter,
       setSegmentedValue,
       setStat,
       statTileHTML,
-      timeChart,
       tableRowHTML,
       tableSpan,
+      timeChart,
+      writeDateInput,
       type BadgeTone,
       type ProgressTone,
       type StatTone,
       type TableCell,
       type TableColumn,
-      dateInputsValid,
-      readDateInput,
-      writeDateInput,
     } from "../lib/ui";
     import { taskHref } from "../lib/links";
     import { costHTML, fmtCount, fmtDecimal, fmtPct, fmtUsdCompact } from "../lib/format";
@@ -282,7 +272,9 @@ import {
     import { fmtMs, isoLocal } from "../lib/time";
     import { buildCSV, type CSVSection } from "../lib/csv";
     import { locale, t } from "../i18n";
-    import { onPage, replaceURL } from "../lib/page";
+    import { loadState } from "../lib/load-state";
+    import { latest, onPage, replaceURL } from "../lib/page";
+    import { tableFoot } from "../lib/paged";
     import {
       DIM_TABLES,
       delegationAgentColumns,
@@ -351,7 +343,6 @@ import {
         cost_per_session: number;
         label?: string;
       };
-      // Older daemons send only cost_share_usd (an even split per session), not cost_usd.
       type ToolRow = {
         tool_name: string;
         tool_kind: string;
@@ -419,6 +410,7 @@ import {
       let lastDays: UsageDay[] = [];
       let unbindChart: () => void = () => undefined;
       type LoadedData = {
+        filter: Filter;
         byEng: DimensionRow[];
         byMod: DimensionRow[];
         byAg: DimensionRow[];
@@ -435,7 +427,6 @@ import {
 
       function currentFilter(): Filter {
         const f: Filter = {};
-        const get = (id: string) => ($(id) as HTMLInputElement)?.value || "";
         const from = readDateInput("f-from"),
           to = readDateInput("f-to");
         if (from) f.from = new Date(from).toISOString();
@@ -452,10 +443,10 @@ import {
         if (tier) f.service_tier = tier;
         return f;
       }
-      function qs(f: Filter): string {
+      function qs(f: Filter, extra: Record<string, number> = {}): string {
         const p = new URLSearchParams();
-        for (const [k, v] of Object.entries(f)) {
-          if (v) p.set(k, v as string);
+        for (const [k, v] of Object.entries({ ...f, ...extra })) {
+          if (v) p.set(k, String(v));
         }
         const s = p.toString();
         return s ? `?${s}` : "";
@@ -531,14 +522,12 @@ import {
       function namedKeyCell(id: string, name: string | undefined, href?: string): TableCell {
         if (!name) {
           return {
-            html: href
-              ? `<a class="key" href="${escapeHtml(href)}">${escapeHtml(id)}</a>`
-              : `<span class="key">${escapeHtml(id)}</span>`,
+            html: href ? cellLinkHTML({ text: id, href, mono: true }) : cellCodeHTML(id),
           };
         }
         return {
-          html: href ? `<a href="${escapeHtml(href)}">${escapeHtml(name)}</a>` : escapeHtml(name),
-          subHTML: `<span class="key">${escapeHtml(id)}</span>`,
+          html: href ? cellLinkHTML({ text: name, href }) : escapeHtml(name),
+          subHTML: cellCodeHTML(id),
         };
       }
 
@@ -549,7 +538,6 @@ import {
           fmtUsdCompact,
           eff.unpriced_sessions,
         );
-        // Pass count pre-formatted: plural rules read "1,234" as NaN, which selects "other".
         setStat($("k-cost"), {
           sub: t("usage.kpis.cost_sub", {
             count: eff.turns.toLocaleString(locale),
@@ -665,7 +653,7 @@ import {
                       r.label || names.get(r.key),
                       `/project/?id=${encodeURIComponent(r.key)}`,
                     )
-                  : { html: `<span class="key">${escapeHtml(r.key)}</span>` };
+                  : { html: cellCodeHTML(r.key) };
             const cells = DIM_TABLES[tableId].metrics.map((c): TableCell => {
               switch (c) {
                 case "sessions":
@@ -704,7 +692,7 @@ import {
           tbl,
           cols,
           rows.map((r) => [
-            { html: `<span class="key">${escapeHtml(r.tool_name)}</span>` },
+            { html: cellCodeHTML(r.tool_name) },
             {
               html: badgeHTML(r.tool_kind || "—", TOOL_KIND_TONE[r.tool_kind] ?? "neutral", {
                 size: "sm",
@@ -733,7 +721,7 @@ import {
           tbl,
           cols,
           rows.map((r) => [
-            { html: `<span class="key">${escapeHtml(r.skill)}</span>` },
+            { html: cellCodeHTML(r.skill) },
             r.invocations.toLocaleString(locale),
             r.tasks.toLocaleString(locale),
             r.result_tokens === undefined ? "—" : fmtCount(r.result_tokens),
@@ -779,13 +767,7 @@ import {
           delegationAgentCells,
           t("usage.empty.delegations"),
         );
-        renderRows(
-          "t-dlg-recent",
-          delegationRecentColumns(),
-          dlg?.recent,
-          delegationRowCells,
-          t("usage.empty.delegations"),
-        );
+        renderDelegations(dlg);
         renderRows(
           "t-optimizer",
           optimizerColumns(),
@@ -794,6 +776,47 @@ import {
           t("usage.empty.no_data"),
         );
       }
+      const DELEGATIONS_STEP = 25;
+      const DELEGATIONS_MAX = 200;
+      let delegationsShown = DELEGATIONS_STEP;
+
+      function renderDelegations(dlg: DelegationsReport | null) {
+        renderRows(
+          "t-dlg-recent",
+          delegationRecentColumns(),
+          dlg?.recent,
+          delegationRowCells,
+          t("usage.empty.delegations"),
+        );
+        drawDelegationsFoot();
+      }
+
+      const drawDelegationsFoot = tableFoot($("dlg-foot"), {
+        state: () => {
+          const dlg = lastData?.delegations;
+          const shown = dlg?.recent?.length ?? 0;
+          const total = dlg?.summary?.count ?? 0;
+          return {
+            step: DELEGATIONS_STEP,
+            left: Math.max(0, Math.min(total, DELEGATIONS_MAX) - shown),
+            cut: shown >= DELEGATIONS_MAX && total > shown ? shown : undefined,
+          };
+        },
+        more: async () => {
+          const data = lastData;
+          if (!data) return;
+          const limit = Math.min(delegationsShown + DELEGATIONS_STEP, DELEGATIONS_MAX);
+          const next = await api.get<DelegationsReport>(
+            `/usage/delegations${qs(data.filter, { limit })}`,
+            { signal },
+          );
+          if (data !== lastData) return;
+          delegationsShown = limit;
+          data.delegations = next;
+          renderDelegations(next);
+        },
+      });
+
       function renderTopTasks(rows: TaskRow[]) {
         const tbl = $("t-tasks") as HTMLTableElement;
         const cols = topTaskColumns();
@@ -995,12 +1018,9 @@ import {
           toast(t("usage.toasts.nothing_to_export"), "info");
           return;
         }
-        if (!dateInputsValid(["f-from", "f-to"], { focus: true })) return;
-        const datePart = (id: string) => {
-          const v = readDateInput(id);
-          return v ? v.slice(0, 10) : "all";
-        };
-        const filename = `usage-${datePart("f-from")}-${datePart("f-to")}.csv`;
+        const { from, to } = lastData.filter;
+        const datePart = (v?: string) => (v ? isoLocal(new Date(v)).slice(0, 10) : "all");
+        const filename = `usage-${datePart(from)}-${datePart(to)}.csv`;
         downloadBlob(
           new Blob([buildCSV(csvSections(lastData))], { type: "text/csv;charset=utf-8" }),
           filename,
@@ -1014,6 +1034,12 @@ import {
         project_id?: string;
         service_tier?: string;
       };
+      function pickOption(sel: HTMLSelectElement, value: string, label = value) {
+        if (value && !Array.from(sel.options).some((o) => o.value === value))
+          sel.add(new Option(label, value));
+        sel.value = value;
+      }
+
       async function refreshFilterOptions() {
         try {
           const [sessions, projects] = await Promise.all([
@@ -1035,7 +1061,7 @@ import {
                     `<option value="${escapeHtml(v)}" title="${escapeHtml(v)}">${escapeHtml(shown(v))}</option>`,
                 )
                 .join("");
-            if (current) sel.value = current;
+            pickOption(sel, current, shown(current));
           };
           const eng = new Set<string>(),
             mod = new Set<string>(),
@@ -1101,16 +1127,27 @@ import {
         $("plan-strip").hidden = false;
       }
 
+      const nextRead = latest(signal);
+      const readState = loadState($("kpis"), {
+        title: () => (lastData ? t("usage.errors.stale") : t("usage.errors.load")),
+        retry: () => void refresh(),
+      });
+
       async function refresh() {
-        // An invalid date must not read as empty: that would drop the filter from the URL and load
-        // the whole period.
         if (!dateInputsValid(["f-from", "f-to"])) return;
         const f = currentFilter();
         syncURL(f);
         const q = qs(f);
+        const turn = nextRead();
+        const read = <T,>(path: string, extra?: Record<string, number>) =>
+          api.get<T>(`/usage/${path}${qs(f, extra)}`, { signal: turn.signal });
+        if (qs(lastData?.filter ?? {}) !== q) delegationsShown = DELEGATIONS_STEP;
         try {
-          // Older daemons answer 404 on these endpoints; the page renders without them.
-          const optional = <T,>(p: Promise<T>) => p.catch((): T | null => null);
+          const optional = <T,>(p: Promise<T>) =>
+            p.catch((e: unknown): T | null => {
+              if (e instanceof ApiError && e.status === 404) return null;
+              throw e;
+            });
           const [
             series,
             eff,
@@ -1126,20 +1163,22 @@ import {
             delegations,
             byLevel,
           ] = await Promise.all([
-            api.get<{ points: TimePoint[] }>(`/usage/timeseries${q}`),
-            api.get<Efficiency>(`/usage/efficiency${q}`),
-            api.get<BurnRate>(`/usage/burn-rate${q}`),
-            api.get<DimensionRow[]>(`/usage/by-engine${q}`),
-            api.get<DimensionRow[]>(`/usage/by-model${q}`),
-            api.get<DimensionRow[]>(`/usage/by-agent-type${q}`),
-            api.get<DimensionRow[]>(`/usage/by-project${q}`),
-            api.get<ToolRow[]>(`/usage/by-tool${q}`),
-            api.get<SkillRow[]>(`/usage/by-skill${q}`),
-            api.get<TaskRow[]>(`/usage/top-tasks${q}${q ? "&" : "?"}limit=20`),
-            optional(api.get<MCPServerRow[]>(`/usage/by-mcp-server${q}`)),
-            optional(api.get<DelegationsReport>(`/usage/delegations${q}`)),
-            optional(api.get<OptimizerLevelRow[]>(`/usage/token-optimizer${q}`)),
+            read<{ points: TimePoint[] }>("timeseries"),
+            read<Efficiency>("efficiency"),
+            read<BurnRate>("burn-rate"),
+            read<DimensionRow[]>("by-engine"),
+            read<DimensionRow[]>("by-model"),
+            read<DimensionRow[]>("by-agent-type"),
+            read<DimensionRow[]>("by-project"),
+            read<ToolRow[]>("by-tool"),
+            read<SkillRow[]>("by-skill"),
+            read<TaskRow[]>("top-tasks", { limit: 20 }),
+            optional(read<MCPServerRow[]>("by-mcp-server")),
+            optional(read<DelegationsReport>("delegations", { limit: delegationsShown })),
+            optional(read<OptimizerLevelRow[]>("token-optimizer")),
           ]);
+          if (turn.stale()) return;
+          readState.ok();
           lastDays = usageDays(series.points || [], f);
           renderChart();
           renderKPIs(eff, burn);
@@ -1151,8 +1190,8 @@ import {
           renderToolTable(byTool);
           renderSkillTable(bySkill);
           renderTopTasks(top);
-          renderOptimizer(byMcp, delegations, byLevel);
           lastData = {
+            filter: f,
             byEng,
             byMod,
             byAg,
@@ -1164,11 +1203,9 @@ import {
             delegations,
             byLevel: byLevel ?? [],
           };
+          renderOptimizer(byMcp, delegations, byLevel);
         } catch (e) {
-          toast(
-            t("usage.toasts.load_failed", { error: e instanceof Error ? e.message : String(e) }),
-            "err",
-          );
+          if (!turn.stale()) readState.failed(e);
         }
       }
 
@@ -1176,7 +1213,7 @@ import {
         const url = new URL(window.location.href);
         const setIf = (key: string, id: string) => {
           const v = url.searchParams.get(key);
-          if (v) ($(id) as HTMLInputElement).value = v;
+          if (v) pickOption($(id) as HTMLSelectElement, v);
         };
         const from = url.searchParams.get("from"),
           to = url.searchParams.get("to");

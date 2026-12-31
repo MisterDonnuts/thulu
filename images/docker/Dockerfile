@@ -1,4 +1,3 @@
-# Slim base has no python3 or build toolchain; runtime snippets must not depend on them.
 FROM node:22-trixie-slim@sha256:68c76cfad89921b927eae28ba21407475e29d0ce450afcdbe70c1532db042b64
 
 RUN echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
@@ -34,8 +33,6 @@ RUN set -eux; \
 ARG NPM_CONFIG_FETCH_RETRIES=5
 ARG NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=120000
 
-# Node 22's bundled npm vendors a `tar` with a CRITICAL advisory, and npm stays on
-# PATH for agents.
 ARG NPM_VERSION=11.20.0
 RUN npm install -g "npm@${NPM_VERSION}" \
     && npm cache clean --force \

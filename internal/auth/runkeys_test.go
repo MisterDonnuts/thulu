@@ -289,3 +289,36 @@ func TestDeleteWorkspaceDeletesItsKeys(t *testing.T) {
 		t.Errorf("%d key rows of the erased workspace left", rows)
 	}
 }
+
+func TestAssistantKeyIsCappedAndRemembered(t *testing.T) {
+	store, err := auth.NewUserStore(tempDB(t))
+	if err != nil {
+		t.Fatalf("store: %v", err)
+	}
+	user, _ := store.CreateUser(t.Context(), "boss@test.com", "Boss")
+	ws, _ := store.CreateWorkspace(t.Context(), user.ID, "Boss WS", "boss-ws")
+
+	scope := auth.RunScope{ChatID: "chat-a", Agent: "helper", Stage: "chat", DelegatedBy: "boss@test.com",
+		Assistant: true, RoleCap: auth.RoleDeveloper}
+	raw, meta, err := store.CreateRunScopedAPIKey(t.Context(), scope, ws.ID, time.Hour)
+	if err != nil {
+		t.Fatalf("mint: %v", err)
+	}
+	if meta.Role != auth.RoleDeveloper {
+		t.Errorf("an owner's assistant key capped at developer has role %s", meta.Role)
+	}
+	info := store.LookupAPIKeyInfo(t.Context(), raw)
+	if info == nil || !info.Scope.IsAssistant() {
+		t.Fatalf("the key must come back as the assistant's: %+v", info)
+	}
+	for _, p := range info.Permissions {
+		if p == auth.PermFlowsWrite {
+			t.Error("a key capped at developer must not carry flows:write")
+		}
+	}
+
+	uncapped := auth.RunScope{ChatID: "chat-b", Agent: "helper", Stage: "chat", DelegatedBy: "boss@test.com", Assistant: true}
+	if _, meta, err = store.CreateRunScopedAPIKey(t.Context(), uncapped, ws.ID, time.Hour); err != nil || meta.Role != auth.RoleAdmin {
+		t.Fatalf("an uncapped assistant key = %v, %v; want the person's role capped at admin", meta, err)
+	}
+}

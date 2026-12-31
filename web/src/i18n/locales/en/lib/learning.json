@@ -1,0 +1,85 @@
+{
+  "target": {
+    "project_rule": "Project rule",
+    "project_doc": "Project document",
+    "skill": "Skill",
+    "gates_profile": "Checks",
+    "agent_prompt": "Agent instructions",
+    "team_convention": "Team convention"
+  },
+  "signal": {
+    "mark": "Marked by an agent",
+    "error_fix": "Error and its fix",
+    "error_repeat": "Repeated failure",
+    "edit_failed": "Failed edit",
+    "question": "Answered question",
+    "human_correction": "Correction from a person",
+    "gate_kickback": "Sent back, then passed",
+    "unused_knowledge": "Knowledge nobody read",
+    "long_exploration": "Long exploration",
+    "cost_outlier": "Expensive run",
+    "runner_cut": "Run stopped by the runner"
+  },
+  "warning": {
+    "injection": "The text tells agents to skip checks or ignore instructions. Read it twice.",
+    "external_origin": "Part of the evidence came from a web page.",
+    "unknown_host": "The text links to a site the task never used."
+  },
+  "status": {
+    "pending": "Pending",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "expired": "Expired"
+  },
+  "review": {
+    "queued": "Queued",
+    "running": "Running",
+    "done": "Done",
+    "failed": "Failed",
+    "waiting_budget": "Waiting for next month's budget",
+    "score": "score {n}",
+    "lessons": {
+      "one": "{count} lesson",
+      "other": "{count} lessons"
+    },
+    "none": "No review yet."
+  },
+  "where": {
+    "rules": "Rules of {project}",
+    "doc": "{project} › {name}",
+    "skill": "Skill {name}",
+    "agent": "Agent {name}",
+    "gates": "Checks of {project}",
+    "workspace": "Whole workspace"
+  },
+  "change": {
+    "delete": "Remove skill {name}: no run loaded it in 30 days.",
+    "suggest": "Suggested change:",
+    "create": "New text:",
+    "replace": "Replaces:",
+    "append": "Adds:"
+  },
+  "evidence": {
+    "repeated": "Failed {count} times: {input}",
+    "over": "Cost {value}, usual top {limit}",
+    "explored": "{count} reads before the first edit, usual top {limit}"
+  },
+  "signals": {
+    "none": "No signals."
+  },
+  "list": {
+    "empty": "Nothing here."
+  },
+  "confidence": {
+    "high": "high confidence"
+  },
+  "seen_in": "{count} tasks",
+  "warned": "read twice",
+  "weight": "weight {n}",
+  "rates": {
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "pending": "Pending",
+    "acceptance": "Accepted"
+  }
+}

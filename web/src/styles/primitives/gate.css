@@ -1,0 +1,30 @@
+.gate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+.gate-card {
+  position: relative;
+  width: var(--gate-w);
+  max-width: 92vw;
+  padding: var(--s-8);
+  background: var(--surface-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-modal);
+}
+.gate-brand {
+  margin-bottom: var(--s-7);
+}
+.gate-tentacle {
+  position: absolute;
+  z-index: -1;
+  right: var(--s-7);
+  bottom: 100%;
+  width: auto;
+  height: 64px;
+  margin-bottom: -12px;
+  fill: var(--brand-iris);
+  pointer-events: none;
+}

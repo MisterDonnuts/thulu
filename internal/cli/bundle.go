@@ -147,7 +147,6 @@ func ExportBundle(ctx context.Context, outPath, workspace, dataDir string) error
 	return nil
 }
 
-// "-" reads the bundle from stdin: ImportInDaemon on the host binary sends it that way.
 func ImportBundle(ctx context.Context, inPath, dataDir string, opts ImportOptions) error {
 	if inPath == "" {
 		return apperr.Invalid("cli.errors.usage_import")
@@ -211,8 +210,6 @@ func ImportBundle(ctx context.Context, inPath, dataDir string, opts ImportOption
 	return nil
 }
 
-// A dev-mode bundle carries the fallback seed board's id; adopt that board into the target first or
-// the import collides with a board no workspace owns.
 func importInto(
 	ctx context.Context, bs *bundleStores, bundle *exportbundle.Bundle, attachments map[string][]byte, named string,
 ) (string, []workspaceRow, exportbundle.Stats, error) {

@@ -16,12 +16,8 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// The dispatcher records the start event only after the launch answers; a container younger than
-// this is not an orphan yet.
 const orphanGrace = 2 * time.Minute
 
-// The current run's container counts as accounted for even without a start event: current_instance
-// is written first and a failed RecordEvent is only logged. A database error answers false.
 func (s *Server) orphanAgent(ctx context.Context, c *infra.Container, now time.Time) bool {
 	if c.Kind != infra.KindAgent || !c.IsRunning() || c.Instance == "" || s.taskStore == nil {
 		return false
@@ -81,8 +77,6 @@ func (s *Server) orphanAgentsOf(ctx context.Context, taskID string) []task.Orpha
 	return out
 }
 
-// Removed, not stopped: the dispatcher's reconcile replays a stopped task-run container as a
-// finished run.
 func (s *Server) removeOrphanContainer(ctx context.Context, c *infra.Container) error {
 	if s.removeContainerHook != nil {
 		return s.removeContainerHook(ctx, c)
@@ -96,8 +90,6 @@ func (s *Server) removeOrphanContainer(ctx context.Context, c *infra.Container) 
 	return errNoContainerRuntime
 }
 
-// Detached from the request so a closed tab doesn't abort a Docker removal halfway; bounded to a
-// minute.
 func removalContext(req context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(req), time.Minute)
 }
@@ -107,8 +99,6 @@ type dockerRemover interface {
 	ContainerInspect(ctx context.Context, id string) (types.ContainerJSON, error)
 }
 
-// Docker can return an error from a force removal it still completes (kill racing the exit event,
-// removal already under way), so check the state before failing.
 func removeDockerContainer(ctx context.Context, d dockerRemover, id string) error {
 	err := d.ContainerRemove(ctx, id, container.RemoveOptions{Force: true})
 	if err == nil || errdefs.IsNotFound(err) {

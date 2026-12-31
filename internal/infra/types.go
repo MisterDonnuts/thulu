@@ -21,8 +21,6 @@ type Problem struct {
 	Err     error  `json:"-"`
 }
 
-// In a container, CPU, memory and load are the host's (the kernel does not namespace /proc/stat or
-// /proc/meminfo), but network and mounts are the container's own.
 type Host struct {
 	Hostname       string    `json:"hostname"`
 	OS             string    `json:"os"`
@@ -108,7 +106,6 @@ type DockerInfo struct {
 	Volumes        []VolumeSize `json:"volumes"`
 }
 
-// Size is -1 when Docker did not compute it.
 type VolumeSize struct {
 	Name string `json:"name"`
 	Size int64  `json:"size"`
@@ -198,15 +195,14 @@ type Container struct {
 	WorkspaceID   string    `json:"workspace_id"`
 	WorkspaceName string    `json:"workspace_name"`
 	TaskID        string    `json:"task_id"`
-	TaskTitle     string    `json:"task_title,omitempty"`   // Set by the API only on containers in the reader's own workspace.
-	ProjectName   string    `json:"project_name,omitempty"` // Set by the API only on the reader's own prewarm sandboxes.
+	TaskTitle     string    `json:"task_title,omitempty"`
+	ProjectName   string    `json:"project_name,omitempty"`
 	Agent         string    `json:"agent"`
 	Stage         string    `json:"stage"`
 	Service       string    `json:"service"`
 	StartedAt     time.Time `json:"started_at,omitzero"`
 	Instance      string    `json:"instance,omitempty"`
-	// Set by the API (orphan_agents.go), never by the collector.
-	Orphan bool `json:"orphan,omitempty"`
+	Orphan        bool      `json:"orphan,omitempty"`
 
 	CPUCores float64 `json:"cpu_cores"`
 	HasUsage bool    `json:"has_usage"`
@@ -267,14 +263,12 @@ type Admission struct {
 	Room    int  `json:"room"`
 }
 
-// Cap 0 is unlimited.
 type Gate struct {
 	Cap      int `json:"cap"`
 	Inflight int `json:"inflight"`
 	Waiting  int `json:"waiting"`
 }
 
-// Cap 0 is unlimited.
 type Limit struct {
 	Key   string `json:"key"`
 	Cap   int    `json:"cap"`

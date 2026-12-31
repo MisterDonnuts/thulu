@@ -168,6 +168,7 @@ func (s *Server) handleCancelChatTurn(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.holdRecordingBrowser(r.Context(), c.ID)
 	writeJSON(w, http.StatusOK, map[string]bool{"canceled": s.chatSvc.CancelTurn(c.ID)})
 }
 

@@ -1,0 +1,14 @@
+{
+  "audit": {
+    "deleted": "Borró {path} del conocimiento de un proyecto",
+    "restored": "Restauró {path} en el conocimiento de un proyecto",
+    "updated": "Cambió {path} en el conocimiento de un proyecto"
+  },
+  "errors": {
+    "no_store": "el conocimiento del proyecto necesita el almacén de contenido, que este daemon no abrió"
+  },
+  "log": {
+    "delete_failed": "borrar el conocimiento del proyecto borrado {project}",
+    "doc_skill": "convertir el documento del proyecto {doc} en skill para la corrida"
+  }
+}

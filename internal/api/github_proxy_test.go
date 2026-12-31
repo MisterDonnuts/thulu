@@ -105,7 +105,6 @@ type ghProxyRig struct {
 	tokens *sourcedTokens
 }
 
-// Not parallel: the fake GitHub is reached through OCTOPUS_GITHUB_API_URL.
 func newGhProxyRig(t *testing.T, name string) *ghProxyRig {
 	t.Helper()
 	gh := newFakeGithub(t)

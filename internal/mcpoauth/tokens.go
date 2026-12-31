@@ -28,9 +28,6 @@ func (s *Service) Renew(ctx context.Context, workspaceID, id, serverURL, rejecte
 	return s.renew(ctx, workspaceID, id, serverURL, rejected)
 }
 
-// One refresh per credential (singleflight). Detached from the caller's context so a hang-up
-// neither fails the waiters
-// nor loses a rotated refresh token half-way.
 func (s *Service) renew(ctx context.Context, workspaceID, id, serverURL, stale string) (string, error) {
 	ch := s.refreshes.DoChan(workspaceID+"/"+id, func() (any, error) {
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), callTimeout)
@@ -52,7 +49,6 @@ func (s *Service) renew(ctx context.Context, workspaceID, id, serverURL, stale s
 	}
 }
 
-// Reload first: another flight or a reconnect may already have replaced the token.
 func (s *Service) refresh(ctx context.Context, workspaceID, id, serverURL, stale string) (string, error) {
 	conn, err := s.load(ctx, workspaceID, id, serverURL)
 	if err != nil {
@@ -82,7 +78,6 @@ func (s *Service) refresh(ctx context.Context, workspaceID, id, serverURL, stale
 		return "", err
 	}
 	if err := s.creds.SetPayload(ctx, workspaceID, id, conn.Payload(), conn.Introspection()); err != nil {
-		// The server already rotated the refresh token; losing the new one strands the connection.
 		return "", apperr.Wrap(err, "mcpoauth.errors.save_tokens")
 	}
 	return conn.AccessToken, nil

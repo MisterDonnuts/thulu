@@ -15,7 +15,8 @@
     "saved": "Telemetry address saved",
     "cleared": "Telemetry address cleared",
     "save_failed": "Couldn't save the address",
-    "label": "Address"
+    "label": "Address",
+    "load_failed": "Could not read the saved address."
   },
   "keys": {
     "title": "API key",

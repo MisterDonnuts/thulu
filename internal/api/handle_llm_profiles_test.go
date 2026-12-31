@@ -369,6 +369,34 @@ func TestLLMProfile_OpenCodeProviders(t *testing.T) {
 	}
 }
 
+func TestLLMProfile_LoopbackBehindGateway(t *testing.T) {
+	srv, h := newIntegrationServer(t)
+	body := func(name, base string) map[string]any {
+		return map[string]any{"name": name, "engine": "claude-code", "base_url": base, "key": "any-key"}
+	}
+	code, before, raw := createProfile(t, h, body("before", "http://127.0.0.1:4000"))
+	if code != http.StatusCreated {
+		t.Fatalf("gateway off: %d %s", code, raw)
+	}
+	srv.Dispatcher().WithLLMGateway("")
+	for i, base := range []string{"http://127.0.0.1:4000", "http://localhost:4000", "https://[::1]:4000"} {
+		if code, _, raw := createProfile(t, h, body("p"+string(rune('a'+i)), base)); code != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", base, code, raw)
+		}
+	}
+	path := "/llm-profiles/" + before["id"].(string)
+	if w := patchJSONAuth(t, h, path, "", map[string]any{"name": "renamed"}); w.Code != http.StatusOK {
+		t.Errorf("rename keeps a stored loopback address: %d %s", w.Code, w.Body)
+	}
+	if w := patchJSONAuth(t, h, path, "", map[string]any{"base_url": "http://127.0.0.1:5000"}); w.Code != http.StatusBadRequest {
+		t.Errorf("move to loopback: %d %s", w.Code, w.Body)
+	}
+	t.Setenv("OCTOPUS_LLM_ALLOW_HTTP_HOSTS", "localhost")
+	if code, _, raw := createProfile(t, h, body("listed", "http://localhost:4000")); code != http.StatusCreated {
+		t.Errorf("listed host: %d %s", code, raw)
+	}
+}
+
 func TestLLMProfile_BaseURLHTTPAllowlist(t *testing.T) {
 	_, h := newIntegrationServer(t)
 	t.Setenv("OCTOPUS_LLM_ALLOW_HTTP_HOSTS", "*.svc.cluster.local, proxy.internal")
@@ -399,7 +427,7 @@ func TestLLMProfile_Bedrock(t *testing.T) {
 	_, h := newIntegrationServer(t)
 	code, out, raw := createProfile(t, h, map[string]any{
 		"name": "bedrock", "engine": "claude-code", "provider": "bedrock", "region": "eu-west-1",
-		"aws_access_key_id": "AKIAEXAMPLE1234", "aws_secret_access_key": "wJalrXUtnFEMI/SECRET",
+		"aws_access_key_id": "AKIAEXAMPLE1234", "aws_secret_access_key": "aws-example-SECRET",
 		"small_fast_model": "eu.anthropic.claude-haiku-4-5",
 	})
 	if code != http.StatusCreated {

@@ -1,0 +1,9 @@
+name: orchestration
+description: How the workspace assistant takes an idea from a chat to a finished result through boards, agents and tasks. Read it when a person brings an idea or a project, when a goal stops moving, and before closing one.
+descriptions:
+  es: Cómo el asistente del workspace lleva una idea desde el chat hasta el resultado terminado con tableros, agentes y tareas. Leela cuando una persona trae una idea o un proyecto, cuando una idea deja de avanzar y antes de cerrarla.
+type: knowledge
+enforcement: on_demand
+version: 1
+tags: [assistant, chat]
+requires: []

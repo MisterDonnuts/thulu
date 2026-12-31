@@ -27,7 +27,6 @@ const (
 var showChangesMigration = migrate.Migration{ID: 35, SQL: `ALTER TABLE projects
 	ADD COLUMN IF NOT EXISTS show_changes TEXT NOT NULL DEFAULT ''`}
 
-// One row per upload. task_id is the root task: a subtask works on its root's branch.
 var diffSnapshotMigration = migrate.Migration{ID: 36, SQL: `
 	CREATE TABLE IF NOT EXISTS task_diff_snapshots (
 		id           TEXT PRIMARY KEY,
@@ -432,7 +431,6 @@ func (s *Store) PruneDiffSnapshots(ctx context.Context, cutoff time.Time) (int64
 	q := `DELETE FROM task_diff_snapshots
 		 WHERE created_at < ?
 		    OR NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = task_diff_snapshots.project_id)`
-	// The task store migrates after this one; a database without its table has no tasks to miss.
 	var hasTasks bool
 	if err := s.db.QueryRowContext(ctx, `SELECT to_regclass('tasks') IS NOT NULL`).Scan(&hasTasks); err != nil {
 		return 0, apperr.Wrap(err, "project.errors.snapshot_delete_failed")

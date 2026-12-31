@@ -8,8 +8,6 @@ import { chromiumMissing } from "./chromium.js";
 const skip = await chromiumMissing();
 
 const pages = {
-  // The empty icon keeps Chromium from asking for /favicon.ico after load: that request, landing
-  // inside a measure on a busy machine, would count as the page responding.
   "/": `<!doctype html><html lang="en"><title>Perf</title><link rel="icon" href="data:,">
 <body style="font:16px sans-serif;margin:0">
   <h1>Orders</h1>
@@ -18,6 +16,10 @@ const pages = {
   <button id="inert">Nothing</button>
   <button id="fetch" onclick="fetch('/api/slow').then(r => r.text()).then(t => { document.querySelector('#out').textContent = t })">Load</button>
   <button id="shift" onclick="setTimeout(() => { const d = document.createElement('div'); d.style.height = '300px'; document.body.prepend(d) }, 50)">Shift</button>
+  <button id="toast" onclick="setTimeout(() => { document.querySelector('#out').textContent = 'added'; const bar = document.querySelector('#bar'); const t0 = Date.now(); const tick = () => { bar.style.width = (100 - (Date.now() - t0) / 50) + '%'; if (Date.now() - t0 < 5000) requestAnimationFrame(tick); }; tick(); }, 200)">Toast</button>
+  <button id="hang" onclick="fetch('/api/hang?n=' + Math.random())">Hang</button>
+  <button id="listen" onclick="const a = new Audio(); a.preload = 'auto'; a.src = '/stream.mp3'; a.load(); document.querySelector('#out').textContent = 'listening'">Listen</button>
+  <div id="bar" style="height:4px;background:#333"></div>
   <p id="out"></p>
   <script>
     const ws = new WebSocket('ws://' + location.host + '/ws');
@@ -33,6 +35,13 @@ function serve() {
         return res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500"><rect width="900" height="500" fill="#4a7"/></svg>`);
       }
       if (req.url === "/api/slow") return setTimeout(() => res.end("loaded"), 400);
+      if (req.url === "/pixel.gif") return;
+      if (req.url.startsWith("/api/hang")) return;
+      if (req.url === "/stream.mp3") {
+        res.setHeader("content-type", "audio/mpeg");
+        res.write(Buffer.alloc(4096));
+        return;
+      }
       res.setHeader("content-type", "text/html");
       res.end(pages[req.url] ?? pages["/"]);
     });
@@ -88,6 +97,61 @@ test("a navigation reports TTFB, FCP and LCP, and a response time", { skip }, as
   await context.close();
 });
 
+test("a toast's countdown bar is an animation, not the page still answering", { skip }, async () => {
+  const { context, page, perf } = await open();
+  await page.goto(base);
+  const t0 = Date.now();
+  const { perf: toast } = await perf.measure(() => page.click("#toast"));
+  assert.ok(Date.now() - t0 < 3000, `held by the bar: ${Date.now() - t0} ms`);
+  assert.ok(toast.response_ms >= 190 && toast.response_ms < 1500, `response ${toast.response_ms}`);
+  assert.equal(toast.capped, undefined);
+  await context.close();
+});
+
+test("quiet waits for the page's own requests and not for a pixel that never answers", { skip }, async () => {
+  const { context, page, perf } = await open();
+  await page.goto(base);
+  await page.evaluate(() => { const i = new Image(); i.src = "/pixel.gif"; document.body.append(i); });
+  await page.click("#fetch");
+  const t0 = Date.now();
+  await perf.quiet(5000);
+  assert.equal(await page.textContent("#out"), "loaded", "it did not wait for the fetch");
+  assert.ok(Date.now() - t0 < 3000, `held by the pixel: ${Date.now() - t0} ms`);
+  await context.close();
+});
+
+test("a call that hangs holds a wait for STALL_MS once, and later calls to it not at all", { skip }, async () => {
+  const { context, page, perf } = await open();
+  await page.goto(base);
+  await perf.quiet(5000);
+  perf.takeStalled();
+  await page.click("#hang");
+  let t0 = Date.now();
+  await perf.quiet(8000);
+  const first = Date.now() - t0;
+  assert.ok(first >= mod.STALL_MS - 200 && first < mod.STALL_MS + 1500, `first wait ${first} ms`);
+  assert.deepEqual(perf.takeStalled(), [`${base}/api/hang`]);
+  t0 = Date.now();
+  const { perf: again } = await perf.measure(() => page.click("#hang"));
+  await perf.quiet(8000);
+  assert.ok(Date.now() - t0 < 1500, `the same address held it again: ${Date.now() - t0} ms`);
+  assert.equal(again.capped, undefined);
+  assert.equal(again.requests, 1, "still counted as a request the click made");
+  assert.deepEqual(perf.takeStalled(), [], "each address is told once");
+  await context.close();
+});
+
+test("audio streaming while it plays is not the page still answering", { skip }, async () => {
+  const { context, page, perf } = await open();
+  await page.goto(base);
+  const t0 = Date.now();
+  const { perf: m } = await perf.measure(() => page.click("#listen"));
+  await perf.quiet(8000);
+  assert.ok(Date.now() - t0 < 2500, `held by the stream: ${Date.now() - t0} ms`);
+  assert.equal(m.capped, undefined);
+  await context.close();
+});
+
 test("a button that answers after 300 ms has a response of at least 300 ms; an inert one is dead", { skip }, async () => {
   const { context, page, perf } = await open();
   await page.goto(base);
@@ -124,8 +188,6 @@ test("a layout shift shows in CLS, while the evidence overlays do not count as t
   }));
   assert.equal(overlay.perf.dead, true, "an overlay alone is not a response");
   assert.equal((await perf.snapshot()).cls, 0);
-  // A shift within 500 ms of an input is expected by CLS and does not count, so this one comes from
-  // a script, not a click.
   await perf.measure(() => page.evaluate(() => {
     const d = document.createElement("div");
     d.style.height = "300px";
@@ -135,8 +197,6 @@ test("a layout shift shows in CLS, while the evidence overlays do not count as t
   await context.close();
 });
 
-// Chromium applies the emulated latency before the document's navigation timing starts, so TTFB
-// does not show it; the navigation's response time and every subresource do.
 test("slow-4g slows the navigation and every request after it", { skip }, async () => {
   const fast = await open();
   await fast.page.goto(base);

@@ -15,9 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Nothing in the template comes from a prompt: source and target passed project.ValidateDeployWatch,
-// the repo comes from the project and board, type and stage from the task.
-
 const (
 	deployWatchDebounce   = 2 * time.Minute
 	deployWatchTimeout    = 5 * time.Minute
@@ -144,7 +141,6 @@ func everySchedule(d time.Duration) string {
 	return "@every " + strconv.Itoa(int(d/time.Minute)) + "m"
 }
 
-// Keeps a name from opening a template expression in a title or body.
 func templateSafe(s string) string {
 	return strings.NewReplacer("{", "(", "}", ")").Replace(s)
 }

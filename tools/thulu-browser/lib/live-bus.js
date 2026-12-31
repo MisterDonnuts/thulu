@@ -15,7 +15,6 @@ class LiveBus {
     }
   }
 
-  /** @param {(event: string, data: any) => void} fn @returns {() => void} */
   subscribe(fn) {
     this.#subs.add(fn);
     return () => this.#subs.delete(fn);
@@ -43,9 +42,6 @@ export function dropBus(sessionId) {
   buses.delete(sessionId);
 }
 
-/**
- * @returns {() => void} stop watching
- */
 export function watchKey(key, fn) {
   let set = keyWatchers.get(key);
   if (!set) {
@@ -78,7 +74,6 @@ export class FrameGate {
   #pending = null;
   #timer = null;
 
-  /** @param {number} fps @param {(frame: any) => void} send */
   constructor(fps, send) {
     this.#gap = 1000 / Math.max(0.1, fps);
     this.#send = send;

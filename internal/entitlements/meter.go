@@ -11,13 +11,11 @@ import (
 )
 
 type PodSample struct {
-	// Unique per pod incarnation (namespace, name and start), so a recreated pod starts its own count.
 	Key         string
 	WorkspaceID string
 	Sandbox     bool
-	// Zero while the pod is scheduling or pulling its image: that time is not billed.
-	StartedAt time.Time
-	EndedAt   time.Time
+	StartedAt   time.Time
+	EndedAt     time.Time
 }
 
 type PodSource interface {
@@ -34,7 +32,6 @@ type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
-// Meter is idempotent: calling it twice with the same samples counts nothing the second time.
 func (s *Store) Meter(ctx context.Context, samples []PodSample, now time.Time) error {
 	now = now.UTC()
 	terms := map[string]monthTerms{}
@@ -68,8 +65,6 @@ type monthTerms struct {
 	capCents      int
 }
 
-// An inactive workspace's terms are unknown (-1): a run still going after the subscription ended
-// must not overwrite the terms the month had while paid.
 func termsOf(ent Entitlement) monthTerms {
 	if ent.Plan == PlanInactive {
 		return monthTerms{includedHours: -1, capCents: -1}
@@ -159,8 +154,6 @@ func (s *Store) prunePodMeter(ctx context.Context, now time.Time) error {
 	return err
 }
 
-// Only the daemon that holds the singleton lease may run RunMeter, or two daemons would count the
-// same pods.
 func (s *Store) RunMeter(ctx context.Context, src PodSource, interval time.Duration, report ExtraHoursReporter) {
 	if interval <= 0 {
 		interval = DefaultMeterInterval

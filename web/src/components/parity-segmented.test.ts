@@ -38,6 +38,15 @@ describe("Segmented.astro and segmentedHTML()", () => {
       value: "1h",
       o: { size: "sm", label: "Range" },
     },
+    {
+      name: "an option with its count",
+      group: "range",
+      options: [
+        { value: "all", label: "All" },
+        { value: "since", label: "Since", count: 3, countTone: "warn" },
+      ],
+      value: "all",
+    },
     { name: "no option chosen", group: "range", options: RANGES },
     {
       name: "glyphs only",

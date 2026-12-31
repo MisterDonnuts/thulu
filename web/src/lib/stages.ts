@@ -1,5 +1,3 @@
-// Stage behavior belongs to the board: read flags by (board, stage), never by stage id alone.
-
 import type { RequiredApproval } from "./required-approvals";
 import { tagHTML, type TagOptions } from "./ui/tag";
 
@@ -26,7 +24,6 @@ export interface Stage {
   no_skip?: boolean;
   recheck?: boolean;
   brief_view?: string;
-  // Production lines a quick round sent back from here may change; 0 means the daemon default.
   return_max_lines?: number;
   release_resources?: boolean;
   merge_target?: boolean;
@@ -70,7 +67,6 @@ export function taskTypeOf(types: TaskType[], typeID: string | undefined): TaskT
   return typeID ? types.find((t) => t.id === typeID) : undefined;
 }
 
-// Untyped and unknown types walk the whole board, matching the backend's fallback.
 export function typeAllowsStage(
   types: TaskType[],
   typeID: string | undefined,

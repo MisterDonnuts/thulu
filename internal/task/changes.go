@@ -23,13 +23,11 @@ type ChangeBus = syncx.Bus[Change]
 
 func NewChangeBus() *ChangeBus { return syncx.NewBus[Change]() }
 
-// Must be set at boot, before the store is used concurrently; there is no lock.
 func (s *Store) WithChangeBus(b *ChangeBus) *Store {
 	s.changes = b
 	return s
 }
 
-// Call only after the write commits, or browsers refetch rows a rolled-back transaction never changed.
 func (s *Store) notify(kind ChangeKind, t *Task) {
 	if s.changes == nil || t == nil {
 		return

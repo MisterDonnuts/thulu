@@ -140,7 +140,6 @@ test("a tool that runs out of time is an error (exit 2), not a pass", async (t) 
 
 test("a secret on a new line blocks even without gitleaks; uncommitted files count", async (t) => {
   const repo = makeRepo({ "README.md": "x\n" }, t);
-  // Built at runtime so the repo's own secret scanners do not flag this test.
   const key = ["AKIA", "Z7QX", "M2PL", "K9WR", "T4VB"].join("");
   repo.write({ "deploy/env.sh": `export AWS_ACCESS_KEY_ID=${key}\n` });
   const r = await runGates(repo, t, { args: ["--only", "secrets"] });

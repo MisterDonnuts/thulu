@@ -1,5 +1,3 @@
-// Keep in sync with Facts.astro and styles/primitives/facts.css.
-
 import { attrsHTML, esc, type Attrs } from "./dom";
 
 export type FactsLayout = "columns" | "inline" | "grid" | "stacked";

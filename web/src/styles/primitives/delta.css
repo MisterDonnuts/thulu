@@ -1,0 +1,40 @@
+.delta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-2);
+  font-family: var(--font-mono);
+  font-size: var(--t-sm);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.delta-xs {
+  gap: var(--s-1);
+  font-size: var(--t-xs);
+}
+.delta-md {
+  gap: var(--s-3);
+  font-size: var(--t-base);
+}
+.delta-added {
+  color: var(--ok);
+}
+.delta-deleted {
+  color: var(--danger);
+}
+.delta-boxes {
+  display: inline-flex;
+  gap: calc(var(--s-1) / 2);
+}
+.delta-boxes > i {
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: calc(var(--r-sm) / 2);
+  background: var(--color-well-strong);
+}
+.delta-boxes > [data-box="added"] {
+  background: var(--ok);
+}
+.delta-boxes > [data-box="deleted"] {
+  background: var(--danger);
+}

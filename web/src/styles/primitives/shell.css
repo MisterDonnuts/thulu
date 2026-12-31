@@ -1,0 +1,109 @@
+:root {
+  --sb-w: 236px;
+  --sb-w-collapsed: 48px;
+  --sb-cur: var(--sb-w);
+  --drawer-push: 0px;
+}
+html[data-sidebar="closed"] {
+  --sb-cur: var(--sb-w-collapsed);
+}
+.shell {
+  padding-left: calc(var(--sb-cur) + var(--drawer-push));
+  transition: padding-left var(--dur-normal) var(--ease-out);
+}
+
+.shell-bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--header-h);
+  margin-left: calc(-1 * (var(--sb-cur) + var(--drawer-push)));
+  padding: var(--s-1) var(--s-4);
+  background: var(--color-surface-glass);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(14px) saturate(140%);
+  transition: margin-left var(--dur-normal) var(--ease-out);
+}
+
+.shell-rail {
+  position: fixed;
+  top: var(--header-h);
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  width: var(--sb-cur);
+  overflow: hidden;
+  background: var(--surface-1);
+  border-right: 1px solid var(--line);
+  transition:
+    width var(--dur-normal) var(--ease-out),
+    transform var(--dur-normal) var(--ease-out),
+    visibility var(--dur-normal);
+}
+.shell-part {
+  padding: var(--s-2);
+}
+.shell-part-ruled {
+  border-top: 1px solid var(--line);
+}
+.shell-rail .group-head {
+  flex: 1;
+  gap: var(--s-2);
+  padding-inline: var(--s-2);
+}
+.shell-rail .row {
+  position: relative;
+}
+
+.shell-folded {
+  display: none;
+}
+@media (min-width: 901px) {
+  html[data-sidebar="closed"] .shell-folded {
+    display: flex;
+    justify-content: center;
+  }
+  html[data-sidebar="closed"] .shell-open {
+    display: none !important;
+  }
+  html[data-sidebar="closed"] .shell-rail .row-main {
+    display: none;
+  }
+  html[data-sidebar="closed"] .shell-rail .row {
+    justify-content: center;
+  }
+  html[data-sidebar="closed"] .shell-rail .row-aside {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+}
+@media (max-width: 900px) {
+  .shell {
+    padding-left: 0;
+  }
+  .shell-bar {
+    margin-left: 0;
+  }
+  .shell-rail {
+    width: var(--sb-w);
+    box-shadow: var(--shadow-drawer-start);
+  }
+  html[data-sidebar="closed"] .shell-rail {
+    visibility: hidden;
+    transform: translateX(-100%);
+    box-shadow: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell,
+  .shell-bar,
+  .shell-rail {
+    transition: none;
+  }
+}

@@ -1,7 +1,8 @@
 {
   "log": {
-    "claude_installing": "Installing Claude Code {version} from the npm registry (first use; later runs reuse it)",
-    "claude_installed": "Claude Code {version} installed in {seconds} s",
+    "engine_installing": "Installing {engine} {version} from the npm registry (first use; later runs reuse it)",
+    "engine_installed": "{engine} {version} installed in {seconds} s",
+    "engine_version_fallback": "{engine} {version}, the version chosen in Settings → AI engines, could not be installed; running {pinned}, the one this image ships with",
     "docker_socket_joined": "Docker socket: node joined group {group} (gid {gid})",
     "docker_socket_denied": "could not grant node the docker socket's group (gid {gid})",
     "dns_not_ip": "ignoring fallback DNS entry '{entry}' (not an IP)",
@@ -80,6 +81,7 @@
     "agent_name_required": "AGENT_NAME env is required in kube mode",
     "empty_message": "empty message",
     "adapter_no_engine_run": "adapter {path} did not define engine_run",
+    "adapter_no_engine_answer": "engine {engine} cannot answer as an executor: its adapter defines no engine_answer",
     "engine_cli_missing": "engine {engine} selected but its CLI ({bin}) is not in this image — rebuild the agent images (make agent-images)",
     "claude_no_auth": "claude-code has no credentials. Set up an LLM profile for the workspace in Settings (or, on your own daemon, OCTOPUS_ALLOW_HOST_LLM_CREDENTIAL=1 and ./setup-auth.sh)",
     "vertex_write_failed": "could not write the Vertex service account to {file}",
@@ -96,8 +98,8 @@
     "bundle_contents": "contents: {files}",
     "identity_token_write_failed": "could not write the identity token to {file}",
     "claude_no_personal_login": "claude-code runs on a personal login, but its volume holds none. Connect your Claude account again in Settings → AI engines",
-    "claude_install_failed": "could not install Claude Code {version} from the npm registry. This agent image installs it on first use, so it needs to reach registry.npmjs.org (or the registry in NPM_CONFIG_REGISTRY). Without network access, build the agent image with --build-arg CLAUDE_CODE_INSTALL=build (see \"Claude Code in the agent images\" in docs/enterprise-setup.md)",
-    "claude_install_busy": "waited {seconds} s for another container to finish installing Claude Code {version} in {dir}; giving up"
+    "engine_install_failed": "could not install {engine} {version} from the npm registry. This agent image installs it on first use, so it needs to reach registry.npmjs.org (or the registry in NPM_CONFIG_REGISTRY). Without network access, build the agent image with --build-arg CLAUDE_CODE_INSTALL=build (see \"Claude Code in the agent images\" in docs/enterprise-setup.md)",
+    "engine_install_busy": "waited {seconds} s for another container to finish installing {engine} {version} in {dir}; giving up"
   },
   "labels": {
     "result_commit": "agent result ({instance})"

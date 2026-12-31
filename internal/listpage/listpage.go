@@ -1,4 +1,3 @@
-// Keyset, not OFFSET: lists order by timestamps that change, so offsets skip and repeat rows.
 package listpage
 
 import (
@@ -24,12 +23,18 @@ func (r Request) Clamp(ceiling int) Request {
 	return r
 }
 
+func (r Request) Size(def, ceiling int) int {
+	if r.Limit <= 0 {
+		return def
+	}
+	return min(r.Limit, ceiling)
+}
+
 type Key struct {
 	At time.Time
 	ID string
 }
 
-// Answer 400; silently restarting at page one would loop a paging client over the first page.
 var ErrBadCursor error = apperr.Invalid("listpage.errors.invalid_cursor")
 
 func Encode(k Key) string {
@@ -51,4 +56,11 @@ func Decode(token string) (Key, error) {
 		return Key{}, ErrBadCursor
 	}
 	return Key{At: time.Unix(0, n).UTC(), ID: id}, nil
+}
+
+func Cut[T any](rows []T, limit int, key func(*T) Key) (page []T, cursor string) {
+	if len(rows) <= limit {
+		return rows, ""
+	}
+	return rows[:limit], Encode(key(&rows[limit-1]))
 }

@@ -30,7 +30,6 @@ func (w WorktreeGit) remote() string {
 
 func (w WorktreeGit) urlRemote() bool { return strings.Contains(w.Remote, "://") }
 
-// Must run at the top of every public method: stored rows may predate input validation.
 func (w WorktreeGit) validate() error {
 	if err := ValidateBranchName(w.Branch); err != nil {
 		return err
@@ -79,9 +78,6 @@ func (w WorktreeGit) Commit(message string) (committed bool, err error) {
 
 var ErrNestedRepo error = apperr.Conflict("project.errors.nested_repo")
 
-// `git add -A` would record a nested repo as a gitlink, after which git reads its agent-written
-// .git config as a submodule.
-// ls-files --others lists such a repo as one "dir/" entry without descending into it.
 func (w WorktreeGit) refuseNestedRepos() error {
 	out, err := w.Exec.Output(w.Dir, "ls-files", "-z", "--others", "--exclude-standard")
 	if err != nil {
@@ -107,7 +103,6 @@ func (w WorktreeGit) Push(ghToken string) (PushResult, error) {
 	if err != nil {
 		return PushResult{}, err
 	}
-	// -u only works with a named remote; a URL remote rejects it.
 	pushArgs := []string{"push", "--no-verify"}
 	if !w.urlRemote() {
 		pushArgs = append(pushArgs, "-u")
@@ -122,8 +117,6 @@ func (w WorktreeGit) Push(ghToken string) (PushResult, error) {
 	return PushResult{Rebased: rebased}, nil
 }
 
-// No rebase here: the agent rebases in its own clone, the only place it can resolve conflicts.
-// Force-with-lease only when the branch lost what was last pushed.
 func (w WorktreeGit) Publish(ghToken string) (forced bool, err error) {
 	if err := w.validate(); err != nil {
 		return false, err
@@ -136,8 +129,6 @@ func (w WorktreeGit) Publish(ghToken string) (forced bool, err error) {
 	if !w.urlRemote() {
 		known := w.hasCommit(tracking)
 		if !known {
-			// The remote may already have this branch (pushed from elsewhere or
-			// from the pod); a fetch failure means it does not.
 			known = w.runAuth(ghToken, "fetch", "--no-recurse-submodules", "--", w.remote(),
 				"+refs/heads/"+w.Branch+":"+tracking) == nil && w.hasCommit(tracking)
 		}
@@ -190,7 +181,11 @@ func (w WorktreeGit) HasCommitsAhead() (bool, error) {
 	if w.urlRemote() {
 		return true, nil
 	}
-	n, err := w.revCount(w.DefaultBranch + ".." + w.Branch)
+	base := defaultCommit(w.Exec, w.Dir, w.DefaultBranch)
+	if base == "" {
+		return false, apperr.Precondition("project.errors.branch_not_found", "branch", w.DefaultBranch)
+	}
+	n, err := w.revCount(base + ".." + w.Branch)
 	if err != nil {
 		return false, apperr.Wrap(err, "project.errors.git_rev_list")
 	}
@@ -199,9 +194,6 @@ func (w WorktreeGit) HasCommitsAhead() (bool, error) {
 
 const workflowsDir = ".github/workflows/"
 
-// GitHub requires the token's workflows permission for pushed commits touching .github/workflows/.
-// With no remote-tracking refs there is no baseline, so it answers false instead of flagging all
-// history.
 func (w WorktreeGit) TouchesWorkflows() (bool, error) {
 	if err := w.validate(); err != nil {
 		return false, err
@@ -213,7 +205,6 @@ func (w WorktreeGit) TouchesWorkflows() (bool, error) {
 	if strings.TrimSpace(remotes) == "" {
 		return false, nil
 	}
-	// The first --not negates --remotes, the second restores the branch.
 	out, err := w.Exec.Output(w.Dir, "log", "--format=", "--name-only", "--not", "--remotes", "--not",
 		"--end-of-options", w.Branch, "--", workflowsDir)
 	if err != nil {
@@ -231,7 +222,11 @@ func (w WorktreeGit) revCount(rng string) (int, error) {
 }
 
 func (w WorktreeGit) fetchDefault(ghToken string) error {
-	if err := w.runAuth(ghToken, "fetch", "--no-recurse-submodules", "--", w.remote(), w.DefaultBranch); err != nil {
+	ref := w.DefaultBranch
+	if !w.urlRemote() {
+		ref = branchRefspec(ref)
+	}
+	if err := w.runAuth(ghToken, "fetch", "--no-recurse-submodules", "--", w.remote(), ref); err != nil {
 		return apperr.Wrap(err, "project.errors.git_fetch")
 	}
 	return nil

@@ -31,9 +31,6 @@ func (s *Server) handleSetCriteria(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// The section lives in the body, which the section handlers rewrite under the same lock.
-	s.sectionsMu.Lock()
-	defer s.sectionsMu.Unlock()
 	t, ok := s.taskRowForCaller(w, r, r.PathValue("id"))
 	if !ok {
 		return

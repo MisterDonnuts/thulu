@@ -29,7 +29,7 @@ export class SeenFiles {
           if (typeof v === "string") this.map.set(k, v);
       }
     } catch {
-      // Unreadable storage starts with nothing seen.
+      return;
     }
   }
 
@@ -47,7 +47,7 @@ export class SeenFiles {
     try {
       this.store?.setItem(seenKey(this.taskId), JSON.stringify(Object.fromEntries(this.map)));
     } catch {
-      // The mark holds for this visit even when the browser refuses to keep it.
+      return;
     }
   }
 

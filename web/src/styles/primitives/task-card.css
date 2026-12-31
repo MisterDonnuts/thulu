@@ -147,7 +147,6 @@
 .task-card-progress:empty {
   display: none;
 }
-/* Fixed width: a progress line that sizes to its content squeezes the bar to its minimum. */
 .task-card-progress .progress-line > .seg-progress {
   flex: none;
   width: calc(var(--s-8) + var(--s-3));
@@ -199,8 +198,6 @@
   font-family: var(--font-mono);
 }
 
-/* The 18px ::after gutter reserves room for the absolute menu button so it never covers the
-   title. */
 .task-card-title-row::after,
 .task-card-part::after {
   content: "";

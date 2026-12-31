@@ -1,15 +1,11 @@
 import { t } from "../i18n";
 import { agoLabel } from "./task-card";
 import {
-  badgeClasses,
   badgeHTML,
-  priorityTagHTML,
   progressBarHTML,
   type BadgeEdge,
   type BadgeTone,
   type DotTone,
-  type PriorityLevel,
-  type PriorityTagOptions,
   type ProgressBarOptions,
   type ProgressTone,
 } from "./ui";
@@ -36,6 +32,7 @@ export interface TestCaseRun {
   writes_data?: boolean;
   round?: number;
   vtt_attachment_id?: string;
+  evidence_run_id?: string;
   author: string;
   ran_at: string;
 }
@@ -59,6 +56,8 @@ export interface TestCase {
   priority: TestCasePriority;
   status: TestCaseStatus;
   covered: boolean;
+  library_case_id?: string;
+  reuse?: "" | "library" | "extend" | "new";
   position: number;
   created_by: string;
   updated_by: string;
@@ -129,11 +128,6 @@ export function statusLook(s: string): (typeof STATUS_LOOK)[TestCaseStatus] {
   return Object.hasOwn(STATUS_LOOK, s) ? STATUS_LOOK[s as TestCaseStatus] : STATUS_LOOK.pending;
 }
 
-export function statusPillClasses(s: string, cls?: string): string {
-  const { tone, edge } = statusLook(s);
-  return badgeClasses({ tone, edge, shape: "pill", cls });
-}
-
 export function statusPillHTML(s: TestCaseStatus): string {
   const { tone, edge } = statusLook(s);
   return badgeHTML(statusLabel(s), tone, { shape: "pill", edge });
@@ -141,26 +135,6 @@ export function statusPillHTML(s: TestCaseStatus): string {
 
 export function priorityLabel(p: TestCasePriority): string {
   return p in PRIORITY_LABELS ? PRIORITY_LABELS[p] : p;
-}
-
-const PRIORITY_LEVEL: Record<TestCasePriority, PriorityLevel> = {
-  critical: "urgent",
-  high: "high",
-  medium: "medium",
-  low: "low",
-};
-
-export interface CasePriorityTagOptions extends PriorityTagOptions {
-  label?: string;
-}
-
-export function casePriorityTagHTML(
-  p: TestCasePriority,
-  opts: CasePriorityTagOptions = {},
-): string {
-  const level = Object.hasOwn(PRIORITY_LEVEL, p) ? PRIORITY_LEVEL[p] : undefined;
-  const { label = priorityLabel(p), ...rest } = opts;
-  return level ? priorityTagHTML(label, level, rest) : "";
 }
 
 export interface TestCaseSummary {
@@ -192,8 +166,6 @@ export function caseProgressHTML(
   return progressBarHTML(segments, { ...opts, label });
 }
 
-// The board must ride along: /tasks/ otherwise opens the last-used board, and the drawer only
-// refreshes with the board it sits on.
 export function taskAnchor(taskId: string, boardId: string, key = ""): string {
   const board = boardId ? `?board=${encodeURIComponent(boardId)}` : "";
   return `/tasks/${board}#task-${taskId}${key ? `/${key}` : ""}`;

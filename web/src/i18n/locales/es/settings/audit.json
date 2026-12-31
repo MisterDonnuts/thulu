@@ -10,9 +10,7 @@
     "summary": "Resumen"
   },
   "empty": "No hay entradas de auditoría.",
-  "load_more": "Cargar más",
   "load_failed": "No se pudo cargar el registro de auditoría.",
-  "load_more_failed": "No se pudieron cargar más entradas.",
   "export": {
     "csv": "Exportar CSV",
     "csv_title": "Exportar el registro filtrado como CSV",

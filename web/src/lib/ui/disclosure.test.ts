@@ -32,6 +32,19 @@ describe("disclosureClasses", () => {
     );
   });
 
+  it("pads the body of a row only", () => {
+    expect(disclosureClasses({ variant: "row", inset: true })).toBe(
+      "disclosure disclosure-row disclosure-inset",
+    );
+    expect(() => disclosureClasses({ variant: "help", inset: true })).toThrow(/inset is for a row/);
+  });
+
+  it("writes a quiet note at the end of the summary", () => {
+    const el = parse(disclosureHTML({ variant: "row", summary: "Goal", meta: "3 <lines>" }));
+    expect(el.querySelector("summary > .disclosure-meta")?.textContent).toBe("3 <lines>");
+    expect(disclosureHTML({ summary: "Goal", meta: "" })).not.toContain("disclosure-meta");
+  });
+
   it("throws on a variant that does not exist", () => {
     expect(() => disclosureClasses({ variant: "json" as never })).toThrow(/no variant "json"/);
   });
@@ -77,6 +90,20 @@ describe("disclosureHTML", () => {
     expect(
       parse(disclosureHTML({ summary: "s", body: "t", bodyHTML: code })).querySelector("pre"),
     ).toBeNull();
+  });
+
+  it("writes a line that opens inside another box", () => {
+    const el = parse(
+      disclosureHTML({
+        variant: "line",
+        attrs: { "data-ask": "a1" },
+        summaryHTML: '<span class="disclosure-title">Delete</span>',
+        body: "DELETE /tasks/a1",
+      }),
+    );
+    expect(el.className).toBe("disclosure disclosure-line");
+    expect(el.dataset.ask).toBe("a1");
+    expect(el.open).toBe(false);
   });
 
   it("writes summaryHTML as is when there is no summary text, and prefers the text", () => {

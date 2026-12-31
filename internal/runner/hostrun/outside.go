@@ -26,8 +26,7 @@ var dockerTimeout = 2 * time.Second
 var dockerCmd = "docker"
 
 type outsideWatch struct {
-	job string
-	// tmpRoot resolved (/private/tmp on macOS).
+	job        string
 	tmp        string
 	before     map[string]bool
 	gitdirs    []string
@@ -95,9 +94,6 @@ func worktreeGitdir(wt string) string {
 	return realPath(gd)
 }
 
-// finish reports and removes what the run left outside its folder. cwds are the working
-// directories of the processes killRun stopped, by pid, and commands their command lines; with
-// survivors left nothing is removed, as something of the run may still be using it.
 func (w *outsideWatch) finish(ctx context.Context, cwds, commands map[int]string, survivors bool) []string {
 	if w == nil {
 		return nil
@@ -141,9 +137,6 @@ func (w *outsideWatch) removeRunsEntry(path, size string, pid int, gitdir string
 	return true
 }
 
-// newEntries lists the same-user entries of /tmp that were not there when the run started, but for
-// Claude Code's own folder (removeSession clears its part) and sockets and pipes, which are some
-// other program's and hold no data.
 func (w *outsideWatch) newEntries() []string {
 	claudeOwn := "claude-" + strconv.Itoa(os.Getuid())
 	var out []string
@@ -174,8 +167,6 @@ func (w *outsideWatch) reportLeft(left []string) []string {
 	return warnings
 }
 
-// removeOutside removes path and tells whether it is gone. RemoveAll removes a symlink, never what
-// it points at: a copy's node_modules links stay links.
 func removeOutside(path string) bool {
 	if err := os.RemoveAll(path); err != nil {
 		logx.Warn(err, "hostrun.log.remove_failed", "path", path)
@@ -201,15 +192,12 @@ func cwdIn(path string, cwds map[int]string) (int, bool) {
 
 const copyDepth = 3
 
-// copyOf returns the worktree admin folder a .git file under path points at when it is one of the
-// run's own worktrees. It never runs git there: `git worktree remove` or prune from a copy would
-// unregister the live worktree.
+// Never run git here: worktree remove or prune from a copy would unregister the live worktree.
 func (w *outsideWatch) copyOf(path string) string {
 	if len(w.gitdirs) == 0 {
 		return ""
 	}
 	found := ""
-	// The walk's error is only ever the SkipAll that ends it.
 	_ = filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error { //nolint:errcheck // see above
 		if err != nil {
 			return nil //nolint:nilerr // an unreadable folder is skipped, the rest is still looked at
@@ -257,9 +245,6 @@ func dockerContainers(ctx context.Context) ([]dockerContainer, bool) {
 	return list, true
 }
 
-// finishContainers removes the containers created while the run ran that are provably the run's
-// (containerOwners) and reports the others: they are the machine's Docker's, and a person may have
-// started one meanwhile. owned are the run's folders and the /tmp entries that were the run's.
 func (w *outsideWatch) finishContainers(ctx context.Context, owned []string) []string {
 	if w.containers == nil {
 		return nil
@@ -310,7 +295,6 @@ func containerOwners(ctx context.Context, list []dockerContainer, owned []string
 	}
 	cmd := exec.CommandContext(ctx, dockerCmd, args...)
 	cmd.WaitDelay = time.Second
-	// A container removed meanwhile makes inspect exit 1; what it printed holds for the rest.
 	b, _ := cmd.Output() //nolint:errcheck // see above
 	for line := range strings.SplitSeq(string(b), "\n") {
 		id, path := parseContainerOwner(line, owned)
@@ -352,8 +336,6 @@ func parseContainerOwner(line string, owned []string) (id, path string) {
 	return f[0], ""
 }
 
-// resolvedPath is p with its symlinks resolved as far as it exists: a bind mount's source may be a
-// folder the run already removed.
 func resolvedPath(p string) string {
 	p = filepath.Clean(p)
 	if r, err := filepath.EvalSymlinks(p); err == nil {

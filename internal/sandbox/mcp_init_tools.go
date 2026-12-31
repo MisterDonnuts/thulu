@@ -356,7 +356,6 @@ func (h *MCPHandler) toolInitScriptUpdate(ctx context.Context, sess *mcpSession,
 	if err != nil {
 		return initFailure(err)
 	}
-	// The author comes from the session's credential in ctx; nothing in args may name one.
 	saved, err := h.initScripts.SaveInitScript(ctx, sess.taskID, p.ID,
 		project.InitScriptInput{Script: args.Script, Manifest: args.Manifest, Note: args.Note})
 	if err != nil {

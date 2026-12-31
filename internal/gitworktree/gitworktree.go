@@ -11,8 +11,6 @@ import (
 
 var ErrNotLinkedWorktree error = apperr.New("gitworktree.errors.not_linked")
 
-// Resolved from commonDir's own worktrees/*/gitdir entries, never from the worktree's .git file,
-// which the agent can rewrite.
 func AdminDir(commonDir, worktreeDir string) (string, error) {
 	if fi, err := os.Lstat(commonDir); err != nil || !fi.IsDir() {
 		return "", apperr.New("gitworktree.errors.git_dir_not_directory", "dir", commonDir)
@@ -30,8 +28,6 @@ func AdminDir(commonDir, worktreeDir string) (string, error) {
 		want[filepath.Join(abs, ".git")] = true
 	}
 	for _, e := range entries {
-		// DirEntry types come from lstat, so symlinked entries are skipped; the result must be a
-		// real dir.
 		if !e.IsDir() {
 			continue
 		}
@@ -48,8 +44,6 @@ func AdminDir(commonDir, worktreeDir string) (string, error) {
 	return "", apperr.New("gitworktree.errors.not_registered", "worktree", worktreeDir, "common", commonDir)
 }
 
-// The agent can rewrite the .git pointer. Without the AdminDir cross-check it could aim the next
-// container's mount at any directory the daemon can read.
 func CommonDir(worktreeDir string) (string, error) {
 	pointer := filepath.Join(worktreeDir, ".git")
 	fi, err := os.Lstat(pointer)
@@ -73,8 +67,6 @@ func CommonDir(worktreeDir string) (string, error) {
 	if !ok || gitdir == "" {
 		return "", apperr.New("gitworktree.errors.pointer_empty", "pointer", pointer)
 	}
-	// A relative pointer (worktree.useRelativePaths) resolves against the worktree's location,
-	// which differs inside the container, so mounting the common dir would not fix it.
 	if !filepath.IsAbs(gitdir) {
 		return "", apperr.New("gitworktree.errors.pointer_relative", "pointer", pointer, "gitdir", gitdir)
 	}

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Fails hard on purpose: a run without its prompts and rules is a different agent.
 
 : "${OCTOPUS_ROOT:=/workspace}"
 
@@ -16,8 +15,6 @@ fi
 BUNDLE_TMP="$(mktemp -d)"
 BUNDLE_TGZ="$BUNDLE_TMP/bundle.tar.gz"
 
-# --retry-connrefused: a new pod is refused until its NetworkPolicy is programmed. No -f: the 4xx
-# body explains the failure. `|| true` because kube-agent-entrypoint.sh sources this under set -e.
 HTTP_CODE=$(curl -sSL --connect-timeout 3 --max-time 30 \
   --retry 4 --retry-delay 2 --retry-connrefused \
   -w '%{http_code}' -H "X-API-Key: ${BUNDLE_KEY}" \
@@ -40,7 +37,6 @@ if ! tar -xzf "$BUNDLE_TGZ" -C "$BUNDLE_TMP"; then
   exit 92
 fi
 
-# Mirrors prompt-init.sh: prompts/$STAGE.md, else prompts/main.md.
 if [ ! -f "$BUNDLE_TMP/prompts/${STAGE:-}.md" ] && [ ! -f "$BUNDLE_TMP/prompts/main.md" ]; then
   echo "FATAL: $(msg_en agent.errors.bundle_no_identity stage "${STAGE:-?}")" >&2
   echo "       $(msg_en agent.errors.bundle_contents files "$(find "$BUNDLE_TMP" -maxdepth 2 | tr '\n' ' ')")" >&2

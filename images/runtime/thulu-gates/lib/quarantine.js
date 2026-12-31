@@ -31,7 +31,6 @@ export function loadQuarantine(path) {
       state.added.push(full);
       return true;
     },
-    // Merges with what is on disk now, so two runs of the same repo do not erase each other's entries.
     save() {
       if (!state.added.length || state.error) return;
       let onDisk = [];

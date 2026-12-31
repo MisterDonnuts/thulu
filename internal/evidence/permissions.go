@@ -1,8 +1,5 @@
 package evidence
 
-// The API's refusals and the UI's disabled controls both come from these functions.
-
-// Must match auth.Role's values.
 const (
 	RoleViewer    = "viewer"
 	RoleDeveloper = "developer"
@@ -25,7 +22,6 @@ const (
 	ActionCreateProductionEnvironment = "create_production_environment"
 )
 
-// The UI translates these codes; renaming one breaks its text.
 const (
 	ReasonViewer             = "viewer"
 	ReasonProduction         = "production"
@@ -67,7 +63,6 @@ func isAdmin(role string) bool { return roleRank(role) >= roleRank(RoleAdmin) }
 
 func isWriter(role string) bool { return roleRank(role) >= roleRank(RoleDeveloper) }
 
-// The API must fill env.Sandbox first: a nil Sandbox lets a writer run it.
 func EnvPermissions(role string, env Environment) map[string]Permission {
 	out := make(map[string]Permission, 6)
 	if !isWriter(role) {
@@ -144,8 +139,6 @@ func WorkspacePermissions(role string) map[string]Permission {
 
 func CanSetProduction(role string) bool { return isAdmin(role) }
 
-// Deciding on a candidate, marking a case safe for production and deleting a collection take a
-// person's judgment: an API key cannot do them.
 const (
 	ActionDecide = "decide"
 	ReasonPerson = "person"

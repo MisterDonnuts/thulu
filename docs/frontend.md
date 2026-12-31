@@ -191,7 +191,7 @@ npm run build
 # output: web/dist/   (static HTML + JS + CSS)
 ```
 
-The Go binary embeds `web/dist/` at build time. The SPA handler serves `index.html` for any path that doesn't match an API route, enabling client-side routing.
+The Go binary embeds `web/dist/` at build time. The SPA handler serves each page at its own address, compressed and with an ETag; an address that is neither a page nor an API route gets `404.html` with status 404.
 
 ---
 

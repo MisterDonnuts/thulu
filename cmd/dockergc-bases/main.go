@@ -130,7 +130,6 @@ func kindClusters() bool {
 	out, err := exec.CommandContext(ctx, "kind", "get", "clusters").Output()
 	if err != nil {
 		var exitErr *exec.ExitError
-		// kind exists but failed: assume a cluster rather than remove its node image.
 		return errors.As(err, &exitErr)
 	}
 	return strings.TrimSpace(string(out)) != ""

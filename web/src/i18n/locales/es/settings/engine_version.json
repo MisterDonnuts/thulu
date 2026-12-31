@@ -1,0 +1,45 @@
+{
+  "title": "Versión",
+  "on": "{version} en {where}",
+  "containers": "contenedores",
+  "up_to_date": "Al día",
+  "checked": "Versiones revisadas {when}.",
+  "never_checked": "Todavía no se buscaron versiones nuevas.",
+  "lookups_off": "Esta instalación no busca versiones nuevas: la búsqueda de actualizaciones está apagada.",
+  "check_failed": "No se pudieron buscar versiones nuevas: {error}.",
+  "failed": "La {version} no se pudo instalar: {error}",
+  "installing": "Instalando la {version}. Los agentes siguen con la {current} hasta que arranque bien.",
+  "ask_operator": "La actualiza quien opera esta instalación.",
+  "buttons": {
+    "update": "Actualizar a {version}",
+    "retry": "Reintentar {version}",
+    "reset": "Volver a {version}",
+    "check": "Buscar ahora",
+    "checking": "Buscando…"
+  },
+  "machines": {
+    "unknown": "versión desconocida",
+    "offline": "Hay una {version}. Conectá la máquina para actualizarla.",
+    "too_old": "Actualizá el runner de Thulu en esta máquina para poder actualizar {engine} desde acá.",
+    "requested": "La máquina lo toma en menos de un minuto.",
+    "running": "Instalando la {version}.",
+    "failed": "La actualización falló. {detail}",
+    "still_behind": "Terminó, pero la máquina sigue con la {version}. {detail}"
+  },
+  "confirm": {
+    "update_title": "¿Actualizar {engine} a {version}?",
+    "update_message": "Thulu la instala y comprueba que arranque. Después la usan las corridas y los chats nuevos de todos los espacios. Esta versión de Thulu se probó con la {pinned}, y podés volver a ella.",
+    "reset_title": "¿Volver a {engine} {version}?",
+    "reset_message": "Las corridas y los chats nuevos de todos los espacios usan la que trae esta versión de Thulu."
+  },
+  "toasts": {
+    "updated": "Los agentes ya usan {engine} {version}.",
+    "failed": "No se pudo instalar {engine} {version}.",
+    "reset": "Los agentes volvieron a {engine} {version}.",
+    "machine_requested": "Actualización enviada a {machine}."
+  },
+  "errors": {
+    "load": "No se pudieron cargar las versiones de los motores.",
+    "action": "No funcionó. Probá de nuevo."
+  }
+}

@@ -216,8 +216,6 @@ type switched struct {
 	list, dropped []KeptVersion
 }
 
-// nil with an error: nothing changed. Non-nil with an error: files changed and the caller must put
-// them back.
 func (u *updateRun) switchFiles(m *release.Manifest, current string, st *State, plan *dockerPlan) (*switched, error) {
 	envPath := u.in.EnvPath()
 	envBefore, err := os.ReadFile(envPath) //nolint:gosec // this install's own deploy/.env
@@ -396,8 +394,6 @@ func (u *updateRun) writeFiles(plan *dockerPlan) (deployfiles.Undo, error) {
 	if plan.files == nil {
 		return func() error { return nil }, nil
 	}
-	// The record must be restored with the files, or restored files read as hand-edited and block
-	// the retry.
 	prev, err := deployfiles.LoadRecord(u.in.Root)
 	if err != nil {
 		return nil, err
@@ -471,7 +467,6 @@ func (u *updateRun) waitFor(ctx context.Context, version string) error {
 }
 
 func (u *updateRun) backOut(ctx context.Context, m *release.Manifest, current string, st *State, sw *switched, cause error) (Result, error) {
-	// Going back must run even after Ctrl-C: the interrupt is what left the install half-changed.
 	ctx = context.WithoutCancel(ctx)
 	fmt.Fprintf(u.out, "\n   %s\n", apperr.Text(cause))
 	u.say("updater.cli.going_back", "version", current)
@@ -577,7 +572,6 @@ func (u *updateRun) applyKube(ctx context.Context, m *release.Manifest, current 
 		if !ran {
 			return ResultFailed, apperr.Wrap(err, "updater.errors.nothing_changed")
 		}
-		// --atomic: helm already put the previous revision back.
 		return ResultRolledBack, apperr.Wrap(err, "updater.errors.helm_rolled_back", "version", m.Version)
 	}
 	if err := u.waitFor(ctx, m.Version); err != nil {

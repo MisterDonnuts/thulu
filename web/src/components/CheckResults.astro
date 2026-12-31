@@ -1,0 +1,63 @@
+---
+import Button from "./Button.astro";
+import Icon from "./Icon.astro";
+import { t } from "../i18n";
+import {
+  COMPARE_CLAMP,
+  checkResultIcon,
+  checkResultWord,
+  type CheckResult,
+} from "../lib/ui/run-steps";
+
+interface Props {
+  items: readonly CheckResult[];
+  class?: string;
+  [key: string]: unknown;
+}
+const { items, class: cls, ...rest } = Astro.props;
+---
+
+<ul class:list={["check-results", cls]} {...rest}>
+  {
+    items.map((c) => (
+      <li class="check-result" data-state={c.state} {...c.attrs}>
+        <Icon name={checkResultIcon(c.state)} size="sm" class="check-result-ico" />
+        <div class="check-result-text">
+          {checkResultWord(c.state) && (
+            <span class="visually-hidden">{checkResultWord(c.state)} </span>
+          )}
+          {c.label}
+          {c.note && <span class="check-result-note">{c.note}</span>}
+          {c.compare && c.compare.length > 0 && (
+            <div class="check-result-box">
+              {c.compare.map((x) =>
+                x.text.length <= COMPARE_CLAMP ? (
+                  <p>
+                    <b>{x.label}</b> {x.text}
+                  </p>
+                ) : (
+                  <div class="check-result-long">
+                    <p>
+                      <b>{x.label}</b> {x.text}
+                    </p>
+                    <details class="check-result-more">
+                      <summary>
+                        <span class="check-result-all">{t("ui.run_steps.show_all")}</span>
+                        <span class="check-result-less">{t("ui.run_steps.show_less")}</span>
+                      </summary>
+                    </details>
+                  </div>
+                ),
+              )}
+            </div>
+          )}
+        </div>
+        {c.action && (
+          <Button variant="link" title={c.action.title} class="check-result-go" {...c.action.attrs}>
+            {c.action.label}
+          </Button>
+        )}
+      </li>
+    ))
+  }
+</ul>

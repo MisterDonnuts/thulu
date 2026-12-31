@@ -40,6 +40,7 @@
     "read_log_failed": "read the log of runner run {job}; the recorded session has none",
     "write_log_failed": "write the log of runner run {job}",
     "adopt_folder_failed": "record the folder the runner {runner} maps for project {project}",
+    "turn_result_failed": "read how chat turn job {job} ended",
     "turn_read_failed": "read chat turn file {path}",
     "turn_cancel_failed": "cancel chat turn job {job}",
     "turn_cleanup_failed": "remove chat turn files {path}",

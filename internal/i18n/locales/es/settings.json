@@ -1,5 +1,6 @@
 {
   "errors": {
+    "changed": "el ajuste cambió después de que lo leíste",
     "key_not_found": "ajustes: no existe la clave",
     "create_table": "crear la tabla de ajustes",
     "seed_defaults": "cargar los valores por defecto",

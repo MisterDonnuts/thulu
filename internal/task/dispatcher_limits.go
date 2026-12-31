@@ -30,8 +30,6 @@ func (d *Dispatcher) WithRunDeadline(fn func(workspaceID string) time.Duration) 
 	return d
 }
 
-// A quota that cannot be read lets the run through: a database hiccup in a billing check must not
-// stop every board.
 func (d *Dispatcher) admitRun(ctx context.Context, t *Task) (entitlements.Admission, bool) {
 	if d.quota == nil {
 		return entitlements.Admission{OK: true}, true
@@ -104,8 +102,6 @@ func refusalArgs(a entitlements.Admission) []any {
 
 func fmtUSD(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 
-// KillRun relies on the run's exit callback to record the end; that callback must call the returned
-// stop so a run that ends in time disarms the timer.
 func (d *Dispatcher) armDeadline(ctx context.Context, workspaceID, taskID, runID string, expired func(minutes int)) (stop func()) {
 	if d.runDeadline == nil {
 		return func() {}

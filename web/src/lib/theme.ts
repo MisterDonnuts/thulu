@@ -1,6 +1,3 @@
-// public/boot/theme.js reads THEME_KEY and applies the theme; keep the key and values in sync with
-// it.
-
 export type ThemePref = "system" | "light" | "dark";
 
 export const THEME_KEY = "octopus.theme";
@@ -26,7 +23,7 @@ export function writePref(
     if (pref === "system") storage?.removeItem(THEME_KEY);
     else storage?.setItem(THEME_KEY, pref);
   } catch {
-    // The choice still applies to this page; it is just not remembered.
+    return;
   }
 }
 

@@ -33,9 +33,7 @@ type OIDCConfig struct {
 	GroupsClaim      string
 	GroupRoleMap     string
 	DefaultWorkspace string
-	// Empty lets in anyone the IdP authenticates; on a multi-tenant IdP (Google, Entra common) that
-	// is anyone with an account.
-	AllowedDomains string
+	AllowedDomains   string
 }
 
 type GitHubOAuth struct {
@@ -60,7 +58,6 @@ type Config struct {
 	ImageRegistry string `json:"image_registry,omitempty"`
 	ImageTag      string `json:"image_tag,omitempty"`
 
-	// nil means the step never ran and leaves existing config alone; empty means "none".
 	MCPServers []string `json:"mcp_servers"`
 
 	Bind string `json:"bind,omitempty"`
@@ -73,13 +70,10 @@ type Config struct {
 
 	JWTSecret string `json:"-"`
 
-	// Generated once and kept: stored credentials encrypted under it are unreadable with any other
-	// key.
 	SecretboxKey string `json:"-"`
 
 	DevToken string `json:"-"`
 
-	// Kept across reruns: Postgres fixes it when the volume is initialized.
 	PGPassword string `json:"-"`
 
 	DatabaseURL  string `json:"-"`
@@ -109,11 +103,9 @@ type Config struct {
 
 	Runner RunnerPlan `json:"runner"`
 
-	Board     string `json:"board,omitempty"`
-	KeepBoard bool   `json:"-"`
-	// Legacy answers files: true meant the Thulu flow. LoadAnswers moves it into Board; the setup never
-	// writes it.
-	InstallFlow bool `json:"install_flow,omitempty"`
+	Board       string `json:"board,omitempty"`
+	KeepBoard   bool   `json:"-"`
+	InstallFlow bool   `json:"install_flow,omitempty"`
 
 	GitToken         string             `json:"-"`
 	GitProvider      string             `json:"-"`
@@ -124,7 +116,6 @@ type Config struct {
 	Deferred []Deferred `json:"deferred,omitempty"`
 }
 
-// Must match octopus.fullname in the Helm chart: "<release>-octopus" cut to 63 characters.
 func (c *Config) DaemonDeployment() string {
 	name := c.Release + "-octopus"
 	if len(name) > 63 {
@@ -139,7 +130,6 @@ func (c *Config) Defer(step, effect, finish string) {
 
 func (c *Config) DevMode() bool { return c.Identity == IdentityNone }
 
-// 32 bytes is the length auth.ValidateStartupConfig requires.
 func GenerateSecret() (string, error) {
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
@@ -150,7 +140,6 @@ func GenerateSecret() (string, error) {
 
 func (c *Config) ApplyToEnv(f *EnvFile) {
 	f.Set("OCTOPUS_JWT_SECRET", c.JWTSecret)
-	// Never unset: stored credentials are unreadable under any other key.
 	if c.SecretboxKey != "" {
 		f.Set("OCTOPUS_SECRETBOX_KEY", c.SecretboxKey)
 	}
@@ -162,12 +151,9 @@ func (c *Config) ApplyToEnv(f *EnvFile) {
 	setOrUnset(f, "OCTOPUS_LICENSE_KEY", c.LicenseKey)
 	setOrUnset(f, "OCTOPUS_OPERATOR_WORKSPACE", c.WorkspaceID)
 	setOrUnset(f, "OCTOPUS_BIND", c.Bind)
-	// Never unset: `thulu update -version X` writes this key, and clearing it would downgrade a
-	// release install to building from the checkout.
 	if c.Image != "" {
 		f.Set("OCTOPUS_IMAGE", c.Image)
 	}
-	// Never unset: `thulu update` moves this tag.
 	if c.ImageTag != "" {
 		f.Set(VersionEnvKey, c.ImageTag)
 	}
@@ -182,8 +168,6 @@ func (c *Config) ApplyToEnv(f *EnvFile) {
 
 	if c.DevMode() {
 		f.Set("OCTOPUS_DEV_MODE", "1")
-		// Paired with the loopback-only compose override; see auth.DevModeContainerEnv for why both
-		// are needed.
 		f.Set("OCTOPUS_DEV_MODE_CONTAINER", "1")
 		f.Set(auth.DevTokenEnv, c.DevToken)
 	} else {
@@ -203,8 +187,6 @@ func (c *Config) ApplyToEnv(f *EnvFile) {
 
 	setOrUnset(f, "OCTOPUS_GITHUB_CLIENT_ID", c.GitHub.ClientID)
 	setOrUnset(f, "OCTOPUS_GITHUB_CLIENT_SECRET", c.GitHub.ClientSecret)
-	// The API URL is written explicitly because compose passes it to thulu-github by interpolation,
-	// which cannot derive it.
 	setOrUnset(f, "OCTOPUS_GITHUB_URL", c.GitHubURL)
 	setOrUnset(f, "OCTOPUS_GITHUB_API_URL", c.GitHubAPIURL)
 }
@@ -217,8 +199,6 @@ func setOrUnset(f *EnvFile, key, value string) {
 	f.Set(key, value)
 }
 
-// Emit only what the interview decided, so chart default changes still reach wizard installs on
-// upgrade.
 func (c *Config) HelmValues() map[string]any {
 	secrets := map[string]any{"jwtSecret": c.JWTSecret}
 	if c.SecretboxKey != "" {
@@ -259,8 +239,6 @@ func (c *Config) HelmValues() map[string]any {
 		"runtimeClass": c.RuntimeClass,
 	}
 	if c.RuntimeClass == "" {
-		// Both are required: the daemon refuses to start without a RuntimeClass unless told,
-		// and the admission policy rejects pods outside a non-empty RuntimeClass list.
 		extraEnv["OCTOPUS_KUBE_ALLOW_NO_RUNTIMECLASS"] = "1"
 		agentRuntime["admissionPolicy"] = map[string]any{"allowedRuntimeClasses": []any{}}
 	}
@@ -283,8 +261,6 @@ func (c *Config) HelmValues() map[string]any {
 		"secrets":      secrets,
 		"extraEnv":     extraEnv,
 		"agentRuntime": agentRuntime,
-		// Agents are pods here; mounting the node's Docker socket would give the daemon a
-		// root-equivalent escape it never uses.
 		"dockerSocket": map[string]any{"enabled": false},
 		"ingress": map[string]any{
 			"enabled": true,

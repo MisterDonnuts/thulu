@@ -9,6 +9,7 @@ import { bareUrl } from "../lib/page-findings.js";
 import { scrubber } from "../lib/scrub.js";
 import { runVerdict } from "./cases.js";
 import { extractFrame } from "./ffmpeg.js";
+import { livePush } from "./live-push.js";
 import { slug, uploadBundle } from "./publish.js";
 import { renderTake } from "./render.js";
 import { buildReport, judgedRun } from "./report.js";
@@ -37,15 +38,10 @@ function describe(err) {
   return `${err?.message ?? String(err)}${why ? ` (${why})` : ""}`.split("\n")[0];
 }
 
-/**
- * @param {{ api: string, key: string, fetch?: typeof fetch, retryDelays?: number[],
- *           log?: (line: string) => void }} opts
- */
 export function runnerClient({ api, key, fetch: f = globalThis.fetch, retryDelays = RETRY_DELAYS_MS,
   log = () => {} }) {
   const root = String(api).replace(/\/+$/, "");
 
-  // init() rebuilds the body on every attempt: a FormData stream cannot be sent twice.
   async function request(method, route, init = () => ({})) {
     for (let attempt = 0; ; attempt++) {
       let err;
@@ -85,9 +81,6 @@ export function runnerClient({ api, key, fetch: f = globalThis.fetch, retryDelay
   };
 }
 
-/**
- * @returns {Promise<{ ok: boolean, error?: string }>}
- */
 export async function waitReachable(url, { fetch: f = globalThis.fetch, windowMs = REACH_WINDOW_MS,
   everyMs = REACH_EVERY_MS, attemptMs = REACH_ATTEMPT_MS } = {}) {
   const deadline = Date.now() + windowMs;
@@ -111,20 +104,22 @@ export async function waitReachable(url, { fetch: f = globalThis.fetch, windowMs
 
 export { scrubber };
 
+function scrubbed(v, scrub) {
+  const walk = (x) => scrubbed(x, scrub);
+  if (typeof v === "string") return scrub(v);
+  if (Array.isArray(v)) return v.map(walk);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [scrub(k), walk(x)]));
+  return v;
+}
+
 export function scrubJson(body, scrub) {
-  const walk = (v) => {
-    if (typeof v === "string") return scrub(v);
-    if (Array.isArray(v)) return v.map(walk);
-    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [scrub(k), walk(x)]));
-    return v;
-  };
   let data;
   try {
     data = JSON.parse(body.toString("utf8"));
   } catch {
     return Buffer.from(scrub(body.toString("utf8")));
   }
-  return Buffer.from(JSON.stringify(walk(data), null, 2));
+  return Buffer.from(JSON.stringify(scrubbed(data, scrub), null, 2));
 }
 
 function runMetrics(run, scrub) {
@@ -159,13 +154,7 @@ async function posterOf(bundle, base) {
   return null;
 }
 
-/**
- * @param {{ run: {id: string}, take: unknown, base_url?: string, allowed_hosts?: string[],
- *           secrets?: Record<string, string> }} job
- * @param {{ upload: (file: object) => Promise<{id: string}|null>, pace?: number, scrub: (s: string) => string,
- *           log: (line: string) => void }} opts
- */
-export async function replayRun(job, { upload, pace = 1, scrub, log }) {
+export async function replayRun(job, { upload, pace = 1, scrub, log, watcher }) {
   const started = Date.now();
   const elapsed = () => Date.now() - started;
   let take;
@@ -179,8 +168,8 @@ export async function replayRun(job, { upload, pace = 1, scrub, log }) {
 
   let bundle;
   try {
-    bundle = await renderTake(take, { library: parseLibrary({}), secrets: job.secrets ?? {},
-      baseUrl: job.base_url || undefined, pace });
+    bundle = await renderTake(take, { library: parseLibrary(job.library ?? {}), secrets: job.secrets ?? {},
+      baseUrl: job.base_url || undefined, pace, watcher });
   } catch (err) {
     return emptyResult("error", elapsed(), scrub(err.message));
   }
@@ -188,8 +177,6 @@ export async function replayRun(job, { upload, pace = 1, scrub, log }) {
 
   try {
     const keep = async (file) => {
-      // The metrics file carries page text (console messages, labels): it goes through the scrub
-      // like the result does, string by string, since JSON escapes a secret holding " or \.
       if (file.kind === "metrics") file = { ...file, body: scrubJson(file.body, scrub) };
       try {
         const r = await upload(file);
@@ -223,6 +210,8 @@ export async function replayRun(job, { upload, pace = 1, scrub, log }) {
         ...(f.url ? { url: scrub(f.url) } : {}) })),
       metrics: runMetrics(judged, scrub),
       writes: (judged.writes ?? []).map((w) => ({ ...w, path: scrub(w.path) })),
+      pages: (bundle.runs[0]?.pages ?? []).map((p) => ({ ...p, url: scrub(p.url), title: scrub(p.title),
+        via: { ...p.via, ...(p.via.target ? { target: scrub(p.via.target) } : {}) } })),
       duration_ms: durationMs,
       report_md: scrub(report.body),
       error: "",
@@ -233,17 +222,10 @@ export async function replayRun(job, { upload, pace = 1, scrub, log }) {
       shot_ids: attachments.shots.map((s) => s.annotated?.id).filter(Boolean),
     };
   } finally {
-    // The pod's /tmp is a small tmpfs: delete each run's frames and video as soon as they are
-    // uploaded.
     await rm(bundle.dir, { recursive: true, force: true }).catch(() => {});
   }
 }
 
-/**
- * @param {{ api?: string, key?: string, batch?: string, client?: ReturnType<typeof runnerClient>,
- *           pace?: number, retryDelays?: number[], log?: (line: string) => void,
- *           reach?: Parameters<typeof waitReachable>[1] }} opts
- */
 export async function runJob({ api, key, batch, client, pace = 1, retryDelays, log = (line) => console.log(line),
   reach }) {
   if (!api || !key || !batch) {
@@ -276,9 +258,11 @@ export async function runJob({ api, key, batch, client, pace = 1, retryDelays, l
       }
       reached = true;
       log(tLog("log.job_run_start", { run: job.run.id, case: job.run.case_key ?? "" }));
+      const push = livePush({ api, key, batch, run: job.run.id });
       const result = await replayRun(job, {
         upload: (file) => client.artifact(batch, job.run.id, file), pace, scrub, log,
-      });
+        watcher: push && { event: (name, data) => push.event(name, scrubbed(data, scrub)), frame: push.frame },
+      }).finally(() => push?.close());
       try {
         await client.result(batch, job.run.id, result);
         log(tLog("log.job_run_done", { run: job.run.id, status: result.status, ms: result.duration_ms }));

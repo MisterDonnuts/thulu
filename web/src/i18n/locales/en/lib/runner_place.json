@@ -4,6 +4,7 @@
   "login_note": "Runs use the git and claude login of {name}: Thulu doesn't need a model key for this project, and the machine has to be on for agents to work.",
   "saved": "Saved where agents run",
   "errors": {
+    "machines": "Couldn't load the machines. The project stays where it is.",
     "path_required": "Write the folder's full path, starting with /.",
     "save": "Couldn't save it: {error}"
   }

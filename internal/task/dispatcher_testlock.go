@@ -35,8 +35,8 @@ type testChangePayload struct {
 }
 
 type lockedTestsResult struct {
-	Touched   bool
-	Unchecked bool
+	Touched   bool `json:"touched"`
+	Unchecked bool `json:"unchecked"`
 }
 
 func (d *Dispatcher) lockedTestsAfterRun(ctx context.Context, t *Task, stage Stage, instanceID, outputDir string, exitCode int) lockedTestsResult {

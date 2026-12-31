@@ -18,10 +18,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// The folders a person allows are the runner's whole reach on their machine: the dashboard picks a
-// project's folder from what the runner reports inside them, and the runner refuses any job whose
-// folder falls outside them, whatever the daemon sends.
-
 func (c *Config) allowedRoots() []string {
 	roots, projects := c.folders()
 	out := make([]string, 0, len(roots)+len(projects))
@@ -35,7 +31,6 @@ func (c *Config) allowedRoots() []string {
 	return slices.Compact(out)
 }
 
-// resolved follows symlinks so a link inside an allowed folder cannot point the agent outside it.
 func resolved(p string) (string, error) {
 	abs, err := filepath.Abs(p)
 	if err != nil {
@@ -183,8 +178,6 @@ func describeRepo(ctx context.Context, dir string) runner.InventoryRepo {
 
 const inventoryEvery = time.Minute
 
-// A daemon without folder reporting answers 404; the runner then stops reporting and works from its
-// config.
 func (r *Runner) reportFolders(ctx context.Context) {
 	t := time.NewTicker(inventoryEvery)
 	defer t.Stop()
@@ -193,10 +186,10 @@ func (r *Runner) reportFolders(ctx context.Context) {
 		r.sweepWorktrees(ctx)
 		logx.Warn(r.cfg.Reload(), "hostrun.log.reload_failed")
 		inv := r.cfg.Scan(ctx)
-		inv.Engines = probeEngines(ctx)
+		inv.Engines = r.engUpd.stamp(probeEngines(ctx))
 		inv.LocalTools = r.cfg.current().ToolsState(ctx)
 		inv.Admission = r.admissionState()
-		err := r.client.Inventory(ctx, inv)
+		resp, err := r.client.Inventory(ctx, inv)
 		var ce *callError
 		if asCallError(err, &ce) && ce.Status == http.StatusNotFound {
 			log.Printf("[runner] %s", i18n.Log("hostrun.log.folders_unsupported"))
@@ -204,6 +197,9 @@ func (r *Runner) reportFolders(ctx context.Context) {
 		}
 		if err != nil && ctx.Err() == nil {
 			log.Printf("[runner] %s", i18n.Log("hostrun.log.folders_report_failed", "err", err))
+		}
+		if resp != nil {
+			r.updateEngines(ctx, resp.EngineUpdates)
 		}
 		select {
 		case <-ctx.Done():
@@ -223,8 +219,6 @@ type Added struct {
 	Allowed     bool
 }
 
-// AddFolder turns the repository that holds dir into a project on this runner, from the machine
-// itself: running the command there is the consent, so the folder is allowed if it was not.
 func AddFolder(ctx context.Context, path, dir, name, version string) (*Added, error) {
 	cfg, err := LoadConfig(path)
 	if err != nil {
@@ -260,7 +254,7 @@ func AddFolder(ctx context.Context, path, dir, name, version string) (*Added, er
 	}
 	client := NewClient(cfg.DaemonURL, cfg.Credential, version)
 	inv.Engines = probeEngines(ctx)
-	if ierr := client.Inventory(ctx, inv); ierr != nil {
+	if _, ierr := client.Inventory(ctx, inv); ierr != nil {
 		return nil, addCallError(ierr)
 	}
 	resp, err := client.AddProject(ctx, runner.AddProjectRequest{Path: reported, Name: strings.TrimSpace(name)})
@@ -272,8 +266,6 @@ func AddFolder(ctx context.Context, path, dir, name, version string) (*Added, er
 	return out, nil
 }
 
-// reportedPath is top as the scan lists it: the daemon compares paths as text, against the folders
-// as the person allowed them, symlinks included.
 func reportedPath(inv runner.Inventory, top string) string {
 	for _, r := range inv.Repos {
 		if r.Path == top {

@@ -1,7 +1,5 @@
 import type { Board } from "./stages";
 
-// Dev tokens and operator keys carry no workspace, and the daemon refuses a project it cannot
-// place, so infer one from the loaded boards.
 export function createWorkspace(
   session: { workspace_id?: string } | null,
   boards: Array<Pick<Board, "default" | "workspace_id">>,
@@ -18,7 +16,6 @@ export function withWorkspace(path: string, ws: string): string {
   return `${path}${path.includes("?") ? "&" : "?"}workspace=${encodeURIComponent(ws)}`;
 }
 
-// Persisted to storage across the GitHub App install: plain fields only, never a token.
 export interface NewProjectDraft {
   name: string;
   repo: string;
@@ -70,7 +67,7 @@ export function stashDraft(storage: Pick<Storage, "setItem"> | null, d: NewProje
   try {
     storage?.setItem(DRAFT_KEY, JSON.stringify(d));
   } catch {
-    /* private window or blocked storage */
+    return;
   }
 }
 

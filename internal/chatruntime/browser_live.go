@@ -9,7 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// The raw run key in Header never leaves the daemon except toward thulu-browser.
 type LiveTarget struct {
 	URL     string
 	Header  http.Header
@@ -120,7 +119,6 @@ func (m *Manager) rememberRawKey(chatID, raw string) {
 	m.rawByChat[chatID] = raw
 }
 
-// Callers hold keyMu.
 func (m *Manager) forgetRawKeyLocked(chatID string) {
 	delete(m.rawByChat, chatID)
 }

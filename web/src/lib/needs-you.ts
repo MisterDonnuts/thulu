@@ -3,15 +3,18 @@ import { formatSeconds } from "./time";
 import { agoLabel } from "./task-card";
 import type { RunWord } from "./task-detail";
 import {
-  badgeHTML,
   buttonHTML,
+  calloutHTML,
+  checkGroupHTML,
   checkHTML,
   esc,
   fieldErrorHTML,
   fieldHTML,
-  icoSvg,
-  type BadgeTone,
-  type DotTone,
+  formSectionHTML,
+  noteHTML,
+  selectHTML,
+  textareaHTML,
+  type CalloutTone,
 } from "./ui";
 
 export type AttentionKind = "decision" | "approval" | "question" | "failure";
@@ -57,8 +60,6 @@ export interface UpcomingApproval {
   stale?: boolean;
 }
 
-// A daemon that knows the contract always sends the `attention` key, null when nothing needs a
-// person. Its absence means an older daemon: the detail falls back to the banner and buttons.
 export function hasAttentionContract(task: object | null | undefined): boolean {
   return !!task && Object.hasOwn(task, "attention");
 }
@@ -214,30 +215,27 @@ export interface StatusLine {
   formHTML?: string;
 }
 
-const PILL_TONE: Record<StatusTone, { badge: BadgeTone; dot: DotTone }> = {
-  warn: { badge: "warn", dot: "warn" },
-  run: { badge: "info", dot: "info" },
-  danger: { badge: "danger", dot: "danger" },
-  muted: { badge: "muted", dot: "neutral" },
+const STATUS_LOOK: Record<StatusTone, { tone: CalloutTone; icon: string }> = {
+  warn: { tone: "warn", icon: "flag" },
+  run: { tone: "accent", icon: "play" },
+  danger: { tone: "danger", icon: "alert" },
+  muted: { tone: "info", icon: "clock" },
 };
 
 export function statusLineHTML(s: StatusLine): string {
-  const pill = badgeHTML(s.pill, PILL_TONE[s.tone].badge, {
-    shape: "pill",
-    dot: PILL_TONE[s.tone].dot,
-    pulse: s.tone === "run",
-    cls: "ny-pill",
+  return calloutHTML({
+    ...STATUS_LOOK[s.tone],
+    band: true,
+    title: s.pill,
+    bodyHTML: `<p>${esc(s.text)}</p>${s.footHTML ?? ""}`,
+    actionsHTML: s.actionsHTML,
+    formHTML: s.formHTML,
+    attrs: { role: "group", "aria-label": t("lib.needs_you.status.label") },
   });
-  const acts = s.actionsHTML ? `<div class="ny-acts">${s.actionsHTML}</div>` : "";
-  const form = s.formHTML ? `<div class="ny-form-slot">${s.formHTML}</div>` : "";
-  return `<section class="ny-status" data-tone="${esc(s.tone)}" aria-label="${esc(t("lib.needs_you.status.label"))}">
-      <div class="ny-line">${pill}<p class="ny-msg">${esc(s.text)}</p>${acts}</div>
-      ${form}${s.footHTML ?? ""}
-    </section>`;
 }
 
 export function verdictLostHTML(): string {
-  return `<p class="ny-foot">${icoSvg("i-info")}<span>${esc(t("lib.needs_you.verdict_lost"))}</span></p>`;
+  return noteHTML({ size: "xs", tone: "neutral", text: t("lib.needs_you.verdict_lost") });
 }
 
 export interface WaiveDraft {
@@ -264,30 +262,49 @@ export function waiveFormHTML(
   const picked = draft?.cases ? new Set(draft.cases) : null;
   const boxes = items
     .filter((it) => it.ref)
-    .map((it) =>
-      checkHTML({
-        name: "case",
-        value: it.ref,
-        label: it.title ? `${it.ref} · ${it.title}` : it.ref,
-        checked: picked ? picked.has(it.ref) : true,
-        cls: "ny-case",
-      }),
-    )
-    .join("");
-  return `<form class="ny-form" data-ny-form="waive" novalidate>
-      <fieldset class="ny-cases"><legend>${esc(t("lib.needs_you.waive.cases"))}</legend>${boxes}${fieldErrorHTML({ id: "ny-waive-cases-error", cls: "ny-cases-error" })}</fieldset>
-      ${fieldHTML({
-        label: t("lib.needs_you.waive.reason"),
-        for: "ny-waive-reason",
-        help: t("lib.needs_you.waive.reason_help"),
-        errorId: "ny-waive-reason-error",
-        control: `<textarea id="ny-waive-reason" name="reason" rows="2" required aria-describedby="ny-waive-reason-help">${esc(draft?.reason ?? "")}</textarea>`,
-      })}
-      <div class="ny-form-actions">
-        ${buttonHTML({ label: t("lib.needs_you.waive.submit"), size: "sm", variant: "primary", type: "submit" })}
-        ${buttonHTML({ label: t("common.buttons.cancel"), size: "sm", variant: "ghost", attrs: { "data-ny-cancel": true } })}
-      </div>
-    </form>`;
+    .map((it) => ({
+      name: "case",
+      value: it.ref,
+      label: it.title ? `${it.ref} · ${it.title}` : it.ref,
+      checked: picked ? picked.has(it.ref) : true,
+    }));
+  const cases = formSectionHTML({
+    legend: t("lib.needs_you.waive.cases"),
+    group: true,
+    bodyHTML:
+      checkGroupHTML({ label: t("lib.needs_you.waive.cases"), items: boxes }) +
+      fieldErrorHTML({ id: "ny-waive-cases-error" }),
+  });
+  const reason = fieldHTML({
+    label: t("lib.needs_you.waive.reason"),
+    for: "ny-waive-reason",
+    help: t("lib.needs_you.waive.reason_help"),
+    errorId: "ny-waive-reason-error",
+    control: textareaHTML({
+      value: draft?.reason ?? "",
+      attrs: {
+        id: "ny-waive-reason",
+        name: "reason",
+        rows: "2",
+        required: true,
+        "aria-describedby": "ny-waive-reason-help",
+      },
+    }),
+  });
+  const actions =
+    buttonHTML({
+      label: t("lib.needs_you.waive.submit"),
+      size: "sm",
+      variant: "primary",
+      type: "submit",
+    }) +
+    buttonHTML({
+      label: t("common.buttons.cancel"),
+      size: "sm",
+      variant: "ghost",
+      attrs: { "data-ny-cancel": true },
+    });
+  return `<form class="form-stack" data-ny-form="waive" novalidate>${cases}${reason}<div class="form-actions">${actions}</div></form>`;
 }
 
 export interface StageChoice {
@@ -306,7 +323,7 @@ export function moveBackReasonHTML(id = "move-back-reason"): string {
       label: t("lib.needs_you.send_back.note"),
       for: id,
       help: t("lib.needs_you.send_back.note_help"),
-      control: `<textarea id="${esc(id)}" name="reason" rows="4" required></textarea>`,
+      control: textareaHTML({ attrs: { id, name: "reason", rows: "4", required: true } }),
     }) + returnHereHTML(`${id}-return`)
   );
 }
@@ -381,19 +398,17 @@ export function actionFormHTML(
       : kind === "send_back"
         ? (choices[choices.length - 1]?.id ?? "")
         : (choices[0]?.id ?? "");
-  const opts = choices
-    .map(
-      (c) =>
-        `<option value="${esc(c.id)}"${c.id === to ? " selected" : ""}>${esc(c.label)}</option>`,
-    )
-    .join("");
   const stage =
     kind === "rerun"
       ? ""
       : fieldHTML({
           label: t("lib.needs_you.action.to"),
           for: "act-to",
-          control: `<select id="act-to" name="stage">${opts}</select>`,
+          control: selectHTML({
+            options: choices.map((c) => ({ value: c.id, label: c.label })),
+            value: to,
+            attrs: { id: "act-to", name: "stage" },
+          }),
         });
   const help =
     kind === "send_back"
@@ -407,7 +422,16 @@ export function actionFormHTML(
       label: t("lib.needs_you.action.why"),
       for: "act-why",
       help,
-      control: `<textarea id="act-why" name="reason" rows="4"${kind === "send_back" ? " required" : ""} placeholder="${esc(actionPlaceholder(kind))}" aria-describedby="act-why-help"></textarea>`,
+      control: textareaHTML({
+        attrs: {
+          id: "act-why",
+          name: "reason",
+          rows: "4",
+          required: kind === "send_back",
+          placeholder: actionPlaceholder(kind),
+          "aria-describedby": "act-why-help",
+        },
+      }),
     }) +
     (kind === "send_back" ? returnHereHTML() : "")
   );

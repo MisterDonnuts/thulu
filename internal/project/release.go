@@ -17,8 +17,6 @@ const (
 	ReleaseBatch = "batch"
 )
 
-// GitHub allows more in an environment name, but it reaches a workflow dispatch input and a log
-// line: keep it to what those carry unquoted.
 var releaseEnvRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]{0,63}$`)
 
 func validateRelease(mode, env string) error {

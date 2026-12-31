@@ -7,7 +7,6 @@ export const isLive = (b: Pick<Batch, "status">): boolean =>
 
 export function watchBatch(id: string, signal: AbortSignal, onUpdate: (b: Batch) => void): void {
   let timer = 0;
-  // A call, not the property: TypeScript would keep the narrowing across the await.
   const gone = (): boolean => signal.aborted;
   const tick = async () => {
     if (gone()) return;
@@ -17,7 +16,7 @@ export function watchBatch(id: string, signal: AbortSignal, onUpdate: (b: Batch)
       onUpdate(b);
       if (!isLive(b)) return;
     } catch {
-      // keep polling: the next tick may reach the daemon
+      if (gone()) return;
     }
     if (!gone()) timer = window.setTimeout(() => void tick(), BATCH_POLL_MS);
   };

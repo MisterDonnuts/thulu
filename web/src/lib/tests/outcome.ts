@@ -1,8 +1,6 @@
 import { t } from "../../i18n";
-import { esc } from "../ui/dom";
-import { icoSvg } from "../ui/icon";
+import { outcomeMarkHTML, type ResultTone } from "../ui/outcome";
 
-// Same unions as lib/tests-api.ts.
 export type Outcome = "pass" | "fail" | "blocked" | "flaky" | "not_run";
 export type SquareKind = "ok" | "bad" | "warn" | "none";
 export type OutcomeTone = "ok" | "danger" | "warn" | "muted";
@@ -43,14 +41,25 @@ export function outcomePast(o: Outcome): string {
 
 export function outcomeIconHTML(o: Outcome | null, size: "md" | "lg" = "md"): string {
   const look = outcomeLook(o);
-  const cls = ["tp-ic", `tp-ic-${look.tone}`, size === "lg" && "tp-ic-lg"]
-    .filter(Boolean)
-    .join(" ");
-  const glyph =
-    look.icon === FLAKY_GLYPH
-      ? `<span class="tp-ic-glyph" aria-hidden="true">${FLAKY_GLYPH}</span>`
-      : icoSvg(look.icon);
-  return `<span class="${cls}" role="img" aria-label="${esc(look.label)}">${glyph}</span>`;
+  const flaky = look.icon === FLAKY_GLYPH;
+  return outcomeMarkHTML({
+    tone: look.tone,
+    icon: flaky ? undefined : look.icon,
+    glyph: flaky ? FLAKY_GLYPH : undefined,
+    size,
+    label: look.label,
+  });
+}
+
+const SQUARE_TONE: Record<SquareKind, ResultTone> = {
+  ok: "ok",
+  bad: "danger",
+  warn: "warn",
+  none: "muted",
+};
+
+export function squareTone(k: string): ResultTone {
+  return Object.hasOwn(SQUARE_TONE, k) ? SQUARE_TONE[k as SquareKind] : "muted";
 }
 
 export function squareOf(o: Outcome): SquareKind {

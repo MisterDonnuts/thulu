@@ -1,0 +1,28 @@
+---
+import Kbd from "../components/Kbd.astro";
+import Modal from "../components/Modal.astro";
+import Note from "../components/Note.astro";
+import SearchInput from "../components/SearchInput.astro";
+import { t } from "../i18n";
+---
+
+<div transition:persist="palette">
+  <Modal id="cmdk" variant="search" title={t("palette.title")}>
+    <Fragment slot="head">
+      <SearchInput
+        id="cmdk-input"
+        fluid
+        kbd={false}
+        placeholder={t("palette.placeholder")}
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="cmdk-list"
+        aria-autocomplete="list"
+        spellcheck="false"
+      />
+      <Kbd keys={t("common.kbd.esc")} size="sm" />
+    </Fragment>
+    <div id="cmdk-list" role="listbox" aria-label={t("palette.results")}></div>
+    <Note slot="foot" size="xs">{t("palette.hint")}</Note>
+  </Modal>
+</div>

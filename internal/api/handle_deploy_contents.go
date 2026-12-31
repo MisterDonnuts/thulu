@@ -63,7 +63,6 @@ func (s *Server) deployCandidates(ctx context.Context, proj *project.Project, st
 	if stage == "" {
 		stages = s.mergeTargetStages()
 	}
-	// Without ?stage= the board filter below drops tasks, so the query cannot apply the cap.
 	limit := deployContentsMax + 1
 	if stage == "" {
 		limit = 0

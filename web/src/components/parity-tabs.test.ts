@@ -54,6 +54,21 @@ describe("Tabs.astro and tabsHTML()", () => {
       },
     },
     {
+      name: "a pill led by an agent's avatar, at work",
+      ts: {
+        variant: "pill",
+        label: "Conversations",
+        items: [
+          {
+            id: "run",
+            label: "Build",
+            avatar: { kind: "agent", name: "dev", letters: true, status: "ok", pulse: true },
+          },
+          { id: "new", label: "New chat", icon: "plus" },
+        ],
+      },
+    },
+    {
       name: "pills with none selected",
       ts: {
         variant: "pill",

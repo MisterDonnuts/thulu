@@ -13,17 +13,11 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/kept"
 )
 
-// apply rewrites the managed block of deploy/.env whole; the rest is the operator's. Compose reads
-// image refs from it and the daemon's janitor keeps the images it lists.
 const (
-	// Match these markers by prefix: the header text after blockStart is written in the daemon's
-	// locale.
 	blockStart = "# >>> octopus apply" //i18n:ignore file marker parsed back by readBlock
 	blockEnd   = "# <<< octopus apply" //i18n:ignore file marker parsed back by readBlock
 )
 
-// OCTOPUS_AGENT_IMAGE must stay unmanaged: it is the operator's image for every engine, and
-// rewriting the block would drop it.
 const (
 	envDaemonImage   = "OCTOPUS_IMAGE"
 	envSandboxImage  = "OCTOPUS_SANDBOX_IMAGE"
@@ -50,7 +44,6 @@ var supersededKeys = []string{dockergc.EnvRollbackImage, dockergc.EnvRollbackUnt
 
 var assignment = regexp.MustCompile(`^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=`)
 
-// Only values that need no quoting are allowed, so nothing can inject into .env.
 var envValue = regexp.MustCompile(`^[A-Za-z0-9._:/@,=+-]*$`)
 
 func readBlock(raw string) map[string]string {
@@ -133,7 +126,6 @@ func outsideBlock(raw string, disable map[string]bool) (lines, disabled []string
 	return lines, disabled
 }
 
-// Keep 0600: the file holds the JWT secret.
 func updateEnvFile(path, version string, values map[string]string) ([]string, error) {
 	raw, err := os.ReadFile(path) //nolint:gosec // this install's own deploy/.env
 	if err != nil && !os.IsNotExist(err) {
@@ -150,8 +142,6 @@ func updateEnvFile(path, version string, values map[string]string) ([]string, er
 	return disabled, nil
 }
 
-// OCTOPUS_VERSION stays outside the block: it is the operator's setting that `thulu apply`
-// converges on.
 func setVersionLine(raw, version string) string {
 	if version == "" {
 		return raw

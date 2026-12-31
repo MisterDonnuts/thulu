@@ -7,11 +7,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Derived from the credential only, never from the request body: otherwise an agent could sign as
-// the person it works for.
 type Author struct {
-	// Agent names cannot contain ":" or "@", so prefixed ids and emails never collide with an agent
-	// name.
 	Name  string
 	Agent bool
 }
@@ -23,7 +19,6 @@ func (a Author) Label() string {
 	return a.Name
 }
 
-// Reserved by agentstore; no agent may take this name.
 const AuditorAgent = "auditor"
 
 func (a Author) IsAuditor() bool { return a.Agent && a.Name == AuditorAgent }
@@ -39,8 +34,6 @@ func AuthorFromRequest(r *http.Request) (Author, error) {
 	return AuthorFromContext(r.Context())
 }
 
-// Run keys must be checked first: read as an operator key, a run key would sign as a person. A run
-// key without an agent is refused.
 func AuthorFromContext(ctx context.Context) (Author, error) {
 	if IsAPIKeyAuthed(ctx) {
 		if scope := APIKeyRunScope(ctx); scope.IsRun() {
@@ -49,8 +42,6 @@ func AuthorFromContext(ctx context.Context) (Author, error) {
 			}
 			return Author{Name: scope.Agent, Agent: true}, nil
 		}
-		// Prefixed so an operator key named "manager" or after a person never reads as that agent
-		// or person.
 		if name := APIKeyName(ctx); name != "" {
 			return Author{Name: "key:" + name}, nil
 		}

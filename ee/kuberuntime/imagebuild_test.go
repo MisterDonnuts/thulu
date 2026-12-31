@@ -23,6 +23,7 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
+	_ "github.com/MisterDonnuts/thulu/internal/engine/codex"
 )
 
 const builderNS = "octopus-builder"
@@ -121,11 +122,11 @@ func TestImageBuildFromEnv(t *testing.T) {
 
 func TestTargetName(t *testing.T) {
 	info := baseImage{digest: "sha256:0123456789abcdef0123", labels: firstRunLabels()}
-	got := targetName("ghcr.io/misterdonnuts/octopus-agent-claude-code:0.3.4@sha256:ffff", info)
+	got := targetName("ghcr.io/misterdonnuts/octopus-agent-claude-code:0.3.4@sha256:ffff", info, nil)
 	if !strings.HasPrefix(got, "octopus-agent-claude-code:") || !strings.HasSuffix(got, "-cc2.1.280-0123456789ab") {
 		t.Errorf("targetName = %q", got)
 	}
-	if targetName("example.com:5000/a/b", info) != targetName("example.com:5000/a/b:2", info) {
+	if targetName("example.com:5000/a/b", info, nil) != targetName("example.com:5000/a/b:2", info, nil) {
 		t.Error("the tag of the base must not change the target: the digest already does")
 	}
 }
@@ -176,7 +177,7 @@ func TestImageBuildRunsTheJobAndSwapsTheImage(t *testing.T) {
 	defer cancel()
 	finishJobs(ctx, t, client, batchv1.JobComplete)
 
-	s := rt.images.ensure(ctx, base)
+	s := rt.images.ensure(ctx, baseBuild{image: base})
 	if s.State != ImageBuildReady || !strings.HasPrefix(s.Image, "localhost:30500/agents/octopus-agent-claude-code:") {
 		t.Fatalf("status = %+v", s)
 	}
@@ -238,7 +239,7 @@ func TestImageBuildReadsABaseInTheBundledRegistryThroughItsService(t *testing.T)
 	defer cancel()
 	finishJobs(ctx, t, client, batchv1.JobComplete)
 
-	s := rt.images.ensure(ctx, base)
+	s := rt.images.ensure(ctx, baseBuild{image: base})
 	if s.State != ImageBuildReady || !strings.HasPrefix(s.Image, "localhost:30500/agents/octopus-agent-claude-code:") ||
 		s.Image == base {
 		t.Fatalf("status = %+v", s)
@@ -259,7 +260,7 @@ func TestImageBuildUsesAnImageAlreadyBuilt(t *testing.T) {
 	host := newTestRegistry(t)
 	base := pushBase(t, host, "octopus-agent-claude-code", firstRunLabels())
 	rt, client := newBuildRuntime(t, base, host)
-	plan := rt.images.plan(context.Background(), base)
+	plan := rt.images.plan(context.Background(), baseBuild{image: base})
 	img, _ := remote.Image(mustRef(t, base))
 	if err := remote.Write(mustRef(t, plan.Target), img); err != nil {
 		t.Fatal(err)
@@ -281,7 +282,7 @@ func TestImageBuildFailureKeepsThePublishedImage(t *testing.T) {
 	defer cancel()
 	finishJobs(ctx, t, client, batchv1.JobFailed)
 
-	s := rt.images.ensure(ctx, base)
+	s := rt.images.ensure(ctx, baseBuild{image: base})
 	if s.State != ImageBuildFailed || apperr.Code(s.Err) != "kuberuntime.image_build.job_failed" {
 		t.Fatalf("status = %+v", s)
 	}
@@ -293,7 +294,7 @@ func TestImageBuildFailureKeepsThePublishedImage(t *testing.T) {
 	ctx2, cancel2 := context.WithCancel(context.Background())
 	defer cancel2()
 	finishJobs(ctx2, t, client, batchv1.JobComplete)
-	if s = rt.images.ensure(ctx2, base); s.State != ImageBuildReady {
+	if s = rt.images.ensure(ctx2, baseBuild{image: base}); s.State != ImageBuildReady {
 		t.Errorf("retry: %+v", s)
 	}
 }
@@ -316,5 +317,90 @@ func TestDockerConfigResolve(t *testing.T) {
 	other, _ := name.NewRegistry("ghcr.io")
 	if a, _ = d.Resolve(other); a != authn.Anonymous {
 		t.Error("a registry the Secret does not list must stay anonymous")
+	}
+}
+
+func TestInstallEngineBuildsTheChosenVersion(t *testing.T) {
+	host := newTestRegistry(t)
+	base := pushBase(t, host, "octopus-agent-claude-code", firstRunLabels())
+	codex := pushBase(t, host, "octopus-agent-codex", firstRunLabels())
+	rt, client := newBuildRuntime(t, base, host)
+	rt.cfg.EngineImages["codex"] = codex
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	finishJobs(ctx, t, client, batchv1.JobComplete)
+
+	if err := rt.InstallEngine(ctx, "claude-code", map[string]string{"claude-code": "9.9.9"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.InstallEngine(ctx, "codex", map[string]string{"claude-code": "9.9.9", "codex": "8.8.8"}); err != nil {
+		t.Fatal(err)
+	}
+	claudeImg, _ := rt.images.lookup(base)
+	codexImg, _ := rt.images.lookup(codex)
+	if !strings.Contains(claudeImg, "-cc9.9.9-") || !strings.Contains(codexImg, "-codex8.8.8-") {
+		t.Fatalf("images = %q, %q", claudeImg, codexImg)
+	}
+	cms, err := client.CoreV1().ConfigMaps(builderNS).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all string
+	for i := range cms.Items {
+		all += cms.Items[i].Data["Dockerfile"]
+	}
+	for _, want := range []string{
+		"OCTOPUS_ENGINE_VERSION_CLAUDE_CODE=9.9.9 claude --version | grep -F 9.9.9",
+		"OCTOPUS_ENGINE_VERSION_CODEX=8.8.8 codex --version | grep -F 8.8.8",
+		"/opt/thulu-engines-image/.codex-*.lock",
+	} {
+		if !strings.Contains(all, want) {
+			t.Errorf("no %q in the build contexts:\n%s", want, all)
+		}
+	}
+	if strings.Contains(all, "image claude --version") {
+		t.Errorf("the pinned version was baked next to the chosen one:\n%s", all)
+	}
+}
+
+func TestInstallEngineFailureKeepsTheImageInUse(t *testing.T) {
+	host := newTestRegistry(t)
+	base := pushBase(t, host, "octopus-agent-claude-code", firstRunLabels())
+	rt, client := newBuildRuntime(t, base, host)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	img, err := remote.Image(mustRef(t, base))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := remote.Write(mustRef(t, rt.images.plan(ctx, baseBuild{image: base}).Target), img); err != nil {
+		t.Fatal(err)
+	}
+	rt.images.run(ctx)
+	before, ok := rt.images.lookup(base)
+	if !ok {
+		t.Fatal("the pinned image is not in use")
+	}
+	finishJobs(ctx, t, client, batchv1.JobFailed)
+	err = rt.InstallEngine(ctx, "claude-code", map[string]string{"claude-code": "9.9.9"})
+	if apperr.Code(err) != "kuberuntime.image_build.job_failed" {
+		t.Fatalf("err = %v", err)
+	}
+	if after, _ := rt.images.lookup(base); after != before {
+		t.Errorf("image in use = %q, want %q", after, before)
+	}
+	rt.images.run(ctx)
+	if got := rt.ImageBuilds(); got[0].State != ImageBuildReady || got[0].Image != before {
+		t.Errorf("the base must go back to the image in use: %+v", got)
+	}
+
+	noLabel := pushBase(t, host, "custom", nil)
+	rt, _ = newBuildRuntime(t, noLabel, host)
+	if err := rt.InstallEngine(ctx, "claude-code", map[string]string{"claude-code": "9.9.9"}); apperr.Code(err) != "kuberuntime.image_build.no_label" {
+		t.Errorf("custom image: err = %v", err)
+	}
+	rt.images = nil
+	if err := rt.InstallEngine(ctx, "claude-code", map[string]string{"claude-code": "9.9.9"}); err != nil {
+		t.Errorf("without a builder each pod installs the version: %v", err)
 	}
 }

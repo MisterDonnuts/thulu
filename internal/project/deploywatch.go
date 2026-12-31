@@ -92,16 +92,12 @@ type DeployWatchInput struct {
 }
 
 var (
-	// A workflow's name or file. Quotes, braces and backslashes stay out: the target lands inside a
-	// recipe filter and a task title template.
 	watchWorkflowRe = regexp.MustCompile(`^[A-Za-z0-9.][A-Za-z0-9 ._/()-]{0,99}$`)
 	watchEnvIDRe    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 )
 
 const maxWatchURL = 2048
 
-// ValidateDeployWatch normalizes a watch request against the closed menu. A workflow file given by
-// name ("deploy.yml") becomes its path, as GitHub reports it in workflow_run.path.
 func ValidateDeployWatch(in DeployWatchInput) (DeployWatchInput, error) {
 	in.Source = strings.TrimSpace(in.Source)
 	target, err := validateWatchTarget(in.Source, strings.TrimSpace(in.Target))
@@ -174,7 +170,6 @@ func validateWatchURL(raw string) error {
 		return apperr.Invalid("project.errors.deploy_watch_url_invalid", "target", raw)
 	}
 	if u.User != nil {
-		// A password in the URL would sit in the watch row, the recipe and the page.
 		return apperr.Invalid("project.errors.deploy_watch_url_credentials")
 	}
 	return nil
@@ -209,9 +204,6 @@ func (s *Store) UpsertDeployWatch(ctx context.Context, w *DeployWatch) (*DeployW
 	return got, inserted, err
 }
 
-// SwapDeployWatchAutomation points the watch at next only if it still points at prev, and returns
-// the automation the watch points at afterwards: next when the swap went through, or the one another
-// writer set first. Two sets of a new watch both create an automation; only one may own the watch.
 func (s *Store) SwapDeployWatchAutomation(ctx context.Context, id, prev, next string) (string, error) {
 	res, err := s.db.ExecContext(ctx, s.rb(
 		`UPDATE project_deploy_watches SET automation_id = ? WHERE id = ? AND automation_id = ?`), next, id, prev)
@@ -278,8 +270,6 @@ type DeployObservation struct {
 	At      time.Time
 }
 
-// RecordDeployObservation stores what a poll saw. A failed read (Error set) keeps the last state and
-// version, so a blip does not count as a change twice.
 func (s *Store) RecordDeployObservation(ctx context.Context, id string, obs DeployObservation, changed bool) error {
 	if obs.Error != "" {
 		_, err := s.db.ExecContext(ctx, s.rb(`UPDATE project_deploy_watches

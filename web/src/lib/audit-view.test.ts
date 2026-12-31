@@ -138,7 +138,7 @@ describe("auditRowHTML", () => {
     const html = auditRowHTML(row);
     expect(html.match(/<td/g)).toHaveLength(auditColumns().length);
     for (const col of auditColumns()) expect(html).toContain(`data-label="${col.label}"`);
-    expect(html).toContain('audit-summary" data-label=');
+    expect(html).toContain('cell-fill" data-label=');
   });
 
   it("keeps the actor's id in the title and links the resource, escaped", () => {

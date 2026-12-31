@@ -15,8 +15,6 @@ const (
 	maxTreeSize  = 64 << 20
 )
 
-// Only regular files at clean relative paths: a bundle must never write outside deploy/, through a
-// link, or over .env.
 func ReadBundle(r io.Reader) (Tree, error) {
 	gz, err := gzip.NewReader(r)
 	if err != nil {
@@ -53,8 +51,6 @@ func readTar(tr *tar.Reader) (Tree, error) {
 		if int64(len(body)) != h.Size {
 			return nil, apperr.Invalid("deployfiles.errors.bundle_entry_truncated", "name", h.Name)
 		}
-		// The archive's mode is untrusted (setuid, world-writable); only the executable bit is derived from
-		// the name.
 		t[h.Name] = File{Body: body, Mode: ModeFor(h.Name)}
 	}
 	if len(t) == 0 {

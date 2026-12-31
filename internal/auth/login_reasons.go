@@ -11,7 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/logx"
 )
 
-// Stable codes that web/src/lib/login-notice.ts maps to text; change both together.
 const (
 	loginReasonPendingAccess      = "pending_access"
 	loginReasonPendingAccessFirst = "pending_access_first"
@@ -27,7 +26,6 @@ var (
 	errSSOEmailUnverifiedLink error = apperr.Forbidden("auth.errors.sso_email_unverified")
 )
 
-// Must match the keys signupAdmit wraps around ErrSSONotAllowed.
 const (
 	keySignupNotInvited   = "auth.errors.signup_not_invited"
 	keySSOEmailNotVouched = "auth.errors.sso_email_not_vouched"

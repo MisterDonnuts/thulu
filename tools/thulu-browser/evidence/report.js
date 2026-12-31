@@ -212,15 +212,6 @@ function chaptersSection(chapters) {
   ];
 }
 
-/**
- * @param {{ title: string, runs: { label?: string, baseUrl: string, verdicts: any[], notes: any[], failures: any[], shots: any[] }[],
- *           chapters: {step:number,label:string,start:number,end:number}[], duration: number,
- *           viewport: {width:number,height:number}, mode: "live"|"replay"|"compare",
- *           attachments: { video?: any, take?: any, chapters?: any, shots: { annotated: any, clean?: any }[] },
- *           href?: (a: {id: string}) => string }} r  href: where a file is served (default: a task attachment)
- * @returns {{ title: string, body: string }}  the Reports card shows the title
- *   as its header, so the body starts at the context line.
- */
 export function buildReport(r) {
   const { embed, link } = linker(r.href);
   const [first, second] = r.runs;

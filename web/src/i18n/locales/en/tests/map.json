@@ -1,0 +1,56 @@
+{
+  "title": "Map",
+  "aside": "Pages the replays went through, by template. Pick an environment to see what was verified there.",
+  "verified_here": "Verified here",
+  "not_verified_here": "Not verified here",
+  "everywhere": "Everywhere",
+  "environment": "Environment",
+  "any_account": "Any account",
+  "account": "Test account",
+  "screens": {
+    "one": "1 page",
+    "other": "{count} pages"
+  },
+  "cov_not_here": {
+    "one": "1 not verified here",
+    "other": "{count} not verified here"
+  },
+  "cov_stale": {
+    "one": "1 not seen in 30 days",
+    "other": "{count} not seen in 30 days"
+  },
+  "cov_one_case": {
+    "one": "1 reached by one case only",
+    "other": "{count} reached by one case only"
+  },
+  "col_page": "Page",
+  "col_variants": "Variants",
+  "col_cases": "Cases",
+  "col_seen_in": "Seen in",
+  "col_last": "Last seen",
+  "col_here": "Here",
+  "screens_label": "Pages of the map",
+  "none": "The map fills in as replays run: each run records the pages it goes through.",
+  "no_cases": "none",
+  "flows_here": "Shared flows that start here",
+  "col_env": "Environment",
+  "col_account": "Account",
+  "col_version": "Version",
+  "col_case": "Case",
+  "col_when": "When",
+  "no_login": "no login",
+  "sightings": "Where it was seen",
+  "variants": {
+    "one": "1 variant",
+    "other": "{count} variants"
+  },
+  "cases_here": "Cases that reach it:",
+  "moves_out": "From here",
+  "moves_in": "How to get here",
+  "route_from": "From page, /login",
+  "route_to": "To page, /orders/12",
+  "route_find": "Find the way",
+  "route_none": "No replay went that way yet.",
+  "route_title": "Way between two pages",
+  "route_aside": "The shortest chain of steps replays recorded."
+}

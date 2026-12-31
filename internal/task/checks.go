@@ -29,7 +29,6 @@ func AnyBlocks(holds []ChecksHold) bool {
 
 type ChecksReader func(ctx context.Context, t *Task) []ChecksHold
 
-// Set at boot, before the store is used concurrently; there is no lock.
 func (s *Store) WithChecksGate(fn ChecksReader) *Store {
 	s.readChecks = fn
 	return s
@@ -131,8 +130,6 @@ func ChecksReason(ctx context.Context, st *github.RequiredStatus) string {
 	return strings.Join(parts, "; ")
 }
 
-// The condition sits in the UPDATE, so a webhook delivered twice, or one that arrives after a person
-// approved again, reopens nothing.
 func (s *Store) ReopenApprovedBefore(ctx context.Context, taskID string, ids []string, at time.Time) ([]Approval, error) {
 	if len(ids) == 0 {
 		return nil, nil

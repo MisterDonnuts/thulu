@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { tokenClasses, tokenHTML } from "./token";
+import { tokenClasses, tokenHTML, tokenLineHTML } from "./token";
 
 describe("tokenClasses", () => {
   it("adds the variants after the base class", () => {
@@ -34,6 +34,12 @@ describe("tokenHTML", () => {
     expect(() => tokenHTML({ label: "x", changedTitle: "Antes: y" })).toThrow(/changed/);
   });
 
+  it("says no menu when a click flips it", () => {
+    expect(tokenHTML({ label: "in production too", flips: true })).toBe(
+      '<span class="token-wrap"><button type="button" class="token">in production too</button></span>',
+    );
+  });
+
   it("shows an open menu, a small size, an off state and a menu after the button", () => {
     const html = tokenHTML({
       label: "Smoke, Completa de noche",
@@ -52,5 +58,13 @@ describe("tokenHTML", () => {
     const html = tokenHTML({ label: "<b>", changed: true, changedTitle: '"x"' });
     expect(html).toContain("&lt;b&gt;");
     expect(html).toContain("&quot;x&quot;");
+  });
+});
+
+describe("tokenLineHTML", () => {
+  it("holds a sentence with its tokens", () => {
+    expect(tokenLineHTML("Runs <b>now</b>", { cls: "mine", attrs: { id: "s" } })).toBe(
+      '<div class="token-line mine" id="s">Runs <b>now</b></div>',
+    );
   });
 });

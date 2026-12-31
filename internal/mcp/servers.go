@@ -5,8 +5,6 @@ import (
 	"strings"
 )
 
-// The engine config writers in images/snippets (mcp-json.js, mcp-codex-args.js, the OpenCode
-// writer) map this JSON; change them together.
 const ServersEnv = "OCTOPUS_MCP_SERVERS"
 
 type ServerEntry struct {
@@ -22,7 +20,6 @@ func ProxyURL(apiBase, name string) string {
 	return strings.TrimRight(apiBase, "/") + ProxyPathPrefix + name
 }
 
-// Suffix rules must match images/snippets/mcp-config.sh.
 type ToolEntry struct {
 	Server string
 	Scope  string
@@ -80,14 +77,10 @@ func FindToolEntry(csv, server string) (ToolEntry, bool) {
 	return ToolEntry{}, false
 }
 
-// Group words a server expands into tools inside a list (`octopus-api@write+boards`). Keep in step
-// with the `groups:` block of each server's tool.yaml; TestServerGroupsMatchToolYAML checks it.
 var serverGroups = map[string][]string{
-	"octopus-api": {"boards", "decisions"},
+	"octopus-api": {"boards", "decisions", "assistant", "catalog"},
 }
 
-// A scope, or a list containing a scope keyword or one of the server's group words, can only be
-// expanded by the server, so the server enforces it from the forwarded query.
 func (e ToolEntry) Restricted() bool {
 	if e.Scope != "" || len(e.Tools) == 0 {
 		return false
@@ -117,8 +110,6 @@ func (e ToolEntry) Allows(tool string) bool {
 	return false
 }
 
-// Servers parse this query (task, locale, scope or comma-separated tools); keep it in step with
-// them.
 func RunQuery(taskID, locale string, e ToolEntry) url.Values {
 	q := url.Values{}
 	if taskID != "" {

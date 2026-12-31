@@ -1,8 +1,3 @@
-{{/*
-`name` is the server's identity everywhere else: the image
-(<registry>/octopus-mcp-<name>), MCP_<NAME>_URL and the per-stage MCP name.
-thulu-sandbox is not listed: the daemon serves it at /sandbox/sse.
-*/}}
 {{- define "octopus.mcpCatalog" -}}
 servers:
   - key: octopusApi
@@ -21,11 +16,6 @@ servers:
 {{- printf "%s-%s" (include "octopus.fullname" .root) .name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{/*
-The daemon (internal/mcp/k8s.go) lists pods by part-of=octopus-mcp and names
-each by app.kubernetes.io/name. Not octopus.selectorLabels: the daemon's
-Deployment would count such a pod as one of its replicas.
-*/}}
 {{- define "octopus.mcpSelectorLabels" -}}
 app.kubernetes.io/name: {{ .name }}
 app.kubernetes.io/instance: {{ .root.Release.Name }}
@@ -42,15 +32,11 @@ app.kubernetes.io/managed-by: {{ .root.Release.Service }}
 
 {{- define "octopus.mcpImage" -}}
 {{- $cfg := index .root.Values.mcp .key -}}
-{{- $repo := default (printf "%s/octopus-mcp-%s" (trimSuffix "/" .root.Values.mcp.imageRegistry) .name) $cfg.image.repository -}}
+{{- $repo := default (printf "%s/octopus-mcp-%s" (trimSuffix "/" .root.Values.mcp.imageRegistry) (trimPrefix "thulu-" .name)) $cfg.image.repository -}}
 {{- $tag := $cfg.image.tag | default .root.Values.mcp.imageTag | default .root.Chart.AppVersion -}}
 {{- printf "%s:%s" $repo $tag -}}
 {{- end -}}
 
-{{/*
-Mirrors the daemon's OCTOPUS_BROWSER_MODE default (internal/browserrun):
-per-run with OCTOPUS_SAAS_MODE, shared otherwise.
-*/}}
 {{- define "octopus.browserMode" -}}
 {{- $mode := lower (trim (toString (.Values.extraEnv.OCTOPUS_BROWSER_MODE | default ""))) -}}
 {{- $saas := lower (trim (toString (.Values.extraEnv.OCTOPUS_SAAS_MODE | default ""))) -}}
@@ -63,10 +49,6 @@ shared
 {{- end -}}
 {{- end -}}
 
-{{/*
-OCTOPUS_MCP_FORWARD_CREDENTIAL hands these first-party servers the run's own
-API key. A key already set through extraEnv wins.
-*/}}
 {{- define "octopus.mcpEnv" -}}
 {{- $forward := list -}}
 {{- range $s := (include "octopus.mcpCatalog" . | fromYaml).servers }}
@@ -81,8 +63,6 @@ API key. A key already set through extraEnv wins.
 {{- end }}
 {{- end }}
 {{- if and (eq (include "octopus.browserMode" .) "per-run") .Values.mcp.thuluBrowser.enabled (not (hasKey .Values.extraEnv "OCTOPUS_BROWSER_IMAGE")) }}
-{{- /* The per-run sidecar runs the same image as the shared server, so a
-mirror set in mcp.imageRegistry reaches it too. */}}
 - name: OCTOPUS_BROWSER_IMAGE
   value: {{ include "octopus.mcpImage" (dict "root" $ "name" "thulu-browser" "key" "thuluBrowser") | quote }}
 {{- end }}

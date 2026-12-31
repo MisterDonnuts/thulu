@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Push is forced: a rebase rewrites the branch, and the daemon refuses to drop a commit the agent's
-# copy lacks. Sourced by entrypoint-base.sh: never `exit` or change shell options outside a subshell.
 : "${OCTOPUS_ROOT:=/workspace}"
 
 if [ -n "${OCTOPUS_RESULT_REF:-}" ]; then

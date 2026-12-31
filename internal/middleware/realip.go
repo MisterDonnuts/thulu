@@ -11,9 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// XFF is client-written unless the direct peer is in OCTOPUS_TRUSTED_PROXIES; trusting it lets
-// callers bypass per-IP limits and forge audit entries.
-// "private" also trusts agents, which are private peers and could forge the client address.
 var (
 	trustedOnce     sync.Once
 	trustedNets     []*net.IPNet
@@ -35,12 +32,9 @@ func loadTrustedProxies() {
 				trustedNets = append(trustedNets, ipnet)
 				continue
 			}
-			// Log the position, not the value, to keep env text out of the log.
 			log.Printf("[realip] %s", i18n.Log("middleware.log.realip_bad_entry", "index", i+1))
 		}
 		if trustAllPrivate && os.Getenv("KUBERNETES_SERVICE_HOST") != "" {
-			// In a cluster "private" is every pod: any of them can forge X-Forwarded-For for the
-			// audit log and rate limiter.
 			log.Printf("[realip] %s", i18n.Log("middleware.log.realip_private_in_kubernetes"))
 		}
 	})
@@ -94,8 +88,6 @@ func ClientIP(r *http.Request) string {
 			continue
 		}
 		if net.ParseIP(candidate) == nil {
-			// A non-IP hop is client-written, and so is everything left of it: fall back to the
-			// peer rather than log or key on a client-chosen string.
 			return peer
 		}
 		if !isTrustedProxy(candidate) {
@@ -108,8 +100,6 @@ func ClientIP(r *http.Request) string {
 	return peer
 }
 
-// X-Forwarded-* headers are client-written unless this is true; gate X-Forwarded-Proto on it like
-// ClientIP gates XFF.
 func PeerIsTrustedProxy(r *http.Request) bool {
 	if r == nil {
 		return false

@@ -87,37 +87,64 @@ func (d *Dispatcher) postStageRun(
 	if stopped {
 		finished["stopped_by"] = stoppedBy
 	}
+	if opts.NoAdvance {
+		finished["no_advance"] = true
+	}
+	finished["locked_tests"] = locked
 	addHeads(finished, heads, laneBase, returnDiff, returnErr)
 	logx.Warn(d.store.RecordEvent(ctx, taskID, EventAgentRunFinished, instanceID, "agent:"+agentName,
 		NoteOf("task.comments.run_finished_event",
 			"stage", d.stageNote(t, stage), "code", exitCode, "artifacts", posted, "flags", flagsCreated).Text(),
 		finished), "task.log.record_run_finished", "task", taskID)
 
-	d.captureSession(ctx, taskID, wsID, stage, agentName, outputDir, containerID)
+	d.settleStageRun(ctx, taskID, t, stage, endedRun{
+		Agent: agentName, ContainerID: containerID, Instance: instanceID, OutputDir: outputDir,
+		Exit: exitCode, Outcome: outcome, Posted: posted, Flags: flagsCreated, Stopped: stopped, Locked: locked,
+	}, opts)
+}
+
+type endedRun struct {
+	Agent       string
+	ContainerID string
+	Instance    string
+	OutputDir   string
+	Exit        int
+	Outcome     string
+	Posted      int
+	Flags       int
+	Stopped     bool
+	Locked      lockedTestsResult
+}
+
+func (d *Dispatcher) settleStageRun(ctx context.Context, taskID string, t *Task, stage Stage, r endedRun, opts postRunOpts) {
+	wsID := ""
+	if t != nil {
+		wsID = t.WorkspaceID
+	}
+	d.captureSession(ctx, taskID, wsID, stage, r.Agent, r.OutputDir, r.ContainerID)
 
 	if d.outlivedAfterRun(ctx, taskID, outlivedRun{
-		Stage: stage, Agent: agentName, Instance: instanceID, ContainerID: containerID, Exit: exitCode,
+		Stage: stage, Agent: r.Agent, Instance: r.Instance, ContainerID: r.ContainerID, Exit: r.Exit,
 	}, opts) {
 		return
 	}
 
-	if stopped {
+	if r.Stopped {
 		d.store.ReleaseQueuedTestCases(ctx, taskID, "octopus")
 		d.setStatus(ctx, taskID, StatusStopped)
 		return
 	}
 
-	if d.holdForQuestions(ctx, taskID, containerID) {
+	if d.holdForQuestions(ctx, taskID, r.ContainerID) {
 		return
 	}
 	d.store.ReleaseQueuedTestCases(ctx, taskID, "octopus")
 
-	// Must run after holdForQuestions: a run that parks for answers has not done the work yet.
-	d.resetApprovalsAfterRun(ctx, t, stage, exitCode, instanceID)
+	d.resetApprovalsAfterRun(ctx, t, stage, r.Exit, r.Instance)
 
-	opts.NoAudit = opts.NoAudit || d.engineNeverWorked(wsID, agentName, containerID, outputDir, exitCode)
+	opts.NoAudit = opts.NoAudit || d.engineNeverWorked(wsID, r.Agent, r.ContainerID, r.OutputDir, r.Exit)
 
-	run := auditedRun{Agent: agentName, Instance: instanceID, OutputDir: outputDir, Exit: exitCode, NoAdvance: opts.NoAdvance}
+	run := auditedRun{Agent: r.Agent, Instance: r.Instance, OutputDir: r.OutputDir, Exit: r.Exit, NoAdvance: opts.NoAdvance}
 	own, took := d.takeStageVerdict(ctx, t, stage, run)
 	if took {
 		d.finishStageRun(ctx, taskID, t, stage, run, own)
@@ -126,10 +153,10 @@ func (d *Dispatcher) postStageRun(
 	if t != nil {
 		info, _ := d.stagesFor(t).Get(stage)
 		facts := auditFacts{
-			Exit: exitCode, OutOfTurns: outcome == engine.OutcomeMaxTurns,
-			ExpectsVerdict: info.AgentVerdict && exitCode == 0 && !opts.NoAdvance, Verdict: own.Verdict,
-			LockedTouched: locked.Touched, LockedUnchecked: locked.Unchecked,
-			Flags: flagsCreated, Artifacts: posted,
+			Exit: r.Exit, OutOfTurns: r.Outcome == engine.OutcomeMaxTurns,
+			ExpectsVerdict: info.AgentVerdict && r.Exit == 0 && !opts.NoAdvance, Verdict: own.Verdict,
+			LockedTouched: r.Locked.Touched, LockedUnchecked: r.Locked.Unchecked,
+			Flags: r.Flags, Artifacts: r.Posted,
 		}
 		if agentType, ok := d.wantsAudit(ctx, t, stage, &run, opts, facts); ok && d.launchAuditor(ctx, t, stage, agentType, run) {
 			return
@@ -199,8 +226,6 @@ func (d *Dispatcher) settleStatus(ctx context.Context, taskID string, exitCode i
 	d.setStatus(ctx, taskID, StatusIdle)
 }
 
-// The entrypoint posts _index.md and comment.md itself and leaves a .posted marker; skip those or
-// they post twice. comment.md counts only as a continuation's reply.
 func (d *Dispatcher) postRunArtifacts(ctx context.Context, taskID, agentName, instanceID, outputDir string, reply bool) int {
 	if _, err := os.Stat(filepath.Join(outputDir, "_index.posted")); err != nil {
 		if body, ok := readFile(outputDir, "_index.md"); ok {
@@ -383,9 +408,7 @@ func (d *Dispatcher) autoAdvanceStage(ctx context.Context, t *Task, taskID strin
 		return
 	}
 
-	// Reset before the move: HandleStageEntered sets running if it launches, and a later reset
-	// would clobber it.
-	d.setStatus(ctx, taskID, StatusIdle)
+	d.writeStatus(ctx, taskID, StatusIdle)
 	updated, err := d.store.UpdateIfStage(ctx, taskID, stage, Patch{Stage: &next})
 	if err != nil {
 		log.Printf("[task] %s", i18n.Log("task.log.auto_advance_update_failed", "err", err))
@@ -564,8 +587,6 @@ func (d *Dispatcher) attachFile(ctx context.Context, taskID, outputDir, srcPath 
 	relPath := filepath.Join(taskID, fmt.Sprintf("%d-%s", time.Now().UnixNano(), filename))
 	dstPath := filepath.Join(attachmentsDir, relPath)
 
-	// outputDir is container-written: open through an os.Root so a planted symlink can't exfiltrate
-	// a file outside it.
 	rel, relErr := safepath.Rel(outputDir, srcPath)
 	if relErr != nil {
 		return
@@ -609,7 +630,6 @@ func (d *Dispatcher) attachFile(ctx context.Context, taskID, outputDir, srcPath 
 	logx.Warn(attErr, "task.log.record_attachment", "task", taskID)
 }
 
-// Read through an os.Root: the agent container may have planted a symlink in its output dir.
 func readFile(dir, name string) (string, bool) {
 	data, err := safepath.ReadFile(dir, name)
 	if err != nil {
@@ -642,9 +662,6 @@ func (f *flagYAMLItem) UnmarshalYAML(value *yaml.Node) error {
 	return value.Decode((*plain)(f))
 }
 
-// Also used by POST /tasks/{id}/flags/import, where Kubernetes agents upload flags.yaml; both paths
-// must produce identical flags, flow flags and skips. actor decides whether the file's `skip:` list
-// may add skips (MayAddSkips).
 func ParseAndAddFlags(ctx context.Context, store *Store, taskID string, actor SkipActor, data []byte) (FlagsImport, error) {
 	createdBy := actor.By
 	var doc flagsYAMLDoc

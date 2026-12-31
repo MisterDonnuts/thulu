@@ -13,6 +13,8 @@ import {
   drawerHTML,
   drawerOverlayClasses,
   drawerResizerAttrs,
+  isDrawerCompact,
+  setDrawerCompact,
 } from "./drawer";
 
 function parse(html: string): HTMLElement {
@@ -158,6 +160,26 @@ describe("drawerHTML", () => {
     expect(box.getAttribute("aria-labelledby")).toBe("dr-title");
     expect(h2.getAttribute("contenteditable")).toBe("plaintext-only");
     expect(h2.getAttribute("spellcheck")).toBe("false");
+  });
+
+  it("makes the heading editable with the text an empty one reads", () => {
+    const box = parse(
+      drawerHTML({ id: "d", title: "", titlePlaceholder: "Untitled <task>", modal: false }),
+    );
+    const h2 = box.querySelector("h2") as HTMLElement;
+    expect(h2.className).toBe("drawer-title drawer-title-edit");
+    expect(h2.getAttribute("contenteditable")).toBe("plaintext-only");
+    expect(h2.dataset.placeholder).toBe("Untitled <task>");
+    expect(h2.childNodes).toHaveLength(0);
+  });
+
+  it("folds its head to one line and back", () => {
+    const box = parse(drawerHTML({ id: "d", title: "T", modal: false }));
+    expect(isDrawerCompact(box)).toBe(false);
+    setDrawerCompact(box, true);
+    expect(isDrawerCompact(box)).toBe(true);
+    setDrawerCompact(box, false);
+    expect(box.className).toBe("drawer drawer-right drawer-md drawer-docked");
   });
 
   it("writes the bar between the head and the body, only with something in it", () => {

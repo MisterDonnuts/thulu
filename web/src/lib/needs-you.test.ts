@@ -25,7 +25,7 @@ import {
   type TaskAttention,
 } from "./needs-you";
 
-const rb3043: TaskAttention = {
+const sevenLeft: TaskAttention = {
   kind: "decision",
   headline: "Testing passed 5 of 12 cases; 7 need a person to test them or skip them.",
   stage: "testing",
@@ -48,12 +48,12 @@ const rb3043: TaskAttention = {
   options: ["test_by_hand", "waive_cases", "send_back", "rerun"],
 };
 
-const needs = rb3043.items ?? [];
+const needs = sevenLeft.items ?? [];
 
 describe("hasAttentionContract", () => {
   it("tells a daemon that sends attention, even null, from an older one", () => {
     expect(hasAttentionContract({ attention: null })).toBe(true);
-    expect(hasAttentionContract({ attention: rb3043 })).toBe(true);
+    expect(hasAttentionContract({ attention: sevenLeft })).toBe(true);
     expect(hasAttentionContract({ id: "x" })).toBe(false);
     expect(hasAttentionContract(null)).toBe(false);
   });
@@ -70,14 +70,14 @@ describe("refsText", () => {
 
 describe("cardOptions", () => {
   it("keeps the daemon's options in a fixed order and drops unknown ones", () => {
-    expect(cardOptions({ ...rb3043, options: ["rerun", "bogus", "test_by_hand"] })).toEqual([
+    expect(cardOptions({ ...sevenLeft, options: ["rerun", "bogus", "test_by_hand"] })).toEqual([
       "test_by_hand",
       "rerun",
     ]);
   });
 
   it("falls back to what the kind allows when the daemon sends none", () => {
-    expect(cardOptions({ ...rb3043, options: undefined })).toEqual([
+    expect(cardOptions({ ...sevenLeft, options: undefined })).toEqual([
       "test_by_hand",
       "waive_cases",
       "send_back",
@@ -97,7 +97,7 @@ describe("cardOptions", () => {
 
 describe("headlineOf", () => {
   it("uses the daemon's sentence and falls back per kind", () => {
-    expect(headlineOf(rb3043)).toBe(rb3043.headline);
+    expect(headlineOf(sevenLeft)).toBe(sevenLeft.headline);
     expect(headlineOf({ kind: "question", headline: "  " })).toBe(
       t("lib.needs_you.fallback.question"),
     );
@@ -107,8 +107,8 @@ describe("headlineOf", () => {
 
 describe("status line", () => {
   it("leads with what is missing, then skip; Send back and Re-run live in the menu", () => {
-    expect(statusActions(rb3043)).toEqual(["missing", "skip"]);
-    expect(statusActions({ ...rb3043, thread_id: "c1" })).toEqual(["missing", "stop", "skip"]);
+    expect(statusActions(sevenLeft)).toEqual(["missing", "skip"]);
+    expect(statusActions({ ...sevenLeft, thread_id: "c1" })).toEqual(["missing", "stop", "skip"]);
   });
 
   it("answers a question, reviews an approval and re-runs a failure", () => {
@@ -120,14 +120,14 @@ describe("status line", () => {
   });
 
   it("offers a read-only viewer only what reads", () => {
-    expect(statusActions(rb3043, true)).toEqual(["missing"]);
+    expect(statusActions(sevenLeft, true)).toEqual(["missing"]);
     expect(statusActions({ kind: "failure" }, true)).toEqual([]);
   });
 
   it("counts the cases still blocked, live, and falls back to the attention's list", () => {
-    expect(liveNeedCount(rb3043)).toBe(7);
+    expect(liveNeedCount(sevenLeft)).toBe(7);
     expect(
-      liveNeedCount(rb3043, [
+      liveNeedCount(sevenLeft, [
         { key: "TC-3", status: "queued" },
         { key: "TC-4", status: "pass" },
         { key: "TC-5", status: "blocked" },
@@ -146,10 +146,10 @@ describe("status line", () => {
       actionsHTML: "<button>x</button>",
       footHTML: verdictLostHTML(),
     });
-    expect(html).toContain('data-tone="warn"');
+    expect(html).toContain("callout callout-warn callout-band");
     expect(html).toContain(esc(t("lib.needs_you.pill_count", { count: 7 })));
     expect(html).not.toContain("<img");
-    expect(html).toContain('<div class="ny-acts"><button>x</button></div>');
+    expect(html).toContain('<div class="callout-actions"><button>x</button></div>');
     expect(html).toContain(esc(t("lib.needs_you.verdict_lost")));
   });
 });

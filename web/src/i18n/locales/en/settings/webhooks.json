@@ -29,16 +29,9 @@
   "deliveries": {
     "empty": "No deliveries yet.",
     "load_failed": "Could not load the deliveries.",
-    "when": "When",
-    "event": "Event",
-    "result": "Result",
-    "duration": "Time",
     "retry": "Retry",
     "retried": "Delivery queued again",
-    "retry_failed": "Could not queue the delivery again",
-    "attempt": "Attempt",
-    "state": "State",
-    "actions": "Actions"
+    "retry_failed": "Could not queue the delivery again"
   },
   "confirm": {
     "rotate_title": "Rotate the signing secret?",
@@ -53,7 +46,8 @@
   "errors": {
     "add_failed": "Failed to add webhook",
     "rotate_failed": "Failed to rotate the secret",
-    "delete_failed": "Failed to delete"
+    "delete_failed": "Failed to delete",
+    "events_failed": "Could not read which events there are."
   },
   "empty": {
     "none": "No webhooks configured.",

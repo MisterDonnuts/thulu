@@ -28,8 +28,6 @@ type llmAuthSetup struct {
 	err       error
 }
 
-// OCTOPUS_ALLOW_HOST_LLM_CREDENTIAL is off by default: on a shared daemon the host key would bill
-// every tenant's runs to the operator.
 func setupLLMAuth(agentsDir string) llmAuthSetup {
 	gw, err := gatewayConfigFromEnv(os.Getenv)
 	s := llmAuthSetup{allowHost: os.Getenv("OCTOPUS_ALLOW_HOST_LLM_CREDENTIAL") == "1", gateway: gw, err: err}
@@ -44,13 +42,11 @@ func setupLLMAuth(agentsDir string) llmAuthSetup {
 	return s
 }
 
-// Must run before srv.Start.
 func (s llmAuthSetup) wire(ctx context.Context, srv *api.Server) error {
 	if s.err != nil {
 		return s.err
 	}
 	srv.Dispatcher().WithHostLLMCredential(s.allowHost)
-	// Set even when the gateway is off: profiles are validated against these upstreams.
 	srv.SetLLMUpstreams(s.gateway.upstreams)
 	return startLLMGateway(ctx, srv, s.gateway)
 }
@@ -62,8 +58,6 @@ type gatewayConfig struct {
 	upstreams map[string]string
 }
 
-// auto enables the gateway when OCTOPUS_LLM_GATEWAY_ADDR or _URL is set; the Helm chart sets ADDR
-// in kubernetes mode.
 func gatewayConfigFromEnv(getenv func(string) string) (gatewayConfig, error) {
 	cfg := gatewayConfig{
 		addr:     strings.TrimSpace(getenv("OCTOPUS_LLM_GATEWAY_ADDR")),
@@ -81,8 +75,6 @@ func gatewayConfigFromEnv(getenv func(string) string) (gatewayConfig, error) {
 	case "off", "0", "false":
 		cfg.enabled = false
 	default:
-		// A typo in a security control must stop the boot, not quietly pick one of the two
-		// behaviors.
 		return cfg, apperr.Invalid("daemon.errors.gateway_mode_invalid", "mode", mode)
 	}
 	for provider, env := range map[string]string{
@@ -107,9 +99,6 @@ func gatewayConfigFromEnv(getenv func(string) string) (gatewayConfig, error) {
 	return cfg, nil
 }
 
-// The provider key never enters an agent container: runs hold a scoped token the gateway swaps at
-// the edge. Mounted at llmgateway.MountPath on the API listener because the kubernetes egress
-// policy already allows it. Must run before srv.Start.
 func startLLMGateway(ctx context.Context, srv *api.Server, cfg gatewayConfig) error {
 	if !cfg.enabled {
 		log.Printf("[llm-gateway] %s", i18n.Log("daemon.log.llm_gateway_off"))

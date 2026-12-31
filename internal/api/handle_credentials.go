@@ -293,11 +293,20 @@ func (s *Server) handleListCredentialDecisions(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return
 	}
-	list, err := s.credStore.ListDecisions(r.Context(), callerWID, 100)
+	page, ok := pageFromQuery(w, r)
+	if !ok {
+		return
+	}
+	list, next, err := s.credStore.ListDecisions(r.Context(), credentials.DecisionQuery{
+		WorkspaceID: callerWID,
+		RefusedOnly: r.URL.Query().Get("refused") == "true",
+		Page:        page,
+	})
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
 	}
+	setNextCursor(w, next)
 	writeJSON(w, http.StatusOK, map[string]any{"decisions": s.decisionViews(r.Context(), list)})
 }
 
@@ -448,8 +457,6 @@ func (s *Server) handleInternalResolveCredential(w http.ResponseWriter, r *http.
 	})
 }
 
-// Every field comes from the task the API key is scoped to, never from query parameters, so the
-// agent cannot forge its reach.
 type credSession struct {
 	taskID     string
 	agent      string
@@ -529,8 +536,6 @@ func (s *Server) subjectSession(w http.ResponseWriter, r *http.Request) (credSes
 	return credSession{reach: reach}, true
 }
 
-// The pre-launch credential gate must use this same function, or it would refuse runs that work or
-// pass runs that fail.
 func (s *Server) reachForTask(ctx context.Context, t *task.Task) credentials.Reach {
 	reach := credentials.Reach{
 		WorkspaceID: t.WorkspaceID,
@@ -577,7 +582,6 @@ func (s *Server) introspectAndRespond(w http.ResponseWriter, r *http.Request, wo
 	s.reloadAndRespond(w, r, workspaceID, id)
 }
 
-// The error means recording failed; a provider rejection succeeds and leaves state=invalid.
 func (s *Server) introspectCredential(ctx context.Context, workspaceID, id string) error {
 	c, err := s.credStore.Get(ctx, workspaceID, id)
 	if err != nil {
@@ -590,8 +594,6 @@ func (s *Server) introspectCredential(ctx context.Context, workspaceID, id strin
 	res, err := s.credRegistry.Introspect(ctx, c.Provider, c.Kind, payload,
 		s.credAuth.Catalog().Permissions())
 	if err != nil {
-		// An unreachable provider is not a verdict: keep the last introspection. Blanking it would
-		// mean no capabilities, which reads as capable of everything.
 		logx.Warn(err, "api.credentials.log.provider_unreachable", "provider", c.Provider, "id", id)
 		return s.credStore.SetIntrospectionError(ctx, workspaceID, id, credentials.IntrospectUnreachable)
 	}

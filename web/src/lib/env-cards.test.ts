@@ -169,7 +169,9 @@ describe("envCardHTML", () => {
   it("is a list row with its blocks in a detail under it", () => {
     const html = envCardHTML(env(), deps({ detail: () => detail({ mappings: [mapping()] }) }));
     expect(html).toMatch(/^<div class="env-item"><div class="row">/);
-    expect(html).toContain('</div><div class="env-detail"><div class="stat-grid sig-strip"');
+    expect(html).toContain(
+      '</div><div class="env-detail row-detail row-detail-plain"><div class="stat-grid sig-strip"',
+    );
     expect(html).toContain('<h4 class="sec-title">Dashboards</h4>');
   });
   it("links an http(s) URL and shows any other scheme as text", () => {
@@ -245,7 +247,6 @@ describe("envSignalsHTML", () => {
     const d = deps({ detail: () => detail({ mappings: [], points: pts }) });
     const html = envSignalsHTML(env(), d);
     expect(html).toContain("reported by the app");
-    expect(html).toContain("sig-pushed");
   });
   it("does not render a pushed tile for a series a mapping already covers", () => {
     const d = deps({ detail: () => detail({ mappings: [mapping()], points: pts }) });
@@ -501,7 +502,6 @@ describe("evidence summary", () => {
   });
   it("shows the display name with the name beside it", () => {
     const html = envCardHTML(env({ display_name: "Production EU" }), deps());
-    expect(html).toContain('class="env-name">Production EU<');
-    expect(html).toContain('class="env-slug">prod<');
+    expect(html).toContain('>Production EU <span class="note note-mono">prod</span>');
   });
 });

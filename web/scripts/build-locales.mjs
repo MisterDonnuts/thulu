@@ -1,6 +1,3 @@
-// Non-source locales land in dist/_locales/<locale>/, the path internal/api/static.go serves; their
-// content-hashed assets merge into dist/_astro/.
-
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";

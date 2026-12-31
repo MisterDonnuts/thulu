@@ -86,7 +86,7 @@ describe("rows", () => {
 
   it("marks a blocker", () => {
     expect(questionRowsHTML([q({ kind: "blocker" })], labels)).toContain('<tr data-tone="warn">');
-    expect(questionRowsHTML([q({})], labels)).not.toContain("data-tone");
+    expect(questionRowsHTML([q({})], labels)).toMatch(/^<tr>/);
   });
 
   it("says a question that does not block leaves the agent working", () => {
@@ -116,8 +116,8 @@ describe("rows", () => {
     const html = approvalRowsHTML([a({ status: "changes_requested" })], labels);
     expect(html).toMatch(/^<tr data-tone="warn">/);
     expect(html).toContain('<td class="cell-title" data-label="Task">');
-    expect(html).toContain('<td class="cell-shrink inbox-when" data-label="Waiting">');
-    expect(approvalRowsHTML([a({})], labels)).not.toContain("data-tone");
+    expect(html).toContain('<td class="cell-quiet cell-shrink" data-label="Waiting">');
+    expect(approvalRowsHTML([a({})], labels)).toMatch(/^<tr>/);
   });
 });
 

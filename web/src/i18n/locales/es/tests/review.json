@@ -102,6 +102,7 @@
     "not_run_sandbox_unavailable": "No se pudo verificar en main: el Sandbox no puede arrancar ahora.",
     "main_pending": "Está corriendo en main para ver si sigue pasando después del merge.",
     "same_as_library": "Tiene los mismos pasos que {key}. Si lo fusionás, {key} se queda con esta grabación, que es más nueva.",
+    "extends_library": "La tarea cambió {key} a propósito. Si lo fusionás, {key} pasa a tener estos pasos y esta grabación.",
     "same_as_candidate": "Tiene los mismos pasos que {test_case_key} de {task_key}, que también está por revisar.",
     "pair_same_steps": "{keys} de la tarea tienen los mismos pasos. Entran como un solo caso con todos sus chequeos.",
     "no_recording_waived": "En la tarea se eximió, así que no tiene grabación. El agente puede grabarlo.",

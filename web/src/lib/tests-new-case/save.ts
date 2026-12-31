@@ -2,8 +2,10 @@ import { locale, t } from "../../i18n";
 import { listOf } from "../format";
 import { listFeatures, type Feature } from "../tests-api";
 import { buttonHTML } from "../ui/button";
-import { attrsHTML, esc } from "../ui/dom";
+import { noteHTML } from "../ui/note";
+import { pageHeadHTML } from "../ui/page-head";
 import { openPicker, type PickerItem } from "../ui/picker";
+import { tokenHTML, tokenLineHTML } from "../ui/token";
 import { fmtClock } from "../time";
 import type { Proposal, ProposedCollection, SaveBody, SavedRun } from "./api";
 
@@ -145,10 +147,6 @@ export function saveBody(p: Proposal, c: SaveChoice): SaveBody {
   };
 }
 
-function lnk(attr: string, label: string, title: string, extra = ""): string {
-  return `<button${attrsHTML({ type: "button", class: "tnc-lnk", [attr]: "", title, "aria-label": `${label}. ${title}` })}>${esc(label)}</button>${extra}`;
-}
-
 export interface SaveSectionOptions {
   projectId: string;
   canSave: boolean;
@@ -195,21 +193,27 @@ export class SaveSection {
       : t("tests.new.save.prod_off", { envs: others });
     const when = describeRuns(this.collections(), c.prod);
     const warn = c.prod && !p.safe_for_prod ? unsafeText(p.safe_reason) : "";
-    const sum =
-      `<p class="tnc-sum">` +
-      lnk("data-save-feature", feature, t("tests.new.save.feature_title")) +
-      ` · ${lnk("data-save-prod", prodLabel, t("tests.new.save.prod_title"))}` +
-      ` · ${lnk("data-save-when", when, t("tests.new.save.when_title"))}</p>`;
-    const warning = warn ? `<p class="tnc-warn" role="note">${esc(warn)}</p>` : "";
+    const part = (attr: string, label: string, title: string, flips = false) =>
+      tokenHTML({ label, flips, attrs: { [attr]: "", title, "aria-label": `${label}. ${title}` } });
+    const sum = tokenLineHTML(
+      [
+        part("data-save-feature", feature, t("tests.new.save.feature_title")),
+        part("data-save-prod", prodLabel, t("tests.new.save.prod_title"), true),
+        part("data-save-when", when, t("tests.new.save.when_title")),
+      ].join(" · "),
+      { cls: "tnc-sum" },
+    );
+    const warning = warn
+      ? noteHTML({ tone: "warn", text: warn, cls: "tnc-save-warn", attrs: { role: "note" } })
+      : "";
     const button = buttonHTML({
       label: this.busy ? t("tests.new.save.saving") : t("tests.new.save.save"),
       variant: "primary",
       disabled: this.busy || !this.o.canSave,
       title: this.o.canSave ? undefined : this.o.blockedReason,
-      cls: "tnc-save-go",
       attrs: { "data-save-go": "" },
     });
-    const why = this.o.canSave ? "" : `<p class="tnc-note">${esc(this.o.blockedReason)}</p>`;
+    const why = this.o.canSave ? "" : noteHTML({ text: this.o.blockedReason });
     this.el.innerHTML = `${sum}${warning}${button}${why}`;
   }
 
@@ -325,16 +329,16 @@ export function savedHTML(
   const title = archived
     ? t("tests.new.save.done_archived", { key })
     : t("tests.new.save.done", { key });
-  return (
-    `<div class="tnc-done">` +
-    `<p class="tnc-done-title">${esc(title)}</p>` +
-    (runs && !archived ? `<p class="tnc-note">${esc(runsDoneText(runs))}</p>` : "") +
-    `<div class="tnc-done-actions">` +
-    buttonHTML({
-      label: archived ? t("tests.new.save.view_case") : t("tests.new.save.view"),
-      href: viewHref,
-    }) +
-    buttonHTML({ label: t("tests.new.save.again"), attrs: { "data-save-again": "" } }) +
-    `</div></div>`
-  );
+  return pageHeadHTML({
+    level: "section",
+    flush: true,
+    cls: "tnc-done",
+    title,
+    subtitle: runs && !archived ? runsDoneText(runs) : undefined,
+    actionsHTML:
+      buttonHTML({
+        label: archived ? t("tests.new.save.view_case") : t("tests.new.save.view"),
+        href: viewHref,
+      }) + buttonHTML({ label: t("tests.new.save.again"), attrs: { "data-save-again": "" } }),
+  });
 }

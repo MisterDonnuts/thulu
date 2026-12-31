@@ -1,11 +1,6 @@
-// These functions are serialized into the page (evaluate/addInitScript): they cannot reference
-// anything outside their own body.
 
 export const CINEMA = "__octopusCinema";
 
-/**
- * @param {{ redactCss?: string[], badge?: string }} opts
- */
 export function installCinema(opts) {
   const NS = "__octopusCinema";
   if (window[NS]) return;
@@ -103,8 +98,6 @@ export function installCinema(opts) {
       u.caption.style.opacity = state.caption ? "1" : "0";
       u.track.style.display = "none";
     },
-    // The screencast only sends frames when the screen changes; the animated bar keeps a deliberate
-    // pause from being cut as dead time.
     beat(ms) {
       const u = mount();
       u.track.style.display = "block";
@@ -164,12 +157,6 @@ export function cinemaCall([method, args]) {
   if (api && typeof api[method] === "function") api[method](...args);
 }
 
-/**
- * @param {{ regions: {box:{x:number,y:number,width:number,height:number}, note?:string, tone?:string}[],
- *           redactions: {x:number,y:number,width:number,height:number}[],
- *           title?: string, context: string[], notes: string[], dim: boolean }} input
- * @returns {{ crowded: boolean }}
- */
 export function drawAnnotation(input) {
   const TONE = { focus: "#00C2FF", ok: "#3ED598", warn: "#FFB020", bad: "#FF4D4F" };
   document.querySelectorAll("octopus-annotation").forEach((n) => n.remove());
@@ -228,7 +215,6 @@ export function drawAnnotation(input) {
   const onScreen = (a, edge) => a.x >= edge && a.y >= edge && a.x + a.w <= W - edge && a.y + a.h <= H - edge;
   const measure = (n) => { const b = n.getBoundingClientRect(); return { w: b.width, h: b.height }; };
 
-  // Built node by node so no caller value reaches an HTML parser.
   if (input.dim && input.regions.length) {
     const SVG = "http://www.w3.org/2000/svg";
     const svg = (tag, attrs) => {
@@ -324,8 +310,6 @@ export function drawAnnotation(input) {
       const n = bubbles[i];
       if (!n) return;
       if (listed.includes(i)) { n.style.display = "none"; return; }
-      // Measure at the origin: a max-content box near the right edge would shrink and measure
-      // wrong.
       Object.assign(n.style, { display: "", left: "0px", top: "0px" });
       const { w, h } = measure(n);
       const f = frames[i];

@@ -1,5 +1,6 @@
 ---
-// The script must stay bundled: the CSP allows no inline script.
+import Button from "../components/Button.astro";
+import EmptyState from "../components/EmptyState.astro";
 import { locale, t } from "../i18n";
 ---
 
@@ -18,25 +19,17 @@ import { locale, t } from "../i18n";
     <noscript><meta http-equiv="refresh" content="0;url=/tests/" /></noscript>
   </head>
   <body>
-    <p class="qa-moved">
-      {t("evidence.redirect.moved")}
-      <a href="/tests/">{t("evidence.redirect.link")}</a>
-    </p>
+    <main>
+      <EmptyState title={t("evidence.redirect.moved")}>
+        <Button slot="action" href="/tests/">{t("evidence.redirect.link")}</Button>
+      </EmptyState>
+    </main>
     <style is:global>
-      @import "../styles/tokens.css";
-      body {
-        margin: 0;
-        background: var(--surface-0);
-        color: var(--fg-2);
-        font-family: var(--font-sans);
-        font-size: var(--t-md);
-      }
-      .qa-moved {
-        padding: var(--s-8);
-      }
-      .qa-moved a {
-        color: var(--accent);
-      }
+      @layer octopus.tokens, octopus.base, octopus.primitives;
+      @import "../styles/tokens.css" layer(octopus.tokens);
+      @import "../styles/base.css" layer(octopus.base);
+      @import "../styles/primitives/button.css" layer(octopus.primitives);
+      @import "../styles/primitives/empty.css" layer(octopus.primitives);
     </style>
     <script>
       import { qaRedirectTarget } from "../lib/qa-redirect";

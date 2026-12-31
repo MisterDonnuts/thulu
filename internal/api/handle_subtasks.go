@@ -31,8 +31,13 @@ func (s *Server) handleCreateSubtask(w http.ResponseWriter, r *http.Request) {
 		Priority         string                `json:"priority,omitempty"`
 		Stage            task.Stage            `json:"stage,omitempty"`
 		DependsOn        []string              `json:"depends_on,omitempty"`
+		BaseBranches     map[string]string     `json:"base_branches,omitempty"`
 	}
 	if !decodeBody(w, r, &body) {
+		return
+	}
+	if len(body.BaseBranches) > 0 {
+		writeErrKey(w, r, http.StatusBadRequest, "api.tasks.errors.base_branch_subtask")
 		return
 	}
 	if strings.TrimSpace(body.Title) == "" {
@@ -61,8 +66,6 @@ func (s *Server) handleCreateSubtask(w http.ResponseWriter, r *http.Request) {
 		TypeID:           parent.TypeID,
 		OriginTaskID:     runOriginTask(r),
 	}
-	// Gate the initial stage before the insert so a refusal does not leave the subtask created in
-	// Backlog.
 	moveTo := body.Stage
 	if moveTo != "" {
 		sub.Stage = s.stagesFor(sub).Initial()
@@ -86,8 +89,6 @@ func (s *Server) handleCreateSubtask(w http.ResponseWriter, r *http.Request) {
 	s.publishTaskAutomationEvent(context.WithoutCancel(r.Context()), automation.EventTaskCreated, sub,
 		map[string]any{"parent_id": parent.ID})
 
-	// Must run before applyInitialStage: hard deps are refused once a task leaves the initial
-	// stage.
 	if !s.addSubtaskDependencies(w, r, sub.ID, parent.ID, body.DependsOn) {
 		return
 	}

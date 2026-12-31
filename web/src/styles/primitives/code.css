@@ -1,6 +1,3 @@
-/* Depends only on tokens.css, base.css and button.css: the login page imports it without
-   Layout. */
-
 .code-inline {
   padding: 1px 5px;
   background: var(--surface-4);

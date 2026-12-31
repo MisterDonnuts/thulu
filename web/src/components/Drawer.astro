@@ -1,5 +1,4 @@
 ---
-// Markup must match drawerHTML() in lib/ui/drawer.ts.
 import type { HTMLAttributes } from "astro/types";
 import DrawerHead from "./DrawerHead.astro";
 import {
@@ -18,11 +17,13 @@ interface Props {
   id: string;
   title: string;
   titleId?: string;
+  titlePlaceholder?: string;
   titleAttrs?: Record<string, unknown>;
   sub?: string;
   side?: DrawerSide;
   size?: DrawerSize;
   modal?: boolean;
+  compact?: boolean;
   closable?: boolean;
   resizable?: boolean;
   body?: DrawerBody;
@@ -35,11 +36,13 @@ const {
   id,
   title,
   titleId,
+  titlePlaceholder,
   titleAttrs,
   sub,
   side = "right",
   size,
   modal = true,
+  compact = false,
   closable = true,
   resizable = false,
   body,
@@ -57,7 +60,7 @@ const outerAttrs = modal
   ? { id, class: drawerOverlayClasses(side), role: "presentation", ...rest }
   : {};
 const boxAttrs: HTMLAttributes<"aside"> = {
-  class: drawerClasses({ side, size, modal, cls: extra }),
+  class: drawerClasses({ side, size, modal, compact, cls: extra }),
   role: "dialog",
   "aria-modal": modal ? "true" : undefined,
   "aria-labelledby": ids.title,
@@ -73,6 +76,7 @@ const boxAttrs: HTMLAttributes<"aside"> = {
     <DrawerHead
       {title}
       titleId={ids.title}
+      {titlePlaceholder}
       {titleAttrs}
       {sub}
       subId={sub !== undefined ? ids.sub : undefined}

@@ -1,5 +1,3 @@
-// Frames go to disk, not memory: a minute at full viewport is hundreds of MB of JPEG.
-// The latest frame is kept between segments because a still screen sends no new frames.
 
 import { writeFileSync } from "node:fs";
 import path from "node:path";
@@ -27,11 +25,6 @@ export class FrameCapture {
   #pending = 0;
   #unsubscribe = null;
 
-  /**
-   * @param {import('playwright').Page} page  @param {string} dir
-   * @param {{ cutWaits?: boolean }} [opts]  cutWaits=false films the app's waits in real time
-   *   instead of cutting them
-   */
   constructor(page, dir, { cutWaits = true } = {}) {
     this.#page = page;
     this.#dir = dir;
@@ -78,8 +71,6 @@ export class FrameCapture {
     for (const wake of this.#waiters.splice(0)) wake();
   }
 
-  // Screencast sends a frame for a single change late, or never when a screenshot takes the same
-  // paint; if nothing arrives, force an invisible repaint and wait once more.
   async fresh(timeoutMs = 700) {
     if (!this.#started) return;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -126,11 +117,6 @@ export class FrameCapture {
     }
   }
 
-  /**
-   * @param {() => Promise<any>} fn
-   * @param {{ reason?: string, waited?: (result: any, startedAt: number) => number }} [opts]
-   *   waited: how much of the time was the app's, when part of it was the tool's own quiet window
-   */
   async idle(fn, { reason, waited } = {}) {
     const wait = WAIT_REASONS.has(reason);
     const filmed = wait && !this.#cutWaits;

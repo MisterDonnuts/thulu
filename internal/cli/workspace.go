@@ -40,8 +40,6 @@ func CreateWorkspace(ctx context.Context, name, slug, ownerEmail string) error {
 		fmt.Println(i18n.Text("cli.cli.workspace_already_existed", "id", id))
 		return nil
 	}
-	// scripts/compat.sh reads the id as the first field of this line; keep it first in every
-	// locale.
 	fmt.Println(i18n.Text("cli.cli.workspace_created", "id", id, "name", name, "slug", slug))
 	return nil
 }

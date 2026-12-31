@@ -24,8 +24,6 @@ func (j *Janitor) reapOrphanBrowsers(ctx context.Context) {
 	}
 	alive := func(id string) bool {
 		info, err := j.docker.ContainerInspect(ctx, id)
-		// Any inspect failure counts as gone: a transient error is retried next sweep, but a
-		// permanent one would keep the browser forever.
 		return err == nil && info.State != nil && info.State.Running
 	}
 	orphans := orphanBrowsers(list, alive)

@@ -30,7 +30,6 @@ func behindCaddy(file string) bool {
 	return file == prodComposeFile || file == caddyComposeFile
 }
 
-// Must match IMAGE_PLATFORMS in .github/workflows/octopus-release.yml.
 var publishedImageArchs = []string{"amd64", "arm64"}
 
 func imagePublishedFor(arch string) bool { return slices.Contains(publishedImageArchs, arch) }
@@ -55,7 +54,6 @@ func imageRegistryOverride() string {
 	return strings.TrimRight(strings.TrimSpace(os.Getenv(ImageRegistryEnv)), "/")
 }
 
-// Default must match what the release workflow pushes; ghcr.io rejects a mixed-case owner.
 func ImageRegistry(repo string) string {
 	if reg := imageRegistryOverride(); reg != "" {
 		return reg
@@ -123,11 +121,7 @@ func (r ExecRunner) Run(ctx context.Context, name string, args ...string) error 
 	return nil
 }
 
-// Dev mode disables every auth check, so this loopback publish is the install's only access
-// control.
 func WriteDevOverride(root string) (string, error) {
-	// Compose appends ports from overrides instead of replacing them; without !override 8585 is
-	// bound twice and fails "address already in use".
 	//i18n:ignore compose YAML; the comment above it comes from the catalog
 	const services = `services:
   api:
@@ -152,8 +146,6 @@ func yamlComment(text string) string {
 	return b.String()
 }
 
-// No --build for a published image: the standalone file has no build: key and compose fails on the
-// missing context instead of pulling.
 func ComposeArgs(cfg *Config, overrides []string) []string {
 	args := []string{"compose", "-f", cfg.ComposeFile}
 	for _, o := range overrides {
@@ -188,7 +180,6 @@ func LoadHelmSecrets(root, release string) (jwt, secretboxKey string) {
 }
 
 func loadHelmEnv(root, release string) *EnvFile {
-	// os.Root: the release name is operator-typed and "../x" must not read outside deploy/.
 	dir, err := os.OpenRoot(filepath.Join(root, "deploy"))
 	if err != nil {
 		return nil

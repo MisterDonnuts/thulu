@@ -96,8 +96,6 @@ func (p *proxyRig) call(t *testing.T, name, key, body string) *httptest.Response
 	return w
 }
 
-// Unknown routes fall through to the SPA with 200 HTML, so a test could pass without reaching the
-// proxy.
 func assertHandlerAnswered(t *testing.T, w *httptest.ResponseRecorder) {
 	t.Helper()
 	if strings.Contains(w.Header().Get("Content-Type"), "text/html") {

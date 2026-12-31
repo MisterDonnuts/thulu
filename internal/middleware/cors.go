@@ -9,20 +9,14 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Without this the browser hides X-Next-Cursor from cross-origin callers and the dev SPA cannot
-// paginate.
 const exposedHeaders = "X-Next-Cursor"
 
 const devOrigins = "http://localhost:4321,http://localhost:3000,http://localhost:5173"
 
-// Mirrors auth.DevMode, which this package cannot import (auth imports middleware); keep both in
-// sync.
 func devModeForCORS() bool {
 	return os.Getenv("OCTOPUS_DEV_MODE") == "1" && os.Getenv("KUBERNETES_SERVICE_HOST") == ""
 }
 
-// Dev-server origins are the default only in dev mode: with credentials allowed, any page on a
-// user's localhost:3000 could use their session cookie.
 func CORS(next http.Handler) http.Handler {
 	raw := os.Getenv("OCTOPUS_ALLOWED_ORIGINS")
 	if raw == "" && devModeForCORS() {
@@ -36,7 +30,7 @@ func CORS(next http.Handler) http.Handler {
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS")
 			//i18n:ignore HTTP header names, not a message
 			//i18n:ignore HTTP header names, not a message
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, X-Request-ID, X-CSRF-Token")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, X-Request-ID, X-CSRF-Token, Idempotency-Key")
 			w.Header().Set("Access-Control-Expose-Headers", exposedHeaders)
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)
@@ -71,7 +65,7 @@ func CORS(next http.Handler) http.Handler {
 
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS")
 		//i18n:ignore HTTP header names, not a message
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, X-Request-ID, X-CSRF-Token")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, X-Request-ID, X-CSRF-Token, Idempotency-Key")
 		w.Header().Set("Access-Control-Expose-Headers", exposedHeaders)
 
 		if r.Method == http.MethodOptions {

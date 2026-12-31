@@ -110,7 +110,6 @@ func NewPerKeyRateLimiter() *RateLimiter {
 		return nil
 	}
 	if rps <= 0 {
-		// A burst with no refill would lock a key out for good after its first burst.
 		rps = 1
 	}
 	if burst < 1 {

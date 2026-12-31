@@ -4,9 +4,7 @@ tmp_dir = "tmp"
 [build]
   cmd = "go build -o ./tmp/octopus ."
   bin = "./tmp/octopus"
-  # --agents-dir is the PARENT of agents/ (types.Discover joins <agents-dir>/agents).
   args_bin = ["serve", "--addr", ":8585", "--agents-dir", "/workspace", "--data", "/data"]
-  # Bind mounts under a VM don't propagate inotify events reliably, so poll.
   poll = true
   poll_interval = 500
   include_ext = ["go"]

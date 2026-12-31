@@ -6,7 +6,15 @@ import { agentChipHTML } from "./chips";
 import { stagePillHTML } from "./stages";
 import { runPillHTML, runWord } from "./task-detail";
 import { approvalsAnchor, taskAnchor } from "./test-cases";
-import { badgeHTML, buttonHTML, esc, tableRowHTML, type TableColumn, type TableRow } from "./ui";
+import {
+  badgeHTML,
+  buttonHTML,
+  cellLinkHTML,
+  noteHTML,
+  tableRowHTML,
+  type TableColumn,
+  type TableRow,
+} from "./ui";
 
 interface TaskRef {
   task_id: string;
@@ -47,11 +55,10 @@ export function inboxColumns(): TableColumn[] {
     { label: t("inbox.columns.task"), width: "title" },
     { label: t("inbox.columns.what") },
     { label: t("inbox.columns.stage"), width: "shrink" },
-    { label: t("inbox.columns.waiting"), width: "shrink", cls: "inbox-when" },
+    { label: t("inbox.columns.waiting"), width: "shrink", quiet: true },
   ];
 }
 
-// Must equal inboxColumns().length.
 export const INBOX_COLUMNS = 4;
 
 export const INBOX_TABLE = { top: true, stack: true } as const;
@@ -85,12 +92,15 @@ export function questionHeadline(q: TaskQuestion): string {
     : first;
 }
 
+function whatHTML(text: string): string {
+  return noteHTML({ text, tag: "div", tone: "neutral", cls: "inbox-what" });
+}
+
 function taskCell(r: TaskRef, href = taskAnchor(r.task_id, r.board_id ?? "")): string {
-  return `<a class="inbox-task" href="${esc(href)}">${esc(r.task_title ?? r.task_id)}</a>`;
+  return cellLinkHTML({ text: r.task_title ?? r.task_id, href, strong: true });
 }
 
 function stageCell(r: TaskRef, stageLabels: Map<string, string>): string {
-  // Approvals use "" for no stage, so `??` alone would never reach task_stage.
   const s = r.stage !== undefined && r.stage !== "" ? r.stage : (r.task_stage ?? "");
   if (s === "") return "";
   return stagePillHTML(s, { label: stageLabels.get(s) ?? s, color: "" }, { size: "sm" });
@@ -113,7 +123,7 @@ export function questionRowsHTML(qs: InboxQuestion[], stageLabels: Map<string, s
             html:
               badgeHTML(kind, blocker ? "warn" : "accent", { size: "sm", cls: "inbox-kind" }) +
               (q.agent ? agentChipHTML(q.agent, { inline: true, size: "sm" }) : "") +
-              `<div class="inbox-what">${esc(questionHeadline(q))}</div>`,
+              whatHTML(questionHeadline(q)),
           },
           { html: stageCell(q, stageLabels) },
           agoLabel(q.created_at),
@@ -135,7 +145,7 @@ export function approvalRowsHTML(as: InboxApproval[], stageLabels: Map<string, s
             html:
               badgeHTML(approvalLabel(a), "accent", { size: "sm", cls: "inbox-kind" }) +
               (changes ? badgeHTML(t("lib.inbox.changes_requested"), "warn", { size: "sm" }) : "") +
-              (a.reason ? `<div class="inbox-what">${esc(a.reason)}</div>` : "") +
+              (a.reason ? whatHTML(a.reason) : "") +
               `<div class="inbox-acts">${buttonHTML({ label: t("lib.inbox.approve"), size: "sm", attrs: { "data-approve": a.id, "data-task": a.task_id } })}</div>`,
           },
           { html: stageCell(a, stageLabels) },
@@ -180,7 +190,7 @@ export function stalledRowsHTML(ss: InboxStalled[], stageLabels: Map<string, str
               html:
                 (runPillHTML(runWord(s.status, false), "", { cls: "inbox-kind" }) ||
                   badgeHTML(s.status, "neutral", { size: "sm", cls: "inbox-kind" })) +
-                (hint ? `<div class="inbox-what">${esc(hint)}</div>` : ""),
+                (hint ? whatHTML(hint) : ""),
             },
             { html: stageCell(s, stageLabels) },
             agoLabel(s.updated_at),

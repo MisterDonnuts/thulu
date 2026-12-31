@@ -31,8 +31,7 @@ type StripeMeter struct {
 	Client    *http.Client
 }
 
-// StripeMeterFromEnv returns nil without OCTOPUS_STRIPE_SECRET_KEY, so extra hours are shown but not
-// charged.
+// StripeMeterFromEnv returns nil without OCTOPUS_STRIPE_SECRET_KEY: extra hours are not charged.
 func StripeMeterFromEnv(getenv func(string) string) entitlements.ExtraHoursReporter {
 	key := strings.TrimSpace(getenv("OCTOPUS_STRIPE_SECRET_KEY"))
 	if key == "" {
@@ -77,8 +76,6 @@ func (m StripeMeter) ReportExtraHours(ctx context.Context, r entitlements.ExtraH
 	if err != nil {
 		return apperr.Wrap(err, "billing.errors.meter_send")
 	}
-	// Stripe dedupes identifiers for at least 24 hours: a rejected repeat means that
-	// month is already charged.
 	if resp.StatusCode == http.StatusBadRequest && strings.Contains(string(body), "resource_already_exists") {
 		return nil
 	}

@@ -102,6 +102,7 @@
     "not_run_sandbox_unavailable": "Couldn't check it on main: the Sandbox can't start right now.",
     "main_pending": "It's running on main to see whether it still passes after the merge.",
     "same_as_library": "It has the same steps as {key}. If you merge it, {key} keeps this newer recording.",
+    "extends_library": "The task changed {key} on purpose. If you merge it, {key} takes these steps and this recording.",
     "same_as_candidate": "It has the same steps as {test_case_key} from {task_key}, which is also up for review.",
     "pair_same_steps": "{keys} in the task have the same steps. They go in as one case with all their checks.",
     "no_recording_waived": "It was waived in the task, so it has no recording. The agent can record it.",

@@ -11,7 +11,6 @@ import (
 
 const logShipEvery = time.Second
 
-// Stays under the daemon's 4 MB per log call.
 const maxLogBuffer = 2 << 20
 
 const (
@@ -37,7 +36,6 @@ func newLogShipper(ctx context.Context, c *Client, jobID string) *logShipper {
 	})
 }
 
-// A failed chunk still advances the offset: the daemon sees the gap and stops following live.
 func newStdoutShipper(ctx context.Context, c *Client, jobID string) *logShipper {
 	var sent int64
 	return startShipper(ctx, jobID, func(ctx context.Context, chunk []byte) error {

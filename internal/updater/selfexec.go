@@ -60,9 +60,6 @@ func (u *updateRun) delegate(ctx context.Context, m *release.Manifest, args []st
 	return true, run(ctx, bin, args)
 }
 
-// The API key goes in the environment, never argv, where other users could read it with ps. Cancel
-// sends an interrupt, not SIGKILL, so the child backs out its changes, records the result and
-// releases the lock.
 func (u *updateRun) execBinary(ctx context.Context, bin string, args []string) error {
 	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // a binary whose sha256 matched the verified manifest
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }

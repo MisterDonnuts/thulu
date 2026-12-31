@@ -15,7 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// Two concurrent `compose up`s against one database can run a migration twice.
 const LockFile = "deploy/.octopus-update.lock"
 
 type lockInfo struct {
@@ -59,9 +58,6 @@ func acquireLock(root, operator string, now time.Time) (release func(), err erro
 	return nil, apperr.Conflict("updater.errors.lock_not_taken", "file", LockFile)
 }
 
-// The guard file stops two runs that both saw the lock stale from both removing it (the second
-// would delete the lock the first just took). Under the guard the lock is re-read and removed only
-// if it is still the stale one.
 func removeStale(path string, stale lockInfo) bool {
 	guard := path + ".takeover"
 	g, err := os.OpenFile(guard, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) //nolint:gosec // fixed name under the install root
@@ -97,14 +93,13 @@ func warnRemove(path string) {
 	}
 }
 
-// When liveness is unknown, report alive: a stale lock costs one rm, a stolen one a broken update.
 func processAlive(pid int) bool {
 	p, err := os.FindProcess(pid)
 	if err != nil {
 		return false
 	}
 	if runtime.GOOS == "windows" {
-		return true // On Windows FindProcess fails for a dead pid, so success means alive.
+		return true
 	}
 	err = p.Signal(syscall.Signal(0))
 	return err == nil || errors.Is(err, syscall.EPERM)

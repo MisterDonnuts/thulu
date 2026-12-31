@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/MisterDonnuts/thulu/internal/agentstore"
+	"github.com/MisterDonnuts/thulu/internal/assistant"
 	"github.com/MisterDonnuts/thulu/internal/audit"
 	"github.com/MisterDonnuts/thulu/internal/auth"
 	"github.com/MisterDonnuts/thulu/internal/automation"
@@ -26,6 +27,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/evidence"
 	"github.com/MisterDonnuts/thulu/internal/githubapp"
 	"github.com/MisterDonnuts/thulu/internal/ingest"
+	"github.com/MisterDonnuts/thulu/internal/learning"
 	"github.com/MisterDonnuts/thulu/internal/mcp"
 	"github.com/MisterDonnuts/thulu/internal/mcpoauth"
 	"github.com/MisterDonnuts/thulu/internal/migrate"
@@ -213,9 +215,11 @@ func TestBootRecordsOnlyRegisteredMigrations(t *testing.T) {
 		func() error { _, err := ingest.NewStore(db); return err },
 		func() error { _, err := automation.NewStore(db); return err },
 		func() error { _, err := evidence.NewStore(db); return err },
+		func() error { _, err := assistant.NewStore(db); return err },
 		func() error { _, err := runner.NewStore(db); return err },
 		func() error { return tokenopt.Migrate(db) },
 		func() error { _, err := registry.NewStore(db); return err },
+		func() error { _, err := learning.NewStore(db); return err },
 	}
 	for i, open := range opens {
 		if err := open(); err != nil {

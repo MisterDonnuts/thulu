@@ -18,10 +18,7 @@ type contentFile struct {
 	Body []byte
 }
 
-// Implementations must return files sorted by Path: the bundle archive must be byte-identical for
-// the same content.
 type contentSource interface {
-	// A missing owner yields no files and no error; the bundle must stay usable without it.
 	Files(ctx context.Context, kind, owner string) ([]contentFile, error)
 }
 
@@ -100,8 +97,6 @@ func regularFilePaths(dir string) ([]string, error) {
 			}
 			return nil
 		}
-		// Regular files only: following a symlink out of the content root is the escape this endpoint must
-		// not offer.
 		if info, statErr := d.Info(); statErr == nil && info.Mode().IsRegular() {
 			paths = append(paths, p)
 		}
@@ -131,7 +126,6 @@ func (d dbContent) Files(ctx context.Context, kind, owner string) ([]contentFile
 	return out, nil
 }
 
-// The system copy of a skill wins; handle_skills.go refuses workspace skills under a system name.
 type catalogContent struct {
 	store  *agentstore.Store
 	tenant string
@@ -150,8 +144,6 @@ func (c catalogContent) Files(ctx context.Context, kind, owner string) ([]conten
 	return dbContent(c).Files(ctx, kind, owner)
 }
 
-// A server the source knows, even only by tool.yaml, is served from the source alone. catalogTools
-// must apply the same order.
 type withNativeTools struct{ contentSource }
 
 func (n withNativeTools) Files(ctx context.Context, kind, owner string) ([]contentFile, error) {

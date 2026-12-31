@@ -19,8 +19,6 @@ type agentSlots struct {
 	next     int
 }
 
-// granted is set under mu when a slot is reserved, so a waiter canceling at the same moment hands it
-// back instead of leaking it.
 type slotWaiter struct {
 	ch      chan struct{}
 	granted bool
@@ -50,7 +48,6 @@ func (a *agentSlots) cap() int {
 	return a.capFn()
 }
 
-// On success the caller must pair it with exactly one release(workspaceID).
 func (a *agentSlots) acquire(ctx context.Context, workspaceID string) error {
 	return a.acquireOr(ctx, workspaceID, nil)
 }

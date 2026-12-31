@@ -1,0 +1,38 @@
+{
+  "starts_on": "arranca en {path}",
+  "opens_its_page": "abre su propia página",
+  "used_by_none": "Todavía ningún caso de la biblioteca lo llama.",
+  "used_by": {
+    "one": "Lo llama 1 caso:",
+    "other": "Lo llaman {count} casos:"
+  },
+  "approve": "Compartirlo",
+  "discard": "Descartar",
+  "person_decides": "Decide una persona",
+  "params": "parámetros: {params}",
+  "seen_in": {
+    "one": "se repite en 1 caso",
+    "other": "se repite en {count} casos"
+  },
+  "see_versions": "Ver versiones",
+  "versions_of": "Versiones de {name}",
+  "version": "versión {version}",
+  "steps": {
+    "one": "1 paso",
+    "other": "{count} pasos"
+  },
+  "shared": "Compartido",
+  "induce": "Buscar pasos repetidos",
+  "proposed_title": "Flujos propuestos",
+  "proposed_aside": "Pasos que repiten varios casos de la biblioteca. Al compartir uno, un caso lo llama por nombre y un arreglo llega a todos los que lo llaman.",
+  "active_title": "Flujos compartidos",
+  "active_aside": "Cada edición crea una versión nueva y llega a todos los casos que llaman al flujo.",
+  "none": "Todavía no hay flujos compartidos. Cuando dos casos de la biblioteca repitan los mismos pasos, aparecen acá como propuesta.",
+  "induced": {
+    "one": "1 flujo propuesto",
+    "other": "{count} flujos propuestos"
+  },
+  "induce_done": "Biblioteca revisada",
+  "approved": "Flujo compartido",
+  "discarded": "Flujo descartado"
+}

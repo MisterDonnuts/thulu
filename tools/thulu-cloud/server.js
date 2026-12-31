@@ -1,5 +1,4 @@
-// Cloud credentials are resolved here and must never reach the agent: it reads third-party-written
-// logs, so a credential in its context is one injected log line from exfiltration.
+// Never return a cloud credential to the agent: it reads third-party logs, and one injected line can leak it.
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { timingSafeEqual } from "node:crypto";
@@ -37,8 +36,6 @@ import { t, tLog } from "./i18n.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const OCTOPUS_API = process.env.OCTOPUS_API || "http://host.docker.internal:8585";
-// Daemon calls use the caller's run-scoped key from the SSE handshake; this server holds no key of
-// its own.
 const callerKey = new AsyncLocalStorage();
 const sessionKeys = new Map();
 
@@ -107,11 +104,8 @@ async function callOctopus(path) {
   }
 }
 
-// The daemon is the authorization boundary: it derives reach from the caller's key. The task check
-// below is defense in depth only.
 
-// Caches are keyed by the caller's key: a daemon answer is only that key's, and must not serve
-// another workspace or a keyless /collect.
+// Key every cache by the caller's key, or one workspace gets another's environment and credentials.
 function callerCacheKey(...parts) {
   return JSON.stringify([callerKey.getStore() || "", ...parts]);
 }
@@ -144,8 +138,6 @@ async function credentialFor(envId, tool) {
   try {
     value = await callOctopus(`/internal/credentials/resolve?${qs}`);
   } catch (err) {
-    // Surface the daemon's 403 wording as-is; its "no credential" case is deliberately vague so it
-    // cannot probe other tenants' environments.
     throw new Error(explainCredentialFailure(err, envId, tool));
   }
   credCache.set(key, { at: Date.now(), value });
@@ -159,7 +151,6 @@ function explainCredentialFailure(err, envId, tool) {
     const detail = JSON.parse(body)?.decision?.detail;
     if (detail) return t("errors.credential_refused", { tool, environment: envId, detail });
   } catch {
-    // Not a decision payload: fall through to the transport error.
   }
   return msg;
 }
@@ -225,8 +216,7 @@ function awsConfig(env) {
       ...(p.session_token ? { sessionToken: p.session_token } : {}),
     };
   } else if (env.kind === "aws_role") {
-    // Deliberately unsupported: falling back to the default provider chain would query the pod's
-    // account, not the monitored one.
+    // Do not use the default provider chain here: it would query the pod's account, not the monitored one.
     throw new Error(t("errors.aws_role_unsupported"));
   } else {
     throw new Error(
@@ -259,9 +249,6 @@ function requireSupported(env, tool) {
   return env.provider;
 }
 
-// Must match the scope the daemon validates with (internal/credentials/provider_gcp.go). Read-only
-// is enforced by the IAM role: Google has no read-only scope for Error Reporting, Cloud SQL Admin
-// or Cloud Functions.
 const GCP_SCOPES = ["https://www.googleapis.com/auth/cloud-platform"];
 
 const gcpClients = new Map();
@@ -316,8 +303,6 @@ async function gcpFetch(env, url, { method = "GET", body } = {}) {
   let headers;
   try {
     const got = await client.getRequestHeaders(url);
-    // google-auth-library 10.x returns a WHATWG Headers that spreads to {} and drops Authorization,
-    // which turns every call into a misleading 401.
     headers = typeof got?.forEach === "function" && typeof got?.get === "function"
       ? Object.fromEntries(got.entries())
       : { ...got };
@@ -392,8 +377,6 @@ const SIGNAL_SOURCES = {
       throughput: { namespace: "AWS/ApiGateway", metric_name: "Count", dimensions: dim, stat: "Sum", unit: "count" }, // i18n-ignore CloudWatch metric and statistic names
     };
   },
-  // REST APIs (v1) use dimension ApiName and metric 5XXError; the HTTP API spelling yields a
-  // permanently empty chart.
   apigateway_rest: (apiName) => {
     const dim = { ApiName: apiName };
     return {
@@ -413,8 +396,6 @@ function dimsToList(dimensions) {
   return Object.entries(dimensions || {}).map(([Name, Value]) => ({ Name, Value: String(Value) }));
 }
 
-// GCP reports utilization as a 0..1 ratio and Cloud Functions time in ns, hence scale.
-// The 5xx class label is "5xx" on Cloud Run but "500" on the HTTPS load balancer.
 const GCP_SIGNAL_SOURCES = {
   cloud_run: (service) => {
     const base = `resource.labels.service_name="${service}"`;
@@ -451,8 +432,6 @@ const GCP_SIGNAL_SOURCES = {
     const base = `resource.labels.database_id="${databaseID}"`;
     return {
       cpu: { metric_type: "cloudsql.googleapis.com/database/cpu/utilization", filter: base, aligner: "ALIGN_MEAN", reducer: "REDUCE_MEAN", unit: "percent", scale: 100 },
-      // Not database/memory/utilization: on Postgres it counts page cache and reads 1.0 even while
-      // total_usage is far below the quota.
       memory: { metric_type: "cloudsql.googleapis.com/database/memory/total_usage", filter: base, aligner: "ALIGN_MEAN", reducer: "REDUCE_MEAN", unit: "percent", scale: 100, divide_by: { metric_type: "cloudsql.googleapis.com/database/memory/quota" } },
     };
   },
@@ -547,8 +526,6 @@ async function gcpRawPoints(env, projectId, source, from, to, periodSeconds) {
       value: gcpPointValue(p.value),
     }))
     .filter((p) => !isNaN(new Date(p.at).getTime()))
-    // Monitoring returns newest-first; callers, including /collect's freshest-point pick, assume
-    // ascending.
     .reverse();
   return { points, seriesMatched: ts.length };
 }
@@ -575,15 +552,11 @@ async function fetchGCPSeries(env, specs, from, to, periodSeconds) {
         let values = raw;
         const div = s.source.divide_by;
         if (div?.metric_type) {
-          // Both queries must use the same from/to: Monitoring anchors alignment to the interval,
-          // so buckets otherwise never line up.
           const { points: denom } = await gcpRawPoints(
             env, projectId, { filter: s.source.filter, ...div }, from, to, periodSeconds,
           );
           values = divideSeries(raw, denom);
           if (raw.length && !values.length) {
-            // Must error, not NoData: the collector zero-fills counters with no answer, so a lost
-            // denominator would draw a false 0%.
             throw new Error(t("errors.divide_by_empty", { metric: div.metric_type }));
           }
         }
@@ -657,8 +630,6 @@ function logGroupsFor(env, explicit) {
     .map(([, v]) => v);
 }
 
-// A failed probe is not absence: only claim a kind is missing if its probe answered, or an IAM gap
-// reads as a fact about the monitored stack.
 function probeState(out) {
   out.resources = [];
   out.probe_errors = [];
@@ -965,8 +936,6 @@ async function discoverGCP(env) {
       });
     }
   } catch (err) {
-    // The kind must match the kind pushed on success, or the gap check reports a permission error
-    // as "no GKE cluster".
     note("gke_cluster", err);
   }
 
@@ -1043,7 +1012,6 @@ async function gcpDeploys(env, from, to) {
         });
       }
     } catch {
-      // A single service we cannot read is not worth failing the list over.
     }
   }
   deploys.sort((a, b) => (a.at < b.at ? -1 : 1));
@@ -1139,8 +1107,6 @@ const TOOLS = [
   },
 ];
 
-// Keep the write rung even with no write tools, or a future write tool silently vanishes from
-// thulu-cloud@write sessions.
 const SCOPE_IMPLIES = { read: new Set(["read"]), write: new Set(["read", "write"]) };
 
 function toolsForScope(scope) {
@@ -1268,7 +1234,6 @@ function buildServer({ taskId, projectId, scope, allowedTools, catalog = false, 
     { capabilities: { tools: {} } },
   );
 
-  // A catalog session lists every tool, but CallTool still answers only from exposedNames.
   const listed = catalog ? TOOLS : exposed;
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: listed.map(({ scope: _s, ...rest }) => rest),
@@ -1317,7 +1282,6 @@ function buildServer({ taskId, projectId, scope, allowedTools, catalog = false, 
 const TOOL_LIST_SEP = /[\s,+]+/;
 
 const app = express();
-// Do not use express.json(): SSEServerTransport.handlePostMessage reads the raw request stream.
 const transports = new Map();
 
 app.get("/health", (_req, res) => res.json({ ok: true, tools: TOOLS.length }));
@@ -1328,8 +1292,6 @@ app.get("/sse", async (req, res) => {
   const toolsRaw = String(req.query.tools ?? "");
 
   const scope = String(req.query.scope ?? "") === "write" ? "write" : "read";
-  // catalog=1 is the daemon's picker probe (internal/mcp/probe.go): it widens tools/list only,
-  // never CallTool.
   const catalog = String(req.query.catalog ?? "") === "1";
   let allowedTools = null;
   if (toolsRaw) {
@@ -1360,7 +1322,6 @@ app.post("/messages", async (req, res) => {
     res.status(404).send(t("errors.session_not_found"));
     return;
   }
-  // The POST must repeat the handshake's key: a session id travels in URLs and is not a credential.
   const key = sessionKeys.get(sessionId) || "";
   if (key && !sameKey(key, keyFromRequest(req))) {
     res.status(401).json({ error: t("errors.message_key_mismatch") });
@@ -1375,8 +1336,6 @@ app.post("/collect", express.json({ limit: "1mb" }), async (req, res) => {
     res.status(400).json({ error: t("errors.collect_body_invalid") });
     return;
   }
-  // The daemon sends the environment and credential it authorized; this path holds no caller key,
-  // so it must never call back or touch the caches.
   if (environment?.environment_id !== envId || !credential?.payload) {
     res.status(400).json({ error: t("errors.collect_target_missing") });
     return;
@@ -1423,8 +1382,6 @@ app.post("/collect", express.json({ limit: "1mb" }), async (req, res) => {
         points.push({ mapping_id: s.id, service: s.service, signal: s.signal, at: p.at, value: p.value });
       }
     }
-    // GCP errors are caught per series, so all-failed must become a 502, or a rejected credential
-    // reads as "no traffic".
     const failed = series.filter((s) => s.error);
     if (failed.length === series.length && failed.length > 0) {
       res.status(502).json({ error: failed[0].error });

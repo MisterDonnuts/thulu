@@ -11,8 +11,7 @@ import (
 
 const AnswersFile = "deploy/.octopus-init.json"
 
-// Secrets are kept out of this file only by `json:"-"` tags on Config; every new secret field needs
-// one.
+// Every secret field in Config needs `json:"-"`, or it is written to this file in clear text.
 func SaveAnswers(root string, cfg *Config) error {
 	body, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
@@ -44,8 +43,6 @@ func LoadAnswers(root string) (*Config, error) {
 	return &cfg, nil
 }
 
-// Not os.WriteFile: a truncate-then-crash leaves .env without its keys, and os.WriteFile keeps an
-// existing 0644 mode.
 func writePrivate(path string, body []byte) error {
 	return fsx.WriteFile(path, body, 0o600)
 }

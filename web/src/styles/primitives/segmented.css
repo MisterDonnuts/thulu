@@ -31,7 +31,6 @@
     color var(--dur-fast) var(--ease-out);
 }
 
-/* Hidden but focusable: arrow keys and screen readers act on the radio. */
 .segmented-input {
   position: absolute;
   width: 1px;

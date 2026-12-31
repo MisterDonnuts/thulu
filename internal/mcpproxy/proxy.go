@@ -30,7 +30,6 @@ type Target struct {
 	Renew     RenewFunc
 }
 
-// Screenshot tool results run to a few MB; an unbounded line is memory an upstream could take.
 const maxEventBytes = 64 << 20
 
 type Proxy struct {
@@ -40,13 +39,10 @@ type Proxy struct {
 	sessions map[string]*sseSession
 }
 
-// The client must not set a Timeout: streams stay open as long as the agent listens.
 func New(client *http.Client) *Proxy {
 	return &Proxy{client: client, sessions: map[string]*sseSession{}}
 }
 
-// Allowlist: the client's X-API-Key, Authorization and cookies authenticate to the daemon and must
-// not reach the upstream.
 var passRequestHeaders = []string{
 	"Accept", "Content-Type", "Mcp-Session-Id", "Mcp-Protocol-Version", "Last-Event-Id", "User-Agent", //i18n:ignore HTTP header names
 }
@@ -66,8 +62,6 @@ func (p *Proxy) newRequest(ctx context.Context, method, target string, body io.R
 		}
 	}
 	if body != http.NoBody {
-		// Force UTF-8 JSON: a client charset (utf-7, utf-16) would make the upstream decode text
-		// the allowlist check never read.
 		req.Header.Set("Content-Type", "application/json")
 	}
 	for k, vs := range t.Header {
@@ -135,7 +129,6 @@ func (p *Proxy) Streamable(w http.ResponseWriter, r *http.Request, t Target) {
 		}
 	}
 	resp, err := p.send(r.Context(), &t, func(t Target) (*http.Request, error) {
-		// New reader per attempt: a renewed credential resends the same body.
 		var body io.Reader = http.NoBody
 		if raw != nil {
 			body = bytes.NewReader(raw)
@@ -187,7 +180,6 @@ func writeScreened(w http.ResponseWriter, s *screened) {
 	_, _ = w.Write(s.answer)
 }
 
-// Never forward a client-chosen method; anything else becomes a GET that cannot change state.
 func streamableMethod(m string) string {
 	switch m {
 	case http.MethodPost:
@@ -200,7 +192,7 @@ func streamableMethod(m string) string {
 }
 
 type sseSession struct {
-	owner  string // Run key id: only this run may post to the session.
+	owner  string
 	name   string
 	mu     sync.Mutex
 	post   string
@@ -272,7 +264,6 @@ func (p *Proxy) PostSSE(w http.ResponseWriter, r *http.Request, t Target, owner,
 	p.mu.Lock()
 	sess := p.sessions[sessionID]
 	p.mu.Unlock()
-	// Another run's session answers exactly like a missing one.
 	if sess == nil || sess.owner != owner || sess.name != t.Name || sess.postURL() == "" {
 		writeError(w, r, http.StatusNotFound, apperr.NotFound("mcpproxy.errors.unknown_session"))
 		return
@@ -317,8 +308,6 @@ func (p *Proxy) PostSSE(w http.ResponseWriter, r *http.Request, t Target, owner,
 	copyBody(w, io.LimitReader(resp.Body, maxEventBytes))
 }
 
-// The proxy posts there with the run's credential, so the upstream must not point it at another
-// origin.
 func sameOriginEndpoint(sseURL, endpoint string) (string, error) {
 	base, err := url.Parse(sseURL)
 	if err != nil {
@@ -489,7 +478,6 @@ type rpcMessage struct {
 	Params json.RawMessage
 }
 
-// -32602 is the code the spec gives an unknown tool, which a refused tool is to the run.
 const errNotAllowed = -32602
 
 const errInvalidRequest = -32600
@@ -499,9 +487,6 @@ type screened struct {
 	answer  []byte
 }
 
-// Fails closed: an unparseable body is refused because the upstream (MCP SDK, JSON.parse) may read
-// a call we did not see.
-// A batch with one refused call is refused whole, so one request never splits into two answers.
 func screen(ctx context.Context, raw []byte, e mcp.ToolEntry) *screened {
 	if !e.Restricted() {
 		return nil
@@ -551,9 +536,6 @@ func marshalAnswer(v any) []byte {
 	return out
 }
 
-// encoding/json matches keys case-insensitively and keeps the last duplicate, so
-// {"method":"tools/call","METHOD":"x"} reads as "x" here and as tools/call in JavaScript. Hence
-// exact keys, no case-folded duplicates, no BOM, valid UTF-8.
 func parseRPC(raw []byte) (msgs []rpcMessage, batch, ok bool) {
 	if !utf8.Valid(raw) || bytes.HasPrefix(raw, []byte("\xEF\xBB\xBF")) {
 		return nil, false, false
@@ -647,8 +629,6 @@ func callName(params json.RawMessage) (string, bool) {
 	return name, true
 }
 
-// Not a security boundary: unreadable messages pass unchanged; the tools/call check is what stops
-// calls.
 func filterMessage(raw []byte, e mcp.ToolEntry) []byte {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
@@ -725,8 +705,6 @@ func copyResponseHeaders(w http.ResponseWriter, resp *http.Response) {
 	}
 }
 
-// Passing a 401 through would send the agent's MCP client into OAuth discovery against the daemon;
-// answer 502 instead.
 func refusedUpstream(w http.ResponseWriter, r *http.Request, resp *http.Response, t Target) bool {
 	if resp.StatusCode != http.StatusUnauthorized && resp.StatusCode != http.StatusForbidden {
 		return false

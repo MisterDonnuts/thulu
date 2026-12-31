@@ -71,7 +71,6 @@ type SessionBreakdown struct {
 	Calls              []CallRow       `json:"calls"`
 }
 
-// No access check here: the caller must verify the session is one the requester may see.
 func (s *Store) Breakdown(ctx context.Context, sessionID string) (SessionBreakdown, error) {
 	b := SessionBreakdown{SessionID: sessionID, Categories: []CategoryShare{}, Tools: []ToolCostRow{}, Calls: []CallRow{}}
 	err := s.db.QueryRowContext(ctx, s.rb(`SELECT attribution_version, cost_usd, unattributed_usd, api_calls,

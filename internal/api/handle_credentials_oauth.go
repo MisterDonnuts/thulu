@@ -1,8 +1,5 @@
 package api
 
-// The OAuth callback is public and authenticated only by state plus the binder cookie of the
-// browser that started the flow, so a copied link cannot land tokens in another workspace.
-
 import (
 	"errors"
 	"net/http"
@@ -45,12 +42,10 @@ func (s *Server) requireMCPOAuth(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// A hand-registered client (Slack) must list exactly this URL.
 func mcpOAuthRedirectURI(r *http.Request) string {
 	return auth.RequestOrigin(r) + mcpOAuthCallbackPath
 }
 
-// Authorization servers fetch this from the internet, so it exists only on https.
 func mcpOAuthClientURL(r *http.Request) string {
 	origin := auth.RequestOrigin(r)
 	if !strings.HasPrefix(origin, "https://") {

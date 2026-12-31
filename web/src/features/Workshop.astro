@@ -1,0 +1,145 @@
+---
+import Button from "../components/Button.astro";
+import CatalogLayout from "../components/CatalogLayout.astro";
+import Count from "../components/Count.astro";
+import DropZone from "../components/DropZone.astro";
+import EmptyRow from "../components/EmptyRow.astro";
+import EmptyState from "../components/EmptyState.astro";
+import ListRow from "../components/ListRow.astro";
+import Modal from "../components/Modal.astro";
+import SearchInput from "../components/SearchInput.astro";
+import Tabs from "../components/Tabs.astro";
+import { t } from "../i18n";
+
+const kinds = [
+  { id: "agent", label: t("workshop.tabs.agents"), icon: "bot" },
+  { id: "flow", label: t("workshop.tabs.flows"), icon: "board" },
+  { id: "skill", label: t("workshop.tabs.skills"), icon: "skills" },
+].map((k) => ({ ...k, count: 0, tabId: `ws-shop-tab-${k.id}`, panelId: "ws-shop-list" }));
+---
+
+<Modal id="ws-shop" title={t("workshop.title")} icon="box" variant="catalog" closable>
+  <Button slot="head" id="ws-shop-import" size="sm" icon="upload"
+    >{t("workshop.import.button")}</Button
+  >
+  <CatalogLayout
+    flush
+    id="ws-shop-browse"
+    label={t("workshop.title")}
+    mainId="ws-shop-detail"
+    footAttrs={{ id: "ws-shop-picks", "aria-live": "polite", hidden: true }}
+  >
+    <Fragment slot="nav">
+      <Tabs
+        id="ws-shop-tabs"
+        variant="vertical"
+        label={t("workshop.title")}
+        items={kinds}
+        active="agent"
+      />
+      <ListRow
+        size="sm"
+        wrap
+        href="/learning/"
+        id="ws-shop-learning"
+        title={t("workshop.learning.link")}
+      >
+        <Count
+          slot="aside"
+          pill
+          size="sm"
+          tone="accent"
+          n={0}
+          hideZero
+          id="ws-shop-learning-count"
+        />
+      </ListRow>
+    </Fragment>
+    <div slot="toolbar" class="wsp-search">
+      <SearchInput
+        id="ws-shop-q"
+        type="search"
+        kbd={false}
+        label={t("workshop.search.label")}
+        placeholder={t("workshop.search.placeholder")}
+        spellcheck="false"
+      />
+      <div class="wsp-tags" id="ws-shop-tags"></div>
+    </div>
+    <div slot="list" class="wsp-list" id="ws-shop-list" role="tabpanel" aria-live="polite">
+      <EmptyRow as="div" loading />
+    </div>
+    <EmptyState size="sm">{t("workshop.detail.pick")}</EmptyState>
+  </CatalogLayout>
+  <div class="wsp-plan" id="ws-shop-plan" hidden></div>
+  <DropZone
+    id="ws-shop-drop"
+    accept="json"
+    overlay
+    pick
+    icon="upload"
+    title={t("workshop.import.drop")}
+    hidden
+  />
+</Modal>
+
+<style is:global>
+  .wsp-search {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-3);
+  }
+  .wsp-tags:empty {
+    display: none;
+  }
+  .wsp-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-1);
+  }
+  .wsp-row-wrap {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s-1);
+  }
+  .wsp-pick {
+    flex: none;
+    margin: var(--s-3) 0 0 var(--s-2);
+  }
+  .wsp-foot-note {
+    margin-right: auto;
+  }
+  .wsp-back {
+    display: none;
+  }
+  .wsp-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+  }
+  .wsp-file {
+    display: grid;
+    gap: var(--s-2);
+    margin-top: var(--s-3);
+  }
+  .wsp-plan {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .wsp-copy-name input {
+    max-width: 320px;
+  }
+  .wsp-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-2);
+  }
+
+  @media (max-width: 760px) {
+    .wsp-back {
+      display: inline-flex;
+    }
+  }
+</style>

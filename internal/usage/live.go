@@ -12,8 +12,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/dockerx"
 	"github.com/MisterDonnuts/thulu/internal/engine"
 
-	// Registers the default engine so engine.MustGet("") resolves.
-	_ "github.com/MisterDonnuts/thulu/internal/engine/claudecode"
+	_ "github.com/MisterDonnuts/thulu/internal/engine/claudecode" // registers the default engine
 )
 
 type LiveTotals struct {
@@ -60,8 +59,6 @@ func FileSnapshot(path, engineName string) LiveTotals {
 	return parseUsageStream(f, engineName)
 }
 
-// Claude Code prints one assistant line per content block, each repeating the message's usage:
-// count each message id once.
 func parseUsageStream(r io.Reader, engineName string) LiveTotals {
 	var t LiveTotals
 	eng := engine.MustGet(engineName)

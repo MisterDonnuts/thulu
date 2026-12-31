@@ -1,5 +1,6 @@
 {
   "errors": {
+    "changed": "the setting changed after you read it",
     "key_not_found": "settings: key not found",
     "create_table": "create settings table",
     "seed_defaults": "seed defaults",

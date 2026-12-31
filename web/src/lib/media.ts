@@ -1,6 +1,3 @@
-// Attachment URLs carry no extension; the paste handler writes the filename as alt text so the type
-// can be guessed from it.
-
 export type MediaKind = "image" | "video" | "audio" | "file";
 
 const videoExt = ["mp4", "webm", "ogv", "mov", "m4v"];

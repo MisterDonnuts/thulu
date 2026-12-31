@@ -22,21 +22,17 @@ type streamEvent struct {
 
 	Mode string `json:"mode"`
 
-	Result     string  `json:"result"`
-	IsError    bool    `json:"is_error"`
-	DurationMs int64   `json:"duration_ms"`
-	NumTurns   int     `json:"num_turns"`
-	CostUSD    float64 `json:"total_cost_usd"`
-	StopReason string  `json:"stop_reason"`
-	// Some CLIs omit both and only write "API Error: 529 …" in result. Raw because the status may be a
-	// string or null, which would drop the whole line.
+	Result         string          `json:"result"`
+	IsError        bool            `json:"is_error"`
+	DurationMs     int64           `json:"duration_ms"`
+	NumTurns       int             `json:"num_turns"`
+	CostUSD        float64         `json:"total_cost_usd"`
+	StopReason     string          `json:"stop_reason"`
 	TerminalReason string          `json:"terminal_reason"`
 	APIErrorStatus json.RawMessage `json:"api_error_status"`
 
 	Usage *rawUsage `json:"usage"`
 
-	// Claude Code puts usage here or at top level depending on the event. Content stays raw: a user
-	// message carries a string or an array of blocks.
 	Message *struct {
 		ID    string          `json:"id"`
 		Model string          `json:"model"`
@@ -49,8 +45,6 @@ type streamEvent struct {
 
 	ModelUsage map[string]rawModelUsage `json:"modelUsage"`
 
-	// Some Claude Code versions emit tool_use as a top-level event instead of inside
-	// message.content.
 	Name  string         `json:"name"`
 	Input map[string]any `json:"input"`
 
@@ -154,8 +148,6 @@ func parseStream(r io.Reader) iter.Seq[engine.Event] {
 		spent := map[string]float64{}
 		for sc.Scan() {
 			line := sc.Text()
-			// Strip Docker `--timestamps` prefixes so the same parser works on raw stdout and
-			// persisted logs.
 			idx := strings.IndexByte(line, '{')
 			if idx < 0 {
 				continue
@@ -184,8 +176,6 @@ func parseStream(r io.Reader) iter.Seq[engine.Event] {
 	}
 }
 
-// total_cost_usd is the process's running total, repeated on each result. Return only the delta; a
-// total below the last one is a new process resuming the session.
 func costSince(spent map[string]float64, sessionID string, total float64) float64 {
 	last, seen := spent[sessionID]
 	spent[sessionID] = total
@@ -253,7 +243,6 @@ func resultAPIError(ev *streamEvent) (bool, int) {
 	return ev.TerminalReason == "api_error" || status != 0, status
 }
 
-// is_error flags an API failure even under subtype "success".
 func resultOutcome(ev *streamEvent) string {
 	switch {
 	case ev.Subtype == "error_max_turns":
@@ -283,8 +272,6 @@ func yieldAssistantEvents(ev *streamEvent, yield func(engine.Event) bool) bool {
 			return false
 		}
 	}
-	// Tool uses must follow the assistant usage so the collector can attribute that turn's cost to
-	// them.
 	for i := range blocks {
 		c := &blocks[i]
 		if c.Type != "tool_use" || c.Name == "" {

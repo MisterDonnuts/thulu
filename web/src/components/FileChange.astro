@@ -1,0 +1,10 @@
+---
+import { fileChangeAttrs, type FileChange } from "../lib/ui/file-tree";
+
+interface Props {
+  change: FileChange;
+}
+const { change } = Astro.props;
+---
+
+<span {...fileChangeAttrs(change)}>{change}</span>

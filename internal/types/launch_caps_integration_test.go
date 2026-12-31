@@ -88,7 +88,6 @@ func TestIntegrationMemoryCapContainsRunaway(t *testing.T) {
 	if info.running {
 		t.Fatal("runaway container still running — memory cap did not contain it")
 	}
-	// cgroup v2 sets OOMKilled; some setups only surface exit 137 (128+SIGKILL).
 	if !info.oomKilled && info.exitCode != 137 {
 		t.Errorf("expected OOM kill, got OOMKilled=%v exitCode=%d", info.oomKilled, info.exitCode)
 	}

@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Cost policy, not a security boundary: anything unparsed and any hook error allows the call. After
-// MAX_FAILURES failed octopus-delegate calls (stateDir/failures) everything is allowed.
 
 "use strict";
 
@@ -14,8 +12,6 @@ const MAX_FAILURES = 3;
 const MAX_SCAN_BYTES = 64 * 1024 * 1024;
 const GUESS_LINE_BYTES = 80;
 
-// Read renders these itself and octopus-delegate refuses binaries, so a deny would leave no way to
-// view them.
 const SPECIAL_READ_EXT = new Set([
   ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".tif", ".tiff",
   ".pdf", ".ipynb",
@@ -891,7 +887,6 @@ function analyzeBash(command, cwd, env, limit, depth = 0) {
   return worst;
 }
 
-// Relative to cwd because octopus-delegate resolves --paths from the same directory.
 function display(p, cwd) {
   if (!cwd) return p;
   const rel = path.relative(cwd, p);
@@ -967,7 +962,6 @@ function main() {
     const reason = decide(mode, JSON.parse(raw || "{}"), process.env);
     if (reason) process.stdout.write(denyOutput(reason) + "\n");
   } catch {
-    // Allow: a hook bug must never stall the run.
   }
   process.exit(0);
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-: "${OCTOPUS_ROOT:=/workspace}" # a runner on a host points it at its run dir
+: "${OCTOPUS_ROOT:=/workspace}"
 export OCTOPUS_ROOT
 
 set -euo pipefail

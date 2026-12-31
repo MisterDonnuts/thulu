@@ -131,7 +131,6 @@ func (s *Server) workerVia(ctx context.Context, ws, id string) (string, error) {
 		return "", apperr.Wrap(tokenopt.ErrNoWorker, "api.token_optimizer.errors.profile_not_found", "profile", id)
 	}
 	if s.claudeSubscriptionKey(ctx, ws, p) {
-		// On another engine the daemon would send the subscription token to that engine's API.
 		if p.Engine != "" && p.Engine != tokenopt.CLIEngine {
 			return "", tokenopt.ErrProfileNotUsable
 		}
@@ -172,8 +171,6 @@ func (s *Server) workerProfile(ctx context.Context, ws, id string) (*secrets.LLM
 	return p, provider, rawKey, nil
 }
 
-// A Claude subscription OAuth token is bound to the Claude Code client; the daemon calling the API
-// with it is a different client, base_url or not.
 func workerCanSend(p *secrets.LLMProfile, provider, rawKey string) bool {
 	eng, err := engine.Get(p.Engine)
 	if err != nil {
@@ -238,8 +235,6 @@ type delegateResponse struct {
 	DurationMs   int64   `json:"duration_ms"`
 }
 
-// Policy is resolved again here, not trusted from the run's env, so turning the optimizer off stops
-// a run already going. Every well-formed call leaves a delegations row, refused or not.
 func (s *Server) handleTokenOptimizerDelegate(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	scope, ws, ok := s.delegatingRun(w, r)
@@ -369,7 +364,6 @@ func readDelegation(w http.ResponseWriter, r *http.Request) (tokenopt.Request, i
 	return req, int64(len(raw)), true
 }
 
-// WithoutCancel: the row is kept even if the run hung up; the call was paid for.
 func (s *Server) recordDelegation(ctx context.Context, row usage.Delegation) {
 	if s.usageStore == nil {
 		return

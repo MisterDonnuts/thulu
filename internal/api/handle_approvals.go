@@ -76,7 +76,6 @@ func (s *Server) handleRequestApproval(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, apperr.Status(err), err)
 		return
 	}
-	// No approval.requested here: the store hook (wireApprovals) emits it for every approval.
 	writeJSON(w, http.StatusCreated, a)
 }
 
@@ -262,6 +261,7 @@ func (s *Server) wireApprovals() {
 			return
 		}
 		webhook.EmitBackground(ctx, s.webhookDisp, t.WorkspaceID, webhook.EventApprovalRequested, approvalHookData(t, &a))
+		s.approvalRequestedHooks(ctx, t, &a)
 	})
 	s.taskStore.WithChecksGate(s.requiredChecksHolds)
 	s.taskStore.WithQuestionCancelHook(func(ctx context.Context, q task.Question) {

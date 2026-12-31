@@ -7,6 +7,7 @@ import (
 
 	"github.com/MisterDonnuts/thulu/internal/agentstore"
 	"github.com/MisterDonnuts/thulu/internal/apperr"
+	"github.com/MisterDonnuts/thulu/internal/assistant"
 	"github.com/MisterDonnuts/thulu/internal/audit"
 	"github.com/MisterDonnuts/thulu/internal/auth"
 	"github.com/MisterDonnuts/thulu/internal/automation"
@@ -18,6 +19,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/evidence"
 	"github.com/MisterDonnuts/thulu/internal/githubapp"
 	"github.com/MisterDonnuts/thulu/internal/ingest"
+	"github.com/MisterDonnuts/thulu/internal/learning"
 	"github.com/MisterDonnuts/thulu/internal/mcp"
 	"github.com/MisterDonnuts/thulu/internal/mcpoauth"
 	"github.com/MisterDonnuts/thulu/internal/migrate"
@@ -42,6 +44,7 @@ type Component struct {
 func Components() []Component {
 	out := []Component{
 		{agentstore.MigrationComponent, agentstore.Migrations},
+		{assistant.MigrationComponent, assistant.Migrations},
 		{audit.MigrationComponent, audit.Migrations},
 		{auth.MigrationComponent, auth.Migrations},
 		{automation.MigrationComponent, automation.Migrations},
@@ -52,6 +55,7 @@ func Components() []Component {
 		{envmetrics.MigrationComponent, envmetrics.Migrations},
 		{githubapp.MigrationComponent, githubapp.Migrations},
 		{ingest.MigrationComponent, ingest.Migrations},
+		{learning.MigrationComponent, learning.Migrations},
 		{mcp.MigrationComponent, mcp.Migrations},
 		{mcpoauth.MigrationComponent, mcpoauth.Migrations},
 		{project.MigrationComponent, project.Migrations},

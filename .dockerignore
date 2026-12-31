@@ -8,7 +8,6 @@ web/dist
 web/.astro
 node_modules
 
-# The prod Dockerfile's `COPY . .` would bake these secrets into the build layers.
 .env
 deploy/.env
 deploy/values-*.yaml

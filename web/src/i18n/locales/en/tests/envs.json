@@ -2,7 +2,7 @@
   "envs_title": "Environments",
   "envs_aside": "The same as on the project page",
   "accounts_title": "Test accounts",
-  "accounts_aside": "They live in Credentials",
+  "accounts_aside": "Encrypted like credentials",
   "url_set": "URL set",
   "prod_only_safe": "only cases safe for production",
   "ready": "ready",
@@ -21,6 +21,13 @@
     "one": "asked for once",
     "other": "asked for {count} times"
   },
-  "new_account": "New test account in Credentials",
-  "no_accounts": "No case asked for a test account."
+  "new_account": "New account",
+  "no_accounts": "No test accounts yet.",
+  "create_account": "Create",
+  "account_elsewhere": {
+    "one": "and 1 environment of another project",
+    "other": "and {count} environments of other projects"
+  },
+  "account_unlinked": "no environment",
+  "asked_title": "Asked for by agents"
 }

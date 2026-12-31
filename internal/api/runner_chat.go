@@ -24,8 +24,6 @@ func (l *runnerLauncher) CheckRunner(ctx context.Context, workspaceID, runnerID 
 	return err
 }
 
-// Each turn has its own job id and outputs folder, so a turn that fails before writing never hands
-// back the previous answer.
 func (l *runnerLauncher) RunTurn(ctx context.Context, turn chatruntime.MachineTurn) (chatruntime.ExecOutput, error) {
 	if err := machineEngine(turn.Env); err != nil {
 		return chatruntime.ExecOutput{}, err
@@ -55,11 +53,9 @@ func (l *runnerLauncher) RunTurn(ctx context.Context, turn chatruntime.MachineTu
 		stream = &turnStream{w: turn.Stdout}
 		job.Spec.StreamStdout = true
 	}
-	// Registered before the job exists, so settle can never reap it unseen. Buffered: a turn whose
-	// waiter gave up still ends here.
 	ended := make(chan chatruntime.ExecOutput, 1)
 	l.mu.Lock()
-	l.callbacks[id] = func(code int, _, _ string) { ended <- l.collectTurn(job, code) }
+	l.callbacks[id] = func(code int, _, _ string) { ended <- l.collectTurn(context.WithoutCancel(ctx), job, code) }
 	if stream != nil {
 		if l.streams == nil {
 			l.streams = map[string]*turnStream{}
@@ -84,9 +80,6 @@ func (l *runnerLauncher) RunTurn(ctx context.Context, turn chatruntime.MachineTu
 		return out, nil
 	case <-ctx.Done():
 		logx.Warn(l.store.RequestCancel(context.WithoutCancel(ctx), id), "api.runners.log.turn_cancel_failed", "job", id)
-		// The machine hears the cancel within a heartbeat, stops the engine and still sends what it
-		// printed. Waiting keeps the engine's session id (its first line), so a stopped turn does
-		// not leave the next one without context.
 		var out chatruntime.ExecOutput
 		select {
 		case out = <-ended:
@@ -97,11 +90,8 @@ func (l *runnerLauncher) RunTurn(ctx context.Context, turn chatruntime.MachineTu
 	}
 }
 
-// Must cover a chat turn's heartbeat (runner.ChatTurnHeartbeat), the engine's exit and the upload.
 var turnStopWait = 10 * time.Second
 
-// A chunk that does not continue where the last ended stops the live feed; finish then writes the
-// rest from the outputs, so the writer gets every byte once and in order.
 type turnStream struct {
 	mu     sync.Mutex
 	w      io.Writer
@@ -127,7 +117,6 @@ func (s *turnStream) write(offset int64, chunk []byte) {
 	s.n += int64(len(chunk))
 }
 
-// With nothing live it writes nothing: the runtime then reads ExecOutput.Stdout itself.
 func (s *turnStream) finish(stdout []byte) {
 	if s == nil {
 		return
@@ -168,14 +157,17 @@ func (l *runnerLauncher) chatProjects(ctx context.Context, turn chatruntime.Mach
 	return l.runnerFor(ctx, t, turn.RunnerID, true)
 }
 
-func (l *runnerLauncher) collectTurn(j *runner.Job, code int) chatruntime.ExecOutput {
+func (l *runnerLauncher) collectTurn(ctx context.Context, j *runner.Job, code int) chatruntime.ExecOutput {
 	out := chatruntime.ExecOutput{ExitCode: code}
+	if done, err := l.store.GetJob(ctx, j.ID); err != nil {
+		logx.Warn(err, "api.runners.log.turn_result_failed", "job", j.ID)
+	} else {
+		out.StopReason, out.StopDetail = done.Result.StopReason, done.Result.Error
+	}
 	out.Stderr, _ = readTurnFile(l.logPath(j))
 	if dir := runOutputDir(l.runsDir, j.InstanceID); dir != "" {
 		var arrived bool
 		out.Stdout, arrived = readTurnFile(filepath.Join(dir, runner.ChatTurnOutput))
-		// The machine reports its engine's exit even when the outputs never got here; taken as a
-		// success, the turn would answer nothing and lose the engine's session.
 		if code == 0 && !arrived {
 			out.ExitCode = runner.ExitLost
 			out.Stderr = append(out.Stderr, i18n.Log("api.runners.log.turn_output_missing")+"\n"...)

@@ -49,7 +49,7 @@ describe("Biblioteca", () => {
     expect(html).toContain("No feature");
   });
 
-  it("offers Nuevo caso with the feature for a feature without cases", () => {
+  it("offers New case with the feature for a feature without cases", () => {
     const v = view();
     const html = groupHTML(v.data.features[1], v);
     expect(html).toContain("No cases test Downloads yet.");
@@ -68,7 +68,7 @@ describe("Biblioteca", () => {
     expect(off).toContain("Prod");
     expect(off).toContain('title="Production: does not run"');
     const on = envMarkHTML({ environment_id: "e1", runs_here: true, outcome: "fail" }, envs);
-    expect(on).toContain("tp-em-bad");
+    expect(on).toContain("tag-dot-red");
   });
 
   it("marks a case without a take and a picked row", () => {
@@ -76,7 +76,7 @@ describe("Biblioteca", () => {
     v.sel.toggle("4");
     const html = caseRowHTML(v.data.no_feature[1], v);
     expect(html).toContain("not recorded");
-    expect(html).toContain("tp-lr-on");
+    expect(html).toMatch(/<input[^>]*checked[^>]*data-tp-pick="4"/);
     expect(html).toContain('href="/tests/?project=p1#case-EV-4"');
   });
 

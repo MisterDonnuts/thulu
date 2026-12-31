@@ -146,8 +146,6 @@ func (s *Server) callerIsInstallationOwner(r *http.Request) bool {
 	return auth.IsInstallationOwner(r.Context(), members)
 }
 
-// Check both the named kind and the prefix-matched kind: profiles with a base_url skip prefix
-// validation, but this gate must not.
 func (s *Server) ownerOnlyCredential(r *http.Request, desc engineDescriptor, kind, key string) error {
 	if key == "" && kind == "" {
 		return nil

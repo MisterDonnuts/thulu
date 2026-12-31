@@ -8,8 +8,6 @@ import (
 	"github.com/docker/docker/pkg/stdcopy"
 )
 
-// Each complete frame is exactly one w.Write call; streaming (SSE) endpoints rely on it for
-// per-frame flushing.
 func Demux(w io.Writer, r io.Reader) error {
 	br := bufio.NewReaderSize(r, 32*1024)
 	hdr, err := br.Peek(8)

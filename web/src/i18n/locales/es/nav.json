@@ -46,7 +46,9 @@
     "language": "Idioma",
     "account": "Cuenta",
     "settings": "Configuración",
-    "runners": "Runners"
+    "runners": "Runners",
+    "learning": "Aprendizaje",
+    "learning_settings": "Aprendizaje"
   },
   "version": {
     "update_available": "Hay una actualización disponible"
@@ -58,6 +60,10 @@
     "inbox": {
       "one": "{count} tarea de todo el espacio espera a una persona: una pregunta, una aprobación o una corrida que se frenó o no arrancó",
       "other": "{count} tareas de todo el espacio esperan a una persona: preguntas, aprobaciones y corridas que se frenaron o no arrancaron"
+    },
+    "learning": {
+      "one": "{count} lección espera revisión",
+      "other": "{count} lecciones esperan revisión"
     }
   }
 }

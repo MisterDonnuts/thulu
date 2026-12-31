@@ -22,9 +22,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/webhook"
 )
 
-// The API (api.Config.RunsDir) and the retention sweep both take the path from here so they cannot
-// drift. Absolute because api.runOutputDir refuses a relative runs root and would silently drop run
-// outputs.
 func runOutputsDir(dataDir string) string {
 	if dataDir == "" {
 		return ""
@@ -57,18 +54,17 @@ type retention struct {
 
 func newRetention(st *stores, dataDir, agentsDir string) *retention {
 	return &retention{
-		settings:  st.settings,
-		usage:     st.usage,
-		webhooks:  st.webhook,
-		auth:      st.auth,
-		sandboxes: st.sandbox,
-		chatRT:    st.chatRT,
-		tasks:     st.task,
-		projects:  st.project,
-		logsDir:   filepath.Join(dataDir, "logs"),
-		runsDir:   runOutputsDir(dataDir),
-		agentsDir: agentsDir,
-		// Derived from the runs dir exactly as the API derives it, so both name the same directory.
+		settings:    st.settings,
+		usage:       st.usage,
+		webhooks:    st.webhook,
+		auth:        st.auth,
+		sandboxes:   st.sandbox,
+		chatRT:      st.chatRT,
+		tasks:       st.task,
+		projects:    st.project,
+		logsDir:     filepath.Join(dataDir, "logs"),
+		runsDir:     runOutputsDir(dataDir),
+		agentsDir:   agentsDir,
 		sessionsDir: task.SessionsRootBeside(runOutputsDir(dataDir)),
 		now:         time.Now,
 	}
@@ -114,8 +110,6 @@ func logPruned(what string, n int64, err error) {
 	}
 }
 
-// Deletion goes through os.Root so a symlink or ".." cannot reach outside the pruned dir; symlinks
-// are skipped, never followed.
 func (r *retention) pruneRunFiles(_ context.Context, cutoff time.Time) {
 	if r.logsDir != "" {
 		n, err := pruneOpenedDir(r.logsDir, cutoff)
@@ -126,8 +120,6 @@ func (r *retention) pruneRunFiles(_ context.Context, cutoff time.Time) {
 		logPruned(i18n.Log("daemon.log.pruned_run_outputs", "dir", r.runsDir), n, err)
 	}
 	if r.sessionsDir != "" {
-		// Per snapshot, not per task dir: a directory's mtime moves only when its own entries
-		// change.
 		n, err := task.PruneSessions(r.sessionsDir, cutoff)
 		logPruned(i18n.Log("daemon.log.pruned_session_snapshots", "dir", r.sessionsDir), n, err)
 	}
@@ -236,7 +228,6 @@ func (r *retention) pruneWebhooks(ctx context.Context, cutoff time.Time) {
 	logPruned(i18n.Log("daemon.log.pruned_webhook_outbox"), outbox, err)
 }
 
-// The CLI kills its worker at 150 s, so a delegation still started after this lost its pod.
 const startedDelegationTTL = 15 * time.Minute
 
 func (r *retention) closeStartedDelegations(ctx context.Context) {
@@ -288,9 +279,6 @@ func (r *retention) pruneCacheMetrics(ctx context.Context, cutoff time.Time) {
 	logPruned(i18n.Log("daemon.log.pruned_cache_metrics"), n, err)
 }
 
-// Parks rather than removes: pending changes are committed to the kept task branch first, and a
-// failed commit keeps the worktree. A subtask shares its root's worktree, so the whole group must
-// be idle.
 func (r *retention) parkStuckWorktrees(ctx context.Context, cutoff time.Time) {
 	if r.tasks == nil || r.projects == nil {
 		return
@@ -327,7 +315,6 @@ func stuckWorktreeRoots(all []task.Task, cutoff time.Time) []string {
 	return roots
 }
 
-// Re-read: the list is a snapshot and the task may have moved since.
 func (r *retention) parkTask(ctx context.Context, id string, cutoff time.Time) {
 	t, err := r.tasks.Get(ctx, id)
 	if err != nil {

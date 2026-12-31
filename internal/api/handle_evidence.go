@@ -20,7 +20,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Call before Start; until then the /evidence routes answer 503.
 func (s *Server) SetEvidence(store *evidence.Store, svc *evidence.Service) {
 	s.evidenceStore, s.evidenceSvc = store, svc
 }
@@ -417,7 +416,6 @@ func (s *Server) taskTake(ctx context.Context, runs []task.TestCaseRun) json.Raw
 
 func callerRole(r *http.Request) string { return string(auth.CallerRole(r.Context())) }
 
-// Literal keys, so the i18n catalog guard sees every one.
 var forbiddenKeys = map[string]string{
 	evidence.ReasonViewer:             "api.evidence.errors.forbidden_viewer",
 	evidence.ReasonProduction:         "api.evidence.errors.forbidden_production",
@@ -767,7 +765,6 @@ func (s *Server) queueEvidence(w http.ResponseWriter, r *http.Request, ws string
 	if !ok || !s.narrowRunBatch(w, r, env, &spec) {
 		return
 	}
-	// ReasonNoURL is let through: the store refuses it with 412.
 	if p := env.Can[evidence.ActionRun]; !p.Allowed && p.Reason != evidence.ReasonNoURL {
 		writeDenied(w, r, p.Reason)
 		return
@@ -927,8 +924,6 @@ func (s *Server) handleServeEvidenceArtifact(w http.ResponseWriter, r *http.Requ
 	http.ServeFile(w, r, a.Path)
 }
 
-// Runner and recording routes check their own credential (batch runner key, recording chat key);
-// the role gate only caps them at developer.
 func (s *Server) registerEvidenceRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("GET /evidence/context", rr(auth.RoleViewer, s.handleEvidenceContext))
 	mux.HandleFunc("GET /evidence/summary", rr(auth.RoleViewer, s.handleEvidenceSummary))
@@ -954,6 +949,7 @@ func (s *Server) registerEvidenceRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("GET /evidence/runs/{id}", rr(auth.RoleViewer, s.handleGetEvidenceRun))
 	mux.HandleFunc("GET /evidence/batches", rr(auth.RoleViewer, s.handleListEvidenceBatches))
 	mux.HandleFunc("GET /evidence/batches/{id}", rr(auth.RoleViewer, s.handleGetEvidenceBatch))
+	mux.HandleFunc("GET /evidence/batches/{id}/live", rr(auth.RoleViewer, s.handleEvidenceBatchLive))
 	mux.HandleFunc("POST /evidence/batches/{id}/cancel", rr(auth.RoleDeveloper, s.handleCancelEvidenceBatch))
 	mux.HandleFunc("GET /evidence/artifacts/{id}", rr(auth.RoleViewer, s.handleServeEvidenceArtifact))
 
@@ -978,13 +974,22 @@ func (s *Server) registerEvidenceRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /evidence/candidates/{id}/decide", rr(auth.RoleDeveloper, s.handleDecideTestsCandidate))
 	mux.HandleFunc("POST /evidence/candidates/decide", rr(auth.RoleDeveloper, s.handleBulkDecideTestsCandidates))
 	mux.HandleFunc("POST /evidence/candidates/undo", rr(auth.RoleDeveloper, s.handleUndoTestsCandidates))
-	mux.HandleFunc("GET /evidence/tasks/{id}/library", rr(auth.RoleViewer, s.handleTestsTaskLibrary))
+	s.registerTaskLibraryRoutes(mux, rr)
+	s.registerFlowRoutes(mux, rr)
+	s.registerMapRoutes(mux, rr)
 
+	s.registerEvidenceJobRoutes(mux, rr)
+	s.registerTestAccountRoutes(mux, rr)
+	s.registerJevRoutes(mux, rr)
+	s.registerExecutorRoutes(mux, rr)
+}
+
+func (s *Server) registerEvidenceJobRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("POST /evidence/jobs/{batch}/next", rr(auth.RoleDeveloper, s.handleEvidenceJobNext))
 	mux.HandleFunc("POST /evidence/jobs/{batch}/runs/{run}/artifacts", rr(auth.RoleDeveloper, s.handleEvidenceJobArtifact))
+	mux.HandleFunc("POST /evidence/jobs/{batch}/runs/{run}/live", rr(auth.RoleDeveloper, s.handleEvidenceJobLive))
 	mux.HandleFunc("POST /evidence/jobs/{batch}/runs/{run}/result", rr(auth.RoleDeveloper, s.handleEvidenceJobResult))
 	mux.HandleFunc("POST /evidence/jobs/{batch}/unreachable", rr(auth.RoleDeveloper, s.handleEvidenceJobUnreachable))
-
 	mux.HandleFunc("GET /evidence/recording", rr(auth.RoleDeveloper, s.handleEvidenceRecording))
 	mux.HandleFunc("GET /evidence/recording/secrets/{name}", rr(auth.RoleDeveloper, s.handleEvidenceRecordingSecret))
 	mux.HandleFunc("PUT /evidence/recording/take", rr(auth.RoleDeveloper, s.handleEvidenceRecordingTake))

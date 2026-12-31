@@ -251,7 +251,7 @@ describe("prettyEvent", () => {
   it("heads the session line with its mode instead of dumping it", () => {
     const html = prettyEvent({ type: "octopus.session", mode: "native" });
     expect(html).toContain("Session resumed");
-    expect(html).not.toContain("ev-b");
+    expect(html).not.toContain("console-event-text");
   });
 
   it("heads a session init with the model", () => {
@@ -264,7 +264,8 @@ describe("prettyEvent", () => {
       type: "user",
       message: { content: [{ type: "tool_result", content: "out" }] },
     });
-    expect(html).toContain('class="ev tool_result"');
+    expect(html).toContain('class="console-event" data-tone="ok"');
+    expect(html).toContain(">tool_result<");
     expect(html).toContain("[tool_result]");
   });
 
@@ -273,7 +274,8 @@ describe("prettyEvent", () => {
       type: "assistant",
       message: { content: [{ type: "tool_use", name: "Bash", input: { command: "ls" } }] },
     });
-    expect(html).toContain('class="ev tool_use"');
+    expect(html).toContain('class="console-event" data-tone="warn"');
+    expect(html).toContain(">tool_use<");
     expect(html).toContain("[tool_use: Bash]");
   });
 

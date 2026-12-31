@@ -3,8 +3,6 @@ description: >
   Vouch for one pushed image, by digest: cosign keyless signature, the SBOM
   as a signed attestation, and (where GitHub offers it) SLSA build provenance.
 
-# Composite action: the keyless certificate names the calling workflow (job_workflow_ref), which
-# Kyverno and install.sh pin.
 inputs:
   image:
     description: ghcr.io/<owner>/<name>, without tag or digest
@@ -41,8 +39,6 @@ runs:
         username: ${{ github.actor }}
         password: ${{ github.token }}
 
-    # cosign v2 on purpose: classic .sig/.att tags that every Kyverno release verifies; v3's OCI
-    # referrers are missed by older verifiers.
     - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
       with:
         cosign-release: v2.6.5
@@ -60,9 +56,7 @@ runs:
         SBOM: ${{ inputs.sbom }}
       run: cosign attest --yes --type spdxjson --predicate "$SBOM" "$REF"
 
-    # Kept in GitHub's attestation store only. Pushed to the registry it becomes an
-    # OCI referrer that cosign 2.6+ verifies instead of the .sig/.att tags, so
-    # `cosign verify --key` fails on a correctly signed image.
+    # Do not push this to the registry: cosign 2.6+ would verify it instead of the .sig and reject the image.
     - name: Attest build provenance
       id: provenance
       continue-on-error: true

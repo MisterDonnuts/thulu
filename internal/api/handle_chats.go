@@ -21,9 +21,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 	"github.com/MisterDonnuts/thulu/internal/webhook"
 
-	// Registers the claude-code engine so chat turns resolve the default engine even if no task
-	// agent was launched.
-	_ "github.com/MisterDonnuts/thulu/internal/engine/claudecode"
+	_ "github.com/MisterDonnuts/thulu/internal/engine/claudecode" // registers the default engine
 )
 
 type chatView struct {
@@ -94,8 +92,6 @@ func (s *Server) chatHasPendingAction(ctx context.Context, chatID string) bool {
 	return err == nil && len(pending) > 0
 }
 
-// The drawer renders markdown before cutting to one line; 600 runes lets opening markup close
-// inside the preview.
 const previewRunes = 600
 
 func chatPreview(text string) string {
@@ -189,7 +185,6 @@ func (s *Server) handleListChats(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, []chatView{})
 		return
 	}
-	// The store reads "" as every workspace; only an unrestricted caller may pass it.
 	filter := wid
 	if unrestricted {
 		filter = ""
@@ -200,7 +195,7 @@ func (s *Server) handleListChats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	runScope := auth.APIKeyRunScope(r.Context())
-	out := []chatView{} // never null: the drawer iterates unconditionally
+	out := []chatView{}
 	tasks := s.newChatTasks()
 	for i := range chats {
 		if !workspaceVisible(chats[i].WorkspaceID, wid, unrestricted) {
@@ -458,7 +453,6 @@ func (s *Server) answerMentionByChat(ctx context.Context, t *task.Task, at *type
 		notice(task.NoteOf("api.chats.comments.mention_failed", "agent", at.Name, "err", err))
 		return
 	}
-	// Must be read before the mention_started notice lands in the thread.
 	var unseen []task.Comment
 	if th, ok := s.taskThread(ctx, t.ID, thread); ok {
 		unseen = th.Since(at.Name)

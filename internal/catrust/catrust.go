@@ -14,7 +14,6 @@ import (
 const (
 	BundleEnv = "OCTOPUS_EXTRA_CA_BUNDLE"
 
-	// ProfileScript and images/snippets/ca-trust.sh hardcode this path; change them together.
 	ContainerDir  = "/etc/octopus"
 	ContainerPath = ContainerDir + "/ca.crt"
 
@@ -25,9 +24,6 @@ const (
 	ConfigMapProfileKey = "profile.sh"
 )
 
-// Keep in step with images/snippets/ca-trust.sh. Never replace the system roots: merge system +
-// extra.
-//
 //i18n:ignore shell script sourced by sandboxes, not a message
 const ProfileScript = `# Installed by Thulu: trust the operator's extra CA bundle (OCTOPUS_EXTRA_CA_BUNDLE).
 if [ -r /etc/octopus/ca.crt ]; then
@@ -45,8 +41,6 @@ if [ -r /etc/octopus/ca.crt ]; then
 fi
 `
 
-// A set but unusable bundle must fail the launch, not start agents that fail every TLS handshake
-// behind the proxy.
 func Load() ([]byte, error) {
 	path := strings.TrimSpace(os.Getenv(BundleEnv))
 	if path == "" {
@@ -89,7 +83,6 @@ func Validate(data []byte) error {
 	return nil
 }
 
-// Root-owned so the agent cannot swap the roots it is told to trust.
 func Archive(ca []byte) (*bytes.Buffer, error) {
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)

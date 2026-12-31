@@ -96,7 +96,6 @@ type liveTurns struct {
 
 func turnKey(chatID, turnID string) string { return chatID + "/" + turnID }
 
-// validID keeps ids that reach a file path to one plain path element.
 func validID(id string) bool {
 	return id != "" && id != "." && id != ".." && filepath.Base(id) == id
 }
@@ -108,8 +107,6 @@ func (m *Manager) TranscriptPath(chatID, turnID string) string {
 	return filepath.Join(m.dataDir, "chats", chatID, "turns", turnID+".jsonl")
 }
 
-// Opens the turn before its container exists, so a viewer that subscribes while the container
-// starts waits for the first line instead of seeing the turn end.
 func (m *Manager) BeginLive(chatID, turnID string) {
 	t := &liveTurn{wake: make(chan struct{})}
 	if path := m.TranscriptPath(chatID, turnID); path != "" {
@@ -237,7 +234,6 @@ func (w *lineWriter) feed(p []byte) {
 	}
 }
 
-// The parser drains the pipe to its end, so a write fails only once close ran.
 type turnFeed struct {
 	live   *liveTurn
 	pw     *io.PipeWriter
@@ -250,7 +246,6 @@ func newTurnFeed(live *liveTurn, eng engine.Engine) *turnFeed {
 	f := &turnFeed{live: live, pw: pw, parsed: make(chan *TurnResult, 1)}
 	go func() {
 		res := collectTurn(eng.ParseStream(pr))
-		// A parser that stops before the end must not leave the writer blocked.
 		if _, err := io.Copy(io.Discard, pr); err != nil {
 			logx.Warn(err, "chatruntime.log.turn_parse_drain")
 		}

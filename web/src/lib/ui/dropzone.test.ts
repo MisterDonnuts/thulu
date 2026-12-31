@@ -11,6 +11,8 @@ import {
   dropZoneClasses,
   dropKind,
   dropZoneHTML,
+  fileInputHTML,
+  openDropPicker,
   resetDropZone,
   uploadLeftOutHTML,
   uploadPlanHTML,
@@ -301,6 +303,21 @@ describe("bindDropOverlay", () => {
     expect(onJson).not.toHaveBeenCalled();
   });
 
+  it("hands over the file its container's own button picks", () => {
+    document.body.innerHTML = `<div id="box">${dropZoneHTML({ id: "z", title: "Drop", accept: "json", overlay: true, pick: true })}</div>`;
+    const [box, zone] = ["box", "z"].map((id) => document.getElementById(id) as HTMLElement);
+    const onJson = vi.fn();
+    bindDropOverlay(box, zone, { onJson });
+    const input = zone.querySelector('[data-drop-input="json"]') as HTMLInputElement;
+    const click = vi.spyOn(input, "click");
+    openDropPicker(zone, "json");
+    expect(click).toHaveBeenCalledOnce();
+    const file = new File(["{}"], "a.json");
+    Object.defineProperty(input, "files", { value: [file] });
+    input.dispatchEvent(new Event("change"));
+    expect(onJson).toHaveBeenCalledWith(file);
+  });
+
   it("stops listening when the signal aborts", () => {
     const { box, zone } = mountOverlay();
     const ctl = new AbortController();
@@ -389,5 +406,20 @@ describe("uploadReportHTML", () => {
     const el = parse(uploadReportHTML(report, { lead: "New commit abc on main." }));
     expect(el.querySelector(".plan-line")).toBeNull();
     expect(el.querySelector("p")?.textContent).toBe("New commit abc on main.");
+  });
+});
+
+describe("fileInputHTML", () => {
+  it("is always hidden, and takes many files or a folder when asked", () => {
+    const input = (html: string) => parse(html).querySelector("input") as HTMLInputElement;
+    const plain = input(fileInputHTML({ id: "f" }));
+    expect([plain.type, plain.id, plain.hidden, plain.multiple]).toEqual([
+      "file",
+      "f",
+      true,
+      false,
+    ]);
+    const folder = input(fileInputHTML({ folder: true, multiple: true }));
+    expect([folder.hasAttribute("webkitdirectory"), folder.multiple]).toEqual([true, true]);
   });
 });

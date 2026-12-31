@@ -8,8 +8,6 @@ export interface AttachmentRef {
   mime_type: string;
 }
 
-// Stored root-relative so the body works from any host that reaches the daemon; mdBody() adds the
-// reader's origin at render time.
 export function attachmentPath(id: string): string {
   return `/task-attachments/${id}`;
 }
@@ -64,8 +62,6 @@ export function fmtBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-// Order matches canonicalSections in internal/task/sections.go. Headings stay English in every
-// locale: agents and the section API address sections by them.
 const BRIEF_SECTIONS: Array<{ slug: string; heading: string; starter: string }> = [
   { slug: "goal", heading: "Goal", starter: "" }, // i18n-ignore: a section address
   { slug: "context", heading: "Context", starter: "" }, // i18n-ignore

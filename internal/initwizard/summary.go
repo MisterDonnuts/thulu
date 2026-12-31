@@ -104,8 +104,6 @@ func (w *run) summaryDeferred() {
 	}
 }
 
-// Behind Caddy, login callbacks and allowed origins name the public domain, so the loopback port
-// would sign nobody in.
 func (w *run) dashboardURL() string {
 	if behindCaddy(w.cfg.ComposeFile) && w.cfg.Domain != "" && !isLocalHost(w.cfg.Domain) {
 		return "https://" + w.cfg.Domain

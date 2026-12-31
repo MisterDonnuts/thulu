@@ -85,8 +85,6 @@ func mergeMentions(pending []*Comment) *Comment {
 	return &out
 }
 
-// Exit codes 90-93 come from the entrypoint (images/snippets/run-bundle.sh); 94 from
-// ee/kuberuntime/waitnetwork.go.
 func runFailureHint(exitCode int) error {
 	switch exitCode {
 	case 90:

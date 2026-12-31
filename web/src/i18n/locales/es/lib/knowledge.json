@@ -1,0 +1,25 @@
+{
+  "discard": "Tus cambios no están guardados. ¿Salir sin guardar?",
+  "export": "Exportar AGENTS.md",
+  "history": "Historial",
+  "rules": {
+    "count": "{n} de {max} caracteres",
+    "saved": "Reglas guardadas"
+  },
+  "docs": {
+    "deleted": "Documento borrado",
+    "delete_body": "Los agentes dejan de recibirlo desde su próxima corrida. Su historial queda.",
+    "delete_title": "¿Borrar {name}?",
+    "description": "Cuándo leerlo",
+    "description_help": "Una oración. Los agentes la leen para decidir si cargan el documento.",
+    "empty_body": "Un documento guarda un procedimiento que sólo algunas tareas necesitan, como cargar datos de prueba. Los agentes lo cargan cuando el trabajo lo toca.",
+    "empty_title": "Todavía no hay documentos",
+    "full": "Este proyecto ya tiene {max} documentos",
+    "intro": "Procedimientos que los agentes cargan cuando el trabajo los necesita.",
+    "name": "Nombre",
+    "name_help": "Minúsculas, dígitos y guiones, 34 caracteres como mucho.",
+    "new": "Nuevo documento",
+    "new_path": "Nuevo documento",
+    "saved": "Documento guardado"
+  }
+}

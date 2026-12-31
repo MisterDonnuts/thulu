@@ -197,7 +197,7 @@
   },
   "errors": {
     "network": "The daemon didn't answer. Check your connection and try again.",
-    "list": "Couldn't load the boards: {error}",
+    "list": "Couldn't load the boards",
     "detail": "Couldn't load this board: {error}",
     "missing": "There is no board with the id {board}. It may have been deleted.",
     "default": "Couldn't change the default board: {error}",

@@ -1,5 +1,3 @@
-// A .test.ts file so the i18n guard does not read its sample text as UI copy.
-
 import { describe, expect, it } from "vitest";
 
 import type {
@@ -399,7 +397,7 @@ export function casePage(over: Partial<CasePage> = {}): CasePage {
         step(1, {
           checks: [
             {
-              label: "Back on /home/4242",
+              label: "Back on /store/4242",
               expected: "",
               observed: "",
               pass: true,

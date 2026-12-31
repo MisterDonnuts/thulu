@@ -34,14 +34,10 @@ const (
 	StageChat Stage = "chat"
 )
 
-// No hyphens: stage ids are embedded in hyphen-delimited instance IDs
-// ("<agent>-task-<id>-<stage>-<ts>"), filenames, Docker labels and Prometheus labels.
 var stageIDRe = regexp.MustCompile(`^[a-z0-9_]{1,32}$`)
 
 func ValidStageID(s string) bool { return stageIDRe.MatchString(s) }
 
-// Flow behavior must come from these flags, never from a stage's name, so user-defined stages
-// behave like the built-ins.
 type StageInfo struct {
 	ID             Stage  `json:"id"`
 	Label          string `json:"label"`
@@ -206,6 +202,7 @@ type AgentType struct {
 	Name             string              `json:"name"`
 	Dir              string              `json:"dir"`
 	Type             string              `json:"type"`
+	Kind             string              `json:"kind,omitempty"`
 	Description      string              `json:"description,omitempty"`
 	ValidStages      []Stage             `json:"valid_stages,omitempty"`
 	Engine           string              `json:"engine,omitempty"`
@@ -221,9 +218,8 @@ type AgentType struct {
 	MCPByStage       map[string][]string `json:"mcp_by_stage,omitempty"`
 	Auditor          *AuditorSpec        `json:"auditor,omitempty"`
 	IgnoreLLMBinding bool                `json:"-"`
-	// omitzero, not omitempty: an agent without a policy must serialize as before, since the
-	// Workshop hashes definitions and a new key reads as an edit.
-	TokenOptimizer TokenOptimizer `json:"token_optimizer,omitzero"`
+	TokenOptimizer   TokenOptimizer      `json:"token_optimizer,omitzero"`
+	Tester           Tester              `json:"tester,omitzero"`
 
 	SystemSkillsOff map[string][]string `json:"system_skills_off,omitempty"`
 
@@ -253,12 +249,33 @@ func (at *AgentType) SupportsChat() bool {
 	return at.SupportsStage(StageChat)
 }
 
+const AgentKindAssistant = "assistant"
+
+func (at *AgentType) IsAssistant() bool { return at != nil && at.Kind == AgentKindAssistant }
+
+const AgentKindTester = "tester"
+
+func (at *AgentType) IsTester() bool {
+	return at != nil && (at.Kind == AgentKindTester || at.Tester.On)
+}
+
+const AgentKindCurator = "curator"
+
+func (at *AgentType) IsCurator() bool { return at != nil && at.Kind == AgentKindCurator }
+
+func ChatOnlyKind(kind string) bool { return kind == AgentKindAssistant || kind == AgentKindCurator }
+
+func (at *AgentType) OpensChats() bool { return at.SupportsChat() && !at.IsCurator() }
+
 func (at *AgentType) AnswersMentions() bool {
+	if at.IsAssistant() || at.IsCurator() {
+		return false
+	}
 	return len(at.ValidStages) == 0 || at.SupportsStage(StageMention) || at.SupportsChat()
 }
 
 func (at *AgentType) AnswersMentionsByChat() bool {
-	return at.SupportsChat() && !at.SupportsStage(StageMention)
+	return !at.IsAssistant() && at.OpensChats() && !at.SupportsStage(StageMention)
 }
 
 func (at *AgentType) TurnsForStage(stage string) string {
@@ -563,6 +580,8 @@ const (
 	LabelTokenOptimizer        = "thulu.token_optimizer" //nolint:gosec // G101: label name
 	LabelTokenOptimizerEngine  = LabelTokenOptimizer + ".engine"
 	LabelTokenOptimizerModel   = LabelTokenOptimizer + ".model"
+	LabelTester                = "thulu.tester"
+	LabelTesterExecutor        = LabelTester + ".executor"
 )
 
 func parseEnginesSupported(label, fallback string) []string {
@@ -621,7 +640,6 @@ func parseStagesLabel(label string) []Stage {
 	return out
 }
 
-// A missing agents/ dir is a normal install (agents live in Postgres), not an error.
 func Discover(baseDir string) ([]AgentType, error) {
 	agentsDir := filepath.Join(baseDir, "agents")
 	entries, err := os.ReadDir(agentsDir)
@@ -680,6 +698,7 @@ func agentTypeFromService(agentsDir, name string, svc composeServiceDiscover) Ag
 	parseDefaultSkillsAndMCP(svc.Labels, &at)
 	at.Auditor = parseAuditorLabels(svc.Labels, at.ValidStages)
 	at.TokenOptimizer = parseTokenOptimizerLabels(svc.Labels)
+	at.Tester = parseTesterLabels(svc.Labels)
 	at.Params = parseServiceParams(svc.Environment, at.Engine)
 	return at
 }

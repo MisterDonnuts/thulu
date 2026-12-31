@@ -1,6 +1,3 @@
-// public/boot/fetch-credentials.js applies credentials: include before any module loads; keep both
-// in sync.
-
 import { csrfHeaders, isDaemonURL, isSessionEndpoint, recoverFromUnauthorized } from "./auth";
 
 const CSRF_HEADER = "X-CSRF-Token";
@@ -27,8 +24,6 @@ export function daemonFetch(orig: typeof fetch): typeof fetch {
       nextInit.headers = headers;
     }
 
-    // 401s from session endpoints are left to their callers (isSessionEndpoint); recovering on them
-    // would recurse into the refresh.
     const resp = await orig(input, nextInit);
     if (
       resp.status === 401 &&

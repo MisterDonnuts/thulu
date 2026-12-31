@@ -81,8 +81,6 @@ func (b *Bootstrap) MintOperatorKey(ctx context.Context, label, workspaceID stri
 	return raw, meta.ExpiresAt, nil
 }
 
-// Full-permission owner key for this wizard run only; the caller must RevokeKey it before the
-// wizard exits.
 func (b *Bootstrap) MintSessionKey(ctx context.Context, label, workspaceID string) (raw, id string, err error) {
 	perms, err := auth.ParsePermissions([]string{"full"})
 	if err != nil {
@@ -104,8 +102,6 @@ func (b *Bootstrap) RevokeKey(ctx context.Context, id string) error {
 	return b.store.RevokeAPIKey(ctx, id)
 }
 
-// Counts only live operator keys: run keys (scope_task_id/chat_id/agent set) die with their run,
-// and an expired key must not stop a rerun from minting its replacement.
 func (b *Bootstrap) HasAPIKey(ctx context.Context, workspaceID string) (bool, error) {
 	var n int
 	err := b.handle.QueryRowContext(ctx, db.Rebind(

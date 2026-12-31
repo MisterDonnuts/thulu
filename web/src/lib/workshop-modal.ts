@@ -8,6 +8,7 @@ import {
   buttonHTML,
   calloutHTML,
   catalogItemHTML,
+  catalogPaneHTML,
   checkHTML,
   codeBlockHTML,
   disclosureHTML,
@@ -19,7 +20,12 @@ import {
   fieldHTML,
   filterChipsHTML,
   icoSvg,
+  inputHTML,
+  noteHTML,
+  openDropPicker,
+  panelHTML,
   segmentedHTML,
+  setCatalogView,
   setChipsPressed,
   setCount,
 } from "./ui";
@@ -70,7 +76,6 @@ import {
 } from "./workshop";
 
 export interface WorkshopModalOpts {
-  // Read at each use: the session arrives after the page mounts the modal.
   canWrite: () => boolean;
   onApplied: (res: ApplyResult) => void;
   toast: (msg: string, kind?: "ok" | "err" | "info") => void;
@@ -177,7 +182,6 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
   const detail = $("ws-shop-detail");
   const search = $("ws-shop-q") as HTMLInputElement;
   const tagsEl = $("ws-shop-tags");
-  const fileInput = $("ws-shop-file") as HTMLInputElement;
   const drop = $("ws-shop-drop");
   const importBtn = $("ws-shop-import") as HTMLButtonElement;
 
@@ -233,6 +237,16 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
       list.innerHTML = emptyRowHTML(errText(e), { as: "div", tone: "danger" });
       return;
     }
+    void api.get<{ pending: number }>("/learning/proposals/count").then(
+      ({ pending }) =>
+        setCount($("ws-shop-learning-count"), pending, {
+          pill: true,
+          size: "sm",
+          tone: "accent",
+          hideZero: true,
+        }),
+      () => undefined,
+    );
     for (const k of ["flow", "agent", "skill"] as const) {
       const n = entries.filter((e) => e.kind === k).length;
       const el = document.getElementById(`ws-shop-tab-${k}-count`);
@@ -314,7 +328,7 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
       picksEl.innerHTML = "";
       return;
     }
-    picksEl.innerHTML = `<span class="wsp-picks-count">${esc(t("workshop.list.picked", { count: picks.length }))}</span>
+    picksEl.innerHTML = `${noteHTML({ tag: "span", tone: "neutral", cls: "wsp-foot-note", text: t("workshop.list.picked", { count: picks.length }) })}
       ${buttonHTML({ label: t("workshop.list.clear"), size: "sm", attrs: { "data-picks-clear": true } })}
       ${buttonHTML({ label: t("workshop.list.install_picked", { count: picks.length }), variant: "primary", size: "sm", attrs: { "data-picks-install": true } })}`;
   }
@@ -322,13 +336,17 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
   const NONE = () => t("workshop.detail.none");
   const NONE_F = () => t("workshop.detail.none_f");
 
+  function noneHTML(text: string): string {
+    return noteHTML({ tag: "span", tone: "neutral", text });
+  }
+
   function chips(values: string[] | undefined, mono = true, none = NONE): string {
-    if (!values || values.length === 0) return `<span class="wsp-none">${esc(none())}</span>`;
+    if (!values || values.length === 0) return noneHTML(none());
     return chipList(values.map((v) => badgeHTML(v, "neutral", { mono })));
   }
 
   function stageChips(ids: string[] | undefined): string {
-    if (!ids || ids.length === 0) return `<span class="wsp-none">${esc(NONE_F())}</span>`;
+    if (!ids || ids.length === 0) return noneHTML(NONE_F());
     return chipList(
       ids.map((id) => {
         const name = stageNames.get(id);
@@ -344,8 +362,7 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
   }
 
   async function renderDetail() {
-    const split = detail.parentElement;
-    split?.classList.toggle("show-detail", selected !== null);
+    setCatalogView(browse, selected === null ? "list" : "detail");
     const e = entries.find((x) => x.kind === kind && x.name === selected);
     if (!e) {
       detail.innerHTML = emptyStateHTML({ size: "sm", body: t("workshop.detail.pick") });
@@ -382,7 +399,7 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
         const badges = [
           st.default_agent
             ? badgeHTML(st.default_agent, "neutral", { mono: true })
-            : `<span class="wsp-none">${esc(t("workshop.detail.no_agent"))}</span>`,
+            : noneHTML(t("workshop.detail.no_agent")),
           ...(st.required_approvals ?? []).map((a) =>
             badgeHTML(a.label, "accent", { title: t("workshop.detail.approval") }),
           ),
@@ -405,9 +422,9 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
       ];
       return { label: tt.label, valueHTML: parts.join("<br>") };
     });
-    return `<h4 class="wsp-sub">${esc(t("workshop.detail.columns", { count: view.stages.length }))}</h4>
+    return `<h4 class="sub-head">${esc(t("workshop.detail.columns", { count: view.stages.length }))}</h4>
       ${columns}
-      ${types.length ? `<h4 class="wsp-sub">${esc(t("workshop.detail.types", { count: types.length }))}</h4>${factsHTML(types)}` : ""}`;
+      ${types.length ? `<h4 class="sub-head">${esc(t("workshop.detail.types", { count: types.length }))}</h4>${factsHTML(types)}` : ""}`;
   }
 
   function detailHTML(e: WorkshopEntry, files: WorkshopFile[] | null, view?: FlowView): string {
@@ -428,16 +445,16 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
     if (e.tags.length) rows.push([t("workshop.detail.tags"), chips(e.tags.map(tagLabel), false)]);
     const fileBlock =
       files === null
-        ? `<div class="wsp-none">${esc(t("common.status.loading"))}</div>`
+        ? noteHTML({ tone: "neutral", text: t("common.status.loading") })
         : disclosureHTML({
             variant: "code",
             summary: t("workshop.detail.files", { count: files.length }),
             bodyHTML: files
               .map((f) => {
                 const body = previewBody(f);
-                return `<div class="wsp-file"><div class="wsp-file-path">${esc(f.path)}</div>${
+                return `<div class="wsp-file">${noteHTML({ tag: "div", tone: "neutral", mono: true, text: f.path })}${
                   body === null
-                    ? `<div class="wsp-none">${esc(t("workshop.detail.binary"))}</div>`
+                    ? noneHTML(t("workshop.detail.binary"))
                     : codeBlockHTML({ text: body, multiline: true, maxHeight: "lg" })
                 }</div>`;
               })
@@ -457,16 +474,17 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
         },
       ],
     })}
-      <div class="wsp-detail-body">
-        ${e.description ? `<p class="wsp-desc">${esc(e.description)}</p>` : ""}
+      ${catalogPaneHTML({
+        html: `${e.description ? `<p class="panel-lede">${esc(e.description)}</p>` : ""}
         ${factsHTML(rows.map(([label, valueHTML]) => ({ label, valueHTML })))}
         ${flowBoardHTML(view)}
-        ${fileBlock}
-      </div>
-      <div class="wsp-detail-foot">
-        <span class="wsp-foot-note">${esc(footNote(e))}</span>
-        ${opts.canWrite() && action ? buttonHTML({ label: action, variant: "primary", attrs: { "data-install": true } }) : ""}
-      </div>`;
+        ${fileBlock}`,
+      })}
+      ${catalogPaneHTML({
+        kind: "foot",
+        html: `${noteHTML({ tag: "span", tone: "neutral", cls: "wsp-foot-note", text: footNote(e) })}
+        ${opts.canWrite() && action ? buttonHTML({ label: action, variant: "primary", attrs: { "data-install": true } }) : ""}`,
+      })}`;
   }
 
   function installedText(e: WorkshopEntry): string {
@@ -510,10 +528,15 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
       selected = null;
       renderList();
       void renderDetail();
+      list.querySelector<HTMLElement>(`[data-name="${CSS.escape(e.name)}"]`)?.focus();
     });
     detail.querySelector("[data-install]")?.addEventListener("click", () => {
       void startPlan({ items: [{ kind: e.kind, name: e.name }] });
     });
+  }
+
+  function planHTML(bodyHTML: string, footHTML: string): string {
+    return catalogPaneHTML({ html: bodyHTML }) + catalogPaneHTML({ kind: "foot", html: footHTML });
   }
 
   async function startPlan(next: PlanInput) {
@@ -530,8 +553,10 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
       plan = await planWorkshop(next);
       renderPlan();
     } catch (e) {
-      planEl.innerHTML = `<div class="wsp-plan-body">${calloutHTML({ tone: "danger", icon: "alert", body: errText(e), attrs: { role: "alert" } })}</div>
-        <div class="wsp-plan-foot">${buttonHTML({ label: t("workshop.plan.back"), attrs: { "data-plan-back": true } })}</div>`;
+      planEl.innerHTML = planHTML(
+        calloutHTML({ tone: "danger", icon: "alert", body: errText(e), attrs: { role: "alert" } }),
+        buttonHTML({ label: t("workshop.plan.back"), attrs: { "data-plan-back": true } }),
+      );
       planEl.querySelector("[data-plan-back]")?.addEventListener("click", showBrowse);
     }
   }
@@ -583,7 +608,7 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
       const title = showChange ? STAGE_CHANGE_LABEL[st.change]() : undefined;
       return badgeHTML(text, showChange ? stageChangeTone(st.change) : "neutral", { title });
     });
-    return `<div class="wsp-item-stages"><span class="wsp-item-sub">${esc(stageSummary(it))}</span>${chipList(badges)}</div>`;
+    return `${noteHTML({ tone: "neutral", size: "xs", text: stageSummary(it) })}${chipList(badges)}`;
   }
 
   function defaultBoardHTML(p: Plan): string {
@@ -651,21 +676,20 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
     const writes = writesOf(p);
     const lead = isImport ? t("workshop.plan.lead_import") : t("workshop.plan.lead");
     const notices = p.notices.length
-      ? `<ul class="wsp-notices">${p.notices
+      ? `<div class="wsp-stack" role="list">${p.notices
           .map(
             (n) =>
-              `<li>${calloutHTML({
+              `<div role="listitem">${calloutHTML({
                 tone: n.severity === "error" ? "danger" : "warn",
                 icon: n.severity === "error" ? "x-circle" : "warn",
                 body: noticeText(n, isImport),
                 actionsHTML: noticeAction(n),
-              })}</li>`,
+              })}</div>`,
           )
-          .join("")}</ul>`
+          .join("")}</div>`
       : "";
     const items = p.items
       .map((it) => {
-        const icon = KIND_ICON[it.kind];
         const seg =
           it.options.length > 1
             ? segmentedHTML(
@@ -679,7 +703,6 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
                 {
                   cards: true,
                   label: t("workshop.plan.choose", { name: it.name }),
-                  cls: "wsp-seg",
                 },
               )
             : "";
@@ -691,28 +714,46 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
                 for: `ws-copy-${itemKey(it)}`,
                 layout: "inline",
                 cls: "wsp-copy-name",
-                control: `<input type="text" id="${esc(`ws-copy-${itemKey(it)}`)}" spellcheck="false" autocomplete="off" data-copy-key="${esc(itemKey(it))}" value="${esc(it.target)}" />`,
+                control: inputHTML({
+                  attrs: {
+                    id: `ws-copy-${itemKey(it)}`,
+                    spellcheck: "false",
+                    autocomplete: "off",
+                    "data-copy-key": itemKey(it),
+                    value: it.target,
+                  },
+                }),
               })
             : "";
-        return `<div class="wsp-item">${icoSvg(icon)}<span class="wsp-item-name">${esc(itemTitle(it))}</span>${badgeHTML(
-          BADGE_LABEL[badgeOf(it)](),
-          writesTone(it.resolution),
-        )}<span class="wsp-item-sub">${esc(itemSub(it, isImport))}</span>${it.kind === "flow" ? flowStagesHTML(it) : ""}${seg}${copyName}</div>`;
+        return panelHTML({
+          tag: "div",
+          size: "sm",
+          as: "div",
+          icon: KIND_ICON[it.kind],
+          title: itemTitle(it),
+          statusHTML: badgeHTML(BADGE_LABEL[badgeOf(it)](), writesTone(it.resolution)),
+          bodyCls: "wsp-stack",
+          bodyHTML:
+            noteHTML({ tone: "neutral", size: "xs", text: itemSub(it, isImport) }) +
+            (it.kind === "flow" ? flowStagesHTML(it) : "") +
+            seg +
+            copyName,
+        });
       })
       .join("");
     const applyLabel =
       writes === 0 ? t("workshop.plan.nothing") : APPLY_LABEL[applyVerb(p)](writes);
-    planEl.innerHTML = `<div class="wsp-plan-body">
-        <h4>${esc(t("workshop.plan.title"))}</h4>
-        <p class="wsp-plan-lead">${esc(lead)}</p>
+    planEl.innerHTML = planHTML(
+      `<div>
+          <h4 class="sub-head">${esc(t("workshop.plan.title"))}</h4>
+          <p class="panel-lede">${esc(lead)}</p>
+        </div>
         ${notices}
-        <div class="wsp-items">${items}</div>
-        ${defaultBoardHTML(p)}
-      </div>
-      <div class="wsp-plan-foot">
-        ${buttonHTML({ label: t("workshop.plan.back"), attrs: { "data-plan-back": true } })}
-        ${buttonHTML({ label: applyLabel, variant: "primary", attrs: { "data-plan-apply": true } })}
-      </div>`;
+        <div class="wsp-stack">${items}</div>
+        ${defaultBoardHTML(p)}`,
+      buttonHTML({ label: t("workshop.plan.back"), attrs: { "data-plan-back": true } }) +
+        buttonHTML({ label: applyLabel, variant: "primary", attrs: { "data-plan-apply": true } }),
+    );
     planEl.querySelector("[data-plan-back]")?.addEventListener("click", showBrowse);
     const applyBtn = planEl.querySelector<HTMLButtonElement>("[data-plan-apply]");
     if (applyBtn) applyBtn.disabled = p.blocked || writes === 0;
@@ -847,28 +888,30 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
     if (r.skipped.length)
       groups.push([t("workshop.result.skipped", { count: r.skipped.length }), names(r.skipped)]);
     const body = resultIsEmpty(r)
-      ? `<p class="wsp-plan-lead">${esc(t("workshop.result.nothing"))}</p>`
+      ? `<p class="panel-lede">${esc(t("workshop.result.nothing"))}</p>`
       : factsHTML(groups.map(([label, value]) => ({ label, value })));
     const boards = flowWrites(res.plan).map((it) => it.target);
     const newAgent = [...r.installed, ...r.copied].some((x) => x.kind === "agent");
     const hint = boards.length
-      ? `<p class="wsp-plan-lead">${esc(t("workshop.result.flow_hint"))} ${boards
+      ? `<p class="panel-lede">${esc(t("workshop.result.flow_hint"))} ${boards
           .map(
             (b) =>
-              `<a class="wsp-board-link" href="/tasks/?board=${encodeURIComponent(b)}">${esc(t("workshop.result.open_board", { board: b }))}</a>`,
+              `<a href="/tasks/?board=${encodeURIComponent(b)}">${esc(t("workshop.result.open_board", { board: b }))}</a>`,
           )
           .join(" ")}</p>`
       : newAgent
-        ? `<p class="wsp-plan-lead">${esc(t("workshop.result.agent_hint"))}</p>`
+        ? `<p class="panel-lede">${esc(t("workshop.result.agent_hint"))}</p>`
         : "";
-    planEl.innerHTML = `<div class="wsp-plan-body">
-        <h4>${icoSvg("i-check")}${esc(t("workshop.result.title"))}</h4>
+    planEl.innerHTML = planHTML(
+      `<h4 class="sub-head">${icoSvg("i-check")}${esc(t("workshop.result.title"))}</h4>
         ${body}
-        ${hint}
-      </div>
-      <div class="wsp-plan-foot">
-        ${buttonHTML({ label: t("workshop.result.back"), variant: "primary", attrs: { "data-plan-back": true } })}
-      </div>`;
+        ${hint}`,
+      buttonHTML({
+        label: t("workshop.result.back"),
+        variant: "primary",
+        attrs: { "data-plan-back": true },
+      }),
+    );
     input = null;
     plan = null;
     planEl
@@ -899,18 +942,9 @@ export function mountWorkshop(signal: AbortSignal, opts: WorkshopModalOpts): Wor
     }
   }
 
-  importBtn.addEventListener("click", () => fileInput.click(), { signal });
-  fileInput.addEventListener(
-    "change",
-    () => {
-      const f = fileInput.files?.[0];
-      fileInput.value = "";
-      if (f) void importFile(f);
-    },
-    { signal },
-  );
+  importBtn.addEventListener("click", () => openDropPicker(drop, "json"), { signal });
 
-  const body = overlay.querySelector<HTMLElement>(".wsp-body") ?? overlay;
+  const body = drop.parentElement ?? overlay;
   bindDropOverlay(body, drop, {
     signal,
     enabled: () => opts.canWrite() && !busy,

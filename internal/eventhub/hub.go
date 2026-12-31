@@ -23,8 +23,6 @@ var (
 )
 
 const (
-	// Overflow drops frames and reports a lag frame, so a slow browser never blocks a turn
-	// goroutine or a log tail.
 	maxQueue = 16384
 
 	defaultMaxStreams  = 1024
@@ -60,20 +58,15 @@ func (s Scope) Key() string {
 type Emit func(typ string, payload any)
 
 type Source struct {
-	// Must fold in anything that changes frame content (e.g. the caller's scope), or one tenant's
-	// stream is served another's data.
+	// Must include the caller's scope, or one tenant's stream is served another's data.
 	Key string
 
 	Replay int
 
 	ReplayBytes int
 
-	// Runs on its own goroutine. Lossy upstreams (buses) must attach in the Resolver and let Run
-	// drain the buffer, or frames published before Run's first receive are lost.
 	Run func(ctx context.Context, emit Emit)
 
-	// Called exactly once: when the source stops, or immediately if an equivalent source is already
-	// running. Otherwise each subscriber leaks an upstream subscription.
 	Close func()
 }
 
@@ -119,7 +112,6 @@ type Stream struct {
 	hub *Hub
 	sig chan struct{}
 
-	// Guarded by hub.mu.
 	topics  map[string]*source
 	queue   []Frame
 	dropped int
@@ -177,7 +169,6 @@ func (h *Hub) Get(id, owner string) (*Stream, error) {
 		return nil, ErrUnknownStream
 	}
 	if st.Owner != owner {
-		// Same answer as a missing stream so a caller cannot probe for someone else's stream.
 		return nil, ErrUnknownStream
 	}
 	return st, nil
@@ -242,7 +233,6 @@ func (st *Stream) Subscribe(ctx context.Context, topics []string) error {
 	return nil
 }
 
-// Caller holds h.mu.
 func (h *Hub) startSource(topic string, spec *Source) *source {
 	ctx, cancel := context.WithCancel(h.ctx)
 	s := &source{
@@ -281,7 +271,6 @@ func (h *Hub) startSource(topic string, spec *Source) *source {
 	return s
 }
 
-// Caller holds h.mu, so no live frame can interleave with the replay.
 func (st *Stream) replayLocked(s *source) {
 	if s.truncated {
 		st.pushLocked(Frame{Topic: s.topic, Type: TypeTruncated})
@@ -328,8 +317,6 @@ func (h *Hub) detachLocked(st *Stream, topic string) {
 	if len(s.subs) > 0 {
 		return
 	}
-	// A later subscriber restarts the source from scratch, so sources must be replayable (log tails
-	// re-read from the beginning).
 	delete(h.sources, s.key)
 	s.cancel()
 	s.buf, s.bufBytes = nil, 0
@@ -362,7 +349,6 @@ func (s *source) retainLocked(f Frame) {
 	if s.replay <= 0 {
 		return
 	}
-	// TypeEnd is rebuilt from s.ended at replay time; buffering it would send a late subscriber two.
 	if f.Type == TypeEnd {
 		return
 	}

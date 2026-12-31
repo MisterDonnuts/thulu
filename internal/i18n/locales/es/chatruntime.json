@@ -35,12 +35,20 @@
     "store_upsert": "no se pudo guardar el estado",
     "turn_failed": "falló el turno del chat: {detail}",
     "turn_in_flight": "chatruntime: ya hay un turno en curso en este chat",
+    "turn_cut": "la máquina cortó este turno: {detail}",
+    "turn_cut_running": "la máquina cortó este turno: {detail}. Comandos que estaban corriendo en ese momento: {commands}",
     "turn_script_exited": "chat-turn.sh terminó con {code}: {stderr}",
     "turn_stopped": "se frenó el turno del chat: pasó su tiempo límite o ya nadie lo espera",
     "turn_canceled": "frenaste el turno",
+    "turn_quiet": "el turno estuvo quieto demasiado tiempo",
+    "turn_idle": "el turno se cortó: el agente no mostró actividad durante {minutes} min. Lo que hizo queda en los pasos; mandá un mensaje para seguir",
+    "turn_too_long": "el turno se cortó a los {minutes} min, lo máximo que puede durar un turno. Lo que hizo queda en los pasos; mandá un mensaje para seguir",
     "live_not_running": "el agente del chat no está corriendo: la vista en vivo se abre cuando trabaja",
     "live_key_lost": "el daemon se reinició desde que arrancó el agente del chat: la vista en vivo vuelve con su próximo contenedor",
-    "live_unsupported": "esta instalación no tiene vista en vivo del navegador del chat ({reason})"
+    "live_unsupported": "esta instalación no tiene vista en vivo del navegador del chat ({reason})",
+    "no_assistant": "este workspace no tiene un asistente habilitado",
+    "no_recipient": "el asistente no tiene a quién escribirle: elegí en su configuración a quién reporta",
+    "no_reply": "el agente terminó su turno sin responder"
   },
   "log": {
     "async_turn": "[chat] turno asíncrono de {chat}",
@@ -91,7 +99,8 @@
     "transcript_write": "no se pudo escribir la transcripción del turno",
     "turn_parse_drain": "[chat] no se pudo vaciar el parser del turno",
     "turn_parse_feed": "[chat] no se pudo pasarle una línea al parser del turno",
-    "recap_failed": "no se pudieron leer los mensajes anteriores del chat {chat} para un turno sin sesión"
+    "recap_failed": "no se pudieron leer los mensajes anteriores del chat {chat} para un turno sin sesión",
+    "kube_quota_wait": "chat {chat}: el workspace no tiene lugar para su pod, espera hasta 3 minutos a que termine una corrida o un chat: {err}"
   },
   "messages": {
     "agent_error": "**Error del agente:** {error}",

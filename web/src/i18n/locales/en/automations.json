@@ -32,13 +32,10 @@
     "name_placeholder": "Name this automation",
     "name_aria": "Automation name"
   },
-  "columns": {
-    "started": "Started",
-    "trigger": "Trigger",
-    "status": "Status",
-    "agent_runs": "Agent runs",
-    "duration": "Duration",
-    "actions": "Actions"
+  "errors": {
+    "list": "Couldn't load the automations",
+    "runs": "Couldn't load the runs",
+    "run": "Couldn't load this run"
   },
   "trigger": {
     "schedule": "schedule",
@@ -116,8 +113,13 @@
     "locked": "Fix the YAML below to use the form again."
   },
   "runs": {
+    "status": "Status",
+    "step": "Step",
     "raw_output": "Full output (JSON)",
-    "started_ago": "{ago} ago",
+    "agent_runs": {
+      "one": "{count} agent run",
+      "other": "{count} agent runs"
+    },
     "no_steps": "No step ran.",
     "trigger_data": "Trigger data (trigger.payload)",
     "batched": {

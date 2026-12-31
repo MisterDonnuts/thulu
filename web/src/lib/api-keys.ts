@@ -1,6 +1,5 @@
-// The catalog mirrors internal/auth/permissions.go.
-
 import { locale, t } from "../i18n";
+import { fmtDateClock } from "./time";
 
 export interface PermissionChoice {
   value: string;
@@ -83,7 +82,6 @@ export function presetSelection(preset: string, values: string[]): string[] {
 
 const ROLES = ["viewer", "developer", "admin", "owner"];
 
-// UI hint only; the daemon enforces the role ceiling.
 export function roleWithin(want: string, caller: string | undefined): boolean {
   const c = ROLES.indexOf(caller ?? "");
   return c < 0 || ROLES.indexOf(want) <= c;
@@ -215,16 +213,12 @@ export function keyActions(state: KeyState): { rotate: boolean; revoke: boolean 
   return { rotate: state === "live", revoke: state === "live" || state === "grace" };
 }
 
-function expiryDateTime(at: string): string {
-  return new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
-}
-
 function expiryText(k: KeyRowFacts, now: Date): string {
   const state = keyState(k, now);
   if (state === "grace" && k.expires_at)
-    return t("lib.api_keys.labels.grace_until", { date: expiryDateTime(k.expires_at) });
+    return t("lib.api_keys.labels.grace_until", { date: fmtDateClock(k.expires_at) });
   if (state === "replaced" && k.expires_at)
-    return t("lib.api_keys.labels.replaced_on", { date: expiryDateTime(k.expires_at) });
+    return t("lib.api_keys.labels.replaced_on", { date: fmtDateClock(k.expires_at) });
   return keyExpiry(k.expires_at, now).text;
 }
 
@@ -253,10 +247,7 @@ export function rotatedLine(oldExpiresAt: string | undefined, now: Date = new Da
     return t("lib.api_keys.rotate.old_revoked");
   }
   return t("lib.api_keys.rotate.old_until", {
-    date: new Date(oldExpiresAt).toLocaleString(locale, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }),
+    date: fmtDateClock(oldExpiresAt),
   });
 }
 

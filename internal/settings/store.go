@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	dbpkg "github.com/MisterDonnuts/thulu/internal/db"
@@ -32,6 +31,8 @@ const (
 
 	ChatTurnTimeoutSecondsKey = "chat.turn_timeout_seconds"
 
+	ChatTurnMaxSecondsKey = "chat.turn_max_seconds"
+
 	AgentMemoryBytesKey = "agent.memory_bytes"
 
 	AgentPidsLimitKey = "agent.pids_limit"
@@ -44,8 +45,6 @@ const (
 
 	AgentReapOnExitKey = "agent.reap_on_exit"
 
-	// Empty means unset: readers must not fall back to the daemon's own host, which is unreachable from
-	// the cloud the application runs in.
 	IngestPublicURLKey = "ingest.public_url"
 
 	EnvMetricsIntervalSecondsKey = "envmetrics.interval_seconds"
@@ -100,6 +99,7 @@ var defaults = map[string]any{
 	ChatMaxKey:                        5,
 	ChatIdleEvictSecondsKey:           30 * 60,
 	ChatTurnTimeoutSecondsKey:         5 * 60,
+	ChatTurnMaxSecondsKey:             30 * 60,
 	AgentMemoryBytesKey:               DefaultAgentMemoryBytes,
 	AgentPidsLimitKey:                 1024,
 	AgentNanoCPUsKey:                  0,
@@ -120,7 +120,6 @@ var defaults = map[string]any{
 
 func DefaultValues() map[string]any { return maps.Clone(defaults) }
 
-// GET /settings serves the whole table, so an unknown key one admin writes is handed to every caller.
 func KnownKey(key string) bool {
 	if key == SandboxPrioritiesKey {
 		return true
@@ -139,7 +138,6 @@ type Store struct {
 	board func() []types.StageInfo
 }
 
-// Call once at boot, before SeedSandboxPriorities.
 func (s *Store) SetStageBoard(board func() []types.StageInfo) { s.board = board }
 
 func (s *Store) currentBoard() []types.StageInfo {
@@ -150,12 +148,7 @@ func (s *Store) currentBoard() []types.StageInfo {
 }
 
 func (s *Store) SeedSandboxPriorities(ctx context.Context) error {
-	if _, err := s.GetRaw(ctx, SandboxPrioritiesKey); err == nil {
-		return nil
-	} else if !errors.Is(err, ErrNotFound) {
-		return err
-	}
-	return s.PutJSON(ctx, SandboxPrioritiesKey, DerivePriorities(s.currentBoard()))
+	return s.seedJSON(ctx, s.db, SandboxPrioritiesKey, DerivePriorities(s.currentBoard()))
 }
 
 func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
@@ -205,7 +198,7 @@ func (s *Store) seedDefaults(ctx context.Context) error {
 		if _, ok := have[key]; ok {
 			continue
 		}
-		if err = s.PutJSON(ctx, key, val); err != nil {
+		if err = s.seedJSON(ctx, s.db, key, val); err != nil {
 			return apperr.Wrap(err, "settings.errors.seed_key", "key", key)
 		}
 	}
@@ -225,29 +218,7 @@ func (s *Store) GetRaw(ctx context.Context, key string) (string, error) {
 }
 
 func (s *Store) PutRaw(ctx context.Context, key, value string) error {
-	_, err := s.db.ExecContext(ctx, s.rb(
-		`INSERT INTO settings(key, value, updated_at) VALUES(?, ?, ?)
-		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`),
-		key, value, time.Now().UTC(),
-	)
-	return err
-}
-
-func (s *Store) PutRawMany(ctx context.Context, values map[string]string) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	now := time.Now().UTC()
-	q := s.rb(`INSERT INTO settings(key, value, updated_at) VALUES(?, ?, ?)
-		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`)
-	for key, value := range values {
-		if _, err := tx.ExecContext(ctx, q, key, value, now); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+	return s.writeValue(ctx, s.db, key, value)
 }
 
 func (s *Store) PutJSON(ctx context.Context, key string, dest any) error {
@@ -297,29 +268,6 @@ func (s *Store) SandboxPriorities(ctx context.Context) (SandboxPriorities, error
 		return nil, err
 	}
 	return p, nil
-}
-
-func (s *Store) AddStagePriorities(ctx context.Context, board []types.StageInfo) ([]string, error) {
-	prios, err := s.SandboxPriorities(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if prios == nil {
-		prios = SandboxPriorities{}
-	}
-	var added []string
-	for id, w := range DerivePriorities(board) {
-		if _, ok := prios[id]; ok {
-			continue
-		}
-		prios[id] = w
-		added = append(added, id)
-	}
-	if len(added) == 0 {
-		return nil, nil
-	}
-	sort.Strings(added)
-	return added, s.SetSandboxPriorities(ctx, prios)
 }
 
 func (s *Store) SetSandboxPriorities(ctx context.Context, p SandboxPriorities) error {
@@ -410,6 +358,10 @@ func (s *Store) ChatIdleEvictSeconds(ctx context.Context) (int, error) {
 
 func (s *Store) ChatTurnTimeoutSeconds(ctx context.Context) (int, error) {
 	return s.getInt(ctx, ChatTurnTimeoutSecondsKey, 5*60)
+}
+
+func (s *Store) ChatTurnMaxSeconds(ctx context.Context) (int, error) {
+	return s.getInt(ctx, ChatTurnMaxSecondsKey, 30*60)
 }
 
 func (s *Store) AgentResourceCaps(ctx context.Context) types.ResourceCaps {

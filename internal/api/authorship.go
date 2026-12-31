@@ -7,9 +7,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Authorship comes from the credential (auth.Author), never from a request body, form field or
-// query parameter.
-
 func requireAuthor(w http.ResponseWriter, r *http.Request) (auth.Author, bool) {
 	a, err := auth.AuthorFromRequest(r)
 	if err != nil {
@@ -27,8 +24,6 @@ func authorLabel(r *http.Request) string {
 	return a.Label()
 }
 
-// Source decides whether a comment launches the agents it mentions, so it must come from the
-// credential, never the request.
 func commentSource(a auth.Author) task.Source {
 	switch {
 	case a.IsAuditor():

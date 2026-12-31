@@ -15,7 +15,6 @@ import (
 
 const InstallLabel = "octopus.install"
 
-// Not a setting: settings travel in export bundles, and an import would copy the old install's id.
 const installIDFile = "install-id"
 
 var (
@@ -68,7 +67,6 @@ func StampInstall(labels map[string]string) {
 	}
 }
 
-// A container with no label is ours: it predates the label, or this process never learned its id.
 func ForeignInstall(labels map[string]string) bool {
 	id := InstallID()
 	other := labels[InstallLabel]

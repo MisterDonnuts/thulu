@@ -1,0 +1,29 @@
+---
+import { MASCOT_BODY, MASCOT_IRIS, MASCOT_LID, MASCOT_VIEW, mascotClasses } from "../lib/ui/mascot";
+
+interface Props {
+  label?: string;
+  shut?: boolean;
+  class?: string;
+  [key: string]: unknown;
+}
+const { label, shut, class: cls, ...rest } = Astro.props;
+const Tag = label ? "button" : Fragment;
+const own = label ? { type: "button", class: "mascot-btn", "aria-label": label, title: label } : {};
+---
+
+<Tag {...own} {...rest}
+  ><svg
+    class={mascotClasses(cls)}
+    viewBox={MASCOT_VIEW}
+    aria-hidden="true"
+    data-shut={shut ? "" : undefined}
+    ><path class="mascot-body" fill-rule="evenodd" d={MASCOT_BODY}></path><g class="mascot-eye"
+      ><path class="mascot-iris" d={MASCOT_IRIS}></path><circle
+        class="mascot-pupil"
+        cx="256"
+        cy="225.6"
+        r="16.2"></circle></g
+    ><path class="mascot-lid" d={MASCOT_LID}></path></svg
+  >{label && <span class="mascot-helper" hidden />}</Tag
+>

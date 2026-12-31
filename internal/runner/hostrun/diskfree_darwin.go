@@ -6,7 +6,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// hostDisk reads statfs(2) of the path: the blocks an unprivileged process may still write.
 type hostDisk struct{}
 
 func (hostDisk) FreeMB(path string) (int64, error) {

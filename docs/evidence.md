@@ -81,6 +81,21 @@ or link it to a project environment that has not run yet
 (`POST /evidence/environments/{id}/link`): the row keeps its id, runs and
 logins and becomes that project environment's.
 
+### Test accounts
+
+A test account belongs to the workspace and is linked to the environments where
+it can sign in, so one login serves staging and the Sandbox without being typed
+twice. It has a name, a prefix and up to 10 fields (`EMAIL`, `PASSWORD`, …). The
+values are sealed and write-only: the API returns the field names. A run on a
+linked environment gets each field as `<PREFIX>_<FIELD>`. A batch reads them
+with the logins stored on the environment itself.
+
+They are created from Tests → Environments and accounts, from Credentials or
+while preparing a new case. Changing an account's fields or links, or deleting
+it, takes the test-login permission of every environment it reaches, before and
+after the change; a rename does not. Each change is in the audit log
+(`test_account.created`, `test_account.updated`, `test_account.deleted`).
+
 ### Sandbox
 
 The Sandbox runs a project's cases against a copy of the app that Thulu
@@ -304,12 +319,18 @@ per-environment rules of Permissions.
 | `/evidence/cases/{case}/take` | DELETE | developer | back to draft |
 | `/evidence/cases/from-task` | POST | developer | `{task_id, case, project_id?, force?}`: copies a task case, and the take of its latest run when it has one; `project_id` must be one of the task's (400 `project_not_of_task`), default its first. 409 `case_from_task_exists` when the test case already has a library case; 409 `case_duplicate` (with `key` and `similarity`) when a library case of the project has the same steps, unless `force`. Resolves the test case's pending candidate |
 | `/evidence/cases/{case}/record` | POST | developer | `{environment_id, agent_type?}` → `{recording, chat_id}`: opens a chat with an agent that records the take (see Recording); refuses a Sandbox (409 `sandbox_no_record`) and an environment the case does not run on (409 `case_not_on_env`) |
-| `/evidence/recording-agents` | GET | developer | `{agents, auto}`: the agents that can record (chat stage), each with `browser`, `ready` (model credential), `prompt_ready` (chat prompt) and `reason`; `auto` is the one picked when none is given |
+| `/evidence/executors` | GET | developer | `?agent=<name>` → `{credentials, decision}`: who could click for that tester. Each credential of the workspace with `engine`, `kind`, `ready`, `reason` when it cannot, `via`, `models`, `suggested_model` and `lists_models`; each decision model with `ready` |
+| `/evidence/executors/models` | GET | developer | `?profile=<id>` → `{models}`: what the credential's provider lists; empty when it cannot be asked |
+| `/evidence/recordings/{id}/executor` | PUT | developer | an executor: changes who clicks in an open recording, from the next click on. 412 with the reason when it cannot |
+| `/evidence/recordings/{id}/decisions` | GET | viewer | every question the executor answered, with its answer and time |
+| `/evidence/recording-agents` | GET | developer | `{agents, auto}`: the agents marked as Tester, or every agent that can record (chat stage) when none is marked, each with `browser`, `ready` (model credential), `prompt_ready` (chat prompt) and `reason`; `auto` is the one picked when none is given |
 | `/evidence/environments` | GET | viewer | `?project_id=<id>\|none` (`none`: standalone only; empty: all) → `{environments}`, every kind, grouped by project with the Sandbox last and standalone rows at the end; secret names, never values; each with `can`, `deploy` and `sandbox` where they apply, and `last_batch` |
 | `/evidence/environments` | POST | developer | with `project_id`: `{project_id, name, display_name?, base_url, is_production?, allowed_hosts?}` creates the project environment and its row; without: `{name, base_url, is_production?, allowed_hosts?}` creates a standalone one. `is_production: true` needs admin. Schedule fields: 400 `schedule_in_collections` |
 | `/evidence/environments/{id}` | PATCH | developer | project: `display_name`, `base_url` (written to the project environment), `allowed_hosts`. standalone: `name`, `base_url`, `allowed_hosts`, `is_production` (admin). sandbox: `allowed_hosts`. Schedule fields: 400 `schedule_in_collections`; any other field: 400 `field_not_editable`. Production: admin |
 | `/evidence/environments/{id}` | DELETE | admin | standalone only; refuses while a batch is queued or running there |
 | `/evidence/environments/{id}/secrets` | PUT | developer | `{name: value\|null}`: set or remove (null) values; names `^[A-Z][A-Z0-9_]{0,40}$`, at most 20; production needs admin |
+| `/evidence/accounts` | GET, POST | viewer, developer | the workspace's test accounts with their field names and environments, never values; create `{name, prefix?, fields: {NAME: value}, environment_ids}` |
+| `/evidence/accounts/{id}` | PATCH, DELETE | developer | `fields` sets the values sent and removes the ones sent as null; `environment_ids` replaces the links, and leaving it out keeps them |
 | `/evidence/environments/{id}/link` | POST | admin | `{project_environment_id}`: a standalone row becomes that project environment's (keeps its id, runs and logins); the project environment's own row is deleted; 409 `link_target_has_runs` when that row has batches |
 | `/evidence/runs` | POST | developer | `{environment_id, case_ids?, project_id?, include_unassigned?, tag?, branch?, safe_only?}`: queue a batch of the recorded cases that match and run on the environment (all of them when nothing narrows it; with `safe_only`, only the cases marked `safe_for_prod`) → the batch with its runs. Explicit `case_ids` that do not run there: 409 `case_not_on_env` naming them. `branch` only on a Sandbox (default: the project's default branch; elsewhere 400). A Sandbox that is not available: 412 with the reason. No URL: 412 `env_no_url`. Nothing matches: 412 `nothing_to_run`; with `safe_only`, when every match lacks the mark: 412 `only_unsafe` naming them. A `safe_only` batch answers `skipped_unsafe`, the keys it left out |
 | `/evidence/environments/{id}/run` | POST | developer | the CI hook: same as above with this environment; `trigger = api`; on a Sandbox it accepts `branch`. An agent run reaches it only when its octopus-api grant names `evidence_batch_run` (otherwise 403 `run_evidence_scope`); its batch gets `trigger = agent`, `task_id` and `trigger_ref` = the run's task, is forced to `safe_only` when the environment is production (`is_production`, or the project's `release_environment` by name, display name or slug), and takes `branch` only on the Sandbox of a project its task works on (403 `run_branch_scope`) |
@@ -335,7 +356,7 @@ without a project. A route marked "person" refuses an API key with 403
 | `/evidence/features/{id}` | PATCH, DELETE | developer | rename, reorder, `critical`, `status: active` (accepting a proposed feature and `critical` are person-only); delete leaves its cases without a feature |
 | `/evidence/projects/{project}/collections` | GET, POST | viewer, developer | list (seeds the default collections the first time, `?tz=` for the nightly one); create `{name, mode?, trigger?, schedule? \| schedule_preset?, schedule_tz?, environment_ids?, case_ids?, on_fail?}` |
 | `/evidence/collections/{id}` | GET, PATCH, DELETE | viewer, developer, developer (person) | read with cases; PATCH needs `version` (409 `collection_changed` when stale) and takes any create field; delete keeps the cases |
-| `/evidence/collections/{id}/run` | POST | developer | `{environment_ids?}` → one batch per environment ("Correr ahora"); production environments run only the cases marked safe; 412 when there is nowhere to run |
+| `/evidence/collections/{id}/run` | POST | developer | `{environment_ids?}` → one batch per environment ("Run now"); production environments run only the cases marked safe; 412 when there is nowhere to run |
 | `/evidence/collections/membership` | POST | developer | `{case_ids, add, remove}` → what was added and removed, the cases each production collection will skip, the updated collections and an `undo` body |
 | `/evidence/cases/{case}/page` | GET | viewer | `?environment_id=&run_id=`: everything the case page shows: results by environment, the selected run with its step view and grouped findings, history, origin, collections and the band |
 | `/evidence/projects/{project}/candidates` | GET | viewer | `?state=&since=`: candidates grouped by task, newest merge first, with counts |
@@ -343,7 +364,8 @@ without a project. A route marked "person" refuses an API key with 403
 | `/evidence/candidates/{id}/decide` | POST | developer (person) | `{action, feature_id?, new_feature_name?, collection_ids?, prod_safe?, title?}`; actions `approve`, `add_new`, `merge`, `approve_merged`, `separate`, `discard` |
 | `/evidence/candidates/decide` | POST | developer (person) | `{ids, action}` (`approve` or `discard`): each candidate gets the action its suggestion maps to; answers per-id results and a summary |
 | `/evidence/candidates/undo` | POST | developer (person) | `{ids}`: undo decisions within 24 hours, unless the case was run or recorded since (409) |
-| `/evidence/tasks/{id}/library` | GET | viewer | for each of the task's test cases, its library case and pending candidate |
+| `/evidence/tasks/{id}/library` | GET | viewer | for each of the task's test cases, its library case (from a candidate, or the one it reuses, with `reuse`) and pending candidate |
+| `/evidence/tasks/{id}/library/search` | GET | viewer | library cases of the task's projects ranked by `q` (title words count double), filtered by `feature` (id or name) and `url` (a path their take visits); `limit` 1–50, default 10 |
 
 Errors on batches and runs come in the request's language. When a batch or
 run failed for a reason on the runner's side, it carries `error_cause`:
@@ -400,7 +422,16 @@ Recording routes (the recording chat's key only):
 |---|---|---|
 | `/evidence/recording` | GET | the open recording of the caller's chat: `recording`, `case` (key, title, description, steps, expected, has_take), `environment` (id, name, display_name, kind, project_name, is_production, base_url, allowed_hosts, secret names) |
 | `/evidence/recording/secrets/{name}` | GET | one test login value, for thulu-browser's `browser_type(secret=…)` |
+| `/evidence/recording/decide` | POST | the old name of `/executor/decide`, kept for recording chats |
 | `/evidence/recording/take` | PUT | `{take}`: save it as the case's take (`take_source = agent`), close the recording, queue a `recording` batch on its environment → `{case, batch, environment}` |
+
+Executor routes (the run key of a recording chat or of a tester's run, `internal/api/executor_run.go`):
+
+| Route | Verb | Does |
+|---|---|---|
+| `/executor/decide` | POST | one step's questions, answered by the run's executor: the recording's, else the tester's own. Adds `clicks` (who answered) and `images` (when it wants a picture) |
+| `/executor/context` | GET | `{run, kind, clicks, images, recording}`: who clicks for the run and the name thulu-browser keeps a goal's rounds under |
+| `/tasks/{id}/executor-decisions` | GET | what testers asked their executors on the task, step by step (`?full=1` adds the newest requests and answers) |
 
 ## Running a batch
 
@@ -483,7 +514,7 @@ collection will skip.
 
 Triggers:
 
-- `manual`: only "Correr ahora" (`POST /evidence/collections/{id}/run`).
+- `manual`: only "Run now" (`POST /evidence/collections/{id}/run`).
 - `schedule`: a 5-field cron or a preset (`daily`, `weekdays`, `mondays` at
   `HH:MM`) in `schedule_tz`. The minute tick fires it once per due slot on
   each of its environments; a daemon that was down fires once, not once per
@@ -523,6 +554,13 @@ classifies each test case from its runs:
   into a staging case (`C-<n>`);
 - `pass` without a take, `blocked` or only waived: suggestion `blocked`.
 
+A test case with `reuse: library` gets no candidate. One with `reuse: extend`
+suggests `merge` into its library case (reason `extends_library`). The take of
+a run that checked several cases is cut per case: the steps up to that case's
+last `verify` (and the shots after it), without the other cases' verifies. The
+case's `preconditions` go into the staging case's description as a
+`Preconditions:` line.
+
 Duplicates are found by step signature (each step's kind and target, URLs as
 paths, case and spacing ignored) with a similarity of 0.85 or more: the same
 steps as a library case suggest `merge` into it; two candidates of one task
@@ -542,6 +580,91 @@ checks of a pair into one case and `separate` saves both; `discard` drops it.
 A decision can be undone for 24 hours, unless the case was run or recorded
 since. A pending candidate expires after 30 days and its staging case and
 files are deleted.
+
+## Shared flows
+
+A flow is a run of steps several library cases share (log in, add to cart),
+stored once per project in `evidence_flows` with every version in
+`evidence_flow_versions`. A take calls one with
+`{"kind": "use", "flow": "login", "params": {"email": "..."}}`; the batch
+runner and a recording get the project's active flows (`library` in
+`POST /evidence/jobs/{batch}/next` and in `GET /evidence/recording`) and
+compile the take against them, so an edit to a flow reaches every case that
+calls it on its next run.
+
+- Every edit (`PATCH /evidence/flows/{id}`) saves a new version; the name never
+  changes, because takes call the flow by it. `GET /evidence/flows/{id}/versions`
+  lists them, newest first. `used_by` lists the library cases that call it.
+- A flow can say the page it needs (`start_path`, a template such as
+  `/products/:id`: a segment written `:name`, `{name}` or `*` is any one
+  segment). The runner checks the page before playing the flow; on another
+  page the run stops with a failure of kind `precondition` and the outcome
+  `not_run` with cause `not_applicable`: the case says nothing about this
+  environment or account, and it does not count as a failure.
+- Thulu proposes flows by rule, with no model: a run of at least two signed
+  steps (the same signature as duplicates use) that two or more library cases
+  share, in order, that no other flow already covers. The longest and most
+  shared go first, up to 10. Fill values that differ between the cases become
+  parameters, named after the field. The name comes from the first page and
+  the last click (`login-sign-in`), with `-2` on a clash. Proposals are
+  recomputed after a candidate enters the library and on
+  `POST /evidence/projects/{project}/flows/induce`; a discarded proposal is not
+  proposed again.
+- A proposal reaches every case of the project once shared, so only a person
+  decides (`POST /evidence/flows/{id}/decide` with `approve`), and the review
+  shows how many cases repeat it (`seen_in`).
+
+Inside a take, thulu-browser's `evidence_flows` lists the flows that apply on
+the current page and `evidence_use_flow` plays one and keeps a single `use`
+step. A tester's brief lists the project's flows. Tests → Flows shows the
+proposals and the shared flows, with the cases that call each one and its
+versions.
+
+`evidence_replay` plays a library case into the take in progress, step by
+step, and stops at the first step or check that fails (or, with `until`, once
+the page matches a path template). On a failure it answers the page as it is
+now and the steps left: a tester working a `reuse: extend` case does only the
+failed step the way the app has it now and resumes with `from`, at most three
+times per case and take. A `reuse: new` case starts where a library case
+already gets (the map's `map_screen` names the cases and accounts that reach a
+page) with `until`, so only the new part is explored. `as_case` credits the
+case's checks to the task's test case when the take is published.
+
+## Project map
+
+Each replay reports the pages it went through (`pages` in the run result):
+the URL, the title and a fingerprint of the page's structure (visible
+headings, landmarks, controls and `data-testid`s, never their text), recorded
+only when the URL or the fingerprint changes, with the step that led there.
+The daemon folds them into one map per project:
+
+- `evidence_screens`: one row per page template (`/orders/:id`, the same
+  rule as flows' `start_path`) and fingerprint. Two fingerprints on one path
+  are two variants of that page: an admin and a buyer, a tenant with a
+  feature on, a new version.
+- `evidence_screen_sightings`: where each variant was seen, one row per
+  environment, test account and case, keeping the newest run's version
+  (`branch@commit`) and date. The account comes from the take's secrets,
+  including those of the flows it calls.
+- `evidence_screen_moves`: the step that took a replay from one screen to
+  another, with how many times it did.
+
+Readings take a context, an environment and optionally an account. Each page
+then says `verified` or `not_verified` there: a page seen only in another
+environment or with another account may look or behave otherwise, and an
+agent should not assume it.
+
+| Route (also under `/evidence/tasks/{id}/map`, for the task's first project) | Answer |
+|---|---|
+| `GET /evidence/projects/{project}/map?environment=&account=` | pages with variants, cases, environments and `here`; `places` lists the environments and accounts seen |
+| `GET .../map/screen?path=` | one page (any URL, read as its template): variants, sightings, moves in and out, cases, flows that start on it |
+| `GET .../map/route?from=&to=` | the shortest recorded chain of steps between two pages, or `found: false` |
+| `GET .../map/coverage?environment=&account=` | pages not verified in the context, not seen in 30 days, or reached by one case only |
+
+A map that fails to record does not fail the run: the result is stored first
+and the error goes to the log. octopus-api exposes the four readings as
+`map_overview`, `map_screen`, `map_route` and `map_coverage`; Tests → Map
+shows them with environment and account filters and a route finder.
 
 ## Recording
 
@@ -565,6 +688,15 @@ Recording works on `project` and `standalone` environments with a URL that
 the case runs on. The values behind `secret` are test accounts: the recording
 run's key can read them, so the UI asks for test credentials only.
 
+A task run reads, by the same route, the test accounts linked to its
+project's Sandbox, and the brief lists them by name under "Test accounts on
+the Sandbox": the run tests its own branch there, and linking an account to
+the Sandbox is the person's decision. An account linked only to staging or
+production still needs "Access given" in that task. thulu-browser refuses
+text typed into a password field unless it comes by `secret`, or with
+`made_up: true` for an invented value such as a wrong-password case, so a
+password does not land in a take as text.
+
 ## Web
 
 `/tests/` is built for people who do not read code:
@@ -574,9 +706,10 @@ run's key can read them, so the UI asks for test credentials only.
   count, library size and what needs attention (a failing case, candidates to
   review, flaky cases, tasks closed untested). "No project" holds the cases
   and collections that belong to none.
-- Each project (`/tests/?project=<p>`) has six tabs: **Summary**, **Library**,
-  **Collections**, **To review**, **Runs**, and **Environments and accounts**
-  (`&tab=summary|library|collections|review|runs|envs`).
+- Each project (`/tests/?project=<p>`) has eight tabs: **Summary**, **Library**,
+  **Collections**, **To review**, **Flows**, **Map**, **Runs**, and
+  **Environments and accounts**
+  (`&tab=summary|library|collections|review|flows|map|runs|envs`).
 - **Summary**: the 30-day pass rate of the project's library runs, breakages
   stopped before merge against those that reached an environment, critical
   features with cases, the runs of each collection on each environment, what
@@ -595,8 +728,10 @@ run's key can read them, so the UI asks for test credentials only.
   duplicate and the decision (see Candidates). A decision can be undone from
   the toast.
 - **Runs**: the batches, filtered by environment, collection or task branch.
+- **Flows**: the proposed and shared flows (see Shared flows).
+- **Map**: the project's pages (see Project map).
 - **Environments and accounts**: the same environments as the project page,
-  with allowed hosts and test logins (write-only). Schedules live in
+  with allowed hosts, and the test accounts linked to them (see Test accounts). Schedules live in
   collections. Controls the caller cannot use are disabled with the reason
   from `can`.
 
@@ -605,41 +740,71 @@ with a link to edit it in Tests
 (`/tests/?project=<p>&tab=envs&env=<id>`), and a display name field. Old
 `/evidence/?tab=…` and `/qa/` links land on the matching tab.
 
-## Nuevo caso and the live view
+## New case and the live view
 
-Pruebas → Biblioteca → "Nuevo caso" (`/tests/?project=<p>#new`) builds a library case with an agent
-while the person watches. The pre-screen asks what to check (up to 4000 characters), the
-environment (sandboxes are left out; a production one shows a warning) and a test account. An
+Tests → Library → "New case" (`/tests/?project=<p>#new`) builds a library case with an agent
+while the person watches. The pre-screen asks what to check (up to 4000 characters), who records
+it, the environment (sandboxes are left out; a production one shows a warning) and a test account. An
 account is a set of the environment's secret names: the project's account requests enabled on that
 environment, then the remaining secrets grouped by the prefix before the last `_` (`QA_EMAIL` +
 `QA_PASSWORD` → `QA`). Links from a task test case add `from_task` + `from_tc` and prefill the text;
 a link under a feature adds `feature`.
 
-"Empezar" calls `POST /evidence/recordings`. The daemon creates a draft case (`state=draft`, key
-`D-<8 hex>`), a personal chat with the recording agent that `recording-agents` picks, a recording row
+"Start the test" calls `POST /evidence/recordings`. The daemon creates a draft case (`state=draft`, key
+`D-<8 hex>`), a personal chat with the tester, a recording row
 with `mode=new`, and posts the brief (`meta.brief=evidence_new_case`). The view moves to
-`#new:<recording>`, which survives leaving: "Casos sin terminar" on the pre-screen lists the
+`#new:<recording>`, which survives leaving: the pre-screen offers "Go on with …" for the
 caller's open ones (`GET /evidence/recordings?project_id=<p>&status=open`).
 
-The screen has three panels. The chat uses the plain variant of the chat component (no tool lines,
-no author line) and sends a message typed during a turn as `steer`. The browser panel reads
+A recording has two actors. The tester is an agent marked as Tester in `/agents/`: it plans the
+checks, looks at the result and settles doubts. The executor answers each click and is one of three:
+the tester itself, a model of any connected engine, or a decision model. How a model is reached is in
+[engines.md](engines.md#as-a-recordings-executor). The first recording of a project starts with the
+executor the tester has in its settings; after that the last pair used comes first, per person and
+project (preference `tests.crew`). The person can change the executor during the recording.
+
+The screen is the browser, one mark per step under it and one bar. The bar says what is happening,
+takes a message for the tester (sent as `steer` during a turn) and turns into the question when the
+executor is not sure: the candidates are numbered on the page and either the person or the tester
+picks, whoever answers first (`POST /chats/{id}/browser/answer`). "Pause and point at something on the page" names the control under
+the pointer (`POST /chats/{id}/browser/point`) and puts it in the message,
+with the card or row it is in when several share the name. Pointing pauses the recording first; the
+message, or letting go without writing, makes it go on. The message goes to the tester, never straight
+to the executor, which only knows the goals the tester passes it; only the answer to an executor's own
+doubt reaches it directly. "Pause" cancels the turn
+and, before that, tells the browser to stop (`/live/hold`): no click starts after it, though the agent
+takes a few seconds to end. The script and the whole
+conversation open in a side panel. The browser reads
 `GET /chats/{id}/browser/live`, a server-sent stream the daemon relays from thulu-browser's
 `/live` with the chat's own run key: JPEG frames, `nav`, `activity` (with the target box outside a
 take), and the take's `step_start`, `step`, `check` and `step_dropped`. On Kubernetes per-run
 runtimes the daemon reaches the pod's thulu-browser through the exec agent's `GET /browser/live`;
 per-run Docker runtimes have no browser to show (`unavailable` with `per_run_docker`). Every
-refusal arrives as one `unavailable` event with a code and a message. The case panel rebuilds the
+refusal arrives as one `unavailable` event with a code and a message. The script rebuilds the
 take from those events and, once the case has a saved take, reads the case page instead.
 
 The agent saves with `evidence_save_case(take_id, feature, wait)`. `PUT /evidence/recording/take`
 on a `mode=new` recording keeps it open, renames the draft from the take, stores the proposed
 feature name and the replay's batch id, and queues the replay without the agent. The view polls
-`GET /evidence/recordings/{id}` every 3 s while that replay runs. When it passed and started after
+`GET /evidence/recordings/{id}` every 3 s while that replay runs, and follows it on
+`GET /evidence/batches/{id}/live`: frames, `nav`, `film`, `film_step` (with `at`, the take step),
+`film_result` (`at`, `ok`, and every result so far for a viewer who arrives late) and
+`film_waiting` (a step still waiting after 4 s). The script lines carry their `take_steps`, so each
+one turns green or red as its step ends. A replay stops at the first action that fails (a click, a
+fill, a wait): what follows would only wait for a page that is not there; a failed check goes on.
+After each action the replay waits for the page's own requests to end, at most 8 s. A request
+open over 3 s (a poll held open, a call that hangs) stops counting, and so does every later one to
+the same address in that run, with one note per address; audio and video that keep streaming never
+count. Readiness for the next action is Playwright's: its target visible, still, on top and enabled.
+When that target cannot take a click and the click before it changed no page and sent no POST,
+PUT, PATCH or DELETE (a player's open button pressed while the audio still loads), that click is
+made once more, with a note. While recording, a step that takes the page to a host outside the environment's `allowed_hosts`
+tells the agent, once per host, that the replay will stop there. When it passed and started after
 the last take (`can_save.code=ok`), the save section proposes a feature, whether the case also runs
 on production (`evidence.ProdSafe` over the HTTP writes the replay sent) and the collections that
 take it. `POST /evidence/recordings/{id}/save` is for a signed-in person: it moves the draft to the
 library (the `EV-n` key comes with it), sets the feature and `safe_for_prod`, adds it to the picked
 collections (a failure there comes back in `warnings`), closes the recording and resolves a
-"Sin grabación" candidate of the same task test case. "Cerrar" on a case with something filmed asks
+"No recording" candidate of the same task test case. "Close" on a case with something filmed asks
 whether to discard it: `DELETE /evidence/recordings/{id}` cancels the turn and deletes the draft and
 its chat.

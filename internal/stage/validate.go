@@ -21,7 +21,6 @@ var reservedIDs = map[types.Stage]string{
 	"queued":           "stage.errors.id_reserved_pseudo",
 }
 
-// The value is injected into styles by the frontend; it must never carry anything but a hex color.
 var colorRe = regexp.MustCompile(`^#[0-9a-fA-F]{3,8}$`)
 
 func ValidateBoard(board []types.StageInfo) error {
@@ -120,7 +119,6 @@ func validateFlags(st types.StageInfo) error {
 	return validateSkipUnless(st)
 }
 
-// Same shape agentstore enforces on names; repeated here because stage may not import it.
 var agentNameRe = regexp.MustCompile(`^[a-z0-9_][a-z0-9_-]{0,63}$`)
 
 func ValidAgentName(s string) bool { return agentNameRe.MatchString(s) }

@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// The daemon writes the queue lines (internal/task.steerPayload). Closing stdin seals the queue, so
-// later appends fail and the daemon resumes the stage instead.
 
 "use strict";
 
@@ -47,8 +45,6 @@ function readStdin() {
 const userMessage = (text) =>
   JSON.stringify({ type: "user", message: { role: "user", content: text } }) + "\n";
 
-// The CLI does not replay injected user messages on its stream; echo them for the live view.
-// engine_session_guard skips lines with octopus_injected.
 const echoLine = (text, author) =>
   JSON.stringify({
     type: "user",
@@ -66,8 +62,6 @@ const interruptLine = (id) =>
 
 const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-// Same lock dir as steerAppendScript in internal/api/dockerlauncher.go. A stale lock is ignored so
-// the run can end.
 function withQueueLock(queue, fn) {
   const lock = path.join(path.dirname(queue), "lock");
   const deadline = Date.now() + 5000;
@@ -89,7 +83,6 @@ function withQueueLock(queue, fn) {
       try {
         fs.rmdirSync(lock);
       } catch {
-        /* already gone */
       }
     }
   }
@@ -102,19 +95,15 @@ function sealQueue(queue) {
     try {
       fs.writeFileSync(closedMarker(queue), "");
     } catch {
-      /* no queue dir: nothing could append either */
     }
   });
 }
 
-// A fallback run in the same container starts a second driver; the first one's seal must not lock
-// the daemon out.
 function unsealQueue(queue) {
   withQueueLock(queue, () => {
     try {
       fs.unlinkSync(closedMarker(queue));
     } catch {
-      /* was not sealed */
     }
   });
 }
@@ -150,14 +139,12 @@ async function main() {
   const closeStdin = () => {
     if (!stdinOpen) return;
     sealQueue(opts.queue);
-    // Appends that landed before the seal belong to this session: stay open until they are answered.
     drainQueue();
     if (inFlight > 0) return;
     stdinOpen = false;
     try {
       child.stdin.end();
     } catch {
-      /* the child is already gone */
     }
   };
 
@@ -168,8 +155,6 @@ async function main() {
     }
   };
 
-  // claude does not exit while a background shell it started is alive, whatever
-  // CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS says; engine-pipe kills what the stop leaves behind.
   let stoppedBy = "";
   let lastResultError = false;
   const stopClaude = (reason) => {
@@ -182,7 +167,6 @@ async function main() {
     try {
       child.kill("SIGTERM");
     } catch {
-      /* the child is already gone */
     }
   };
 
@@ -192,9 +176,6 @@ async function main() {
     spent = setTimeout(() => stopClaude("max_turns"), opts.graceMs + opts.spentMs);
   };
 
-  // While a subagent (or anything that is not a shell) is listed in background_tasks_changed, the run
-  // is left alone; with only shells left, a run that writes nothing for idleMs is stopped. keep_alive
-  // lines do not count as output.
   let pendingBg = [];
   let turnEnded = false;
   let idle = null;
@@ -232,8 +213,6 @@ async function main() {
       } catch {
         continue;
       }
-      // A message that lands mid-turn is folded into that turn, so one result can answer several:
-      // queued_turn_count says how many turns the CLI still owes.
       if (ev.type === "system" && ev.subtype === "background_tasks_changed") {
         pendingBg = Array.isArray(ev.tasks) ? ev.tasks.map((t) => (t && t.task_type) || "") : [];
       }
@@ -306,7 +285,6 @@ async function main() {
       try {
         text = fs.readFileSync(opts.echoFile, "utf8").trim();
       } catch {
-        /* nothing to echo */
       }
       if (text) process.stdout.write(echoLine(text));
     } else if (opts.echoInitial) process.stdout.write(echoLine(prompt.trim()));

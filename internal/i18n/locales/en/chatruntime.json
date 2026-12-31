@@ -35,12 +35,20 @@
     "store_upsert": "store upsert",
     "turn_failed": "chat turn failed: {detail}",
     "turn_in_flight": "chatruntime: a turn is already running for this chat",
+    "turn_cut": "the machine stopped this turn: {detail}",
+    "turn_cut_running": "the machine stopped this turn: {detail}. Commands running at that moment: {commands}",
     "turn_script_exited": "chat-turn.sh exited {code}: {stderr}",
     "turn_stopped": "the chat turn was stopped: it ran past its time limit or nobody waits for it any more",
     "turn_canceled": "you stopped the turn",
+    "turn_quiet": "the turn showed no activity for too long",
+    "turn_idle": "the turn stopped: the agent showed no activity for {minutes} min. What it did stays in the steps; send a message to continue",
+    "turn_too_long": "the turn stopped after {minutes} min, the most one turn can run. What it did stays in the steps; send a message to continue",
     "live_not_running": "the chat's agent is not running: the live view opens when it works",
     "live_key_lost": "the daemon restarted since the chat's agent started: the live view comes back with its next container",
-    "live_unsupported": "this install has no live view of the chat's browser ({reason})"
+    "live_unsupported": "this install has no live view of the chat's browser ({reason})",
+    "no_assistant": "this workspace has no enabled assistant",
+    "no_recipient": "the assistant has nobody to write to: pick the person it reports to in its settings",
+    "no_reply": "the agent ended its turn without an answer"
   },
   "log": {
     "async_turn": "[chat] async turn for {chat}",
@@ -91,7 +99,8 @@
     "transcript_write": "could not write the turn transcript",
     "turn_parse_drain": "[chat] drain the turn's parser",
     "turn_parse_feed": "[chat] feed the turn's parser",
-    "recap_failed": "could not read the earlier messages of chat {chat} for a turn without a session"
+    "recap_failed": "could not read the earlier messages of chat {chat} for a turn without a session",
+    "kube_quota_wait": "chat {chat}: the workspace has no room for its pod, waiting up to 3 minutes for a run or a chat to end: {err}"
   },
   "messages": {
     "agent_error": "**Agent error:** {error}",

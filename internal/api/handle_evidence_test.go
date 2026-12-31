@@ -296,14 +296,14 @@ func TestEvidenceRecordingRoutes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	at := srv.evidenceAugment(t.Context(), "chat-rec2", &typesAgentForTest)
+	at := srv.testerView(t.Context(), "chat-rec2", &typesAgentForTest)
 	if at == &typesAgentForTest || at.DefaultMCP("chat") != "octopus-api,thulu-browser" {
 		t.Fatalf("augment: %q", at.DefaultMCP("chat"))
 	}
 	if typesAgentForTest.DefaultMCP("chat") != "octopus-api" {
 		t.Fatal("augment changed the catalog's agent")
 	}
-	if srv.evidenceAugment(t.Context(), "chat-idle", &typesAgentForTest) != &typesAgentForTest {
+	if srv.testerView(t.Context(), "chat-idle", &typesAgentForTest) != &typesAgentForTest {
 		t.Fatal("a chat without a recording was augmented")
 	}
 }

@@ -49,8 +49,6 @@ func (s *Store) SetSessionLabels(ctx context.Context, id, engineName, projectID 
 	); err != nil {
 		return err
 	}
-	// Stamp workspace_id too: otherwise the session shows in /usage/by-project but stays invisible
-	// to the tenant that owns the project.
 	if projectID == "" || s.workspaceOf == nil {
 		return nil
 	}
@@ -234,8 +232,6 @@ func (s *Store) adoptOne(ctx context.Context, logsDir, name string, known map[st
 	return true
 }
 
-// Coupled to the log name RecordRun writes: run ids never contain '_', so the last '_'-segment is
-// the id.
 func containerIDFromLogName(name string) string {
 	base := strings.TrimSuffix(name, ".log")
 	parts := strings.Split(base, "_")

@@ -15,10 +15,12 @@ import {
   type RecordingAgents,
 } from "../../evidence-view";
 import { listEnvironments, type Case, type Environment } from "../../tests-api";
+import { buttonHTML } from "../../ui/button";
 import { checkHTML } from "../../ui/check";
 import { esc } from "../../ui/dom";
 import { emptyStateHTML } from "../../ui/empty";
 import { clearFormErrors, setFormError } from "../../ui/form";
+import { noteHTML } from "../../ui/note";
 import { bindModal } from "../../modal";
 import type { TestsCtx } from "../context";
 import { routeURL } from "../router";
@@ -48,7 +50,7 @@ export function recordEnvOptionsHTML(
       size: "sm",
       dashed: true,
       body: t("evidence.pickers.no_envs"),
-      actionHTML: `<a class="ev-link" href="${esc(addHref)}">${esc(t("evidence.envs.new"))}</a>`,
+      actionHTML: buttonHTML({ label: t("evidence.envs.new"), href: addHref, size: "sm" }),
     });
   }
   const usable = envs.filter((env) => permission(env, "record").allowed);
@@ -65,13 +67,18 @@ export function recordEnvOptionsHTML(
         disabled: !p.allowed,
         reason: p.allowed ? undefined : reasonLabel(p.reason),
         labelHTML: esc(envLabel(env)),
-        hintHTML: `<span class="ev-env-url">${esc(env.base_url || t("evidence.envs.no_url"))}</span>`,
+        hintHTML: noteHTML({
+          text: env.base_url || t("evidence.envs.no_url"),
+          tag: "span",
+          tone: "neutral",
+          mono: true,
+        }),
       });
       const why =
         !p.allowed && envKind(env) === "sandbox" && env.sandbox
           ? sandboxReasonHTML(p.reason, env.sandbox.init_script_url, canAdmin)
           : "";
-      return why ? `<div class="ev-env-opt-wrap">${card}${why}</div>` : card;
+      return why ? `<div class="tests-env-option">${card}${why}</div>` : card;
     })
     .join("");
 }
@@ -87,8 +94,7 @@ function sync(b: RecordBinding): void {
   }
   const { agent, block } = recordingPick(b.agents, select.value);
   const name = agent ? agent.name || agent.type : "";
-  const link = (href: string, label: string) =>
-    ` <a class="ev-link" href="${esc(href)}">${esc(label)}</a>`;
+  const link = (href: string, label: string) => ` <a href="${esc(href)}">${esc(label)}</a>`;
   let html = "";
   if (block === "no_agent")
     html = esc(t("evidence.record.no_agent")) + link("/agents/", t("evidence.record.go_agents"));
@@ -102,7 +108,7 @@ function sync(b: RecordBinding): void {
       link(recordingPromptHref(agent), t("evidence.record.go_prompts"));
   else if (!select.value) html = esc(t("evidence.record.auto_picks", { name }));
   note.hidden = html === "";
-  note.classList.toggle("ev-rec-blocked", block !== "");
+  note.dataset.tone = block ? "danger" : "neutral";
   note.innerHTML = html;
   start.disabled = !b.envsOK || block !== "";
 }
@@ -191,8 +197,6 @@ export function openRecordModal(c: Case, ctx: TestsCtx): void {
   b.openCtl = ctl;
   b.c = c;
   b.ctx = ctx;
-  // The dialog is aimed at this case: a route change (another case, Back, another tab) unmounts
-  // the view and must take the dialog with it, or Start would record a case nobody is looking at.
   ctx.signal.addEventListener("abort", () => b.modal.close(true), {
     once: true,
     signal: ctl.signal,
@@ -207,8 +211,6 @@ export function openRecordModal(c: Case, ctx: TestsCtx): void {
   setFormError($("rec-error"), "");
   b.envsOK = false;
   sync(b);
-  // Start stays disabled until the environments load, and focus() on a disabled button is a no-op
-  // that leaves focus behind the overlay: the dialog takes focus until the list renders.
   b.modal.open();
   const addHref = routeURL({ project: ctx.projectId, tab: "envs" });
   listEnvironments(c.project_id || undefined).then(

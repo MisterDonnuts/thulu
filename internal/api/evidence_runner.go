@@ -20,6 +20,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 	"github.com/MisterDonnuts/thulu/internal/imageref"
 	"github.com/MisterDonnuts/thulu/internal/logx"
+	"github.com/MisterDonnuts/thulu/internal/tester"
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
@@ -75,7 +76,6 @@ func (k evidenceKeys) MintRunnerKey(ctx context.Context, ws, batchID string, ttl
 	if k.s.authStore == nil {
 		return "", "", apperr.Unavailable("api.evidence.errors.no_auth_store")
 	}
-	// No TaskID: a runner key must not be able to write any task.
 	return k.s.authStore.MintRunKey(ctx, auth.RunScope{
 		Agent: evidence.RunnerAgentPrefix + batchID,
 		Stage: evidence.RunnerStage,
@@ -183,21 +183,21 @@ func evidenceRunnerContainer(cfg browserrun.Config, image string, spec evidence.
 	return ccfg, hcfg
 }
 
-func (s *Server) evidenceAugment(ctx context.Context, chatID string, at *types.AgentType) *types.AgentType {
-	if s.evidenceStore == nil || chatID == "" || at == nil || !s.evidenceStore.IsRecordingChat(ctx, chatID) {
-		return at
+func (s *Server) testerView(ctx context.Context, chatID string, at *types.AgentType) *types.AgentType {
+	return s.testerViewAt(ctx, chatID, string(types.StageChat), at)
+}
+
+func (s *Server) testerViewAt(ctx context.Context, chatID, stage string, at *types.AgentType) *types.AgentType {
+	if at == nil {
+		return nil
 	}
-	stage := string(types.StageChat)
-	if types.MCPWired(at.MCPByStage[stage], browserrun.ServerName) {
-		return at
+	run := tester.Run{Stage: stage}
+	if s.evidenceStore != nil && chatID != "" {
+		if e, open := s.evidenceStore.OpenRecordingExecutor(ctx, chatID); open {
+			run.Recording = &e
+		}
 	}
-	out := *at
-	out.MCPByStage = make(map[string][]string, len(at.MCPByStage)+1)
-	for k, v := range at.MCPByStage {
-		out.MCPByStage[k] = append([]string(nil), v...)
-	}
-	out.MCPByStage[stage] = append(out.MCPByStage[stage], browserrun.ServerName)
-	return &out
+	return tester.Wire(at, run)
 }
 
 type githubDeployEvent struct {
@@ -223,8 +223,6 @@ func (ev githubDeployEvent) environment() string {
 	return ev.Deployment.Environment
 }
 
-// The github.deployment_status automation event carries these ids, so a recipe never queues a
-// second batch.
 func (s *Server) evidenceDeployHook(ctx context.Context, event string, payload []byte) []string {
 	if s.evidenceSvc == nil || event != "deployment_status" {
 		return nil

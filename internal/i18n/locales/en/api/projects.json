@@ -39,6 +39,7 @@
     "creating_upload": "creating project from an upload: {name}",
     "remove_upload": "remove the received upload {path}",
     "archive_stream": "send the zip of project {project}, branch {branch}",
+    "remote_branches": "ask the remote of project {project} for its branches",
     "task_branches": "list the task branches of project {project}"
   },
   "audit": {

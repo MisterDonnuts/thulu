@@ -59,8 +59,6 @@ func (s *UserStore) claimPlaceholderOwnership(ctx context.Context, tx *sql.Tx, w
 	return true, nil
 }
 
-// Only an owner-role API key may grant owner, and only while the owner is a placeholder. A
-// signed-in owner is a real person and must use /transfer.
 func (h *Handler) callerMayGrantOwner(r *http.Request, wsID string) error {
 	ctx := r.Context()
 	if !IsAPIKeyAuthed(ctx) || APIKeyRole(ctx) != RoleOwner {

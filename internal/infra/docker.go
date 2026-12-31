@@ -30,7 +30,6 @@ const statsParallel = 6
 
 const statsTimeout = 5 * time.Second
 
-// The one-shot stats endpoint returns no previous sample, so the CPU rate needs our last read.
 type cpuSample struct {
 	usage  uint64
 	system uint64
@@ -88,8 +87,6 @@ func (d *dockerCollector) sample(ctx context.Context) (*DockerInfo, []Container,
 		if ctr.Created > 0 {
 			c.StartedAt = time.Unix(ctr.Created, 0).UTC()
 		}
-		// Attribute only this install's containers: another install's workspace ids would leak in
-		// as unknown workspaces.
 		if c.Kind != KindOther && c.Kind != KindOtherInstall {
 			dockerAttribution(&c, ctr.Labels)
 		}
@@ -188,8 +185,6 @@ func (d *dockerCollector) apply(c *Container, st *container.StatsResponse) {
 	c.Pids = st.PidsStats.Current
 }
 
-// Where dockerd reports no host CPU time (rootless, some cgroup v2 setups), wall-clock time between
-// reads stands in.
 func cpuCores(prev, cur cpuSample) float64 {
 	if cur.usage < prev.usage {
 		return 0
@@ -204,7 +199,6 @@ func cpuCores(prev, cur cpuSample) float64 {
 	return 0
 }
 
-// cgroup v2 names the counter inactive_file, v1 total_inactive_file.
 func memoryUsed(m container.MemoryStats) uint64 {
 	cache, ok := m.Stats["inactive_file"]
 	if !ok {
@@ -233,7 +227,6 @@ func (d *dockerCollector) diskUsage(ctx context.Context, info *DockerInfo) error
 		if size > 0 {
 			info.VolumesSize += size
 		}
-		// Personal login volume names carry the user's id: count the size, hide the name.
 		if _, personal := v.Labels[personallogin.VolumeLabel]; personal {
 			continue
 		}
@@ -249,7 +242,6 @@ func (d *dockerCollector) diskUsage(ctx context.Context, info *DockerInfo) error
 	return nil
 }
 
-// Inside a container the hostname is the container id's prefix.
 func selfComposeProject(list []types.Container) string {
 	host, err := os.Hostname()
 	if err != nil || len(host) < 12 {

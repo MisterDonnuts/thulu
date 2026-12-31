@@ -24,7 +24,7 @@ const cls = chartLegendClasses({ placement, cls: extra });
         <i
           class={chartKeyClasses(it.swatch)}
           aria-hidden="true"
-          style={it.color ? `background:${it.color}` : undefined}
+          style={it.color ? `--key-color:${it.color}` : undefined}
         />
         {it.label}
         {it.value !== undefined && <span class="chart-legend-value">{it.value}</span>}

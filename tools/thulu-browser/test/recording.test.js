@@ -35,6 +35,7 @@ const recording = {
   recording: { id: "rec1", status: "open" },
   case: { key: "EV-3", title: "Login leads to the dashboard", description: "", steps: "1. Sign in", expected: "The dashboard greets me" },
   environment: { name: "staging", display_name: "Staging", base_url: "https://staging.example.com", secret_names: ["QA_EMAIL", "QA_PASSWORD"] },
+  library: { flows: { login: { steps: [{ kind: "goto", url: "/login" }, { kind: "fill", target: "#pw", secret: "QA_PASSWORD" }] } } },
 };
 
 function daemonHandler(req, res) {
@@ -100,7 +101,6 @@ let api, mod;
 
 before(async () => {
   api = await serve(daemonHandler);
-  // lib/octopus.js reads OCTOPUS_API at load time, so set it before importing.
   process.env.OCTOPUS_API = origin(api);
   mod = { ...(await import("../evidence/tools.js")), ...(await import("../lib/octopus.js")) };
 });
@@ -173,11 +173,18 @@ describe("evidence_save_case", () => {
     const save = (a) => as(REC_KEY, () => handlers().evidence_save_case(a));
     await assert.rejects(save({}), /exactly one of take_id, render_id or take/);
     await assert.rejects(save({ take: take(measured), take_id: "x" }), /exactly one/);
-    await assert.rejects(save({ take: take([{ kind: "use", flow: "login" }]) }), /login/);
+    await assert.rejects(save({ take: take([{ kind: "use", flow: "checkout" }]) }), /checkout/);
     await assert.rejects(save({ take: take([{ kind: "click", target: "@pay" }]) }), /pay/);
     await assert.rejects(save({ take: { title: "no base url", steps: [{ kind: "goto", url: "/" }] } }), /base_url/);
     await assert.rejects(save({ take_id: "gone" }), /not found|expired/);
-    assert.deepEqual(daemon.requests, []);
+    assert.deepEqual(daemon.requests.filter((r) => r.method !== "GET"), [], "nothing is saved");
+  });
+
+  test("a take that calls one of the project's shared flows is saved as it is", async () => {
+    daemon.saved.length = 0;
+    const steps = [{ kind: "use", flow: "login" }, { kind: "verify", case: "EV-3", expected: "/dashboard", check: "url" }];
+    await as(REC_KEY, () => handlers().evidence_save_case({ take: take(steps) }));
+    assert.deepEqual(daemon.saved[0].take.steps[0], { kind: "use", flow: "login" });
   });
 
   test("outside a recording chat it says so and saves nothing", async () => {

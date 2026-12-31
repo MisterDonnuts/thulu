@@ -558,8 +558,8 @@ describe("attentionRowHTML", () => {
     expect(html).toMatch(
       /^<div class="callout callout-warn callout-band" data-attn-row="question">/,
     );
-    expect(html).toContain('<span class="attn-text">Which &lt;coupon&gt;?</span>');
-    expect(html).toContain('<span class="attn-age">4 min ago</span>');
+    expect(html).toContain("<span>Which &lt;coupon&gt;?</span>");
+    expect(html).toContain('<span class="note note-xs">4 min ago</span>');
     expect(html).toContain('data-attn="question" data-target="q1"');
   });
 

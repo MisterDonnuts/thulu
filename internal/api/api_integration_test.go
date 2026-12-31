@@ -52,8 +52,6 @@ func integrationServerOf(t *testing.T, h http.Handler) *Server {
 	return b.srv
 }
 
-// Tests that touch process-wide state (t.Setenv, package vars, Docker, wall-clock waits) must stay
-// serial: handlers read os.Getenv per request.
 func newIntegrationServer(t *testing.T) (*Server, http.Handler) {
 	t.Helper()
 	dir := t.TempDir()
@@ -75,6 +73,7 @@ func newIntegrationServer(t *testing.T) (*Server, http.Handler) {
 
 	taskStore, err := task.NewStore(db, filepath.Join(dir, "attachments"))
 	must(err, "task")
+	projStore.WithTaskBases(taskStore.BaseBranch)
 
 	settStore, err := settings.NewStore(db)
 	must(err, "settings")
@@ -736,7 +735,6 @@ func TestIntegration_Webhooks_CRUD(t *testing.T) {
 	t.Parallel()
 	_, h := newIntegrationServer(t)
 
-	// Check the raw body: a nil slice marshals to null, which the dashboard breaks on.
 	lw := getJSON(t, h, "/webhooks", "")
 	if lw.Code != http.StatusOK {
 		t.Fatalf("GET /webhooks = %d, want 200", lw.Code)
@@ -1289,12 +1287,12 @@ func TestIntegration_Dashboard_Root(t *testing.T) {
 	}
 }
 
-func TestIntegration_Dashboard_UnknownPath_Falls_Back_To_Index(t *testing.T) {
+func TestIntegration_Dashboard_UnknownPath_IsNotFound(t *testing.T) {
 	t.Parallel()
 	_, h := newIntegrationServer(t)
 	w := getJSON(t, h, "/some-nonexistent-spa-route", "")
-	if w.Code != http.StatusOK {
-		t.Errorf("GET /unknown-spa-route = %d, want 200 (SPA fallback)", w.Code)
+	if w.Code != http.StatusNotFound {
+		t.Errorf("GET /some-nonexistent-spa-route = %d, want 404", w.Code)
 	}
 }
 
@@ -4179,7 +4177,6 @@ func TestIntegration_SessionServeFile_PathTraversal(t *testing.T) {
 		OutputDir:   t.TempDir(),
 	})
 
-	// "a..b" is not a "../" segment, so ServeMux does not clean it and the handler must reject it.
 	w := getJSON(t, h, "/usage/sessions/traversal-test-sess/files/a..b", token)
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("path traversal: got %d, want 400", w.Code)
@@ -4990,8 +4987,6 @@ func TestIntegration_UpdateTask_AgentWorksWithoutRepo(t *testing.T) {
 	agDir := filepath.Join(srv.agentsDir, "agents", "probe-no-repo")
 	os.MkdirAll(agDir, 0755)
 	os.WriteFile(filepath.Join(agDir, "main.md"), []byte("# Prompt\n"), 0644)
-	// thulu.stages excludes refinement so the dispatcher returns before launching; with nil Docker a
-	// launch would panic.
 	compose := `services:
   agent:
     image: octopus-docker

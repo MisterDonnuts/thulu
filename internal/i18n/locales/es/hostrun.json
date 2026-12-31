@@ -6,6 +6,7 @@
     "read_config": "leer la config del runner {path}",
     "write_config": "escribir la config del runner {path}",
     "git": "git {args}: {output}",
+    "base_branch_missing": "la rama {branch} no existe en {repo}, ni en origin ni en esta máquina",
     "bad_ref": "el daemon mandó una rama que git no acepta: {ref}",
     "worktree": "crear el worktree {path}",
     "run_dir": "preparar el directorio de la corrida {path}",
@@ -69,7 +70,7 @@
     "track_save": "escribir el registro de procesos de la corrida {path}",
     "run_cli": "correr {command}",
     "record_read": "leer el registro de la corrida {path}",
-    "memory_limit": "la corrida pasó su límite de memoria ({limit}): {command} usó {used}, la corrida entera {total}",
+    "memory_limit": "la corrida pasó su límite de memoria ({limit}): {command} usó {used}, la corrida entera {total}. Por programa: {programs}",
     "memory_limit_kernel": "la corrida pasó su límite de memoria ({limit}): el kernel cortó uno de sus procesos por eso, así que el runner cortó la corrida entera",
     "machine_low_memory": "la máquina tenía {available} disponibles, menos que su piso de {floor}, así que el runner cortó esta corrida, la más grande ({used})",
     "memory_probe": "leer la memoria disponible de la máquina",
@@ -87,7 +88,8 @@
     "machine_low_disk": "el disco tenía {free} libres, menos que su piso de {floor}, así que el runner cortó esta corrida junto con todas las demás de la máquina: con el disco lleno ninguna corrida puede escribir su commit ni su log",
     "disk_probe": "leer el disco libre en {path}",
     "diff_snapshot_too_big": "hasta la lista de archivos cambiados pasa los {max} bytes",
-    "diff_snapshot_pack": "empaquetar los cambios para Thulu"
+    "diff_snapshot_pack": "empaquetar los cambios para Thulu",
+    "engine_update_unsupported": "este runner no sabe actualizar {engine}: actualizalo a mano en esta máquina"
   },
   "log": {
     "job_started": "corrida {job}: tarea {task}, etapa {stage}, agente {agent}",
@@ -178,7 +180,9 @@
     "disk_probe_failed": "no pude leer el disco libre, así que el runner toma corridas sin controlarlo",
     "build_cache_pruned_during": "corrida {job}: borrada la caché de build {path} ({size}) mientras corría, pasaba build_cache_max_mb ({max} MB)",
     "admission_paused_disk": "no tomo corridas: {free} de disco libres, menos que el mínimo de {min}",
-    "admission_resumed_disk": "vuelvo a tomar corridas: el disco tiene lugar"
+    "admission_resumed_disk": "vuelvo a tomar corridas: el disco tiene lugar",
+    "engine_update_started": "actualizando {engine}, pedido desde el daemon",
+    "engine_update_finished": "actualización de {engine}: {state} {detail}"
   },
   "warnings": {
     "checkout_changed": "El checkout en {path} cambió mientras corría el agente (su HEAD o sus archivos). Si nadie trabajó ahí, revisá qué hizo el agente.",

@@ -1,20 +1,15 @@
 {
   "title": "New case",
   "prescreen": {
-    "lead": "An agent tests it in its browser while you watch. You can stop or correct it at any time.",
     "from": "From {tc} of {task}.",
     "from_titled": "From {tc} of “{task}”.",
-    "what": "What do you want to check?",
-    "what_help": "If you already have the steps, paste them here.",
+    "what": "What you want to test",
     "what_required": "Say what you want to check.",
     "what_too_long": "It has {count} characters and the limit is {max}.",
     "passes_if": "Passes if:",
-    "env": "Environment",
-    "account": "Test account",
     "no_account": "No account",
-    "add_account": "Add an account",
     "prod_warning": "This is production: the agent uses the real app. Pick a disposable account.",
-    "start": "Start",
+    "start": "Start the test",
     "starting": "Starting…",
     "viewer": "Creating a case needs the developer role or higher.",
     "no_envs": {
@@ -28,25 +23,27 @@
     "go_credentials": "Open AI engines",
     "no_prompt": "{name} has no prompt for the Chat stage, and a recording starts with a chat.",
     "go_prompts": "Add the prompt",
-    "unfinished": "Unfinished cases",
     "untitled": "Untitled",
-    "resume": "Continue",
-    "discard": "Discard"
+    "discard": "Discard",
+    "env": "Environment",
+    "account": "Test account",
+    "hello": "What shall we test?",
+    "what_ph": "Say it as you would to someone, or paste the steps",
+    "in": "on",
+    "with": "with",
+    "other_account": "another account…",
+    "resume_title": "Go on with “{title}”",
+    "idea": "Test {feature}",
+    "idea_hint": "It has no tests yet"
   },
   "live": {
     "context": "{env} · {account}",
-    "close": "Close",
-    "panels": "Panels",
-    "tab_chat": "Chat",
-    "tab_browser": "Browser",
-    "tab_case": "Case",
     "screen": "The agent's browser",
     "connecting": "Connecting to the browser…",
     "waiting": "Opening the browser…",
     "closed": "The agent closed the browser",
     "over": "This recording is over: the agent no longer has a browser open.",
     "open_failed": "Could not open the live view of this chat.",
-    "placeholder": "Message the agent",
     "unavailable": {
       "not_running": "The agent is not running right now. The browser shows up when it starts working.",
       "key_lost": "Thulu restarted after the agent started. The browser comes back with its next answer.",
@@ -58,19 +55,49 @@
       "refused": "The browser refused this chat's key.",
       "busy": "Too many people are already watching this browser.",
       "unreachable": "The browser does not answer."
-    }
+    },
+    "back": "Tests",
+    "script": "Script",
+    "talk": "Conversation",
+    "watch": "Watch how it ran on its own",
+    "pick": "Option {n}: {name}",
+    "trail": "Recorded steps",
+    "step": "Step {n}: {label}",
+    "check": "Check: {label}"
   },
   "bar": {
     "working": "Working",
-    "replaying": "Replaying the case without the agent",
-    "passed": "Passed without the agent in {s} s",
+    "replaying": "Running the case without the agent",
+    "replay_starting": "Opening a clean browser to run the case without the agent",
+    "testing": "Testing the corrected case in a clean browser",
+    "film_step": "{what} · step {n} of {total}: {step}",
+    "film_waiting": "{what} · step {n} of {total}: {step} · waiting for it to show up on the page",
     "reporting": "Passed without the agent in {s} s. The agent is writing its summary.",
     "failed": "The replay without the agent failed: {reason}",
     "failed_plain": "The replay without the agent failed",
     "paused": "Paused",
+    "pausing": "Stopping…",
+    "pausing_hint": "No more clicks",
+    "pausing_sent": "Your message goes out as soon as it stops",
+    "paused_hint": "Point at something or ask for a change",
     "idle": "Waiting for your answer",
     "pause": "Pause",
-    "resume": "Continue"
+    "resume": "Continue",
+    "ask": "Ask for a change or something else to check",
+    "ask_ref": "What should happen with this?",
+    "ask_doubt": "Or say it in your own words",
+    "send": "Send",
+    "pointing": "Click something on the page",
+    "pointing_hint": "The recording waits",
+    "point": "Pause and point at something on the page",
+    "unpoint": "Remove what you pointed at",
+    "clicks": "{executor} clicks",
+    "alone": "Without an agent",
+    "passed_ask": "It passed on its own in {s} seconds. Change anything?",
+    "back": "Back",
+    "drop": "Remove",
+    "redo": "Record again from here",
+    "read_all": "See the conversation"
   },
   "activity": {
     "browser_navigate": "Opens {what}",
@@ -86,15 +113,13 @@
   },
   "case": {
     "title": "Title",
-    "title_empty": "The agent proposes it.",
-    "steps": "Steps",
-    "steps_empty": "They show up as the test goes.",
-    "checks": "Passes if",
-    "checks_empty": "The agent proposes them and checks them on screen.",
     "dropped": "removed",
     "check_ok": "passed",
     "check_bad": "failed",
-    "replayed": "Replayed without the agent and passed"
+    "steps_empty": "They show up as the test goes.",
+    "pending": "not run yet",
+    "not_run": "did not run",
+    "step_bad": "failed"
   },
   "save": {
     "no_feature": "No feature",
@@ -157,5 +182,36 @@
     "discard": "Discard",
     "later": "Leave it for later"
   },
-  "resume_text": "Continue from where you were."
+  "resume_text": "Continue from where you were.",
+  "point": {
+    "message": "About “{name}”: {text}",
+    "message_within": "About “{name}”, in “{within}”: {text}",
+    "nothing": "There is nothing to point at there.",
+    "at": "the spot I marked"
+  },
+  "edit": {
+    "drop": "Remove the step “{label}” and test it again.",
+    "redo": "Record again from the step “{label}”."
+  },
+  "drive": {
+    "choose": "Which one do I click?",
+    "ask": "The executor is unsure and asks {tester}",
+    "value": "A value is missing: {tester} is finding it",
+    "checkpoint": "{tester} is checking: {part}",
+    "checkpoint_bare": "{tester} is checking this part",
+    "commit": "{tester} is checking everything before the final click",
+    "done": "The path is done: the result is checked next",
+    "stuck": "The executor got stuck: {tester} is looking at the page",
+    "late": "The tester already decided.",
+    "choose_else": "If you don't pick, {tester} decides"
+  },
+  "tally": {
+    "line": {
+      "one": "The only action was by {who}.",
+      "other": "Of {count} actions, {who}."
+    },
+    "executor": "{count} by the executor",
+    "tester": "{count} by the tester",
+    "person": "{count} by you"
+  }
 }

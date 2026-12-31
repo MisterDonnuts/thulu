@@ -123,6 +123,10 @@
 .tag-muted {
   --tag-fg: var(--fg-3);
 }
+.tag-ok {
+  --tag-bg: var(--ok-soft);
+  --tag-fg: var(--ok);
+}
 .tag-special {
   --tag-bg: var(--color-special-bg);
   --tag-fg: var(--color-special);
@@ -179,13 +183,19 @@ button.tag:disabled {
   cursor: not-allowed;
 }
 
+.tag-caret {
+  opacity: 0.7;
+}
+.tag[aria-expanded="true"] {
+  box-shadow: 0 0 0 1px currentColor;
+}
 .tag-check {
   display: none;
 }
 .tag[aria-pressed="true"] {
   --tag-line: currentColor;
 }
-.tag[aria-pressed="true"] .tag-check {
+.tag[aria-pressed="true"] .tag-check:not(:has(+ .ico)) {
   display: inline-block;
 }
 

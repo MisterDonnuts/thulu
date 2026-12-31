@@ -66,8 +66,6 @@ func (s *Store) AddDelegation(ctx context.Context, d Delegation) error {
 	return nil
 }
 
-// The match on status and on task_id/chat_id/agent stops a run from finishing another run's
-// delegation or its own twice.
 func (s *Store) FinishDelegation(ctx context.Context, d Delegation) (bool, error) {
 	const match = ` WHERE id = ? AND status = ? AND task_id = ? AND chat_id = ? AND agent = ?`
 	matchArgs := []any{d.ID, DelegationStarted, d.TaskID, d.ChatID, d.Agent}
@@ -96,7 +94,6 @@ func (s *Store) FinishDelegation(ctx context.Context, d Delegation) (bool, error
 	if err != nil {
 		return false, apperr.Wrap(err, "usage.errors.finish_delegation", "id", d.ID)
 	}
-	// Two racing finishes both pass the SELECT; the status in the WHERE lets only one update.
 	n, err := res.RowsAffected()
 	if err != nil {
 		return false, apperr.Wrap(err, "usage.errors.finish_delegation", "id", d.ID)

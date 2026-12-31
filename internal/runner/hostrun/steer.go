@@ -15,7 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/runner"
 )
 
-// Must match the entrypoint's default STEER_QUEUE, which steer-driver.js reads.
 func steerDir(root string) string { return filepath.Join(root, ".steer") }
 
 const steerQueueFile = "queue.jsonl"
@@ -37,8 +36,6 @@ func createSteerQueue(root string) error {
 	return f.Close()
 }
 
-// Takes the lock steer-driver.js takes. Never creates the directory: a missing one is a job whose
-// folder is gone, and recreating it would report a finished run as reached.
 func appendSteer(root string, line []byte) string {
 	dir := steerDir(root)
 	lock := filepath.Join(dir, "lock")

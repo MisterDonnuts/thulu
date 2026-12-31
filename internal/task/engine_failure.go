@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net/http"
 	"regexp"
 	"strings"
 
@@ -58,12 +59,18 @@ func keyRefusal(ev engine.Event) int {
 	return 0
 }
 
+const cliTooOldCode = "claude_code_version_too_old"
+
 func engineFailureText(ev engine.Event) Note {
 	if !ev.IsError || !ev.APIError {
 		return Note{}
 	}
 	msg := cleanEngineMessage(ev.Result)
 	switch {
+	case strings.Contains(ev.Result, cliTooOldCode):
+		return NoteOf("task.comments.run_engine_too_old", "message", msg)
+	case ev.APIErrorStatus == http.StatusNotFound:
+		return NoteOf("task.comments.run_engine_not_found", "message", msg)
 	case ev.APIErrorStatus == 401 || ev.APIErrorStatus == 403:
 		return NoteOf("task.comments.run_engine_auth_failed", "status", ev.APIErrorStatus, "message", msg)
 	case ev.APIErrorStatus != 0:
@@ -77,8 +84,7 @@ var (
 	longToken      = regexp.MustCompile(`[A-Za-z0-9_\-+/=.]{32,}`)
 	apiErrorPrefix = regexp.MustCompile(`(?i)\bAPI Error:\s*\d{3}\s*`)
 	requestDetails = regexp.MustCompile(`(?i),\s*url:\s.*$`)
-	// Provider messages can echo credentials back; redact them before the message lands on a task.
-	secretShapes = []*regexp.Regexp{
+	secretShapes   = []*regexp.Regexp{
 		regexp.MustCompile(`(?i)\bbearer\s+\S+`),
 		regexp.MustCompile(`\b(sk|pk|rk)-[A-Za-z0-9_-]{6,}`),
 		longToken,
@@ -132,8 +138,6 @@ func cleanEngineMessage(s string) string {
 	return s
 }
 
-// outputDir is written by the agent container; open through safepath (os.Root) so a planted symlink
-// can't redirect the read.
 func readSessionLogTail(outputDir string) []byte {
 	if outputDir == "" {
 		return nil

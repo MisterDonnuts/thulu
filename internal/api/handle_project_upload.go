@@ -201,10 +201,24 @@ func (s *Server) handleProjectBranches(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if proj.CodeOnRunner() {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"default_branch": proj.DefaultBranch, "branches": []string{}, "task_branches": []string{}, "on_runner": true,
+		})
+		return
+	}
 	branches, err := s.projectStore.Branches(r.Context(), proj.ID)
 	if err != nil {
 		writeError(w, r, http.StatusInternalServerError, err)
 		return
+	}
+	if r.URL.Query().Get("remote") == "1" {
+		live, rerr := s.projectStore.RemoteBranches(r.Context(), proj.ID, s.fetchToken(r.Context(), proj.ID))
+		if rerr != nil {
+			logx.Warn(rerr, "api.projects.log.remote_branches", "project", proj.ID)
+		} else {
+			branches = live
+		}
 	}
 	type taskBranch struct {
 		Branch string `json:"branch"`
@@ -301,7 +315,7 @@ func (s *Server) handleTaskMerge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	if s.mergeWaitsForChecks(w, r, t, target == proj.DefaultBranch) {
+	if s.mergeWaitsForChecks(w, r, t, target == proj.DefaultBranch || target == s.projectDefaultBranch(ctx, proj.ID)) {
 		return
 	}
 	if !s.publishTaskBranch(w, r, t, proj.ID) {
@@ -382,7 +396,6 @@ func (s *Server) publishTaskBranch(w http.ResponseWriter, r *http.Request, t *ta
 	return true
 }
 
-// agentCanResolve is true only on Kubernetes: in Docker the agent's .git is read-only.
 func writeMergeConflict(w http.ResponseWriter, msg string, files []string, agentCanResolve bool) {
 	writeJSON(w, http.StatusConflict, map[string]any{
 		"error":             msg,
@@ -399,7 +412,7 @@ func (s *Server) mergeProject(w http.ResponseWriter, r *http.Request, t *task.Ta
 		if id != "" && pid != id {
 			continue
 		}
-		p, err := s.projectStore.Get(r.Context(), pid)
+		p, err := s.projectStore.ForTask(r.Context(), pid, t.ID)
 		if err != nil || !p.Hosted() {
 			continue
 		}

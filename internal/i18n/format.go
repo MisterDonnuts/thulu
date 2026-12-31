@@ -37,8 +37,6 @@ func Placeholders(tmpl string) []string {
 	return out
 }
 
-// English and Spanish share the one/other rule; a locale with other CLDR plural rules needs its own
-// case here.
 func pluralForm(_ string, count any) string {
 	switch n := count.(type) {
 	case int:

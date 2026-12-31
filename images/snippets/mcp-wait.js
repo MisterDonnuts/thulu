@@ -8,7 +8,6 @@ const end = Date.now() + Number(secs || 0) * 1000;
     try {
       if ((await fetch(url)).ok) process.exit(0);
     } catch {
-      // Not listening yet.
     }
     await new Promise((r) => setTimeout(r, 500));
   }

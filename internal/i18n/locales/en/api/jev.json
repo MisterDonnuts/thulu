@@ -1,0 +1,10 @@
+{
+  "audit": {
+    "deleted": "removed the Jev key",
+    "updated": "changed the Jev settings"
+  },
+  "check": {
+    "failed": "Jev answered with status {status}",
+    "refused": "Jev refused the key"
+  }
+}

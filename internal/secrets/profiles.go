@@ -53,7 +53,6 @@ const (
 	KeyUnchecked   = "unchecked"
 )
 
-// Stored codes the web UI translates; a changed or new value needs the matching UI string.
 const (
 	KeyNoUpstream      = "no_upstream"
 	KeyNotCheckable    = "not_checkable"
@@ -448,7 +447,6 @@ func (s *Store) SetAgentBinding(ctx context.Context, workspaceID, agentName, pro
 	if workspaceID == "" || agentName == "" || profileID == "" {
 		return apperr.Invalid("secrets.errors.binding_fields_required")
 	}
-	// Reject a profile id from another workspace so a crafted id cannot bind across tenants.
 	row := s.db.QueryRowContext(ctx, s.rb(
 		`SELECT COUNT(*) FROM llm_profiles WHERE workspace_id = ? AND id = ?`), workspaceID, profileID)
 	var n int
@@ -624,8 +622,6 @@ func (p *LLMProfile) FederationConfig() engine.FederationConfig {
 	return *p.Federation
 }
 
-// Order must match the Scan in scanProfile.
-//
 //i18n:ignore SQL column list
 const profileColumns = `id, workspace_id, name, engine, model, effort, base_url, org_id,
 		        provider, key_hint, created_at, updated_at, last_used_at, is_default,

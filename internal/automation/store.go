@@ -9,10 +9,10 @@ import (
 
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 	dbpkg "github.com/MisterDonnuts/thulu/internal/db"
+	"github.com/MisterDonnuts/thulu/internal/listpage"
 	"github.com/MisterDonnuts/thulu/internal/migrate"
 )
 
-// Missing and other-workspace rows are deliberately indistinguishable.
 var ErrNotFound error = apperr.NotFound("automation.errors.not_found")
 
 type Store struct {
@@ -23,8 +23,6 @@ func (s *Store) rb(q string) string { return dbpkg.Rebind(q) }
 
 func (s *Store) DB() *sql.DB { return s.db }
 
-// An empty WorkspaceID reaches nothing; the all-tenant wildcard must be asked for explicitly via
-// All, or an unattributed webhook would fire every tenant's recipes.
 type Scope struct {
 	WorkspaceID string
 	All         bool
@@ -45,7 +43,6 @@ func (sc Scope) clause() (string, []any) {
 	}
 }
 
-// Never change: databases that already ran these migrations under this name would rerun them all.
 const MigrationComponent = "automation"
 
 func Migrations(_ migrate.Inspector) ([]migrate.Migration, error) {
@@ -407,15 +404,12 @@ func scanAutomation(scan scanner) (*Automation, error) {
 		t := lastAt.Time.UTC()
 		a.LastRunAt = &t
 	}
-	// An unparseable spec leaves Parsed nil instead of failing, so one bad row cannot break List.
 	if spec, err := ParseSpec(a.Spec); err == nil {
 		a.Parsed = spec
 	}
 	return &a, nil
 }
 
-// The conditional UPDATE advancing next_run_at is the claim: a concurrent worker matches zero rows
-// and skips, which makes multiple replicas safe.
 func (s *Store) ClaimDue(ctx context.Context, now time.Time, limit int) ([]Automation, error) {
 	candidates, err := s.dueCandidates(ctx, now, limit)
 	if err != nil {
@@ -427,7 +421,6 @@ func (s *Store) ClaimDue(ctx context.Context, now time.Time, limit int) ([]Autom
 		a := candidates[i]
 		due := *a.NextRunAt
 		if err := s.computeNextRun(&a, now); err != nil {
-			// Clear next_run_at so a row whose cron stopped parsing does not spin on every tick.
 			a.NextRunAt = nil
 		}
 		res, execErr := s.db.ExecContext(ctx, s.rb(`
@@ -446,8 +439,6 @@ func (s *Store) ClaimDue(ctx context.Context, now time.Time, limit int) ([]Autom
 	return claimed, nil
 }
 
-// Both the event and the automation must carry the same non-empty workspace; empty on either side
-// matches nothing (tenancy boundary).
 func (s *Store) ListByEvent(ctx context.Context, kind, workspaceID string) ([]Automation, error) {
 	if workspaceID == "" {
 		return nil, nil
@@ -589,29 +580,41 @@ func (s *Store) AgentRunsSince(ctx context.Context, automationID string, since t
 	return int(n.Int64), nil
 }
 
-func (s *Store) ListRuns(ctx context.Context, automationID string, scope Scope, limit int) ([]Run, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+func (s *Store) ListRuns(ctx context.Context, automationID string, scope Scope, page listpage.Request) ([]Run, string, error) {
+	limit := page.Size(50, 200)
 	where, args := scope.clause()
-	args = append(append([]any{automationID}, args...), limit)
+	args = append([]any{automationID}, args...)
+	if page.Cursor != "" {
+		key, err := listpage.Decode(page.Cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		where += " AND (started_at, id) < (?, ?)"
+		args = append(args, key.At, key.ID)
+	}
 	rows, err := s.db.QueryContext(ctx, s.rb(`
 		SELECT `+runCols+` FROM automation_runs
 		WHERE automation_id = ? AND `+where+`
-		ORDER BY started_at DESC LIMIT ?`), args...)
+		ORDER BY started_at DESC, id DESC LIMIT ?`), append(args, limit+1)...)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer rows.Close()
 	var out []Run
 	for rows.Next() {
 		r, err := scanRun(rows.Scan)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		out = append(out, *r)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
+	out, next := listpage.Cut(out, limit, func(r *Run) listpage.Key {
+		return listpage.Key{At: r.StartedAt, ID: r.ID}
+	})
+	return out, next, nil
 }
 
 func (s *Store) GetRun(ctx context.Context, runID string, scope Scope) (*Run, error) {
@@ -725,7 +728,6 @@ func (s *Store) TrimHistory(ctx context.Context, automationID string, keep int) 
 	return nil
 }
 
-// Must run at startup: a ghost `running` row would hold the concurrency slot forever.
 func (s *Store) ReconcileRunning(ctx context.Context) (int, error) {
 	now := time.Now().UTC()
 	msg := msgText("automation.runs.daemon_restarted")
@@ -739,7 +741,6 @@ func (s *Store) ReconcileRunning(ctx context.Context) (int, error) {
 	return int(n), nil
 }
 
-// The insert makes the check atomic: two concurrent runs cannot both claim the fingerprint.
 func (s *Store) ClaimFingerprint(
 	ctx context.Context, automationID, workspaceID, fingerprint, taskID string,
 ) (existing string, claimed bool, err error) {
@@ -757,7 +758,6 @@ func (s *Store) ClaimFingerprint(
 		SELECT task_id FROM automation_fingerprints WHERE automation_id = ? AND fingerprint = ?`),
 		automationID, fingerprint).Scan(&existing)
 	if errors.Is(err, sql.ErrNoRows) {
-		// Raced with a release; report unclaimed so the caller retries.
 		return "", false, nil
 	}
 	return existing, false, err
@@ -777,8 +777,6 @@ func (s *Store) PointFingerprint(ctx context.Context, automationID, fingerprint,
 	return err
 }
 
-// Not deleted with the recipe: the task stays on the board and its events must still count toward
-// the chain.
 func (s *Store) RecordTaskOrigin(ctx context.Context, taskID, automationID, workspaceID string, depth int) error {
 	_, err := s.db.ExecContext(ctx, s.rb(`
 		INSERT INTO automation_task_origins (task_id, automation_id, workspace_id, depth, created_at)
@@ -801,8 +799,6 @@ func (s *Store) TaskOrigin(ctx context.Context, taskID string) (automationID str
 	return automationID, depth, true, nil
 }
 
-// Persist before matching so a delivery is not lost when matching outlasts GitHub's webhook
-// timeout.
 func (s *Store) PublishEvent(ctx context.Context, e Event) (string, error) {
 	if e.ID == "" {
 		e.ID = generateID()
@@ -818,8 +814,6 @@ func (s *Store) PublishEvent(ctx context.Context, e Event) (string, error) {
 	return e.ID, err
 }
 
-// Kept apart from ClaimDue so the cursor is closed before the per-row claim UPDATEs; otherwise it
-// pins a connection for the whole batch.
 func (s *Store) dueCandidates(ctx context.Context, now time.Time, limit int) ([]Automation, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(`
 		SELECT `+automationCols+` FROM automations
@@ -928,7 +922,6 @@ func (d Debounced) TriggerPayload() map[string]any {
 	return out
 }
 
-// The DELETE is the claim (SKIP LOCKED): two schedulers cannot fire the same window.
 func (s *Store) ClaimDebounced(ctx context.Context, now time.Time, limit int) ([]Debounced, error) {
 	rows, err := s.db.QueryContext(ctx, s.rb(`
 		DELETE FROM automation_debounce

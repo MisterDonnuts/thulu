@@ -270,5 +270,8 @@
     "release": "lanzamientos",
     "flow": "flujo",
     "default": "por defecto"
+  },
+  "learning": {
+    "link": "Propuestas del aprendizaje"
   }
 }

@@ -124,19 +124,13 @@
   "steps": {
     "seconds": "{n} s",
     "not_reached": "not reached",
-    "check_ok": "Passed:",
-    "check_bad": "Failed:",
     "expected": "Expected",
     "observed": "Saw",
-    "show_all": "Show all",
-    "show_less": "Show less",
     "wait_cut": "{time} of waiting cut",
     "shot": "Screenshot"
   },
   "player": {
     "step": "Step {n}",
-    "play": "Play",
-    "pause": "Pause",
     "note": "Video of this run"
   },
   "tech": {

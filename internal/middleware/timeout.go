@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-// 45s sits above the DSN's 30s per-statement statement_timeout, leaving room for several round
-// trips plus a Docker or Kubernetes call.
 const DefaultRequestTimeout = 45 * time.Second
 
 func RequestTimeout() time.Duration {
@@ -26,8 +24,6 @@ func RequestTimeout() time.Duration {
 	return d
 }
 
-// Not http.TimeoutHandler: it buffers the whole response, holding uploads in RAM and never flushing
-// SSE.
 func Timeout(d time.Duration, exempt func(*http.Request) bool, next http.Handler) http.Handler {
 	if d <= 0 {
 		return next

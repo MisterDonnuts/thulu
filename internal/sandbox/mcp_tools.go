@@ -102,8 +102,6 @@ type execArgs struct {
 	Env       map[string]string `json:"env"`
 }
 
-// A profile the caller names in env is dropped, whether the task has one or not: the profile decides
-// what the run's own gates accept, so it comes from Thulu.
 func (h *MCPHandler) withGatesProfile(ctx context.Context, taskID string, exec *ExecOpts) {
 	delete(exec.Env, gatesprofile.Env)
 	if h.gates == nil {
@@ -244,10 +242,8 @@ func (h *MCPHandler) appPorts() []int {
 	return h.mgr.AppPorts()
 }
 
-// Its base64 stays under the docker exec output cap and the kube execagent cap.
 const attachChunkBytes = 65536
 
-// Must match the REST attachment upload endpoint's 50MB limit.
 const attachMaxBytes = 50 << 20
 
 type attachFileArgs struct {

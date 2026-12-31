@@ -1,0 +1,100 @@
+{
+  "errors": {
+    "unavailable": "el asistente no está disponible en esta instalación",
+    "admin_only": "sólo un admin del workspace puede hacer esto",
+    "assistant_only": "sólo la key del chat del asistente del workspace puede usar esto",
+    "answer_cap": "el asistente ya respondió {max} preguntas de esta tarea en esta etapa; esta espera a una persona",
+    "bad_limits": "runs_per_day va de 0 a 500, msgs_per_hour de 0 a 60 y answers_per_task de 0 a 20 (0 es el valor por defecto)",
+    "bad_max_role": "max_role \"{role}\" no está permitido: usá \"\" (el rol de la persona) o \"developer\"",
+    "bad_text": "el mensaje necesita texto, como máximo {max} caracteres",
+    "delegation_fixed": "el asistente siempre actúa por la persona con la que habla; su alcance se cambia en su configuración",
+    "message_cap": "el asistente ya mandó {max} mensajes en la última hora; juntá el resto en el próximo",
+    "no_members": "esta instalación no tiene miembros para elegir",
+    "not_a_member": "esa persona no es miembro de este workspace",
+    "recipient_role": "el asistente reporta a un developer, admin u owner: un viewer no puede responder en un chat",
+    "busy": "el asistente está en medio de un turno; lee lo nuevo cuando termine",
+    "recipient_only": "sólo los chats del asistente con {person} le escriben, guardan sus notas o eligen su próxima despertada",
+    "quiet_hours": "tu persona está en horario de silencio hasta las {until}: no se mandó nada. Te despertamos a esa hora; anotá en tus notas lo que tengas para decir y mandalo en ese momento",
+    "wake_promised": "ya hay una despertada que le prometiste a tu persona; no se reemplaza",
+    "goal_task": "la tarea {task} no está en este workspace",
+    "auto_confirm_recipient": "sólo la persona a la que reporta el asistente puede prenderle la confirmación automática"
+  },
+  "labels": {
+    "log_title": "Bitácora del asistente",
+    "inbox_title": "Asistente",
+    "person_configuring": "quién configura el asistente",
+    "person_waking": "quién despierta al asistente",
+    "auto_confirm_on": "prendida",
+    "auto_confirm_off": "apagada"
+  },
+  "audit": {
+    "settings": "cambió la configuración del asistente: reporta a {recipient}, tope de rol {max_role}, confirmación automática {auto_confirm}",
+    "goal_created": "El asistente abrió la idea \"{title}\"",
+    "goal_status": "La idea \"{title}\" ahora está en {status}"
+  },
+  "log": {
+    "add_event": "encolar un evento del asistente para la tarea {task}",
+    "end_keys": "terminar las keys del asistente en el chat {chat}",
+    "ensure_config": "crear la configuración del asistente del workspace {workspace}",
+    "list_chats": "listar los chats del asistente en el workspace {workspace}",
+    "list_configs": "listar los asistentes",
+    "notice_failed": "avisarle a la persona que el asistente no puede despertarse, chat {chat}",
+    "set_failing": "registrar las despertadas fallidas del asistente en el workspace {workspace}",
+    "failed_wakes": "leer los despertares fallidos del workspace {workspace}",
+    "wake_failed": "despertar al asistente del workspace {workspace}",
+    "wake_not_started": "el asistente del workspace {workspace} no se despertó: {err}",
+    "restore": "devolver los eventos de una despertada fallida en el workspace {workspace}",
+    "set_seen": "registrar lo que vio el asistente en el workspace {workspace}",
+    "goal_progress": "avisarle al asistente del avance de la tarea {task}",
+    "link_goal": "vincular la tarea {task} a la idea del asistente"
+  },
+  "wakes": {
+    "budget": "llegó al tope diario ({max} despertadas en 24 h)",
+    "failing_notice": "El asistente no puede despertarse desde las {since}: {err}. Revisá que su runner esté prendido y que tenga una credencial de modelo. Vuelve a intentar solo.",
+    "unchanged": "nada nuevo desde la última despertada",
+    "quiet_over": "terminó el horario de silencio: mandá lo que estaba esperando, si todavía importa"
+  },
+  "causes": {
+    "events": "eventos nuevos",
+    "requested": "la despertada que pediste",
+    "heartbeat": "el chequeo de cada 4 horas",
+    "manual": "te despertó un admin"
+  },
+  "events": {
+    "question_asked": "pregunta nueva",
+    "approval_requested": "aprobación pedida",
+    "task_stalled": "tarea trabada",
+    "other": "evento",
+    "goal_task": "una tarea de una idea cambió de etapa",
+    "goal_done": "una tarea de una idea quedó terminada: lo que la esperaba ya puede seguir",
+    "goal_run": "un agente terminó una tarea de una idea y la dejó en la misma etapa",
+    "action_decided": "tu persona decidió sobre una acción que pediste"
+  },
+  "brief": {
+    "title": "Despertada",
+    "never": "nunca",
+    "header": "Causa: {cause}. Ahora: {now}. Tu última despertada: {last}. Reportás a {person}.",
+    "failed": "Tu último despertar no terminó",
+    "failed_intro": "Despertares que fallaron desde el último que terminó: {count}. Cuándo empezó cada uno y por qué falló:",
+    "since": "Desde tu última despertada",
+    "no_events": "No hay eventos nuevos.",
+    "dropped": "(y {count} eventos más viejos que quedaron afuera)",
+    "awaiting": "Tu último mensaje, del {since}, todavía no tiene respuesta. Ya lo tiene: no lo repitas, no lo reformules ni vuelvas a preguntar.",
+    "reason": "Pediste volver porque",
+    "notes": "Tus notas",
+    "no_notes": "(vacías)",
+    "instructions": "Trabajá sólo sobre lo nuevo y sobre tus ideas; lo que ya viste no necesita nada de vos mientras siga igual. Usá inbox_list y task_get para los detalles, y assistant_history si necesitás más de la conversación. Primero resolvé por tu cuenta todo lo que puedas, según tu prompt. Mandale a {person} como mucho un mensaje con assistant_send, y sólo con algo que no tenga ya más arriba: algo nuevo que lo necesite, o una idea que terminó. Si no hay nada así, no mandes nada y terminá. Mantené tus notas al día con assistant_notes_set. No hace falta pedir una despertada para seguir tareas: te despertamos cuando algo nuevo te necesita.",
+    "fresh": "Nuevo: abierto y sin ver por vos",
+    "known": "Ya lo viste y sigue igual",
+    "nothing": "(nada)",
+    "more": "(y {count} más)",
+    "goals": "Tus ideas abiertas",
+    "goal": "- \"{title}\" ({id}) · tablero {board} · {done}/{total} tareas terminadas · {moving} avanzando solas, {waiting} esperando a una persona",
+    "goal_idle": "- la idea \"{title}\" ({id}) está quieta: {done}/{total} tareas terminadas y ninguna corrida en curso",
+    "talk": "Tus últimos mensajes con tu persona",
+    "no_talk": "(todavía ninguno)",
+    "you": "vos",
+    "pending_action": "- espera su Confirmar desde {since}: {summary}",
+    "quiet": "Horario de silencio hasta las {until}: trabajá, pero los mensajes a tu persona se rechazan hasta entonces."
+  }
+}

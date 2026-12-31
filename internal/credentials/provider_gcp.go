@@ -18,15 +18,12 @@ import (
 
 type gcpProvider struct{}
 
-// Pinned instead of read from the key file's token_uri: a stored credential must not be able to
-// redirect the daemon's outbound call (SSRF). Vars only so tests can redirect them.
+// Never read token_uri from the key file: a stored credential could redirect the daemon's call (SSRF).
 var (
 	gcpTokenEndpoint = "https://oauth2.googleapis.com/token" //nolint:gosec // G101: a public OAuth endpoint, not a credential
 	gcpCRMEndpoint   = "https://cloudresourcemanager.googleapis.com/v1/projects/"
 )
 
-// Google's documented cap for one testIamPermissions call; fail here rather than with an opaque
-// 400.
 const gcpMaxPermissions = 100
 
 func (p *gcpProvider) Spec() ProviderSpec { return p.SpecIn(context.Background()) }
@@ -41,8 +38,6 @@ func (p *gcpProvider) SpecIn(ctx context.Context) ProviderSpec {
 			Label: i18n.TCtx(ctx, "credentials.labels.kind_gcp_sa"),
 			Fields: []FieldSpec{
 				{
-					// Describe the file instead of showing a JSON skeleton: a literal
-					// service-account shape in source trips secret scanners.
 					Name:        "service_account_json",
 					Label:       i18n.TCtx(ctx, "credentials.labels.field_service_account_json"),
 					Secret:      true,
@@ -109,8 +104,6 @@ func (p *gcpProvider) Introspect(ctx context.Context, _ string, payload map[stri
 	}
 	granted, err := gcpTestPermissions(ctx, token, project, perms)
 	if err != nil {
-		// Leave capabilities undiscovered: failing the check does not mean the account can do
-		// nothing.
 		out.Err = i18n.Text("credentials.notes.capabilities_not_discovered", "reason", apperr.Text(err))
 		return out, nil
 	}

@@ -39,7 +39,7 @@ func CodeSources(ctx context.Context, t *Task, projects *project.Store, readOnly
 	branch := project.TaskBranchName(t.SandboxRootID())
 	out := make([]CodeSource, 0, len(t.ProjectIDs))
 	for _, id := range t.ProjectIDs {
-		p, err := projects.Get(ctx, id)
+		p, err := projects.ForTask(ctx, id, t.ID)
 		if err != nil {
 			return nil, err
 		}

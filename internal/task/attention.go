@@ -197,7 +197,6 @@ func findCase(cases []TestCase, ref string) *TestCase {
 
 func caseSettled(c *TestCase) bool { return c.Status == TestCasePass || c.Status == TestCaseWaived }
 
-// t must come from the store's Get (approvals, questions, test cases and block filled in).
 func (d *Dispatcher) Attention(ctx context.Context, t *Task) (*Attention, []UpcomingApproval) {
 	if t == nil {
 		return nil, nil

@@ -13,7 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/mcpoauth"
 )
 
-// Resolved from the run's API key only; never fill from the request's query or body.
 type Run struct {
 	KeyID       string
 	TaskID      string
@@ -24,9 +23,7 @@ type Run struct {
 	Reach       credentials.Reach
 }
 
-// Called on every forwarded request so revoked grants and disabled credentials apply on the next
-// call; do not cache.
-// A *Refusal becomes 403, any other error 502.
+// Do not cache: revoked grants and disabled credentials must stop working on the next call.
 type UpstreamAuth interface {
 	UpstreamHeaders(ctx context.Context, reg mcp.Registration, run Run) (http.Header, error)
 }

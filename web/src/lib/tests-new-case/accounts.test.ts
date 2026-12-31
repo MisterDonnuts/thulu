@@ -63,4 +63,23 @@ describe("accountOptions", () => {
   it("defaults to the first option with secrets", () => {
     expect(defaultAccount(accountOptions(env, [])).label).toBe("QA");
   });
+
+  it("lists linked test accounts first and keeps their names out of the groups", () => {
+    const opts = accountOptions(
+      {
+        id: "e1",
+        secret_names: ["ADMIN_EMAIL", "ADMIN_OTP_SECRET", "ADMIN_PASSWORD", "QA_EMAIL"],
+        accounts: [
+          {
+            id: "a1",
+            name: "Admin",
+            secret_names: ["ADMIN_EMAIL", "ADMIN_OTP_SECRET", "ADMIN_PASSWORD"],
+          },
+        ],
+      },
+      [request("Admin pedido", ["ADMIN_PASSWORD", "ADMIN_EMAIL", "ADMIN_OTP_SECRET"], ["e1"])],
+    );
+    expect(opts.map((o) => o.id)).toEqual(["", "a:a1", "g:QA"]);
+    expect(defaultAccount(opts).id).toBe("a:a1");
+  });
 });

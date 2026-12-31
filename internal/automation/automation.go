@@ -31,17 +31,15 @@ const (
 )
 
 const (
-	StepMCP       = "mcp"
-	StepHTTP      = "http"
-	StepScript    = "script"
-	StepQuery     = "query"
-	StepCondition = "condition"
-	StepFanout    = "fanout"
-	StepTask      = "task"
-	StepMention   = "mention"
-	StepMove      = "move"
-	// Only automations the daemon generates for a deploy watch carry it; api refuses it in a recipe
-	// a person wrote.
+	StepMCP         = "mcp"
+	StepHTTP        = "http"
+	StepScript      = "script"
+	StepQuery       = "query"
+	StepCondition   = "condition"
+	StepFanout      = "fanout"
+	StepTask        = "task"
+	StepMention     = "mention"
+	StepMove        = "move"
 	StepDeployWatch = "deploy_watch"
 )
 
@@ -260,8 +258,6 @@ func (d Duration) String() string {
 
 func (d *Duration) UnmarshalYAML(value *yaml.Node) error {
 	if value.Kind != yaml.ScalarNode {
-		// Returned as a yaml.TypeError so yamlError's yamlWrongType pattern matches it and reports
-		// "takes a duration".
 		return &yaml.TypeError{Errors: []string{
 			//i18n:ignore a yaml.v3 message, read back by yamlError, never shown
 			fmt.Sprintf("line %d: cannot unmarshal %s into automation.Duration", value.Line, value.ShortTag()),
@@ -322,8 +318,6 @@ type Automation struct {
 
 	Parsed *Spec `json:"parsed,omitempty"`
 
-	// Transient, set by ClaimDue. The catch-up gate measures lateness against DueAt; using now
-	// would make a firing the daemon slept through look punctual.
 	DueAt time.Time `json:"-"`
 }
 
@@ -382,7 +376,6 @@ func ParseSpec(src string) (*Spec, error) {
 	return &spec, nil
 }
 
-// These match yaml.v3's error text verbatim; recheck them when upgrading yaml.v3.
 var (
 	//i18n:ignore a yaml.v3 message pattern, not a message
 	yamlUnknownKey = regexp.MustCompile(`^line (\d+): field (\S+) not found in type \S+$`)

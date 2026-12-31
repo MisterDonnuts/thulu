@@ -1,0 +1,68 @@
+---
+import Icon from "./Icon.astro";
+import type { Attrs } from "../lib/ui/dom";
+import { foldBodyId, foldClasses, foldStateAttrs, type FoldTone } from "../lib/ui/fold";
+
+interface Props {
+  key: string;
+  title: string;
+  meta?: string;
+  state?: string;
+  tone?: FoldTone;
+  open?: boolean;
+  toggleAttrs?: Attrs;
+  class?: string;
+  [key: string]: unknown;
+}
+const {
+  key,
+  title,
+  meta,
+  state,
+  tone = "neutral",
+  open = false,
+  toggleAttrs,
+  class: extra,
+  ...rest
+} = Astro.props;
+const body = foldBodyId(key);
+---
+
+<div class={foldClasses(extra)} data-fold={key} {...rest}>
+  <div class="fold-head">
+    <button
+      type="button"
+      class="fold-toggle"
+      aria-expanded={open}
+      aria-controls={body}
+      {...toggleAttrs}
+    >
+      <Icon name="chevron-right" size="sm" class="fold-caret" />
+      <span class="fold-id">
+        <span class="fold-title"><slot name="title">{title}</slot></span>
+        {
+          (meta || Astro.slots.has("meta")) && (
+            <span class="fold-meta">
+              <slot name="meta">{meta}</slot>
+            </span>
+          )
+        }
+      </span>
+      {
+        (state || Astro.slots.has("state")) && (
+          <span {...foldStateAttrs(tone)}>
+            <slot name="state">{state}</slot>
+          </span>
+        )
+      }
+    </button>
+    {
+      Astro.slots.has("actions") && (
+        <span class="fold-actions">
+          <slot name="actions" />
+        </span>
+      )
+    }
+  </div>
+  <div id={body} class="fold-body" hidden={!open}><slot /></div>
+</div>

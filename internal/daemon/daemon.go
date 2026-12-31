@@ -19,6 +19,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/agentstore"
 	"github.com/MisterDonnuts/thulu/internal/api"
 	"github.com/MisterDonnuts/thulu/internal/apperr"
+	"github.com/MisterDonnuts/thulu/internal/assistant"
 	"github.com/MisterDonnuts/thulu/internal/audit"
 	"github.com/MisterDonnuts/thulu/internal/auth"
 	"github.com/MisterDonnuts/thulu/internal/automation"
@@ -37,6 +38,7 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 	"github.com/MisterDonnuts/thulu/internal/ingest"
 	"github.com/MisterDonnuts/thulu/internal/kubert"
+	"github.com/MisterDonnuts/thulu/internal/learning"
 	"github.com/MisterDonnuts/thulu/internal/logx"
 	"github.com/MisterDonnuts/thulu/internal/mcp"
 	"github.com/MisterDonnuts/thulu/internal/mcpoauth"
@@ -74,9 +76,6 @@ func (c Config) dataDir() string {
 
 func validateAuthStartup(listenAddr string) (string, error) {
 	if auth.DevMode() && listenAddr == ":8585" && !auth.DevModeContainerBind() {
-		// In a container, narrowing to loopback makes the published port unreachable, so the
-		// acknowledged container case keeps the wildcard bind and relies on a loopback-only publish
-		// (see auth.DevModeContainerEnv).
 		listenAddr = "127.0.0.1:8585"
 	}
 	if err := auth.ValidateStartupConfig(listenAddr); err != nil {
@@ -118,7 +117,6 @@ func newMirroredRegistry(sharedDB *sql.DB) *registry.Registry {
 
 func prepareContainers(ctx context.Context, docker *client.Client, dataDir string) {
 	setInstallID(dataDir)
-	// Not inside adoptDataVolume: a nil *client.Client would arrive as a non-nil interface.
 	if docker != nil {
 		adoptDataVolume(ctx, docker, dataDir)
 	}
@@ -174,7 +172,6 @@ func Run(cfg Config) error {
 	if devErr := loadDevSession(dataDir, cfg.ListenAddr); devErr != nil {
 		return devErr
 	}
-	// Must run before anything creates or lists a container.
 	prepareContainers(ctx, docker, dataDir)
 	st, err := openStores(ctx, dataDir)
 	if err != nil {
@@ -197,8 +194,6 @@ func Run(cfg Config) error {
 		return kubeErr
 	}
 	sandboxMgr := buildSandboxManager(ctx, docker, kubeRT, st.sandbox, st.settings, dataDir)
-	// One forwarder shared by the dispatcher and the chat runtime, so a /mcps registration reaches
-	// both.
 	mcpFwd := mcp.NewForwarder()
 	chatSvc, chatBus := buildChatService(ctx, docker, kubeRT, st, dataDir, cfg.AgentsDir, mcpFwd, browserCfg)
 
@@ -218,9 +213,8 @@ func Run(cfg Config) error {
 	})
 	st.registerHealth(srv)
 	st.wireOptional(ctx, srv)
+	startEngineVersions(ctx, srv, st.settings, docker, kubeRT)
 
-	// Start the watcher only after api.New: before that the usage store cannot resolve a run's
-	// workspace, and sessions recorded without one are never visible to their tenant.
 	if docker != nil {
 		startBackgroundBackfills(ctx, st.usage, w)
 		go w.Watch(ctx)
@@ -248,14 +242,7 @@ func Run(cfg Config) error {
 		}
 	})
 
-	go func() {
-		<-ctx.Done()
-		log.Printf("[daemon] %s", i18n.Log("daemon.log.shutting_down"))
-		shutCtx, shutCancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer shutCancel()
-		//nolint:errcheck,contextcheck // shutdown error non-actionable; shutCtx is fresh (request ctx already canceled at this point)
-		srv.Shutdown(shutCtx)
-	}()
+	go shutdownWhenDone(ctx, srv)
 
 	if err := llmAuth.wire(ctx, srv); err != nil {
 		return apperr.Wrap(err, "daemon.errors.llm_gateway")
@@ -275,6 +262,15 @@ func Run(cfg Config) error {
 	return srv.Start()
 }
 
+func shutdownWhenDone(ctx context.Context, srv *api.Server) {
+	<-ctx.Done()
+	log.Printf("[daemon] %s", i18n.Log("daemon.log.shutting_down"))
+	shutCtx, shutCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer shutCancel()
+	//nolint:errcheck,contextcheck // shutdown error non-actionable; shutCtx is fresh (request ctx already canceled at this point)
+	srv.Shutdown(shutCtx)
+}
+
 func startOperations(
 	ctx context.Context,
 	docker *client.Client,
@@ -288,13 +284,12 @@ func startOperations(
 	startInfra(ctx, docker, kubeRT, st, srv, dataDir)
 	if kubeRT != nil {
 		startRoomWatch(ctx, kubeRT, srv)
-		startImageBuild(ctx, kubeRT)
+		startImageBuild(ctx, kubeRT, srv.EngineVersions().Versions())
 		startHourMeter(ctx, kubeRT, st)
 	}
 	srv.StartSetupPrewarms(ctx)
 }
 
-// The daemon holds the singleton lease by now, so no other replica counts the same pods.
 func startHourMeter(ctx context.Context, kubeRT *kubert.Runtime, st *stores) {
 	if st.entitle == nil || !entitlements.SaaSMode() {
 		return
@@ -327,7 +322,6 @@ func startCleanup(
 	janitor.Start(ctx)
 	hk := api.Housekeeping{Cleanup: janitor.Status}
 	if dataDir != "" {
-		// deploy/backup.sh writes its last run here; see write_status.
 		hk.BackupStatusPath = filepath.Join(dataDir, "backup-status.json")
 	}
 	srv.SetHousekeeping(hk)
@@ -343,17 +337,13 @@ func startCleanup(
 }
 
 type stores struct {
-	db *sql.DB
-	// Held from before the first migration until shutdown, so a second daemon on the same database
-	// waits instead of running boot work concurrently.
-	lease     *singleton.Lease
-	usage     *usage.Store
-	project   *project.Store
-	envMetric *envmetrics.Store
-	ingest    *ingest.Store
-	otlpDec   *ingest.OTLPDecoder
-	// One shared instance for the API route and the sweep: two would each keep their own cooldown
-	// and double the limit.
+	db           *sql.DB
+	lease        *singleton.Lease
+	usage        *usage.Store
+	project      *project.Store
+	envMetric    *envmetrics.Store
+	ingest       *ingest.Store
+	otlpDec      *ingest.OTLPDecoder
 	envCollector *envmetrics.Collector
 	task         *task.Store
 	settings     *settings.Store
@@ -373,11 +363,11 @@ type stores struct {
 	stageReg     *stage.Store
 	automations  *automation.Store
 	evidence     *evidence.Store
+	assistant    *assistant.Store
+	learning     *learning.Store
 	runner       *runner.Store
 }
 
-// Exits without the orderly shutdown on purpose: that takes up to 30s, and the replacement daemon
-// may already be taking over.
 func exitOnLostLease(ctx context.Context, lease *singleton.Lease) {
 	select {
 	case <-lease.Lost():
@@ -399,8 +389,6 @@ func openStores(ctx context.Context, dataDir string) (st *stores, err error) {
 	if mkErr := os.MkdirAll(dataDir, 0o750); mkErr != nil {
 		return nil, apperr.Wrap(mkErr, "daemon.errors.create_data_dir", "dir", dataDir)
 	}
-	// The deferred close must hold its own pointer: error returns set the named st to nil, and
-	// closing through it panics and hides the error.
 	opened := &stores{}
 	st = opened
 	defer func() {
@@ -418,8 +406,6 @@ func openStores(ctx context.Context, dataDir string) (st *stores, err error) {
 		err = apperr.Wrap(err, "daemon.errors.open_database")
 		return st, err
 	}
-	// sql.Open does not connect; wait here before the first migration so a pod booting ahead of
-	// Postgres or its NetworkPolicy does not crash-loop.
 	if err = db.WaitReady(ctx, st.db, dbWait); err != nil {
 		err = apperr.Wrap(err, "daemon.errors.open_database")
 		return nil, err
@@ -447,6 +433,7 @@ func openStores(ctx context.Context, dataDir string) (st *stores, err error) {
 	if st.task, err = task.NewStore(st.db, attachmentsDir); err != nil {
 		return nil, err
 	}
+	st.project.WithTaskBases(st.task.BaseBranch)
 
 	defaultPlan := entitlements.PlanSelfHosted
 	if auth.SaaSMode() {
@@ -473,20 +460,18 @@ func openStores(ctx context.Context, dataDir string) (st *stores, err error) {
 		func() (e error) { st.ingest, e = ingest.NewStore(st.db); return },
 		func() (e error) { st.automations, e = automation.NewStore(st.db); return },
 		func() (e error) { st.evidence, e = evidence.NewStore(st.db); return },
+		func() (e error) { st.assistant, e = assistant.NewStore(st.db); return },
+		func() (e error) { st.learning, e = learning.NewStore(st.db); return },
 		func() (e error) { st.runner, e = runner.NewStore(st.db); return },
 		func() error { return tokenopt.Migrate(st.db) },
 	} {
-		// The explicit return assigns the named err, so the deferred closeAll still sees the
-		// failure.
 		if openErr := open(); openErr != nil {
 			return nil, openErr
 		}
 	}
-	// Must be set before anything reads the entitlements store.
 	st.entitle.ExemptWorkspace(os.Getenv(api.OperatorWorkspaceEnv))
 	st.syncCatalog(ctx)
 	recordVersion(ctx, st.audit)
-	// Must run after every store holding sealed secrets has migrated.
 	if _, err := secretbox.MigrateAtStartup(ctx, st.db); err != nil {
 		return nil, apperr.Wrap(err, "daemon.errors.reencrypt_secrets")
 	}
@@ -499,14 +484,11 @@ func openStores(ctx context.Context, dataDir string) (st *stores, err error) {
 	} else if n > 0 {
 		log.Printf("[daemon] %s", i18n.Log("daemon.log.legacy_stage_cmds_migrated", "count", n))
 	}
-	// Not in NewStore: the CLI opens the store too, while this daemon may be cloning.
 	st.project.FailInterruptedClones(ctx)
 	log.Printf("[daemon] %s", i18n.Log("daemon.log.stores_opened", "dir", dataDir))
 	return st, nil
 }
 
-// The nil check is required: a nil *sql.DB wrapped in io.Closer is not == nil, so logx.Close would
-// dereference it.
 func (st *stores) closeAll() {
 	if st.lease != nil {
 		st.lease.Release()
@@ -566,6 +548,8 @@ func (st *stores) wireOptional(ctx context.Context, srv *api.Server) {
 	autoEngine := automation.NewEngine(st.automations, srv.AutomationDeps())
 	srv.SetAutomations(st.automations, autoEngine, automation.NewScheduler(st.automations, autoEngine))
 	srv.SetEvidence(st.evidence, srv.NewEvidenceService(st.evidence, evidenceMaxRunners()))
+	srv.SetAssistant(st.assistant)
+	srv.SetLearning(st.learning)
 	if runnersEnabled() {
 		srv.SetRunners(st.runner)
 	}
@@ -658,7 +642,6 @@ func startBackgroundBackfills(ctx context.Context, usageStore *usage.Store, w *w
 		} else if n > 0 {
 			log.Printf("[usage] %s", i18n.Log("daemon.log.adopted_orphan_sessions", "count", n))
 		}
-		// Must run last: it rewrites the tool events the two backfills above may have added.
 		reattributeSessions(ctx, usageStore)
 	}()
 	go func() {
@@ -892,9 +875,6 @@ func buildSandboxManager(
 	}
 	dockerWrap := runtime
 	memoryBytes := parseSandboxMemoryEnv(os.Getenv("OCTOPUS_SANDBOX_MEMORY_BYTES"))
-	// With a shared data volume the manager must mount TypeVolume+Subpath, not bind daemon-internal
-	// paths. Keep in sync with the OCTOPUS_DATA_VOLUME wiring in internal/api/handle_tasks.go
-	// (LaunchForStage).
 	dataVolume := strings.TrimSpace(os.Getenv("OCTOPUS_DATA_VOLUME"))
 	mgr := sandbox.NewManager(sandboxStore, settingsStore, dockerWrap, sandbox.ManagerConfig{
 		PublicHost:  publicHost,
@@ -948,7 +928,6 @@ func parseSandboxMemoryEnv(s string) int64 {
 	return n * mult
 }
 
-// Loops here must not depend on Docker: they also run in Kubernetes mode.
 func (st *stores) startBackgroundLoops(ctx context.Context) {
 	go st.runRefreshTokenGC(ctx)
 	go st.runAuditRetentionGC(ctx)
@@ -960,8 +939,6 @@ func (st *stores) startBackgroundLoops(ctx context.Context) {
 	st.collector().Start(ctx)
 }
 
-// Must be one shared decoder: the HTTP handler fills in-memory buckets and the flusher drains them,
-// so two instances would each write half the traffic.
 func (st *stores) otlp() *ingest.OTLPDecoder {
 	if st.otlpDec == nil {
 		st.otlpDec = ingest.NewOTLPDecoder(st.envMetric)
@@ -990,9 +967,11 @@ func envMetricsCloudURL() string {
 
 func startSchedulers(ctx context.Context, srv *api.Server) {
 	srv.StartAutomations(ctx)
+	srv.StartLearning(ctx)
 	srv.StartEvidence(ctx)
 	srv.StartRunners(ctx)
 	srv.StartPRReconciler(ctx)
+	srv.StartAssistant(ctx)
 }
 
 func setInstallID(dataDir string) {

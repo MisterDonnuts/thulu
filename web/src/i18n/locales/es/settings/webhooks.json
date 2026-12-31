@@ -29,16 +29,9 @@
   "deliveries": {
     "empty": "Todavía no hubo entregas.",
     "load_failed": "No se pudieron cargar las entregas.",
-    "when": "Cuándo",
-    "event": "Evento",
-    "result": "Resultado",
-    "duration": "Tiempo",
     "retry": "Reintentar",
     "retried": "Entrega en cola de nuevo",
-    "retry_failed": "No se pudo volver a encolar la entrega",
-    "attempt": "Intento",
-    "state": "Estado",
-    "actions": "Acciones"
+    "retry_failed": "No se pudo volver a encolar la entrega"
   },
   "confirm": {
     "rotate_title": "¿Rotar el secreto de firma?",
@@ -53,7 +46,8 @@
   "errors": {
     "add_failed": "No se pudo agregar el webhook",
     "rotate_failed": "No se pudo rotar el secreto",
-    "delete_failed": "No se pudo eliminar"
+    "delete_failed": "No se pudo eliminar",
+    "events_failed": "No se pudo leer qué eventos hay."
   },
   "empty": {
     "none": "No hay webhooks configurados.",

@@ -11,14 +11,9 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// The chain catches edits, deletions and insertions by anyone who does not recompute it. A
-// superuser rewrite or tail truncation needs OCTOPUS_AUDIT_SINK or a recorded head hash.
-
-// Every daemon on the database must use this same key (ASCII "octoaudt").
 const auditChainLockKey int64 = 0x6f63746f61756474
 
-// Fields are strconv.Quote'd so field boundaries are unambiguous. Changing this serialization
-// breaks verification of every stored row.
+// Changing this serialization breaks verification of every audit row already stored.
 func rowHash(prev string, e *Entry, meta string) string {
 	fields := []string{
 		e.ID, string(e.Kind), e.WorkspaceID, e.ActorID, e.ActorType, e.ActorLabel, e.ActorEmail,
@@ -79,8 +74,6 @@ func (s *Store) VerifyChain(ctx context.Context) (ChainReport, error) {
 			rep.Legacy++
 			continue
 		}
-		// The first chained row may point at a predecessor the retention sweep deleted; every later
-		// row must point at the row before it.
 		if !first && e.PrevHash != prev {
 			return rep.broken(ctx, &e, "audit.chain.prev_hash_mismatch"), nil
 		}

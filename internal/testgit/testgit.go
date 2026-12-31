@@ -20,7 +20,6 @@ func BareRepoAt(t *testing.T, dest string) string {
 	if err := os.MkdirAll(src, 0o750); err != nil {
 		t.Fatal(i18n.Log("testgit.errors.mkdir_failed", "path", src, "err", err))
 	}
-	// Identity is set on the repo: a CI runner with no git identity cannot commit.
 	git(t, src, "init", "-b", "main")
 	git(t, src, "config", "user.email", "test@example.com")
 	git(t, src, "config", "user.name", "test")
@@ -38,8 +37,6 @@ func Clone(t *testing.T, src, dest string) {
 	git(t, "", "clone", src, dest)
 }
 
-// Pass root with symlinks resolved (filepath.EvalSymlinks of t.TempDir() on macOS): git records
-// real paths in the worktree's .git pointer.
 func LinkedWorktree(t *testing.T, src, root, name, branch string) string {
 	t.Helper()
 	clone := filepath.Join(root, name)
@@ -60,9 +57,6 @@ func git(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// IsolateHostConfig keeps the host's system git config out of the tests; call it from TestMain
-// before m.Run. Xcode's system config sets credential.helper=osxkeychain, which would store test
-// push credentials in the keychain.
 func IsolateHostConfig() error {
 	for k, v := range map[string]string{"GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"} {
 		if err := os.Setenv(k, v); err != nil {

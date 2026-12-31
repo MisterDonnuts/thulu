@@ -34,7 +34,13 @@ func (s *Server) handleRunnerInventory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.adoptMappedFolders(r.Context(), rn, inv.Mapped)
-	w.WriteHeader(http.StatusNoContent)
+	updates, err := s.runnerStore.SettleEngineUpdates(r.Context(), rn.ID, &inv)
+	logx.Warn(err, "api.engine_versions.log.settle_failed", "runner", rn.ID)
+	if len(updates) == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	writeJSON(w, http.StatusOK, runner.InventoryResponse{EngineUpdates: updates})
 }
 
 func (s *Server) adoptMappedFolders(ctx context.Context, rn *runner.Runner, mapped map[string]string) {
@@ -140,9 +146,23 @@ func cleanEngines(in []runner.EngineState) []runner.EngineState {
 		st.Org = clip(strings.TrimSpace(st.Org), 200)
 		st.Method = clip(strings.TrimSpace(st.Method), 50)
 		st.Error = clip(strings.TrimSpace(st.Error), 500)
+		st.Update = cleanEngineUpdate(st.Update)
 		out = append(out, st)
 	}
 	return out
+}
+
+func cleanEngineUpdate(in *runner.EngineUpdateState) *runner.EngineUpdateState {
+	if in == nil {
+		return nil
+	}
+	switch in.State {
+	case runner.EngineUpdateRunning, runner.EngineUpdateDone, runner.EngineUpdateFailed:
+	default:
+		return nil
+	}
+	return &runner.EngineUpdateState{ID: clip(in.ID, 64), State: in.State,
+		Detail: strings.ToValidUTF8(clip(strings.TrimSpace(in.Detail), 2400), ""), At: in.At.UTC()}
 }
 
 func clip(s string, n int) string {
@@ -206,8 +226,6 @@ func (s *Server) handleRunnerRepos(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// The runner checks the folder again against its own config before a run; this check is for the
-// person, not the defense.
 func (s *Server) checkRunnerFolder(ctx context.Context, rn *runner.Runner, path, projectID string) (string, *runner.InventoryRepo, error) {
 	clean, ok := cleanPath(path)
 	if !ok {
@@ -292,8 +310,6 @@ func (s *Server) handleRunnerAddProject(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusCreated, runner.AddProjectResponse{ProjectID: proj.ID, ProjectName: proj.Name, Created: true})
 }
 
-// A runner never hears that a task ended, so it prunes worktrees from this list. Any failure
-// answers an error, never a partial list: the runner reads a missing branch as closed.
 func (s *Server) handleRunnerWorktrees(w http.ResponseWriter, r *http.Request) {
 	rn := callingRunner(r)
 	if s.projectStore == nil || s.taskStore == nil {

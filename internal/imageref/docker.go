@@ -30,8 +30,6 @@ func (e *MissingError) Unwrap() error {
 	return apperr.New("imageref.errors.image_missing", "ref", e.Ref, "env", RegistryEnv)
 }
 
-// A bare name is never pulled: Docker would fetch it from Docker Hub, where anyone can publish under
-// a name Thulu builds locally. Pulls are anonymous; pre-pull for authed registries.
 func EnsureLocal(ctx context.Context, api DockerImages, ref string) error {
 	_, _, err := api.ImageInspectWithRaw(ctx, ref)
 	if err == nil {
@@ -55,7 +53,6 @@ func EnsureLocal(ctx context.Context, api DockerImages, ref string) error {
 	return nil
 }
 
-// The pull only completes once the progress stream is consumed; errors arrive inside the stream.
 func drainPull(r io.Reader) error {
 	dec := json.NewDecoder(r)
 	for {

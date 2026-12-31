@@ -121,8 +121,6 @@ func diffSize(d project.TaskDiff) int {
 	return n
 }
 
-// fn gets a context detached from the first caller's request, so a closed tab does not fail the
-// others waiting on the same key.
 func (c *taskDiffCache) compute(ctx context.Context, key string, fn func(ctx context.Context) ([]any, error)) ([]any, error) {
 	ch := c.group.DoChan(key, func() (any, error) {
 		base := context.WithoutCancel(ctx)
@@ -140,7 +138,6 @@ func (c *taskDiffCache) compute(ctx context.Context, key string, fn func(ctx con
 	case res := <-ch:
 		vals, ok := res.Val.([]any)
 		if res.Err != nil || !ok {
-			// !ok only with an error: fn returns []any.
 			return nil, res.Err
 		}
 		return vals, nil

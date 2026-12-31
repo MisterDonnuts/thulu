@@ -39,6 +39,7 @@
     "creating_upload": "creando proyecto desde una subida: {name}",
     "remove_upload": "borrar la subida recibida {path}",
     "archive_stream": "enviar el zip del proyecto {project}, rama {branch}",
+    "remote_branches": "pedirle las ramas al remoto del proyecto {project}",
     "task_branches": "listar las ramas de tareas del proyecto {project}"
   },
   "audit": {

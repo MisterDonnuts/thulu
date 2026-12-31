@@ -25,7 +25,6 @@ ENGINE="${ENGINE:-claude-code}"
 MCP_ARGS=""
 [ -f "$MCP_ARGS_FILE" ] && MCP_ARGS="$(cat "$MCP_ARGS_FILE")"
 
-# Not /tmp: its sticky bit blocks files created by a different uid.
 INPUT_FILE="$(mktemp "${OCTOPUS_ROOT}/runs/chat-input.XXXXXX.md")"
 trap 'rm -f "$INPUT_FILE"' EXIT
 
@@ -47,7 +46,6 @@ HOST_RUN=""
 [ "${OCTOPUS_HOST_RUN:-}" = "1" ] && HOST_RUN=1
 [ -n "$HOST_RUN" ] || chown node:node "$INPUT_FILE" 2>/dev/null || true
 
-# max_turns exits 1; the turn's output is still valid.
 set +eo pipefail
 
 OUTPUT_LOG="${OCTOPUS_ROOT}/runs/${CHAT_ID:-chat}.jsonl"
@@ -55,8 +53,6 @@ OUTPUT_LOG="${OCTOPUS_ROOT}/runs/${CHAT_ID:-chat}.jsonl"
 TURN_HOME=""
 [ -n "$HOST_RUN" ] || TURN_HOME="export HOME=/home/node" # i18n-ignore a shell command, not a message
 
-# ENGINE_TURN_KIND=chat tells the adapter a person drives the turn (claude-code.sh keeps Workflow
-# for chats). Kubernetes runs without setuid, where gosu fails "operation not permitted".
 # i18n-ignore a shell script, not a message
 TURN_SCRIPT="
     $TURN_HOME

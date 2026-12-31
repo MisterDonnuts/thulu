@@ -173,10 +173,15 @@ func (s *Store) SetCriteria(ctx context.Context, taskID, actor string, in []Crit
 	if _, err = tx.ExecContext(ctx, s.rb(`UPDATE tasks SET body = ?, updated_at = ? WHERE id = ?`), body, now, taskID); err != nil {
 		return nil, apperr.Wrap(err, "task.errors.criteria_write", "task", taskID)
 	}
+	prevTexts := t.texts()
+	t.Body, t.UpdatedAt = body, now
+	err = s.recordTextEdits(ctx, tx, t, prevTexts, actor)
+	if err != nil {
+		return nil, err
+	}
 	if err = tx.Commit(); err != nil {
 		return nil, apperr.Wrap(err, "task.errors.criteria_write", "task", taskID)
 	}
-	t.Body, t.UpdatedAt = body, now
 	s.notify(ChangeUpdated, t)
 	s.afterCriteriaChange(ctx, taskID, actor, change)
 	return s.ListCriteria(ctx, taskID)

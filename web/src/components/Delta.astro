@@ -1,0 +1,27 @@
+---
+import { deltaBox, deltaClasses, type DeltaBox, type DeltaSize } from "../lib/ui/delta";
+
+interface Props {
+  added?: string;
+  deleted?: string;
+  boxes?: readonly DeltaBox[];
+  size?: DeltaSize;
+  class?: string;
+  [key: string]: unknown;
+}
+const { added, deleted, boxes, size, class: cls, ...rest } = Astro.props;
+---
+
+<span class={deltaClasses(size, cls)} {...rest}
+  >{added && <span class="delta-added">{added}</span>}{
+    deleted && <span class="delta-deleted">{deleted}</span>
+  }{
+    boxes?.length ? (
+      <span class="delta-boxes" aria-hidden="true">
+        {boxes.map((b) => (
+          <i data-box={deltaBox(b)} />
+        ))}
+      </span>
+    ) : null
+  }</span
+>

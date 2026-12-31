@@ -3,13 +3,13 @@ import type { Stage, TaskType } from "./stages";
 import { taskTypeOf } from "./stages";
 import {
   buttonHTML,
-  countHTML,
-  dotHTML,
+  columnEl,
   esc,
-  icoSvg,
+  glyphHTML,
   menuItemsHTML,
   tabsHTML,
   tagHTML,
+  type ColumnMode,
   type MenuEntry,
   type TagOptions,
 } from "./ui";
@@ -89,12 +89,12 @@ export function columnEmptyLabel(total: number, stageLabel: string): string {
 }
 
 export function wipStatsHTML(c: WipCounts): string {
-  const stat = (n: number, word: string) =>
-    `<span class="wip-stat"><span class="wip-num">${n}</span> ${esc(word)}</span>`;
+  const stat = (n: number, text: string) =>
+    `<span>${esc(text).replace(String(n), "<strong>$&</strong>")}</span>`;
   return (
-    stat(c.open, t("lib.board.stats.open")) +
-    stat(c.inProgress, t("lib.board.stats.in_progress")) +
-    stat(c.needsReview, t("lib.board.stats.to_review"))
+    stat(c.open, t("lib.board.stats.open", { count: c.open })) +
+    stat(c.inProgress, t("lib.board.stats.in_progress", { count: c.inProgress })) +
+    stat(c.needsReview, t("lib.board.stats.to_review", { count: c.needsReview }))
   );
 }
 
@@ -125,61 +125,24 @@ export function withColumnWidth(
   return rest;
 }
 
-export function columnDotHTML(): string {
-  return dotHTML("neutral", { attrs: { style: "--dot-color:var(--col-color,var(--fg-4))" } });
-}
-
-export function columnHeadHTML(s: Stage, extra = ""): string {
-  return `
-        <div class="col-head">
-          <button type="button" class="col-grip" data-col-grip aria-label="${esc(
-            t("lib.board_editor.head.move", { column: s.label }),
-          )}"><span class="col-grip-dots" aria-hidden="true"></span></button>
-          ${columnDotHTML()}
-          <span class="col-title">${esc(s.label)}</span>
-          ${extra}
-          ${buttonHTML({
-            iconOnly: true,
-            icon: "more",
-            label: t("lib.board_editor.head.options", { column: s.label }),
-            title: t("lib.board_editor.head.options_title"),
-            variant: "ghost",
-            cls: "col-menu-btn",
-            attrs: { "data-col-menu": true, "aria-haspopup": "menu", "aria-expanded": "false" },
-          })}
-        </div>`;
-}
-
-export function columnShellHTML(s: Stage): string {
-  return `${columnHeadHTML(
-    s,
-    `${countHTML(0, { cls: "col-count" })}
-          ${buttonHTML({
-            iconOnly: true,
-            icon: "chevron-left",
-            label: t("lib.board.columns.fold", { column: s.label }),
-            title: t("lib.board.columns.fold_hint"),
-            variant: "ghost",
-            cls: "col-fold",
-            attrs: { "data-col-fold": true },
-          })}`,
-  )}
-        <div class="col-cards">
-          <div class="col-list"></div>
-          ${buttonHTML({
-            label: t("lib.board.buttons.new_task"),
-            icon: "plus",
-            variant: "ghost",
-            size: "sm",
-            cls: "col-add",
-            attrs: { "data-add-stage": s.id },
-          })}
-        </div>
-        <button type="button" class="col-strip" data-col-unfold hidden>
-          ${columnDotHTML()}
-          <span class="col-strip-name">${esc(s.label)}</span>
-          ${countHTML(0, { cls: "col-strip-count" })}
-        </button>`;
+export function boardColumnEl(s: Stage, mode: ColumnMode = {}): HTMLElement {
+  return columnEl({
+    label: s.label,
+    color: s.color,
+    count: 0,
+    fold: true,
+    scroll: true,
+    resize: { label: t("tasks.board.resize_column"), title: t("tasks.hints.drag_to_resize") },
+    ...mode,
+    attrs: { "data-stage": s.id },
+    bodyHTML: `<div class="col-list"></div>${buttonHTML({
+      label: t("lib.board.buttons.new_task"),
+      icon: "plus",
+      variant: "ghost",
+      size: "sm",
+      attrs: { "data-add-stage": s.id },
+    })}`,
+  });
 }
 
 export function columnStripLabel(label: string, count: number): string {
@@ -206,13 +169,15 @@ export function stageTabsHTML(
   });
 }
 
-export function typeIconHTML(types: TaskType[], typeID: string | undefined, cls = "ico"): string {
+export function typeIconHTML(types: TaskType[], typeID: string | undefined): string {
   const tt = taskTypeOf(types, typeID);
   if (!tt) return "";
-  const inner = tt.icon ? icoSvg(`tt-${tt.icon}`, cls) : `<span class="tt-dot"></span>`;
-  const color = tt.color ?? "";
-  const style = color ? ` style="--tt-color:${esc(color)}"` : "";
-  return `<span class="task-type" title="${esc(tt.label)}"${style}>${inner}</span>`;
+  return glyphHTML({
+    icon: tt.icon ? `tt-${tt.icon}` : undefined,
+    size: "sm",
+    color: tt.color,
+    label: tt.label,
+  });
 }
 
 export function typeTagHTML(
@@ -247,17 +212,12 @@ export function typeFilterItemsHTML(types: TaskType[], active: string[]): string
     role: "menuitemcheckbox",
     checked: active.includes(id),
     keepOpen: true,
-    leadHTML: icon
-      ? `<span class="tf-icon"${color ? ` style="--tt-color:${esc(color)}"` : ""}>${icon}</span>`
-      : undefined,
+    leadHTML: icon ? glyphHTML({ icon: `tt-${icon}`, color }) : undefined,
     indent: !icon,
-    cls: "tf-item",
     attrs: { "data-type": id },
   });
   return menuItemsHTML([
-    ...types.map((tt) =>
-      item(tt.id, tt.label, tt.icon ? icoSvg(`tt-${tt.icon}`) : "", tt.color ?? ""),
-    ),
+    ...types.map((tt) => item(tt.id, tt.label, tt.icon ?? "", tt.color ?? "")),
     item("", t("lib.board.labels.untyped"), "", ""),
   ]);
 }

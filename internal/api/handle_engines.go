@@ -27,7 +27,6 @@ type EngineInfo struct {
 	MachineLogin        bool     `json:"machine_login"`
 	MachineLoginCommand string   `json:"machine_login_command,omitempty"`
 
-	// HasKey/KeyHint stay for the init wizard and older clients.
 	HasKey             bool   `json:"has_key"`
 	KeyHint            string `json:"key_hint,omitempty"`
 	UpdatedAt          string `json:"updated_at,omitempty"`
@@ -38,7 +37,6 @@ type EngineInfo struct {
 	HostFallback       bool   `json:"host_fallback"`
 }
 
-// EnvVars and Clears are omitted on purpose: they would leak how credentials are wired into runs.
 type KeyKindView struct {
 	ID        string `json:"id"`
 	Label     string `json:"label"`
@@ -54,6 +52,7 @@ type engineDescriptor struct {
 	KeyKinds            []engine.KeyKind
 	Models              []string
 	DefaultModel        string
+	ExecutorModel       string
 	TurnBudget          bool
 	IsDefault           bool
 	Effort              bool
@@ -88,6 +87,7 @@ func availableEngines(ctx context.Context) []engineDescriptor {
 			KeyKinds:           caps.KeyKinds,
 			Models:             caps.Models,
 			DefaultModel:       caps.DefaultModel,
+			ExecutorModel:      caps.ExecutorModel,
 			TurnBudget:         caps.TurnBudget,
 			IsDefault:          name == engine.DefaultName,
 			Effort:             caps.EffortFlag,

@@ -50,8 +50,7 @@ func PodFinishedAt(pod *corev1.Pod) time.Time {
 
 type ExitSettled func(ctx context.Context, pod ExitedPod) bool
 
-// SweepExitedPods deletes exited non-chat pods except those settled holds back, whose lost exit
-// Reconcile replays from the pod.
+// SweepExitedPods skips the pods settled holds back: Reconcile still needs their exit.
 func (r *Runtime) SweepExitedPods(ctx context.Context, olderThan time.Duration, settled ExitSettled) (int, error) {
 	namespaces, err := r.ListManagedNamespaces(ctx)
 	if err != nil {
@@ -98,8 +97,7 @@ func (r *Runtime) SweepExitedPods(ctx context.Context, olderThan time.Duration, 
 	return deleted, nil
 }
 
-// SweepStrandedPods deletes agent pods Pending longer than olderThan whose PersistentVolumeClaim no
-// longer exists.
+// SweepStrandedPods deletes Pending agent pods whose claim is gone.
 func (r *Runtime) SweepStrandedPods(ctx context.Context, olderThan time.Duration) (int, error) {
 	namespaces, err := r.ListManagedNamespaces(ctx)
 	if err != nil {
@@ -137,7 +135,6 @@ func (r *Runtime) SweepStrandedPods(ctx context.Context, olderThan time.Duration
 	return deleted, nil
 }
 
-// missingClaim returns "" when every claim exists or one could not be read.
 func (r *Runtime) missingClaim(ctx context.Context, ns string, pod *corev1.Pod) string {
 	for i := range pod.Spec.Volumes {
 		v := &pod.Spec.Volumes[i]
@@ -155,8 +152,7 @@ func (r *Runtime) missingClaim(ctx context.Context, ns string, pod *corev1.Pod) 
 	return ""
 }
 
-// TeardownTenant deletes a workspace's tenant namespaces; anything created for a tenant elsewhere must
-// be deleted here too.
+// TeardownTenant must delete everything created for a tenant.
 func (r *Runtime) TeardownTenant(ctx context.Context, workspaceID string) error {
 	tenant := sanitizeDNS1123(workspaceID)
 	if tenant == "" {
@@ -204,8 +200,6 @@ func (r *Runtime) deleteTenantNamespace(ctx context.Context, name, tenant string
 	if ns.DeletionTimestamp != nil {
 		return nil
 	}
-	// The UID precondition pins the delete to the namespace inspected above; one recreated under
-	// the same name fails with Conflict.
 	uid := ns.UID
 	err = nsClient.Delete(ctx, name, metav1.DeleteOptions{Preconditions: &metav1.Preconditions{UID: &uid}})
 	if apierrors.IsNotFound(err) {

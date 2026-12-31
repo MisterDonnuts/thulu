@@ -1,7 +1,13 @@
 ---
-// Markup must match checkHTML() in lib/ui/check.ts.
 import Icon from "./Icon.astro";
-import { checkClasses, checkIds, checkReason, checkType, type CheckType } from "../lib/ui/check";
+import {
+  checkBodyClasses,
+  checkClasses,
+  checkIds,
+  checkReason,
+  checkType,
+  type CheckType,
+} from "../lib/ui/check";
 
 interface Props {
   type?: CheckType;
@@ -14,6 +20,7 @@ interface Props {
   reason?: string;
   card?: boolean;
   head?: boolean;
+  hideLabel?: boolean;
   icon?: string;
   id?: string;
   error?: string;
@@ -34,6 +41,7 @@ const {
   reason,
   card,
   head,
+  hideLabel,
   icon,
   id,
   error,
@@ -50,7 +58,7 @@ const ids = checkIds({ id, hint: hasHint, reason: !!reason, errorId });
 const hasTrailing = Astro.slots.has("trailing");
 ---
 
-<label class={checkClasses({ card, head, cls: extra })} {...rest}>
+<label class={checkClasses({ card, head, hideLabel, cls: extra })} {...rest}>
   <input
     type={inputType}
     class={["check-input", inputClass].filter(Boolean).join(" ")}
@@ -64,7 +72,7 @@ const hasTrailing = Astro.slots.has("trailing");
     {...inputAttrs}
   />
   {icon && <Icon name={icon} class="check-ico" />}
-  <span class="check-body">
+  <span class={checkBodyClasses(hideLabel)}>
     <span class="check-label" id={ids.label}>{label ?? <slot />}</span>
     {
       hasHint && (

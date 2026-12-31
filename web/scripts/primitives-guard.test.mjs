@@ -1,17 +1,18 @@
-// Never add entries to primitives-guard.exceptions.json for new code; add a variant in
-// styles/primitives/ instead.
-
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { parseRules, unwrapGlobal } from "./css-rules.mjs";
-import { primitiveClasses, redefinitions, subjectClasses } from "./primitives-guard.mjs";
+import {
+  libraryClasses,
+  primitiveClasses,
+  redefinitions,
+  subjectClasses,
+} from "./primitives-guard.mjs";
 
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");
 const src = join(web, "src");
-const primitivesDir = join(src, "styles", "primitives");
 const exceptions = JSON.parse(
   readFileSync(join(web, "scripts", "primitives-guard.exceptions.json"), "utf8"),
 );
@@ -24,12 +25,7 @@ function* sources(dir) {
   }
 }
 
-const primitives = primitiveClasses(
-  readdirSync(primitivesDir).map((name) => ({
-    path: name,
-    text: readFileSync(join(primitivesDir, name), "utf8"),
-  })),
-);
+const primitives = libraryClasses(src);
 
 describe("css-rules", () => {
   it("reads rules inside at-rules, skips keyframes and unwraps :global", () => {
@@ -60,6 +56,11 @@ describe("primitives guard", () => {
   it("flags a page rule that restyles a primitive", () => {
     const hits = redefinitions("p.css", ".x .btn { color: red } .badge.mine { padding: 0 }", prims);
     expect(hits.map((h) => h.selector)).toEqual([".x .btn", ".badge.mine"]);
+  });
+
+  it("flags a feature sheet that changes only a primitive's size", () => {
+    const css = ".chat .btn { min-height: 20px; height: 9px }";
+    expect(redefinitions("styles/features/chat.css", css, prims)).toHaveLength(1);
   });
 
   it("lets a page place a primitive and style what sits inside it", () => {

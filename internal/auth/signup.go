@@ -26,7 +26,6 @@ func SaaSMode() bool {
 	return envOn("OCTOPUS_SAAS_MODE")
 }
 
-// An unknown value counts as allowlist: a typo must never open sign-up to the internet.
 func SignupMode() string {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("OCTOPUS_SIGNUP_MODE"))) {
 	case SignupOpen:
@@ -160,8 +159,6 @@ func (s *UserStore) isOperatorMember(ctx context.Context, userID string) bool {
 	return err == nil && role != ""
 }
 
-// Only an already-linked account may prove operator membership; an email alone is what the
-// allowlist exists to check.
 func (h *Handler) signupAdmit(ctx context.Context, id ssoIdentity, existing *User) error {
 	if SignupMode() != SignupAllowlist {
 		return nil
@@ -182,7 +179,6 @@ func (h *Handler) signupAdmit(ctx context.Context, id ssoIdentity, existing *Use
 	return nil
 }
 
-// Must stay in sync with callerIsOperator in internal/api. A run's key never passes.
 func (h *Handler) requireOperator(w http.ResponseWriter, r *http.Request, perm Permission) bool {
 	ctx := r.Context()
 	op := operatorWorkspace()
@@ -309,8 +305,6 @@ func (h *Handler) handleAddSignupAllowlist(w http.ResponseWriter, r *http.Reques
 	json.NewEncoder(w).Encode(e)
 }
 
-// Refresh does not re-check the allowlist, so removal must revoke sessions or the person stays in
-// until the family expires.
 func (h *Handler) handleRemoveSignupAllowlist(w http.ResponseWriter, r *http.Request) {
 	if !h.requireOperator(w, r, PermMembersWrite) {
 		return

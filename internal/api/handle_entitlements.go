@@ -11,7 +11,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// Embedded so the limits stay top-level for older clients.
 type entitlementView struct {
 	entitlements.Entitlement
 	Hours   entitlements.HourUsage `json:"hours"`
@@ -211,7 +210,7 @@ func (s *Server) seatLimitForWorkspace(workspaceID string) int {
 	}
 	ent, err := s.entitlements.Get(workspaceID)
 	if err != nil {
-		return 0 // fail open on read error: billing limits must not lock admins out
+		return 0
 	}
 	return ent.SeatLimit
 }

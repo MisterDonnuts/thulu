@@ -74,5 +74,8 @@
     "no_output": "report",
     "person_relaunch": "relaunch with a reason",
     "risk_high": "risk"
-  }
+  },
+  "agent_verdict": "{stage}: {verdict}",
+  "kick_back_limit": "{from} could not send it back to {to}: {count} of {max} used",
+  "released": "The task reached {stage}"
 }

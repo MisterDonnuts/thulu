@@ -1,9 +1,7 @@
 import type { StepState } from "./ui/steps";
 
-// Must match the daemon's agentstore.nameRe.
 export const AGENT_NAME_RE = /^[a-z0-9_][a-z0-9_-]{0,63}$/;
 
-// Must match agentstore reservedOwners and reservedAgentNames.
 export const RESERVED_AGENT_NAMES = ["octopus", "runs", "user", "system", "auditor", "automation"];
 
 export type NameProblem = "" | "required" | "invalid" | "reserved" | "taken";
@@ -31,8 +29,6 @@ export function suggestAgentName(name: string): string {
   return out;
 }
 
-// The daemon stores "auto" for a new agent; the select spells auto as "". Without this mapping
-// every first edit reads as a change.
 export function formSkillsMode(v: string | undefined): string {
   return v === "native" || v === "inline" ? v : "";
 }

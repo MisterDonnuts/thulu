@@ -22,8 +22,6 @@ func TrustedKeys() (Keys, error) {
 	return ParseKeys(deploy.ReleasePublicKey)
 }
 
-// Only ECDSA P-256, what the KMS key is: accepting more would widen what a substituted key file
-// could do.
 func ParseKeys(pemBytes []byte) (Keys, error) {
 	var keys Keys
 	rest := pemBytes
@@ -52,7 +50,6 @@ func ParseKeys(pemBytes []byte) (Keys, error) {
 	return keys, nil
 }
 
-// Format of cosign `sign-blob --key`: base64 of an ASN.1 ECDSA signature over sha256(blob).
 func (k Keys) VerifyBlob(blob, sigB64 []byte) error {
 	sig, err := base64.StdEncoding.DecodeString(string(bytes.TrimSpace(sigB64)))
 	if err != nil {
@@ -67,8 +64,6 @@ func (k Keys) VerifyBlob(blob, sigB64 []byte) error {
 	return ErrBadSignature
 }
 
-// Verify before parsing: nothing in an unverified document is read, not even for a friendlier
-// error.
 func (k Keys) VerifyManifest(manifest, sig []byte) (*Manifest, error) {
 	if err := k.VerifyBlob(manifest, sig); err != nil {
 		return nil, apperr.Wrap(err, "release.errors.subject", "subject", ManifestFile)

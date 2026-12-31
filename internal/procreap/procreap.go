@@ -9,12 +9,8 @@ const (
 	envKeep  = "OCTOPUS_REAP_KEEP"
 )
 
-// TimeoutMs bounds one reap: three seconds of grace, five kill rounds, and the scans between them.
 const TimeoutMs = 20_000
 
-// Script needs bash and /proc. It spares PID 1, the container's main command, sessions named by pid
-// files under $OCTOPUS_REAP_KEEP and its own ancestry, checks each pid's start time before every
-// signal so a reused pid is never hit, and rescans between kill rounds: a dying server can fork.
 func Script() string {
 	//i18n:ignore shell script run in a container
 	return `mode="$OCTOPUS_REAP_MODE"; var="$OCTOPUS_REAP_VAR"; val="$OCTOPUS_REAP_VALUE"; keepglob="$OCTOPUS_REAP_KEEP"
@@ -79,8 +75,6 @@ func Matching(name, value string) map[string]string {
 	return map[string]string{envMode: "run", envVar: name, envValue: value}
 }
 
-// Carrying is the environment that makes Script kill what carries name, whatever its value: the
-// leftovers of every turn or run marked with name, when none of them can still be alive.
 func Carrying(name string) map[string]string {
 	return map[string]string{envMode: "any", envVar: name}
 }

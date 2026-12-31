@@ -41,7 +41,6 @@ export async function run(ctx) {
   }
   const npmrc = npmPrivacy([readText(join(ctx.root, ".npmrc")), ...ctx.projects.map((p) => readText(join(ctx.root, p.dir, ".npmrc")))]);
   const extraPyIndex = deps.some((d) => d.ecosystem === "pypi" && /--(extra-)?index-url/.test(readText(join(ctx.root, d.file)) || ""));
-  // GOPRIVATE may be set with `go env -w` (the go env file) instead of the process environment.
   let goPrivate = [process.env.GOPRIVATE, process.env.GONOPROXY].filter(Boolean).join(",");
   const go = deps.some((d) => d.ecosystem === "go") ? ctx.toolbox.find("go") : null;
   if (go) {
@@ -69,7 +68,6 @@ export async function run(ctx) {
       else unreachable.push(`${dep.name} (${info.error || info.note})`);
       continue;
     }
-    // The Go proxy answers 404/410 for private modules too; a hash in go.sum proves the module exists.
     if (info.exists === false && dep.ecosystem === "go" && goSumHas(ctx, dep)) {
       skipped.push(dep.name);
       continue;

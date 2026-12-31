@@ -123,24 +123,18 @@ func issueOIDCState(provider, origin, next, bindToken string) (state, nonce stri
 	return state, nonce, nil
 }
 
-// Binds the SSO callback to the browser that started it (prevents OAuth login-CSRF) and carries the
-// PKCE verifier, which must never appear in the authorization URL.
 const ssoBindCookie = "octopus_sso_bind"
 
 func setSSOBindCookie(w http.ResponseWriter, r *http.Request, bindToken, pkceVerifier string) {
 	//nolint:gosec // G124: Secure is derived from the request scheme (see below), which the rule cannot model; same posture as SetAuthCookies
 	http.SetCookie(w, &http.Cookie{
-		Name:  ssoBindCookie,
-		Value: bindToken + "." + pkceVerifier,
-		Path:  "/auth/oidc",
-		// Lax, not Strict: the IdP redirect back to /auth/oidc/callback is a cross-site navigation
-		// that must carry the cookie.
+		Name:     ssoBindCookie,
+		Value:    bindToken + "." + pkceVerifier,
+		Path:     "/auth/oidc",
 		SameSite: http.SameSiteLaxMode,
 		HttpOnly: true,
-		// Secure follows the request scheme: forcing it on plain-http deployments makes the browser
-		// drop the cookie and every callback fails.
-		Secure: requestIsSecure(r),
-		MaxAge: 600,
+		Secure:   requestIsSecure(r),
+		MaxAge:   600,
 	})
 }
 
@@ -302,8 +296,6 @@ func (h *Handler) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	h.completeSSOLogin(w, r, user, wsID, role, p.info.Name, statePayload.Origin, statePayload.Next)
 }
 
-// The origin in the signed state came from the request Host at flow start, so Host-header injection
-// can poison it. Check it against the allowlist before redirecting.
 func (h *Handler) completeSSOLogin(w http.ResponseWriter, r *http.Request, user *User, wsID string, role Role,
 	providerName, origin, next string) {
 	tokens, err := h.issueTokenPair(r.Context(), user, wsID, role, clientDevice(r))
@@ -328,7 +320,6 @@ func (h *Handler) completeSSOLogin(w http.ResponseWriter, r *http.Request, user 
 	http.Redirect(w, r, origin+sanitizeNextPath(next), http.StatusFound)
 }
 
-// A leading "//" or a scheme would turn the post-login redirect into an open redirect.
 func sanitizeNextPath(next string) string {
 	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") {
 		return "/"
@@ -388,8 +379,6 @@ func extractOIDCClaims(ctx context.Context, p *ssoProvider, oauthToken *oauth2.T
 	id.Sub = idToken.Subject
 	jsonStr(raw["email"], &id.Email)
 	jsonStr(raw["name"], &id.Name)
-	// A missing email_verified means unverified: multi-tenant Entra and Keycloak defaults issue
-	// attacker-assertable emails, and account linking depends on verification.
 	var verified *bool
 	if v, ok := raw["email_verified"]; ok {
 		_ = json.Unmarshal(v, &verified) //nolint:errcheck // absent/!bool → nil → treated as unverified
@@ -445,8 +434,6 @@ func extractGitHubUser(ctx context.Context, accessToken string) (ssoIdentity, er
 	if unmarshalErr := json.Unmarshal(body, &u); unmarshalErr != nil {
 		return ssoIdentity{}, apperr.Wrap(unmarshalErr, "auth.errors.github_user_parse")
 	}
-	// The /user email has no verified flag and GitHub allows unverified addresses, so resolve it
-	// through /user/emails.
 	verifiedEmail, err := fetchGitHubVerifiedEmail(ctx, accessToken)
 	if err != nil {
 		return ssoIdentity{}, err
@@ -463,7 +450,6 @@ func extractGitHubUser(ctx context.Context, accessToken string) (ssoIdentity, er
 	}, nil
 }
 
-// Never return an unverified address: extractGitHubUser marks the result EmailVerified.
 func fetchGitHubVerifiedEmail(ctx context.Context, token string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", githubcfg.APIURL()+"/user/emails", http.NoBody)
 	if err != nil {
@@ -577,9 +563,6 @@ func (h *Handler) provisionSSOUser(r *http.Request, provider string, id ssoIdent
 		return h.landExistingUser(r, linked, groupRole)
 	}
 
-	// Linking by email lets any trusted IdP take over an account: require
-	// OCTOPUS_ALLOW_SSO_AUTOLINK=1 and a provider-verified email. GetUserByEmail returns (nil, nil)
-	// for not found.
 	user, err := h.store.GetUserByEmail(ctx, id.Email)
 	if err == nil && user != nil {
 		if os.Getenv("OCTOPUS_ALLOW_SSO_AUTOLINK") != "1" {
@@ -596,8 +579,6 @@ func (h *Handler) provisionSSOUser(r *http.Request, provider string, id ssoIdent
 		return h.landExistingUser(r, user, groupRole)
 	}
 
-	// Only a provider-verified email may create an account: invitations and the signup allowlist
-	// match on it, so an unproven address could squat on someone else's.
 	if !id.EmailVerified {
 		return nil, "", "", ErrSSOEmailUnverified
 	}
@@ -621,8 +602,6 @@ func (h *Handler) provisionSSOUser(r *http.Request, provider string, id ssoIdent
 	return h.assignWorkspace(r, newUser, groupRole)
 }
 
-// The IdP group role applies to the first membership, not the landing one. Otherwise switching
-// workspaces before sign-out picks where the group promotes you, other tenants included.
 func (h *Handler) landExistingUser(r *http.Request, user *User, groupRole Role) (*User, string, Role, error) {
 	h.acceptInvitations(r, user)
 	ws, role, wsErr := h.store.GetDefaultWorkspace(r.Context(), user.ID)
@@ -641,7 +620,6 @@ func (h *Handler) landExistingUser(r *http.Request, user *User, groupRole Role) 
 	return user, ws, role, nil
 }
 
-// Never fall back to the oldest workspace: in a multi-tenant deployment that is the first tenant's.
 func (h *Handler) assignWorkspace(r *http.Request, user *User, groupRole Role) (*User, string, Role, error) {
 	if first, ok := h.acceptInvitations(r, user); ok {
 		return user, first.WorkspaceID, first.Role, nil
@@ -708,8 +686,6 @@ func requestScheme(r *http.Request) string {
 	return "http"
 }
 
-// When origins are configured, the request Host is ignored so a spoofed Host cannot redirect fresh
-// sessions. Same-origin is only the no-config fallback.
 func allowedFrontendOrigins(r *http.Request) map[string]bool {
 	set := map[string]bool{}
 	add := func(o string) {
@@ -732,8 +708,6 @@ func isAllowedFrontendOrigin(r *http.Request, origin string) bool {
 	return allowedFrontendOrigins(r)[strings.TrimRight(origin, "/")]
 }
 
-// The scheme comes from requestIsSecure, not r.TLS: behind a TLS-terminating proxy, "http" would
-// not match the registered redirect_uri. The proxy must be listed in OCTOPUS_TRUSTED_PROXIES.
 func ssoCallbackURL(r *http.Request) string {
 	if override := os.Getenv("OCTOPUS_OIDC_REDIRECT_URI"); override != "" {
 		return override

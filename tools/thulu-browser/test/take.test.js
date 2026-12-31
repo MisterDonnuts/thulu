@@ -145,3 +145,15 @@ test("compile problems are listed together: unknown flow, target, missing param,
     return true;
   });
 });
+
+test("a recording says once when the page goes to a host a run without the agent stops at", async () => {
+  const { LiveTake } = await import("../evidence/live.js");
+  const take = new LiveTake({ baseUrl: "https://app.example.com/home" });
+  assert.equal(take.strayHost("https://auth.example.org/login"), "", "outside a recording nothing is known");
+  take.allowHosts(["cdn.example.com"]);
+  assert.equal(take.strayHost("https://app.example.com/next"), "");
+  assert.equal(take.strayHost("https://cdn.example.com/a.png"), "");
+  assert.equal(take.strayHost("about:blank"), "");
+  assert.equal(take.strayHost("https://auth.example.org/oauth/authorize?x=1"), "auth.example.org");
+  assert.equal(take.strayHost("https://auth.example.org/other"), "", "said once");
+});

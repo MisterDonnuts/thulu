@@ -1,0 +1,45 @@
+{
+  "title": "Version",
+  "on": "{version} on {where}",
+  "containers": "containers",
+  "up_to_date": "Up to date",
+  "checked": "Versions checked {when}.",
+  "never_checked": "Newer versions have not been looked up yet.",
+  "lookups_off": "This install does not look for newer versions: update lookups are off.",
+  "check_failed": "Newer versions could not be looked up: {error}.",
+  "failed": "{version} could not be installed: {error}",
+  "installing": "Installing {version}. Agents keep running {current} until it starts correctly.",
+  "ask_operator": "Whoever runs this install updates it.",
+  "buttons": {
+    "update": "Update to {version}",
+    "retry": "Try {version} again",
+    "reset": "Go back to {version}",
+    "check": "Check now",
+    "checking": "Checking…"
+  },
+  "machines": {
+    "unknown": "version unknown",
+    "offline": "{version} is out. Connect the machine to update it.",
+    "too_old": "Update the Thulu runner on this machine to update {engine} from here.",
+    "requested": "The machine picks it up within a minute.",
+    "running": "Installing {version}.",
+    "failed": "The update failed. {detail}",
+    "still_behind": "It finished, but the machine still has {version}. {detail}"
+  },
+  "confirm": {
+    "update_title": "Update {engine} to {version}?",
+    "update_message": "Thulu installs it and checks that it starts. New runs and chats in every workspace then use it. This release of Thulu was tested with {pinned}, and you can go back to it.",
+    "reset_title": "Go back to {engine} {version}?",
+    "reset_message": "New runs and chats in every workspace use the version this release of Thulu ships."
+  },
+  "toasts": {
+    "updated": "Agents now run {engine} {version}.",
+    "failed": "{engine} {version} could not be installed.",
+    "reset": "Agents are back on {engine} {version}.",
+    "machine_requested": "Update sent to {machine}."
+  },
+  "errors": {
+    "load": "The engine versions could not be loaded.",
+    "action": "That did not work. Try again."
+  }
+}

@@ -16,14 +16,14 @@ Thulu runs AI agents on a governed board: a Go daemon with an embedded Astro das
 | [tasks-and-board.md](tasks-and-board.md) | Task lifecycle, boards, stages and their flags, types, approvals, dependencies, threads |
 | [task-sections.md](task-sections.md) | Structured body sections and the Definition of Done checklist |
 | [test-cases.md](test-cases.md) | Test cases as rows, runs and evidence |
-| [evidence.md](evidence.md) | Tests (formerly Evidence): test cases that film themselves, environments, collections, candidates, batch runs |
+| [evidence.md](evidence.md) | Tests (formerly Evidence): test cases that film themselves, environments, test accounts, collections, candidates, shared flows, the project map, batch runs |
 | [skills-authoring.md](skills-authoring.md) | Skills: the workspace catalog, the `octopus-*` system skills, MCP manuals |
 | [engines.md](engines.md) | How an engine plugs in: Claude Code, Codex and OpenCode |
 | [opencode.md](opencode.md) | OpenCode with any OpenAI-compatible API (DeepSeek, OpenRouter, vLLM, Ollama) |
 | [personal-login.md](personal-login.md) | A person's own Claude account for the runs they start, on Docker installs |
 | [workload-identity-federation.md](workload-identity-federation.md) | Claude Code without stored keys: the daemon as OIDC issuer |
 | [automations.md](automations.md) | Automations: triggers, the 8 step kinds, expressions, guard rails, runs, API |
-| [projects.md](projects.md) | Project system: git repos, worktrees, GitHub access |
+| [projects.md](projects.md) | Project system: git repos, worktrees, base branch per task, project knowledge, GitHub access |
 | [sandbox.md](sandbox.md) | Sandbox containers: MCP protocol, exec tool, preview_url |
 | [metrics.md](metrics.md) | The daemon's own Prometheus metric families and labels |
 | [api-reference.md](api-reference.md) | All REST endpoints with method, path, auth level, description |

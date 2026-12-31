@@ -13,8 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/types"
 )
 
-// Any change to a catalog item's content must raise its revision (agent.json revision, skill.yaml
-// version), or installed workspaces never see the update.
 type Catalog struct {
 	set *Set
 }

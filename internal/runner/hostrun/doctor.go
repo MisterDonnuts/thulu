@@ -127,15 +127,11 @@ func workDirSize(dir string) string {
 	return bytesText(diskSize(dir, doctorSizeLimit))
 }
 
-// mcpState decides in the order claude does: the mode first (a server left out never connects), then
-// the policy, then the server's own health.
 func (rep DoctorReport) mcpState(m ListedMCP, sel Selection) string {
 	switch rep.Mode {
 	case LocalToolsThulu:
 		return MCPStrict
 	case LocalToolsSelected:
-		// A name the file lacks stays out even when claude knows it from ~/.claude.json: the run
-		// gets the file, and with connectors the deny rules cover it.
 		if slices.Contains(sel.Missing, m.Name) {
 			return MCPMissing
 		}

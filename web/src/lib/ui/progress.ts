@@ -3,8 +3,6 @@ import { attrsHTML, esc, type Attrs } from "./dom";
 
 export type ProgressSize = "xs" | "sm" | "md";
 
-// progress.css maps every tone on both .seg-progress-seg and .meter-bar;
-// scripts/progress-tones.test.mjs checks the lists agree.
 export const PROGRESS_TONES = [
   "accent",
   "ok",
@@ -278,4 +276,37 @@ export function progressHTML(p: ProgressCount, opts: ProgressOptions = {}): stri
   });
   const attrs = { class: ["progress-line", opts.cls].filter(Boolean).join(" "), ...opts.attrs };
   return `<span${attrsHTML(attrs)}>${bar}${progressTextHTML(p, { text: opts.text })}</span>`;
+}
+
+export interface MeterRowOptions {
+  label: string;
+  mono?: boolean;
+  tagsHTML?: string;
+  text?: string;
+  quiet?: boolean;
+  value?: number;
+  thresholds?: MeterThresholds | boolean;
+  sub?: string;
+  subHTML?: string;
+  cls?: string;
+  attrs?: Attrs;
+}
+
+export function meterRowHTML(o: MeterRowOptions): string {
+  const sub = o.sub === undefined ? o.subHTML : esc(o.sub);
+  const label = o.mono ? `<code>${esc(o.label)}</code>` : esc(o.label);
+  const own: Attrs = { class: ["meter-row", o.cls].filter(Boolean).join(" ") };
+  return (
+    `<div${attrsHTML(own)}${attrsHTML(o.attrs)}>` +
+    `<div class="meter-row-head"><span class="meter-row-label">${label}${o.tagsHTML ?? ""}</span>` +
+    (o.text === undefined
+      ? ""
+      : `<span${attrsHTML({ class: "meter-row-value", "data-quiet": o.quiet })}>${esc(o.text)}</span>`) +
+    `</div>` +
+    (o.value === undefined
+      ? ""
+      : meterHTML(o.value, { label: o.label, thresholds: o.thresholds })) +
+    (sub ? `<span class="meter-row-sub">${sub}</span>` : "") +
+    `</div>`
+  );
 }

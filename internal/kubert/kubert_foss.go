@@ -14,7 +14,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/kubeapi"
 )
 
-// The daemon never builds a Runtime in this build: every caller holds nil and checks for it first.
 type Runtime struct{}
 
 var errNotInBuild = apperr.Unavailable("daemon.errors.kubernetes_not_in_build")

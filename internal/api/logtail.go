@@ -20,8 +20,6 @@ import (
 
 var errNoLogs error = apperr.NotFound("api.logs.errors.no_logs")
 
-// Needs its own key: apperr matches by key, and sharing errNoLogs's would make every missing run
-// wait forever.
 var errLogsPending error = apperr.NotFound("api.logs.errors.not_started")
 
 type lineSink func(string) bool
@@ -32,9 +30,6 @@ type logSource struct {
 	docker io.ReadCloser
 }
 
-// A following log stream can end while the pod still runs (API server or kubelet restart, idle
-// proxy cut). On EOF, ask the pod and reopen from the last emitted line if the agent is still
-// running.
 type podTail struct {
 	reader io.ReadCloser
 	state  func(context.Context) (kubeapi.LogReadiness, error)
@@ -45,8 +40,6 @@ func (s *Server) resolveSessionLogs(ctx context.Context, id string) (*logSource,
 	if path := s.sessionLogPath(ctx, id); path != "" {
 		return &logSource{path: path}, nil
 	}
-	// Pending, not missing: a queued runner run has no log file until its first chunk, and pending
-	// keeps the wait alive.
 	if runner.IsRunnerRun(id) {
 		return nil, errLogsPending
 	}
@@ -69,8 +62,6 @@ func (s *Server) resolveSessionLogs(ctx context.Context, id string) (*logSource,
 	return &logSource{docker: reader}, nil
 }
 
-// Check readiness first: for a pod with no node yet the log API answers 200 with an empty body,
-// which reads as a finished run.
 func (s *Server) resolvePodLogs(ctx context.Context, id string) (*logSource, error) {
 	ns, err := s.kube.FindPodNamespace(ctx, id)
 	if err != nil || ns == "" {
@@ -260,8 +251,6 @@ func (t *podTail) reopenAfter(ctx context.Context, wait time.Duration, since tim
 	return reader
 }
 
-// A reopen's since is truncated to the second, so lines up to that instant repeat; drop any not
-// newer than the last sent.
 type lineDedup struct {
 	out  lineSink
 	last time.Time
@@ -286,8 +275,6 @@ func logLineTime(line string) (time.Time, bool) {
 	return at, err == nil
 }
 
-// An unterminated last line is returned, not emitted: a stream cut mid-line repeats that line whole
-// on reopen.
 func tailPlainLines(ctx context.Context, reader io.Reader, out lineSink) (ended bool, rest string) {
 	br := bufio.NewReaderSize(reader, 64*1024)
 	var buf strings.Builder

@@ -15,7 +15,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/netguard"
 )
 
-// Must match the protocol version internal/sandbox's MCP server speaks.
 const ProtocolVersion = "2024-11-05"
 
 type ToolInfo struct {
@@ -48,9 +47,6 @@ type Prober struct {
 	inflight map[string]chan struct{}
 }
 
-// No ambient proxy: these are in-cluster URLs. The internal policy admits private addresses but
-// refuses link-local/metadata,
-// since both the admin-edited URL and the server's own endpoint event pick the destination.
 func NewProber() *Prober {
 	tr := netguard.NewInternal().Transport()
 	tr.DisableKeepAlives = true
@@ -75,7 +71,6 @@ func (p *Prober) Ping(ctx context.Context, sseURL string) error {
 	if strings.TrimSpace(sseURL) == "" {
 		return apperr.Invalid("mcp.errors.ping_empty_url")
 	}
-	// NUL prefix keeps ping entries apart from Tools entries, which are keyed by the bare URL.
 	_, err := p.cached(ctx, "\x00ping\x00"+sseURL, pingCacheTTL, pingCacheTTL, func() ([]ToolInfo, error) {
 		return nil, p.ping(ctx, sseURL)
 	})
@@ -131,10 +126,7 @@ func (p *Prober) ping(ctx context.Context, sseURL string) error {
 	if err != nil {
 		return apperr.Wrap(err, "mcp.errors.ping_connect")
 	}
-	// Close, never drain: an SSE stream never ends.
 	defer func() { _ = resp.Body.Close() }()
-	// 401/403 means up: the ping has no run key to offer, and a server that checks credentials
-	// answered.
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		return nil
 	}
@@ -147,8 +139,6 @@ func (p *Prober) ping(ctx context.Context, sseURL string) error {
 	return nil
 }
 
-// MCP SSE transport (as internal/sandbox/mcp_server.go): responses arrive on the GET stream; the
-// POST only acknowledges.
 func (p *Prober) probe(ctx context.Context, sseURL string) ([]ToolInfo, error) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
@@ -164,8 +154,6 @@ func (p *Prober) probe(ctx context.Context, sseURL string) ([]ToolInfo, error) {
 	if doErr != nil {
 		return nil, apperr.Wrap(doErr, "mcp.errors.probe_connect")
 	}
-	// Close, never drain: an SSE stream never ends, so draining would make every successful probe
-	// wait out the timeout.
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, apperr.New("mcp.errors.probe_sse_status", "status", resp.StatusCode)
@@ -198,7 +186,6 @@ func (p *Prober) probe(ctx context.Context, sseURL string) ([]ToolInfo, error) {
 		return nil, err
 	}
 
-	// Servers refuse tools/list until notifications/initialized is sent.
 	if err := p.post(ctx, postURL, map[string]any{
 		"jsonrpc": "2.0",
 		"method":  "notifications/initialized",
@@ -231,8 +218,6 @@ func (p *Prober) post(ctx context.Context, postURL string, payload map[string]an
 	return apperr.Wrap(postRPC(ctx, p.client, postURL, "", payload), "mcp.errors.probe_post")
 }
 
-// scope=write makes scoped servers list their full catalog for the picker; catalog=1 also lists
-// tools no scope grants. Both widen listing only, never calls.
 func probeURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -245,7 +230,6 @@ func probeURL(raw string) string {
 	return u.String()
 }
 
-// Native servers open a session without a run key only for the list-only catalog=1 handshake.
 func pingURL(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {

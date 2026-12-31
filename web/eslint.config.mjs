@@ -4,9 +4,6 @@ import astro from "eslint-plugin-astro";
 import astroParser from "astro-eslint-parser";
 import tsParser from "@typescript-eslint/parser";
 
-// eslint-plugin-astro 2 ships "recommended" as a flat-config array, not one object
-// with rules; take the astro/* rules from it. The prettier/prettier entries it also
-// carries belong to a plugin this config does not load.
 const astroRecommendedRules = Object.fromEntries(
   astro.configs.recommended
     .flatMap((c) => Object.entries(c.rules ?? {}))

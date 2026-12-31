@@ -15,7 +15,6 @@ import (
 
 const maxWorkspaceNameLen = 80
 
-// The slug must not change: OCTOPUS_SSO_DEFAULT_WORKSPACE and links reference it.
 func (s *UserStore) RenameWorkspace(ctx context.Context, id, name string) (bool, error) {
 	res, err := s.db.ExecContext(ctx, s.rb(`UPDATE workspaces SET name = ? WHERE id = ?`), name, id)
 	if err != nil {

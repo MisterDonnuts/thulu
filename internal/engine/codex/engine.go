@@ -1,4 +1,3 @@
-// Targets the @openai/codex version pinned in images/kube-agent/Dockerfile; bump both together.
 package codex
 
 import (
@@ -11,6 +10,11 @@ import (
 )
 
 const Name = "codex"
+
+const (
+	Package = "@openai/codex"
+	Version = "0.142.0"
+)
 
 type Config struct {
 	EnvFile string
@@ -39,24 +43,23 @@ func (c *codex) Capabilities() engine.Capabilities { return c.CapabilitiesIn(con
 
 func (c *codex) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 	return engine.Capabilities{
+		CLI: engine.CLI{Package: Package, Version: Version, Binary: "codex"},
+
 		ResumableSessions: true,
 		StreamJSON:        true,
 
-		// Off until codex.sh renders `-c model_reasoning_effort=…`; the dispatcher drops EFFORT
-		// while false.
 		EffortFlag: false,
 
-		// codex.sh bridges the SSE MCP servers via mcp-remote (codex can't reach SSE); true makes
-		// the dispatcher pass MCP_TOOLS through.
 		MCP: true,
 
 		Skills: false,
 
-		Models: []string{"gpt-5.4-mini", "gpt-5.4", "gpt-5.5", "gpt-5.3-codex"},
-		// Must match codex.sh's `--model "${MODEL:-gpt-5.4-mini}"`.
-		DefaultModel: "gpt-5.4-mini",
-		TurnBudget:   false,
-		Pricing:      pricing,
+		Models:        []string{"gpt-5.4-mini", "gpt-5.4", "gpt-5.5", "gpt-5.3-codex"},
+		DefaultModel:  "gpt-5.4-mini",
+		ExecutorModel: "gpt-5.4-mini",
+		Answers:       true,
+		TurnBudget:    false,
+		Pricing:       pricing,
 
 		Label:    i18n.TCtx(ctx, "engine.labels.openai_codex"),
 		Provider: "openai",
@@ -74,8 +77,6 @@ func (c *codex) CapabilitiesIn(ctx context.Context) engine.Capabilities {
 	}
 }
 
-// OpenAI bills no cache writes. No Family rows: short names like "o3" would match inside unrelated
-// ids. Older rows stay to price past runs. gpt-5.5 and gpt-5.4 rates are those under 272K context.
 var pricing = []engine.ModelPrice{
 	{Model: "gpt-5.5", InPerMTok: 5.0, OutPerMTok: 30.0, CacheReadPerMTok: 0.50},
 	{Model: "gpt-5.4", InPerMTok: 2.50, OutPerMTok: 15.0, CacheReadPerMTok: 0.25},

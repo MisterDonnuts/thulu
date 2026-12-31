@@ -120,7 +120,7 @@ describe("project head", () => {
     const r = parseRoute({ search: "?project=none", hash: "" });
     d.innerHTML = projectHeadHTML(r, null, none);
     expect(d.querySelector("#tp-tab-library-count")?.textContent).toBe("1");
-    expect(d.querySelector(".tp-head-sub")?.textContent).toBe(
+    expect(d.querySelector(".page-sub")?.textContent).toBe(
       "Cases and collections that belong to no project",
     );
     showZeroCounts(d, tabCounts(null, none));

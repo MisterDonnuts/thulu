@@ -211,7 +211,6 @@ func (iv *Interviewer) useStack() error {
 
 func builds(file string) bool { return file == prodComposeFile || file == devComposeFile }
 
-// Defaults to this binary's version so the daemon's schema matches the CLI managing it.
 func (iv *Interviewer) askImage() error {
 	image, err := iv.P.Text(i18n.Text("initwizard.prompts.daemon_image"), iv.def("OCTOPUS_IMAGE", ReleaseImage(iv.BinaryVersion)))
 	if err != nil {
@@ -249,8 +248,6 @@ func (iv *Interviewer) askIdentity() error {
 		{Value: string(IdentityGitHub), Label: i18n.Text("initwizard.options.identity_github.label"),
 			Detail: i18n.Text("initwizard.options.identity_github.detail")},
 	}
-	// No-login is offered only where the port is guaranteed loopback (dev override, standalone
-	// OCTOPUS_BIND); the Caddy stack publishes 80/443 publicly.
 	if iv.loopbackAvailable() {
 		opts = append(opts, Option{Value: string(IdentityNone), Label: i18n.Text("initwizard.options.identity_none.label"),
 			Detail: i18n.Text("initwizard.options.identity_none.detail")})
@@ -322,7 +319,6 @@ func (iv *Interviewer) askOIDCIssuer() error {
 			return askErr
 		}
 		if !keep {
-			// Non-interactive: asking again returns the same URL and fails the same probe forever.
 			if iv.P.cannotAskAgain() {
 				return apperr.Wrap(probeErr, "initwizard.errors.issuer_unverified", "issuer", issuer)
 			}
@@ -462,8 +458,6 @@ func (iv *Interviewer) askDockerDatabase() error {
 	if dsn == "" {
 		return apperr.Invalid("initwizard.errors.dsn_required")
 	}
-	// Compose refuses to interpolate the stack while pg's required password is unset, even if the
-	// daemon never uses pg.
 	if iv.Cfg.PGPassword, err = iv.bundledPGPassword(); err != nil {
 		return err
 	}
@@ -473,8 +467,6 @@ func (iv *Interviewer) askDockerDatabase() error {
 	return nil
 }
 
-// A rerun keeps its port: a busy 5433 there is most likely this install's own Postgres. A new install
-// moves off a busy 5433, so `thulu init` never talks to somebody else's server on it.
 func (iv *Interviewer) choosePGHostPort() string {
 	if port := iv.def(pgHostPortEnv, ""); port != "" {
 		return port
@@ -495,8 +487,6 @@ func (iv *Interviewer) hasBundledPG() bool {
 	return iv.def("OCTOPUS_PG_PASSWORD", "") != "" || bundledPasswordFromDSN(iv.def("OCTOPUS_DATABASE_URL", "")) != ""
 }
 
-// Some installs carry the password only inside OCTOPUS_DATABASE_URL; keep it, since Postgres fixed
-// it at volume init.
 func (iv *Interviewer) bundledPGPassword() (string, error) {
 	if existing := iv.def("OCTOPUS_PG_PASSWORD", ""); existing != "" {
 		return existing, nil
@@ -609,8 +599,6 @@ func (iv *Interviewer) askOrigins(def string) (string, error) {
 		invalidOrigin, "initwizard.cli.invalid_origin", "initwizard.errors.invalid_origin")
 }
 
-// Prefer the :8585 origin: the dev stack's Vite origin on 4321 does not serve the callback, and a
-// portless callback hits port 80.
 func callbackBase(origins, fallback string) string {
 	if origins == anyOrigin {
 		return fallback
@@ -656,7 +644,6 @@ func invalidDomain(domain string) (string, bool) {
 	return domain, d == "" || strings.ContainsAny(d, "/:@?# \t")
 }
 
-// Must match middleware/cors.go: "*" means every origin only on its own, never inside a list.
 const anyOrigin = "*"
 
 func invalidOrigin(list string) (string, bool) {
@@ -690,8 +677,6 @@ func normalizeOrigins(list string) string {
 	return strings.Join(out, ",")
 }
 
-// "private" is dangerous: agents sit on a private network too and could spoof the client IP the
-// audit log and rate limiter see.
 func (iv *Interviewer) askTrustedProxies() error {
 	previous := strings.TrimSpace(iv.def("OCTOPUS_TRUSTED_PROXIES", ""))
 	if strings.EqualFold(previous, "private") {
@@ -737,7 +722,6 @@ func (iv *Interviewer) askTrustedProxies() error {
 	}
 }
 
-// Same grammar as internal/middleware/realip.go.
 func invalidProxyEntry(list string) string {
 	for _, part := range strings.Split(list, ",") {
 		part = strings.TrimSpace(part)
@@ -755,8 +739,6 @@ func invalidProxyEntry(list string) string {
 	return ""
 }
 
-// Nothing fronts the standalone stack, so with auth disabled the bind is the whole access control
-// and is forced to loopback.
 func (iv *Interviewer) askBind() error {
 	if iv.Cfg.ComposeFile != standaloneComposeFile {
 		return nil
@@ -787,8 +769,6 @@ func (iv *Interviewer) askKubernetes() error {
 	}
 	iv.section(i18n.Text("initwizard.sections.cluster.title"), i18n.Text("initwizard.sections.cluster.blurb"))
 
-	// Default to the previous release: Enter on "octopus" would install a second release beside it,
-	// with its own credential key for the same database.
 	prev := iv.PreviousCluster
 	namespace, release := "octopus", "octopus"
 	if prev.Release != "" {
@@ -919,8 +899,6 @@ func (iv *Interviewer) askWorkspace() error {
 	iv.section(i18n.Text("initwizard.sections.workspace.title"), i18n.Text("initwizard.sections.workspace.blurb"))
 
 	var err error
-	// Every locale keeps this name identical: the slug derives from it, and a rerun in another locale
-	// must find the same workspace.
 	defaultName := i18n.Text("initwizard.labels.default_workspace")
 	if iv.PreviousWorkspace.Name != "" {
 		defaultName = iv.PreviousWorkspace.Name
@@ -929,8 +907,6 @@ func (iv *Interviewer) askWorkspace() error {
 		return err
 	}
 	iv.Cfg.WorkspaceSlug = iv.workspaceSlug()
-	// The config is written before the bootstrap; keep the current operator workspace so a
-	// bootstrap that cannot reach the database does not leave the daemon without one.
 	iv.Cfg.WorkspaceID = iv.def("OCTOPUS_OPERATOR_WORKSPACE", iv.PreviousWorkspace.ID)
 	iv.Cfg.OperatorEmail, err = iv.P.Text(i18n.Text("initwizard.prompts.owner_email"), iv.defaultOperatorEmail())
 	if err != nil {
@@ -943,7 +919,6 @@ func (iv *Interviewer) askWorkspace() error {
 	if iv.Cfg.Identity == IdentityNone {
 		return nil
 	}
-	// Read back explicitly: ApplyToEnv would otherwise unset a landing workspace set by hand.
 	iv.Cfg.OIDC.DefaultWorkspace = iv.def("OCTOPUS_SSO_DEFAULT_WORKSPACE", "")
 	return iv.askAdminEmail()
 }
@@ -984,8 +959,6 @@ func (iv *Interviewer) askAdminEmail() error {
 	}
 }
 
-// With a login configured the bootstrap owner must be an address no IdP will assert, so no sign-in
-// collides with it.
 func (iv *Interviewer) defaultOperatorEmail() string {
 	if iv.Cfg.Identity != IdentityNone {
 		return "bootstrap@octopus.local"

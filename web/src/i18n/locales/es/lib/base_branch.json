@@ -1,0 +1,12 @@
+{
+  "label": "Rama base de {project}",
+  "change": "Rama base de {project}: {branch}, cambiarla",
+  "default": "por defecto",
+  "search": "Buscá o escribí una rama…",
+  "use": "Usar la rama “{branch}”",
+  "loading": "Cargando las ramas…",
+  "hint": "También podés escribir la rama de otra tarea",
+  "on_runner": "El código está en un runner: escribí el nombre de la rama",
+  "failed": "No se pudieron listar las ramas: escribí el nombre",
+  "none": "Ninguna rama coincide"
+}

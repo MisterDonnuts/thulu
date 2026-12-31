@@ -41,9 +41,9 @@ func (s *Store) WaiveTestCases(ctx context.Context, taskID string, refs []string
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, s.rb(insertTestCaseRun),
-				mustGenerateID(), c.ID, taskID, TestCaseWaived, "", reason, "", "", "", "", "[]",
-				author, headRef, "{}", "[]", "", "", false, round, "", now); err != nil {
+			run := TestCaseRun{ID: mustGenerateID(), TestCaseID: c.ID, TaskID: taskID, Verdict: TestCaseWaived, Note: reason,
+				Author: author, HeadRef: headRef, Round: round, RanAt: now}
+			if err := s.insertRun(ctx, tx, &run, ""); err != nil {
 				return apperr.Wrap(err, "task.errors.insert_test_case_run", "key", c.Key)
 			}
 			if _, err := tx.ExecContext(ctx, s.rb(
@@ -97,8 +97,6 @@ func (d *Dispatcher) WaiveTestCases(ctx context.Context, t *Task, refs []string,
 		res.Stage = fresh.Stage
 		return res, nil
 	}
-	// The waiver arrives on an HTTP request whose context ends with the answer; the next stage's
-	// agent launches in the background and must outlive it.
 	d.autoAdvanceStage(context.WithoutCancel(ctx), fresh, fresh.ID, fresh.Stage, auditedRun{})
 	if after, err := d.store.GetRow(ctx, t.ID); err == nil {
 		res.Stage = after.Stage

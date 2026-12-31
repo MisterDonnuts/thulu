@@ -1,5 +1,3 @@
-# Render with render.sh, not plain envsubst. The daemon's namespace must carry
-# thulu.dev/plane=control (CONTROL_PLANE_LABEL).
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -21,8 +19,7 @@ spec:
   podSelector: {}
   policyTypes: [Ingress, Egress]
 ---
-# If the cluster's pod or service CIDR is outside INTERNAL_CIDRS, add it, or tenant pods reach every
-# in-cluster Service on 443.
+# Add your pod and service CIDRs to INTERNAL_CIDRS, or tenant pods reach every in-cluster Service on 443.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -89,7 +86,7 @@ metadata:
 spec:
   hard:
     pods: "${CONCURRENCY_LIMIT}"
-    limits.memory: "${CONCURRENCY_LIMIT}0Gi" # rough: limit × ~10Gi headroom; tune per pool
+    limits.memory: "${CONCURRENCY_LIMIT}0Gi"
 ---
 apiVersion: v1
 kind: LimitRange

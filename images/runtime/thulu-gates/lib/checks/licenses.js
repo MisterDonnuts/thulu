@@ -10,7 +10,6 @@ import { newResult, settle } from "./common.js";
 
 export const id = "licenses";
 
-// A slash means OR: crates.io still serves pre-SPDX license strings like "MIT/Apache-2.0".
 export function spdxAllowed(expr, allow) {
   const allowed = new Set(allow.map((x) => x.toLowerCase()));
   const tokens = String(expr)

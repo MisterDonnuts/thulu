@@ -56,7 +56,12 @@
   "status": {
     "saved": "Guardado",
     "error": "Error: {error}",
-    "fix_fields": "Corregí los campos marcados; no se guardó nada"
+    "fix_fields": "Corregí los campos marcados; no se guardó nada",
+    "load_failed": "No se pudieron cargar los ajustes: {error}"
+  },
+  "conflict": {
+    "title": "Estos ajustes cambiaron después de que los abriste",
+    "row": "{name}: {theirs} (vos pusiste {mine})"
   },
   "empty": {
     "no_sandboxes": "No hay sandboxes activos",

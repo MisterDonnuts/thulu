@@ -140,8 +140,6 @@ func applyMachineRun(env map[string]string, runnerID string, resolved secrets.Re
 	env[engine.LLMSourceEnv] = engine.LLMSourceRunnerLogin
 }
 
-// ClearMachineCredentials removes from env every credential, endpoint and profile var of its
-// engine: the machine's own login pays, and a key must never travel to a machine.
 func ClearMachineCredentials(env map[string]string) {
 	eng, err := engine.Get(env["ENGINE"])
 	if err != nil {

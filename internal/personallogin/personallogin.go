@@ -1,5 +1,3 @@
-// Thulu must never read, copy, log or export a personal login volume: the engine's terms allow
-// only the CLI's own login flow inside its container.
 package personallogin
 
 import (
@@ -15,7 +13,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/dockerx"
 )
 
-// dockergc keeps volumes with these labels on every sweep and removes them only on uninstall.
 const (
 	VolumeLabel = "octopus.personal-login"
 	UserLabel   = "octopus.personal-login.user"
@@ -25,8 +22,6 @@ const volumePrefix = "octopus-login-"
 
 var nameUnsafe = regexp.MustCompile(`[^a-zA-Z0-9_.-]`)
 
-// The install id prefix keeps two installs on one Docker engine from sharing a person's volume; the
-// hash suffix keeps cleaned ids from colliding.
 func VolumeName(engineName, userID string) string {
 	clean := nameUnsafe.ReplaceAllString(userID, "-")
 	if clean != userID || clean == "" {

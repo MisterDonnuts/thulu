@@ -1,4 +1,3 @@
-// The gate's own state lives outside the client repo, under <cache dir>/<project key>/.
 
 import { accessSync, constants, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,7 +5,6 @@ import { basename, dirname, join, resolve } from "node:path";
 
 import { sha256, tryJSON } from "./util.js";
 
-// Bumped when the shape of a cached base result changes, so old entries are not read.
 const CACHE_SCHEMA = 1;
 
 function writableDir(p) {
@@ -26,8 +24,6 @@ export function resolveCacheDir(flag, env = process.env, cwd = process.cwd()) {
   return join(tmpdir(), "thulu-gates-cache");
 }
 
-// projectKey names the repo the same way from every clone and worktree: origin's
-// URL without credentials or scheme, else the directory's name.
 export async function projectKey(run, root) {
   const r = await run("git", ["config", "--get", "remote.origin.url"], { cwd: root, timeoutMs: 20_000 });
   const url = r.code === 0 ? r.stdout.trim() : "";
@@ -43,8 +39,6 @@ export async function projectKey(run, root) {
   return `${slug}-${sha256(id).slice(0, 8)}`;
 }
 
-// writeJSON writes through a temporary file and a rename, so a run killed halfway never leaves a
-// truncated file that the next run would read.
 export function writeJSON(path, value) {
   mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.tmp`;
@@ -52,7 +46,6 @@ export function writeJSON(path, value) {
   renameSync(tmp, path);
 }
 
-// A failed read or write only costs a recomputation.
 export function createBaseCache({ dir, base, log = () => {} }) {
   const root = join(dir, "base", base);
   const pathOf = (parts) => {
@@ -76,7 +69,6 @@ export function createBaseCache({ dir, base, log = () => {} }) {
         log(`thulu-gates: base cache not written: ${err.message}`);
       }
     },
-    // compute returns {value, cache}; cache false keeps a result out of the cache.
     async memo(parts, compute) {
       const hit = this.get(parts);
       if (hit !== undefined) return { value: hit, cached: true };

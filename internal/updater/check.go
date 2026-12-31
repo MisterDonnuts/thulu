@@ -50,7 +50,6 @@ func (u *updateRun) check(ctx context.Context, latest bool) error {
 	}
 }
 
-// 0600: a diff of an edited deploy file may carry secrets.
 func (u *updateRun) writeReport(body []byte) error {
 	if len(body) > maxReport {
 		return apperr.TooLarge("updater.errors.report_too_large", "size", len(body), "limit", maxReport)

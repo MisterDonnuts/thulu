@@ -1,11 +1,15 @@
-// All HTML is escaped first and only a small trusted subset is rebuilt; DOMPurify on md() output is
-// a last line of defence, not the primary one.
-
 import { t } from "../i18n";
 import { attachmentIDFromURL, extOf, mediaKind } from "./media";
 import { safeUrl, type UrlKind } from "./safe-url";
 import { sanitizeMarkdownHTML } from "./sanitize";
-import { esc } from "./ui";
+import {
+  esc,
+  MD_DETAILS_END,
+  mdDetailsStartHTML,
+  mdTableHTML,
+  mdTaskHTML,
+  type MdAlign,
+} from "./ui";
 import { videoFrameHTML } from "./video-viewer";
 
 // Not safe for attribute values (quotes are left alone); use attr() there.
@@ -17,8 +21,6 @@ function unescHtml(s: string): string {
   return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 }
 
-// escHtml leaves quotes alone, so `![x" onerror="...](u)` would close the alt attribute and open an
-// event handler.
 function attr(escaped: string): string {
   return esc(unescHtml(escaped));
 }
@@ -31,8 +33,6 @@ export interface MdOptions {
 
 const attachmentURL = /^(?:[a-z][\w+.-]*:\/\/[^/]*)?(\/task-attachments\/[A-Za-z0-9_-]+.*)$/i;
 
-// Also replaces a hardcoded origin: an http://localhost embed opened through an https tunnel is
-// blocked as mixed content.
 function withMediaBase(url: string, base?: string): string {
   const m = attachmentURL.exec(url.trim());
   if (!base || !m) return url;
@@ -45,9 +45,7 @@ function urlAttr(escaped: string, kind: UrlKind, base?: string): string {
 }
 
 export function mdInline(s: string, opts?: MdOptions): string {
-  // Inline code first so later rules don't touch its content.
   s = s.replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`);
-  // Media before links: the syntax overlaps.
   s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt: string, url: string) => {
     const src = urlAttr(url, "media", opts?.mediaBase);
     if (!src) return alt;
@@ -60,8 +58,6 @@ export function mdInline(s: string, opts?: MdOptions): string {
       return `<audio class="md-media" src="${src}" controls preload="metadata"></audio>`;
     if (kind === "file" && (att?.mime || extOf(alt) || extOf(att?.filename ?? "") || extOf(url)))
       return `<a class="md-file" href="${src}" target="_blank" rel="noopener">${alt.trim() ? alt : esc(att?.filename ?? "file")}</a>`;
-    // No loading="lazy": the drawer's transform breaks Chrome's lazy-load intersection check and
-    // the image never loads.
     return `<img alt="${attr(alt)}" src="${src}">`;
   });
   s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, txt: string, url: string) => {
@@ -82,15 +78,12 @@ export function mdInline(s: string, opts?: MdOptions): string {
     }
     s = parts.join("");
   }
-  // Bold must run before italic.
   s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   s = s.replace(/(^|[^\w*])\*([^*\n]+)\*(?!\w)/g, "$1<em>$2</em>");
   s = s.replace(/(^|[^\w_])_([^_\n]+)_(?!\w)/g, "$1<em>$2</em>");
   return s;
 }
 
-// Must match task.SlugifySection in internal/task/sections.go: the section API addresses `##
-// Heading` blocks by this slug.
 export function slugifySection(title: string): string {
   return title
     .trim()
@@ -132,7 +125,7 @@ export function md(src: string, opts?: MdOptions): string {
         const sepCells = stripBars(nxt);
         if (sepCells.length > 0 && sepCells.every((c) => /^:?-+:?$/.test(c))) {
           const headers = stripBars(cur);
-          const aligns = sepCells.map((c) => {
+          const aligns = sepCells.map((c): MdAlign => {
             const l = c.startsWith(":"),
               r = c.endsWith(":");
             if (l && r) return "center";
@@ -146,23 +139,13 @@ export function md(src: string, opts?: MdOptions): string {
             bodyRows.push(stripBars(ls[j]));
             j++;
           }
-          const algAttr = (k: number) => (aligns[k] ? ` style="text-align:${aligns[k]}"` : "");
-          const thead =
-            "<thead><tr>" +
-            headers.map((h, k) => `<th${algAttr(k)}>${inline(h)}</th>`).join("") +
-            "</tr></thead>";
-          const tbody =
-            "<tbody>" +
-            bodyRows
-              .map(
-                (row) =>
-                  "<tr>" +
-                  headers.map((_h, k) => `<td${algAttr(k)}>${inline(row[k] ?? "")}</td>`).join("") +
-                  "</tr>",
-              )
-              .join("") +
-            "</tbody>";
-          tables.push(`<table class="md-table">${thead}${tbody}</table>`);
+          tables.push(
+            mdTableHTML({
+              headHTML: headers.map(inline),
+              rowsHTML: bodyRows.map((row) => headers.map((_h, k) => inline(row[k] ?? ""))),
+              align: aligns,
+            }),
+          );
           acc.push(`�TB${tables.length - 1}�`);
           i = j;
           continue;
@@ -228,16 +211,13 @@ export function md(src: string, opts?: MdOptions): string {
       out.push(line.trim());
       continue;
     }
-    // <details>/<summary> is the only raw HTML rebuilt; anything else that looks like HTML stays
-    // escaped.
     const det = line
       .trim()
       .match(/^&lt;details&gt;\s*(?:&lt;summary&gt;(.*?)&lt;\/summary&gt;)?$/i);
     const sum = line.trim().match(/^&lt;summary&gt;(.*?)&lt;\/summary&gt;$/i);
     if (sum && bareDetailsAt >= 0 && bareDetailsAt === out.length - 1) {
       const label = sum[1].trim();
-      if (label)
-        out[bareDetailsAt] = `<details class="md-details"><summary>${inline(label)}</summary>`;
+      if (label) out[bareDetailsAt] = mdDetailsStartHTML(inline(label));
       bareDetailsAt = -1;
       continue;
     }
@@ -252,10 +232,10 @@ export function md(src: string, opts?: MdOptions): string {
         const summary = det.at(1)?.trim() ?? "";
         const label = summary ? inline(summary) : esc(t("lib.markdown.details"));
         bareDetailsAt = summary ? -1 : out.length;
-        out.push(`<details class="md-details"><summary>${label}</summary>`);
+        out.push(mdDetailsStartHTML(label));
         openDetails++;
       } else {
-        out.push("</details>");
+        out.push(MD_DETAILS_END);
         openDetails--;
       }
       continue;
@@ -286,7 +266,6 @@ export function md(src: string, opts?: MdOptions): string {
       out.push("<hr>");
       continue;
     }
-    // The source is already escaped here, so the quote mark reads "&gt; ", not "> ".
     if (line.trim().startsWith(QUOTE)) {
       flushPara();
       closeLists();
@@ -313,13 +292,15 @@ export function md(src: string, opts?: MdOptions): string {
       }
       const task = ul[1].match(/^\[([ xX])\]\s*(.*)$/);
       if (task) {
-        const checked = task[1] !== " ";
         itemIdx++;
-        const live = opts?.checklist && curSec;
         out.push(
-          `<li class="md-task${checked ? " done" : ""}">` +
-            `<input type="checkbox" class="md-task-check" data-sec="${curSec}" data-idx="${itemIdx}"${checked ? " checked" : ""}${live ? "" : " disabled"}> ` +
-            `<span class="md-task-text">${inline(task[2])}</span></li>`,
+          mdTaskHTML({
+            html: inline(task[2]),
+            sec: curSec,
+            idx: itemIdx,
+            checked: task[1] !== " ",
+            live: Boolean(opts?.checklist && curSec),
+          }),
         );
         continue;
       }
@@ -347,15 +328,13 @@ export function md(src: string, opts?: MdOptions): string {
   flushPara();
   closeLists();
   if (inBQ) out.push("</blockquote>");
-  for (; openDetails > 0; openDetails--) out.push("</details>");
+  for (; openDetails > 0; openDetails--) out.push(MD_DETAILS_END);
   let html = out.join("\n");
   html = html.replace(/�CB(\d+)�/g, (_m, i: string) => codeBlocks[parseInt(i)]);
   html = html.replace(/�TB(\d+)�/g, (_m, i: string) => tables[parseInt(i)]);
   return framedVideos(sanitizeMarkdownHTML(html), opts);
 }
 
-// The sanitizer lets md()'s bare <video> through; the viewer frame is built after it from the src
-// it kept, so no button or icon has to pass the sanitizer.
 function framedVideos(html: string, opts?: MdOptions): string {
   if (!html.includes("<video") || typeof document === "undefined") return html;
   const tpl = document.createElement("template");

@@ -1,6 +1,3 @@
-// Unprefixed values are refused unless OCTOPUS_SECRETBOX_ALLOW_PLAINTEXT=1: anyone able to write the
-// column could plant a credential. No AAD: a database writer can swap sealed values between rows of
-// the same kind and they still decrypt.
 package secretbox
 
 import (
@@ -78,7 +75,6 @@ func (kr keyring) byID(id string) (key, bool) {
 	return key{}, false
 }
 
-// Read on every call on purpose: caching would make key rotation need a restart.
 func loadKeyring() (keyring, error) {
 	var kr keyring
 	raw := os.Getenv("OCTOPUS_SECRETBOX_KEY")
@@ -140,7 +136,6 @@ func PlaintextAllowed() bool {
 	return false
 }
 
-// Must mirror how internal/auth loads OCTOPUS_JWT_SECRET, or v1 values stop decrypting.
 func jwtMasterSecret() []byte {
 	raw := strings.TrimSpace(os.Getenv("OCTOPUS_JWT_SECRET"))
 	if decoded, err := hex.DecodeString(raw); err == nil && len(decoded) >= 16 {
@@ -267,7 +262,6 @@ func NeedsRewrap(stored string) bool {
 		return kr.current != nil
 	}
 	if rest, ok := strings.CutPrefix(stored, v2Prefix); ok {
-		// Without a current key a v2 value stays: rewriting it as v1 would move it back under the JWT secret.
 		kid, _, _ := strings.Cut(rest, ":")
 		return kr.current != nil && kid != kr.current.id
 	}

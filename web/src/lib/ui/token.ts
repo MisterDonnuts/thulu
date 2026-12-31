@@ -23,9 +23,15 @@ export interface TokenOptions extends TokenLook {
   changedTitle?: string;
   open?: boolean;
   disabled?: boolean;
+  flips?: boolean;
   id?: string;
   attrs?: Attrs;
   menuHTML?: string;
+}
+
+export function tokenLineHTML(html: string, o: { cls?: string; attrs?: Attrs } = {}): string {
+  const own: Attrs = { class: ["token-line", o.cls].filter(Boolean).join(" ") };
+  return `<div${attrsHTML(own)}${attrsHTML(o.attrs)}>${html}</div>`;
 }
 
 export function tokenHTML(o: TokenOptions): string {
@@ -36,8 +42,8 @@ export function tokenHTML(o: TokenOptions): string {
     id: o.id,
     type: "button",
     class: tokenClasses(o),
-    "aria-haspopup": "menu",
-    "aria-expanded": o.open ? "true" : "false",
+    "aria-haspopup": o.flips ? undefined : "menu",
+    "aria-expanded": o.flips ? undefined : o.open ? "true" : "false",
     title: o.changed ? o.changedTitle : undefined,
     disabled: o.disabled,
   };

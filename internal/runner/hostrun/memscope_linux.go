@@ -24,8 +24,6 @@ const scopeTimeout = 10 * time.Second
 
 var cgroupRoot = "/sys/fs/cgroup"
 
-// probeScopes checks once, when the runner starts, that a scope with MemoryMax can be made, and that
-// the user's systemd manager has the memory controller (without it MemoryMax is accepted and ignored).
 var probeScopes = sync.OnceValue(func() scopeSupport {
 	if _, err := exec.LookPath("systemd-run"); err != nil {
 		return scopeSupport{reason: apperr.Precondition("hostrun.errors.scope_no_systemd")}
@@ -66,9 +64,6 @@ func newRunScope(job string) *runScope {
 	return &runScope{unit: "thulu-run-" + unsafeName.ReplaceAllString(job, "_") + ".scope"}
 }
 
-// systemd-run --scope execs the script, so the started pid and its group stay the script's. No
-// --collect: from systemd 253 OOMPolicy=stop removes the scope's cgroup before the next check, and
-// the failed unit (Result=oom-kill) is what still says why.
 func (s *runScope) command(bash, entry string, limitMB int64) (string, []string) {
 	mb := strconv.FormatInt(limitMB, 10)
 	return "systemd-run", []string{"--user", "--scope", "--quiet",
@@ -147,8 +142,6 @@ func (s *runScope) killedForMemory(ctx context.Context) bool {
 	return err == nil && strings.TrimSpace(string(out)) == "oom-kill"
 }
 
-// dropFailed unloads the scope if it ended failed (systemd stopped it for memory): without
-// --collect a failed unit stays listed until someone resets it.
 func (s *runScope) dropFailed(ctx context.Context) {
 	state, err := s.systemctl(ctx, "show", "-p", "ActiveState", "--value").Output()
 	if err != nil || strings.TrimSpace(string(state)) != "failed" {
@@ -161,11 +154,9 @@ func (s *runScope) dropFailed(ctx context.Context) {
 }
 
 func (s *runScope) systemctl(ctx context.Context, args ...string) *exec.Cmd {
-	// G204: a fixed program, fixed verbs and the unit name the runner made.
 	return exec.CommandContext(ctx, "systemctl", append(append([]string{"--user"}, args...), s.unit)...) //nolint:gosec // see above
 }
 
-// systemctl kill fails when the scope is already gone, the normal case at a run's end.
 func (s *runScope) kill(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, scopeTimeout)
 	defer cancel()

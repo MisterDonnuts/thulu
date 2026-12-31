@@ -9,11 +9,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/ingest"
 )
 
-// Every route resolves the environment through requireEnv, project access first; never accept a
-// bare environment id here.
-
-// Read the handler per request: routes register before SetIngest runs. No ingest store refuses
-// exactly like a bad token, so strangers cannot tell it is unconfigured.
 func (s *Server) ingestRoute(kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		h := s.ingest.handler
@@ -69,8 +64,6 @@ func (s *Server) handleCreateIngestToken(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-// Name and secret stay immutable: renaming rewrites what audit rows say, and an in-place secret
-// change would skip the rotation overlap window.
 func (s *Server) handleUpdateIngestToken(w http.ResponseWriter, r *http.Request) {
 	env, ok := s.requireEnv(w, r)
 	if !ok || !s.requireIngest(w, r) {

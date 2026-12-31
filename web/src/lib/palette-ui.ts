@@ -18,7 +18,15 @@ import {
   type TaskLike,
 } from "./command-palette";
 import { FRAME_RESET, TASKS_TOPIC, events } from "./events";
-import { emptyRowHTML, esc, groupHeadHTML, listRowHTML } from "./ui";
+import {
+  closeModal,
+  emptyRowHTML,
+  esc,
+  groupHeadHTML,
+  isModalOpen,
+  listRowHTML,
+  openModal,
+} from "./ui";
 
 const GROUP_LABEL: Record<PaletteKind, () => string> = {
   page: () => t("palette.groups.pages"),
@@ -34,7 +42,6 @@ let active = 0;
 let loading = false;
 let lastRead: PaletteRead | null = null;
 let everLoaded = false;
-let lastFocus: HTMLElement | null = null;
 let bound = false;
 
 const OPTION = '#cmdk-list [role="option"]';
@@ -46,7 +53,7 @@ const el = {
 };
 
 export function isPaletteOpen(): boolean {
-  return el.overlay()?.hidden === false;
+  return isModalOpen(el.overlay());
 }
 
 export function togglePalette(): void {
@@ -59,12 +66,10 @@ export function openPalette(): void {
   const input = el.input();
   if (!overlay || !input) return;
   bind(overlay, input);
-  lastFocus = document.activeElement as HTMLElement | null;
-  overlay.hidden = false;
   input.value = "";
   active = 0;
   render();
-  input.focus();
+  openModal(overlay, input);
   if (!loading && paletteStale(lastRead, Date.now(), apiWriteCount())) void load();
 }
 
@@ -72,18 +77,12 @@ export function invalidatePalette(): void {
   lastRead = null;
 }
 
-export function closePalette(restoreFocus = true): void {
-  const overlay = el.overlay();
-  if (!overlay || overlay.hidden) return;
-  overlay.hidden = true;
-  if (restoreFocus && lastFocus?.isConnected) lastFocus.focus();
-  lastFocus = null;
+export function closePalette(): void {
+  if (isPaletteOpen()) closeModal(el.overlay());
 }
 
 async function load(): Promise<void> {
   loading = true;
-  // Taken before the requests go out: a write landing while they are in flight may be missing, so
-  // the next open re-reads.
   const writes = apiWriteCount();
   const [me, noLogin] = await Promise.all([
     sessionInfo().catch(() => null),
@@ -134,7 +133,7 @@ function render(): void {
   list.innerHTML = groups
     .map(
       (g) =>
-        `<div class="cmdk-group" role="group" aria-label="${esc(GROUP_LABEL[g.kind]())}">
+        `<div role="group" aria-label="${esc(GROUP_LABEL[g.kind]())}">
           ${groupHeadHTML({ title: GROUP_LABEL[g.kind](), attrs: { "aria-hidden": "true" } })}
           ${g.items
             .map((item) => {
@@ -173,14 +172,13 @@ function move(to: number): void {
 
 function go(item: PaletteItem | undefined): void {
   if (!item) return;
-  closePalette(false);
+  closePalette();
   void navigate(item.href);
 }
 
 function bind(overlay: HTMLElement, input: HTMLInputElement): void {
   if (bound) return;
   bound = true;
-  // A reconnect (FRAME_RESET) also invalidates: frames sent while the channel was down are lost.
   events.subscribe(
     TASKS_TOPIC,
     (f) => {
@@ -192,8 +190,6 @@ function bind(overlay: HTMLElement, input: HTMLInputElement): void {
     active = 0;
     render();
   });
-  // Stop propagation: lib/keyboard.ts would read Esc as closing the drawer behind and arrows as
-  // board moves.
   overlay.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       e.preventDefault();
@@ -220,12 +216,12 @@ function bind(overlay: HTMLElement, input: HTMLInputElement): void {
     }
     const link = target.closest<HTMLAnchorElement>(OPTION);
     if (!link) return;
-    closePalette(false);
+    closePalette();
   });
   overlay.addEventListener("mousemove", (e) => {
     const link = (e.target as HTMLElement).closest<HTMLElement>(OPTION);
     const at = Number(link?.dataset.index);
     if (link && at !== active) move(at);
   });
-  document.addEventListener("astro:before-swap", () => closePalette(false));
+  document.addEventListener("astro:before-swap", () => closePalette());
 }

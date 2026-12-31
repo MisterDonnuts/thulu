@@ -1,8 +1,5 @@
 package envmetrics
 
-// Restores keep IDs and review status verbatim. Reuse the create paths' column constants so a new
-// column breaks compilation here.
-
 import (
 	"context"
 	"encoding/json"

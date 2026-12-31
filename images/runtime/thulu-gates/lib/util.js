@@ -37,7 +37,6 @@ export function matchesAny(path, globs) {
   return globs.some((g) => globToRegExp(g).test(path));
 }
 
-// Must match the test-file rule in internal/task/locked_files.go.
 export const TEST_GLOBS = [
   "*_test.go",
   "*.test.{ts,tsx,js,jsx,mjs,cjs}",

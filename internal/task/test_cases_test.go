@@ -521,3 +521,49 @@ func TestTestCases_CopyAndFork(t *testing.T) {
 		t.Errorf("source changed by the copy: %+v", c)
 	}
 }
+
+func TestTestCases_LibraryReuse(t *testing.T) {
+	s := newTestStore(t)
+	ctx := t.Context()
+	tk := newCaseTask(t, s, testWS, "reuse")
+	got := addCases(t, s, tk.ID,
+		TestCase{Title: "replayed", LibraryCaseID: " ev1 "},
+		TestCase{Title: "changed", LibraryCaseID: "ev2", Reuse: ReuseExtend},
+		TestCase{Title: "fresh", Reuse: ReuseNew},
+		TestCase{Title: "unchecked"})
+	type pair struct{ lib, reuse string }
+	want := []pair{{"ev1", ReuseLibrary}, {"ev2", ReuseExtend}, {"", ReuseNew}, {"", ""}}
+	for i := range got {
+		if (pair{got[i].LibraryCaseID, got[i].Reuse}) != want[i] {
+			t.Errorf("case %d = %q/%q, want %v", i, got[i].LibraryCaseID, got[i].Reuse, want[i])
+		}
+	}
+	if !got[0].FromLibrary() || got[1].FromLibrary() {
+		t.Errorf("FromLibrary: replayed %v, changed %v", got[0].FromLibrary(), got[1].FromLibrary())
+	}
+	for _, bad := range []TestCase{
+		{Title: "x", Reuse: ReuseNew, LibraryCaseID: "ev1"},
+		{Title: "x", Reuse: ReuseExtend},
+		{Title: "x", Reuse: "maybe"},
+	} {
+		if _, err := s.AddTestCases(ctx, tk.ID, "qa", []TestCase{bad}); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%+v: err = %v, want ErrInvalid", bad, err)
+		}
+	}
+	empty, extend := "", ReuseExtend
+	c, err := s.UpdateTestCase(ctx, tk.ID, got[0].Key, "qa", TestCasePatch{LibraryCaseID: &empty})
+	if err != nil || c.LibraryCaseID != "" || c.Reuse != "" {
+		t.Fatalf("clearing the library link: %+v %v", c, err)
+	}
+	if _, err = s.UpdateTestCase(ctx, tk.ID, got[0].Key, "qa", TestCasePatch{Reuse: &extend}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("extend without a library case: %v", err)
+	}
+	run, _, err := s.RecordTestCaseRun(ctx, tk.ID, got[1].Key, TestCaseRun{Verdict: TestCasePass, EvidenceRunID: "run9", Author: "qa"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err = s.GetTestCase(ctx, tk.ID, got[1].Key)
+	if err != nil || len(c.Runs) != 1 || c.Runs[0].EvidenceRunID != "run9" || run.EvidenceRunID != "run9" {
+		t.Fatalf("evidence run id did not round-trip: %+v %v", c, err)
+	}
+}

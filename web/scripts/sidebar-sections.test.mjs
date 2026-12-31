@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 const source = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), "..", "src", "components", "Sidebar.astro"),
+  join(dirname(fileURLToPath(import.meta.url)), "..", "src", "features", "Sidebar.astro"),
   "utf8",
 );
 const sheet = source.slice(
@@ -27,13 +27,13 @@ afterEach(() => {
 
 function rail() {
   document.body.innerHTML = `
-    <aside class="app-sidebar"><div class="sb-scroll">
+    <aside class="shell-rail"><div class="sb-scroll">
       <nav class="sb-nav sb-only-app"></nav>
-      <section class="sb-section sb-only-app" data-section="boards">
-        <div class="sb-section-head"></div><div id="sb-boards" class="sb-list"></div>
+      <section class="sb-fixed sb-only-app" data-section="boards">
+        <div id="sb-boards" class="sb-boards"></div>
       </section>
-      <section class="sb-section sb-section-chats sb-only-app" data-section="chats">
-        <div class="sb-section-head"></div><div id="chat-rows" class="chat-rows"></div>
+      <section class="sb-chats sb-only-app" data-section="chats">
+        <div class="sb-line"></div><div class="sb-chats-body"><div id="chat-rows"></div></div>
       </section>
     </div></aside>`;
   return {

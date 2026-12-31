@@ -94,7 +94,6 @@ func stableBinary(exe string) string {
 	return exe
 }
 
-// launchd starts a job a moment after `bootstrap` returns; querying at once reports it as not running.
 var startWait = 3 * time.Second
 
 func Install(ctx context.Context, s Spec) (Status, error) {
@@ -175,9 +174,6 @@ func Query(ctx context.Context) (Status, error) {
 	return Status{}, apperr.Precondition("service.errors.unsupported_os", "os", goos)
 }
 
-// ExitTimeOut gives a stopping runner time to kill its runs' processes; launchd's default sends
-// SIGKILL after 20 s, which leaves the runs running.
-//
 //i18n:ignore a launchd property list, not a message
 var launchdPlist = template.Must(template.New("plist").Parse(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -221,7 +217,6 @@ func plistPath() (string, error) {
 	return filepath.Join(home, "Library", "LaunchAgents", Label+".plist"), nil
 }
 
-// Only the GUI domain can read the login keychain holding claude's session.
 func launchdDomain() string { return "gui/" + strconv.Itoa(os.Getuid()) }
 
 func launchdPrint(ctx context.Context) (out []byte, loaded bool) {
@@ -382,8 +377,6 @@ func replaceEnv(env map[string]string, key, value *strings.Replacer) map[string]
 	return out
 }
 
-// systemd expands % specifiers in every setting and $VARS in ExecStart, and treats \ and " as
-// escapes in a quoted word.
 func unitEscaped(s Spec) Spec {
 	quoted := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "%", "%%")
 	word := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "%", "%%", "$", "$$")

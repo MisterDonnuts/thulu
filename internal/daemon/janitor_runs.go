@@ -17,8 +17,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/task"
 )
 
-// The dispatcher writes the task row before it launches, so a younger container may belong to a
-// task the janitor reads before its commit.
 const deletedTaskAgentGrace = 2 * time.Minute
 
 func (j *Janitor) reapDeletedTaskAgents(ctx context.Context, now time.Time) int {

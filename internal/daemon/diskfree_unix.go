@@ -8,8 +8,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/apperr"
 )
 
-// Bavail, not Bfree: root-reserved blocks are unusable by the daemon's user. The ratio cancels
-// block size, whose type differs on Linux and macOS.
 func diskFreePercent(path string) (float64, error) {
 	var st syscall.Statfs_t
 	if err := syscall.Statfs(path, &st); err != nil {

@@ -37,8 +37,6 @@ func methodLabel(m BackupMethod) string {
 	return string(m)
 }
 
-// There are no down-migrations: this snapshot is the only way back from a failed update, so never
-// skip it quietly.
 func Backup(ctx context.Context, in *Install, out io.Writer) (path string, method BackupMethod, err error) {
 	if in.Mode == initwizard.ModeKubernetes {
 		return "", BackupNone, nil
@@ -67,8 +65,6 @@ func runBackupScript(ctx context.Context, in *Install, dsn, dir string, out io.W
 	cmd := exec.CommandContext(ctx, in.BackupScript(), dir) //nolint:gosec // the bundled script, at a path derived from the repo root
 	cmd.Dir = in.Root
 	cmd.Env = append(os.Environ(), "OCTOPUS_DATABASE_URL="+dsn)
-	// /data is a named volume the host cannot read; without the compose file the archive gets an
-	// empty data dir and passes for a full snapshot.
 	if in.ComposeFile != "" && os.Getenv("OCTOPUS_DATA_DIR") == "" {
 		cmd.Env = append(cmd.Env, "OCTOPUS_COMPOSE_FILE="+in.ComposeFile)
 	}
@@ -84,7 +80,6 @@ func containerDump(ctx context.Context, in *Install, dir string, out io.Writer) 
 	service := "pg"
 	target := filepath.Join(dir, fmt.Sprintf("octopus_%s.sql", time.Now().Format("20060102_150405")))
 	printer{w: out}.say("updater.cli.dumping_database", "service", service)
-	// 0600: a dump holds every secret the database does.
 	file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // path built from the repo root and a timestamp
 	if err != nil {
 		return "", apperr.Wrap(err, "updater.errors.create_path", "path", target)

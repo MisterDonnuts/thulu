@@ -1,5 +1,3 @@
-// panelHTML() and sectionHeadHTML() must emit the same markup as Panel.astro and SectionHead.astro.
-
 import { attrsHTML, esc, type Attrs } from "./dom";
 import { countHTML, type CountOptions } from "./count";
 import { icoSvg } from "./icon";
@@ -8,18 +6,20 @@ export type PanelSize = "md" | "sm";
 export type PanelTone = "neutral" | "danger";
 export type PanelPad = "sm" | "md";
 export type PanelHeading = "h2" | "h3" | "h4" | "div";
-export type PanelTag = "section" | "div" | "article";
+export type PanelTag = "section" | "div" | "article" | "form";
 
 const SIZES = new Set<string>(["md", "sm"]);
 const TONES = new Set<string>(["neutral", "danger"]);
 const PADS = new Set<string>(["sm", "md"]);
 const HEADINGS = new Set<string>(["h2", "h3", "h4", "div"]);
-const TAGS = new Set<string>(["section", "div", "article"]);
+const TAGS = new Set<string>(["section", "div", "article", "form"]);
 
 export interface PanelLook {
   size?: PanelSize;
   tone?: PanelTone;
   pick?: boolean;
+  footSticky?: boolean;
+  raised?: boolean;
   cls?: string;
 }
 
@@ -33,6 +33,8 @@ export function panelClasses(look: PanelLook = {}): string {
     size === "sm" && "panel-sm",
     tone === "danger" && "panel-danger",
     picked && "panel-pick",
+    look.footSticky && "panel-foot-sticky",
+    look.raised && "panel-raised",
     cls,
   ]
     .filter(Boolean)
@@ -43,15 +45,22 @@ export interface PanelBodyLook {
   flush?: boolean;
   pad?: PanelPad;
   size?: PanelSize;
+  ruled?: boolean;
   cls?: string;
 }
 
 export function panelBodyClasses(look: PanelBodyLook = {}): string {
-  const { flush = false, pad = "sm", size = "md", cls } = look;
+  const { flush = false, pad = "sm", size = "md", ruled = false, cls } = look;
   if (!PADS.has(pad)) throw new Error(`panel: no pad "${pad}"`); // i18n-ignore a programming error
   if (pad === "md" && flush) throw new Error("panel: a flush body has no pad"); // i18n-ignore a programming error
   if (pad === "md" && size === "sm") throw new Error("panel: a small panel has one padding"); // i18n-ignore a programming error
-  return ["panel-body", flush && "panel-body-flush", pad === "md" && "panel-body-md", cls]
+  return [
+    "panel-body",
+    flush && "panel-body-flush",
+    pad === "md" && "panel-body-md",
+    ruled && "panel-body-ruled",
+    cls,
+  ]
     .filter(Boolean)
     .join(" ");
 }
@@ -86,6 +95,7 @@ export interface PanelOptions extends PanelLook {
   bodyAttrs?: Attrs;
   foot?: string;
   footHTML?: string;
+  footAttrs?: Attrs;
   id?: string;
   attrs?: Attrs;
 }
@@ -118,7 +128,7 @@ export function panelHTML(o: PanelOptions): string {
     `<${tag}${attrsHTML(own)}${attrsHTML(o.attrs)}>` +
     panelHeadHTML(o) +
     `<div class="${esc(bodyCls)}"${attrsHTML(o.bodyAttrs)}>${pick(o.body, o.bodyHTML)}</div>` +
-    (foot ? `<div class="panel-foot">${foot}</div>` : "") +
+    (foot || o.footAttrs ? `<div class="panel-foot"${attrsHTML(o.footAttrs)}>${foot}</div>` : "") +
     `</${tag}>`
   );
 }

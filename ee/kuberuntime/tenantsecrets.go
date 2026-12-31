@@ -18,10 +18,6 @@ import (
 	"github.com/MisterDonnuts/thulu/internal/i18n"
 )
 
-// The daemon must not get Secret access cluster-wide. It binds the chart's
-// tenant-secrets ClusterRole to itself per namespace; RBAC and the admission policy
-// limit that RoleBinding to this role, this SA and tenant-*/sandbox namespaces.
-
 const TenantSecretsBindingName = "octopus-daemon-tenant"
 
 const (
@@ -46,8 +42,6 @@ func (ts TenantSecrets) validate() error {
 	return nil
 }
 
-// A new RoleBinding takes time to reach the API server's authorizer cache; without this wait the
-// Secret create that follows is refused.
 const (
 	bindingSettleTimeout = 10 * time.Second
 	bindingSettlePoll    = 250 * time.Millisecond
@@ -70,7 +64,6 @@ func (r *Runtime) tenantSecretsBinding() *rbacv1.RoleBinding {
 	}
 }
 
-// Must run before anything writes a Secret or ConfigMap in ns.
 func (r *Runtime) ensureTenantSecretsBinding(ctx context.Context, ns string) error {
 	if r.cfg.TenantSecrets.ClusterRole == "" {
 		r.noBindingOnce.Do(func() {
@@ -96,7 +89,6 @@ func (r *Runtime) ensureTenantSecretsBinding(ctx context.Context, ns string) err
 		return apperr.Wrap(err, "kuberuntime.errors.get_rolebinding", "ns", ns, "name", want.Name)
 	}
 	if existing.RoleRef != want.RoleRef {
-		// roleRef is immutable and the daemon has no delete on rolebindings.
 		return apperr.Conflict("kuberuntime.errors.rolebinding_wrong_role",
 			"ns", ns, "name", want.Name, "kind", existing.RoleRef.Kind, "role", existing.RoleRef.Name, "want", want.RoleRef.Name)
 	}

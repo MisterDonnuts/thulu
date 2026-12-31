@@ -16,8 +16,6 @@ import (
 
 func (s *Server) SetInfra(c *infra.Collector) { s.infra = c }
 
-// Figures are install-wide (every tenant's containers), so infraGate's operator check is required
-// on top of RoleAdmin.
 func (s *Server) registerInfraRoutes(mux *http.ServeMux, rr roleGate) {
 	mux.HandleFunc("GET /infra/overview", rr(auth.RoleAdmin, s.infraGate(s.handleInfraOverview)))
 	mux.HandleFunc("GET /infra/history", rr(auth.RoleAdmin, s.infraGate(s.handleInfraHistory)))
@@ -60,7 +58,6 @@ func (s *Server) handleInfraOverview(w http.ResponseWriter, r *http.Request) {
 		snap.Problems[i].Message = apperr.LocalizeCtx(r.Context(), snap.Problems[i].Err)
 	}
 	if k := snap.Runtime.Kube; k != nil && len(k.AgentImages) > 0 {
-		// The snapshot is shared: localize into copies.
 		kube := *k
 		kube.AgentImages = append([]infra.AgentImageBuild(nil), k.AgentImages...)
 		for i := range kube.AgentImages {
@@ -73,7 +70,6 @@ func (s *Server) handleInfraOverview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, snap)
 }
 
-// The collector keeps only two hours of history.
 var infraRanges = map[string]time.Duration{
 	"15m": 15 * time.Minute,
 	"1h":  time.Hour,
@@ -208,7 +204,6 @@ func (s *Server) handleInfraStopContainer(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// An orphan is removed, not stopped, so the reconcile pass never replays it as a finished run.
 func (s *Server) stopAgentOrChat(r *http.Request, c *infra.Container) error {
 	if s.orphanAgent(r.Context(), c, time.Now()) {
 		ctx, cancel := removalContext(r.Context())
@@ -220,8 +215,6 @@ func (s *Server) stopAgentOrChat(r *http.Request, c *infra.Container) error {
 		return nil
 	}
 	if c.Kind == infra.KindAgent {
-		// Mark before stopping: the run's exit is processed as soon as it dies and must read as
-		// stopped, not failed.
 		s.markStopped(r, infraRunID(c, s.kube != nil))
 	}
 	switch {
@@ -234,8 +227,6 @@ func (s *Server) stopAgentOrChat(r *http.Request, c *infra.Container) error {
 	return errNoContainerRuntime
 }
 
-// Must match the id the dispatcher keys runs by: the pod name on Kubernetes, the 12-char short
-// container id on Docker.
 func infraRunID(c *infra.Container, kube bool) string {
 	if kube {
 		return c.Name
@@ -246,8 +237,6 @@ func infraRunID(c *infra.Container, kube bool) string {
 	return c.ID
 }
 
-// Match by container, not label: on Kubernetes the label holds the owner made DNS-safe
-// ("prewarm:p1" becomes "prewarm-p1").
 func sandboxOwnerOf(c *infra.Container, live []*sandbox.Sandbox) string {
 	for _, sb := range live {
 		if sb.ContainerID == "" {

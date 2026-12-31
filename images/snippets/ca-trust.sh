@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Sourced by entrypoint-base.sh: must not exit or change shell options. Node ignores the system
-# store, hence NODE_EXTRA_CA_CERTS.
 _octopus_ca=/etc/octopus/ca.crt
 if [ -s "$_octopus_ca" ]; then
   _octopus_system=/etc/ssl/certs/ca-certificates.crt

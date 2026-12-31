@@ -10,11 +10,10 @@ const { NOW, casePage, library, librarySummary, tasksSummary, environment } =
 const { metricsHTML, failingPanelHTML, todoPanelHTML } = await import("./tabs/summary");
 const { listHTML, selectionBarHTML } = await import("./tabs/library");
 const { Selection } = await import("./selection");
-const { bandFor, metaLineHTML, originHTML } = await import("./views/case");
+const { bandFor, caseMetaHTML, originHTML } = await import("./views/case");
 const { envsHTML } = await import("./tabs/envs");
 const { emptyRunsHTML } = await import("./tabs/runs");
 
-// No DOM here (the catalog loader needs a file URL): tags become spaces, entities are decoded.
 const ENT: Record<string, string> = {
   "&amp;": "&",
   "&lt;": "<",
@@ -106,7 +105,7 @@ describe("Pruebas in Spanish", () => {
     expect(text(b.bodyHTML ?? "")).toContain(
       "Falló el chequeo del paso 2: «The session is kept for 4242».",
     );
-    expect(text(metaLineHTML(v))).toContain("Corre en Staging y Production");
+    expect(text(caseMetaHTML(v))).toContain("Corre en Staging y Production");
     expect(text(originHTML(v))).toBe(
       "Nació en SHOP-3039 (TC-4) aprobado el 02/12 grabado con el agente el 02/12",
     );
@@ -122,7 +121,7 @@ describe("Pruebas in Spanish", () => {
       }),
     );
     expect(e).toContain("dev.web-app.example.com URL cargada");
-    expect(e).toContain("Viven en Credenciales");
+    expect(e).toContain("Cifradas como las credenciales");
     expect(text(emptyRunsHTML({ total: 70, with_video: 24, tasks: 5 }))).toContain(
       "Las pruebas de hoy corren dentro de las tareas: 70 corridas en 5 tareas, 24 con video.",
     );

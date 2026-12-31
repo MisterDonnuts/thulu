@@ -95,7 +95,6 @@ func readPostgres(ctx context.Context, db *sql.DB, fail func(error, string)) *Po
 	return pg
 }
 
-// A missing table means this install lacks that component: count zero, not a problem.
 func readCounts(ctx context.Context, db *sql.DB) Counts {
 	var c Counts
 	for _, q := range []struct {
@@ -183,8 +182,6 @@ type storageWalk struct {
 	byProject map[string]int64
 }
 
-// Task worktrees are named projects/.worktrees/<project>--<branch>; the split on "--" depends on
-// that layout.
 func walkDataDir(ctx context.Context, dir string) storageWalk {
 	w := &dataDirWalker{
 		ctx:   ctx,
@@ -297,7 +294,6 @@ func workspaceStorage(byProject map[string]int64, projects []projectRow) map[str
 	return out
 }
 
-// UTC to match the Usage page's usage_daily buckets, so "today" adds up to the same figure there.
 func startOfDay(t time.Time) time.Time {
 	y, m, d := t.UTC().Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
